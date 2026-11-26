@@ -8,6 +8,7 @@
  *   tsx e2e/support/van-fixtures.ts order <customer name> <product id> <quantity>  a paid sales order for that customer, holding its stock (taken under Sales Orders)
  *   tsx e2e/support/van-fixtures.ts out-day <route name> <place code> <date>  a day planned, loaded from that place as the route's usual stock suggests, signed for and sent out, as the e2e admin rep
  *   tsx e2e/support/van-fixtures.ts decide <day id> <reason>  the office decides the shortages of a day (the e2e admin is the rep, and the rep does not decide their own)
+ *   tsx e2e/support/van-fixtures.ts offline-on <any>  lets reps work with no signal (set under Van sales)
  *   tsx e2e/support/van-fixtures.ts refundable <any>  lets cash pay customers back (set under Payment methods)
  *   tsx e2e/support/van-fixtures.ts owe <customer name> <amount>  an open invoice on that customer's account (a credit sale leaves one)
  *   tsx e2e/support/van-fixtures.ts limit <van name> <amount>  the most cash the van should carry (set under Vans)
@@ -208,6 +209,14 @@ async function par(routeName: string, productId: string, quantity: string): Prom
   return { route: route.name };
 }
 
+async function offlineOn(): Promise<Record<string, string>> {
+  const { getContainer } = await import('@/server/di/container');
+  const c = getContainer();
+  const company = await c.companySettings.ensureSeeded();
+  await c.vanOffline.saveSettings(company.id, { type: 'user', id: 'e2e' }, { enabled: true, limits: { maxCreditPerDay: 20000, maxHours: 24 } }, { code: 'POLICY_CHANGE' });
+  return { offline: 'on' };
+}
+
 async function main(): Promise<void> {
   const [command, tag, count, third] = process.argv.slice(2);
   let result: Record<string, string> | null = null;
@@ -220,6 +229,7 @@ async function main(): Promise<void> {
   if (command === 'limit' && tag !== undefined && count !== undefined) result = await cashLimit(tag, count);
   if (command === 'owe' && tag !== undefined && count !== undefined) result = await owe(tag, count);
   if (command === 'refundable') result = await refundable();
+  if (command === 'offline-on') result = await offlineOn();
   if (command === 'decide' && tag !== undefined && count !== undefined) result = await decideShortages(tag, count);
   if (command === 'out-day' && tag !== undefined && count !== undefined && third !== undefined) result = await outDay(tag, count, third);
   if (command === 'par' && tag !== undefined && count !== undefined && third !== undefined) result = await par(tag, count, third);

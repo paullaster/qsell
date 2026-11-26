@@ -9,6 +9,7 @@ import { kes } from '@/lib/till/tile-style';
 import { progressPercent, progressWords } from '@/lib/van-sales/rep-labels';
 import { ROUTE_MODE_WORDS } from '@/lib/van-sales/settings';
 import { ContactLinks } from '@/components/admin/van-sales/day/ContactLinks';
+import { OfflinePanel } from './OfflinePanel';
 import { CashPanel } from '@/components/admin/van-sales/day/CashPanel';
 import { DropsPanel } from '@/components/admin/van-sales/day/DropsPanel';
 import { EndPanel } from '@/components/admin/van-sales/day/EndPanel';
@@ -64,6 +65,7 @@ function Body({ initial }: { initial: DayScreen }) {
       <EndPanel screen={screen} run={run} />
       <SettlePanel screen={screen} run={run} />
       <NextStop screen={screen} run={run} />
+      <OfflinePanel screen={screen} />
       <VisitsPanel screen={screen} run={run} nextStopId={nextStopOf(screen)?.id} />
       <SalesPanel screen={screen} />
       <DropsPanel screen={screen} run={run} />
