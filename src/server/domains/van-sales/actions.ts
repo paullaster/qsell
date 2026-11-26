@@ -16,6 +16,8 @@ import type { RefundChoice, ReturnMade, ReturnableSale } from './returns';
 import type { RepDayCard, UsualView } from './rep-app';
 import type { UnloadState } from '@/lib/van-sales/back';
 import type { SettleView } from './settle';
+import type { IngestResult, ReviewRow, VanPack } from './offline';
+import type { OfflineLimits } from '@/lib/van-sales/offline';
 import { goOutProblem } from '@/lib/van-sales/run';
 import type { ParView, RouteView, StopView } from './routes';
 import type { VanView } from './vans';
@@ -624,4 +626,80 @@ export async function closeVanTillAction(raw: unknown) {
 export async function closeDayAction(raw: unknown) {
   const i = obj(raw);
   return await runDay(i.dayId, async (c, companyId, actor, dayId) => await c.vanSettle.closeDay(companyId, actor, dayId, await canPermission('van_sales:reconcile')));
+}
+
+// ── Working with no signal ───────────────────────────────────────────────
+
+/** The rep's phone, while online: the day's pack (customers, their prices, the van's stock, the day's key) to work from with no signal. */
+export async function vanPackAction(dayId: unknown) {
+  return await runSetting('van_sales:sell', async ({ companyId, userId }): Promise<VanPack> => await getContainer().vanOffline.pack(companyId, { type: 'user', id: userId }, typeof dayId === 'string' ? dayId : '', true), { friendly });
+}
+
+/** The rep's phone, when the signal is back: takes in one document written with no signal. Sending it again changes nothing. */
+export async function syncVanDocAction(raw: unknown) {
+  return await runSetting('van_sales:sell', async ({ companyId, userId }): Promise<IngestResult> => await getContainer().vanOffline.ingest(companyId, { userId }, raw, true), { friendly });
+}
+
+export interface VanOfflineScreen {
+  enabled: boolean;
+  limits: OfflineLimits;
+  version: number;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+/** The setting for working with no signal, with its limits. */
+export async function vanOfflineScreenAction() {
+  return await runSetting('van_sales:offline', async ({ companyId }): Promise<VanOfflineScreen> => await getContainer().vanOffline.settings(companyId), { friendly });
+}
+
+/** Switches working with no signal on or off and sets its limits, with a reason. */
+export async function saveVanOfflineAction(raw: unknown, reason: unknown) {
+  return await runSetting(
+    'van_sales:offline',
+    async ({ companyId, userId }): Promise<VanOfflineScreen> => {
+      const i = obj(raw);
+      const limits = obj(i.limits);
+      if (typeof i.enabled !== 'boolean') throw new VanSalesError('Say whether working with no signal is on or off.');
+      if (typeof limits.maxCreditPerDay !== 'number' || typeof limits.maxHours !== 'number') throw new VanSalesError('Give the most that may be put on accounts in a day and the longest a document may wait.');
+      const r = obj(reason);
+      const c = getContainer();
+      await c.reasonCodes.ensureSystemReasons(companyId);
+      await c.vanOffline.saveSettings(companyId, { type: 'user', id: userId }, { enabled: i.enabled, limits: { maxCreditPerDay: limits.maxCreditPerDay, maxHours: limits.maxHours } }, typeof r.text === 'string' ? { code: typeof r.code === 'string' ? r.code : '', text: r.text } : { code: typeof r.code === 'string' ? r.code : '' });
+      return await c.vanOffline.settings(companyId);
+    },
+    { paths: ['/admin/settings/sales/van-sales'], friendly },
+  );
+}
+
+export interface VanOfflineReview {
+  rows: ReviewRow[];
+}
+
+/** What the phones sent that needs a person: parked (the stock is not on the van), refused, or accepted with a difference. */
+export async function vanOfflineReviewAction() {
+  return await runSetting('van_sales:reconcile', async ({ companyId }): Promise<VanOfflineReview> => ({ rows: await getContainer().vanOffline.review(companyId) }), { friendly });
+}
+
+const reviewStep = async (id: unknown, step: (c: ReturnType<typeof getContainer>, companyId: string, userId: string, id: string) => Promise<unknown>) =>
+  await runSetting('van_sales:reconcile', async ({ companyId, userId }): Promise<VanOfflineReview> => {
+    const c = getContainer();
+    const result = await step(c, companyId, userId, typeof id === 'string' ? id : '') as { ok?: boolean; error?: string };
+    if (result.ok === false) throw new VanSalesError(result.error ?? 'That could not be done.');
+    return { rows: await c.vanOffline.review(companyId) };
+  }, { paths: PATHS, friendly });
+
+/** The office tries a parked document again after the stock was put right. */
+export async function retryVanOfflineAction(id: unknown) {
+  return await reviewStep(id, async (c, companyId, _userId, docId) => await c.vanOffline.retryParked(companyId, docId));
+}
+
+/** The office gives a parked or refused document up, with a reason that is kept. */
+export async function discardVanOfflineAction(id: unknown, reason: unknown) {
+  return await reviewStep(id, async (c, companyId, userId, docId) => await c.vanOffline.discard(companyId, { type: 'user', id: userId }, docId, typeof reason === 'string' ? reason : ''));
+}
+
+/** The office marks a document accepted with a difference as looked at. */
+export async function acknowledgeVanOfflineAction(id: unknown) {
+  return await reviewStep(id, async (c, companyId, userId, docId) => await c.vanOffline.acknowledge(companyId, { type: 'user', id: userId }, docId));
 }

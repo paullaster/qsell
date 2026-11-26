@@ -3,7 +3,7 @@
  * each says in words what is in the way.
  */
 import { isRecord } from '@/lib/values';
-import type { UnloadState } from './back';
+import { attentionProblem, type UnloadState } from './back';
 
 const money = (n: number): number => Math.round(n * 100) / 100;
 
@@ -58,9 +58,11 @@ export function tillProblem(f: { dayStatus: string; shift: TillStatus }): string
 }
 
 /** Why the day cannot be closed yet, or null: its stock is back and counted, every shortage decided and its till closed. */
-export function closeDayProblem(f: { dayStatus: string; hasVan: boolean; unload: UnloadState; productsOnVan: number; undecided: number; shift: TillStatus }): string | null {
+export function closeDayProblem(f: { dayStatus: string; hasVan: boolean; unload: UnloadState; productsOnVan: number; undecided: number; shift: TillStatus; needsAttention?: number }): string | null {
   if (f.dayStatus !== 'reconciling') return 'Only a day that is being counted can be closed.';
   if (f.hasVan && f.unload !== 'received' && f.productsOnVan > 0) return 'The van still has stock on it. Unload it and receive it at the warehouse first.';
+  const waiting = attentionProblem(f.needsAttention ?? 0);
+  if (waiting !== null) return waiting;
   if (f.undecided > 0) return `${String(f.undecided)} ${f.undecided === 1 ? 'shortage is' : 'shortages are'} still to be decided.`;
   if (f.shift === 'open') return 'The till has not been counted and closed yet.';
   if (f.shift === 'closing') return 'The till\'s close is waiting for approval.';

@@ -1,6 +1,6 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { products, salesReps, users, vanDayShortages, vanDays, vanLoads } from '@/server/db/drizzle/schema';
+import { products, salesReps, users, vanDayShortages, vanDays, vanLoads, vanOfflineDocs } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { ShiftService } from '@/server/domains/selling/shifts/shift-service';
@@ -83,6 +83,7 @@ export class VanSettleService {
     const status = readDayStatus(d.status) ?? 'planned';
     const shift = tillStatusOf(report?.status);
     const end = await this.loads.endFacts(companyId, dayId);
+    const [waiting] = await this.db.select({ n: sql<string>`COUNT(*)::text` }).from(vanOfflineDocs).where(and(eq(vanOfflineDocs.dayId, dayId), inArray(vanOfflineDocs.status, ['parked', 'rejected'])));
     return {
       rule: ruleOf(cfg.shortage),
       limit: cfg.shortageApprovalAbove,
@@ -90,7 +91,7 @@ export class VanSettleService {
       undecided,
       till: { status: shift, zNumber: report?.zNumber ?? null, variance: report?.variance ?? null, waitingForApproval: report?.closeRequest !== null && report !== null },
       tillProblem: tillProblem({ dayStatus: status, shift }),
-      closeProblem: closeDayProblem({ dayStatus: status, hasVan: d.vanId !== null, unload: end.unload, productsOnVan: end.onVan, undecided, shift }),
+      closeProblem: closeDayProblem({ dayStatus: status, hasVan: d.vanId !== null, unload: end.unload, productsOnVan: end.onVan, undecided, shift, needsAttention: Number(waiting?.n ?? 0) }),
     };
   }
 

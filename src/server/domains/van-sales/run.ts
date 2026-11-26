@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { customerAddresses, customers, orders, shifts, vanDayCollections, vanDayOrders, vanDayReturns, vanDays, vanDrops, vanLoads, vanVisits } from '@/server/db/drizzle/schema';
+import { customerAddresses, customers, orders, shifts, vanDayCollections, vanOfflineDocs, vanDayOrders, vanDayReturns, vanDays, vanDrops, vanLoads, vanVisits } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import { parseCount } from '@/server/domains/selling/shifts/shift-rules';
@@ -57,7 +57,8 @@ export class VanRunService {
     if (day === undefined) return null;
     const visits = await this.db.select({ name: customers.name, status: vanVisits.status }).from(vanVisits).innerJoin(customers, eq(customers.id, vanVisits.customerId)).where(eq(vanVisits.dayId, dayId)).orderBy(asc(vanVisits.sequence));
     const drops = await this.db.select({ number: orders.orderNumber }).from(vanDrops).innerJoin(orders, eq(orders.id, vanDrops.orderId)).where(and(eq(vanDrops.dayId, dayId), eq(vanDrops.state, 'planned'))).orderBy(asc(vanDrops.createdAt));
-    return backProblem({ dayStatus: day.status, visits, openDeliveries: drops.map((d) => d.number) });
+    const [waiting] = await this.db.select({ n: sql<string>`COUNT(*)::text` }).from(vanOfflineDocs).where(and(eq(vanOfflineDocs.dayId, dayId), inArray(vanOfflineDocs.status, ['parked', 'rejected'])));
+    return backProblem({ dayStatus: day.status, visits, openDeliveries: drops.map((d) => d.number), needsAttention: Number(waiting?.n ?? 0) });
   }
 
   /** The rep says they are back at the depot: every visit is finished or skipped and every delivery has its result. Selling stops; the unload and the count follow. */

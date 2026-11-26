@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backProblem, reconcileProblem, unloadProblem } from './back';
+import { attentionProblem, backProblem, reconcileProblem, unloadProblem } from './back';
 
 describe('saying the day is back', () => {
   const ok = { dayStatus: 'out', visits: [{ name: 'Duka 1', status: 'done' }, { name: 'Duka 2', status: 'skipped' }, { name: 'Duka 3', status: 'closed_shop' }], openDeliveries: [] };
@@ -16,6 +16,20 @@ describe('saying the day is back', () => {
   it('is only for a day that is out', () => {
     expect(backProblem({ ...ok, dayStatus: 'planned' })).toContain('out on the route');
     expect(backProblem({ ...ok, dayStatus: 'returning' })).toContain('out on the route');
+  });
+});
+
+describe('what from the phone needs a person', () => {
+  it('says how many things, in the singular and the plural, and nothing when there are none', () => {
+    expect(attentionProblem(0)).toBeNull();
+    expect(attentionProblem(1)).toBe('1 thing sent from the phone still needs a person. Look at it under Needs attention first.');
+    expect(attentionProblem(3)).toBe('3 things sent from the phone still need a person. Look at them under Needs attention first.');
+  });
+  it('stops the day coming back, after the visits and the deliveries', () => {
+    const ok = { dayStatus: 'out', visits: [{ name: 'Duka', status: 'done' }], openDeliveries: [] };
+    expect(backProblem({ ...ok, needsAttention: 2 })).toContain('2 things sent from the phone');
+    expect(backProblem({ ...ok, needsAttention: 0 })).toBeNull();
+    expect(backProblem({ ...ok, visits: [{ name: 'Duka', status: 'planned' }], needsAttention: 2 })).toContain('has not been finished');
   });
 });
 

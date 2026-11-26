@@ -5458,6 +5458,67 @@ export const vanDayShortages = pgTable(
   ],
 );
 
+/** Whether reps may keep working from a van with no connection, and its limits (docs/architecture/van-sales.md §9). Off until a company switches it on, behind its own permission. */
+export const vanOfflineSettings = pgTable(
+  'van_offline_settings',
+  {
+    companyId: uuid('company_id').primaryKey().references(() => companySettings.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(false),
+    /** The most that may be put on customers' accounts from one day's phone with no signal (KES). */
+    maxCreditPerDay: numeric('max_credit_per_day', { precision: 14, scale: 2 }).notNull().default('20000'),
+    /** The longest a document may wait on the phone before it is sent, in hours. */
+    maxHours: integer('max_hours').notNull().default(24),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('van_offline_settings_chk', sql`${t.maxCreditPerDay} >= 0 AND ${t.maxHours} BETWEEN 1 AND 168`)],
+);
+
+/** The secret kept with a van day, sealed, from which the phone signs each document it writes offline. */
+export const vanDayKeys = pgTable('van_day_keys', {
+  dayId: uuid('day_id').primaryKey().references(() => vanDays.id, { onDelete: 'cascade' }),
+  companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+  secret: text('secret').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * What the rep's phone wrote with no signal and later sent (docs/architecture/van-sales.md §9): each kept whole, with what was done with it. A
+ * document is never lost and never done twice (its key is unique), and what was received is never changed: only what became of it is.
+ */
+export const vanOfflineDocs = pgTable(
+  'van_offline_docs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    visitId: uuid('visit_id').notNull().references(() => vanVisits.id, { onDelete: 'restrict' }),
+    docKey: uuid('doc_key').notNull(),
+    kind: text('kind').notNull(),
+    deviceRef: text('device_ref').notNull(),
+    /** The time on the phone's clock: kept beside the server's, never used for order. */
+    deviceTime: timestamp('device_time', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    status: text('status').notNull(),
+    flags: jsonb('flags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    reason: text('reason'),
+    /** The order number (or other result) it became, when it became one. */
+    result: text('result'),
+    total: numeric('total', { precision: 14, scale: 2 }),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_offline_docs_key_uidx').on(t.docKey),
+    index('van_offline_docs_day_idx').on(t.dayId, t.status),
+    index('van_offline_docs_review_idx').on(t.companyId, t.receivedAt).where(sql`${t.status} IN ('needs_review', 'parked', 'rejected')`),
+    check('van_offline_docs_kind_chk', sql`${t.kind} IN ('arrive','finish','skip','closed_shop','sale','order')`),
+    check('van_offline_docs_status_chk', sql`${t.status} IN ('accepted','needs_review','parked','rejected','discarded')`),
+    check('van_offline_docs_total_chk', sql`${t.total} IS NULL OR ${t.total} >= 0`),
+  ],
+);
+
 /**
  * What happened to a van day, in order, each with its server time, who did it and why: append-only (a database trigger refuses any change
  * or delete). The day's status is a projection of this.

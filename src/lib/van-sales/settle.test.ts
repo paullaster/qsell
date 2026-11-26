@@ -56,5 +56,7 @@ describe('closing the day', () => {
     expect(closeDayProblem({ ...ok, undecided: 3 })).toBe('3 shortages are still to be decided.');
     expect(closeDayProblem({ ...ok, shift: 'open' })).toContain('not been counted');
     expect(closeDayProblem({ ...ok, shift: 'closing' })).toContain('waiting for approval');
+    expect(closeDayProblem({ ...ok, needsAttention: 1 })).toContain('1 thing sent from the phone');
+    expect(closeDayProblem({ ...ok, needsAttention: 0 })).toBeNull();
   });
 });

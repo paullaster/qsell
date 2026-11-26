@@ -1611,6 +1611,13 @@
       "when": 1795719999362,
       "tag": "0229_pwa_app_name",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1795723456576,
+      "tag": "0230_van_offline",
+      "breakpoints": true
     }
   ]
 }

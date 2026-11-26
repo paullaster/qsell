@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { customers, orders, orderTenders, vanDayOrders, vanVisits } from '@/server/db/drizzle/schema';
+import { customers, orders, orderTenders, products, vanDayOrders, vanVisits } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { CashSaleService, SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
@@ -9,6 +9,7 @@ import type { SalesOrderLineInput } from '@/server/domains/selling/domain/sales-
 import { readDayStatus } from '@/lib/van-sales/days';
 import { isId } from '@/lib/van-sales/people';
 import { readOrder, readSale, readSaleLines, repSaleProblem, creditAmountProblem, type SaleKind, type SaleLine } from '@/lib/van-sales/sell';
+import type { DocLine, DocTender } from '@/lib/van-sales/offline';
 import { routeModeProblem, type RouteMode } from '@/lib/van-sales/settings';
 import { recordDayEvent } from './day-events';
 import { VanSalesError } from './errors';
@@ -71,7 +72,7 @@ export class VanSaleService {
   ) {}
 
   /** What the rep may do at this visit: the day is out, its mode allows it, the visit is under way and the customer can be sold to. */
-  private async scene(companyId: string, actor: Actor, dayId: string, visitId: string, maySell: boolean, what: 'sell' | 'order' = 'sell') {
+  private async scene(companyId: string, actor: Actor, dayId: string, visitId: string, maySell: boolean, what: 'sell' | 'order' = 'sell', offline = false) {
     const own = await ownDay(this.db, companyId, actor, dayId, maySell);
     if (readDayStatus(own.d.status) !== 'out') throw new VanSalesError('Selling is done while the day is out on the route. Send the day out first.');
     const modeProblem = routeModeProblem(await this.settings.current(companyId), modeOf(own.d.mode));
@@ -83,8 +84,9 @@ export class VanSaleService {
     const [visit] = await this.db.select({ v: vanVisits, name: customers.name, customerId: customers.id, blocked: customers.blocked, isActive: customers.isActive }).from(vanVisits).innerJoin(customers, eq(customers.id, vanVisits.customerId)).where(and(eq(vanVisits.id, visitId), eq(vanVisits.dayId, dayId))).limit(1);
     if (visit === undefined) throw new VanSalesError('That visit could not be found on this day.');
     if (visit.v.status !== 'arrived') throw new VanSalesError(`Arrive at ${visit.name} before selling to them.`);
-    if (!visit.isActive) throw new VanSalesError(`${visit.name} is no longer in use, so nothing can be sold to them.`);
-    if (visit.blocked !== 'none') throw new VanSalesError(`${visit.name} is blocked, so nothing can be sold to them.`);
+    // A sale written with no signal has already happened: it is taken in and flagged, not refused, if the customer was stopped in the meantime.
+    if (!offline && !visit.isActive) throw new VanSalesError(`${visit.name} is no longer in use, so nothing can be sold to them.`);
+    if (!offline && visit.blocked !== 'none') throw new VanSalesError(`${visit.name} is blocked, so nothing can be sold to them.`);
     const limits = { maxDiscountPercent: Number(own.limits.maxDiscountPercent), maxCreditPerDay: Number(own.limits.maxCreditPerDay), mayOverridePrice: own.limits.mayOverridePrice, maySellOnCredit: own.limits.maySellOnCredit };
     return { own, visit, limits, vanLocationId: own.vanLocationId ?? '', who: { userId: actor.id ?? '', branchId: what === 'order' ? own.d.branchId : null } };
   }
@@ -107,6 +109,54 @@ export class VanSaleService {
   private pricedAs(asOrder: boolean, kind: SaleKind): 'sales_order' | 'credit_sale' | 'pos_cash_sale' {
     if (asOrder) return 'sales_order';
     return kind === 'credit' ? 'credit_sale' : 'pos_cash_sale';
+  }
+
+  /**
+   * A sale the phone wrote with no signal, taken in now. The customer already paid or took the goods at the price on the phone, so it is made at that
+   * price, never a higher one; whatever differs from today (the price, a customer stopped in the meantime, credit past a limit) is returned as a flag
+   * for a person to look at, not refused. A sale whose stock is not on the van is refused by the stock rules and is parked by the caller.
+   */
+  async sellOffline(companyId: string, actor: Actor, dayId: string, doc: { visitId: string; key: string; sale: SaleKind; lines: DocLine[]; tenders: DocTender[]; total: number }, maySell: boolean): Promise<{ sale: VanSaleView; flags: string[] }> {
+    const sc = await this.scene(companyId, actor, dayId, doc.visitId, maySell, 'sell', true);
+    const flags: string[] = [];
+    if (sc.visit.blocked !== 'none' || !sc.visit.isActive) flags.push('customer_blocked');
+    const plain = doc.lines.map((l) => ({ productId: l.productId, quantity: l.quantity }));
+    const problem = repSaleProblem(sc.limits, { kind: doc.sale, lines: plain });
+    if (problem !== null) throw new VanSalesError(problem);
+    const priced = await this.salesOrders.price(companyId, sc.who, { customerId: sc.visit.customerId, lines: plain, paymentMethod: 'counter', neededOn: '', holdUntilPaid: false }, doc.sale === 'credit' ? 'credit_sale' : 'pos_cash_sale').catch(() => null);
+    if (priced?.ok === true && Math.abs(priced.total - doc.total) > 0.005) flags.push('price_differs');
+    const quoted = await this.quotedOf(doc.lines, doc.total);
+    const input = { customerId: sc.visit.customerId, lines: plain };
+    if (doc.sale === 'cash') {
+      if (sc.own.d.shiftId === null) throw new VanSalesError('The van\'s till is not open, so a cash sale cannot be taken in.');
+      const result = await this.cashSales.complete(companyId, sc.who, { ...input, tenders: doc.tenders, saleKey: doc.key, fromLocationId: sc.vanLocationId, offline: quoted });
+      if (!result.ok) {
+        if (result.unfinished !== undefined) await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, result.unfinished.orderId, 'cash', 0, result.unfinished.orderNumber, sc.visit.name);
+        throw new VanSalesError(result.error);
+      }
+      await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, result.sale.orderId, 'cash', result.sale.total, result.sale.orderNumber, sc.visit.name);
+      return { sale: { ...result.sale, kind: 'cash' }, flags };
+    }
+    if (creditAmountProblem(sc.limits, doc.total, await this.creditGiven(sc.own.d.id)) !== null) flags.push('over_rep_credit_limit');
+    const placed = await this.salesOrders.place(companyId, sc.who, { ...input, paymentMethod: 'counter', neededOn: '', holdUntilPaid: false }, 'credit_sale', { idempotencyKey: doc.key, fromLocationId: sc.vanLocationId, quotedItems: quoted.quotedItems, quotedTotals: quoted.quotedTotals, skipOfferedCheck: true });
+    if (!placed.ok) throw new VanSalesError(placed.error);
+    if (placed.waitingForApproval) flags.push('over_credit_limit');
+    const summary = await this.cashSales.summary(placed.orderId);
+    await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, placed.orderId, 'credit', summary.total, placed.orderNumber, sc.visit.name);
+    return { sale: { ...summary, kind: 'credit' }, flags };
+  }
+
+  /** The prices a customer was charged, as the quoted lines and totals the order writer takes: the price on the phone, tax included, never re-priced. */
+  private async quotedOf(lines: DocLine[], total: number) {
+    const rows = await this.db.select({ id: products.id, name: products.name, sku: products.sku, taxRate: products.taxRate }).from(products).where(inArray(products.id, lines.map((l) => l.productId)));
+    const money = (n: number): number => Math.round(n * 100) / 100;
+    const quotedItems = lines.map((l) => {
+      const p = rows.find((r) => r.id === l.productId);
+      return { productId: l.productId, quantity: l.quantity, productName: p?.name ?? '', sku: p?.sku ?? '', lineAmount: money(l.unitPrice * l.quantity), taxRate: Number(p?.taxRate ?? 0), isTaxInclusive: true };
+    });
+    let tax = 0;
+    for (const q of quotedItems) tax += q.lineAmount * (q.taxRate / (100 + q.taxRate));
+    return { quotedItems, quotedTotals: { subtotal: money(total - tax), tax: money(tax), shippingFee: 0, totalAmount: total } };
   }
 
   /** The ways a sale paid now can be paid in this branch (cash, M-Pesa, card). */

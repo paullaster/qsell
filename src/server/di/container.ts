@@ -40,6 +40,7 @@ import { VanRunService } from '@/server/domains/van-sales/run';
 import { VanCashService } from '@/server/domains/van-sales/cash';
 import { VanCollectionService } from '@/server/domains/van-sales/collections';
 import { VanReturnService } from '@/server/domains/van-sales/returns';
+import { VanOfflineService } from '@/server/domains/van-sales/offline';
 import { VanSettleService } from '@/server/domains/van-sales/settle';
 import { RepAppService } from '@/server/domains/van-sales/rep-app';
 import { VanDropService } from '@/server/domains/van-sales/drops';
@@ -453,6 +454,7 @@ export interface AppContainer {
   vanCollections: VanCollectionService;
   vanReturns: VanReturnService;
   vanSettle: VanSettleService;
+  vanOffline: VanOfflineService;
   repApp: RepAppService;
   vanSales: VanSaleService;
   tillSettings: TillSettingsService;
@@ -740,6 +742,7 @@ export function getContainer(): AppContainer {
   const vanCollections = new VanCollectionService(drizzleDb, decisionLog, finance, shifts, cashSales);
   const vanRun = new VanRunService(drizzleDb, decisionLog, shifts, vanDays, vanSalesSettings);
   const vanSales = new VanSaleService(drizzleDb, decisionLog, cashSales, salesOrders, vanSalesSettings);
+  const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders);
   const preparation = new PreparationService(drizzleDb);
   const packageGroups = new PackageGroupService(drizzleDb, packageShop, packageOrders);
   const packageQuoteRequests = new PackageQuoteRequestService(drizzleDb, packageShop, packageOrders);
@@ -939,6 +942,7 @@ export function getContainer(): AppContainer {
     vanCollections,
     vanReturns,
     vanSettle,
+    vanOffline,
     repApp,
     vanSales,
     tillSettings,
