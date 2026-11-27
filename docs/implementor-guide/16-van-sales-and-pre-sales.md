@@ -159,6 +159,14 @@ Only where the company has switched on *Working with no signal* (Settings › Sa
 4. **Sending.** When the signal returns, what was written is sent in the order it was written, without being asked, and the page says what became of each. The page also has **Send now**. The rep's own day screen shows what is still on the phone, and **I am back at the depot** stays disabled until it is sent.
 5. **What the office sees.** A document that could not be made when it arrived, such as stock that is not on the van, is kept for a person and shown under the day's attention list. The day cannot come back or be closed until it is dealt with.
 
+### Sales › Van sales › From the phones (`/admin/van-sales/attention`)
+For people allowed to reconcile van days. It lists what reps wrote with no signal that needs a person, newest first: what it was (sale, order, arrival and so on), the customer, the rep, the day (a link), the phone's reference and when it was written.
+1. **Waiting for the office.** The server could not make it when it arrived, usually because the stock was not on the van. The card says why. **Try again** makes it from what was received once the stock has been put right; if it still cannot be made, the card says so and keeps it. What follows it at the same visit waits behind it.
+2. **Refused.** The rules did not allow it (for example the day was no longer out). Nothing was made. It can only be given up.
+3. **Taken in with a difference.** It was made, and the card lists the differences (price changed since, customer stopped, credit passed a limit). **Looked at** removes it from the list.
+4. **Give up** asks for a reason of 3 to 200 characters in place, and **Keep it** puts everything back. A document given up is not in the books, is kept with its reason and who gave it up, and what it was about has to be put right another way.
+A day cannot come back, and cannot be closed, while anything is waiting or refused. An empty list says nothing is waiting.
+
 ### Coming back and unloading, on a van day's page
 1. **I am back at the depot** (the rep, from the day's **End of the day** panel). Available once every visit is finished or skipped and every delivery has its result (delivered, refused or not delivered); until then the panel says what is in the way, by name. The day moves to *Back at the depot*, and selling, orders, collections and returns stop.
 2. **Unload the van** (the rep, on a day with a van). Everything the system says is on the van goes back to the warehouse as a transfer, which leaves the van at once (or after approval, where the company asks for transfers to be approved). It appears among the day's loads as *Unload*, *On its way to the warehouse*. Stock held on the van for a delivery that was refused is let go so it can leave.

@@ -8,7 +8,7 @@ const names = (list: readonly string[]): string => (list.length <= 3 ? list.join
 /** What from the phone, written with no signal, still needs a person: parked or refused, so it is not yet in the books. */
 export function attentionProblem(count: number): string | null {
   if (count <= 0) return null;
-  return `${String(count)} ${count === 1 ? 'thing' : 'things'} sent from the phone still ${count === 1 ? 'needs' : 'need'} a person. Look at ${count === 1 ? 'it' : 'them'} under Needs attention first.`;
+  return `${String(count)} ${count === 1 ? 'thing' : 'things'} sent from the phone still ${count === 1 ? 'needs' : 'need'} a person. Look at ${count === 1 ? 'it' : 'them'} under From the phones first.`;
 }
 
 export function backProblem(f: { dayStatus: string; visits: readonly { name: string; status: string }[]; openDeliveries: readonly string[]; needsAttention?: number }): string | null {

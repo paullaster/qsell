@@ -22,8 +22,8 @@ describe('saying the day is back', () => {
 describe('what from the phone needs a person', () => {
   it('says how many things, in the singular and the plural, and nothing when there are none', () => {
     expect(attentionProblem(0)).toBeNull();
-    expect(attentionProblem(1)).toBe('1 thing sent from the phone still needs a person. Look at it under Needs attention first.');
-    expect(attentionProblem(3)).toBe('3 things sent from the phone still need a person. Look at them under Needs attention first.');
+    expect(attentionProblem(1)).toBe('1 thing sent from the phone still needs a person. Look at it under From the phones first.');
+    expect(attentionProblem(3)).toBe('3 things sent from the phone still need a person. Look at them under From the phones first.');
   });
   it('stops the day coming back, after the visits and the deliveries', () => {
     const ok = { dayStatus: 'out', visits: [{ name: 'Duka', status: 'done' }], openDeliveries: [] };

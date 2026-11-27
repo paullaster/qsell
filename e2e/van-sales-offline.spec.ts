@@ -81,3 +81,44 @@ test.describe('van sales: working with no signal', () => {
     await expect(visits.first()).toContainText('Done', { timeout: 90_000 });
   });
 });
+
+test.describe('van sales: what the phones sent that needs a person', () => {
+  test('a sale the van could not cover waits for the office, which tries it again (still short), then gives it up with a reason', async ({ page }, testInfo) => {
+    test.slow();
+    const phone = testInfo.project.name === 'phone';
+    const tag = `or${String(Date.now()).slice(-6)}${phone ? 'p' : 'd'}`;
+    const fixture = vanTool('day-route', tag, 'admin');
+    const routeName = fixture.route ?? '';
+    const place = `VOR${tag}`.toUpperCase();
+    makePlace(place, `Review warehouse ${tag}`);
+    const soda = stockedProduct(tag, 40, place);
+    vanTool('par', routeName, soda.id, '20');
+    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 5 : 4));
+    const parked = vanTool('parked-doc', dayFix.dayId ?? '');
+    expect(parked.status).toBe('parked');
+
+    // The office sees it.
+    await page.goto('/admin/van-sales/attention');
+    await expect(page.getByRole('heading', { name: 'From the phones', level: 1 })).toBeVisible({ timeout: 90_000 });
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
+    const row = page.getByTestId('review-row').filter({ hasText: parked.ref ?? '' });
+    await expect(row).toContainText('Waiting for the office', { timeout: 60_000 });
+    await expect(row).toContainText('Insufficient');
+
+    // Trying again does not help while the stock is short; the card says so and keeps it.
+    await expect(async () => {
+      await row.getByRole('button', { name: /^Try .* again$/ }).click();
+      await expect(page.getByRole('status').or(page.getByRole('alert')).filter({ hasText: 'could not be made yet' })).toBeVisible({ timeout: 6000 });
+    }).toPass({ timeout: 90_000 });
+    await expect(row).toContainText('Waiting for the office');
+
+    // Giving it up needs a reason, which is asked for in place.
+    await row.getByRole('button', { name: /^Give up / }).click();
+    const form = page.getByRole('form', { name: /^Give up / });
+    await expect(form.getByRole('button', { name: 'Give it up' })).toBeDisabled();
+    await form.getByLabel('Why is it given up?').fill('The stock was never on the van');
+    await form.getByRole('button', { name: 'Give it up' }).click();
+    await expect(page.getByTestId('review-row').filter({ hasText: parked.ref ?? '' })).toHaveCount(0, { timeout: 30_000 });
+  });
+});

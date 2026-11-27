@@ -344,4 +344,7 @@ A drop is delivering a pre-sold order from the van on a van day. Reading the cod
 - **Browser library** (`src/lib/offline-van/`): `outbox.ts` (pure: the reference VAN-<phone>-<n>, order, where each visit stands, what is left on the van and in the day's credit room, arriving/finishing rules, what a send's answer means), `store.ts` (IndexedDB `qsell-offline-van`: packs, outbox, phone name and counter; forgets other days, never what is still waiting), `sign.ts` (WebCrypto HMAC over the same canonical text as the server), `ready.ts` (gets the pack and registers `public/rep-sw.js` for `/rep`), `sync.ts` (sends in order, one at a time; stops at the first with no answer).
 - **Service worker** keeps only `/rep/offline` and the site's built static files; the day, the pack and what the rep writes are never cached by it.
 - **Screens:** `app/rep/offline` (page) with `OfflineVanClient` and the sell/order forms; `OfflinePanel` on the rep's day; `EndPanel` refuses coming back while documents are still on the phone; the setting card on Settings › Sales › Van sales.
-- **Not yet:** offline collections and returns, the office's review screen for parked and refused documents (retry, give up, acknowledge), commission.
+- **Not yet:** offline collections and returns, commission.
+
+### V-10d (2026-11-27): the office's review screen
+- `/admin/van-sales/attention` ("From the phones", `van_sales:reconcile`) lists parked, refused and accepted-with-a-difference documents through `vanOfflineReviewAction`; try again, give up (reason of 3 to 200 characters, kept in the decision log) and looked at use the existing `VanOfflineService` methods. The day's back and close guards point to it. The setting card was built in V-10c.

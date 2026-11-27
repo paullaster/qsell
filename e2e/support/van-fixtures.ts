@@ -9,6 +9,7 @@
  *   tsx e2e/support/van-fixtures.ts out-day <route name> <place code> <date>  a day planned, loaded from that place as the route's usual stock suggests, signed for and sent out, as the e2e admin rep
  *   tsx e2e/support/van-fixtures.ts decide <day id> <reason>  the office decides the shortages of a day (the e2e admin is the rep, and the rep does not decide their own)
  *   tsx e2e/support/van-fixtures.ts offline-on <any>  lets reps work with no signal (set under Van sales)
+ *   tsx e2e/support/van-fixtures.ts parked-doc <day id>  what the rep's phone sent that the van's stock could not meet (an arrival and a sale of far too much), parked for the office
  *   tsx e2e/support/van-fixtures.ts refundable <any>  lets cash pay customers back (set under Payment methods)
  *   tsx e2e/support/van-fixtures.ts owe <customer name> <amount>  an open invoice on that customer's account (a credit sale leaves one)
  *   tsx e2e/support/van-fixtures.ts limit <van name> <amount>  the most cash the van should carry (set under Vans)
@@ -217,6 +218,36 @@ async function offlineOn(): Promise<Record<string, string>> {
   return { offline: 'on' };
 }
 
+/** What the phone of the e2e admin (the rep) sent that the van's stock could not meet: an arrival, then a sale of far more than is on the van, which the server parks. */
+async function parkedDoc(dayId: string): Promise<Record<string, string>> {
+  const { randomUUID } = await import('node:crypto');
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const { users } = await import('@/server/db/drizzle/schema');
+  const { eq } = await import('drizzle-orm');
+  const { getContainer } = await import('@/server/di/container');
+  const { signDoc } = await import('@/server/domains/van-sales/offline');
+  const { E2E_ADMIN_EMAIL } = await import('./constants');
+  const c = getContainer();
+  const company = await c.companySettings.ensureSeeded();
+  const [admin] = await db.select({ id: users.id }).from(users).where(eq(users.email, E2E_ADMIN_EMAIL));
+  if (admin === undefined) throw new Error('e2e fixture: the e2e admin does not exist');
+  const pack = await c.vanOffline.pack(company.id, { type: 'user', id: admin.id }, dayId, true);
+  const visit = pack.visits[0];
+  const product = pack.products[0];
+  const method = pack.methods[0];
+  if (visit === undefined || product === undefined || method === undefined) throw new Error('e2e fixture: the pack has no visit, product or way of paying');
+  const price = visit.prices[product.id] ?? 0;
+  const make = (body: Parameters<typeof signDoc>[1]['body'], ref: string) => {
+    const doc = { key: randomUUID(), dayId, visitId: visit.id, deviceRef: ref, deviceTime: new Date().toISOString(), body };
+    return { ...doc, signature: signDoc(pack.secret, doc) };
+  };
+  const ref = `VAN-FX-${String(Date.now()).slice(-5)}`;
+  await c.vanOffline.ingest(company.id, { userId: admin.id }, make({ kind: 'arrive', position: null }, `${ref}A`), true);
+  const quantity = 9000;
+  const sale = await c.vanOffline.ingest(company.id, { userId: admin.id }, make({ kind: 'sale', sale: 'cash', lines: [{ productId: product.id, quantity, unitPrice: price }], tenders: [{ methodId: method.id, amount: Math.round(quantity * price * 100) / 100, reference: 'FX' }], total: Math.round(quantity * price * 100) / 100 }, `${ref}S`), true);
+  return { ref: `${ref}S`, status: sale.ok ? sale.status : sale.error, customer: visit.name };
+}
+
 async function main(): Promise<void> {
   const [command, tag, count, third] = process.argv.slice(2);
   let result: Record<string, string> | null = null;
@@ -230,6 +261,7 @@ async function main(): Promise<void> {
   if (command === 'owe' && tag !== undefined && count !== undefined) result = await owe(tag, count);
   if (command === 'refundable') result = await refundable();
   if (command === 'offline-on') result = await offlineOn();
+  if (command === 'parked-doc' && tag !== undefined) result = await parkedDoc(tag);
   if (command === 'decide' && tag !== undefined && count !== undefined) result = await decideShortages(tag, count);
   if (command === 'out-day' && tag !== undefined && count !== undefined && third !== undefined) result = await outDay(tag, count, third);
   if (command === 'par' && tag !== undefined && count !== undefined && third !== undefined) result = await par(tag, count, third);

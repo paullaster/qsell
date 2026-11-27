@@ -201,6 +201,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
             icon: 'Users',
             permission: 'van_sales:read',
           },
+          {
+            id: 'van-sales-attention',
+            title: 'From the phones',
+            name: 'van-sales-attention',
+            href: '/admin/van-sales/attention',
+            description: 'What reps wrote with no signal that needs a person: try again, give up, or mark as looked at',
+            icon: 'ClipboardList',
+            permission: 'van_sales:reconcile',
+          },
         ],
       },
       {
