@@ -20,6 +20,11 @@ export interface ReserveInput {
   channel: SalesChannel;
   /** The order's branch: locations of that branch are tried first. */
   branchId?: string | null;
+  /**
+   * Take the stock from this one place and no other: a sale made from a van is issued from the van, whatever channel it came through and
+   * whether or not the place is sellable to that channel. Short stock there is a refusal, never a quiet draw from another place.
+   */
+  fromLocationId?: string | null;
   /** When the hold lapses if nothing settles it. None holds it until settled or released. */
   expiresAt?: Date | null;
   actor: string;
@@ -86,10 +91,15 @@ export class StockReservations {
     if (remaining.length === 0) return { ok: true, reserved: [] };
 
     const branch = input.branchId ?? null;
+    const pinned = input.fromLocationId ?? null;
     const candidates = await tx
       .select({ id: stockLocations.id, code: stockLocations.code })
       .from(stockLocations)
-      .where(and(eq(stockLocations.companyId, input.companyId), eq(stockLocations.isActive, true), eq(stockLocations.isSellable, true), sql`${input.channel} = ANY (${stockLocations.sellsChannels})`))
+      .where(
+        pinned === null
+          ? and(eq(stockLocations.companyId, input.companyId), eq(stockLocations.isActive, true), eq(stockLocations.isSellable, true), sql`${input.channel} = ANY (${stockLocations.sellsChannels})`)
+          : and(eq(stockLocations.companyId, input.companyId), eq(stockLocations.isActive, true), eq(stockLocations.id, pinned)),
+      )
       .orderBy(sql`COALESCE(${stockLocations.branchId} = ${branch}::uuid, false) DESC`, sql`${stockLocations.isDefault} DESC`, asc(stockLocations.code));
 
     // Lock every balance that could supply these lines, always in the same order.
@@ -502,6 +512,33 @@ export class StockReservations {
     }
     if (input.refType === 'order') await this.journalSettlement(tx, input.refId, input.actor, 'order_cancellation_release', perProduct, `Released reservation for order ${input.refId}. ${input.reason}`.trim());
     return { released, holds: holds.length };
+  }
+
+  /**
+   * Lets go of a document's holds because the stock is leaving on a load that will carry it to the customer, not because the order is off:
+   * the shelves are freed so the load can be shipped, and nothing is written to the journal of cancellations. Returns what was held and
+   * under which channel, so the stock can be held again on the van, or at the warehouse if the load never gets there.
+   */
+  async setAsideIn(tx: Tx, input: SettleInput & { reason: string }): Promise<{ lines: { productId: string; quantity: number }[]; channel: string | null }> {
+    const holds = await this.openHolds(tx, input.refType, input.refId);
+    const per = new Map<string, number>();
+    let channel: string | null = null;
+    for (const h of holds) {
+      const left = round(h.quantity - h.consumed - h.released);
+      if (left <= 0) continue;
+      await tx
+        .update(stockBalances)
+        .set({ reserved: sql`GREATEST(${stockBalances.reserved} - ${left}, 0)`, version: sql`${stockBalances.version} + 1`, updatedAt: sql`now()` })
+        .where(and(eq(stockBalances.productId, h.productId), eq(stockBalances.locationId, h.locationId), eq(stockBalances.shard, h.shard)));
+      await tx
+        .update(stockReservations)
+        .set({ released: sql`${stockReservations.released} + ${left}`, state: h.consumed > 0 ? 'consumed' : 'released', reason: input.reason.slice(0, 300), stateChangedAt: sql`now()` })
+        .where(eq(stockReservations.id, h.id));
+      per.set(h.productId, round((per.get(h.productId) ?? 0) + left));
+      const recorded = (h.sourcing as { channel?: unknown } | null)?.channel;
+      if (channel === null && typeof recorded === 'string') channel = recorded;
+    }
+    return { lines: [...per].map(([productId, quantity]) => ({ productId, quantity })), channel };
   }
 
   async release(input: SettleInput & { reason: string; expired?: boolean }): Promise<{ released: number; holds: number }> {

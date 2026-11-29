@@ -36,6 +36,7 @@ Set these **environment variables** for each target:
 | Variable               | Purpose                                                                                                                                                                      |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DEPLOY_HOST`          | SSH-reachable bare-metal host IP or DNS name                                                                                                                                 |
+| `DEPLOY_SSH_PORT`      | Optional. SSH port when the host does not use 22 (leave unset for 22)                                                                                                        |
 | `DEPLOY_USER`          | Dedicated SSH/Compose deployment account                                                                                                                                     |
 | `DEPLOY_PATH`          | Absolute, unique installation directory, e.g. `/opt/qsell` for the existing installation or `/opt/qsell/instances/new-shop`                                                  |
 | `COMPOSE_PROJECT_NAME` | Unique Compose project/volume namespace. **Keep `qsell` for the already deployed installation** so its database and volumes are reused; use a fresh name for a new instance. |

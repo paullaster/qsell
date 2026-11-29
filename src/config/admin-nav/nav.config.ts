@@ -1,5 +1,5 @@
 import type { AdminNavItem } from './types';
-import { reportsNavModules } from './reports-nav';
+import { reportSettingsNav, reportsNavModules } from './reports-nav';
 
 /**
  * Central admin navbar configuration.
@@ -155,6 +155,62 @@ export const ADMIN_NAV: AdminNavItem[] = [
           'Find invoices, see whether each is signed, paid or credited, raise one for an order, and send it again',
         icon: 'Receipt',
         permission: 'sales_invoices:read',
+      },
+      {
+        id: 'van-sales',
+        title: 'Van sales',
+        name: 'van-sales',
+        href: '/admin/van-sales',
+        description: 'Reps who sell from a loaded van or take orders on a route: vans, sales reps and what each may do',
+        icon: 'Truck',
+        permission: 'van_sales:read',
+        subLinks: [
+          {
+            id: 'van-sales-vans',
+            title: 'Vans',
+            name: 'van-sales-vans',
+            href: '/admin/van-sales/vans',
+            description: 'Each van with its own stock and till, its vehicle and its cash limit',
+            icon: 'Truck',
+            permission: 'van_sales:read',
+          },
+          {
+            id: 'van-sales-days',
+            title: 'Van days',
+            name: 'van-sales-days',
+            href: '/admin/van-sales/days',
+            description: 'Plan a day for a route and a date, see the customers to visit, and follow what happens to it',
+            icon: 'CalendarClock',
+            permission: 'van_sales:read',
+          },
+          {
+            id: 'van-sales-routes',
+            title: 'Routes',
+            name: 'van-sales-routes',
+            href: '/admin/van-sales/routes',
+            description: 'The rounds of customers: who is visited, on which days, in what order, and the stock the van starts with',
+            icon: 'MapPin',
+            permission: 'van_sales:read',
+          },
+          {
+            id: 'van-sales-reps',
+            title: 'Sales reps',
+            name: 'van-sales-reps',
+            href: '/admin/van-sales/reps',
+            description: 'The people who sell outside, what they do, and the discount and credit each may give',
+            icon: 'Users',
+            permission: 'van_sales:read',
+          },
+          {
+            id: 'van-sales-attention',
+            title: 'From the phones',
+            name: 'van-sales-attention',
+            href: '/admin/van-sales/attention',
+            description: 'What reps wrote with no signal that needs a person: try again, give up, or mark as looked at',
+            icon: 'ClipboardList',
+            permission: 'van_sales:reconcile',
+          },
+        ],
       },
       {
         id: 'orders',
@@ -1407,7 +1463,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
             title: 'Cash Sales',
             name: 'settings-sales-cash-sales',
             href: '/admin/settings/sales/cash-sales',
-            description: 'How the counter looks: inside the admin page, or as a full-screen till',
+            description: 'How the counter looks, and what the receipt shows about discounts and about the business',
             icon: 'LayoutGrid',
             permission: 'selling_settings:manage',
           },
@@ -1448,8 +1504,18 @@ export const ADMIN_NAV: AdminNavItem[] = [
             icon: 'Wallet',
             permission: 'offline_selling:manage',
           },
+          {
+            id: 'settings-van-sales',
+            title: 'Van sales',
+            name: 'settings-van-sales',
+            href: '/admin/settings/sales/van-sales',
+            description: 'Switch van selling and pre-selling on or off, and set the rules every van day follows: customers off the route, missing stock, overnight stock and where the rep must be',
+            icon: 'Truck',
+            permission: 'van_sales:settings',
+          },
         ],
       },
+      reportSettingsNav(),
       {
         id: 'settings-business-time',
         title: 'Business Time Zone',

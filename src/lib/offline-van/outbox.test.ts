@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import type { OfflineDoc } from '@/lib/van-sales/offline';
+import type { VanPack } from '@/server/domains/van-sales/offline';
+import { afterSend, arriveProblem, creditLeft, deviceRefOf, finishProblem, inOrder, localVisits, pendingOf, sentWords, stockLeft, type OutboxEntry } from './outbox';
+
+const id = (n: number) => `9f1c7e1e-3b0a-4a8e-8d6b-2b4f6f0a1c${String(n).padStart(2, '0')}`;
+const pack = { creditRoom: 1000, visits: [{ id: id(1), status: 'planned' }, { id: id(2), status: 'arrived' }, { id: id(3), status: 'planned' }], products: [{ id: 'prod_a', onVan: 10 }, { id: 'prod_b', onVan: 4 }] } as unknown as VanPack;
+const entry = (n: number, visit: number, body: OfflineDoc['body'], over: Partial<OutboxEntry> = {}): OutboxEntry => ({
+  key: id(10 + n), dayId: id(99), state: 'pending', answer: null, reason: null, tries: 0, words: '',
+  doc: { key: id(10 + n), dayId: id(99), visitId: id(visit), deviceRef: deviceRefOf('AB12', n), deviceTime: `2026-11-26T08:0${String(n)}:00.000Z`, body, signature: 'a'.repeat(64) },
+  ...over,
+});
+const sale = (qty: number, kind: 'cash' | 'credit' = 'cash'): OfflineDoc['body'] => ({ kind: 'sale', sale: kind, lines: [{ productId: 'prod_a', quantity: qty, unitPrice: 100 }], tenders: [], total: qty * 100 });
+
+describe('the reference given to the customer', () => {
+  it('is the phone\'s name and a running number', () => {
+    expect(deviceRefOf('AB12', 7)).toBe('VAN-AB12-0007');
+    expect(deviceRefOf('AB12', 12345)).toBe('VAN-AB12-12345');
+  });
+});
+
+describe('what is waiting, in the order it was written', () => {
+  it('lists the pending ones, oldest first, ties broken by reference', () => {
+    const a = entry(2, 1, { kind: 'closed_shop' });
+    const b = entry(1, 1, { kind: 'closed_shop' }, { state: 'sent' });
+    const c = entry(3, 1, { kind: 'closed_shop' });
+    expect(pendingOf([a, b, c]).map((e) => e.doc.deviceRef)).toEqual(['VAN-AB12-0002', 'VAN-AB12-0003']);
+    expect([c, a, b].sort(inOrder).map((e) => e.doc.deviceRef)).toEqual(['VAN-AB12-0001', 'VAN-AB12-0002', 'VAN-AB12-0003']);
+    const same = { ...a, doc: { ...a.doc, deviceRef: 'VAN-AB12-0001', deviceTime: a.doc.deviceTime } };
+    expect(inOrder(same, a)).toBeLessThan(0);
+  });
+});
+
+describe('where each visit stands on the phone', () => {
+  it('starts as the pack had it and follows what was written', () => {
+    const v = localVisits(pack, [entry(1, 1, { kind: 'arrive', position: null }), entry(2, 1, sale(2)), entry(3, 1, { kind: 'finish', outcome: 'sold', reason: '' }), entry(4, 2, { kind: 'skip', reason: 'Flooded' })]);
+    expect(v.get(id(1))).toMatchObject({ status: 'done', sales: 1, orders: 0 });
+    expect(v.get(id(2))).toMatchObject({ status: 'skipped' });
+    expect(v.get(id(3))).toMatchObject({ status: 'planned', sales: 0 });
+    expect(localVisits(pack, []).get(id(2))?.status).toBe('arrived');
+  });
+  it('counts orders, applies things in the order they were written and ignores a visit that is not on the day', () => {
+    const v = localVisits(pack, [entry(2, 3, { kind: 'order', lines: [{ productId: 'prod_a', quantity: 1, unitPrice: 100 }], neededOn: '', total: 100 }), entry(1, 3, { kind: 'arrive', position: null }), entry(5, 77, { kind: 'closed_shop' })]);
+    expect(v.get(id(3))).toMatchObject({ status: 'arrived', orders: 1 });
+    expect(v.size).toBe(3);
+    expect(localVisits(pack, [entry(2, 3, { kind: 'closed_shop' }), entry(1, 3, { kind: 'arrive', position: null })]).get(id(3))?.status).toBe('closed_shop');
+  });
+});
+
+describe('what is left on the van and in the day\'s credit room', () => {
+  it('takes what was sold from the stock, and what was put on accounts from the room', () => {
+    const left = stockLeft(pack, [entry(1, 1, sale(3)), entry(2, 1, sale(1.5))]);
+    expect(left.get('prod_a')).toBe(5.5);
+    expect(left.get('prod_b')).toBe(4);
+    expect(creditLeft(pack, [entry(1, 1, sale(3, 'credit')), entry(2, 1, sale(2))])).toBe(700);
+    expect(creditLeft(pack, [entry(1, 1, sale(30, 'credit'))])).toBe(0);
+  });
+});
+
+describe('arriving and finishing', () => {
+  const visits = localVisits(pack, []);
+  const names = new Map([[id(1), 'Duka 1'], [id(2), 'Duka 2'], [id(3), 'Duka 3']]);
+  it('one visit under way at a time, and one that is over stays over', () => {
+    expect(arriveProblem(visits, names, id(1))).toBe('Finish the visit at Duka 2 first.');
+    expect(arriveProblem(visits, names, id(2))).toBe('You are already there.');
+    expect(arriveProblem(visits, names, 'x')).toContain('not on this day');
+    const after = localVisits(pack, [entry(1, 2, { kind: 'finish', outcome: 'no_sale', reason: 'Has enough' })]);
+    expect(arriveProblem(after, names, id(1))).toBeNull();
+    expect(arriveProblem(after, names, id(2))).toBe('That visit is over.');
+  });
+  it('a visit with nothing sold or ordered needs its reason', () => {
+    const v = localVisits(pack, []);
+    expect(finishProblem(v.get(id(2)), '')).toContain('Say why nothing was sold');
+    expect(finishProblem(v.get(id(2)), 'Has enough for the week')).toBeNull();
+    expect(finishProblem(v.get(id(1)), 'whatever')).toContain('Arrive at the customer first');
+    const sold = localVisits(pack, [entry(1, 2, sale(1))]);
+    expect(finishProblem(sold.get(id(2)), '')).toBeNull();
+  });
+});
+
+describe('what a send\'s answer means', () => {
+  const e = entry(1, 1, sale(1));
+  it('a document the server took in is sent, with its words', () => {
+    const r = afterSend(e, { ok: true, status: 'accepted', result: 'ORD-1', flags: [] });
+    expect(r).toMatchObject({ kind: 'sent', entry: { state: 'sent', answer: 'accepted', tries: 1 } });
+    expect(sentWords(r.entry, 'ORD-1')).toBe('VAN-AB12-0001 was taken in: ORD-1.');
+    expect(sentWords({ ...r.entry, answer: 'needs_review' }, null)).toContain('the office will look at a difference');
+  });
+  it('a document the server kept for a person is sent, with the reason', () => {
+    const parked = afterSend(e, { ok: true, status: 'parked', reason: 'Insufficient inventory', flags: [] });
+    expect(parked).toMatchObject({ kind: 'sent', entry: { answer: 'parked', reason: 'Insufficient inventory' } });
+    expect(sentWords(parked.entry, null)).toContain('waiting for a person');
+    const rejected = afterSend(e, { ok: true, status: 'rejected', reason: 'Changed', flags: [] });
+    expect(sentWords(rejected.entry, null)).toBe('VAN-AB12-0001 could not be taken in: Changed');
+  });
+  it('a document with no answer stays and is tried again; one that can never be taken stays with its reason', () => {
+    expect(afterSend(e, { thrown: true })).toMatchObject({ kind: 'keep', entry: { state: 'pending', tries: 1 } });
+    expect(afterSend(e, { ok: false, error: 'Something went wrong.' })).toMatchObject({ kind: 'keep', entry: { state: 'pending', reason: 'Something went wrong.' } });
+    expect(afterSend(e, { ok: false, error: 'Working with no signal is switched off, so this cannot be taken in.' })).toMatchObject({ kind: 'keep', entry: { state: 'attention' } });
+    expect(afterSend(e, { ok: false, error: 'This is not from one of your days.' })).toMatchObject({ kind: 'keep', entry: { state: 'attention' } });
+  });
+});

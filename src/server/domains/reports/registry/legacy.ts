@@ -64,6 +64,7 @@ function legacy(l: Legacy): ReportDefinition {
 const FINANCE = '10-finance-general-ledger-and-accounts-receivable.md';
 const VENDORS = '09-vendor-management-procurement-and-payables.md';
 const DELIVERY = '06-delivery-logistics-and-field-dispatch.md';
+const VAN = '16-van-sales-and-pre-sales.md';
 const PRICING = '04-pricing-engine-promotions-and-margins.md';
 
 export const LEGACY_REPORTS: readonly ReportDefinition[] = [
@@ -130,6 +131,17 @@ export const LEGACY_REPORTS: readonly ReportDefinition[] = [
     docs: { file: VENDORS, heading: 'Vendor Scorecards' },
   }),
 
+  // ---- van sales ----
+  legacy({
+    code: 'van-sales',
+    title: 'report.van_sales.title',
+    question: 'report.van_sales.question',
+    family: 'sales',
+    href: '/admin/reports/van-sales',
+    permissions: ['van_sales:report'],
+    keywords: ['van sales', 'van report', 'route sales', 'rep sales', 'strike rate', 'sales rep performance', 'pre-sell', 'drop size'],
+    docs: { file: VAN, heading: 'The van sales report' },
+  }),
   // ---- delivery ----
   legacy({
     code: 'delivery-report',

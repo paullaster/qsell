@@ -64,6 +64,7 @@ passed as an environment variable (which wins over the file).
 | `INSTANCE_ID`          | yes      | –                                 | Lowercase letters, digits, hyphens (max 40). Becomes the GitHub Environment and Nginx snippet name. |
 | `PUBLIC_DOMAIN`        | yes      | –                                 | Bare hostname (`shop.example.com`). No `https://`, slash or port.                                   |
 | `DEPLOY_HOST`          | yes\*    | –                                 | IP/DNS GitHub Actions SSHs to. \*GitHub step only.                                                  |
+| `DEPLOY_SSH_PORT`      | no       | `22`                              | SSH port when the host does not use 22. Never put the port in `DEPLOY_HOST`. \*GitHub step only.    |
 | `DEPLOY_USER`          | yes\*    | –                                 | Account that owns the instance dir and runs Docker (`setup-server.sh` creates it as `APP_USER`).    |
 | `APP_DIR`              | no       | `/opt/qsell`                      | Root for all installations on the host.                                                             |
 | `DEPLOY_PATH`          | no       | `$APP_DIR/instances/$INSTANCE_ID` | Absolute path; letters, digits, `/ _ -` only. Its folder name need not equal `INSTANCE_ID`.         |
@@ -169,7 +170,7 @@ Supports Ubuntu 20.04, 22.04, 24.04 and 26.04 (20.04 is past standard support; t
 restrict the account to trusted operators. Log in again so the group applies, and
 reboot if Ubuntu reports a pending kernel update.
 
-Check: `ssh -i $SSH_KEY_FILE $DEPLOY_USER@$DEPLOY_HOST 'id -un && docker ps'`.
+Check: `ssh -i $SSH_KEY_FILE -p ${DEPLOY_SSH_PORT:-22} $DEPLOY_USER@$DEPLOY_HOST 'id -un && docker ps'`.
 
 ### Phase D — Create the instance (deploy user, on the server)
 
@@ -208,7 +209,7 @@ Until the first deploy, `/` answers `503`. Preview without changing anything:
 scripts/configure-github-environment.sh --config deploy/instances/<id>.env
 ```
 
-Creates the Environment named `$INSTANCE_ID`, sets the seven variables and three
+Creates the Environment named `$INSTANCE_ID`, sets the seven variables (eight, with `DEPLOY_SSH_PORT`, when the port is not 22) and three
 secrets from [section 2](#2-the-parameter-sheet), shows the host-key fingerprint and
 asks you to confirm it matches the server (`ssh-keygen -lf
 /etc/ssh/ssh_host_ed25519_key.pub`) before trusting it, and prompts (hidden) for the
@@ -335,7 +336,7 @@ container healthcheck (`scripts/worker-healthcheck.mjs`).
 | `Missing …/.env.runtime` / `postgres_password`                 | Run `provision-instance.sh` first (phase D) and check `DEPLOY_PATH` matches.                                                      |
 | `DATABASE_URL must address … host db`                          | `.env.runtime` must use `@db:5432`. Never share a database between installations.                                                 |
 | SSH `Permission denied (publickey)`                            | Public key not in `~$DEPLOY_USER/.ssh/authorized_keys` (the account has no password; use `SSH_PUBLIC_KEY` in phase C).            |
-| Host key / `known_hosts` error                                 | `DEPLOY_KNOWN_HOSTS` must be for the same name/IP as `DEPLOY_HOST`; re-run phase F.                                               |
+| Host key / `known_hosts` error                                 | `DEPLOY_KNOWN_HOSTS` must be for the same name/IP as `DEPLOY_HOST` (the port does not matter); re-run phase F.                                               |
 | `denied` pulling images                                        | `GHCR_READ_TOKEN`/`GHCR_USERNAME` wrong or token lacks package read access.                                                       |
 | Health check fails, stack rolled back                          | `dc logs app` (bad env value, DB, migration). Fix and redeploy. First deploys have nothing to roll back to.                       |
 | `Failed server action` / origin errors in the browser          | Domain missing from `SERVER_ACTION_ALLOWED_ORIGINS` at **build** time. Add it, publish a new release, redeploy.                   |

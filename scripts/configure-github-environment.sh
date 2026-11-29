@@ -9,10 +9,10 @@
 # --generate-key  like above, but then continue with the GitHub configuration.
 #
 # required: INSTANCE_ID PUBLIC_DOMAIN DEPLOY_HOST DEPLOY_USER GITHUB_REPO GHCR_USERNAME SSH_KEY_FILE
-# optional: APP_DIR DEPLOY_PATH COMPOSE_PROJECT_NAME EDGE_HTTP_PORT
+# optional: APP_DIR DEPLOY_PATH COMPOSE_PROJECT_NAME EDGE_HTTP_PORT DEPLOY_SSH_PORT (default 22)
 # secrets:  GHCR_READ_TOKEN (environment variable, otherwise prompted — never stored in the config file)
 #
-# Sets the 7 Environment variables and the 3 Environment secrets the deploy workflow needs
+# Sets the 7 Environment variables (8 when DEPLOY_SSH_PORT is not 22) and the 3 Environment secrets the deploy workflow needs
 # and prints the host key fingerprint for you to confirm before it is trusted.
 set -Eeuo pipefail
 
@@ -49,7 +49,9 @@ fi
 require_vars INSTANCE_ID PUBLIC_DOMAIN DEPLOY_HOST DEPLOY_USER GITHUB_REPO GHCR_USERNAME SSH_KEY_FILE
 derive_defaults
 validate_instance_settings
-[[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || die "DEPLOY_HOST must be a hostname or IPv4 address."
+[[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || die "DEPLOY_HOST must be a bare hostname or IPv4 address; put a custom SSH port in DEPLOY_SSH_PORT."
+DEPLOY_SSH_PORT="${DEPLOY_SSH_PORT:-22}"
+[[ "$DEPLOY_SSH_PORT" =~ ^[0-9]{1,5}$ ]] && ((DEPLOY_SSH_PORT >= 1 && DEPLOY_SSH_PORT <= 65535)) || die "DEPLOY_SSH_PORT must be a number from 1 to 65535."
 [[ "$DEPLOY_USER" =~ ^[A-Za-z0-9._-]+$ ]] || die "DEPLOY_USER has invalid characters."
 [[ "$GITHUB_REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "GITHUB_REPO must look like owner/name."
 key="${SSH_KEY_FILE/#\~/$HOME}"
@@ -67,8 +69,8 @@ if [[ ! -f "$key" ]]; then
   echo
 fi
 
-scan="$(ssh-keyscan -t ed25519 "$DEPLOY_HOST" 2>/dev/null | grep -v '^#' || true)"
-[[ -n "$scan" ]] || die "Could not read an ed25519 host key from $DEPLOY_HOST (is it reachable on port 22?)."
+scan="$(ssh-keyscan -p "$DEPLOY_SSH_PORT" -t ed25519 "$DEPLOY_HOST" 2>/dev/null | grep -v '^#' | awk -v h="$DEPLOY_HOST" '{ $1 = h; print }' || true)"
+[[ -n "$scan" ]] || die "Could not read an ed25519 host key from $DEPLOY_HOST (is it reachable on port $DEPLOY_SSH_PORT?)."
 echo "Host key fingerprint offered by $DEPLOY_HOST:"
 echo "$scan" | ssh-keygen -lf -
 echo "Verify it matches the host (on the server: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub)."
@@ -90,6 +92,7 @@ run gh api -X PUT "repos/$GITHUB_REPO/environments/$INSTANCE_ID" --silent
 
 set_var() { run gh variable set "$1" --env "$INSTANCE_ID" --repo "$GITHUB_REPO" --body "$2"; }
 set_var DEPLOY_HOST "$DEPLOY_HOST"
+set_var DEPLOY_SSH_PORT "$DEPLOY_SSH_PORT"
 set_var DEPLOY_USER "$DEPLOY_USER"
 set_var DEPLOY_PATH "$DEPLOY_PATH"
 set_var COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"

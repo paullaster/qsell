@@ -39,6 +39,7 @@ jobs:
           INSTANCE_ID: ${{ inputs.instance }}
           RELEASE_SHA: ${{ inputs.release_sha }}
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           PUBLIC_DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
@@ -48,7 +49,9 @@ jobs:
           set -eu
           [[ "$INSTANCE_ID" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo 'Invalid instance id.'; exit 1; }
           [[ -z "$RELEASE_SHA" || "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'release_sha must be empty (latest release) or a full 40-character commit SHA.'; exit 1; }
-          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'Set this environment’s DEPLOY_HOST Actions variable.'; exit 1; }
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'DEPLOY_HOST must be a bare host name or IP address. Put a custom SSH port in the DEPLOY_SSH_PORT variable, not here.'; exit 1; }
+          [[ -z "$DEPLOY_SSH_PORT" || "$DEPLOY_SSH_PORT" =~ ^[0-9]{1,5}$ ]] || { echo 'DEPLOY_SSH_PORT must be a number (leave it empty for port 22).'; exit 1; }
+          (( ${DEPLOY_SSH_PORT:-22} >= 1 && ${DEPLOY_SSH_PORT:-22} <= 65535 )) || { echo 'DEPLOY_SSH_PORT must be between 1 and 65535.'; exit 1; }
           [[ "$DEPLOY_USER" =~ ^[A-Za-z0-9._-]+$ ]] || { echo 'Set this environment’s DEPLOY_USER Actions variable.'; exit 1; }
           [[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9/_-]+$ ]] || { echo 'Set DEPLOY_PATH to an absolute path containing only letters, numbers, slash, underscore, and hyphen.'; exit 1; }
           [[ "$PUBLIC_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]] || { echo 'Set this environment’s PUBLIC_DOMAIN Actions variable.'; exit 1; }
@@ -96,14 +99,23 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
 
-      - name: Install pinned host key
+      - name: Install pinned host key and SSH port
         env:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_PORT: ${{ vars.DEPLOY_SSH_PORT }}
         run: |
           test -n "$DEPLOY_KNOWN_HOSTS" || { echo 'Set DEPLOY_KNOWN_HOSTS in the selected GitHub Environment.'; exit 1; }
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Keys are pinned under the bare host name whatever the port, so a key scanned on
+          # port 22 or on a custom port ("[host]:port") both work. Comments are dropped.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | awk -v h="$DEPLOY_HOST" '$1 !~ /^#/ && NF >= 3 { $1 = h; print }' > ~/.ssh/known_hosts
+          test -s ~/.ssh/known_hosts || { echo 'DEPLOY_KNOWN_HOSTS has no host key line (expected: host ssh-ed25519 AAAA...).'; exit 1; }
           chmod 600 ~/.ssh/known_hosts
+          # ssh and scp both read this, so every later step connects as user@host unchanged.
+          printf 'Host %s\n  Port %s\n  HostKeyAlias %s\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n  ServerAliveInterval 30\n' \
+            "$DEPLOY_HOST" "${DEPLOY_SSH_PORT:-22}" "$DEPLOY_HOST" > ~/.ssh/config
+          chmod 600 ~/.ssh/config
 
       - name: Check instance secrets and runtime configuration
         env:
