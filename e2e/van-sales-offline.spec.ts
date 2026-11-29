@@ -122,3 +122,49 @@ test.describe('van sales: what the phones sent that needs a person', () => {
     await expect(page.getByTestId('review-row').filter({ hasText: parked.ref ?? '' })).toHaveCount(0, { timeout: 30_000 });
   });
 });
+
+test.describe('van sales: the report', () => {
+  test('shows the days that went out, grouped as asked, as cards on a phone and a table on a desktop, and downloads as CSV', async ({ page }, testInfo) => {
+    test.slow();
+    const phone = testInfo.project.name === 'phone';
+    const tag = `rp${String(Date.now()).slice(-6)}${phone ? 'p' : 'd'}`;
+    const fixture = vanTool('day-route', tag, 'admin');
+    const routeName = fixture.route ?? '';
+    const place = `VRP${tag}`.toUpperCase();
+    makePlace(place, `Report warehouse ${tag}`);
+    const soda = stockedProduct(tag, 40, place);
+    vanTool('par', routeName, soda.id, '20');
+    const date = mondayAhead(phone ? 7 : 6);
+    vanTool('out-day', routeName, place, date);
+
+    await page.goto('/admin/reports/van-sales');
+    await expect(page.getByRole('heading', { name: 'Van sales report' })).toBeVisible({ timeout: 90_000 });
+    await noNativeSelect(page);
+    const period = page.getByRole('form', { name: 'Period' });
+    const rows = phone ? page.getByTestId('report-card') : page.getByTestId('report-row');
+    // The page is drawn before it is wired up, so the choices are made again until they take.
+    await expect(async () => {
+      await period.getByLabel('From').fill(date);
+      await period.getByLabel('To').fill(date);
+      await expect(period.getByLabel('From')).toHaveValue(date, { timeout: 2000 });
+      await period.getByRole('button', { name: 'Route' }).click();
+      await expect(period.getByRole('button', { name: 'Route' })).toHaveAttribute('aria-pressed', 'true', { timeout: 2000 });
+      await period.getByRole('button', { name: 'Show' }).click();
+      await expect(rows.filter({ hasText: routeName })).toHaveCount(1, { timeout: 8000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(rows.filter({ hasText: routeName })).toContainText('0 of 3');
+    await noHorizontalScroll(page);
+    if (!phone) await expect(page.getByTestId('report-total')).toContainText('Total');
+
+    // A period that is backwards is refused in words.
+    await period.getByLabel('To').fill('2000-01-01');
+    await period.getByRole('button', { name: 'Show' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'before the first' })).toBeVisible({ timeout: 30_000 });
+    await period.getByLabel('To').fill(date);
+    await period.getByRole('button', { name: 'Show' }).click();
+    await expect(rows.filter({ hasText: routeName })).toHaveCount(1, { timeout: 60_000 });
+
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.getByRole('button', { name: 'Download as CSV' }).click()]);
+    expect(download.suggestedFilename()).toBe(`van-sales-${date}-to-${date}.csv`);
+  });
+});

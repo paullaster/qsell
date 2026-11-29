@@ -348,3 +348,12 @@ A drop is delivering a pre-sold order from the van on a van day. Reading the cod
 
 ### V-10d (2026-11-27): the office's review screen
 - `/admin/van-sales/attention` ("From the phones", `van_sales:reconcile`) lists parked, refused and accepted-with-a-difference documents through `vanOfflineReviewAction`; try again, give up (reason of 3 to 200 characters, kept in the decision log) and looked at use the existing `VanOfflineService` methods. The day's back and close guards point to it. The setting card was built in V-10c.
+
+### V-11 (2026-11-29): the van sales report
+- **Where:** `/admin/reports/van-sales` (`van_sales:report`), listed in the reports registry as a legacy-style screen of the Sales family, with CSV through `vanReportCsvAction`.
+- **Pure** (`lib/van-sales/report.ts`): a day's facts, grouping by rep, route, van or date, ratios worked out from the group's totals (never an average of averages), the totals row, the period rule (both days, in order, at most 366) and the file.
+- **Server** (`VanReportService`): one pass for the days of the period (those that went out: out, returning, reconciling, closed), then six grouped queries (visits, orders by kind, order lines, collections, returns, shortages), each joined to the days by company and date, so nothing runs per day. Capped at 20,000 days and says so.
+- **Figures:** visits made against planned; strike rate (visits with a sale or order of visits made); sales by cash and M-Pesa, on account, orders taken and their value; average drop; lines per call; collected; taken back; stock short at cost; the van till's counted difference (only for days whose till was closed).
+- **Not in this report:** time at customers, pre-sell fill rate and order-to-delivery time, aged debt per route and the delivery module's running costs. They need data this report does not read yet.
+- **Tests:** unit (grouping, ratios, period, file), database (three: figures from real documents, scoping and period, refusals), phone and desktop e2e with a CSV download.
+

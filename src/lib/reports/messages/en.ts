@@ -123,6 +123,9 @@ export const EN = {
   'report.vendor_scorecards.title': 'Vendor scorecards',
   'report.vendor_scorecards.question':
     'Which suppliers deliver on time, with good quality and stable prices?',
+  'report.van_sales.title': 'Van sales',
+  'report.van_sales.question':
+    'What did each rep, van and route sell, order, collect and bring back, and how many calls turned into a sale?',
   'report.delivery_report.title': 'Delivery report',
   'report.delivery_report.question':
     'How many deliveries did we make, what did they cost and earn, and how did they go?',

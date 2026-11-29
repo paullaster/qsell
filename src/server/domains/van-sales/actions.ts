@@ -17,6 +17,9 @@ import type { RepDayCard, UsualView } from './rep-app';
 import type { UnloadState } from '@/lib/van-sales/back';
 import type { SettleView } from './settle';
 import type { IngestResult, ReviewRow, VanPack } from './offline';
+import type { VanReport } from './report';
+import { REPORT_GROUPS, defaultPeriod, reportCsv, type ReportGroup } from '@/lib/van-sales/report';
+import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { OfflineLimits } from '@/lib/van-sales/offline';
 import { goOutProblem } from '@/lib/van-sales/run';
 import type { ParView, RouteView, StopView } from './routes';
@@ -704,4 +707,27 @@ export async function discardVanOfflineAction(id: unknown, reason: unknown) {
 /** The office marks a document accepted with a difference as looked at. */
 export async function acknowledgeVanOfflineAction(id: unknown) {
   return await reviewStep(id, async (c, companyId, userId, docId) => await c.vanOffline.acknowledge(companyId, { type: 'user', id: userId }, docId));
+}
+
+const reportInput = (raw: unknown): { from: string; to: string; group: ReportGroup } => {
+  const o = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const fallback = defaultPeriod(businessDate());
+  const group = REPORT_GROUPS.find((g) => g === o.group) ?? 'rep';
+  return { from: typeof o.from === 'string' && o.from !== '' ? o.from : fallback.from, to: typeof o.to === 'string' && o.to !== '' ? o.to : fallback.to, group };
+};
+
+/** The van sales report for a period, grouped by rep, route, van or date. Opens on the last thirty days. */
+export async function vanReportAction(raw: unknown) {
+  return await runSetting('van_sales:report', async ({ companyId }): Promise<VanReport> => await getContainer().vanReport.report(companyId, reportInput(raw)), { friendly });
+}
+
+/** The same report as a file a spreadsheet opens. */
+export async function vanReportCsvAction(raw: unknown) {
+  return await runSetting('van_sales:report', async ({ companyId }): Promise<{ name: string; text: string }> => {
+    const c = getContainer();
+    const input = reportInput(raw);
+    const [report, company] = await Promise.all([c.vanReport.report(companyId, input), c.companySettings.ensureSeeded()]);
+    const text = reportCsv({ group: input.group, rows: report.rows, totals: report.totals, from: input.from, to: input.to, companyName: company.tradingName, madeAt: new Date().toISOString() });
+    return { name: `van-sales-${input.from}-to-${input.to}.csv`, text };
+  }, { friendly });
 }

@@ -167,6 +167,14 @@ For people allowed to reconcile van days. It lists what reps wrote with no signa
 4. **Give up** asks for a reason of 3 to 200 characters in place, and **Keep it** puts everything back. A document given up is not in the books, is kept with its reason and who gave it up, and what it was about has to be put right another way.
 A day cannot come back, and cannot be closed, while anything is waiting or refused. An empty list says nothing is waiting.
 
+### The van sales report (Reports › Van sales, `/admin/reports/van-sales`)
+For people given the van sales report permission. It opens on the last thirty days. Choose the first and last day (at most 366 days) and group by **Sales rep**, **Route**, **Van** or **Date**, then press **Show**. It counts days that went out (out, back, being settled or closed); planned and cancelled days have sold nothing.
+- **Visits made** of visits planned, and **Strike rate**: visits that ended with a sale or an order, of visits made.
+- **Cash and M-Pesa** and **On account** sales, **Orders taken** with their value, and **Total** (sales and orders together).
+- **Average drop**: the total over the visits that sold or took an order. **Lines per call**: product lines on those sales and orders over the same visits.
+- **Collected** at visits, **Taken back** (returns), **Stock short** (the cost of what was missing when the van was unloaded) and **Till difference** (the van till's counted difference, for days whose till was closed; *none* when no day's was).
+Not in the report yet: time at customers, pre-sell fill rate and order-to-delivery time, aged debt per route, and the delivery module's running costs. Each row's ratios come from the group's own totals, never an average of averages. A phone shows each row as a card; a tablet or larger shows a table with a totals row. **Download as CSV** gives the same figures, with the company, the period and what is counted at the foot.
+
 ### Coming back and unloading, on a van day's page
 1. **I am back at the depot** (the rep, from the day's **End of the day** panel). Available once every visit is finished or skipped and every delivery has its result (delivered, refused or not delivered); until then the panel says what is in the way, by name. The day moves to *Back at the depot*, and selling, orders, collections and returns stop.
 2. **Unload the van** (the rep, on a day with a van). Everything the system says is on the van goes back to the warehouse as a transfer, which leaves the van at once (or after approval, where the company asks for transfers to be approved). It appears among the day's loads as *Unload*, *On its way to the warehouse*. Stock held on the van for a delivery that was refused is let go so it can leave.
