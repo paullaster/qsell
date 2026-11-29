@@ -170,6 +170,14 @@ Supports Ubuntu 20.04, 22.04, 24.04 and 26.04 (20.04 is past standard support; t
 restrict the account to trusted operators. Log in again so the group applies, and
 reboot if Ubuntu reports a pending kernel update.
 
+**Hosts that already run other applications** (for example a Forge server): the scripts add to
+the host and never reset it. An existing Docker engine and its `daemon.json` are kept, an active
+firewall only gains rules, and the firewall is not switched on if other services listen publicly
+(`ENABLE_FIREWALL=yes` overrides, `no` skips it). `provision-instance.sh` stops if `EDGE_HTTP_PORT`
+is taken. The Nginx script installs only what is missing, adds one file for this instance, refuses a
+domain another vhost already serves, and puts the old state back if `nginx -t` fails. Back up
+`/etc/nginx` before phase E on a host with live sites.
+
 Check: `ssh -i $SSH_KEY_FILE -p ${DEPLOY_SSH_PORT:-22} $DEPLOY_USER@$DEPLOY_HOST 'id -un && docker ps'`.
 
 ### Phase D — Create the instance (deploy user, on the server)
