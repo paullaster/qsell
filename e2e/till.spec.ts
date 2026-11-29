@@ -43,6 +43,13 @@ async function putCashSaleSettingsBack(page: Page): Promise<void> {
   await expect(page.getByText('Put back to how it was built in.')).toBeVisible({ timeout: 30_000 });
 }
 
+/** The Save button of the card that sets how the counter is shown. The receipt heading card on the same screen has its own Save. */
+const tillSave = (page: Page): Locator =>
+  page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'How the counter is shown' }) })
+    .getByRole('button', { name: 'Save', exact: true });
+
 test.describe('the till screen', () => {
   test('products are tiles: tapping adds and counts, a sale is held and brought back, a payment is split with a number pad, and the receipt shows the change', async ({ page }, testInfo) => {
     test.slow();
@@ -143,7 +150,7 @@ test.describe('the till screen', () => {
     const choose = async (label: string) => {
       await expect(async () => {
         await page.locator('label', { hasText: label }).click({ timeout: 3000 });
-        const save = page.getByRole('button', { name: 'Save', exact: true });
+        const save = tillSave(page);
         await expect(save).toBeEnabled({ timeout: 3000 });
         await save.click();
         await expect(page.getByText(/Saved\. Tills show this/)).toBeVisible({ timeout: 10_000 });
@@ -261,7 +268,7 @@ test.describe('the till screen', () => {
       await noNativeSelect(page);
       await expect(async () => {
         await page.locator('label', { hasText: label }).click({ timeout: 3000 });
-        const save = page.getByRole('button', { name: 'Save', exact: true });
+        const save = tillSave(page);
         if (await save.isEnabled()) await save.click();
         await expect(page.getByText(/Saved\. Tills show this/).or(page.getByText(/receipts show/)).first()).toBeVisible({ timeout: 10_000 });
       }).toPass({ timeout: 60_000 });
