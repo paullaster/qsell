@@ -20,7 +20,7 @@ test.describe('company document layouts', () => {
         .getAttribute('aria-pressed'),
       quoteFooterPosition: await form
         .getByRole('group', { name: 'Quotes footer position' })
-        .getByRole('button', { name: 'After totals' })
+        .getByRole('button', { name: 'Right after the totals' })
         .getAttribute('aria-pressed'),
     };
 
@@ -35,7 +35,7 @@ test.describe('company document layouts', () => {
         .click();
       await form
         .getByRole('group', { name: 'Quotes footer position' })
-        .getByRole('button', { name: 'After totals' })
+        .getByRole('button', { name: 'Right after the totals' })
         .click();
       await form.getByRole('button', { name: 'Save layouts' }).first().click();
       await expect(page.getByText('Document layouts saved.')).toBeVisible({ timeout: 30_000 });
@@ -62,7 +62,7 @@ test.describe('company document layouts', () => {
       await expect(
         reloaded
           .getByRole('group', { name: 'Quotes footer position' })
-          .getByRole('button', { name: 'After totals' }),
+          .getByRole('button', { name: 'Right after the totals' }),
       ).toHaveAttribute('aria-pressed', 'true');
     } finally {
       await open(page, '/admin/company/documents', 'Document layouts');
@@ -85,8 +85,8 @@ test.describe('company document layouts', () => {
         .getByRole('button', {
           name:
             initial.quoteFooterPosition === 'true'
-              ? 'After totals'
-              : 'After payment terms and conditions',
+              ? 'Right after the totals'
+              : 'Foot of the page',
         })
         .click();
       await restore.getByRole('button', { name: 'Save layouts' }).first().click();
