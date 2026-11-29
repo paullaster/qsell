@@ -40,8 +40,9 @@ test.describe('report headings', () => {
   });
 
   test('a module that has no reports is not found', async ({ page }) => {
-    const res = await page.goto('/admin/settings/reports/nothing-here');
-    expect(res?.status()).toBe(404);
+    // The admin menu and header are sent first, so the address answers 200 and the page then says it is not there.
+    await page.goto('/admin/settings/reports/nothing-here');
+    await expect(page.getByRole('status').filter({ hasText: 'Not found' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('are listed under Settings with a screen for each module of reports', async ({ page }) => {
