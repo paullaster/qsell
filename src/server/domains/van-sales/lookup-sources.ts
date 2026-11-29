@@ -262,6 +262,7 @@ export const VAN_SALES_LOOKUP_SOURCES: LookupSource[] = [
   staffToSell,
   vansInUse('van-vans', 'van_sales:manage'),
   repsSelling('van-reps', 'van_sales:manage'),
+  repsSelling('van-commission-reps', 'van_sales:commission'),
   customersFor('van-customers', 'van_sales:manage', 'route'),
   productsFor('van-products', 'van_sales:manage'),
   // The same lists for the people who plan days (who may not set up vans, reps and routes).

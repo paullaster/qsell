@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { gotoAdmin } from './support/quotes';
-import { makePlace, quantityAt, setLedger, stockedProduct } from './support/stock-fixtures';
+import { makePlace, setLedger, stockedProduct } from './support/stock-fixtures';
 import { vanTool } from './support/van-fixtures';
 
 test.beforeAll(() => {
@@ -172,5 +172,45 @@ test.describe('van sales: one day from plan to close', () => {
       await expect(rows.filter({ hasText: routeName })).toHaveCount(1, { timeout: 8000 });
     }).toPass({ timeout: 120_000 });
     await expect(rows.filter({ hasText: routeName })).toContainText(sold.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+    // Commission: switched on, a rule for every rep, worked out for the closed day, approved and recorded as paid.
+    await page.goto('/admin/van-sales/commission');
+    await expect(page.getByRole('region', { name: 'Commission switch' })).toBeVisible({ timeout: 90_000 });
+    const kes = (n: number) => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const switchBox = page.getByRole('region', { name: 'Commission switch' });
+    if (await switchBox.getByRole('button', { name: 'Switch commission on' }).isVisible()) {
+      await expect(async () => {
+        await chooseFirst(page, switchBox.getByRole('combobox', { name: /Reason/ }));
+        await switchBox.getByRole('button', { name: 'Switch commission on' }).click({ timeout: 3000 });
+        await expect(switchBox.getByRole('button', { name: 'Switch commission off' })).toBeVisible({ timeout: 8000 });
+      }).toPass({ timeout: 120_000 });
+    }
+    const rule = page.getByRole('form', { name: 'Set a rule' });
+    await expect(async () => {
+      await rule.getByLabel('Percent of sales').fill('10');
+      await expect(rule.getByLabel('Percent of sales')).toHaveValue('10', { timeout: 2000 });
+      await chooseFirst(page, rule.getByRole('combobox', { name: /Reason/ }));
+      await rule.getByRole('button', { name: 'Save the rule' }).click({ timeout: 3000 });
+      await expect(page.getByTestId('rule').filter({ hasText: '10% of sales' })).toHaveCount(1, { timeout: 8000 });
+    }).toPass({ timeout: 120_000 });
+    const work = page.getByRole('form', { name: 'Work out commission' });
+    await expect(async () => {
+      await work.getByLabel('From').fill(date);
+      await work.getByLabel('To').fill(date);
+      await expect(work.getByLabel('From')).toHaveValue(date, { timeout: 2000 });
+      await work.getByRole('button', { name: 'Work it out' }).click({ timeout: 3000 });
+      await expect(work).toContainText('Worked out 1 day', { timeout: 8000 });
+    }).toPass({ timeout: 120_000 });
+    const earnedLine = page.getByTestId('commission-line').filter({ hasText: date });
+    await expect(earnedLine).toContainText(`KES ${kes(sold / 10)}`);
+    await expect(earnedLine).toContainText('Earned');
+    await page.getByRole('button', { name: /^Approve 1 day/ }).click();
+    await expect(earnedLine).toContainText('Approved', { timeout: 30_000 });
+    const pay = page.getByRole('form', { name: /^Record payment to / });
+    await pay.getByLabel('Reference of the payment').fill('MP-TRACE-1');
+    await pay.getByRole('button', { name: /^Record payment of/ }).click();
+    await expect(earnedLine).toContainText('Paid, reference MP-TRACE-1', { timeout: 30_000 });
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
   });
 });

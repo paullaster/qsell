@@ -18,6 +18,7 @@ import type { UnloadState } from '@/lib/van-sales/back';
 import type { SettleView } from './settle';
 import type { IngestResult, ReviewRow, VanPack } from './offline';
 import type { VanReport } from './report';
+import type { CommissionList, CommissionScreen, WorkResult } from './commission';
 import { REPORT_GROUPS, defaultPeriod, reportCsv, type ReportGroup } from '@/lib/van-sales/report';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { OfflineLimits } from '@/lib/van-sales/offline';
@@ -715,6 +716,82 @@ const reportInput = (raw: unknown): { from: string; to: string; group: ReportGro
   const group = REPORT_GROUPS.find((g) => g === o.group) ?? 'rep';
   return { from: typeof o.from === 'string' && o.from !== '' ? o.from : fallback.from, to: typeof o.to === 'string' && o.to !== '' ? o.to : fallback.to, group };
 };
+
+export interface CommissionPage {
+  screen: CommissionScreen;
+  list: CommissionList;
+  /** The period commission is worked out for until the person changes it. */
+  period: { from: string; to: string };
+}
+
+const reasonOf = (reason: unknown): { code: string; text?: string } => {
+  const r = obj(reason);
+  return typeof r.text === 'string' ? { code: typeof r.code === 'string' ? r.code : '', text: r.text } : { code: typeof r.code === 'string' ? r.code : '' };
+};
+
+/** The commission screen: whether it is on, the rules, and the lines worked out so far. */
+export async function commissionPageAction() {
+  return await runSetting('van_sales:commission', async ({ companyId }): Promise<CommissionPage> => {
+    const c = getContainer();
+    const [screen, list] = await Promise.all([c.vanCommission.screen(companyId), c.vanCommission.list(companyId, {})]);
+    return { screen, list, period: defaultPeriod(businessDate()) };
+  }, { friendly });
+}
+
+const commissionSetting = async (change: (c: ReturnType<typeof getContainer>, companyId: string, actor: { type: 'user'; id: string }) => Promise<CommissionScreen>) =>
+  await runSetting('van_sales:commission', async ({ companyId, userId }): Promise<CommissionScreen> => {
+    const c = getContainer();
+    await c.reasonCodes.ensureSystemReasons(companyId);
+    return await change(c, companyId, { type: 'user', id: userId });
+  }, { paths: ['/admin/van-sales/commission'], friendly });
+
+/** Switches commission on or off, with a reason. */
+export async function setCommissionOnAction(enabled: unknown, expectedVersion: unknown, reason: unknown) {
+  return await commissionSetting(async (c, companyId, actor) => await c.vanCommission.setEnabled(companyId, actor, enabled, expectedVersion, reasonOf(reason)));
+}
+
+/** Sets how one rep, or every rep without a rule of their own, is paid. */
+export async function saveCommissionRuleAction(raw: unknown, reason: unknown) {
+  return await commissionSetting(async (c, companyId, actor) => await c.vanCommission.saveRule(companyId, actor, raw, reasonOf(reason)));
+}
+
+export async function removeCommissionRuleAction(id: unknown, reason: unknown) {
+  return await commissionSetting(async (c, companyId, actor) => await c.vanCommission.removeRule(companyId, actor, id, reasonOf(reason)));
+}
+
+/** Works out the commission of the closed days in a period that have none yet. */
+export async function workCommissionAction(from: unknown, to: unknown) {
+  return await runSetting('van_sales:commission', async ({ companyId, userId }): Promise<{ result: WorkResult; list: CommissionList }> => {
+    const c = getContainer();
+    const result = await c.vanCommission.work(companyId, { type: 'user', id: userId }, from, to);
+    return { result, list: await c.vanCommission.list(companyId, {}) };
+  }, { paths: ['/admin/van-sales/commission'], friendly });
+}
+
+/** The lines of the statement, narrowed by rep, stage or dates. */
+export async function commissionListAction(filter: unknown) {
+  return await runSetting('van_sales:commission', async ({ companyId }): Promise<CommissionList> => await getContainer().vanCommission.list(companyId, obj(filter)), { friendly });
+}
+
+const commissionStep = async (filter: unknown, step: (c: ReturnType<typeof getContainer>, companyId: string, actor: { type: 'user'; id: string }) => Promise<unknown>) =>
+  await runSetting('van_sales:commission', async ({ companyId, userId }): Promise<CommissionList> => {
+    const c = getContainer();
+    await step(c, companyId, { type: 'user', id: userId });
+    return await c.vanCommission.list(companyId, obj(filter));
+  }, { paths: ['/admin/van-sales/commission'], friendly });
+
+export async function approveCommissionAction(ids: unknown, filter: unknown) {
+  return await commissionStep(filter, async (c, companyId, actor) => await c.vanCommission.approve(companyId, actor, ids));
+}
+
+/** Records that approved days of one rep were paid, with the reference of the payment. */
+export async function payCommissionAction(ids: unknown, reference: unknown, filter: unknown) {
+  return await commissionStep(filter, async (c, companyId, actor) => await c.vanCommission.markPaid(companyId, actor, ids, reference));
+}
+
+export async function setAsideCommissionAction(id: unknown, reason: unknown, filter: unknown) {
+  return await commissionStep(filter, async (c, companyId, actor) => await c.vanCommission.setAside(companyId, actor, id, reason));
+}
 
 /** The van sales report for a period, grouped by rep, route, van or date. Opens on the last thirty days. */
 export async function vanReportAction(raw: unknown) {
