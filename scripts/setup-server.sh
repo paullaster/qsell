@@ -5,6 +5,8 @@
 #   APP_DIR              root directory for installations    (default: /opt/qsell)
 #   SSH_PUBLIC_KEY       public key line to authorise for APP_USER
 #   SSH_PUBLIC_KEY_FILE  file containing that public key line
+#   SSH_PORT             port sshd listens on, opened in the firewall
+#                        (default: the port sshd is running on, else 22)
 # The account has a locked password, so ssh-copy-id cannot work: pass the key here,
 # or append it to ~APP_USER/.ssh/authorized_keys yourself.
 set -Eeuo pipefail
@@ -93,7 +95,17 @@ if [[ -n "${PUBKEY}" ]]; then
   echo "Authorised the supplied SSH key for ${APP_USER}."
 fi
 
-ufw allow OpenSSH
+# Open the port sshd really uses, or enabling the firewall would cut this session off.
+if [[ -z "${SSH_PORT:-}" ]]; then
+  SSH_PORT="$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2; exit }')"
+fi
+SSH_PORT="${SSH_PORT:-22}"
+if [[ ! "${SSH_PORT}" =~ ^[0-9]{1,5}$ ]] || (( SSH_PORT < 1 || SSH_PORT > 65535 )); then
+  echo "Invalid SSH_PORT." >&2
+  exit 1
+fi
+ufw allow "${SSH_PORT}/tcp"
+echo "Firewall: SSH allowed on port ${SSH_PORT}."
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
