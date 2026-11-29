@@ -83,6 +83,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'A preparation sheet for catering and made-to-order meals: what to make for each day and delivery time, with totals to print',
       'Van sales: reps sell from a loaded van or take orders on a route, with stock and cash signed out and counted back',
       'A rep\'s phone app that keeps working with no signal, and a van sales report by rep, route and van',
+      'Optional sales rep commission worked out from closed van days, then approved and recorded as paid',
       'Price lists, discounts and promotions',
     ],
     keywords: [
@@ -100,6 +101,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'pre-sales order taking app',
       'sales rep app offline',
       'van stock and cash reconciliation',
+      'sales rep commission software',
     ],
     subModules: [
       'Sales Quotes',

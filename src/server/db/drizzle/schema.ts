@@ -5475,6 +5475,81 @@ export const vanOfflineSettings = pgTable(
   (t) => [check('van_offline_settings_chk', sql`${t.maxCreditPerDay} >= 0 AND ${t.maxHours} BETWEEN 1 AND 168`)],
 );
 
+/** Whether the company pays reps commission. Off until switched on. */
+export const vanCommissionSettings = pgTable('van_commission_settings', {
+  companyId: uuid('company_id').primaryKey().references(() => companySettings.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  version: integer('version').notNull().default(1),
+  updatedBy: text('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** How one rep, or every rep with no rule of their own (no rep), is paid. */
+export const vanCommissionRules = pgTable(
+  'van_commission_rules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    repId: uuid('rep_id').references(() => salesReps.id, { onDelete: 'restrict' }),
+    method: text('method').notNull(),
+    rate: numeric('rate', { precision: 14, scale: 4 }).notNull(),
+    bonusStrikeRate: numeric('bonus_strike_rate', { precision: 5, scale: 2 }),
+    bonusAmount: numeric('bonus_amount', { precision: 14, scale: 2 }),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_commission_rules_rep_uidx').on(t.repId).where(sql`${t.repId} IS NOT NULL`),
+    uniqueIndex('van_commission_rules_everyone_uidx').on(t.companyId).where(sql`${t.repId} IS NULL`),
+    index('van_commission_rules_company_idx').on(t.companyId),
+    check('van_commission_rules_method_chk', sql`${t.method} IN ('percent','per_unit')`),
+    check('van_commission_rules_rate_chk', sql`${t.rate} >= 0 AND (${t.method} <> 'percent' OR ${t.rate} <= 100)`),
+    check('van_commission_rules_bonus_chk', sql`(${t.bonusStrikeRate} IS NULL) = (${t.bonusAmount} IS NULL) AND (${t.bonusStrikeRate} IS NULL OR (${t.bonusStrikeRate} > 0 AND ${t.bonusStrikeRate} <= 100 AND ${t.bonusAmount} > 0))`),
+  ],
+);
+
+/** What one closed van day earned its rep, worked out once from the day's records and the rule at the time; the figures never change. */
+export const vanCommissions = pgTable(
+  'van_commissions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    repId: uuid('rep_id').notNull().references(() => salesReps.id, { onDelete: 'restrict' }),
+    dayDate: date('day_date').notNull(),
+    sales: numeric('sales', { precision: 14, scale: 2 }).notNull(),
+    units: numeric('units', { precision: 14, scale: 3 }).notNull(),
+    visitsMade: integer('visits_made').notNull(),
+    visitsWithSale: integer('visits_with_sale').notNull(),
+    strikeRate: numeric('strike_rate', { precision: 5, scale: 2 }),
+    /** The rule as it was, in words, so the statement still reads right after the rule changes. */
+    ruleWords: text('rule_words').notNull(),
+    baseAmount: numeric('base_amount', { precision: 14, scale: 2 }).notNull(),
+    bonusAmount: numeric('bonus_amount', { precision: 14, scale: 2 }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    status: text('status').notNull().default('earned'),
+    approvedBy: text('approved_by'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    paidBy: text('paid_by'),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    paidReference: text('paid_reference'),
+    setAsideBy: text('set_aside_by'),
+    setAsideAt: timestamp('set_aside_at', { withTimezone: true }),
+    setAsideReason: text('set_aside_reason'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_commissions_day_uidx').on(t.dayId),
+    index('van_commissions_company_date_idx').on(t.companyId, t.dayDate, t.id),
+    index('van_commissions_rep_idx').on(t.repId, t.status, t.dayDate),
+    check('van_commissions_status_chk', sql`${t.status} IN ('earned','approved','paid','set_aside')`),
+    check('van_commissions_amount_chk', sql`${t.baseAmount} >= 0 AND ${t.bonusAmount} >= 0 AND ${t.amount} = ${t.baseAmount} + ${t.bonusAmount}`),
+    check('van_commissions_paid_chk', sql`${t.status} <> 'paid' OR (${t.paidAt} IS NOT NULL AND ${t.paidReference} IS NOT NULL AND length(btrim(${t.paidReference})) > 0 AND ${t.approvedAt} IS NOT NULL)`),
+    check('van_commissions_set_aside_chk', sql`${t.status} <> 'set_aside' OR (${t.setAsideAt} IS NOT NULL AND ${t.setAsideReason} IS NOT NULL AND length(btrim(${t.setAsideReason})) > 0)`),
+  ],
+);
+
 /** The secret kept with a van day, sealed, from which the phone signs each document it writes offline. */
 export const vanDayKeys = pgTable('van_day_keys', {
   dayId: uuid('day_id').primaryKey().references(() => vanDays.id, { onDelete: 'cascade' }),

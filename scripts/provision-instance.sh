@@ -33,6 +33,13 @@ secret_b64() { openssl rand -base64 "$1" | tr -d '\n'; }
 secret_key() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
 env_quote() { printf "'%s'" "${1//\'/\\\'}"; }
 
+# On a host that already runs other applications the port may be taken. An installation that
+# has been deployed before owns its port (.env.deploy exists), so only a first run is checked.
+if [[ ! -s "$DEPLOY_PATH/.env.deploy" ]] && command -v ss >/dev/null \
+   && ss -H -ltn "sport = :${EDGE_HTTP_PORT}" 2>/dev/null | grep -q .; then
+  die "Port ${EDGE_HTTP_PORT} is already in use on this host. Pick another EDGE_HTTP_PORT in the config file (and in the GitHub Environment)."
+fi
+
 info "Instance ${INSTANCE_ID} → ${DEPLOY_PATH} (${PUBLIC_DOMAIN})"
 install -d -m 750 "$DEPLOY_PATH"
 install -d -m 700 "$DEPLOY_PATH/secrets"

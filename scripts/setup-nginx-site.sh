@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Install Nginx + certbot, obtain a certificate and write the vhost for ONE instance.
+# Obtain a certificate and write the vhost for ONE instance, installing Nginx and certbot
+# only if they are missing.
 # Run on the host as root:
 #   sudo scripts/setup-nginx-site.sh --config deploy/instances/new-shop.env
 #
 # required: INSTANCE_ID  PUBLIC_DOMAIN  CERT_EMAIL        optional: APP_DIR DEPLOY_PATH
 # Flags:    --dry-run   print the vhost and exit (no root, no changes)
 #           --no-cert   skip certbot (certificate already exists)
+#
+# Safe on a host that already serves other sites (Forge, hand-written vhosts): it adds one
+# file for this instance, never edits nginx.conf or other sites, refuses a domain another
+# vhost already serves, and puts the old state back if `nginx -t` rejects the change.
 #
 # Safe to re-run. Before the first deploy the vhost answers 503 on "/". Once the deploy
 # has generated <DEPLOY_PATH>/deploy/nginx/<INSTANCE_ID>.conf, running this script again
@@ -27,7 +32,7 @@ validate_instance_settings
 
 snippet="$DEPLOY_PATH/deploy/nginx/$INSTANCE_ID.conf"
 live_dir="/etc/letsencrypt/live/$PUBLIC_DOMAIN"
-site="/etc/nginx/sites-available/$INSTANCE_ID"
+site=""   # chosen once Nginx is known (sites-available layout or conf.d)
 
 # True when this nginx understands "http2 on;" (1.25.1+). Unknown or not yet installed
 # (e.g. --dry-run) counts as modern; only a detected older version takes the legacy form.
@@ -78,12 +83,55 @@ if ((DRY_RUN)); then render_vhost; exit 0; fi
 [[ "${EUID}" -eq 0 ]] || die "Run as root (sudo $0 ...)."
 require_vars CERT_EMAIL
 
-if ! command -v nginx >/dev/null || ! command -v certbot >/dev/null; then
-  info "Installing nginx and certbot"
+# Install only what is missing. `apt install nginx` on a host with Nginx from nginx.org
+# (or any other build) could replace the running server.
+if ! command -v nginx >/dev/null; then
+  info "Installing nginx"
   apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y nginx certbot
+  DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
 fi
-systemctl enable --now nginx
+if ! command -v certbot >/dev/null; then
+  info "Installing certbot"
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y certbot
+fi
+systemctl is-active --quiet nginx || systemctl enable --now nginx
+
+# Where this Nginx reads sites from: the Debian layout includes sites-enabled, others
+# (nginx.org packages) only conf.d.
+nginx_dump="$(nginx -T 2>/dev/null || true)"
+if grep -qE 'include[[:space:]]+/etc/nginx/sites-enabled/' <<<"$nginx_dump"; then
+  site="/etc/nginx/sites-available/$INSTANCE_ID"; link="/etc/nginx/sites-enabled/$INSTANCE_ID"
+else
+  site="/etc/nginx/conf.d/$INSTANCE_ID.conf"; link=""
+fi
+info "Using $site"
+
+# Refuse a domain that some other vhost already answers for.
+clash="$(awk -v d="$PUBLIC_DOMAIN" -v me="$site" '
+  /^# configuration file / { f = $4; sub(/:$/, "", f); next }
+  $1 == "server_name" && f != me && f !~ ("/" "'"$INSTANCE_ID"'" "(\\.conf)?$") {
+    for (i = 2; i <= NF; i++) { n = $i; sub(/;$/, "", n); if (n == d) { print f; exit } }
+  }' <<<"$nginx_dump")"
+[[ -z "$clash" ]] || die "$PUBLIC_DOMAIN is already served by $clash. Remove it from there first."
+
+# Put the previous state back if Nginx rejects what we wrote, so a mistake here can never
+# stay in place and break the next reload of every other site on the host.
+backup=""
+if [[ -f "$site" ]]; then backup="$(mktemp)"; cp -p "$site" "$backup"; fi
+restore_site() {
+  if [[ -n "$backup" ]]; then cp -p "$backup" "$site"
+  else rm -f "$site" ${link:+"$link"}; fi
+}
+apply_site() { # reads the vhost from stdin
+  cat > "$site"
+  [[ -z "$link" ]] || ln -sf "$site" "$link"
+  if ! nginx -t; then
+    restore_site
+    die "Nginx rejected the new vhost; the previous configuration was put back and nothing was reloaded."
+  fi
+  systemctl reload nginx
+}
 
 # The cert needs port 80 reachable and DNS pointing here. Fail early with a clear message.
 if ((NO_CERT == 0)) && [[ ! -d "$live_dir" ]]; then
@@ -93,7 +141,7 @@ if ((NO_CERT == 0)) && [[ ! -d "$live_dir" ]]; then
   install -d /var/www/html
   # Answer the challenge from a vhost of our own. On a host that already serves other sites,
   # an existing default_server would otherwise catch the request (and e.g. redirect it away).
-  cat > "$site" <<ACME
+  apply_site <<ACME
 # Temporary: replaced with the full vhost once the certificate exists.
 server {
     listen 80;
@@ -103,19 +151,12 @@ server {
     location / { return 503; }
 }
 ACME
-  ln -sf "$site" "/etc/nginx/sites-enabled/$INSTANCE_ID"
-  nginx -t
-  systemctl reload nginx
   certbot certonly --webroot -w /var/www/html -d "$PUBLIC_DOMAIN" \
     --non-interactive --agree-tos -m "$CERT_EMAIL"
 fi
 [[ -d "$live_dir" ]] || die "No certificate at $live_dir. Issue one, or fix DNS and re-run."
 
-render_vhost > "$site"
-ln -sf "$site" "/etc/nginx/sites-enabled/$INSTANCE_ID"
-
-nginx -t
-systemctl reload nginx
+render_vhost | apply_site
 
 if [[ -f "$snippet" ]]; then
   info "Done. $PUBLIC_DOMAIN now proxies to 127.0.0.1:$EDGE_HTTP_PORT via $snippet"

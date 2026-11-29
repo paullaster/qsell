@@ -124,6 +124,7 @@ const SEED_ROLES: SeedRole[] = [
       'van_sales:settings',
       'van_sales:report',
       'van_sales:offline',
+      'van_sales:commission',
       'sales_invoices:read',
       'sales_invoices:create',
       'sales_invoices:send',

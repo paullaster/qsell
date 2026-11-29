@@ -1618,6 +1618,13 @@
       "when": 1795723456576,
       "tag": "0230_van_offline",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1795948662612,
+      "tag": "0231_van_commission",
+      "breakpoints": true
     }
   ]
 }
