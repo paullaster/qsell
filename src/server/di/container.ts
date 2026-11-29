@@ -30,6 +30,22 @@ import { TillSettingsService } from '@/server/domains/selling/cash-sales/till-se
 import { HeldSaleService } from '@/server/domains/selling/cash-sales/held-sale-service';
 import { CounterCatalogueService } from '@/server/domains/selling/cash-sales/counter-catalogue-service';
 import { OfflineSaleService } from '@/server/domains/selling/offline/offline-sale-service';
+import { VanSalesSettingsService } from '@/server/domains/van-sales/settings-service';
+import { VanService } from '@/server/domains/van-sales/vans';
+import { RepService } from '@/server/domains/van-sales/reps';
+import { RouteService } from '@/server/domains/van-sales/routes';
+import { VanDayService } from '@/server/domains/van-sales/days';
+import { VanLoadService } from '@/server/domains/van-sales/loads';
+import { VanRunService } from '@/server/domains/van-sales/run';
+import { VanCashService } from '@/server/domains/van-sales/cash';
+import { VanCollectionService } from '@/server/domains/van-sales/collections';
+import { VanReturnService } from '@/server/domains/van-sales/returns';
+import { VanOfflineService } from '@/server/domains/van-sales/offline';
+import { VanReportService } from '@/server/domains/van-sales/report';
+import { VanSettleService } from '@/server/domains/van-sales/settle';
+import { RepAppService } from '@/server/domains/van-sales/rep-app';
+import { VanDropService } from '@/server/domains/van-sales/drops';
+import { VanSaleService } from '@/server/domains/van-sales/sales';
 import { PartialBillingService } from '@/server/domains/selling/partial-billing-service';
 import { CashSaleService } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import { ShiftService } from '@/server/domains/selling/shifts/shift-service';
@@ -427,6 +443,22 @@ export interface AppContainer {
   cashSales: CashSaleService;
   partialBilling: PartialBillingService;
   offlineSales: OfflineSaleService;
+  vanSalesSettings: VanSalesSettingsService;
+  vans: VanService;
+  salesReps: RepService;
+  salesRoutes: RouteService;
+  vanDays: VanDayService;
+  vanLoads: VanLoadService;
+  vanRun: VanRunService;
+  vanDrops: VanDropService;
+  vanCash: VanCashService;
+  vanCollections: VanCollectionService;
+  vanReturns: VanReturnService;
+  vanSettle: VanSettleService;
+  vanOffline: VanOfflineService;
+  vanReport: VanReportService;
+  repApp: RepAppService;
+  vanSales: VanSaleService;
   tillSettings: TillSettingsService;
   heldSales: HeldSaleService;
   counterCatalogue: CounterCatalogueService;
@@ -697,6 +729,23 @@ export function getContainer(): AppContainer {
   const heldSales = new HeldSaleService(drizzleDb, shifts);
   const counterCatalogue = new CounterCatalogueService(drizzleDb);
   const offlineSales = new OfflineSaleService(drizzleDb, decisionLog, reasonCodes, shifts, cashSales);
+  const vanSalesSettings = new VanSalesSettingsService(drizzleDb, decisionLog, reasonCodes);
+  const vans = new VanService(drizzleDb, decisionLog);
+  const salesReps = new RepService(drizzleDb, decisionLog);
+  const salesRoutes = new RouteService(drizzleDb, decisionLog, vanSalesSettings);
+  const vanDays = new VanDayService(drizzleDb, decisionLog, numbering, vanSalesSettings);
+  const stockTransfers = new TransferService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog });
+  const vanDrops = new VanDropService(drizzleDb, decisionLog, deliveryServices.orderDeliveries, stockReservations, deliveryServices.deliveryDocuments);
+  const vanLoads = new VanLoadService(drizzleDb, decisionLog, stockTransfers, vanDrops, vanSalesSettings);
+  const vanSettle = new VanSettleService(drizzleDb, decisionLog, stockTransfers, shifts, vanSalesSettings, vanLoads);
+  const vanCash = new VanCashService(drizzleDb, decisionLog, shifts);
+  const vanReturns = new VanReturnService(drizzleDb, decisionLog, counterReturns);
+  const repApp = new RepAppService(drizzleDb);
+  const vanCollections = new VanCollectionService(drizzleDb, decisionLog, finance, shifts, cashSales);
+  const vanRun = new VanRunService(drizzleDb, decisionLog, shifts, vanDays, vanSalesSettings);
+  const vanSales = new VanSaleService(drizzleDb, decisionLog, cashSales, salesOrders, vanSalesSettings);
+  const vanReport = new VanReportService(drizzleDb);
+  const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders);
   const preparation = new PreparationService(drizzleDb);
   const packageGroups = new PackageGroupService(drizzleDb, packageShop, packageOrders);
   const packageQuoteRequests = new PackageQuoteRequestService(drizzleDb, packageShop, packageOrders);
@@ -729,7 +778,7 @@ export function getContainer(): AppContainer {
     stockShadow,
     stockSettings: deliveryServices.stockSettings,
     stockReservations,
-    stockTransfers: new TransferService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog }),
+    stockTransfers,
     stockCounts: new CountService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog }),
     stockCutover: new StockCutover(drizzleDb, stockShadow, stockLocations, decisionLog),
     users,
@@ -884,6 +933,22 @@ export function getContainer(): AppContainer {
     cashSales,
     partialBilling,
     offlineSales,
+    vanSalesSettings,
+    vans,
+    salesReps,
+    salesRoutes,
+    vanDays,
+    vanLoads,
+    vanRun,
+    vanDrops,
+    vanCash,
+    vanCollections,
+    vanReturns,
+    vanSettle,
+    vanOffline,
+    vanReport,
+    repApp,
+    vanSales,
     tillSettings,
     heldSales,
     counterCatalogue,

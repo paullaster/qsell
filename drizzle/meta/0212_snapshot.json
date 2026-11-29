@@ -1,5 +1,5 @@
 {
-  "id": "720a040b-11d9-4d6b-8bff-92786536ab89",
+  "id": "8568a2e3-2032-4639-90ea-cf247e11a6ed",
   "prevId": "df8c0bd1-0532-4209-b682-89bed722e11b",
   "version": "7",
   "dialect": "postgresql",
@@ -6575,18 +6575,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "app_name": {
-          "name": "app_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "app_short_name": {
-          "name": "app_short_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "kra_pin": {
           "name": "kra_pin",
           "type": "text",
@@ -6735,10 +6723,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "company_settings_app_name_chk": {
-          "name": "company_settings_app_name_chk",
-          "value": "(\"company_settings\".\"app_name\" IS NULL OR char_length(\"company_settings\".\"app_name\") BETWEEN 1 AND 45) AND (\"company_settings\".\"app_short_name\" IS NULL OR char_length(\"company_settings\".\"app_short_name\") BETWEEN 1 AND 12)"
-        },
         "company_settings_timezone_chk": {
           "name": "company_settings_timezone_chk",
           "value": "\"company_settings\".\"timezone\" ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' AND char_length(\"company_settings\".\"timezone\") <= 64"
@@ -52880,6 +52864,136 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.van_sales_settings": {
+      "name": "van_sales_settings",
+      "schema": "",
+      "columns": {
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "van_sell": {
+          "name": "van_sell",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "pre_sell": {
+          "name": "pre_sell",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "off_route": {
+          "name": "off_route",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'allow'"
+        },
+        "overnight_stock": {
+          "name": "overnight_stock",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "shortage": {
+          "name": "shortage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'charge_rep'"
+        },
+        "shortage_approval_above": {
+          "name": "shortage_approval_above",
+          "type": "numeric(14, 2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1000'"
+        },
+        "position": {
+          "name": "position",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'record'"
+        },
+        "near_metres": {
+          "name": "near_metres",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 200
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "van_sales_settings_company_id_company_settings_id_fk": {
+          "name": "van_sales_settings_company_id_company_settings_id_fk",
+          "tableFrom": "van_sales_settings",
+          "tableTo": "company_settings",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "van_sales_settings_off_route_chk": {
+          "name": "van_sales_settings_off_route_chk",
+          "value": "\"van_sales_settings\".\"off_route\" IN ('allow','refuse')"
+        },
+        "van_sales_settings_shortage_chk": {
+          "name": "van_sales_settings_shortage_chk",
+          "value": "\"van_sales_settings\".\"shortage\" IN ('charge_rep','write_off')"
+        },
+        "van_sales_settings_position_chk": {
+          "name": "van_sales_settings_position_chk",
+          "value": "\"van_sales_settings\".\"position\" IN ('record','require')"
+        },
+        "van_sales_settings_limit_chk": {
+          "name": "van_sales_settings_limit_chk",
+          "value": "\"van_sales_settings\".\"shortage_approval_above\" >= 0"
+        },
+        "van_sales_settings_near_chk": {
+          "name": "van_sales_settings_near_chk",
+          "value": "\"van_sales_settings\".\"near_metres\" BETWEEN 20 AND 5000"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.vendor_advance_payments": {

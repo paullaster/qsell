@@ -8,6 +8,7 @@ import type { SalesOrderLineInput } from '../domain/sales-order-input';
 import type { ShiftService } from '../shifts/shift-service';
 import { lineDiscount } from './till-rules';
 import { planTenders, TENDER_KINDS, type TenderKind, type TenderPlan, type TenderRequest } from './tender-rules';
+import { lineOrder } from '@/server/domains/orders/line-order';
 
 export class CashSaleError extends Error {}
 
@@ -18,6 +19,8 @@ export interface CashSaleInput {
   tenders: { methodId: string; amount: number; reference: string }[];
   /** One key for one attempt at one sale: a retry of the same sale (the connection dropped, the button pressed twice) finds the order it made. */
   saleKey: string;
+  /** Issue the stock from this one place only (a sale made from a van). */
+  fromLocationId?: string;
   /** A sale rung up offline: the prices the customer paid (accepted as they are), and that it was sold already. */
   offline?: { quotedItems: NonNullable<PlaceExtra['quotedItems']>; quotedTotals: NonNullable<PlaceExtra['quotedTotals']> };
   /** A sale made from a quote: the quote's prices stand and the order keeps the quote it came from. */
@@ -149,6 +152,7 @@ export class CashSaleService {
       {
         shiftId: shift.shiftId,
         idempotencyKey: input.saleKey,
+        ...(input.fromLocationId === undefined ? {} : { fromLocationId: input.fromLocationId }),
         ...(input.offline === undefined ? {} : { quotedItems: input.offline.quotedItems, quotedTotals: input.offline.quotedTotals, skipOfferedCheck: true }),
         ...(input.fromQuote === undefined ? {} : { quotedItems: input.fromQuote.quotedItems, quotedTotals: input.fromQuote.quotedTotals, skipOfferedCheck: true, sourceQuoteId: input.fromQuote.quoteId }),
         // The payment is checked against the priced total before anything is held or saved: a short payment never makes an unpaid sale.
@@ -220,7 +224,7 @@ export class CashSaleService {
     const tenders = await this.db.select().from(orderTenders).where(and(eq(orderTenders.orderId, orderId), eq(orderTenders.kind, 'payment_method'))).orderBy(orderTenders.createdAt);
     const names = label === undefined && tenders.length > 0 ? await this.db.select({ id: paymentMethods.id, name: paymentMethods.name }).from(paymentMethods).where(inArray(paymentMethods.id, tenders.map((t) => t.reference))) : [];
     const nameOf = (id: string) => label?.(id) ?? names.find((n) => n.id === id)?.name ?? 'Payment';
-    const items = await this.db.select({ name: orderItems.productName, quantity: orderItems.quantity, unitPrice: orderItems.unitPrice, total: orderItems.totalPrice, trace: orderItems.priceTrace }).from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(sql`${orderItems}.ctid`);
+    const items = await this.db.select({ name: orderItems.productName, quantity: orderItems.quantity, unitPrice: orderItems.unitPrice, total: orderItems.totalPrice, trace: orderItems.priceTrace }).from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(...lineOrder);
     const lines = items.map((i) => ({ name: i.name, quantity: i.quantity, unitPrice: Number(i.unitPrice), total: Number(i.total), discount: lineDiscount(i.quantity, Number(i.total), i.trace) }));
     const [receipt] = await this.db.select({ number: invoiceDocuments.invoiceNumber }).from(invoiceDocuments).where(and(eq(invoiceDocuments.orderId, orderId), eq(invoiceDocuments.documentType, 'tax_invoice'))).limit(1);
     return {

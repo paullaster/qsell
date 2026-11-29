@@ -3467,6 +3467,8 @@ export const orderItems = pgTable(
     orderId: text('order_id')
       .notNull()
       .references(() => orders.id, { onDelete: 'cascade' }),
+    /** The line's place on the order, from 1, in the order it was rung up. Null on orders from before this was kept: they read in the order they always did, by id. */
+    lineNo: integer('line_no'),
     productId: text('product_id').notNull(),
     productName: text('product_name').notNull(),
     sku: text('sku').notNull(),
@@ -3494,7 +3496,13 @@ export const orderItems = pgTable(
     /** The price per one of that unit, exactly as typed or worked out: the line's amount is this times the entered quantity. */
     enteredUnitPrice: numeric('entered_unit_price', { precision: 14, scale: 4 }),
   },
-  (t) => [index('order_items_order_idx').on(t.orderId), index('order_items_unit_idx').on(t.unitId)],
+  (t) => [
+    index('order_items_order_idx').on(t.orderId),
+    index('order_items_unit_idx').on(t.unitId),
+    // A place on an order is used once, and is a real place.
+    uniqueIndex('order_items_order_line_uidx').on(t.orderId, t.lineNo).where(sql`${t.lineNo} IS NOT NULL`),
+    check('order_items_line_no_chk', sql`${t.lineNo} IS NULL OR ${t.lineNo} > 0`),
+  ],
 );
 
 /**
@@ -4839,6 +4847,8 @@ export const counterReturns = pgTable(
     reasonText: text('reason_text'),
     /** The goods came back in a state to be sold again and go back into stock. */
     restock: boolean('restock').notNull(),
+    /** Where goods fit to be sold again are counted back, when it is not the default place (a van sale goes back on its van). */
+    restockLocationId: uuid('restock_location_id').references(() => stockLocations.id, { onDelete: 'set null' }),
     stockBack: boolean('stock_back').notNull().default(false),
     refundMethodId: uuid('refund_method_id').references(() => paymentMethods.id, { onDelete: 'restrict' }),
     /** The phone number or details the refund is paid to, for a method that is not cash. */
@@ -4957,6 +4967,581 @@ export const offlineSellingSettings = pgTable('offline_selling_settings', {
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** How the company runs van sales and pre-sales: which modes are on and the rules every van day follows (docs/architecture/van-sales.md §16). Both modes are off until the company switches them on. */
+export const vanSalesSettings = pgTable(
+  'van_sales_settings',
+  {
+    companyId: uuid('company_id').primaryKey().references(() => companySettings.id, { onDelete: 'cascade' }),
+    vanSell: boolean('van_sell').notNull().default(false),
+    preSell: boolean('pre_sell').notNull().default(false),
+    offRoute: text('off_route').notNull().default('allow'),
+    overnightStock: boolean('overnight_stock').notNull().default(false),
+    shortage: text('shortage').notNull().default('charge_rep'),
+    /** A shortage worth more than this (KES, at cost) needs a second person; 0 means every shortage does. */
+    shortageApprovalAbove: numeric('shortage_approval_above', { precision: 14, scale: 2 }).notNull().default('1000'),
+    position: text('position').notNull().default('record'),
+    nearMetres: integer('near_metres').notNull().default(200),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('van_sales_settings_off_route_chk', sql`${t.offRoute} IN ('allow','refuse')`),
+    check('van_sales_settings_shortage_chk', sql`${t.shortage} IN ('charge_rep','write_off')`),
+    check('van_sales_settings_position_chk', sql`${t.position} IN ('record','require')`),
+    check('van_sales_settings_limit_chk', sql`${t.shortageApprovalAbove} >= 0`),
+    check('van_sales_settings_near_chk', sql`${t.nearMetres} BETWEEN 20 AND 5000`),
+  ],
+);
+
+/**
+ * A van: one stock location (its stock) and one till (its cash), held together so the three can never drift apart
+ * (docs/architecture/van-sales.md §4.1). A van is stopped, never deleted; its location and till stop and start with it.
+ */
+export const vans = pgTable(
+  'vans',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').notNull().references(() => branches.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    locationId: uuid('location_id').notNull().references(() => stockLocations.id, { onDelete: 'restrict' }),
+    registerId: uuid('register_id').notNull().references(() => registers.id, { onDelete: 'restrict' }),
+    vehicleId: uuid('vehicle_id').references(() => deliveryVehicles.id, { onDelete: 'restrict' }),
+    /** The most cash the van should hold before a cash drop is asked for; null for no limit. */
+    maxCash: numeric('max_cash', { precision: 14, scale: 2 }),
+    status: text('status').notNull().default('active'),
+    statusReason: text('status_reason'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('vans_company_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('vans_location_uidx').on(t.locationId),
+    uniqueIndex('vans_register_uidx').on(t.registerId),
+    // A vehicle is behind one van that is in use at a time.
+    uniqueIndex('vans_active_vehicle_uidx').on(t.vehicleId).where(sql`${t.vehicleId} IS NOT NULL AND ${t.status} = 'active'`),
+    index('vans_company_status_idx').on(t.companyId, t.status, t.name),
+    check('vans_status_chk', sql`${t.status} IN ('active','stopped')`),
+    check('vans_stopped_reason_chk', sql`${t.status} = 'active' OR (${t.statusReason} IS NOT NULL AND length(btrim(${t.statusReason})) > 0)`),
+    check('vans_max_cash_chk', sql`${t.maxCash} IS NULL OR ${t.maxCash} > 0`),
+  ],
+);
+
+/** A person who sells outside: which modes they do and what they may do on their own (docs/architecture/van-sales.md §4.1). Ended, never deleted. */
+export const salesReps = pgTable(
+  'sales_reps',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    /** The name they go by on days and lists, kept here so those never need the account. */
+    name: text('name').notNull(),
+    phone: text('phone'),
+    homeBranchId: uuid('home_branch_id').references(() => branches.id, { onDelete: 'restrict' }),
+    modes: text('modes').array().notNull().default(sql`ARRAY['van_sell','pre_sell']::text[]`),
+    maxDiscountPercent: numeric('max_discount_percent', { precision: 5, scale: 2 }).notNull().default('0'),
+    /** The most credit they may give in one day; 0 means no limit while they may sell on credit. */
+    maxCreditPerDay: numeric('max_credit_per_day', { precision: 14, scale: 2 }).notNull().default('0'),
+    mayOverridePrice: boolean('may_override_price').notNull().default(false),
+    maySellOnCredit: boolean('may_sell_on_credit').notNull().default(false),
+    status: text('status').notNull().default('active'),
+    statusReason: text('status_reason'),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('sales_reps_company_user_uidx').on(t.companyId, t.userId),
+    index('sales_reps_company_status_idx').on(t.companyId, t.status, t.name),
+    check('sales_reps_status_chk', sql`${t.status} IN ('active','paused','ended')`),
+    check('sales_reps_reason_chk', sql`${t.status} = 'active' OR (${t.statusReason} IS NOT NULL AND length(btrim(${t.statusReason})) > 0)`),
+    check('sales_reps_modes_chk', sql`cardinality(${t.modes}) > 0 AND ${t.modes} <@ ARRAY['van_sell','pre_sell']::text[]`),
+    check('sales_reps_discount_chk', sql`${t.maxDiscountPercent} BETWEEN 0 AND 100`),
+    check('sales_reps_credit_chk', sql`${t.maxCreditPerDay} >= 0`),
+  ],
+);
+
+/**
+ * A route: a named round of customers (docs/architecture/van-sales.md §4.2), for van sell, pre-sell or both, with the van and rep it
+ * usually has. Stopped, never deleted, so the days that ran on it keep it.
+ */
+export const salesRoutes = pgTable(
+  'sales_routes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    branchId: uuid('branch_id').notNull().references(() => branches.id, { onDelete: 'restrict' }),
+    mode: text('mode').notNull(),
+    defaultVanId: uuid('default_van_id').references(() => vans.id, { onDelete: 'restrict' }),
+    defaultRepId: uuid('default_rep_id').references(() => salesReps.id, { onDelete: 'restrict' }),
+    status: text('status').notNull().default('active'),
+    statusReason: text('status_reason'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('sales_routes_company_code_uidx').on(t.companyId, sql`lower(${t.code})`),
+    uniqueIndex('sales_routes_company_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    index('sales_routes_company_status_idx').on(t.companyId, t.status, t.name),
+    index('sales_routes_van_idx').on(t.defaultVanId),
+    index('sales_routes_rep_idx').on(t.defaultRepId),
+    check('sales_routes_mode_chk', sql`${t.mode} IN ('van_sell','pre_sell','both')`),
+    check('sales_routes_status_chk', sql`${t.status} IN ('active','stopped')`),
+    check('sales_routes_stopped_reason_chk', sql`${t.status} = 'active' OR (${t.statusReason} IS NOT NULL AND length(btrim(${t.statusReason})) > 0)`),
+    // A route that only takes orders has no van to sell from.
+    check('sales_routes_pre_sell_van_chk', sql`${t.mode} <> 'pre_sell' OR ${t.defaultVanId} IS NULL`),
+  ],
+);
+
+/**
+ * One customer on a route: the weekdays they are visited (a mask, Monday the lowest bit), how often (every 1, 2 or 4 weeks, counted from
+ * the week of the start date) and their place in the round. Taken off the route, never deleted, so a past visit keeps its stop.
+ */
+export const routeStops = pgTable(
+  'route_stops',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    routeId: uuid('route_id').notNull().references(() => salesRoutes.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    sequence: integer('sequence').notNull(),
+    visitDays: smallint('visit_days').notNull(),
+    everyWeeks: smallint('every_weeks').notNull(),
+    anchorDate: date('anchor_date').notNull(),
+    note: text('note'),
+    active: boolean('active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // A customer is on a route once at a time.
+    uniqueIndex('route_stops_route_customer_uidx').on(t.routeId, t.customerId).where(sql`${t.active}`),
+    index('route_stops_route_idx').on(t.routeId, t.active, t.sequence, t.id),
+    index('route_stops_customer_idx').on(t.customerId),
+    check('route_stops_days_chk', sql`${t.visitDays} BETWEEN 1 AND 127`),
+    check('route_stops_every_chk', sql`${t.everyWeeks} IN (1,2,4)`),
+    check('route_stops_sequence_chk', sql`${t.sequence} > 0`),
+  ],
+);
+
+/** What a route's van should start the day with: one quantity per product, in the product's base unit. */
+export const routeParLevels = pgTable(
+  'route_par_levels',
+  {
+    routeId: uuid('route_id').notNull().references(() => salesRoutes.id, { onDelete: 'restrict' }),
+    productId: text('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    quantity: quantity('quantity').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.routeId, t.productId] }), index('route_par_product_idx').on(t.productId), check('route_par_quantity_chk', sql`${t.quantity} > 0`)],
+);
+
+/**
+ * A van day: one rep's one outing on one route on one date (docs/architecture/van-sales.md §4.3). It holds the rep and the van for that date, and
+ * its life is planned, being loaded, out, back, counted, closed (or cancelled before it goes out). Never deleted.
+ */
+export const vanDays = pgTable(
+  'van_days',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    number: text('number').notNull(),
+    routeId: uuid('route_id').notNull().references(() => salesRoutes.id, { onDelete: 'restrict' }),
+    branchId: uuid('branch_id').notNull().references(() => branches.id, { onDelete: 'restrict' }),
+    repId: uuid('rep_id').notNull().references(() => salesReps.id, { onDelete: 'restrict' }),
+    /** The van that sells; none for a day that only takes orders. */
+    vanId: uuid('van_id').references(() => vans.id, { onDelete: 'restrict' }),
+    dayDate: date('day_date').notNull(),
+    mode: text('mode').notNull(),
+    status: text('status').notNull().default('planned'),
+    statusReason: text('status_reason'),
+    /** The till shift the van sells in; set when the day goes out. */
+    shiftId: uuid('shift_id').references(() => shifts.id, { onDelete: 'restrict' }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_days_company_number_uidx').on(t.companyId, t.number),
+    // A rep, a van and a route have one day on a date (a cancelled day gives them back).
+    uniqueIndex('van_days_rep_date_uidx').on(t.repId, t.dayDate).where(sql`${t.status} <> 'cancelled'`),
+    uniqueIndex('van_days_van_date_uidx').on(t.vanId, t.dayDate).where(sql`${t.vanId} IS NOT NULL AND ${t.status} <> 'cancelled'`),
+    uniqueIndex('van_days_route_date_uidx').on(t.routeId, t.dayDate).where(sql`${t.status} <> 'cancelled'`),
+    index('van_days_company_date_idx').on(t.companyId, t.dayDate, t.id),
+    index('van_days_route_idx').on(t.routeId, t.status),
+    index('van_days_rep_idx').on(t.repId, t.status),
+    index('van_days_van_idx').on(t.vanId, t.status),
+    check('van_days_status_chk', sql`${t.status} IN ('planned','loading','out','returning','reconciling','closed','cancelled')`),
+    check('van_days_mode_chk', sql`${t.mode} IN ('van_sell','pre_sell','both')`),
+    check('van_days_cancelled_reason_chk', sql`${t.status} <> 'cancelled' OR (${t.statusReason} IS NOT NULL AND length(btrim(${t.statusReason})) > 0)`),
+    // A day that sells from a van has one; a day that only takes orders has none.
+    check('van_days_van_chk', sql`(${t.mode} = 'pre_sell' AND ${t.vanId} IS NULL) OR (${t.mode} <> 'pre_sell' AND ${t.vanId} IS NOT NULL)`),
+  ],
+);
+
+/** One call on one customer in a van day: copied from the route's due stops when the day is planned, then its time and result. */
+export const vanVisits = pgTable(
+  'van_visits',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    /** The route stop it came from; none for a customer added to the day by hand. */
+    stopId: uuid('stop_id').references(() => routeStops.id, { onDelete: 'restrict' }),
+    sequence: integer('sequence').notNull(),
+    status: text('status').notNull().default('planned'),
+    outcome: text('outcome'),
+    noSaleReason: text('no_sale_reason'),
+    arrivedAt: timestamp('arrived_at', { withTimezone: true }),
+    departedAt: timestamp('departed_at', { withTimezone: true }),
+    /** The time on the rep's phone when they arrived, kept beside the server's and never used to order anything. */
+    deviceArrivedAt: timestamp('device_arrived_at', { withTimezone: true }),
+    /** Where the phone said it was on arrival, and how far that was from the customer's map pin (metres; none when either is not known). */
+    arrivedLatitude: numeric('arrived_latitude', { precision: 9, scale: 6 }),
+    arrivedLongitude: numeric('arrived_longitude', { precision: 9, scale: 6 }),
+    arrivedDistanceM: integer('arrived_distance_m'),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_visits_day_customer_uidx').on(t.dayId, t.customerId),
+    index('van_visits_day_idx').on(t.dayId, t.sequence, t.id),
+    index('van_visits_customer_idx').on(t.customerId, t.createdAt),
+    check('van_visits_status_chk', sql`${t.status} IN ('planned','arrived','done','skipped','closed_shop')`),
+    check('van_visits_outcome_chk', sql`${t.outcome} IS NULL OR ${t.outcome} IN ('sold','order_taken','sold_and_ordered','delivered_only','collected_only','returned_only','no_sale')`),
+    check('van_visits_sequence_chk', sql`${t.sequence} > 0`),
+    check('van_visits_position_chk', sql`(${t.arrivedLatitude} IS NULL) = (${t.arrivedLongitude} IS NULL)`),
+    check('van_visits_distance_chk', sql`${t.arrivedDistanceM} IS NULL OR ${t.arrivedDistanceM} >= 0`),
+    // A visit with no sale ends with its reason.
+    check('van_visits_no_sale_chk', sql`${t.outcome} IS DISTINCT FROM 'no_sale' OR (${t.noSaleReason} IS NOT NULL AND length(btrim(${t.noSaleReason})) > 0)`),
+  ],
+);
+
+/**
+ * A load put on a van for a day: a stock transfer from a warehouse to the van's own stock place, with who signed for it (the rep, or the office
+ * on the rep's behalf with a reason) and when (docs/architecture/van-sales.md §6.2, §6.3). The first is the day's load; later ones are top-ups
+ * while the day is out. The transfer holds the stock and its steps; this holds what belongs to the day.
+ */
+export const vanLoads = pgTable(
+  'van_loads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull(),
+    transferId: uuid('transfer_id').notNull().references(() => stockDocuments.id, { onDelete: 'restrict' }),
+    fromLocationId: uuid('from_location_id').notNull().references(() => stockLocations.id, { onDelete: 'restrict' }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    signedBy: text('signed_by'),
+    signedAt: timestamp('signed_at', { withTimezone: true }),
+    /** Signed by someone other than the rep (with the reason in `signReason`): the office, when the rep signed on paper or is on the road. */
+    signedOnBehalf: boolean('signed_on_behalf').notNull().default(false),
+    signReason: text('sign_reason'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelReason: text('cancel_reason'),
+  },
+  (t) => [
+    uniqueIndex('van_loads_transfer_uidx').on(t.transferId),
+    // A day has one load that is still wanted; top-ups may be several.
+    uniqueIndex('van_loads_day_load_uidx').on(t.dayId).where(sql`${t.kind} = 'load' AND ${t.cancelledAt} IS NULL`),
+    index('van_loads_day_idx').on(t.dayId, t.createdAt),
+    check('van_loads_kind_chk', sql`${t.kind} IN ('load','top_up','unload')`),
+    uniqueIndex('van_loads_day_unload_uidx').on(t.dayId).where(sql`${t.kind} = 'unload' AND ${t.cancelledAt} IS NULL`),
+    check('van_loads_signed_chk', sql`(${t.signedBy} IS NULL) = (${t.signedAt} IS NULL)`),
+    check('van_loads_behalf_chk', sql`NOT ${t.signedOnBehalf} OR (${t.signReason} IS NOT NULL AND length(btrim(${t.signReason})) > 0)`),
+    check('van_loads_cancelled_chk', sql`((${t.cancelledAt} IS NULL) = (${t.cancelReason} IS NULL)) AND (${t.cancelledAt} IS NULL OR ${t.signedAt} IS NULL)`),
+  ],
+);
+
+/**
+ * A sale made from a van, or an order taken, at a visit (docs/architecture/van-sales.md §3, §8): a sale is an ordinary cash or credit sale issued
+ * from the van's own stock, an order is an ordinary sales order for later delivery; this ties it to the day and the visit it was made at, so the day's sales, takings and credit are read from here.
+ */
+export const vanDayOrders = pgTable(
+  'van_day_orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    visitId: uuid('visit_id').notNull().references(() => vanVisits.id, { onDelete: 'restrict' }),
+    orderId: text('order_id').notNull().references(() => orders.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull(),
+    total: numeric('total', { precision: 14, scale: 2 }).notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_day_orders_order_uidx').on(t.orderId),
+    index('van_day_orders_day_idx').on(t.dayId, t.createdAt),
+    index('van_day_orders_visit_idx').on(t.visitId),
+    check('van_day_orders_kind_chk', sql`${t.kind} IN ('cash','credit','order')`),
+    check('van_day_orders_total_chk', sql`${t.total} >= 0`),
+  ],
+);
+
+/**
+ * A pre-sold order to be delivered from the van on a day (docs/architecture/van-sales.md §4.6). The delivery itself is an ordinary delivery
+ * document; this ties the order to the day and the customer's visit and says where its stock is: at the warehouse until the load leaves,
+ * on the way with the load, then held on the van for it. Only one drop of an order is live at a time.
+ */
+export const vanDrops = pgTable(
+  'van_drops',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    visitId: uuid('visit_id').notNull().references(() => vanVisits.id, { onDelete: 'restrict' }),
+    orderId: text('order_id').notNull().references(() => orders.id, { onDelete: 'restrict' }),
+    state: text('state').notNull().default('planned'),
+    stockState: text('stock_state').notNull().default('at_warehouse'),
+    /** The sales channel the order's stock was held under, kept so a hold put back looks as the first one did. */
+    holdChannel: text('hold_channel'),
+    reason: text('reason'),
+    deliveryId: uuid('delivery_id'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_drops_live_order_uidx').on(t.orderId).where(sql`${t.state} = 'planned'`),
+    index('van_drops_day_idx').on(t.dayId, t.createdAt),
+    index('van_drops_visit_idx').on(t.visitId),
+    check('van_drops_state_chk', sql`${t.state} IN ('planned','delivered','partly','refused','failed')`),
+    check('van_drops_stock_chk', sql`${t.stockState} IN ('at_warehouse','on_the_way','on_van','short')`),
+    check('van_drops_reason_chk', sql`${t.state} NOT IN ('refused','failed') OR (${t.reason} IS NOT NULL AND length(btrim(${t.reason})) >= 3)`),
+  ],
+);
+
+/**
+ * Cash the rep took off the van during the day (docs/architecture/van-sales.md §7, cash limit): paid out of the van's till shift to the safe, a bank
+ * run or the office. The cash leaves the shift through its own paid-out movement, so the till's expected cash falls by the same amount; this
+ * says what the money was for and, later, who counted it in.
+ */
+export const vanCashDrops = pgTable(
+  'van_cash_drops',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    movementId: uuid('movement_id').notNull().references(() => shiftMovements.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    destination: text('destination').notNull(),
+    note: text('note'),
+    /** Who counted it in at the other end, and when: set when the day is reconciled. */
+    witnessedBy: text('witnessed_by'),
+    witnessedAt: timestamp('witnessed_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_cash_drops_movement_uidx').on(t.movementId),
+    index('van_cash_drops_day_idx').on(t.dayId, t.createdAt),
+    check('van_cash_drops_amount_chk', sql`${t.amount} > 0`),
+    check('van_cash_drops_destination_chk', sql`${t.destination} IN ('safe','bank_run','office')`),
+    check('van_cash_drops_witness_chk', sql`(${t.witnessedBy} IS NULL) = (${t.witnessedAt} IS NULL)`),
+  ],
+);
+
+/**
+ * Money a customer paid the rep at a visit against what they owe (docs/architecture/van-sales.md §7, collections). The payment itself is an
+ * ordinary customer receipt, posted and applied to the customer's open invoices oldest first; this ties it to the day and the visit, and, for
+ * cash, to the paid-in that puts the cash into the van's till shift.
+ */
+export const vanDayCollections = pgTable(
+  'van_day_collections',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    visitId: uuid('visit_id').notNull().references(() => vanVisits.id, { onDelete: 'restrict' }),
+    receiptId: uuid('receipt_id').notNull().references(() => customerReceipts.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    /** How it was paid: cash goes into the van's till; mobile money and card go straight to the company's account. */
+    methodKind: text('method_kind').notNull(),
+    movementId: uuid('movement_id').references(() => shiftMovements.id, { onDelete: 'restrict' }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_day_collections_receipt_uidx').on(t.receiptId),
+    uniqueIndex('van_day_collections_movement_uidx').on(t.movementId),
+    index('van_day_collections_day_idx').on(t.dayId, t.createdAt),
+    index('van_day_collections_visit_idx').on(t.visitId),
+    check('van_day_collections_amount_chk', sql`${t.amount} > 0`),
+    check('van_day_collections_kind_chk', sql`${t.methodKind} IN ('cash','mobile_money','card')`),
+    check('van_day_collections_cash_chk', sql`(${t.methodKind} = 'cash') = (${t.movementId} IS NOT NULL)`),
+  ],
+);
+
+/**
+ * Goods a customer gave back to the rep at a visit (docs/architecture/van-sales.md §7, returns). The return itself is an ordinary counter return
+ * of the cash sale: a credit note, the goods back into stock when fit to be sold, and the cash handed back out of the van's till shift. This ties
+ * it to the day and the visit.
+ */
+export const vanDayReturns = pgTable(
+  'van_day_returns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    visitId: uuid('visit_id').notNull().references(() => vanVisits.id, { onDelete: 'restrict' }),
+    orderId: text('order_id').notNull().references(() => orders.id, { onDelete: 'restrict' }),
+    counterReturnId: uuid('counter_return_id').notNull().references(() => counterReturns.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    restock: boolean('restock').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_day_returns_return_uidx').on(t.counterReturnId),
+    index('van_day_returns_day_idx').on(t.dayId, t.createdAt),
+    index('van_day_returns_visit_idx').on(t.visitId),
+    check('van_day_returns_amount_chk', sql`${t.amount} > 0`),
+  ],
+);
+
+/**
+ * Stock that came off the van short at the unload (docs/architecture/van-sales.md §5.3): what the system said was on the van and the warehouse did not
+ * count. It waits in transit until the office decides it: the stock is written off, and by the company's rule the value is also charged to the rep. A
+ * shortage worth more than the company's limit is decided by a manager, never by the person who is settling the day.
+ */
+export const vanDayShortages = pgTable(
+  'van_day_shortages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    loadId: uuid('load_id').notNull().references(() => vanLoads.id, { onDelete: 'restrict' }),
+    productId: text('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    /** The line of the unload's transfer the stock is still in transit on. */
+    lineId: uuid('line_id').notNull(),
+    quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
+    unitCost: numeric('unit_cost', { precision: 14, scale: 4 }).notNull(),
+    /** What it is worth at cost. */
+    value: numeric('value', { precision: 14, scale: 2 }).notNull(),
+    /** The company's rule when this was found: charge the rep, or write it off. */
+    rule: text('rule').notNull(),
+    /** Above the company's limit when found: a manager decides it. */
+    needsApproval: boolean('needs_approval').notNull().default(false),
+    decision: text('decision'),
+    reason: text('reason'),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** The rep the value is charged to, and how much, when the decision charges the rep. */
+    chargedRepId: uuid('charged_rep_id').references(() => salesReps.id, { onDelete: 'restrict' }),
+    chargedAmount: numeric('charged_amount', { precision: 14, scale: 2 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_day_shortages_line_uidx').on(t.loadId, t.productId),
+    index('van_day_shortages_day_idx').on(t.dayId, t.createdAt),
+    check('van_day_shortages_quantity_chk', sql`${t.quantity} > 0 AND ${t.value} >= 0 AND ${t.unitCost} >= 0`),
+    check('van_day_shortages_rule_chk', sql`${t.rule} IN ('charge_rep','write_off')`),
+    check('van_day_shortages_decision_chk', sql`${t.decision} IS NULL OR ${t.decision} IN ('charge_rep','write_off')`),
+    check('van_day_shortages_decided_chk', sql`(${t.decision} IS NULL) = (${t.decidedBy} IS NULL) AND (${t.decision} IS NULL) = (${t.decidedAt} IS NULL) AND (${t.decision} IS NULL) = (${t.reason} IS NULL)`),
+    check('van_day_shortages_charge_chk', sql`(${t.chargedAmount} IS NULL) = (${t.decision} IS DISTINCT FROM 'charge_rep') AND (${t.chargedRepId} IS NULL) = (${t.chargedAmount} IS NULL)`),
+  ],
+);
+
+/** Whether reps may keep working from a van with no connection, and its limits (docs/architecture/van-sales.md §9). Off until a company switches it on, behind its own permission. */
+export const vanOfflineSettings = pgTable(
+  'van_offline_settings',
+  {
+    companyId: uuid('company_id').primaryKey().references(() => companySettings.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(false),
+    /** The most that may be put on customers' accounts from one day's phone with no signal (KES). */
+    maxCreditPerDay: numeric('max_credit_per_day', { precision: 14, scale: 2 }).notNull().default('20000'),
+    /** The longest a document may wait on the phone before it is sent, in hours. */
+    maxHours: integer('max_hours').notNull().default(24),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('van_offline_settings_chk', sql`${t.maxCreditPerDay} >= 0 AND ${t.maxHours} BETWEEN 1 AND 168`)],
+);
+
+/** The secret kept with a van day, sealed, from which the phone signs each document it writes offline. */
+export const vanDayKeys = pgTable('van_day_keys', {
+  dayId: uuid('day_id').primaryKey().references(() => vanDays.id, { onDelete: 'cascade' }),
+  companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+  secret: text('secret').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * What the rep's phone wrote with no signal and later sent (docs/architecture/van-sales.md §9): each kept whole, with what was done with it. A
+ * document is never lost and never done twice (its key is unique), and what was received is never changed: only what became of it is.
+ */
+export const vanOfflineDocs = pgTable(
+  'van_offline_docs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    visitId: uuid('visit_id').notNull().references(() => vanVisits.id, { onDelete: 'restrict' }),
+    docKey: uuid('doc_key').notNull(),
+    kind: text('kind').notNull(),
+    deviceRef: text('device_ref').notNull(),
+    /** The time on the phone's clock: kept beside the server's, never used for order. */
+    deviceTime: timestamp('device_time', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    status: text('status').notNull(),
+    flags: jsonb('flags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    reason: text('reason'),
+    /** The order number (or other result) it became, when it became one. */
+    result: text('result'),
+    total: numeric('total', { precision: 14, scale: 2 }),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('van_offline_docs_key_uidx').on(t.docKey),
+    index('van_offline_docs_day_idx').on(t.dayId, t.status),
+    index('van_offline_docs_review_idx').on(t.companyId, t.receivedAt).where(sql`${t.status} IN ('needs_review', 'parked', 'rejected')`),
+    check('van_offline_docs_kind_chk', sql`${t.kind} IN ('arrive','finish','skip','closed_shop','sale','order')`),
+    check('van_offline_docs_status_chk', sql`${t.status} IN ('accepted','needs_review','parked','rejected','discarded')`),
+    check('van_offline_docs_total_chk', sql`${t.total} IS NULL OR ${t.total} >= 0`),
+  ],
+);
+
+/**
+ * What happened to a van day, in order, each with its server time, who did it and why: append-only (a database trigger refuses any change
+ * or delete). The day's status is a projection of this.
+ */
+export const vanDayEvents = pgTable(
+  'van_day_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    dayId: uuid('day_id').notNull().references(() => vanDays.id, { onDelete: 'restrict' }),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+    action: text('action').notNull(),
+    actorType: text('actor_type').notNull().default('user'),
+    actorId: text('actor_id'),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    reason: text('reason'),
+    /** The time on the rep's phone, kept beside the server's and never used to order anything. */
+    deviceTime: timestamp('device_time', { withTimezone: true }),
+    detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  },
+  (t) => [index('van_day_events_day_idx').on(t.dayId, t.id)],
+);
 
 /** How the counter looks: inside the admin page (default) or as a full-screen till. A preference of the company, not a control. */
 export const cashSaleSettings = pgTable(
