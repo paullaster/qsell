@@ -1,6 +1,6 @@
 # Guide 16: Van Sales & Pre-Sales (`/admin/settings/sales/van-sales`, and the Van sales screens under Sales)
 
-> **What a company can use.** The whole module: the **Van sales settings** (which modes are on, the rules every van day follows, and working with no signal), **Vans**, **Sales reps** and **Routes**, **Van days** (planning, loading, sending out, running the visits), **selling, taking orders, deliveries, cash, collections and returns at a visit**, **the rep's phone app**, **working with no signal**, **coming back, unloading, settling and closing the day**, **From the phones** (what the office must look at) and **the van sales report**. Commission, offline collections and returns, and a few report figures (listed in the report section) are not built. The full plan is in `docs/architecture/van-sales.md`. Nothing here is switched on for a company until its administrator switches it on.
+> **What a company can use.** The whole module: the **Van sales settings** (which modes are on, the rules every van day follows, and working with no signal), **Vans**, **Sales reps** and **Routes**, **Van days** (planning, loading, sending out, running the visits), **selling, taking orders, deliveries, cash, collections and returns at a visit**, **the rep's phone app**, **working with no signal**, **coming back, unloading, settling and closing the day**, **From the phones** (what the office must look at) and **the van sales report** and **commission** (optional, off by default). Offline collections and returns, and a few report figures (listed in the report section) are not built. The full plan is in `docs/architecture/van-sales.md`. Nothing here is switched on for a company until its administrator switches it on.
 
 ## 1. Executive Overview & Commercial Value Proposition
 
@@ -17,7 +17,7 @@ Beverage, water, bread and dairy distributors; gas and fuel dealers; FMCG wholes
 ### Commercial Sales Pitch & Talk Track
 **Open with the problem, not the product.** Ask: "On a normal day, how do you know what is on each van, what cash each rep holds and which customers were really visited?" Most owners answer "at the end of the day, if the rep is honest". That is the opening.
 **Then the three pictures.** (1) *Morning:* the van is loaded against a signed sheet and the float is counted into its till. (2) *Day:* the rep's phone shows the next customer with that customer's own prices; every sale goes through the same till and KRA-signed receipt as your counter; orders reserve stock the same minute; with no signal the phone keeps working and sends everything in order later. (3) *Evening:* the van and the cash are counted back, every difference has a name and a reason, and above your limit a second person decides.
-**Answers to the usual questions.** *"Reps will not use an app."* It is a page on their phone, signed in with their own account, with one large button per step. *"We have dead zones."* Working with no signal is built in and off until you want it; what cannot be made when it arrives is kept for the office, never lost. *"Can a rep give any price?"* Only within the discount and credit limits you set for that rep. *"What about shortages?"* You choose: charge the rep or write off, with a manager above a value you set.
+**Answers to the usual questions.** *"Reps will not use an app."* It is a page on their phone, signed in with their own account, with one large button per step. *"We have dead zones."* Working with no signal is built in and off until you want it; what cannot be made when it arrives is kept for the office, never lost. *"Can a rep give any price?"* Only within the discount and credit limits you set for that rep. *"Can we pay them on what they sell?"* Yes, if you switch it on: a percent of sales or an amount for each unit, with a bonus for a good strike rate, worked out only for days that have been closed and counted. *"What about shortages?"* You choose: charge the rep or write off, with a manager above a value you set.
 > "Your reps already sell outside the shop. What you cannot see today is what is on the van, what cash they hold, and which customers they actually visited. With van sales, the van is a stock location with its own till: you load it against a signed sheet, the rep sells with the customer's own prices and your discount rules, the system takes every shilling through the same till and receipts your counters use, and at the end of the day the van and the cash are counted back and any difference needs a reason and, above your limit, a second person. Orders taken on the road reserve stock the same moment, and tomorrow's load already includes them."
 
 ### Measurable ROI & Safeguards
@@ -32,7 +32,7 @@ Shrinkage visible per van, per rep and per day; fewer disputed shortages; cash d
 5. **Van sales settings** (this guide, section 4): switch on the modes the company uses.
 6. **Vans**, then **Sales reps**, then **Routes**, then **Van days** and loading (this guide, sections 4 to 6); loading also needs **stock by location** switched on under Inventory, and a warehouse or store to load from: a route needs a branch, and may name a van and a rep, so make those first. A route's customers must already be on the customer list, and the products of its usual stock must be kept in stock. Permissions: see section 5.
 
-**Required permission to open the settings:** *Van sales: settings*. Working with no signal has its own permission, *Van sales: offline*, held by no other role; the report needs *Van sales: report*; *From the phones* needs the right to settle van days. Held by Super Admin and Administrator by default.
+**Required permission to open the settings:** *Van sales: settings*. Working with no signal has its own permission, *Van sales: offline*, held by no other role; the report needs *Van sales: report*; commission has its own permission, *Van sales: commission*, held by no other role; *From the phones* needs the right to settle van days. Held by Super Admin and Administrator by default.
 
 ## 3. Module & Sub-Module Architecture
 
@@ -177,6 +177,17 @@ For people given the van sales report permission. It opens on the last thirty da
 - **Average drop**: the total over the visits that sold or took an order. **Lines per call**: product lines on those sales and orders over the same visits.
 - **Collected** at visits, **Taken back** (returns), **Stock short** (the cost of what was missing when the van was unloaded) and **Till difference** (the van till's counted difference, for days whose till was closed; *none* when no day's was).
 Not in the report yet: time at customers, pre-sell fill rate and order-to-delivery time, aged debt per route, and the delivery module's running costs. Each row's ratios come from the group's own totals, never an average of averages. A phone shows each row as a card; a tablet or larger shows a table with a totals row. **Download as CSV** gives the same figures, with the company, the period and what is counted at the foot.
+
+### Sales › Van sales › Commission (`/admin/van-sales/commission`)
+For people given *Van sales: commission*. Off until switched on. From top to bottom:
+1. **Pay reps commission.** One switch with a reason. While it is off nothing is worked out, and the rules below can still be prepared.
+2. **How reps are paid.** One rule for a rep, and one for every rep without a rule of their own (leave the rep empty). A rule is either **a percent of what the rep sold** or **an amount for each unit the rep sold**, and may add a **bonus** (an amount for the day) when the day's strike rate reaches a percent you choose; the strike rate and the bonus are given together or not at all. *Sold* is cash and M-Pesa, on account and orders taken, less what customers gave back that day; a day that took back more than it sold earns nothing. *Change* puts a rule in the form; saving a rule for the same rep replaces it. *Remove* asks once, in place, and needs a reason. Saving or removing a rule needs a reason too.
+3. **Work out commission.** Choose the first and last day (up to 93 days) and press **Work it out**. Every **closed** day in the period that has no commission yet is worked out, once, by the rule that applies at that moment and the day's own records; a day with no rule is left until there is one. Sending it again changes nothing, and changing a rule later does not change days already worked out; each line keeps the rule in words. The screen says how many days were worked out and for how much.
+4. **What reps have earned.** Filter by stage (earned, approved, paid, set aside) and by rep. Each rep has a card with what is waiting to be approved, what is approved and waiting to be paid, and what was paid, then their days newest first, each with what it sold, the rule it was worked out by, its amount and its stage.
+   - **Approve** moves all the rep's earned days shown to approved.
+   - **Record payment** takes the reference of the payment (an M-Pesa code or a payroll number, up to 80 characters) and marks all the rep's approved days shown as paid. One rep and one reference at a time.
+   - **Set aside** on a day that is earned or approved asks for a reason in place; the day then counts for nothing and is not worked out again.
+The system records what was earned and what was paid; it does not send the money. The company pays through payroll or M-Pesa as it does for other staff, then records the payment here.
 
 ### Coming back and unloading, on a van day's page
 1. **I am back at the depot** (the rep, from the day's **End of the day** panel). Available once every visit is finished or skipped and every delivery has its result (delivered, refused or not delivered); until then the panel says what is in the way, by name. The day moves to *Back at the depot*, and selling, orders, collections and returns stop.
@@ -362,6 +373,8 @@ Once the office starts settling (*Being counted*), the **Settling the day** pane
 
 ## 7. Conditions, Business Rules & Edge Cases
 
+- **Commission** is worked out only for closed days, once for each day, and its figures never change afterwards; the database refuses a change to the figures, a delete, and any stage that skips a step (earned, then approved, then paid; earned or approved may be set aside; paid and set aside are final). Approving or paying a day that someone else just moved stops the whole step and asks the person to reload. A day is paid under one rep and one reference.
+
 - **Both modes are off for every company until switched on**; with both off, the van sales screens are not shown to anyone (the screens are added slice by slice; today only this settings screen exists).
 - A route can be in a mode only while the company has that mode switched on, and a mode cannot be switched off while a route in use needs it (see the route rules below).
 - **The database enforces the allowed values too**: a wrong choice, a negative limit or a distance outside 20 to 5,000 metres cannot be stored, whichever way it arrives.
@@ -449,6 +462,7 @@ Once the office starts settling (*Being counted*), the **Settling the day** pane
 - [ ] Decide whether stock may stay on vans overnight (most companies: no).
 - [ ] Decide whether position is only recorded or required, and, if required, test the distance at a real customer before go-live (phone GPS can be 50 to 100 metres out in built-up areas; 200 metres is a safe start).
 - [ ] Verify: reload the screen and confirm each value kept; check the decision log shows the change.
+- [ ] Decide with the owner whether reps earn commission. If yes, give one administrator *Van sales: commission*, switch it on, set a rule for everyone and any rule for a particular rep, and work out one closed day to check the amount by hand against the day's sales in the van sales report.
 - [ ] Add one van for each vehicle that sells; name it by plate. Give it the cash account its money is banked from.
 - [ ] Add every rep, with the modes they do. Start with a low discount and credit limit and raise them as trust is earned.
 - [ ] Verify: a van's stock place appears in *Stock › Locations* with *Sells: Van sales*, its till in *Registers*, and neither can be stopped from there.
@@ -508,4 +522,4 @@ Once the office starts settling (*Being counted*), the **Settling the day** pane
 7. **Unload.** The van is unloaded to the warehouse; what the warehouse counts is what arrives; a difference is a shortage.
 8. **Settle.** The office decides each shortage (charge the rep or write off), the till is counted through the shift close, and the day is closed. Every step is in the day's history with its time, person and reason.
 9. **Report.** The day now counts in the van sales report.
-
+10. **Commission (if switched on).** Work out the period, approve each rep's days and record the payment with its reference; the closed day shows its amount and its stage.

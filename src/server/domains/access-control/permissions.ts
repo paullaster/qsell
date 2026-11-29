@@ -708,6 +708,12 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'Allow reps to keep selling from a van with no connection and set its limits: its own permission, held by no other role',
   },
+  'van_sales:commission': {
+    resource: 'van_sales',
+    action: 'commission',
+    category: 'Orders & Sales',
+    description: 'Switch rep commission on or off, set how each rep is paid, and approve and record the payment of what reps earned: its own permission, held by no other role',
+  },
   'partial_billing:manage': {
     resource: 'partial_billing',
     action: 'manage',

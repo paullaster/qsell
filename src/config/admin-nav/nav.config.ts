@@ -210,6 +210,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
             icon: 'ClipboardList',
             permission: 'van_sales:reconcile',
           },
+          {
+            id: 'van-sales-commission',
+            title: 'Commission',
+            name: 'van-sales-commission',
+            href: '/admin/van-sales/commission',
+            description: 'What reps earn on closed days: the rule for each rep, working it out, approving it and recording that it was paid',
+            icon: 'Wallet',
+            permission: 'van_sales:commission',
+          },
         ],
       },
       {

@@ -42,6 +42,7 @@ import { VanCollectionService } from '@/server/domains/van-sales/collections';
 import { VanReturnService } from '@/server/domains/van-sales/returns';
 import { VanOfflineService } from '@/server/domains/van-sales/offline';
 import { VanReportService } from '@/server/domains/van-sales/report';
+import { VanCommissionService } from '@/server/domains/van-sales/commission';
 import { VanSettleService } from '@/server/domains/van-sales/settle';
 import { RepAppService } from '@/server/domains/van-sales/rep-app';
 import { VanDropService } from '@/server/domains/van-sales/drops';
@@ -457,6 +458,7 @@ export interface AppContainer {
   vanSettle: VanSettleService;
   vanOffline: VanOfflineService;
   vanReport: VanReportService;
+  vanCommission: VanCommissionService;
   repApp: RepAppService;
   vanSales: VanSaleService;
   tillSettings: TillSettingsService;
@@ -745,6 +747,7 @@ export function getContainer(): AppContainer {
   const vanRun = new VanRunService(drizzleDb, decisionLog, shifts, vanDays, vanSalesSettings);
   const vanSales = new VanSaleService(drizzleDb, decisionLog, cashSales, salesOrders, vanSalesSettings);
   const vanReport = new VanReportService(drizzleDb);
+  const vanCommission = new VanCommissionService(drizzleDb, decisionLog, reasonCodes, vanReport);
   const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders);
   const preparation = new PreparationService(drizzleDb);
   const packageGroups = new PackageGroupService(drizzleDb, packageShop, packageOrders);
@@ -947,6 +950,7 @@ export function getContainer(): AppContainer {
     vanSettle,
     vanOffline,
     vanReport,
+    vanCommission,
     repApp,
     vanSales,
     tillSettings,
