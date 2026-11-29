@@ -1,6 +1,6 @@
 # Guide 16: Van Sales & Pre-Sales (`/admin/settings/sales/van-sales`, and the Van sales screens under Sales)
 
-> **What is built so far.** This guide describes what a company can use today: **the Van sales settings screen** (which of the two modes are on, and the rules every van day follows), **Vans**, **Sales reps** and **Routes** (set up who sells, from what, and to whom), **Van days** (planning a day from a route and a date) **Loading** (making up a load, sending it and signing for it) **Running the day** (the rep sends the day out and works the visits) and **Selling from the van** (cash and credit sales at a visit). Pre-sell orders, loading, selling, collections, the day-end count, the rep phone app, offline selling and reports are built one slice at a time; each adds its screens to this guide in the same change. The full plan is in `docs/architecture/van-sales.md`. Nothing here is switched on for a company until its administrator switches it on.
+> **What a company can use.** The whole module: the **Van sales settings** (which modes are on, the rules every van day follows, and working with no signal), **Vans**, **Sales reps** and **Routes**, **Van days** (planning, loading, sending out, running the visits), **selling, taking orders, deliveries, cash, collections and returns at a visit**, **the rep's phone app**, **working with no signal**, **coming back, unloading, settling and closing the day**, **From the phones** (what the office must look at) and **the van sales report**. Commission, offline collections and returns, and a few report figures (listed in the report section) are not built. The full plan is in `docs/architecture/van-sales.md`. Nothing here is switched on for a company until its administrator switches it on.
 
 ## 1. Executive Overview & Commercial Value Proposition
 
@@ -9,12 +9,15 @@
 - **Two ways of selling, one system.** *Van sell* is the rep who sells from the van and hands the goods over on the spot. *Pre-sell* is the rep who takes an order and the goods follow later. Most distributors do both; the system runs either alone or both together on the same day.
 - **Unplanned loading.** The load for tomorrow is worked out from the route's usual stock levels and the orders already taken for tomorrow's customers, so vans leave full of what will sell and what is owed.
 - **Visits that cannot be seen.** Every call on a customer is recorded with its time, its result and, when no sale was made, the reason.
-- **No signal on the road.** Reps keep selling and bringing orders in with no connection, and everything is taken in safely when the signal returns (a later slice; its own switch and its own permission).
+- **No signal on the road.** Reps keep selling and bringing orders in with no connection, and everything is taken in safely when the signal returns (its own switch and its own permission, off until a company turns it on).
 
 ### Target Client Profiles
 Beverage, water, bread and dairy distributors; gas and fuel dealers; FMCG wholesalers selling to kiosks and shops; agro-input and feed suppliers; any company with outside reps who visit customers on a round.
 
 ### Commercial Sales Pitch & Talk Track
+**Open with the problem, not the product.** Ask: "On a normal day, how do you know what is on each van, what cash each rep holds and which customers were really visited?" Most owners answer "at the end of the day, if the rep is honest". That is the opening.
+**Then the three pictures.** (1) *Morning:* the van is loaded against a signed sheet and the float is counted into its till. (2) *Day:* the rep's phone shows the next customer with that customer's own prices; every sale goes through the same till and KRA-signed receipt as your counter; orders reserve stock the same minute; with no signal the phone keeps working and sends everything in order later. (3) *Evening:* the van and the cash are counted back, every difference has a name and a reason, and above your limit a second person decides.
+**Answers to the usual questions.** *"Reps will not use an app."* It is a page on their phone, signed in with their own account, with one large button per step. *"We have dead zones."* Working with no signal is built in and off until you want it; what cannot be made when it arrives is kept for the office, never lost. *"Can a rep give any price?"* Only within the discount and credit limits you set for that rep. *"What about shortages?"* You choose: charge the rep or write off, with a manager above a value you set.
 > "Your reps already sell outside the shop. What you cannot see today is what is on the van, what cash they hold, and which customers they actually visited. With van sales, the van is a stock location with its own till: you load it against a signed sheet, the rep sells with the customer's own prices and your discount rules, the system takes every shilling through the same till and receipts your counters use, and at the end of the day the van and the cash are counted back and any difference needs a reason and, above your limit, a second person. Orders taken on the road reserve stock the same moment, and tomorrow's load already includes them."
 
 ### Measurable ROI & Safeguards
@@ -29,7 +32,7 @@ Shrinkage visible per van, per rep and per day; fewer disputed shortages; cash d
 5. **Van sales settings** (this guide, section 4): switch on the modes the company uses.
 6. **Vans**, then **Sales reps**, then **Routes**, then **Van days** and loading (this guide, sections 4 to 6); loading also needs **stock by location** switched on under Inventory, and a warehouse or store to load from: a route needs a branch, and may name a van and a rep, so make those first. A route's customers must already be on the customer list, and the products of its usual stock must be kept in stock. Permissions: see section 5.
 
-**Required permission to open the settings:** *Van sales: settings*. Held by Super Admin and Administrator by default.
+**Required permission to open the settings:** *Van sales: settings*. Working with no signal has its own permission, *Van sales: offline*, held by no other role; the report needs *Van sales: report*; *From the phones* needs the right to settle van days. Held by Super Admin and Administrator by default.
 
 ## 3. Module & Sub-Module Architecture
 
@@ -37,7 +40,7 @@ Shrinkage visible per van, per rep and per day; fewer disputed shortages; cash d
 
 **Upstream:** products and prices, customers and credit, stock locations, registers and payment methods. **Downstream:** the till's shifts and Z reports, the sales ledger and receipts with KRA signing, stock movements and the books' stock value, delivery runs for pre-sold orders, and customer statements for credit sold and money collected.
 
-**Sub-modules (built as slices):** Settings (built), Vans (built), Sales reps (built), Routes (built), Van days, Loading and Running the day (built) and the load planner, the rep's phone app, Day-end count and reconciliation, Offline selling for reps, Reports.
+**Sub-modules:** Settings, Vans, Sales reps, Routes, Van days (planning, loading, running, selling, orders, deliveries, cash, collections, returns), the rep's phone app, coming back and settling the day, working with no signal with its review screen (*From the phones*), and the van sales report.
 
 ## 4. Interface-by-Interface Walkthrough
 
@@ -489,3 +492,20 @@ Once the office starts settling (*Being counted*), the **Settling the day** pane
 - [ ] Verify: the Van sales settings say what happens to a shortage (charge the rep or write it off) and the value above which a manager decides it, and a manager has the right to manage van sales.
 - [ ] Test: unload a van one short, decide the shortage, count the till, close the day, and check the stock, the shift report and the day's history.
 - **Common pitfalls:** asking the office to send a day out for the rep (refused: the rep does it); requiring the rep to be near a customer who has no map pin (the visit starts and the distance is not known); loading before stock by location is switched on (the screen says so); signing a load that was never sent; expecting stock to be on the van when the load was only asked for; planning a day before the route has customers due that date (the screen says none is due); planning a day for the usual rep who is already on another route that date (refused); giving two routes the same code or name (refused); starting a fortnightly customer's visits in the wrong week (the date sets which weeks count); naming two vans alike (refused); putting a vehicle behind two vans (refused); switching on *require* with a very small distance, which blocks reps in town centres; leaving the approval limit at 0, which sends every small shortage to a second person.
+- [ ] Decide with the owner whether reps may work with no signal. If yes, give one administrator the *Van sales: offline* permission, switch it on with a reason, and set the most a rep may put on accounts with no signal in a day and the longest a document may wait on the phone.
+- [ ] Test: on a rep's phone press *Get ready for no signal*, switch the phone to flight mode, arrive at a customer, sell for cash, finish the visit, then switch the signal back on and check the sale appears on the day, the receipt exists and the phone says nothing is waiting.
+- [ ] Verify: a sale for more stock than the van holds is kept under *From the phones* as waiting, the day cannot come back until it is dealt with, and *Give up* asks for a reason.
+- [ ] Verify: a person who settles van days can open *From the phones*; a rep who is not that person cannot.
+- [ ] Verify: the van sales report for a week with a known day matches the day's own screen (sales, visits made, collected, taken back), and the CSV opens in a spreadsheet with the figures as numbers.
+
+## Appendix: one day from plan to close (the trace to check a deployment against)
+1. **Plan.** Van days › *Plan a day* for a route and a date. The visits are copied from the route's due stops.
+2. **Load.** The load planner suggests the route's usual stock and what the day's pre-sold orders need. *Ask for the load*, *Send it* (the warehouse falls), the rep *signs for it* (the van's stock rises).
+3. **Send out.** The rep sends the day out with the float counted into the van's till; a shift opens on that till.
+4. **Visits.** At each customer the rep presses *I am here* (position is recorded or required, as set), then sells (cash, M-Pesa, card or on account), takes an order, delivers a pre-sold order, collects on an open invoice, takes goods back, and finishes the visit (a visit with nothing sold needs its reason). Cash can be dropped at the depot during the day.
+5. **No signal (if switched on).** The phone keeps the same steps and sends them in order when the signal returns; what cannot be made waits under *From the phones*.
+6. **Back.** The rep says they are back once every visit is finished or skipped, every delivery has its result and nothing from the phone is waiting.
+7. **Unload.** The van is unloaded to the warehouse; what the warehouse counts is what arrives; a difference is a shortage.
+8. **Settle.** The office decides each shortage (charge the rep or write off), the till is counted through the shift close, and the day is closed. Every step is in the day's history with its time, person and reason.
+9. **Report.** The day now counts in the van sales report.
+

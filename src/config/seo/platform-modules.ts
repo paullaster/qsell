@@ -82,6 +82,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Product reviews with moderation',
       'A preparation sheet for catering and made-to-order meals: what to make for each day and delivery time, with totals to print',
       'Van sales: reps sell from a loaded van or take orders on a route, with stock and cash signed out and counted back',
+      'A rep\'s phone app that keeps working with no signal, and a van sales report by rep, route and van',
       'Price lists, discounts and promotions',
     ],
     keywords: [
@@ -97,6 +98,8 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'van sales software Kenya',
       'route sales and distribution software',
       'pre-sales order taking app',
+      'sales rep app offline',
+      'van stock and cash reconciliation',
     ],
     subModules: [
       'Sales Quotes',

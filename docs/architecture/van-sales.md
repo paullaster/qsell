@@ -357,3 +357,9 @@ A drop is delivering a pre-sold order from the van on a van day. Reading the cod
 - **Not in this report:** time at customers, pre-sell fill rate and order-to-delivery time, aged debt per route and the delivery module's running costs. They need data this report does not read yet.
 - **Tests:** unit (grouping, ratios, period, file), database (three: figures from real documents, scoping and period, refusals), phone and desktop e2e with a CSV download.
 
+
+### V-12 (2026-11-29): the guide and the last trace
+- Guide 16 now describes everything built (header, mental model, talk track with the usual objections, permissions, go-live checks for no signal, the review screen and the report) and ends with one day from plan to close in nine steps to check a deployment against.
+- The platform page lists the rep app with no signal and the report, with their search words.
+- `e2e/van-sales-trace.spec.ts` runs a whole day through the screens on phone and desktop: plan, load, send out, sell, skip, back, unload, receive, count the till, close, and find the day's sales in the report.
+- **Built and not built:** commission, offline collections and returns, charge-to-rep posting to the ledger, overnight stock on the van, a second person counting the unload, witnessing cash drops, asking for more stock from the phone, and the report figures listed in V-11.
