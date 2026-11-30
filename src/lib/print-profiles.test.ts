@@ -77,7 +77,12 @@ describe('resolvePrintProfiles', () => {
     const all = resolvePrintProfiles({
       credit_note: { paper: { preset: 'custom', widthMm: 5000, heightMm: null } },
     });
-    expect(paperSize(all.credit_note.paper)).toEqual({ widthMm: 420, heightMm: null });
+    expect(paperSize(all.credit_note.paper)).toEqual({ widthMm: 1200, heightMm: null });
+  });
+  it('offers the whole A series, each at its true size', () => {
+    expect(paperSize({ preset: 'a3', widthMm: 0, heightMm: 0 })).toEqual({ widthMm: 297, heightMm: 420 });
+    expect(paperSize({ preset: 'a1', widthMm: 0, heightMm: 0 })).toEqual({ widthMm: 594, heightMm: 841 });
+    expect(paperSize({ preset: 'a6', widthMm: 0, heightMm: 0 })).toEqual({ widthMm: 105, heightMm: 148 });
   });
 });
 

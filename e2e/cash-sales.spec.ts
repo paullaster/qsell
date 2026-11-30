@@ -96,8 +96,10 @@ test.describe('cash sales at the counter', () => {
     // Receipt from the sales list goes straight to the printer: no "Sale complete" window opens on top of the list.
     await page.evaluate(() => { (window as unknown as { printed: number }).printed = 0; window.print = () => { (window as unknown as { printed: number }).printed += 1; }; });
     await page.getByTestId('sale-row').first().getByRole('button', { name: /^Receipt for/ }).click();
-    await expect(page.getByTestId('receipt-print')).toHaveCount(1, { timeout: 30_000 });
-    expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+    // The server records the printout first, then the dialog is asked for.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed), { timeout: 30_000 }).toBe(1);
+    await expect(page.getByTestId('receipt-print')).toHaveCount(1);
+    await expect(page.getByTestId('receipt-print').locator('.mark')).toHaveText('ORIGINAL');
     await expect(page.getByTestId('receipt')).toHaveCount(0);
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     await expect(page.getByTestId('receipt-print')).toHaveCount(0);
