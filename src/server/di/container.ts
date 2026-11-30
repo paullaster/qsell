@@ -748,7 +748,7 @@ export function getContainer(): AppContainer {
   const vanSales = new VanSaleService(drizzleDb, decisionLog, cashSales, salesOrders, vanSalesSettings);
   const vanReport = new VanReportService(drizzleDb);
   const vanCommission = new VanCommissionService(drizzleDb, decisionLog, reasonCodes, vanReport);
-  const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders);
+  const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders, vanCollections, vanReturns);
   const preparation = new PreparationService(drizzleDb);
   const packageGroups = new PackageGroupService(drizzleDb, packageShop, packageOrders);
   const packageQuoteRequests = new PackageQuoteRequestService(drizzleDb, packageShop, packageOrders);

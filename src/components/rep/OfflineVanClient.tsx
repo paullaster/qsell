@@ -5,13 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Chip, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
 import { currentPosition } from '@/lib/browser-position';
-import { kes } from '@/lib/till/tile-style';
 import { callLink, directionsLink, whatsappLink } from '@/lib/van-sales/contact';
 import type { DocBody } from '@/lib/van-sales/offline';
-import { arriveProblem, creditLeft, deviceRefOf, finishProblem, localVisits, pendingOf, stockLeft, type LocalStatus, type OutboxEntry } from '@/lib/offline-van/outbox';
+import { arriveProblem, creditLeft, deviceRefOf, didSomething, finishProblem, localVisits, owedNow, pendingOf, returnLeft, slipWords, stockLeft, type LocalStatus, type OutboxEntry } from '@/lib/offline-van/outbox';
 import { signInBrowser } from '@/lib/offline-van/sign';
 import { deviceId, getPack, nextCounter, outboxFor, outboxPut, type KeptPack } from '@/lib/offline-van/store';
 import { sendWaiting } from '@/lib/offline-van/sync';
+import { OfflineCollectForm, OfflineReturnForm } from './OfflineMoneyForms';
 import { OfflineOrderForm, OfflineSellForm } from './OfflineVisitForms';
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm';
@@ -28,7 +28,7 @@ const subscribeOnline = (notify: () => void): (() => void) => {
 };
 const useOnline = (): boolean => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 
-type Open = { visitId: string; mode: 'sell' | 'order' | 'skip' | 'finish' } | null;
+type Open = { visitId: string; mode: 'sell' | 'order' | 'collect' | 'return' | 'skip' | 'finish' } | null;
 
 /**
  * The rep's day with no signal: the pack and everything written since are on the phone, so the visits, sales and orders carry on, each written down with its
@@ -105,7 +105,7 @@ export function OfflineVanClient() {
       setProblem(null);
       setOpen(null);
       setReason('');
-      if (total !== null) setSlip(`Slip ${doc.deviceRef}, ${kes(total)}. Give the customer this reference: the tax receipt follows.`);
+      if (total !== null) setSlip(slipWords(doc.deviceRef, body.kind, total));
       if (online) void send();
     } catch {
       setProblem('This could not be written down on the phone. Check that the browser lets this site keep data, and try again.');
@@ -129,7 +129,7 @@ export function OfflineVanClient() {
       setProblem(blocked);
       return;
     }
-    const sold = (visit?.sales ?? 0) + (visit?.orders ?? 0) > 0;
+    const sold = didSomething(visit);
     await write(visitId, { kind: 'finish', outcome: sold ? 'sold' : 'no_sale', reason: sold ? '' : reason.trim() }, `Finished the visit to ${names.get(visitId) ?? 'a customer'}`);
   };
 
@@ -195,14 +195,18 @@ export function OfflineVanClient() {
                 <div className="flex flex-wrap gap-2">
                   {pack.maySell ? <button type="button" className={`${primaryClass} min-h-11`} onClick={() => { setProblem(null); setOpen({ visitId: v.id, mode: 'sell' }); }} aria-label={`Sell to ${v.name}`}>Sell</button> : null}
                   {pack.mayOrder ? <button type="button" className={`${buttonClass} min-h-11`} onClick={() => { setProblem(null); setOpen({ visitId: v.id, mode: 'order' }); }} aria-label={`Take an order from ${v.name}`}>Take an order</button> : null}
+                  {pack.maySell && owedNow(v, entries) > 0 ? <button type="button" className={`${buttonClass} min-h-11`} onClick={() => { setProblem(null); setOpen({ visitId: v.id, mode: 'collect' }); }} aria-label={`Take a payment from ${v.name}`}>Take a payment</button> : null}
+                  {pack.maySell && pack.refundMethods.length > 0 && v.returnable.some((s) => returnLeft(s, entries).length > 0) ? <button type="button" className={`${buttonClass} min-h-11`} onClick={() => { setProblem(null); setOpen({ visitId: v.id, mode: 'return' }); }} aria-label={`Take goods back from ${v.name}`}>Take goods back</button> : null}
                   <button type="button" className={`${buttonClass} min-h-11`} onClick={() => { setProblem(null); setReason(''); setOpen({ visitId: v.id, mode: 'finish' }); }} aria-label={`Finish the visit to ${v.name}`}>Finish the visit</button>
                 </div>
               ) : null}
               {here === 'sell' ? <OfflineSellForm pack={pack} visit={v} stock={stock} creditRoom={room} customer={v.name} onWrite={(body, words, total) => write(v.id, body, words, total)} onCancel={() => setOpen(null)} /> : null}
               {here === 'order' ? <OfflineOrderForm pack={pack} visit={v} customer={v.name} onWrite={(body, words, total) => write(v.id, body, words, total)} onCancel={() => setOpen(null)} /> : null}
+              {here === 'collect' ? <OfflineCollectForm pack={pack} owed={owedNow(v, entries)} customer={v.name} onWrite={(body, words, total) => write(v.id, body, words, total)} onCancel={() => setOpen(null)} /> : null}
+              {here === 'return' ? <OfflineReturnForm pack={pack} visit={v} entries={entries} customer={v.name} onWrite={(body, words, total) => write(v.id, body, words, total)} onCancel={() => setOpen(null)} /> : null}
               {here === 'skip' || here === 'finish' ? (
                 <form aria-label={here === 'skip' ? `Skip ${v.name}` : `Finish ${v.name}`} className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void (here === 'skip' ? skip(v.id) : finish(v.id)); }}>
-                  {here === 'finish' && (local?.sales ?? 0) + (local?.orders ?? 0) > 0 ? <p className="text-sm text-fg-muted">Something was sold or ordered here, so the visit is finished as done.</p> : (
+                  {here === 'finish' && didSomething(local) ? <p className="text-sm text-fg-muted">Something was done here, so the visit is finished as done.</p> : (
                     <label className="block text-xs text-fg-muted">Why?
                       <input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} aria-label="Why?" autoComplete="off" />
                     </label>

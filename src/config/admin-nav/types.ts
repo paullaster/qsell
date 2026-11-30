@@ -48,6 +48,7 @@ export type AdminNavIconName =
   | 'ClipboardCheck'
   | 'Landmark'
   | 'CalendarClock'
+  | 'Printer'
   | 'FileCheck'
   | 'FileText'
   | 'Star'

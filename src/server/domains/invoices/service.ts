@@ -10,6 +10,7 @@ import {
   type OrderDeliveryRow,
 } from '@/server/db/drizzle/schema';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
+import type { PrintOptions } from '@/lib/print-profiles';
 import type { EmailPort, InvoicePayload, InvoicePdfPort } from '@/server/ports/communications';
 import type { Order } from '@/types/index';
 import type { InvoiceFigures, InvoicePlan } from '@/lib/delivery-invoicing';
@@ -429,6 +430,8 @@ export class InvoiceService {
   async generatePdf(
     orderId: string,
     documentType: InvoiceDocumentType = 'tax_invoice',
+    /** Asked for the paper and marks once the document has its number. Left out for documents the system makes by itself, which are not printouts. */
+    printing?: (invoiceNumber: string) => Promise<PrintOptions>,
   ): Promise<GeneratedInvoice> {
     const order = await this.resolveOrder(orderId);
     this.assertProformaAllowed(order, documentType);
@@ -448,7 +451,7 @@ export class InvoiceService {
     const { plan, figures, serviceProductId } = await this.planFor(order, documentType);
     const invoiceNumber = await this.numberDocument(order, documentType, figures, plan.mode, serviceProductId);
     const payload = this.buildPayload(order, invoiceNumber, company, documentType, buyerTaxPin, figures);
-    const pdf = await this.deps.invoicePdf.generate(payload);
+    const pdf = await this.deps.invoicePdf.generate(payload, printing === undefined ? undefined : await printing(invoiceNumber));
     const filename = `${invoiceNumber}.pdf`;
 
     // Whether this document is signed with KRA is the signing policy's call, and signing must
@@ -520,8 +523,9 @@ export class InvoiceService {
   async generateAndEmail(
     orderId: string,
     documentType: InvoiceDocumentType = 'tax_invoice',
+    printing?: (invoiceNumber: string) => Promise<PrintOptions>,
   ): Promise<GeneratedInvoice> {
-    const generated = await this.generatePdf(orderId, documentType);
+    const generated = await this.generatePdf(orderId, documentType, printing);
     const order = await this.resolveOrder(orderId);
     if (order.customerEmail.trim() === '')
       throw new Error(

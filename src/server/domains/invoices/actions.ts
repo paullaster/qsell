@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { getContainer } from '@/server/di/container';
 import { requirePermission } from '@/server/domains/access-control/guard';
 import { auth } from '@/auth';
+import { invoicePrinting } from '@/server/domains/printing/invoice-printing';
+import { PrintRefused } from '@/server/domains/printing/print-log';
 import { taxInvoiceRefusal } from '@/lib/invoice-gate';
 import type {
   GeneratedInvoice,
@@ -28,6 +30,12 @@ async function assertMayIssue(orderId: string, documentType: InvoiceDocumentType
   if (refusal !== null) throw new Error(refusal);
 }
 
+/** The paper and marks for a document a person is about to take. A shopper is recorded and marked like anyone, but is never refused. */
+async function printingFor(orderId: string, type: InvoiceDocumentType, channel: 'download' | 'email') {
+  const session = await auth();
+  return await invoicePrinting({ orderId, type, channel, userId: session?.user.id ?? null, customer: session?.user.isStaff !== true });
+}
+
 export async function generateInvoicePdfAction(
   orderId: string,
   documentType?: InvoiceDocumentType,
@@ -35,7 +43,8 @@ export async function generateInvoicePdfAction(
   if (orderId === '') throw new Error('orderId is required');
   const { invoices } = getContainer();
   await assertMayIssue(orderId, parseDocumentType(documentType));
-  const result = await invoices.generatePdf(orderId, parseDocumentType(documentType));
+  const type = parseDocumentType(documentType);
+  const result = await invoices.generatePdf(orderId, type, await printingFor(orderId, type, 'download'));
   revalidatePath('/admin/orders');
   return result;
 }
@@ -47,7 +56,8 @@ export async function emailInvoiceAction(
   if (orderId === '') throw new Error('orderId is required');
   const { invoices } = getContainer();
   await assertMayIssue(orderId, parseDocumentType(documentType));
-  const result = await invoices.generateAndEmail(orderId, parseDocumentType(documentType));
+  const type = parseDocumentType(documentType);
+  const result = await invoices.generateAndEmail(orderId, type, await printingFor(orderId, type, 'email'));
   revalidatePath('/admin/orders');
   return result;
 }
@@ -64,5 +74,23 @@ export async function deliveryInvoiceAvailableAction(orderId: string): Promise<{
   } catch (error: unknown) {
     console.error('[invoices] delivery invoice available', error);
     return { ok: false, error: 'Could not check the delivery invoice.' };
+  }
+}
+
+export type InvoiceTaken = { ok: true; data: GeneratedInvoice } | { ok: false; error: string };
+
+/**
+ * Staff: prints, downloads or emails an invoice, with the answer as data so a refusal reaches the screen in words. The first
+ * printout is the original; later ones are copies, and the document's printing rule decides who may take them.
+ */
+export async function takeInvoiceAction(orderId: string, documentType: InvoiceDocumentType, action: 'download' | 'email'): Promise<InvoiceTaken> {
+  try {
+    await requirePermission('orders:read');
+    return { ok: true, data: await (action === 'email' ? emailInvoiceAction(orderId, documentType) : generateInvoicePdfAction(orderId, documentType)) };
+  } catch (error: unknown) {
+    if (error instanceof PrintRefused) return { ok: false, error: error.message };
+    if (error instanceof Error && /approval|cancel|failed|not found|paid|payment|invoiced in parts|no email|Proforma/i.test(error.message) && error.message.length < 220) return { ok: false, error: error.message };
+    console.error('[invoices] take', orderId, error);
+    return { ok: false, error: action === 'email' ? 'The invoice could not be emailed just now. Please try again.' : 'The invoice could not be prepared just now. Please try again.' };
   }
 }

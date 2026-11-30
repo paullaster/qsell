@@ -38,9 +38,11 @@ export function readCollect(raw: unknown): { ok: true; collect: CollectInput } |
 }
 
 /** Why money cannot be collected now, or null: the customer owes something, and no more than that is taken. */
-export function collectProblem(f: { dayStatus: string; visitStatus: string; customerName: string; owed: number; amount: number }): string | null {
+export function collectProblem(f: { dayStatus: string; visitStatus: string; customerName: string; owed: number; amount: number; offline?: boolean }): string | null {
   if (f.dayStatus !== 'out') return 'Money is collected while the day is out on the route.';
   if (f.visitStatus !== 'arrived') return `Arrive at ${f.customerName} before collecting from them.`;
+  // Money already handed over with no signal is taken in whatever the customer owes now; the difference is flagged, not refused.
+  if (f.offline === true) return null;
   if (f.owed <= 0) return `${f.customerName} owes nothing, so there is nothing to collect.`;
   if (f.amount > f.owed + 1e-9) return `${f.customerName} owes ${String(money(f.owed))}: you cannot collect more than that.`;
   return null;
@@ -48,3 +50,6 @@ export function collectProblem(f: { dayStatus: string; visitStatus: string; cust
 
 /** Whether the way of paying puts cash into the van's till (cash does; M-Pesa and card go to the company's account). */
 export const goesIntoTill = (kind: string): boolean => kind === 'cash';
+
+/** How much of a payment is more than the customer owed: held on their account, and flagged for the office. */
+export const surplusOf = (owed: number, amount: number): number => Math.max(0, money(amount - Math.max(0, owed)));

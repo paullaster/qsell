@@ -20,7 +20,7 @@ describe('reading a document the phone sent', () => {
     expect(parseOfflineDoc({ ...base, body: { kind: 'finish', outcome: 'no_sale', reason: 'no' } })).toMatchObject({ ok: false });
     expect(parseOfflineDoc({ ...base, body: { kind: 'finish', outcome: 'won' } })).toMatchObject({ ok: false });
     expect(parseOfflineDoc({ ...base, body: { kind: 'skip', reason: '' } })).toMatchObject({ ok: false });
-    expect(parseOfflineDoc({ ...base, body: { kind: 'return' } })).toMatchObject({ ok: false, error: expect.stringContaining('not one the phone') as string });
+    expect(parseOfflineDoc({ ...base, body: { kind: 'transfer' } })).toMatchObject({ ok: false, error: expect.stringContaining('not one the phone') as string });
   });
   it('reads a sale whose total is what its lines come to, and an order', () => {
     expect(docLinesCents(sale.lines)).toBe(25000);
@@ -82,5 +82,39 @@ describe('the limits', () => {
   it('says what a flag means', () => {
     expect(flagWords('price_differs')).toContain('price');
     expect(flagWords('something_new')).toBe('something_new');
+  });
+});
+
+describe('a payment and goods taken back', () => {
+  const collect = { kind: 'collect', methodId: id(9), amount: 1500, reference: ' QWE123 ' };
+  const giveBack = { kind: 'return', orderId: 'order_abc', lines: [{ productId: 'prod_a', quantity: 2 }], reasonCode: 'DAMAGED', reasonText: ' cracked  lid ', restock: false, refundMethodId: id(9), total: 200 };
+  it('reads a payment and keeps its reference tidy', () => {
+    expect(parseOfflineDoc({ ...base, body: collect })).toMatchObject({ ok: true, doc: { body: { kind: 'collect', amount: 1500, reference: 'QWE123' } } });
+    expect(parseOfflineDoc({ ...base, body: { ...collect, amount: 0 } })).toMatchObject({ ok: false });
+    expect(parseOfflineDoc({ ...base, body: { ...collect, amount: 10.005 } })).toMatchObject({ ok: false });
+    expect(parseOfflineDoc({ ...base, body: { ...collect, methodId: 'cash' } })).toMatchObject({ ok: false });
+  });
+  it('reads a return and refuses one with no lines, a repeated product, no reason or no way of paying back', () => {
+    expect(parseOfflineDoc({ ...base, body: giveBack })).toMatchObject({ ok: true, doc: { body: { kind: 'return', reasonText: 'cracked lid', restock: false, total: 200 } } });
+    expect(parseOfflineDoc({ ...base, body: { ...giveBack, lines: [] } })).toMatchObject({ ok: false });
+    expect(parseOfflineDoc({ ...base, body: { ...giveBack, lines: [giveBack.lines[0], giveBack.lines[0]] } })).toMatchObject({ ok: false, error: expect.stringContaining('twice') as string });
+    expect(parseOfflineDoc({ ...base, body: { ...giveBack, reasonCode: '' } })).toMatchObject({ ok: false });
+    expect(parseOfflineDoc({ ...base, body: { ...giveBack, refundMethodId: 'x' } })).toMatchObject({ ok: false });
+    expect(parseOfflineDoc({ ...base, body: { ...giveBack, orderId: '' } })).toMatchObject({ ok: false });
+    expect(parseOfflineDoc({ ...base, body: { ...giveBack, lines: [{ productId: 'prod_a', quantity: 0 }] } })).toMatchObject({ ok: false });
+  });
+  it('signs every field: a change to the amount, the order, the goods or the way of paying back is a different text', () => {
+    const doc = (body: unknown) => canonicalDoc({ key: base.key, dayId: base.dayId, visitId: base.visitId, deviceRef: base.deviceRef, deviceTime: base.deviceTime, body: body as OfflineDoc['body'] });
+    expect(doc(collect)).not.toBe(doc({ ...collect, amount: 1501 }));
+    expect(doc(collect)).not.toBe(doc({ ...collect, reference: 'X' }));
+    expect(doc(giveBack)).not.toBe(doc({ ...giveBack, orderId: 'order_abd' }));
+    expect(doc(giveBack)).not.toBe(doc({ ...giveBack, restock: true }));
+    expect(doc(giveBack)).not.toBe(doc({ ...giveBack, lines: [{ productId: 'prod_a', quantity: 3 }] }));
+    expect(doc(giveBack)).not.toBe(doc({ ...giveBack, refundMethodId: id(8) }));
+    expect(doc(giveBack)).toBe(doc({ ...giveBack, total: 200.0 }));
+  });
+  it('says what the new flags mean', () => {
+    expect(flagWords('paid_more_than_owed')).toContain('extra');
+    expect(flagWords('amount_differs')).toContain('phone showed');
   });
 });

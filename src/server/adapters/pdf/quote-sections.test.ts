@@ -151,4 +151,20 @@ describe('a printed quote', () => {
       'This quotation is subject to the stated validity and terms. It is not a tax invoice or confirmation of payment.',
     );
   });
+
+  it('puts the footer note in the strip beside the page number, in place of the company and document names', async () => {
+    for (const footerPosition of ['page_bottom', 'after_totals'] as const) {
+      const text = await printed(true, { headerText: '', headerPosition: 'above_company', footerText: 'Offer valid for 21 days', footerPosition });
+      expect(text.filter((t) => t === 'Offer valid for 21 days')).toHaveLength(1);
+      expect(text.some((t) => t.includes('SALES QUOTATION') && t.includes('  ·  '))).toBe(false);
+      expect(text.some((t) => /^Page 1 of \d+$/.test(t))).toBe(true);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('shows the company and document names in the strip when no footer note is set', async () => {
+    const text = await printed(true);
+    expect(text.some((t) => t.includes('SALES QUOTATION') && t.includes('  ·  '))).toBe(true);
+    expect(text.some((t) => /^Page 1 of \d+$/.test(t))).toBe(true);
+  });
 });
