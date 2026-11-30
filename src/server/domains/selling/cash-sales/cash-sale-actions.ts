@@ -176,7 +176,7 @@ export async function cashSaleReceiptAction(orderId: unknown): Promise<{ ok: tru
 }
 
 /** What the browser needs to print a till receipt: one mark for each copy, and the paper width. The printout is recorded here, so the first is the original and every later one is a copy. */
-export async function cashReceiptPrintAction(orderId: unknown): Promise<{ ok: true; data: { marks: string[]; widthMm: number } } | { ok: false; error: string }> {
+export async function cashReceiptPrintAction(orderId: unknown): Promise<{ ok: true; data: { marks: string[]; widthMm: number; heightMm: number | null } } | { ok: false; error: string }> {
   const who = await access();
   if (who === null) return { ok: false, error: 'You do not have permission to use the counter.' };
   if (typeof orderId !== 'string' || orderId === '' || orderId.length > 100) return { ok: false, error: 'That receipt could not be found.' };
@@ -188,7 +188,8 @@ export async function cashReceiptPrintAction(orderId: unknown): Promise<{ ok: tr
     if (row === undefined) return { ok: false, error: 'That receipt could not be found.' };
     const sale = await c.cashSales.summary(orderId);
     const issued = await issuePrintouts({ companyId, userId: who.userId, kind: 'cash_receipt', documentId: orderId, documentNumber: orElse(sale.receiptNumber, sale.orderNumber), channel: 'print', copies: null });
-    return { ok: true, data: { marks: issued.options.marks, widthMm: paperSize(issued.profile.paper).widthMm } };
+    const size = paperSize(issued.profile.paper);
+    return { ok: true, data: { marks: issued.options.marks, widthMm: size.widthMm, heightMm: size.heightMm } };
   } catch (error) {
     if (error instanceof PrintRefused) return { ok: false, error: error.message };
     console.error('[cash sales] print', error);

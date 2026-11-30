@@ -3,32 +3,29 @@
 import { useState } from 'react';
 import { buttonClass } from './ui';
 
-/** Fetches the PDF and hands it to the browser's print dialog through a hidden frame, so the person never leaves the page. */
+/**
+ * Shows the PDF in the browser's own viewer, in a new tab, so the person sees the paper it will end up on (its size and shape) and
+ * prints it from there. The tab is opened at the click, before the server answers, because a tab opened later is blocked as a pop-up;
+ * if the server refuses, the tab is closed again and the words of the refusal are returned.
+ */
 async function printPdf(inlineUrl: string): Promise<string | null> {
+  const tab = window.open('', '_blank');
+  const fail = (text: string): string => {
+    tab?.close();
+    return text;
+  };
   const response = await fetch(inlineUrl, { credentials: 'same-origin' });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    return body?.error ?? 'The document could not be prepared. Please try again.';
+    return fail(body?.error ?? 'The document could not be prepared. Please try again.');
   }
   const url = URL.createObjectURL(await response.blob());
-  const frame = document.createElement('iframe');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0;';
-  frame.onload = () => {
-    try {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-    } catch {
-      // Some browsers refuse to print a frame; the PDF opens in a tab instead.
-      window.open(url, '_blank', 'noopener');
-    }
-    window.setTimeout(() => {
-      frame.remove();
-      URL.revokeObjectURL(url);
-    }, 120_000);
-  };
-  frame.src = url;
-  document.body.appendChild(frame);
+  if (tab === null) {
+    window.location.assign(url);
+    return null;
+  }
+  tab.location.replace(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 300_000);
   return null;
 }
 

@@ -3,6 +3,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { printOnce } from '@/lib/till/print-once';
+import { fitPage, pageRule, receiptBlockMm } from '@/lib/till/receipt-page';
 import { createPortal } from 'react-dom';
 import { useWhen } from '@/components/business-time';
 import { Modal } from '@/components/ui/Modal';
@@ -62,27 +63,29 @@ export function SaleDone({ sale, brand, receiptDiscount, printAfterSale = false,
 
 /** What the printer is given: only this (the page and the dialog are left out), on till paper of the width chosen in the printing settings, without the browser's own header and footer. */
 const receiptCss = (widthMm: number): string => `
-@page { size: ${String(widthMm)}mm auto; margin: 0; }
-.receipt-print { display: none; }
+.receipt-print { display: none; width: ${String(receiptBlockMm(widthMm))}mm; margin: 0 auto; padding: 4mm 0; color: #000; background: #fff; font: 12px/1.35 ui-monospace, 'Courier New', monospace; break-after: page; }
+.receipt-print:last-of-type { break-after: auto; }
+.receipt-print h1 { margin: 0; font-size: 16px; text-align: center; }
+.receipt-print p { margin: 0; }
+.receipt-print .c { text-align: center; }
+.receipt-print .small { font-size: 10.5px; }
+.receipt-print .mark { border: 1px solid #000; text-align: center; font-weight: 700; padding: 1px 0; margin-bottom: 6px; }
+.receipt-print .logo { display: block; margin: 0 auto 2mm; max-width: 40mm; max-height: 18mm; object-fit: contain; filter: grayscale(1) contrast(1.4); }
+.receipt-print hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+.receipt-print .row { display: flex; justify-content: space-between; gap: 8px; }
+.receipt-print .big { font-size: 14px; font-weight: 700; }
 @media print {
   body > *:not(.receipt-print) { display: none !important; }
-  .receipt-print { display: block; width: ${String(Math.max(30, widthMm - 8))}mm; margin: 0 auto; padding: 4mm 0; color: #000; background: #fff; font: 12px/1.35 ui-monospace, 'Courier New', monospace; break-after: page; }
-  .receipt-print:last-of-type { break-after: auto; }
-  .receipt-print h1 { margin: 0; font-size: 16px; text-align: center; }
-  .receipt-print p { margin: 0; }
-  .receipt-print .c { text-align: center; }
-  .receipt-print .small { font-size: 10.5px; }
-  .receipt-print .mark { border: 1px solid #000; text-align: center; font-weight: 700; padding: 1px 0; margin-bottom: 6px; }
-  .receipt-print .logo { display: block; margin: 0 auto 2mm; max-width: 40mm; max-height: 18mm; object-fit: contain; filter: grayscale(1) contrast(1.4); }
-  .receipt-print hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
-  .receipt-print .row { display: flex; justify-content: space-between; gap: 8px; }
-  .receipt-print .big { font-size: 14px; font-weight: 700; }
+  .receipt-print { display: block; }
 }`;
+
+const PAGE_STYLE = 'receipt-page-style';
 
 /** The copies to print: one mark for each, and the paper width. Null means no printing has been asked for, so a single unmarked copy waits hidden. */
 export interface ReceiptJob {
   marks: string[];
   widthMm: number;
+  heightMm: number | null;
 }
 
 /**
@@ -106,6 +109,7 @@ function useReceiptPrinting(orderId: string): { job: ReceiptJob | null; problem:
     if (job === null) return;
     const clear = () => setJob(null);
     window.addEventListener('afterprint', clear, { once: true });
+    fitPage(PAGE_STYLE, job.widthMm, job.heightMm);
     window.print();
     return () => window.removeEventListener('afterprint', clear);
   }, [job]);
@@ -140,7 +144,10 @@ export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale:
     const done = () => onDone();
     window.addEventListener('afterprint', done, { once: true });
     // A logo that is still on its way would print as a blank gap, so the printer is asked once it has arrived (or failed to).
-    const ask = () => window.print();
+    const ask = () => {
+      fitPage(PAGE_STYLE, job.widthMm, job.heightMm);
+      window.print();
+    };
     if (logo === null) ask();
     else {
       const picture = new window.Image();
@@ -160,6 +167,7 @@ function PrintedReceipt({ sale, brand, receiptDiscount, job = null }: { sale: Sa
   return createPortal(
     <>
       <style>{receiptCss(job?.widthMm ?? 80)}</style>
+      <style id={PAGE_STYLE}>{pageRule(job?.widthMm ?? 80, job?.heightMm ?? null, null)}</style>
       {marks.map((mark) => (
     <div className="receipt-print" data-testid="receipt-print" aria-hidden key={mark}>
       {mark === '' ? null : <p className="mark">{mark}</p>}
