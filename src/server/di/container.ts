@@ -42,6 +42,7 @@ import { VanCollectionService } from '@/server/domains/van-sales/collections';
 import { VanReturnService } from '@/server/domains/van-sales/returns';
 import { VanOfflineService } from '@/server/domains/van-sales/offline';
 import { SalesReturnsRegister } from '@/server/domains/returns/sales-returns-register';
+import { ReturnRequestService } from '@/server/domains/returns/return-request-service';
 import { VanReportService } from '@/server/domains/van-sales/report';
 import { VanCommissionService } from '@/server/domains/van-sales/commission';
 import { VanSettleService } from '@/server/domains/van-sales/settle';
@@ -144,6 +145,7 @@ import { LandedCostService } from '@/server/domains/vendors/landed-cost-service'
 import { ContractService } from '@/server/domains/vendors/contract-service';
 import { RequisitionService } from '@/server/domains/vendors/requisition-service';
 import { PurchaseReturnService } from '@/server/domains/vendors/purchase-return-service';
+import { StockReturnService } from '@/server/domains/vendors/stock-return-service';
 import { VendorRefundService } from '@/server/domains/vendors/refund-service';
 import { RateLimitService } from '@/server/kernel/rate-limit/service';
 import { DoorMpesa } from '@/server/domains/delivery/door-mpesa';
@@ -333,6 +335,7 @@ export interface AppContainer {
   vendorRefunds: VendorRefundService;
   /** Goods sent back to vendors after they were received. */
   purchaseReturns: PurchaseReturnService;
+  stockReturns: StockReturnService;
   /** Internal requests to buy, approved and turned into quotation requests or orders. */
   requisitions: RequisitionService;
   /** Contracts (blanket orders): agreed prices for a period, with limits, that orders are called off against. */
@@ -459,6 +462,7 @@ export interface AppContainer {
   vanSettle: VanSettleService;
   vanOffline: VanOfflineService;
   salesReturns: SalesReturnsRegister;
+  returnRequests: ReturnRequestService;
   vanReport: VanReportService;
   vanCommission: VanCommissionService;
   repApp: RepAppService;
@@ -751,6 +755,7 @@ export function getContainer(): AppContainer {
   const vanReport = new VanReportService(drizzleDb);
   const vanCommission = new VanCommissionService(drizzleDb, decisionLog, reasonCodes, vanReport);
   const salesReturns = new SalesReturnsRegister(drizzleDb);
+  const returnRequests = new ReturnRequestService(drizzleDb, () => creditNotes, decisionLog);
   const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders, vanCollections, vanReturns);
   const preparation = new PreparationService(drizzleDb);
   const packageGroups = new PackageGroupService(drizzleDb, packageShop, packageOrders);
@@ -829,6 +834,7 @@ export function getContainer(): AppContainer {
     vendorInsights,
     rateLimits,
     purchaseReturns: new PurchaseReturnService(drizzleDb, numbering, vendorNotifier),
+    stockReturns: new StockReturnService(drizzleDb, numbering, vendorNotifier),
     contracts: new ContractService(drizzleDb, numbering, vendorNotifier),
     landedCosts: new LandedCostService(drizzleDb, numbering),
     scorecards: new ScorecardService(drizzleDb, vendorInsights),
@@ -953,6 +959,7 @@ export function getContainer(): AppContainer {
     vanSettle,
     vanOffline,
     salesReturns,
+    returnRequests,
     vanReport,
     vanCommission,
     repApp,

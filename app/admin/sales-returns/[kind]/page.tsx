@@ -5,7 +5,7 @@ import { salesReturnsPageAction } from '@/server/domains/returns/sales-returns-a
 import { SALES_RETURN_KINDS, type SalesReturnKind } from '@/lib/returns/sales-return-kinds';
 
 /** The address names the kind of sale: cash, web or invoices. */
-const SLUGS = { cash: 'cash', web: 'web', invoices: 'invoice' } as const satisfies Record<string, SalesReturnKind>;
+const SLUGS = { cash: 'cash', van: 'van', web: 'web', invoices: 'invoice' } as const satisfies Record<string, SalesReturnKind>;
 const kindOf = (slug: string): SalesReturnKind | undefined => (Object.hasOwn(SLUGS, slug) ? SLUGS[slug as keyof typeof SLUGS] : undefined);
 
 export async function generateMetadata({ params }: { params: Promise<{ kind: string }> }): Promise<Metadata> {

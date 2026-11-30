@@ -30,6 +30,7 @@ const LABELS: Record<string, string> = {
   credit_note_restock: 'Goods back from a customer',
   purchase_receipt_reversal: 'Goods receipt reversed',
   purchase_return: 'Goods returned to the vendor',
+  stock_return_to_vendor: 'Stock returned to the vendor',
   order_fulfillment: 'Goods sold',
   damage_writeoff: 'Stock written off',
   manual_adjustment: 'Stock adjusted',

@@ -73,6 +73,13 @@ interface Raw extends Record<string, unknown> {
   finished: boolean;
 }
 
+/** A van's return is a counter return made on a van day: it has its own list, and is left out of the cash sale returns. */
+function vanClause(kind: SalesReturnKind) {
+  if (kind === 'van') return sql`AND EXISTS (SELECT 1 FROM van_day_returns vr WHERE vr.counter_return_id = cr.id)`;
+  if (kind === 'cash') return sql`AND NOT EXISTS (SELECT 1 FROM van_day_returns vr WHERE vr.counter_return_id = cr.id)`;
+  return sql``;
+}
+
 function statusClause(status: ReturnStatusFilter | undefined) {
   if (status === 'open') return sql`AND NOT done.finished`;
   if (status === 'finished') return sql`AND done.finished`;
@@ -99,6 +106,7 @@ export class SalesReturnsRegister {
       ${f.from !== undefined && DAY.test(f.from) ? sql`AND (cn.created_at AT TIME ZONE ${zone})::date >= ${f.from}::date` : sql``}
       ${f.to !== undefined && DAY.test(f.to) ? sql`AND (cn.created_at AT TIME ZONE ${zone})::date <= ${f.to}::date` : sql``}
       ${query === '' ? sql`` : sql`AND (cn.credit_note_no ILIKE ${pattern} OR cn.source_ref ILIKE ${pattern} OR coalesce(inv.customer_name, '') ILIKE ${pattern})`}
+      ${vanClause(f.kind)}
       ${statusClause(f.status)}`;
   }
 

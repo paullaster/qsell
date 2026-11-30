@@ -1639,6 +1639,20 @@
       "when": 1795980774011,
       "tag": "0233_print_events",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1796023482969,
+      "tag": "0234_vendor_stock_returns",
+      "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1796023869891,
+      "tag": "0235_return_requests",
+      "breakpoints": true
     }
   ]
 }

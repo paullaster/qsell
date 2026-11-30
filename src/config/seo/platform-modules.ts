@@ -84,7 +84,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Van sales: reps sell from a loaded van or take orders on a route, with stock and cash signed out and counted back',
       'A rep\'s phone app that keeps working with no signal, and a van sales report by rep, route and van',
       'Optional sales rep commission worked out from closed van days, then approved and recorded as paid',
-      'Sales returns kept in their own lists for cash sales, the web shop and invoices, with the goods, their condition and the refund followed to the end',
+      'Sales returns kept in their own lists for cash sales, vans, the web shop and invoices, with the goods, their condition and the refund followed to the end, and customers asking to send goods back from their own order page',
       'Price lists, discounts and promotions',
     ],
     keywords: [

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { BrandBlock } from '@/lib/print-branding';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import { cashReceiptPrintAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
-import { SaleDone } from './SaleDone';
+import { ReceiptPrinter, SaleDone } from './SaleDone';
 
 vi.mock('@/server/domains/selling/cash-sales/cash-sale-actions', () => ({ cashReceiptPrintAction: vi.fn() }));
 
@@ -103,5 +104,18 @@ describe('the printed till receipt', () => {
     render(<SaleDone sale={sale} brand={brand()} receiptDiscount="hidden" printAfterSale onClose={vi.fn()} />);
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     expect(cashReceiptPrintAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('prints once from the sales list even when React mounts the screen twice, as it does in development', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL'], widthMm: 80, heightMm: null } });
+    render(
+      <StrictMode>
+        <ReceiptPrinter sale={sale} brand={brand()} receiptDiscount="hidden" onDone={vi.fn()} />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(cashReceiptPrintAction).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('receipt-print').querySelector('.mark')?.textContent).toBe('ORIGINAL');
   });
 });

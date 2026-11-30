@@ -1,5 +1,6 @@
 'use server';
 
+import { ReturnRequestError } from '@/server/domains/returns/return-request-service';
 import { requirePermission } from '@/server/domains/access-control/guard';
 
 import { auth } from '@/auth';
@@ -545,3 +546,58 @@ export async function myOrderPayAgainAction(input: { orderId: string; method: st
   return await withOwnOrder(i.orderId, (order) => recoveryPayAgain(order, i.method, i.paymentPhone));
 }
 
+
+
+/** The shopper's own order: what they may ask to send back and the requests they have made. Someone else's order is reported as not found. */
+export async function myReturnFormAction(orderId: string): Promise<AccountResult<Awaited<ReturnType<ReturnType<typeof getContainer>['returnRequests']['formFor']>>>> {
+  try {
+    const mine = await ownerOf();
+    if (!mine) return NEEDS_SIGN_IN;
+    const order = typeof orderId === 'string' && orderId !== '' ? await getContainer().orders.getById(orderId) : null;
+    if (!order || !ownsOrder(order, mine.owner)) return { ok: false, error: 'This order was not found.', code: 'ORDER_NOT_FOUND' };
+    return { ok: true, data: await getContainer().returnRequests.formFor(order.id) };
+  } catch (error) {
+    console.error('[storefront] return form', error);
+    return { ok: false, error: 'Returns could not be loaded. Please try again.' };
+  }
+}
+
+/** The shopper asks to send goods back from their own order. What can be returned is decided on the server, not by what the page sent. */
+export async function requestReturnAction(input: { orderId: string; lines: { productId: string; quantity: number }[]; reason: string; note: string }): Promise<AccountResult<{ id: string }>> {
+  try {
+    const mine = await ownerOf();
+    if (!mine) return NEEDS_SIGN_IN;
+    const order = typeof input.orderId === 'string' && input.orderId !== '' ? await getContainer().orders.getById(input.orderId) : null;
+    if (!order || !ownsOrder(order, mine.owner)) return { ok: false, error: 'This order was not found.', code: 'ORDER_NOT_FOUND' };
+    const asked: unknown[] = Array.isArray(input.lines) ? input.lines : [];
+    const lines = asked.slice(0, 100).map((raw) => {
+      const l = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+      return { productId: typeof l.productId === 'string' ? l.productId.slice(0, 100) : '', quantity: Number(l.quantity) };
+    });
+    const company = await getContainer().companySettings.ensureSeeded();
+    const made = await getContainer().returnRequests.create(company.id, mine.owner.ids[0] ?? mine.owner.email, { orderId: order.id, lines, reason: input.reason, note: typeof input.note === 'string' ? input.note.slice(0, 500) : '' });
+    return { ok: true, data: made };
+  } catch (error) {
+    if (error instanceof ReturnRequestError) return { ok: false, error: error.message };
+    console.error('[storefront] return request', error);
+    return { ok: false, error: 'Your request could not be sent. Please try again.' };
+  }
+}
+
+/** The shopper takes their request back while the shop has not answered it. */
+export async function withdrawReturnRequestAction(orderId: string, requestId: string): Promise<AccountResult<null>> {
+  try {
+    const mine = await ownerOf();
+    if (!mine) return NEEDS_SIGN_IN;
+    const order = typeof orderId === 'string' && orderId !== '' ? await getContainer().orders.getById(orderId) : null;
+    if (!order || !ownsOrder(order, mine.owner) || typeof requestId !== 'string') return { ok: false, error: 'This order was not found.', code: 'ORDER_NOT_FOUND' };
+    const known = await getContainer().returnRequests.ofOrder(order.id);
+    if (!known.some((r) => r.id === requestId)) return { ok: false, error: 'This request was not found.' };
+    await getContainer().returnRequests.withdraw(mine.owner.ids[0] ?? mine.owner.email, requestId);
+    return { ok: true, data: null };
+  } catch (error) {
+    if (error instanceof ReturnRequestError) return { ok: false, error: error.message };
+    console.error('[storefront] withdraw return request', error);
+    return { ok: false, error: 'Your request could not be withdrawn. Please try again.' };
+  }
+}

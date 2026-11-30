@@ -10,6 +10,7 @@ describe('the journal to the ledger', () => {
     ['restock', 'receipt'],
     ['purchase_receipt_reversal', 'receipt_reversal'],
     ['purchase_return', 'purchase_return'],
+    ['stock_return_to_vendor', 'purchase_return'],
     ['credit_note_restock', 'sale_return'],
     ['manual_adjustment', 'adjustment'],
     ['physical_audit', 'count_variance'],

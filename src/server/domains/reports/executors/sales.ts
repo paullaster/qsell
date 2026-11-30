@@ -7,6 +7,8 @@ import {
   orderTotals,
   returnsByProduct,
   returnsByReason,
+  returnImpact,
+  type ReturnImpact,
   salesByItemCut,
   salesByOrderCut,
   type CustomerMix,
@@ -62,6 +64,8 @@ function reader(db: DrizzleDb, ctx: AnalysisContext) {
       none ? Promise.resolve(EMPTY_MIX) : customerMix(db, w, scope, currency),
     returnsByReason: (w: TimeWindow): Promise<ReturnRow[]> =>
       none ? Promise.resolve([]) : returnsByReason(db, w, scope, currency),
+    impact: (w: TimeWindow): Promise<ReturnImpact> =>
+      none ? Promise.resolve({ revenue: 0, knownRevenue: 0, costBack: 0 }) : returnImpact(db, w, scope, currency),
     returnsByProduct: (w: TimeWindow): Promise<ReturnRow[]> =>
       none ? Promise.resolve([]) : returnsByProduct(db, w, scope, currency),
   };
@@ -103,10 +107,12 @@ function itemCutBuild(
 ): Build {
   return async (db, ctx) => {
     const read = reader(db, ctx);
-    const [current, previous, totals] = await Promise.all([
+    const [current, previous, totals, impact, impactBefore] = await Promise.all([
       read.item(cut, ctx.period),
       read.item(cut, ctx.period.previous),
       read.totals(ctx.period),
+      read.impact(ctx.period),
+      read.impact(ctx.period.previous),
     ]);
     return buildCutReport({
       facts: factsOf(ctx),
@@ -118,6 +124,7 @@ function itemCutBuild(
       previous,
       totals,
       truncated: cutLimited(current),
+      returnImpact: { current: impact, previous: impactBefore },
       title,
       ...extra,
     });
@@ -133,10 +140,12 @@ function orderCutBuild(
 ): Build {
   return async (db, ctx) => {
     const read = reader(db, ctx);
-    const [current, previous, totals] = await Promise.all([
+    const [current, previous, totals, impact, impactBefore] = await Promise.all([
       read.order(cut, ctx.period),
       read.order(cut, ctx.period.previous),
       read.totals(ctx.period),
+      read.impact(ctx.period),
+      read.impact(ctx.period.previous),
     ]);
     return buildCutReport({
       facts: factsOf(ctx),
@@ -148,6 +157,7 @@ function orderCutBuild(
       previous,
       totals,
       truncated: cutLimited(current),
+      returnImpact: { current: impact, previous: impactBefore },
       title,
       ...extra,
     });

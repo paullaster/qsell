@@ -131,7 +131,10 @@ test.describe('cash sales at the counter', () => {
     await expect(page.getByTestId('returns-totals')).toContainText('Value credited', { timeout: 30_000 });
     await noNativeSelect(page);
     await noHorizontalScroll(page);
-    await page.getByLabel('To').fill('2000-01-31');
+    await expect(async () => {
+      await page.getByLabel('To', { exact: true }).fill('2000-01-31');
+      await expect(page.getByLabel('To', { exact: true })).toHaveValue('2000-01-31', { timeout: 2000 });
+    }).toPass({ timeout: 60_000 });
     await expect(page.getByTestId('returns-empty')).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Show all dates' }).click();
     await expect(page.getByTestId('sales-return').first()).toBeVisible({ timeout: 30_000 });

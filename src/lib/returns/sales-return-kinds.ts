@@ -1,6 +1,7 @@
 /** The three screens of sales returns, and which credit notes each one lists (by the kind of sale they correct). */
 export const SALES_RETURN_KINDS = {
   cash: { title: 'Cash sale returns', modules: ['pos_cash_sale'], href: '/admin/sales-returns/cash' },
+  van: { title: 'Van returns', modules: ['pos_cash_sale'], href: '/admin/sales-returns/van' },
   web: { title: 'Web shop returns', modules: ['ecommerce'], href: '/admin/sales-returns/web' },
   invoice: { title: 'Invoice returns', modules: ['sales_invoice', 'sales_order', 'credit_sale'], href: '/admin/sales-returns/invoices' },
 } as const;

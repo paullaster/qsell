@@ -60,3 +60,40 @@ export async function cancelReturnAction(returnId: string, reason: string) {
     await getContainer().purchaseReturns.cancelDraft(ctx, id(returnId), str(reason));
   }, PATHS);
 }
+
+// ── Stock sent back that did not come in on a goods note here ──
+
+export async function stockReturnsAction() {
+  return await run('purchase_returns:read', { surface: 'purchase_returns', action: 'list-stock' }, async (ctx) => ({ rows: await getContainer().stockReturns.list(ctx.companyId), can: await flags() }));
+}
+
+export async function stockReturnFormAction() {
+  return await run('purchase_returns:create', { surface: 'purchase_returns', action: 'stock-form' }, () => Promise.resolve({ today: businessDate() }));
+}
+
+export async function saveStockReturnAction(returnId: string | null, header: unknown, lines: unknown) {
+  return await run('purchase_returns:create', { surface: 'purchase_returns', action: returnId === null ? 'stock-create' : 'stock-update' }, async (ctx) => {
+    const h = obj(header);
+    const clean = { vendorId: id(h.vendorId), returnDate: str(h.returnDate, 12), reason: str(h.reason, 30), vendorReference: str(h.vendorReference, 100), notes: str(h.notes, 600) };
+    const rows = (Array.isArray(lines) ? lines : []).slice(0, 201).map((l) => ({ productId: str(obj(l).productId, 100), quantity: str(obj(l).quantity, 20), unitCost: str(obj(l).unitCost, 20) }));
+    return await getContainer().stockReturns.saveDraft(ctx, returnId === null ? null : id(returnId), clean, rows);
+  }, PATHS);
+}
+
+export async function stockReturnAction(returnId: string) {
+  return await run('purchase_returns:read', { surface: 'purchase_returns', action: 'stock-view' }, async (ctx) => {
+    const found = await getContainer().stockReturns.get(ctx.companyId, id(returnId));
+    if (found === null) throw new FinanceError('NOT_FOUND', 'That return does not exist.');
+    return { ...found, can: await flags(), me: ctx.actor.id };
+  });
+}
+
+export async function postStockReturnAction(returnId: string) {
+  return await run('purchase_returns:post', { surface: 'purchase_returns', action: 'stock-post' }, async (ctx) => await getContainer().stockReturns.post(ctx, id(returnId)), [...PATHS, '/admin/inventory']);
+}
+
+export async function cancelStockReturnAction(returnId: string, reason: string) {
+  return await run('purchase_returns:create', { surface: 'purchase_returns', action: 'stock-cancel' }, async (ctx) => {
+    await getContainer().stockReturns.cancelDraft(ctx, id(returnId), str(reason));
+  }, PATHS);
+}

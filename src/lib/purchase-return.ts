@@ -62,3 +62,31 @@ export function checkReturnLines(lines: ReturnLineForm[], room: ReadonlyMap<stri
 
 /** What can still go back on a note line, three decimals, never below zero. */
 export const returnable = (accepted: number, invoiced: number, returned: number): number => Math.max(0, Math.round((accepted - invoiced - returned) * 1000) / 1000);
+
+export interface StockReturnForm extends ReturnHeaderForm {
+  vendorId: string;
+}
+
+export interface StockReturnLineForm {
+  productId: string;
+  quantity: string;
+  unitCost: string;
+}
+
+const COST = /^\d{1,10}(\.\d{1,4})?$/;
+
+/** What is wrong with the lines of a stock return, in words, or null. Pure. */
+export function stockReturnLinesProblem(lines: readonly StockReturnLineForm[]): string | null {
+  if (lines.length === 0) return 'Choose what is going back.';
+  if (lines.length > 200) return 'A return can have at most 200 lines.';
+  const seen = new Set<string>();
+  for (const [i, l] of lines.entries()) {
+    const at = `Line ${String(i + 1)}`;
+    if (l.productId === '') return `${at}: choose the product.`;
+    if (seen.has(l.productId)) return `${at}: this product is on the return twice.`;
+    seen.add(l.productId);
+    if (!quantityOk(l.quantity)) return `${at}: the quantity must be a number above zero with at most 3 decimals.`;
+    if (!COST.test(l.unitCost.trim())) return `${at}: the cost per unit must be a number, 0 or more.`;
+  }
+  return null;
+}

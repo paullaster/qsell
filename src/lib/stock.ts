@@ -57,6 +57,7 @@ export function movementTypeOfJournal(changeType: string): StockMovementType | n
     case 'purchase_receipt_reversal':
       return 'receipt_reversal';
     case 'purchase_return':
+    case 'stock_return_to_vendor':
       return 'purchase_return';
     case 'credit_note_restock':
       return 'sale_return';

@@ -15,6 +15,8 @@ vi.mock('@/server/domains/customers/actions', () => ({
   saveMyAddressAction: (...a: unknown[]) => saveMyAddressAction(...a) as unknown,
   removeMyAddressAction: (...a: unknown[]) => removeMyAddressAction(...a) as unknown,
   makeMyAddressDefaultAction: (...a: unknown[]) => makeMyAddressDefaultAction(...a) as unknown,
+  // The order page asks whether goods can be sent back; these tests are about the rest of the page.
+  myReturnFormAction: () => Promise.resolve({ ok: false, error: 'not here' }),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (

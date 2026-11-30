@@ -176,6 +176,11 @@ describe.skipIf(url === undefined || url === '')('returns at a visit (database)'
       expect((await at(s.p, s.van?.locationId ?? '')).n).toBe(18);
       expect(await cashOf(s)).toBe(cashBefore - 100);
       expect((await c.vanReturns.forDay(companyId, s.day.id))[0]).toMatchObject({ restock: false, amount: 100 });
+      // It is listed under van returns (not cash sale returns), counted in as damaged and scrapped.
+      const listed = (await c.salesReturns.page(companyId, { kind: 'van', query: made.orderNumber })).rows;
+      expect(listed).toHaveLength(1);
+      expect(listed[0]).toMatchObject({ goods: 'confirmed', conditions: ['damaged'], dispositions: ['scrap'] });
+      expect((await c.salesReturns.page(companyId, { kind: 'cash', query: made.orderNumber })).rows).toHaveLength(0);
     });
 
     it('finds the return it made when the same key is sent again, and returns the goods once', async () => {

@@ -168,6 +168,13 @@ describe.skipIf(!has(url))('purchase returns (database)', () => {
     expect(detail.ret.status).toBe('posted');
     expect(detail.lines[0]).toMatchObject({ quantity: '4.000' });
     expect(Number(detail.lines[0]?.unitCost)).toBe(100);
+    // The purchases report shows the goods sent back at cost (4 x 100) beside gross, and takes them off for net.
+    const report = await c.vendorInsights.purchases(companyId, { from: TODAY, to: TODAY });
+    const mine = report.lines.find((l) => l.vendorId === r.v.vendorId);
+    expect(mine).toMatchObject({ returnedCents: 40_000, creditsCents: 0 });
+    expect(mine?.netCents).toBe((mine?.totalCents ?? 0) - 40_000);
+    expect(report.returnedCents).toBeGreaterThanOrEqual(40_000);
+    expect(report.previous).toMatchObject({ grossCents: expect.any(Number), netCents: expect.any(Number) });
     expect(await codeOf(c.purchaseReturns.post(staff('boss'), out.id))).toBe('NOT_DRAFT');
     expect(await codeOf(db.update(schema.purchaseReturns).set({ reason: 'other' }).where(eq(schema.purchaseReturns.id, out.id)))).toBe('23001');
     expect(await codeOf(db.delete(schema.purchaseReturns).where(eq(schema.purchaseReturns.id, out.id)))).toBe('23001');
@@ -197,5 +204,32 @@ describe.skipIf(!has(url))('purchase returns (database)', () => {
     const big = await c.purchaseReturns.saveDraft(staff('storeman'), null, r.rgnId, retHeader(), [retLine(r.rgnLineId, '5')]);
     expect(await codeOf(c.purchaseReturns.post(staff('boss'), big.id))).toBe('STOCK_GONE');
     expect((await c.purchaseReturns.list(companyId, { rgnId: r.rgnId })).map((x) => x.status).sort()).toEqual(['cancelled', 'draft']);
+  });
+
+  it('sends stock back that never came in on a note here: another person posts it, the stock goes out, and the purchases report shows it', async () => {
+    const v = await approvedVendor();
+    const prod = await product(5, '10');
+    const form = { vendorId: v.vendorId, returnDate: TODAY, reason: 'faulty', vendorReference: 'RMA-9', notes: '' };
+    expect(await codeOf(c.stockReturns.saveDraft(staff('storeman'), null, form, []))).toBe('INVALID');
+    expect(await codeOf(c.stockReturns.saveDraft(staff('storeman'), null, { ...form, reason: 'nonsense' }, [{ productId: prod, quantity: '1', unitCost: '10' }]))).toBe('INVALID');
+    const draft = await c.stockReturns.saveDraft(staff('storeman'), null, form, [{ productId: prod, quantity: '2', unitCost: '10' }]);
+    expect(await codeOf(c.stockReturns.post(staff('storeman'), draft.id))).toBe('FOUR_EYES');
+    const tooMuch = await c.stockReturns.saveDraft(staff('storeman'), null, form, [{ productId: prod, quantity: '9', unitCost: '10' }]);
+    expect(await codeOf(c.stockReturns.post(staff('boss'), tooMuch.id))).toBe('STOCK_GONE');
+    expect(await stockOf(prod)).toMatchObject({ stockQuantity: 5 });
+    const posted = await c.stockReturns.post(staff('boss'), draft.id);
+    expect(posted.number).toMatch(/^PRT-\d{4}-\d{5}$/);
+    expect(await stockOf(prod)).toMatchObject({ stockQuantity: 3 });
+    const move = (await db.select().from(schema.inventoryMovements).where(eq(schema.inventoryMovements.productId, prod))).find((m) => m.changeType === 'stock_return_to_vendor');
+    expect(move).toMatchObject({ referenceId: posted.number, changeAmount: -2 });
+    expect(await codeOf(c.stockReturns.post(staff('boss'), draft.id))).toBe('NOT_DRAFT');
+    expect(await codeOf(db.update(schema.vendorStockReturns).set({ reason: 'other' }).where(eq(schema.vendorStockReturns.id, draft.id)))).toBe('23001');
+    await c.stockReturns.cancelDraft(staff('storeman'), tooMuch.id, 'Typed too many');
+    const detail = required(await c.stockReturns.get(companyId, draft.id));
+    expect(detail).toMatchObject({ ret: { status: 'posted', vendorReference: 'RMA-9' }, vendor: expect.any(String) });
+    expect(Number(detail.lines[0]?.unitCost)).toBe(10);
+    expect((await c.stockReturns.list(companyId)).find((r) => r.id === draft.id)).toMatchObject({ status: 'posted', number: posted.number });
+    const report = await c.vendorInsights.purchases(companyId, { from: TODAY, to: TODAY });
+    expect(report.lines.find((l) => l.vendorId === v.vendorId)).toMatchObject({ returnedCents: 2000 });
   });
 });

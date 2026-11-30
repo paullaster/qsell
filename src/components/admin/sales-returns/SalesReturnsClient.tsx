@@ -74,6 +74,7 @@ function Body({ kind, first }: { kind: SalesReturnKind; first: Extract<FirstPage
         {(Object.keys(SALES_RETURN_KINDS) as SalesReturnKind[]).map((k) => (
           <Link key={k} href={SALES_RETURN_KINDS[k].href} aria-current={k === kind ? 'page' : undefined} className={`${buttonClass} ${k === kind ? 'border-indigo-500 text-indigo-700' : ''}`}>{SALES_RETURN_KINDS[k].title}</Link>
         ))}
+        <Link href="/admin/sales-returns/requests" className={buttonClass}>Return requests</Link>
       </nav>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto] lg:items-end">
         <div className="sm:col-span-2 lg:col-span-1">
