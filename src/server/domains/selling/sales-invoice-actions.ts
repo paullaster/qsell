@@ -1,5 +1,7 @@
 'use server';
 
+import { PrintRefused } from '@/server/domains/printing/print-log';
+import { invoicePrinting } from '@/server/domains/printing/invoice-printing';
 import { revalidatePath } from 'next/cache';
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
@@ -51,13 +53,14 @@ export async function raiseSalesInvoiceAction(orderId: unknown): Promise<{ ok: t
 
 /** Staff: sends an invoice to the customer again by email. */
 export async function sendSalesInvoiceAction(orderId: unknown, kind: unknown): Promise<{ ok: true; data: { invoiceNumber: string; emailed: boolean } } | { ok: false; error: string }> {
-  await requirePermission('sales_invoices:send');
+  const userId = await requirePermission('sales_invoices:send');
   if (typeof orderId !== 'string' || !ORDER_ID.test(orderId) || !isInvoiceKind(kind)) return { ok: false, error: 'That invoice could not be found.' };
   try {
-    const sent = await getContainer().salesInvoices.send(orderId, kind);
+    const sent = await getContainer().salesInvoices.send(orderId, kind, await invoicePrinting({ orderId, type: kind, channel: 'email', userId, customer: false }));
     revalidatePath(PATH);
     return { ok: true, data: { invoiceNumber: sent.invoiceNumber, emailed: sent.emailed === true } };
   } catch (error) {
+    if (error instanceof PrintRefused) return { ok: false, error: error.message };
     const text = error instanceof Error ? error.message : '';
     console.error('[sales invoices] send', orderId, error);
     return { ok: false, error: /email/i.test(text) && text.length < 160 ? text : 'The invoice could not be sent just now. Please try again.' };
@@ -66,12 +69,13 @@ export async function sendSalesInvoiceAction(orderId: unknown, kind: unknown): P
 
 /** Staff: the invoice's PDF to print or download. */
 export async function salesInvoicePdfAction(orderId: unknown, kind: unknown): Promise<{ ok: true; data: { filename: string; pdfBase64: string } } | { ok: false; error: string }> {
-  await requirePermission('sales_invoices:send');
+  const userId = await requirePermission('sales_invoices:send');
   if (typeof orderId !== 'string' || !ORDER_ID.test(orderId) || !isInvoiceKind(kind)) return { ok: false, error: 'That invoice could not be found.' };
   try {
-    const made = await getContainer().salesInvoices.pdf(orderId, kind);
+    const made = await getContainer().salesInvoices.pdf(orderId, kind, await invoicePrinting({ orderId, type: kind, channel: 'download', userId, customer: false }));
     return { ok: true, data: { filename: made.filename, pdfBase64: made.pdfBase64 } };
   } catch (error) {
+    if (error instanceof PrintRefused) return { ok: false, error: error.message };
     console.error('[sales invoices] pdf', orderId, error);
     return { ok: false, error: 'The invoice could not be opened just now. Please try again.' };
   }

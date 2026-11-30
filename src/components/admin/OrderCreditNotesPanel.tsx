@@ -12,6 +12,7 @@ import {
   retryCreditNoteSigningAction,
   type CreditNoteView,
 } from '@/server/domains/credit-notes/actions';
+import { PdfActions } from '@/components/admin/finance/PdfActions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { anythingLeft, chosenLines, creditStep, creditUnitName, creditEstimate, inCreditUnit, creditNoteRequest, formatMoney, noteMissing, perUnit, reasonLabel } from '@/lib/credit-note-form';
 import type { Choice } from '@/lib/payment-options';
@@ -251,6 +252,9 @@ export function OrderCreditNotesPanel({ orderId }: { orderId: string }) {
                       ) : null}
                     </span>
                   ) : null}
+                  <span className="mt-1 block">
+                    <PdfActions url={`/api/admin/finance/credit-notes/${encodeURIComponent(n.id)}/pdf`} noun="credit note" number={n.creditNoteNo} compact />
+                  </span>
                   {n.returnReceipt ? (
                     <span className="block text-xs text-fg-muted">
                       Goods expected back: <a className="font-semibold text-indigo-600 hover:underline" href={`/admin/finance/receivables/returns/${n.returnReceipt.id}`}>{n.returnReceipt.number}</a> ({n.returnReceipt.status.replace('_', ' ')}).

@@ -2,7 +2,7 @@
 
 import { use, useCallback, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { generateInvoicePdfAction, emailInvoiceAction } from '@/server/domains/invoices/actions';
+import { takeInvoiceAction } from '@/server/domains/invoices/actions';
 import { updateOrderStatusAction, cancelOrderAction } from '@/server/actions';
 import { downloadPdfBase64 } from '@/lib/downloadPdf';
 import { invoiceHref, orderChannel, orderHref } from '@/lib/order-links';
@@ -73,15 +73,17 @@ export function OrderRouteClient({
     setError(null);
     try {
       const kind = { proforma: 'Proforma invoice', delivery_invoice: 'Delivery invoice', tax_invoice: 'Posted tax invoice' }[type];
+      const result = await takeInvoiceAction(order.id, type, action);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      downloadPdfBase64(result.data.pdfBase64, result.data.filename);
       if (action === 'download') {
-        const result = await generateInvoicePdfAction(order.id, type);
-        downloadPdfBase64(result.pdfBase64, result.filename);
-        setNotice(`${kind} ${result.invoiceNumber} downloaded.`);
+        setNotice(`${kind} ${result.data.invoiceNumber} downloaded.`);
       } else {
-        const result = await emailInvoiceAction(order.id, type);
-        downloadPdfBase64(result.pdfBase64, result.filename);
-        const id = result.emailMessageId ?? '';
-        setNotice(`${kind} ${result.invoiceNumber} emailed to customer${id === '' ? '' : ` (${id})`}.`);
+        const id = result.data.emailMessageId ?? '';
+        setNotice(`${kind} ${result.data.invoiceNumber} emailed to customer${id === '' ? '' : ` (${id})`}.`);
       }
     } catch (err: unknown) {
       setError(messageOf(err, action === 'download' ? 'Invoice generation failed' : 'Invoice email failed'));

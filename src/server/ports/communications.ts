@@ -1,4 +1,5 @@
 import type { DocumentLayouts } from '@/lib/document-layouts';
+import type { PrintOptions } from '@/lib/print-profiles';
 
 /**
  * Communication & document ports (DI).
@@ -111,7 +112,8 @@ export interface InvoicePayload {
 
 export interface InvoicePdfPort {
   readonly name: string;
-  generate(payload: InvoicePayload): Promise<Buffer>;
+  /** `options` says the paper and the mark of each copy; left out, one unmarked A4 page set. */
+  generate(payload: InvoicePayload, options?: PrintOptions): Promise<Buffer>;
 }
 
 export interface EmailAttachment {

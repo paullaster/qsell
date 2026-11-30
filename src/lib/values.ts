@@ -74,3 +74,9 @@ export function filledStrings(record: Record<string, unknown> | null | undefined
   }
   return out;
 }
+
+/** "Label: value" for a printed page, or null when there is no value (blank or only spaces), so a label is never printed alone. */
+export function labelled(label: string, value: string | null | undefined): string | null {
+  const text = value?.trim() ?? '';
+  return text === '' ? null : `${label}${text}`;
+}

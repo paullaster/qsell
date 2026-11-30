@@ -1536,6 +1536,16 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'timezone:manage',
       },
       {
+        id: 'settings-printing',
+        title: 'Printing',
+        name: 'settings-printing',
+        href: '/admin/settings/printing',
+        description:
+          'The printer, paper size and number of copies for each invoice, receipt, credit note and delivery note, and who may print one again',
+        icon: 'Printer',
+        permission: 'company:manage',
+      },
+      {
         id: 'settings-email-routing',
         title: 'Email Routing',
         name: 'settings-email-routing',

@@ -195,6 +195,20 @@ export class CompanySettingsRepository {
     return updated;
   }
 
+  /** Saves how each kind of document is printed, leaving the rest of the stored look alone. */
+  async setPrintProfiles(profiles: unknown): Promise<CompanySettingsRow> {
+    const current = await this.ensureSeeded();
+    const patch = JSON.stringify({ printProfiles: profiles });
+    const [updated] = await this.db
+      .update(companySettings)
+      .set({ uiConfig: sql`coalesce(${companySettings.uiConfig}, '{}'::jsonb) || ${patch}::jsonb`, updatedAt: new Date() })
+      .where(eq(companySettings.id, current.id))
+      .returning();
+    if (!updated) throw new Error('Failed to save the printing choices');
+    readThisRequest().row = null;
+    return updated;
+  }
+
   /** Saves print layouts atomically with the legacy invoice footer projection for older consumers. */
   async setDocumentLayouts(layouts: DocumentLayouts): Promise<CompanySettingsRow> {
     const current = await this.ensureSeeded();

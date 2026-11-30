@@ -2,6 +2,9 @@
 
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
+import { orElse } from '@/lib/values';
+import { paperSize, resolvePrintProfiles } from '@/lib/print-profiles';
+import { issuePrintouts, PrintRefused } from '@/server/domains/printing/issue';
 import { brandBlock, resolveRecordPrint, type BrandBlock } from '@/lib/print-branding';
 import { toCompanyProfile } from '@/server/domains/company/repository';
 import type { ShiftReport } from '../shifts/shift-service';
@@ -39,6 +42,8 @@ export interface CashSalesScreen {
   canDiscount: boolean;
   /** The top of the printed receipt: the shop's name and whatever else the company chose to show under it. */
   receiptBrand: BrandBlock;
+  /** Whether the receipt is printed as soon as a sale is complete (the printing settings for the till receipt). */
+  printAfterSale: boolean;
 }
 
 async function receiptBrand(c: ReturnType<typeof getContainer>): Promise<BrandBlock> {
@@ -97,7 +102,7 @@ export async function cashSalesScreenAction(): Promise<{ ok: true; data: CashSal
     const shift = mine === null ? null : await c.shifts.report(companyId, mine);
     const listed = await c.cashSales.list(companyId, who.readAll ? {} : { userId: who.userId });
     const canReturn = await canPermission('cash_sales:return');
-    return { ok: true, data: { shift, sales: { rows: listed.rows, next: encode(listed.next) }, can: { create: who.create, readAll: who.readAll, return: canReturn }, returns: canReturn ? await c.counterReturns.unfinished(companyId, who.readAll ? {} : { userId: who.userId }) : [], offlineEnabled: (await c.offlineSales.settings(companyId)).enabled, ...await till(c, companyId), canPrice: await canPermission('cash_sales:price'), canDiscount: await mayDiscount(companyId, who.userId), receiptBrand: await receiptBrand(c) } };
+    return { ok: true, data: { shift, sales: { rows: listed.rows, next: encode(listed.next) }, can: { create: who.create, readAll: who.readAll, return: canReturn }, returns: canReturn ? await c.counterReturns.unfinished(companyId, who.readAll ? {} : { userId: who.userId }) : [], offlineEnabled: (await c.offlineSales.settings(companyId)).enabled, ...await till(c, companyId), canPrice: await canPermission('cash_sales:price'), canDiscount: await mayDiscount(companyId, who.userId), receiptBrand: await receiptBrand(c), printAfterSale: resolvePrintProfiles((await c.companySettings.ensureSeeded()).uiConfig.printProfiles).cash_receipt.printAfterSale } };
   } catch (error) {
     console.error('[cash sales] screen', error);
     return { ok: false, error: 'The counter could not be loaded. Please try again.' };
@@ -167,6 +172,27 @@ export async function cashSaleReceiptAction(orderId: unknown): Promise<{ ok: tru
   } catch (error) {
     console.error('[cash sales] receipt', error);
     return { ok: false, error: 'The receipt could not be loaded. Please try again.' };
+  }
+}
+
+/** What the browser needs to print a till receipt: one mark for each copy, and the paper width. The printout is recorded here, so the first is the original and every later one is a copy. */
+export async function cashReceiptPrintAction(orderId: unknown): Promise<{ ok: true; data: { marks: string[]; widthMm: number } } | { ok: false; error: string }> {
+  const who = await access();
+  if (who === null) return { ok: false, error: 'You do not have permission to use the counter.' };
+  if (typeof orderId !== 'string' || orderId === '' || orderId.length > 100) return { ok: false, error: 'That receipt could not be found.' };
+  try {
+    const c = getContainer();
+    const companyId = (await c.companySettings.ensureSeeded()).id;
+    const visible = await c.cashSales.list(companyId, { ...(who.readAll ? {} : { userId: who.userId }), orderId });
+    const row = visible.rows.at(0);
+    if (row === undefined) return { ok: false, error: 'That receipt could not be found.' };
+    const sale = await c.cashSales.summary(orderId);
+    const issued = await issuePrintouts({ companyId, userId: who.userId, kind: 'cash_receipt', documentId: orderId, documentNumber: orElse(sale.receiptNumber, sale.orderNumber), channel: 'print', copies: null });
+    return { ok: true, data: { marks: issued.options.marks, widthMm: paperSize(issued.profile.paper).widthMm } };
+  } catch (error) {
+    if (error instanceof PrintRefused) return { ok: false, error: error.message };
+    console.error('[cash sales] print', error);
+    return { ok: false, error: 'The receipt could not be prepared just now. Please try again.' };
   }
 }
 

@@ -1794,6 +1794,12 @@ export const PERMISSIONS = {
     category: 'Finance & Payments',
     description: 'Run "Test connection" on a payment provider',
   },
+  'documents:reprint': {
+    resource: 'documents',
+    action: 'reprint',
+    category: 'Company & Settings',
+    description: 'Print or download a document again after its first printout (each one is marked as a copy)',
+  },
   'receipts:read': {
     resource: 'receipts',
     action: 'read',

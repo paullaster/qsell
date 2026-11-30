@@ -125,6 +125,8 @@ export interface CompanyUiConfigRaw {
   reportPrint?: unknown;
   /** What the top of a printed record, such as a cash sale receipt, carries. */
   recordPrint?: unknown;
+  /** Printer, paper, copies and reprint rule for each kind of document (see `lib/print-profiles`). Validated where it is saved. */
+  printProfiles?: unknown;
   productGrid?: {
     /** Columns at ~1140px. Smaller viewports scale down from this. Default: 4 */
     desktopColumns?: number;

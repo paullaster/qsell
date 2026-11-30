@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { BrandBlock } from '@/lib/print-branding';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
+import { cashReceiptPrintAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import { SaleDone } from './SaleDone';
 
-afterEach(cleanup);
+vi.mock('@/server/domains/selling/cash-sales/cash-sale-actions', () => ({ cashReceiptPrintAction: vi.fn() }));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.mocked(cashReceiptPrintAction).mockReset();
+});
 
 const sale: SaleSummary = {
   orderId: 'o1',
@@ -61,5 +68,40 @@ describe('the printed till receipt', () => {
     expect(logo?.compareDocumentPosition(printed().querySelector('h1') as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it('leaves the customer line off for the walk-in customer and shows a named customer', () => {
+    const { rerender } = render(<SaleDone sale={{ ...sale, customerName: 'Walk-in customer' }} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
+    expect(printed().textContent).not.toContain('Customer:');
+    rerender(<SaleDone sale={{ ...sale, customerName: 'Alice' }} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
+    expect(printed().textContent).toContain('Customer: Alice');
+  });
+
+  it('prints each copy marked, on the paper width of the settings, once the server has recorded the printout', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL', 'COPY 2'], widthMm: 58 } });
+    render(<SaleDone sale={sale} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Print receipt' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    const copies = screen.getAllByTestId('receipt-print');
+    expect(copies.map((c) => c.querySelector('.mark')?.textContent)).toEqual(['ORIGINAL', 'COPY 2']);
+    expect(document.body.innerHTML).toContain('size: 58mm auto');
+  });
+
+  it('says why when the server refuses a reprint, and prints nothing', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: false, error: 'This document has been printed already. You need permission to print it again.' });
+    render(<SaleDone sale={sale} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Print receipt' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You need permission to print it again.');
+    expect(print).not.toHaveBeenCalled();
+  });
+
+  it('prints by itself, once, when the company chose to print after a sale', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL'], widthMm: 80 } });
+    render(<SaleDone sale={sale} brand={brand()} receiptDiscount="hidden" printAfterSale onClose={vi.fn()} />);
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(cashReceiptPrintAction).toHaveBeenCalledTimes(1);
   });
 });

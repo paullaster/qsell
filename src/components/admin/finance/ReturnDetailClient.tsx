@@ -12,6 +12,7 @@ import { needsComment } from '@/lib/receipt-detail';
 import { has } from '@/lib/finance-history';
 import { useWhen } from '@/components/business-time';
 import type { Choice } from '@/lib/payment-options';
+import { PdfActions } from './PdfActions';
 import { Chip, Field, LoadFailed, Message, PageHeader, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice, attempt } from './ui';
 
 type View = Extract<Awaited<ReturnType<typeof returnDetailAction>>, { ok: true }>['data'];
@@ -71,7 +72,7 @@ function ReturnDetailView({ view }: { view: View }) {
       <PageHeader
         title={`Return ${view.number}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={statusInfo(RETURN_STATUS, view.status).tone}>{statusInfo(RETURN_STATUS, view.status).label}</Chip><span>Credit note {view.creditNoteNo} · order {view.order}</span></span>}
-        actions={<Link href="/admin/finance/receivables/returns" className={buttonClass}>All returns</Link>}
+        actions={<><PdfActions url={`/api/admin/finance/returns/${encodeURIComponent(view.id)}/pdf`} noun="return note" number={view.number} /><Link href="/admin/finance/receivables/returns" className={buttonClass}>All returns</Link></>}
       />
       <Message notice={notice} />
 
