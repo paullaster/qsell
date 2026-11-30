@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { customers, products, salesReps, unitsOfMeasure, users, vanDayKeys, vanDays, vanOfflineDocs, vanOfflineSettings, vanVisits } from '@/server/db/drizzle/schema';
+import { customerLedgerEntries, customers, products, reasonCodes, salesReps, unitsOfMeasure, users, vanDayKeys, vanDays, vanOfflineDocs, vanOfflineSettings, vanVisits } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { ReasonCodes, ReasonInput } from '@/server/kernel/reason-codes/service';
@@ -17,6 +17,8 @@ import type { VanDayService } from './days';
 import type { VanLoadService } from './loads';
 import type { VanRunService } from './run';
 import type { VanSaleService } from './sales';
+import type { VanCollectionService } from './collections';
+import { UNFINISHED_WORDS, type VanReturnService } from './returns';
 
 export type OfflineStatus = 'accepted' | 'needs_review' | 'parked' | 'rejected' | 'discarded';
 export type IngestResult =
@@ -38,6 +40,15 @@ export interface PackVisit {
   credit: { limit: number; owed: number; available: number } | null;
   /** The customer's price for one of each product on the van, tax included, as the server works it out now. */
   prices: Record<string, number>;
+  /** What the customer owes in all (invoices not yet paid, less credit they hold), for taking a payment. */
+  owed: number;
+  /** Recent cash sales from this van that goods can still be returned from. */
+  returnable: PackReturnable[];
+}
+export interface PackReturnable {
+  orderId: string;
+  orderNumber: string;
+  lines: { productId: string; description: string; unitPrice: number; remaining: number }[];
 }
 
 export interface VanPack {
@@ -56,6 +67,9 @@ export interface VanPack {
   visits: PackVisit[];
   products: { id: string; sku: string; name: string; onVan: number; decimals: number }[];
   methods: { id: string; name: string; kind: string; requiresReference: boolean }[];
+  /** How a customer is paid back from the van with no signal: cash from the van's till. */
+  refundMethods: { id: string; name: string }[];
+  returnReasons: { code: string; label: string; requiresComment: boolean }[];
 }
 
 export interface ReviewRow {
@@ -83,6 +97,11 @@ const unseal = (stored: string): string => {
   return typeof secret === 'string' ? secret : '';
 };
 export const signDoc = (secret: string, doc: Parameters<typeof canonicalDoc>[0]): string => createHmac('sha256', secret).update(canonicalDoc(doc)).digest('hex');
+/** The money a document is for, where it has one. */
+const totalOf = (b: SignedOfflineDoc['body']): number | null => {
+  if (b.kind === 'sale' || b.kind === 'order' || b.kind === 'return') return b.total;
+  return b.kind === 'collect' ? b.amount : null;
+};
 const SHORT_STOCK = /insufficient|not enough|short of|out of stock/i;
 
 /**
@@ -102,6 +121,8 @@ export class VanOfflineService {
     private readonly sales: VanSaleService,
     private readonly cashSales: CashSaleService,
     private readonly salesOrders: SalesOrderService,
+    private readonly collections: VanCollectionService,
+    private readonly returns: VanReturnService,
   ) {}
 
   // ── The setting (its own permission) ───────────────────────────────────
@@ -154,6 +175,12 @@ export class VanOfflineService {
     const who = { userId: actor.id ?? '', branchId: null };
     const ids = detail.visits.filter((v) => v.status === 'planned' || v.status === 'arrived').slice(0, 150).map((v) => v.customerId);
     const people = ids.length === 0 ? [] : await this.db.select({ id: customers.id, blocked: customers.blocked, isActive: customers.isActive }).from(customers).where(inArray(customers.id, ids));
+    const [owing, recent, refundChoices, reasonRows] = await Promise.all([
+      ids.length === 0 ? Promise.resolve([]) : this.db.select({ customerId: customerLedgerEntries.customerId, owed: sql<string>`COALESCE(SUM(${customerLedgerEntries.remainingAmount}), 0)::text` }).from(customerLedgerEntries).where(and(eq(customerLedgerEntries.companyId, companyId), inArray(customerLedgerEntries.customerId, ids), sql`${customerLedgerEntries.remainingAmount} <> 0`)).groupBy(customerLedgerEntries.customerId),
+      own.vanLocationId === null ? Promise.resolve([]) : this.returns.recentFor(companyId, dayId, ids),
+      this.returns.refundMethods(companyId),
+      this.db.select({ code: reasonCodes.code, label: reasonCodes.description, requiresComment: reasonCodes.requiresComment }).from(reasonCodes).where(and(eq(reasonCodes.companyId, companyId), eq(reasonCodes.isActive, true), sql`jsonb_array_length(${reasonCodes.appliesTo}) = 0`)).orderBy(reasonCodes.description).limit(60),
+    ]);
     const visits: PackVisit[] = [];
     for (const v of detail.visits.filter((x) => x.status === 'planned' || x.status === 'arrived').slice(0, 150)) {
       const person = people.find((p) => p.id === v.customerId);
@@ -163,7 +190,7 @@ export class VanOfflineService {
         const priced = await this.cashSales.price(companyId, who, { customerId: v.customerId, lines: onVan.map((p) => ({ productId: p.productId, quantity: 1 })) }).catch(() => null);
         if (priced?.ok === true) for (const l of priced.lines) prices[l.productId] = l.unitPrice;
       }
-      visits.push({ id: v.id, sequence: v.sequence, status: v.status, customerId: v.customerId, name: v.customerName, phone: v.customerPhone, place: v.customerPlace, pin: v.pin, blocked: person === undefined || !person.isActive || person.blocked !== 'none', credit: position?.hasCreditAccount === true ? { limit: position.creditLimit, owed: position.balance, available: position.available } : null, prices });
+      visits.push({ id: v.id, sequence: v.sequence, status: v.status, customerId: v.customerId, name: v.customerName, phone: v.customerPhone, place: v.customerPlace, pin: v.pin, blocked: person === undefined || !person.isActive || person.blocked !== 'none', credit: position?.hasCreditAccount === true ? { limit: position.creditLimit, owed: position.balance, available: position.available } : null, prices, owed: Math.max(0, Number(owing.find((o) => o.customerId === v.customerId)?.owed ?? 0)), returnable: recent.filter((r) => r.customerId === v.customerId).map((r) => ({ orderId: r.orderId, orderNumber: r.orderNumber, lines: r.lines.map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, remaining: l.remainingQuantity })) })) });
     }
     const places = onVan.length === 0 ? [] : await this.db.select({ id: products.id, decimals: unitsOfMeasure.decimals }).from(products).leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(inArray(products.id, onVan.map((p) => p.productId)));
     const units = onVan.map((p) => ({ id: p.productId, sku: p.sku, name: p.productName, onVan: p.onHand - p.reserved, decimals: places.find((x) => x.id === p.productId)?.decimals ?? 0 }));
@@ -181,13 +208,16 @@ export class VanOfflineService {
       visits,
       products: units,
       methods: await this.cashSales.tenderMethods(companyId, own.d.branchId),
+      refundMethods: own.vanLocationId === null ? [] : refundChoices.filter((m) => m.kind === 'cash').map((m) => ({ id: m.id, name: m.name })),
+      returnReasons: reasonRows,
     };
   }
 
   // ── Bringing a document in ─────────────────────────────────────────────
 
   private async keep(companyId: string, doc: SignedOfflineDoc, status: OfflineStatus, input: { flags?: string[]; reason?: string; result?: string | null }): Promise<void> {
-    const total = doc.body.kind === 'sale' || doc.body.kind === 'order' ? doc.body.total : null;
+    const b = doc.body;
+    const total = totalOf(b);
     await this.db.insert(vanOfflineDocs).values({ companyId, dayId: doc.dayId, visitId: doc.visitId, docKey: doc.key, kind: doc.body.kind, deviceRef: doc.deviceRef, deviceTime: new Date(doc.deviceTime), status, flags: input.flags ?? [], reason: input.reason ?? null, result: input.result ?? null, total: total === null ? null : total.toFixed(2), payload: JSON.parse(JSON.stringify(doc)) as Record<string, unknown> });
   }
 
@@ -267,13 +297,27 @@ export class VanOfflineService {
           result = order.orderNumber;
           break;
         }
+        case 'collect': {
+          const made = await this.collections.collect(companyId, actor, dayId, { visitId: doc.visitId, methodId: b.methodId, amount: b.amount, reference: b.reference, key: doc.key }, maySell, true);
+          if (made.surplus > 0) flags.push('paid_more_than_owed');
+          result = made.receiptNumber;
+          break;
+        }
+        case 'return': {
+          const made = await this.returns.take(companyId, actor, dayId, { visitId: doc.visitId, orderId: b.orderId, lines: b.lines, reason: { code: b.reasonCode, text: b.reasonText }, restock: b.restock, refund: { methodId: b.refundMethodId, phone: '' }, key: doc.key }, maySell);
+          if (Math.abs(made.amount - b.total) > 0.005) flags.push('amount_differs');
+          result = `KES ${made.amount.toFixed(2)} paid back`;
+          break;
+        }
       }
     } catch (error) {
       if (!(error instanceof VanSalesError)) throw error;
       // The stock is not on the van yet: kept whole, shown to a person, and tried again once put right. A step that fails only because an earlier document of the
       // same visit is parked waits behind it (the finish of a visit whose sale is parked). Anything else the rules refuse is refused.
-      const behind = !SHORT_STOCK.test(error.message) && (await this.parkedAt(doc.visitId, doc.key));
-      const status: OfflineStatus = SHORT_STOCK.test(error.message) || behind ? 'parked' : 'rejected';
+      // A return that stopped half way is kept for the office to finish (nothing is done twice), not refused.
+      const unfinished = error.message.includes(UNFINISHED_WORDS);
+      const behind = !SHORT_STOCK.test(error.message) && !unfinished && (await this.parkedAt(doc.visitId, doc.key));
+      const status: OfflineStatus = SHORT_STOCK.test(error.message) || unfinished || behind ? 'parked' : 'rejected';
       const why = behind ? `Waiting for an earlier document of this visit: ${error.message}` : error.message;
       const [kept] = await this.db.select().from(vanOfflineDocs).where(eq(vanOfflineDocs.docKey, doc.key)).limit(1);
       if (kept === undefined) await this.keep(companyId, doc, status, { flags, reason: why });

@@ -3,7 +3,7 @@
  * it was written is seen, and the limits that keep it honest. Pure: no clock, no database; the phone and the server both use it, each computing the
  * signature its own way over the same text.
  */
-export const OFFLINE_KINDS = ['arrive', 'finish', 'skip', 'closed_shop', 'sale', 'order'] as const;
+export const OFFLINE_KINDS = ['arrive', 'finish', 'skip', 'closed_shop', 'sale', 'order', 'collect', 'return'] as const;
 export type OfflineKind = (typeof OFFLINE_KINDS)[number];
 
 export const OFFLINE_DEFAULTS = { maxCreditPerDay: 20_000, maxHours: 24 } as const;
@@ -22,13 +22,21 @@ export interface DocTender {
   reference: string;
 }
 
+/** Goods given back, as the phone wrote them: from an earlier cash sale from this van, paid back in cash. */
+export interface DocReturnLine {
+  productId: string;
+  quantity: number;
+}
+
 export type DocBody =
   | { kind: 'arrive'; position: { lat: number; lng: number } | null }
   | { kind: 'finish'; outcome: 'sold' | 'no_sale'; reason: string }
   | { kind: 'skip'; reason: string }
   | { kind: 'closed_shop' }
   | { kind: 'sale'; sale: 'cash' | 'credit'; lines: DocLine[]; tenders: DocTender[]; total: number }
-  | { kind: 'order'; lines: DocLine[]; neededOn: string; total: number };
+  | { kind: 'order'; lines: DocLine[]; neededOn: string; total: number }
+  | { kind: 'collect'; methodId: string; amount: number; reference: string }
+  | { kind: 'return'; orderId: string; lines: DocReturnLine[]; reasonCode: string; reasonText: string; restock: boolean; refundMethodId: string; total: number };
 
 export interface OfflineDoc {
   /** One key for one document: a repeat of it changes nothing. */
@@ -65,6 +73,8 @@ function canonicalBody(body: DocBody): unknown[] {
     case 'closed_shop': return ['closed_shop'];
     case 'sale': return ['sale', body.sale, body.lines.map((l) => [l.productId, (Math.round(l.quantity * 1000) / 1000).toFixed(3), money2(l.unitPrice)]), body.tenders.map((t) => [t.methodId, money2(t.amount), t.reference]), money2(body.total)];
     case 'order': return ['order', body.lines.map((l) => [l.productId, (Math.round(l.quantity * 1000) / 1000).toFixed(3), money2(l.unitPrice)]), body.neededOn, money2(body.total)];
+    case 'collect': return ['collect', body.methodId, money2(body.amount), body.reference];
+    case 'return': return ['return', body.orderId, body.lines.map((l) => [l.productId, (Math.round(l.quantity * 1000) / 1000).toFixed(3)]), body.reasonCode, body.reasonText, body.restock ? 1 : 0, body.refundMethodId, money2(body.total)];
   }
 }
 
@@ -142,6 +152,29 @@ function readBody(raw: unknown): { ok: true; body: DocBody } | { ok: false; erro
       if (!isMoney(b.total) || docLinesCents(lines.lines) !== cents(b.total)) return { ok: false, error: 'The total is not what the lines come to.' };
       return { ok: true, body: { kind: 'order', lines: lines.lines, neededOn, total: b.total } };
     }
+    case 'collect': {
+      const methodId = text(b.methodId, 40);
+      if (!UUID.test(methodId) || !isMoney(b.amount)) return { ok: false, error: 'A payment has no valid way of paying or amount.' };
+      return { ok: true, body: { kind: 'collect', methodId, amount: b.amount, reference: text(b.reference, 80) } };
+    }
+    case 'return': {
+      const orderId = text(b.orderId, 100);
+      const refundMethodId = text(b.refundMethodId, 40);
+      const reasonCode = text(b.reasonCode, 60);
+      if (orderId === '' || reasonCode === '') return { ok: false, error: 'A return needs the sale it is from and a reason.' };
+      if (!UUID.test(refundMethodId)) return { ok: false, error: 'A return has no valid way of paying the customer back.' };
+      if (!Array.isArray(b.lines) || b.lines.length === 0 || b.lines.length > MAX_DOC_LINES) return { ok: false, error: 'The return has no lines, or too many.' };
+      const lines: DocReturnLine[] = [];
+      for (const entry of b.lines) {
+        const e = isRecord(entry) ? entry : {};
+        const productId = text(e.productId, 100);
+        if (productId === '' || !isQuantity(e.quantity)) return { ok: false, error: 'A line has no product or a bad quantity.' };
+        if (lines.some((l) => l.productId === productId)) return { ok: false, error: 'A product is on the return twice.' };
+        lines.push({ productId, quantity: e.quantity });
+      }
+      if (!isMoney(b.total)) return { ok: false, error: 'The return has no valid total.' };
+      return { ok: true, body: { kind: 'return', orderId, lines, reasonCode, reasonText: text(b.reasonText, 200).replace(/\s+/g, ' '), restock: b.restock === true, refundMethodId, total: b.total } };
+    }
     default:
       return { ok: false, error: 'This kind of document is not one the phone can send.' };
   }
@@ -194,5 +227,7 @@ const FLAG_WORDS: Record<string, string> = {
   over_credit_limit: 'The sale took the customer over their credit limit.',
   over_rep_credit_limit: 'The sale went past what the rep may give on account in a day.',
   clock_ahead: 'The phone\'s clock was ahead of the server\'s.',
+  paid_more_than_owed: 'The customer paid more than they owed by the time this was sent; the extra is held on their account.',
+  amount_differs: 'The amount paid back is not the amount the phone showed.',
 };
 export const flagWords = (flag: string): string => FLAG_WORDS[flag] ?? flag;

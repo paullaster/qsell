@@ -8,6 +8,10 @@ test.beforeAll(() => {
   vanTool('reset-rep', 'start');
   vanTool('offline-on', 'on');
 });
+// A day sent out keeps the rep's shift open, and a rep may have only one: each test starts with none.
+test.beforeEach(() => {
+  vanTool('reset-rep', 'each');
+});
 test.afterAll(() => {
   vanTool('reset-rep', 'end');
   setLedger('off');

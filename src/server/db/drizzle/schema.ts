@@ -5588,7 +5588,7 @@ export const vanOfflineDocs = pgTable(
     uniqueIndex('van_offline_docs_key_uidx').on(t.docKey),
     index('van_offline_docs_day_idx').on(t.dayId, t.status),
     index('van_offline_docs_review_idx').on(t.companyId, t.receivedAt).where(sql`${t.status} IN ('needs_review', 'parked', 'rejected')`),
-    check('van_offline_docs_kind_chk', sql`${t.kind} IN ('arrive','finish','skip','closed_shop','sale','order')`),
+    check('van_offline_docs_kind_chk', sql`${t.kind} IN ('arrive','finish','skip','closed_shop','sale','order','collect','return')`),
     check('van_offline_docs_status_chk', sql`${t.status} IN ('accepted','needs_review','parked','rejected','discarded')`),
     check('van_offline_docs_total_chk', sql`${t.total} IS NULL OR ${t.total} >= 0`),
   ],

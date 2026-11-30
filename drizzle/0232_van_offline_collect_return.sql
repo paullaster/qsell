@@ -1,0 +1,2 @@
+ALTER TABLE "van_offline_docs" DROP CONSTRAINT "van_offline_docs_kind_chk";--> statement-breakpoint
+ALTER TABLE "van_offline_docs" ADD CONSTRAINT "van_offline_docs_kind_chk" CHECK ("van_offline_docs"."kind" IN ('arrive','finish','skip','closed_shop','sale','order','collect','return'));

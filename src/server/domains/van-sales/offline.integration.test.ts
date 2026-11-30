@@ -124,6 +124,7 @@ describe.skipIf(url === undefined || url === '')('working with no signal (databa
     const [bank] = await db.insert(schema.bankAccounts).values({ companyId, code: `OFC${run}`, name: `Van cash ${run}`, kind: 'cash', currency: 'KES', createdBy: 'test' } as never).returning();
     const [gl] = await db.insert(schema.glAccounts).values({ companyId, no: `19${run}`, name: `Van cash ${run}`, type: 'posting', category: 'assets', normalBalance: 'debit' } as never).returning();
     await db.insert(schema.paymentMethods).values({ companyId, providerId: provider?.id ?? '', code: `OFC${run}`, name: `Van cash ${run}`, kind: 'cash', balancingBankAccountId: bank?.id ?? '', glAccountId: gl?.id ?? '', usableFor: ['customer_receipt'], createdBy: 'test' } as never);
+    await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'customer_refund'], refundDestination: 'manual' }).where(eq(schema.paymentMethods.code, `OFC${run}`));
   }, 120_000);
 
   afterAll(async () => {
@@ -368,6 +369,128 @@ describe.skipIf(url === undefined || url === '')('working with no signal (databa
     });
   });
 
+  /** An open invoice of the given amount on a customer's account, as a credit sale leaves one. */
+  const owes = async (customerId: string, amount: number) => {
+    await c.finance.customerLedger.addEntry(db, { companyId, customerId, documentType: 'invoice', documentNo: `INV-${randomUUID().slice(0, 8)}`, amountCents: Math.round(amount * 100), currency: 'KES', postingDate: '2026-11-01', dueDate: new Date('2026-11-20T00:00:00Z') });
+  };
+  const collectBody = (methodId: string, amount: number, reference = ''): DocBody => ({ kind: 'collect', methodId, amount, reference });
+  const returnBody = (orderId: string, productId: string, quantity: number, refundMethodId: string, over: Partial<Extract<DocBody, { kind: 'return' }>> = {}): DocBody => ({ kind: 'return', orderId, lines: [{ productId, quantity }], reasonCode: 'POLICY_CHANGE', reasonText: 'changed their mind', restock: true, refundMethodId, total: quantity * 100, ...over });
+
+  describe('a payment written with no signal', () => {
+    it('is the same receipt as when online, applied to what the customer owes and paid into the van\'s till, once, and the pack says what each customer owes', async () => {
+      await enable();
+      const x = await outDay();
+      await owes(x.s.a.id, 1500);
+      const pack = await packOf(x);
+      expect(pack.visits.find((v) => v.customerId === x.s.a.id)?.owed).toBe(1500);
+      expect(pack.visits.find((v) => v.customerId === x.s.b.id)?.owed).toBe(0);
+      const method = pack.methods[0]?.id ?? '';
+      await arrive(x, x.s.a.id);
+      const d = await doc(x, visitOf(x, x.s.a.id)?.id, collectBody(method, 1000));
+      const r = await send(x, d);
+      expect(accepted(r)).toBe('accepted');
+      const taken = await c.vanCollections.forDay(companyId, x.s.day.id);
+      expect(taken).toHaveLength(1);
+      expect(taken[0]).toMatchObject({ amount: 1000, methodKind: 'cash', customerName: x.s.a.name });
+      expect(r.ok && r.status === 'accepted' ? r.result : null).toBe(taken[0]?.receiptNumber);
+      expect((await c.finance.customerLedger.netOwedCents(companyId, x.s.a.id)) / 100).toBe(500);
+      expect(accepted(await send(x, d))).toBe('accepted');
+      expect(await c.vanCollections.forDay(companyId, x.s.day.id)).toHaveLength(1);
+      expect((await c.vanCash.forDay(companyId, x.s.day.id))?.cash).toBe(1000);
+    });
+
+    it('is still taken in when the customer owes less by the time it is sent, with the extra held on their account and flagged', async () => {
+      await enable();
+      const x = await outDay();
+      await owes(x.s.a.id, 300);
+      const method = (await packOf(x)).methods[0]?.id ?? '';
+      await arrive(x, x.s.a.id);
+      const r = await send(x, await doc(x, visitOf(x, x.s.a.id)?.id, collectBody(method, 500)));
+      expect(r).toMatchObject({ ok: true, status: 'needs_review', flags: ['paid_more_than_owed'] });
+      expect((await c.vanCollections.forDay(companyId, x.s.day.id))[0]?.amount).toBe(500);
+      expect((await c.finance.customerLedger.netOwedCents(companyId, x.s.a.id)) / 100).toBe(-200);
+    });
+
+    it('is refused before the rep has arrived, or when the way of paying is not there, and kept for a person', async () => {
+      await enable();
+      const x = await outDay();
+      await owes(x.s.a.id, 300);
+      const method = (await packOf(x)).methods[0]?.id ?? '';
+      expect(await send(x, await doc(x, visitOf(x, x.s.a.id)?.id, collectBody(method, 100)))).toMatchObject({ ok: true, status: 'rejected', reason: expect.stringContaining('Arrive at') as string });
+      await arrive(x, x.s.a.id);
+      expect(await send(x, await doc(x, visitOf(x, x.s.a.id)?.id, collectBody(randomUUID(), 100)))).toMatchObject({ ok: true, status: 'rejected', reason: expect.stringContaining('not available') as string });
+      expect(await c.vanCollections.forDay(companyId, x.s.day.id)).toHaveLength(0);
+      expect(await c.vanOffline.needingAttention(x.s.day.id)).toBe(2);
+    });
+  });
+
+  describe('goods taken back written with no signal', () => {
+    /** A day with a cash sale of 4 to the first customer already made, the rep at the customer, and the pack made afterwards so it carries that sale. */
+    const withSale = async () => {
+      await enable();
+      const x = await outDay();
+      const first = await packOf(x);
+      await arrive(x, x.s.a.id);
+      expect(accepted(await send(x, await doc(x, visitOf(x, x.s.a.id)?.id, cashSale(x.s.p, 4, 100, first.methods[0]?.id ?? ''))))).toBe('accepted');
+      const pack = await packOf(x);
+      const sale = pack.visits.find((v) => v.customerId === x.s.a.id)?.returnable[0];
+      return { x, pack, sale, visit: visitOf(x, x.s.a.id)?.id };
+    };
+
+    it('is carried in the pack with what can still be returned, how the customer is paid back and the reasons', async () => {
+      const { pack, sale, x } = await withSale();
+      expect(sale).toMatchObject({ lines: [expect.objectContaining({ productId: x.s.p, unitPrice: 100, remaining: 4 })] });
+      expect(pack.visits.find((v) => v.customerId === x.s.b.id)?.returnable).toEqual([]);
+      expect(pack.refundMethods.length).toBeGreaterThanOrEqual(1);
+      expect(pack.returnReasons.map((r) => r.code)).toContain('POLICY_CHANGE');
+    });
+
+    it('is the same counter return as when online: the customer paid back from the van\'s till and the goods fit to sell again back on the van, once', async () => {
+      const { x, pack, sale, visit } = await withSale();
+      const cashBefore = (await c.vanCash.forDay(companyId, x.s.day.id))?.cash ?? 0;
+      const d = await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 1, pack.refundMethods[0]?.id ?? ''));
+      const r = await send(x, d);
+      expect(r).toMatchObject({ ok: true, status: 'accepted', result: 'KES 100.00 paid back' });
+      expect((await c.vanReturns.forDay(companyId, x.s.day.id))[0]).toMatchObject({ amount: 100, restock: true, customerName: x.s.a.name });
+      expect((await c.vanCash.forDay(companyId, x.s.day.id))?.cash).toBe(cashBefore - 100);
+      expect((await packOf(x)).products[0]?.onVan).toBe(7);
+      expect(accepted(await send(x, d))).toBe('accepted');
+      expect(await c.vanReturns.forDay(companyId, x.s.day.id)).toHaveLength(1);
+    });
+
+    it('is kept for a person, not refused, when the same refund was just made for the customer: nothing is paid twice', async () => {
+      const { x, pack, sale, visit } = await withSale();
+      const refund = pack.refundMethods[0]?.id ?? '';
+      expect(accepted(await send(x, await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 1, refund))))).toBe('accepted');
+      const again = await send(x, await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 1, refund)));
+      expect(again).toMatchObject({ ok: true, status: 'parked', reason: expect.stringContaining('same amount was already asked') as string });
+      const made = await c.vanReturns.forDay(companyId, x.s.day.id);
+      expect(made.map((r) => r.status)).toEqual(['completed', expect.not.stringMatching(/^completed$/) as string]);
+      expect(await c.vanOffline.needingAttention(x.s.day.id)).toBe(1);
+    });
+
+    it('leaves damaged goods off the van and flags a total that is not what was paid back', async () => {
+      const { x, pack, sale, visit } = await withSale();
+      const damaged = await send(x, await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 1, pack.refundMethods[0]?.id ?? '', { restock: false })));
+      expect(accepted(damaged)).toBe('accepted');
+      expect((await packOf(x)).products[0]?.onVan).toBe(6);
+      const off = await send(x, await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 2, pack.refundMethods[0]?.id ?? '', { total: 190 })));
+      expect(off).toMatchObject({ ok: true, status: 'needs_review', flags: ['amount_differs'] });
+    });
+
+    it('is refused for more than was sold, another customer\'s sale, an unknown sale and a way of paying back that is not there, and kept for a person', async () => {
+      const { x, pack, sale, visit } = await withSale();
+      const refund = pack.refundMethods[0]?.id ?? '';
+      expect(await send(x, await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 9, refund)))).toMatchObject({ ok: true, status: 'rejected' });
+      expect(await send(x, await doc(x, visit, returnBody('order_nope', x.s.p, 1, refund)))).toMatchObject({ ok: true, status: 'rejected' });
+      expect(await send(x, await doc(x, visit, returnBody(sale?.orderId ?? '', x.s.p, 1, randomUUID())))).toMatchObject({ ok: true, status: 'rejected' });
+      await send(x, await doc(x, visitOf(x, x.s.a.id)?.id, { kind: 'finish', outcome: 'sold', reason: '' }));
+      await arrive(x, x.s.b.id);
+      expect(await send(x, await doc(x, visitOf(x, x.s.b.id)?.id, returnBody(sale?.orderId ?? '', x.s.p, 1, refund)))).toMatchObject({ ok: true, status: 'rejected', reason: expect.stringContaining('not made to') as string });
+      expect(await c.vanReturns.forDay(companyId, x.s.day.id)).toHaveLength(0);
+    });
+  });
+
   describe('held by the database itself', () => {
     it('never changes or deletes what was received, and refuses wrong values', async () => {
       await enable();
@@ -380,7 +503,7 @@ describe.skipIf(url === undefined || url === '')('working with no signal (databa
       expect(await bad("status = 'lost'")).toContain('van_offline_docs_status_chk');
       expect(await refusedBy(db.execute(sql.raw(`DELETE FROM van_offline_docs WHERE id = '${row?.id ?? ''}'`)))).toContain('never deleted');
       expect(await refusedBy(db.insert(schema.vanOfflineDocs).values({ companyId, dayId: x.s.day.id, visitId: row?.visitId ?? '', docKey: row?.docKey ?? '', kind: 'arrive', deviceRef: 'x', deviceTime: new Date(), status: 'accepted', payload: {} }))).toContain('van_offline_docs_key_uidx');
-      expect(await refusedBy(db.insert(schema.vanOfflineDocs).values({ companyId, dayId: x.s.day.id, visitId: row?.visitId ?? '', docKey: randomUUID(), kind: 'return', deviceRef: 'x', deviceTime: new Date(), status: 'accepted', payload: {} }))).toContain('van_offline_docs_kind_chk');
+      expect(await refusedBy(db.insert(schema.vanOfflineDocs).values({ companyId, dayId: x.s.day.id, visitId: row?.visitId ?? '', docKey: randomUUID(), kind: 'transfer', deviceRef: 'x', deviceTime: new Date(), status: 'accepted', payload: {} }))).toContain('van_offline_docs_kind_chk');
     });
   });
 });
