@@ -12,7 +12,7 @@ test.afterAll(() => {
   setLedger('off');
 });
 
-/** The first Monday after today, or a week later: both are inside the fortnight the rep's phone shows, and each project takes one (the rep has one day a date). */
+/** A Monday some weeks ahead, one each project takes (the rep has one day a date). A closed day stays on its date, so this spec keeps clear of the weeks the rep app spec needs inside its fortnight. */
 function mondayAhead(weeks: number): string {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + 1);
@@ -33,7 +33,7 @@ test.describe('van sales: the end of the day', () => {
     makePlace(place, `End warehouse ${tag}`);
     const soda = stockedProduct(tag, 40, place);
     vanTool('par', routeName, soda.id, '20');
-    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 1 : 0));
+    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 19 : 18));
     await page.goto(`/admin/van-sales/days/${dayFix.dayId ?? ''}`);
     const end = page.getByRole('region', { name: 'End of the day', exact: true });
     await expect(end).toBeVisible({ timeout: 90_000 });

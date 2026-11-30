@@ -7,7 +7,7 @@ import type { CashSaleService } from '@/server/domains/selling/cash-sales/cash-s
 import type { ShiftService } from '@/server/domains/selling/shifts/shift-service';
 import type { FinanceServices } from '@/server/domains/finance';
 import { FinanceError } from '@/server/domains/finance/errors';
-import { collectProblem, goesIntoTill, readCollect } from '@/lib/van-sales/collect';
+import { collectProblem, goesIntoTill, readCollect, surplusOf } from '@/lib/van-sales/collect';
 import { isId } from '@/lib/van-sales/people';
 import { recordDayEvent } from './day-events';
 import { VanSalesError } from './errors';
@@ -79,8 +79,11 @@ export class VanCollectionService {
     return rows.map((r) => ({ id: r.c.id, visitId: r.c.visitId, customerName: r.customer, receiptNumber: r.number, amount: Number(r.c.amount), methodKind: r.c.methodKind, at: r.c.createdAt.toISOString() }));
   }
 
-  /** Takes money from the customer the rep is at. */
-  async collect(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean): Promise<void> {
+  /**
+   * Takes money from the customer the rep is at. A payment written with no signal (`offline`) is taken in even when the customer owes less by now: the
+   * money is already in the rep's hand, so the receipt is made and the extra is held on the customer's account, and the answer says how much.
+   */
+  async collect(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean, offline = false): Promise<{ receiptNumber: string; surplus: number }> {
     const own = await ownDay(this.db, companyId, actor, dayId, maySell);
     const read = readCollect(raw);
     if (!read.ok) throw new VanSalesError(read.error);
@@ -93,10 +96,10 @@ export class VanCollectionService {
 
     const [existing] = await this.db.select({ id: customerReceipts.id }).from(customerReceipts).where(and(eq(customerReceipts.companyId, companyId), eq(customerReceipts.idempotencyKey, `van-collect:${c.key}`)));
     const [done] = existing === undefined ? [] : await this.db.select({ id: vanDayCollections.id }).from(vanDayCollections).where(eq(vanDayCollections.receiptId, existing.id));
-    if (done !== undefined) return;
-
     const owed = (await this.finance.customerLedger.netOwedCents(companyId, visit.customerId)) / 100;
-    const problem = collectProblem({ dayStatus: own.d.status, visitStatus: visit.status, customerName: visit.name, owed, amount: c.amount });
+    if (done !== undefined) return { receiptNumber: await this.numberOf(done.id), surplus: 0 };
+
+    const problem = collectProblem({ dayStatus: own.d.status, visitStatus: visit.status, customerName: visit.name, owed, amount: c.amount, offline });
     if (problem !== null) throw new VanSalesError(problem);
     const shiftId = own.d.shiftId;
     if (goesIntoTill(method.kind) && shiftId === null) throw new VanSalesError('The van\'s till is not open, so cash cannot be collected. Send the day out again, counting the float.');
@@ -126,5 +129,11 @@ export class VanCollectionService {
     } else {
       await this.db.transaction(async (tx) => await link(tx, null));
     }
+    return { receiptNumber, surplus: offline ? surplusOf(owed, c.amount) : 0 };
+  }
+
+  private async numberOf(collectionId: string): Promise<string> {
+    const [row] = await this.db.select({ number: customerReceipts.number }).from(vanDayCollections).innerJoin(customerReceipts, eq(customerReceipts.id, vanDayCollections.receiptId)).where(eq(vanDayCollections.id, collectionId)).limit(1);
+    return row?.number ?? '';
   }
 }

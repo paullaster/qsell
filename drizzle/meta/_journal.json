@@ -1625,6 +1625,20 @@
       "when": 1795948662612,
       "tag": "0231_van_commission",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1795955046401,
+      "tag": "0232_van_offline_collect_return",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1795980774011,
+      "tag": "0233_print_events",
+      "breakpoints": true
     }
   ]
 }

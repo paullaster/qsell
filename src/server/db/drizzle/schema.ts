@@ -5588,7 +5588,7 @@ export const vanOfflineDocs = pgTable(
     uniqueIndex('van_offline_docs_key_uidx').on(t.docKey),
     index('van_offline_docs_day_idx').on(t.dayId, t.status),
     index('van_offline_docs_review_idx').on(t.companyId, t.receivedAt).where(sql`${t.status} IN ('needs_review', 'parked', 'rejected')`),
-    check('van_offline_docs_kind_chk', sql`${t.kind} IN ('arrive','finish','skip','closed_shop','sale','order')`),
+    check('van_offline_docs_kind_chk', sql`${t.kind} IN ('arrive','finish','skip','closed_shop','sale','order','collect','return')`),
     check('van_offline_docs_status_chk', sql`${t.status} IN ('accepted','needs_review','parked','rejected','discarded')`),
     check('van_offline_docs_total_chk', sql`${t.total} IS NULL OR ${t.total} >= 0`),
   ],
@@ -13029,3 +13029,38 @@ export const reportAudit = pgTable(
   ],
 );
 export type ReportAuditRow = typeof reportAudit.$inferSelect;
+
+/**
+ * Every printout of a document, one row each, never changed or removed. The copy number counts printouts of the same document:
+ * 1 is the original, 2 and up are copies. The pair (document, copy number) is unique, so two people printing at once cannot both
+ * be the original.
+ */
+export const documentPrintEvents = pgTable(
+  'document_print_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    documentKind: text('document_kind').notNull(),
+    /** The id of the invoice's order, the receipt, the credit note or the delivery. */
+    documentId: text('document_id').notNull(),
+    documentNumber: text('document_number').notNull(),
+    copyNo: integer('copy_no').notNull(),
+    /** Printouts asked for together share this, so a batch of three reads as one act. */
+    batchId: uuid('batch_id').notNull(),
+    /** "print" (the browser's print dialog), "download" (a file) or "email" (sent to the customer): each leaves a printout behind. */
+    channel: text('channel').notNull(),
+    printerType: text('printer_type').notNull(),
+    printerName: text('printer_name').notNull().default(''),
+    paperLabel: text('paper_label').notNull(),
+    printedBy: text('printed_by').notNull(),
+    printedAt: timestamp('printed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('document_print_events_doc_copy_uidx').on(t.companyId, t.documentKind, t.documentId, t.copyNo),
+    index('document_print_events_company_time_idx').on(t.companyId, t.printedAt, t.id),
+    index('document_print_events_user_idx').on(t.companyId, t.printedBy, t.printedAt),
+    check('document_print_events_copy_chk', sql`${t.copyNo} >= 1`),
+    check('document_print_events_channel_chk', sql`${t.channel} IN ('print','download','email')`),
+  ],
+);
+export type DocumentPrintEventRow = typeof documentPrintEvents.$inferSelect;

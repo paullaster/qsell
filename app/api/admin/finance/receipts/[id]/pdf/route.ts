@@ -3,7 +3,8 @@ import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
 import { buildReceiptDocument, receiptFileName } from '@/server/domains/finance/receivables/receipt-document';
-import { renderReceiptPdf } from '@/server/adapters/pdf/pdfkit-receipt.adapter';
+import { issuePrintouts, copiesFrom, PrintRefused } from '@/server/domains/printing/issue';
+import { renderReceiptPrintout } from '@/server/domains/printing/receipt-print';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,13 +15,21 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const inline = new URL(request.url).searchParams.get('inline') === '1';
-  const result = await run('receipts:read', { surface: 'finance/receipts', action: inline ? 'print_pdf' : 'download_pdf' }, async (ctx) => {
+  const query = new URL(request.url).searchParams;
+  const inline = query.get('inline') === '1';
+  const result = await run('receipts:read', { surface: 'finance/receipts', action: inline ? 'print_pdf' : 'download_pdf' }, async (ctx, userId) => {
     const container = getContainer();
     const detail = await container.finance.receipts.detail(ctx.companyId, id);
     if (!detail) throw new FinanceError('NOT_FOUND', 'That receipt does not exist.');
     const document = buildReceiptDocument(detail, await container.companySettings.getProfile());
-    return { fileName: receiptFileName(document.number), pdf: await renderReceiptPdf(document, new Date().toISOString().slice(0, 10)) };
+    // Every file handed out, to print or to keep, is a printout: it is counted and marked as the original or a copy.
+    try {
+      const issued = await issuePrintouts({ companyId: ctx.companyId, userId, kind: 'payment_receipt', documentId: id, documentNumber: document.number, channel: inline ? 'print' : 'download', copies: copiesFrom(query.get('copies')) });
+      return { fileName: receiptFileName(document.number), pdf: await renderReceiptPrintout(document, new Date().toISOString().slice(0, 10), issued.options) };
+    } catch (error: unknown) {
+      if (error instanceof PrintRefused) throw new FinanceError('NOT_ALLOWED', error.message);
+      throw error;
+    }
   });
   if (!result.ok) {
     let status = result.code === 'NOT_FOUND' ? 404 : 400;

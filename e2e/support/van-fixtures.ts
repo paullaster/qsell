@@ -9,6 +9,7 @@
  *   tsx e2e/support/van-fixtures.ts out-day <route name> <place code> <date>  a day planned, loaded from that place as the route's usual stock suggests, signed for and sent out, as the e2e admin rep
  *   tsx e2e/support/van-fixtures.ts decide <day id> <reason>  the office decides the shortages of a day (the e2e admin is the rep, and the rep does not decide their own)
  *   tsx e2e/support/van-fixtures.ts offline-on <any>  lets reps work with no signal (set under Van sales)
+ *   tsx e2e/support/van-fixtures.ts sold-here <day id> <customer> <quantity>  the rep arrives at the customer and sells them some of the first product for cash, and stays
  *   tsx e2e/support/van-fixtures.ts parked-doc <day id>  what the rep's phone sent that the van's stock could not meet (an arrival and a sale of far too much), parked for the office
  *   tsx e2e/support/van-fixtures.ts refundable <any>  lets cash pay customers back (set under Payment methods)
  *   tsx e2e/support/van-fixtures.ts owe <customer name> <amount>  an open invoice on that customer's account (a credit sale leaves one)
@@ -248,6 +249,30 @@ async function parkedDoc(dayId: string): Promise<Record<string, string>> {
   return { ref: `${ref}S`, status: sale.ok ? sale.status : sale.error, customer: visit.name };
 }
 
+/** The e2e admin (the rep) arrives at a customer of the day and sells them some of the first product on the van for cash, and stays there: a sale the phone can later be asked to take back. */
+async function soldHere(dayId: string, customerName: string, quantity: string): Promise<Record<string, string>> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const { users } = await import('@/server/db/drizzle/schema');
+  const { eq } = await import('drizzle-orm');
+  const { randomUUID } = await import('node:crypto');
+  const { getContainer } = await import('@/server/di/container');
+  const { E2E_ADMIN_EMAIL } = await import('./constants');
+  const c = getContainer();
+  const company = await c.companySettings.ensureSeeded();
+  const [admin] = await db.select({ id: users.id }).from(users).where(eq(users.email, E2E_ADMIN_EMAIL));
+  if (admin === undefined) throw new Error('e2e fixture: the e2e admin does not exist');
+  const rep = { type: 'user' as const, id: admin.id };
+  const pack = await c.vanOffline.pack(company.id, rep, dayId, true);
+  const visit = pack.visits.find((v) => v.name === customerName);
+  const product = pack.products[0];
+  const method = pack.methods[0];
+  if (visit === undefined || product === undefined || method === undefined) throw new Error('e2e fixture: the pack has no such customer, product or way of paying');
+  await c.vanRun.arrive(company.id, rep, dayId, visit.id, { position: null, deviceTime: new Date().toISOString() }, true);
+  const total = Math.round(Number(quantity) * (visit.prices[product.id] ?? 0) * 100) / 100;
+  await c.vanSales.sell(company.id, rep, dayId, { visitId: visit.id, kind: 'cash', saleKey: randomUUID(), lines: [{ productId: product.id, quantity: Number(quantity) }], tenders: [{ methodId: method.id, amount: total, reference: '' }] }, true);
+  return { product: product.name, total: String(total) };
+}
+
 async function main(): Promise<void> {
   const [command, tag, count, third] = process.argv.slice(2);
   let result: Record<string, string> | null = null;
@@ -260,6 +285,7 @@ async function main(): Promise<void> {
   if (command === 'limit' && tag !== undefined && count !== undefined) result = await cashLimit(tag, count);
   if (command === 'owe' && tag !== undefined && count !== undefined) result = await owe(tag, count);
   if (command === 'refundable') result = await refundable();
+  if (command === 'sold-here' && tag !== undefined && count !== undefined && third !== undefined) result = await soldHere(tag, count, third);
   if (command === 'offline-on') result = await offlineOn();
   if (command === 'parked-doc' && tag !== undefined) result = await parkedDoc(tag);
   if (command === 'decide' && tag !== undefined && count !== undefined) result = await decideShortages(tag, count);

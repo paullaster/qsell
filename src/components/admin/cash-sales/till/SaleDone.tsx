@@ -1,19 +1,32 @@
 'use client';
 
 import { CheckCircle2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { printOnce } from '@/lib/till/print-once';
 import { createPortal } from 'react-dom';
 import { useWhen } from '@/components/business-time';
 import { Modal } from '@/components/ui/Modal';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
-import { orElse } from '@/lib/values';
+import { has, orElse } from '@/lib/values';
 import type { BrandBlock } from '@/lib/print-branding';
 import { kes } from '@/lib/till/tile-style';
+import { cashReceiptPrintAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import type { ReceiptDiscount } from '@/server/domains/selling/cash-sales/till-rules';
 
+/** The name the counter gives a customer who was not asked for: it is not printed as if it were someone's. */
+const WALK_IN_NAME = 'Walk-in customer';
+
 /** After the sale: the receipt, the change to give in large figures, print, and the next sale one press away. */
-export function SaleDone({ sale, brand, receiptDiscount, onClose }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; onClose: () => void }) {
+export function SaleDone({ sale, brand, receiptDiscount, printAfterSale = false, onClose }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; printAfterSale?: boolean; onClose: () => void }) {
+  const { job, problem, print } = useReceiptPrinting(sale.orderId);
+  const asked = useRef(false);
+  useEffect(() => {
+    // Once for this sale, even if React mounts this twice.
+    if (printAfterSale && !asked.current) {
+      asked.current = true;
+      void print();
+    }
+  }, [printAfterSale, print]);
   return (
     <Modal title="Sale complete" onClose={onClose}>
       <section aria-label="Receipt" data-testid="receipt" className="space-y-4">
@@ -36,9 +49,10 @@ export function SaleDone({ sale, brand, receiptDiscount, onClose }: { sale: Sale
           ))}
         </dl>
         {sale.warning === undefined ? null : <p role="alert" className="text-sm text-amber-700">{sale.warning}</p>}
-        <PrintedReceipt sale={sale} brand={brand} receiptDiscount={receiptDiscount} />
+        <PrintedReceipt sale={sale} brand={brand} receiptDiscount={receiptDiscount} job={job} />
+        {problem === null ? null : <p role="alert" className="text-sm text-red-700 print:hidden">{problem}</p>}
         <div className="flex flex-wrap gap-2 print:hidden">
-          <button type="button" className="inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-line px-5 text-sm font-semibold text-fg hover:bg-hover" onClick={() => window.print()}>Print receipt</button>
+          <button type="button" className="inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-line px-5 text-sm font-semibold text-fg hover:bg-hover" onClick={() => void print()}>Print receipt</button>
           <button type="button" autoFocus className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-5 text-base font-bold text-white hover:bg-indigo-500" onClick={onClose} data-testid="new-sale">New sale</button>
         </div>
       </section>
@@ -46,33 +60,87 @@ export function SaleDone({ sale, brand, receiptDiscount, onClose }: { sale: Sale
   );
 }
 
-/** What the printer is given: only this (the page and the dialog are left out), on 80 mm till paper, without the browser's own header and footer. */
-const RECEIPT_CSS = `
-@page { size: 80mm auto; margin: 0; }
+/** What the printer is given: only this (the page and the dialog are left out), on till paper of the width chosen in the printing settings, without the browser's own header and footer. */
+const receiptCss = (widthMm: number): string => `
+@page { size: ${String(widthMm)}mm auto; margin: 0; }
 .receipt-print { display: none; }
 @media print {
   body > *:not(.receipt-print) { display: none !important; }
-  .receipt-print { display: block; width: 72mm; margin: 0 auto; padding: 4mm 0; color: #000; background: #fff; font: 12px/1.35 ui-monospace, 'Courier New', monospace; }
+  .receipt-print { display: block; width: ${String(Math.max(30, widthMm - 8))}mm; margin: 0 auto; padding: 4mm 0; color: #000; background: #fff; font: 12px/1.35 ui-monospace, 'Courier New', monospace; break-after: page; }
+  .receipt-print:last-of-type { break-after: auto; }
   .receipt-print h1 { margin: 0; font-size: 16px; text-align: center; }
   .receipt-print p { margin: 0; }
   .receipt-print .c { text-align: center; }
   .receipt-print .small { font-size: 10.5px; }
+  .receipt-print .mark { border: 1px solid #000; text-align: center; font-weight: 700; padding: 1px 0; margin-bottom: 6px; }
   .receipt-print .logo { display: block; margin: 0 auto 2mm; max-width: 40mm; max-height: 18mm; object-fit: contain; filter: grayscale(1) contrast(1.4); }
   .receipt-print hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
   .receipt-print .row { display: flex; justify-content: space-between; gap: 8px; }
   .receipt-print .big { font-size: 14px; font-weight: 700; }
 }`;
 
+/** The copies to print: one mark for each, and the paper width. Null means no printing has been asked for, so a single unmarked copy waits hidden. */
+export interface ReceiptJob {
+  marks: string[];
+  widthMm: number;
+}
+
+/**
+ * Asks the server for this sale's printouts (it records them and decides who may print again), then opens the print dialog once the
+ * marked copies are on the page. A refusal comes back as words to show.
+ */
+function useReceiptPrinting(orderId: string): { job: ReceiptJob | null; problem: string | null; print: () => Promise<void> } {
+  const [job, setJob] = useState<ReceiptJob | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const print = async () => {
+    setProblem(null);
+    try {
+      const r = await cashReceiptPrintAction(orderId);
+      if (r.ok) setJob(r.data);
+      else setProblem(r.error);
+    } catch {
+      setProblem('The receipt could not be prepared. Check the connection and try again.');
+    }
+  };
+  useEffect(() => {
+    if (job === null) return;
+    const clear = () => setJob(null);
+    window.addEventListener('afterprint', clear, { once: true });
+    window.print();
+    return () => window.removeEventListener('afterprint', clear);
+  }, [job]);
+  return { job, problem, print };
+}
+
 const askOnce = printOnce();
 
-/** A finished sale's slip straight to the printer, with no window in between (the Receipt button of the sales list). */
-export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; onDone: () => void }) {
+/** A finished sale's slip straight to the printer, with no window in between (the Receipt button of the sales list). `onDone` gets the words of a refusal, if there was one. */
+export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; onDone: (problem?: string) => void }) {
   const logo = brand.logoUrl;
+  const [job, setJob] = useState<ReceiptJob | null>(null);
   useEffect(() => {
-    window.addEventListener('afterprint', onDone, { once: true });
+    let live = true;
     // The printer is asked once for this sale, even if React mounts this twice (development, a recompile, a parent re-render).
-    const ask = () => askOnce(sale, () => window.print());
+    askOnce(sale, () => {
+      void cashReceiptPrintAction(sale.orderId).then(
+        (r) => {
+          if (!live) return;
+          if (r.ok) setJob(r.data);
+          else onDone(r.error);
+        },
+        () => onDone('The receipt could not be prepared. Check the connection and try again.'),
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [sale, onDone]);
+  useEffect(() => {
+    if (job === null) return;
+    const done = () => onDone();
+    window.addEventListener('afterprint', done, { once: true });
     // A logo that is still on its way would print as a blank gap, so the printer is asked once it has arrived (or failed to).
+    const ask = () => window.print();
     if (logo === null) ask();
     else {
       const picture = new window.Image();
@@ -80,17 +148,21 @@ export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale:
       picture.onerror = ask;
       picture.src = logo;
     }
-    return () => window.removeEventListener('afterprint', onDone);
-  }, [sale, onDone, logo]);
-  return <PrintedReceipt sale={sale} brand={brand} receiptDiscount={receiptDiscount} />;
+    return () => window.removeEventListener('afterprint', done);
+  }, [job, logo, onDone]);
+  return <PrintedReceipt sale={sale} brand={brand} receiptDiscount={receiptDiscount} job={job} />;
 }
 
-function PrintedReceipt({ sale, brand, receiptDiscount }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount }) {
+function PrintedReceipt({ sale, brand, receiptDiscount, job = null }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; job?: ReceiptJob | null }) {
   const when = useWhen();
   if (typeof document === 'undefined') return null;
+  const marks = job === null ? [''] : job.marks;
   return createPortal(
-    <div className="receipt-print" data-testid="receipt-print" aria-hidden>
-      <style>{RECEIPT_CSS}</style>
+    <>
+      <style>{receiptCss(job?.widthMm ?? 80)}</style>
+      {marks.map((mark) => (
+    <div className="receipt-print" data-testid="receipt-print" aria-hidden key={mark}>
+      {mark === '' ? null : <p className="mark">{mark}</p>}
       {brand.logoUrl === null ? null : (
         // eslint-disable-next-line @next/next/no-img-element -- printed from a hidden block, where a lazy-loaded image would never load
         <img src={brand.logoUrl} alt="" className="logo" loading="eager" />
@@ -120,9 +192,11 @@ function PrintedReceipt({ sale, brand, receiptDiscount }: { sale: SaleSummary; b
       ))}
       {sale.changeDue > 0 ? <div className="row big"><span>CHANGE</span><span>{kes(sale.changeDue)}</span></div> : null}
       <hr />
-      <p className="c">Customer: {sale.customerName}</p>
+      {has(sale.customerName) && sale.customerName !== WALK_IN_NAME ? <p className="c">Customer: {sale.customerName}</p> : null}
       <p className="c">Thank you</p>
-    </div>,
+    </div>
+      ))}
+    </>,
     document.body,
   );
 }

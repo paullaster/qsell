@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OfflineDoc } from '@/lib/van-sales/offline';
 import type { VanPack } from '@/server/domains/van-sales/offline';
-import { afterSend, arriveProblem, creditLeft, deviceRefOf, finishProblem, inOrder, localVisits, pendingOf, sentWords, stockLeft, type OutboxEntry } from './outbox';
+import { afterSend, arriveProblem, collectFormProblem, creditLeft, deviceRefOf, didSomething, finishProblem, inOrder, localVisits, owedNow, pendingOf, returnFormProblem, returnLeft, returnLinesOf, returnTotal, sentWords, slipWords, stockLeft, type OutboxEntry } from './outbox';
 
 const id = (n: number) => `9f1c7e1e-3b0a-4a8e-8d6b-2b4f6f0a1c${String(n).padStart(2, '0')}`;
 const pack = { creditRoom: 1000, visits: [{ id: id(1), status: 'planned' }, { id: id(2), status: 'arrived' }, { id: id(3), status: 'planned' }], products: [{ id: 'prod_a', onVan: 10 }, { id: 'prod_b', onVan: 4 }] } as unknown as VanPack;
@@ -98,5 +98,72 @@ describe('what a send\'s answer means', () => {
     expect(afterSend(e, { ok: false, error: 'Something went wrong.' })).toMatchObject({ kind: 'keep', entry: { state: 'pending', reason: 'Something went wrong.' } });
     expect(afterSend(e, { ok: false, error: 'Working with no signal is switched off, so this cannot be taken in.' })).toMatchObject({ kind: 'keep', entry: { state: 'attention' } });
     expect(afterSend(e, { ok: false, error: 'This is not from one of your days.' })).toMatchObject({ kind: 'keep', entry: { state: 'attention' } });
+  });
+});
+
+const collect = (amount: number): OfflineDoc['body'] => ({ kind: 'collect', methodId: id(50), amount, reference: '' });
+const giveBack = (orderId: string, qty: number, restock: boolean): OfflineDoc['body'] => ({ kind: 'return', orderId, lines: [{ productId: 'prod_a', quantity: qty }], reasonCode: 'DAMAGED', reasonText: '', restock, refundMethodId: id(51), total: qty * 100 });
+
+describe('payments and goods taken back', () => {
+  it('counts them on the visit, so a visit with only a payment is not a visit with nothing', () => {
+    const v = localVisits(pack, [entry(1, 2, collect(100)), entry(2, 2, giveBack('o1', 1, true))]);
+    expect(v.get(id(2))).toMatchObject({ collections: 1, returns: 1 });
+    expect(didSomething(v.get(id(2)))).toBe(true);
+    expect(didSomething(localVisits(pack, []).get(id(2)))).toBe(false);
+    expect(finishProblem(v.get(id(2)), '')).toBeNull();
+  });
+  it('works out what the customer still owes from the pack, credit sales at the visit and payments taken', () => {
+    const visit = { id: id(2), owed: 500 };
+    expect(owedNow(visit, [])).toBe(500);
+    expect(owedNow(visit, [entry(1, 2, sale(1, 'credit')), entry(2, 2, collect(250))])).toBe(350);
+    expect(owedNow(visit, [entry(1, 2, collect(900))])).toBe(0);
+    expect(owedNow(visit, [entry(1, 3, collect(100))])).toBe(500);
+  });
+  it('puts goods that can be sold again back on the van, and not the others', () => {
+    expect(stockLeft(pack, [entry(1, 2, giveBack('o1', 2, true))]).get('prod_a')).toBe(12);
+    expect(stockLeft(pack, [entry(1, 2, giveBack('o1', 2, false))]).get('prod_a')).toBe(10);
+  });
+  it('takes what returns already wrote off what can still be returned from a sale', () => {
+    const sold = { orderId: 'o1', orderNumber: 'CS-1', lines: [{ productId: 'prod_a', description: 'A', unitPrice: 100, remaining: 5 }, { productId: 'prod_b', description: 'B', unitPrice: 50, remaining: 1 }] };
+    expect(returnLeft(sold, []).map((l) => l.remaining)).toEqual([5, 1]);
+    expect(returnLeft(sold, [entry(1, 2, giveBack('o1', 5, true))]).map((l) => l.productId)).toEqual(['prod_b']);
+    expect(returnLeft(sold, [entry(1, 2, giveBack('o2', 5, true))])[0]?.remaining).toBe(5);
+    expect(returnTotal([{ quantity: 2.5, unitPrice: 10 }, { quantity: 1, unitPrice: 0.5 }])).toBe(25.5);
+  });
+});
+
+describe('what the payment and return forms accept', () => {
+  const cash = { name: 'Cash', requiresReference: false };
+  const mpesa = { name: 'M-Pesa', requiresReference: true };
+  it('wants a sensible amount, a way of paying and a reference where one is asked for', () => {
+    expect(collectFormProblem({ amountText: '', method: cash, reference: '' })).toContain('how much');
+    expect(collectFormProblem({ amountText: '-5', method: cash, reference: '' })).toContain('how much');
+    expect(collectFormProblem({ amountText: '10.505', method: cash, reference: '' })).toContain('two decimals');
+    expect(collectFormProblem({ amountText: '100', method: undefined, reference: '' })).toContain('Choose how');
+    expect(collectFormProblem({ amountText: '100', method: mpesa, reference: ' ' })).toContain('needs its reference');
+    expect(collectFormProblem({ amountText: '100', method: mpesa, reference: 'QWE1' })).toBeNull();
+    expect(collectFormProblem({ amountText: '100.5', method: cash, reference: '' })).toBeNull();
+  });
+  const left = [{ productId: 'prod_a', description: 'Crate', unitPrice: 100, remaining: 3 }, { productId: 'prod_b', description: 'Bottle', unitPrice: 20, remaining: 2 }];
+  it('keeps the lines typed, finds one that is more than is left, and asks for a reason before anything is written', () => {
+    const ok = returnLinesOf(left, { prod_a: '2', prod_b: '', prod_x: '4' });
+    expect(ok.lines).toEqual([{ productId: 'prod_a', quantity: 2, unitPrice: 100 }]);
+    expect(ok.over).toBeUndefined();
+    expect(returnLinesOf(left, { prod_b: '3' }).over?.description).toBe('Bottle');
+    const base = { lines: ok.lines, over: undefined, reasonCode: 'DAMAGED', comment: '', reasonNeedsComment: false, refundMethodId: 'm1' };
+    expect(returnFormProblem({ ...base, lines: [] })).toBeNull();
+    expect(returnFormProblem({ ...base, over: left[1] })).toContain('Only 2 of Bottle');
+    expect(returnFormProblem({ ...base, reasonCode: '' })).toContain('why');
+    expect(returnFormProblem({ ...base, reasonNeedsComment: true })).toContain('comment');
+    expect(returnFormProblem({ ...base, refundMethodId: '' })).toContain('no way to pay');
+    expect(returnFormProblem(base)).toBeNull();
+  });
+});
+
+describe('what the rep tells the customer', () => {
+  it('says what follows for each kind of document', () => {
+    expect(slipWords('VAN-AB12-0003', 'sale', 1250)).toBe('Slip VAN-AB12-0003, KES 1,250.00. Give the customer this reference: the tax receipt follows.');
+    expect(slipWords('VAN-AB12-0004', 'collect', 500)).toContain('the receipt follows');
+    expect(slipWords('VAN-AB12-0005', 'return', 200)).toContain('the credit note follows');
   });
 });

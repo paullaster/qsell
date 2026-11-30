@@ -10,7 +10,7 @@ import { flagWords } from '@/lib/van-sales/offline';
 
 type Loaded = Awaited<ReturnType<typeof vanOfflineReviewAction>>;
 
-const KIND_WORDS: Record<string, string> = { arrive: 'Arrival', finish: 'End of visit', skip: 'Skipped visit', closed_shop: 'Shop closed', sale: 'Sale', order: 'Order' };
+const KIND_WORDS: Record<string, string> = { arrive: 'Arrival', finish: 'End of visit', skip: 'Skipped visit', closed_shop: 'Shop closed', sale: 'Sale', order: 'Order', collect: 'Payment', return: 'Goods taken back' };
 const STATUS: Record<string, { words: string; tone: 'amber' | 'red' | 'sky' }> = {
   parked: { words: 'Waiting for the office', tone: 'amber' },
   rejected: { words: 'Refused', tone: 'red' },

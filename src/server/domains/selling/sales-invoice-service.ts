@@ -1,3 +1,4 @@
+import type { PrintOptions } from '@/lib/print-profiles';
 import { sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { decodeCursor, escapeLike } from '@/server/domains/lookups/request';
@@ -190,12 +191,12 @@ export class SalesInvoiceService {
   }
 
   /** Sends an invoice again by email (the same number: it is numbered once). */
-  async send(orderId: string, kind: InvoiceDocumentType): Promise<GeneratedInvoice> {
-    return await this.invoices.generateAndEmail(orderId, kind);
+  async send(orderId: string, kind: InvoiceDocumentType, printing?: (invoiceNumber: string) => Promise<PrintOptions>): Promise<GeneratedInvoice> {
+    return await this.invoices.generateAndEmail(orderId, kind, printing);
   }
 
   /** The invoice's PDF to print or download (the same number: it is numbered once). */
-  async pdf(orderId: string, kind: InvoiceDocumentType): Promise<GeneratedInvoice> {
-    return await this.invoices.generatePdf(orderId, kind);
+  async pdf(orderId: string, kind: InvoiceDocumentType, printing?: (invoiceNumber: string) => Promise<PrintOptions>): Promise<GeneratedInvoice> {
+    return await this.invoices.generatePdf(orderId, kind, printing);
   }
 }

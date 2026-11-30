@@ -206,6 +206,15 @@ export class CreditNoteService {
     return await this.signing.processCreditNote(cn.id);
   }
 
+  /** A credit note with its lines and the customer it is for, to print; null when it is not this company's. */
+  async forPrint(companyId: string, id: string): Promise<{ note: CreditNoteRow; lines: CreditNoteLineRow[]; customer: string; phone: string } | null> {
+    const [note] = await this.db.select().from(creditNotes).where(and(eq(creditNotes.id, id), eq(creditNotes.companyId, companyId)));
+    if (note === undefined) return null;
+    const lines = await this.db.select().from(creditNoteLines).where(eq(creditNoteLines.creditNoteId, note.id));
+    const [order] = note.sourceKind === 'order' ? await this.db.select({ name: orders.customerName, phone: orders.customerPhone }).from(orders).where(eq(orders.id, note.sourceId)) : [];
+    return { note, lines, customer: order?.name ?? '', phone: order?.phone ?? '' };
+  }
+
   async listForSource(kind: string, id: string): Promise<CreditNoteRow[]> {
     return await this.db
       .select()

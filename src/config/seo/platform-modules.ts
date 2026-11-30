@@ -400,6 +400,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Your logo, address and contacts on downloaded reports and on till receipts',
       'Time limits for each order stage, with late-order alerts',
       'Your own SMS provider, connected with your own keys',
+      'Printer, paper size and copies for every invoice, receipt and delivery note, with each reprint marked as a copy',
     ],
     keywords: [
       'multi-branch retail software',
@@ -421,6 +422,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Sales',
       'Reports',
       'Business Time Zone',
+      'Printing',
       'Registers',
       'Partial billing',
       'Offline selling',

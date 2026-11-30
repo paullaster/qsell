@@ -178,6 +178,34 @@ Under **Settings & Configuration → Sales**, admins get **Customer credit** (`/
 - **Changing a card**: press **Change**, choose, give a **reason**, **Save**; **Put back as built in** (asks first). It applies to the next document, and every change is recorded with who, when and why. A setting that is missing or damaged behaves as built in, so a sale is never stopped by a bad setting.
 - **Not on this screen yet**: the sales screens themselves (they arrive with the Sales Orders, Sales Invoices, Credit Sales and Cash Sales modules), and per-customer rules, which stay on the customer's account.
 
+### 7h. Printing (`/admin/settings/printing`)
+
+**What it is for.** Wholesale, distribution and large retail clients print the same document more than once and on different machines: an A4 invoice at the office, a slip at the till, a narrow roll on an ETR or a handheld PDQ. Printing is set for each document on its own: tax invoice, proforma invoice, receipt for a cash sale, payment receipt, credit note, return note and delivery note. Needs the *Company settings* permission.
+
+**Original and copies.** The first printout of a document is always marked ORIGINAL. Every later printout, whether printed or downloaded as a file, is marked with the copy word and its number (COPY 2, COPY 3). The number belongs to the document, so two people printing at the same moment can never both hold the original. Each printout is written down with the person, the time, the printer type and the paper, and the record cannot be edited or deleted.
+
+**Settings on each document card.**
+
+| Field | What it does | Rules |
+|---|---|---|
+| Printer type | Office printer, thermal receipt printer, ETR / fiscal printer, PDQ or handheld POS, other. | Chosen from the list. Recorded with every printout. |
+| Printer name | The name the client uses for the machine ("Front till", "Gate ETR"). | Optional, up to 60 characters. |
+| Paper | A4, A5, Letter, 80 mm, 76 mm or 58 mm roll, or another size. | Another size takes a width of 40 to 420 mm and either a height of 60 to 600 mm or "a roll", cut to the length of what is printed. |
+| Copies when it is first printed | How many printouts come out together the first time the document is printed. The first is the original. | From 1 up to the most copies at one time. |
+| Most copies at one time | The most a person can ask for in one go. | 1 to 10. A request above it is refused and nothing is printed. |
+| Who may print it again | Anyone who can print it, only people allowed to reprint, or nobody. | The first printout is never held back. After that the rule applies, on the server. |
+| Word that marks a copy | COPY by default; the client may use DUPLICATE or a local word. | Up to 16 characters, shown in capitals. |
+
+"Use this printer and paper for every document" copies the printer type, name and paper of one card to all the others. Nothing is saved until *Save changes*; *Discard changes* goes back to what was saved.
+
+**Paper behaviour.** Paper narrower than 130 mm gets a single-column slip (business name, facts, items, totals, footer) that fits a roll of 58 mm or more. Wider paper keeps the full page design, scaled to the paper chosen. A roll is cut to the length of each copy; each copy is a separate page so the printer cuts between them.
+
+**Reprint permission.** *Print or download a document again after its first printout* (`documents:reprint`) is given to supervisors under *Users & Access*. Someone without it, where the rule asks for it, sees "This document has been printed already. You need permission to print it again."
+
+**Where it applies.** Every document a person prints, downloads or emails follows these settings: the tax invoice and proforma invoice (from the order, the sales invoices list and the customer account), the payment receipt, the credit note (from the order's credit notes), the return note (from the return) and the delivery note. The till receipt follows them too: the paper width, the copies, the ORIGINAL or COPY mark on each, and the reprint rule. Tick *Print the receipt as soon as a sale is complete* on the cash sale receipt card to print without pressing Print. Invoices the system makes on its own (for example when a payment is confirmed) are not printouts and do not use up the original. An invoice emailed to a customer counts as a printout, so a second email of the same invoice is marked as a copy. A shopper downloading their own invoice from the order page is recorded and marked like anyone else but is never refused.
+
+**Missing details.** A detail that was not entered is left off the printout: no "N/A", no "Not given", no label with nothing after it. On the till receipt the customer line is left off for a walk-in sale.
+
 ### 7d. Business Time Zone (`/admin/settings/business-time`)
 The time zone the business works in. It decides which **day** a sale or a posting belongs to (so a sale at 1 a.m. on the 1st is in the right month), when the **quiet hours** for text messages start and end, the **hours of a delivery window or a visit** the customer is told, the cut-off for booking a delivery slot, and where a **report's day** begins and ends. Every screen shows its times in this zone, not the computer's or the browser's. It starts as *Africa/Nairobi*, so a company that has never touched it works exactly as before. Behind its own permission (**Business time zone**, *Company & Settings*), given to the Admin role only; nobody else sees the screen or its link.
 
@@ -330,3 +358,4 @@ Every invoice generated by the system passes through the **7-Gate Evaluation Pol
 | 5 | Verify Order Stage SLA target timers. | Lapsed orders in Packing stage trigger late warning alerts on dashboard. | [ ] |
 | 6 | Connect the client's SMS provider and send a test message to the implementor's phone. | The card shows *Default* and *Test message accepted*; the text arrives; reopening the connection shows the key box empty. | [ ] |
 | 7 | Open Business Time Zone, confirm the zone and the clock on the screen are right for the client, and (if it was changed) check a new sale and a delivery window read in that zone. | *Now* shows the client's zone and the correct local time; a document made afterwards carries the client's local date. | [ ] |
+| 8 | Open Printing, set Payment receipt to an 80 mm roll with 2 copies, post a receipt and print it. | One 80 mm page marked ORIGINAL and one marked COPY 2. Printing the same receipt again gives COPY 3, or is refused for someone without reprint permission when the rule asks for it. | [ ] |

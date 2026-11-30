@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asRecord, compareValues, emptyToNull, firstNonZero, filledStrings, firstFilled, has, isRecord, nth, orElse, readText, required, toList, trimToNull } from './values';
+import { asRecord, compareValues, emptyToNull, firstNonZero, filledStrings, firstFilled, has, isRecord, labelled, nth, orElse, readText, required, toList, trimToNull } from './values';
 
 describe('values', () => {
   it('knows when a text has something in it', () => {
@@ -83,5 +83,17 @@ describe('filledStrings', () => {
   it('keeps trimmed non-empty text and drops the rest', () => {
     expect(filledStrings({ a: ' x ', b: '  ', c: 3, d: null })).toEqual({ a: 'x' });
     expect(filledStrings(null)).toEqual({});
+  });
+});
+
+describe('labelled', () => {
+  it('joins a label and a value', () => {
+    expect(labelled('Tel: ', '0700 000 000')).toBe('Tel: 0700 000 000');
+  });
+  it('gives nothing when there is no value, so a label is never printed alone', () => {
+    expect(labelled('Tel: ', '')).toBeNull();
+    expect(labelled('Tel: ', '   ')).toBeNull();
+    expect(labelled('Tel: ', null)).toBeNull();
+    expect(labelled('Tel: ', undefined)).toBeNull();
   });
 });

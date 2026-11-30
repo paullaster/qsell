@@ -11,8 +11,8 @@ import type { OrderWriteService as OrderWriteServiceType } from '@/server/domain
 import type { OrderStages as OrderStagesType } from '@/server/domains/orders/stages';
 import { holdLedgerSwitch, settleFinanceBacklog } from '@/server/domains/stock/test-support';
 
-const { requirePermission } = vi.hoisted(() => ({ requirePermission: vi.fn() }));
-vi.mock('@/server/domains/access-control/guard', async (original) => ({ ...(await original<Record<string, unknown>>()), requirePermission }));
+const { requirePermission, canPermission } = vi.hoisted(() => ({ requirePermission: vi.fn(), canPermission: vi.fn() }));
+vi.mock('@/server/domains/access-control/guard', async (original) => ({ ...(await original<Record<string, unknown>>()), requirePermission, canPermission }));
 vi.mock('@/server/domains/finance/action-runner', () => ({ injectedDelay: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers({ 'x-real-ip': '10.1.2.9' })) }));
@@ -153,6 +153,7 @@ describe.skipIf(!has(url))('customer tracking and messages (database)', () => {
   }, 120_000);
   beforeEach(() => {
     requirePermission.mockReset().mockResolvedValue('dispatcher-1');
+    canPermission.mockReset().mockResolvedValue(false);
   });
   afterEach(async () => {
     await c.stockSettings.setIssueMoment(companyId, 'payment');
@@ -427,6 +428,11 @@ describe.skipIf(!has(url))('customer tracking and messages (database)', () => {
       expect(res.headers.get('Cache-Control')).toBe('private, no-store');
       expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
       expect(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-');
+      // The first printout was the original. Printing it again is a reprint: refused without the permission, and a copy with it.
+      const again = await get(id, '?inline=1');
+      expect(again.status).toBe(400);
+      expect(((await again.json()) as { error: string }).error).toContain('permission to print it again');
+      canPermission.mockResolvedValue(true);
       expect((await get(id, '?inline=1')).headers.get('Content-Disposition')).toMatch(/^inline;/);
     });
 
