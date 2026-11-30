@@ -79,13 +79,13 @@ describe('the printed till receipt', () => {
 
   it('prints each copy marked, on the paper width of the settings, once the server has recorded the printout', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL', 'COPY 2'], widthMm: 58 } });
+    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL', 'COPY 2'], widthMm: 58, heightMm: null } });
     render(<SaleDone sale={sale} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Print receipt' }));
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     const copies = screen.getAllByTestId('receipt-print');
     expect(copies.map((c) => c.querySelector('.mark')?.textContent)).toEqual(['ORIGINAL', 'COPY 2']);
-    expect(document.body.innerHTML).toContain('size: 58mm auto');
+    expect(document.body.innerHTML).toContain('@page { size: 58mm');
   });
 
   it('says why when the server refuses a reprint, and prints nothing', async () => {
@@ -99,7 +99,7 @@ describe('the printed till receipt', () => {
 
   it('prints by itself, once, when the company chose to print after a sale', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL'], widthMm: 80 } });
+    vi.mocked(cashReceiptPrintAction).mockResolvedValue({ ok: true, data: { marks: ['ORIGINAL'], widthMm: 80, heightMm: null } });
     render(<SaleDone sale={sale} brand={brand()} receiptDiscount="hidden" printAfterSale onClose={vi.fn()} />);
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     expect(cashReceiptPrintAction).toHaveBeenCalledTimes(1);

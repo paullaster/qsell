@@ -38,8 +38,13 @@ export const PRINTER_TYPE_LABELS: Record<PrinterType, string> = {
 };
 
 export const PAPER_PRESETS = [
+  'a0',
+  'a1',
+  'a2',
+  'a3',
   'a4',
   'a5',
+  'a6',
   'letter',
   'roll80',
   'roll76',
@@ -49,8 +54,13 @@ export const PAPER_PRESETS = [
 export type PaperPreset = (typeof PAPER_PRESETS)[number];
 
 export const PAPER_PRESET_LABELS: Record<PaperPreset, string> = {
+  a0: 'A0 (841 × 1189 mm)',
+  a1: 'A1 (594 × 841 mm)',
+  a2: 'A2 (420 × 594 mm)',
+  a3: 'A3 (297 × 420 mm)',
   a4: 'A4 (210 × 297 mm)',
   a5: 'A5 (148 × 210 mm)',
+  a6: 'A6 (105 × 148 mm)',
   letter: 'Letter (216 × 279 mm)',
   roll80: '80 mm roll',
   roll76: '76 mm roll',
@@ -63,8 +73,13 @@ const PRESET_SIZE: Record<
   Exclude<PaperPreset, 'custom'>,
   { widthMm: number; heightMm: number | null }
 > = {
+  a0: { widthMm: 841, heightMm: 1189 },
+  a1: { widthMm: 594, heightMm: 841 },
+  a2: { widthMm: 420, heightMm: 594 },
+  a3: { widthMm: 297, heightMm: 420 },
   a4: { widthMm: 210, heightMm: 297 },
   a5: { widthMm: 148, heightMm: 210 },
+  a6: { widthMm: 105, heightMm: 148 },
   letter: { widthMm: 216, heightMm: 279 },
   roll80: { widthMm: 80, heightMm: null },
   roll76: { widthMm: 76, heightMm: null },
@@ -73,9 +88,9 @@ const PRESET_SIZE: Record<
 
 export const PAPER_LIMITS = {
   minWidthMm: 40,
-  maxWidthMm: 420,
+  maxWidthMm: 1200,
   minHeightMm: 60,
-  maxHeightMm: 600,
+  maxHeightMm: 1700,
 } as const;
 export const COPIES_LIMITS = { min: 1, max: 10 } as const;
 /** Paper at least this wide gets the full page design; anything narrower gets the single-column slip. */

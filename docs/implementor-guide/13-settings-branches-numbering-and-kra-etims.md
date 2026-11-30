@@ -190,7 +190,7 @@ Under **Settings & Configuration → Sales**, admins get **Customer credit** (`/
 |---|---|---|
 | Printer type | Office printer, thermal receipt printer, ETR / fiscal printer, PDQ or handheld POS, other. | Chosen from the list. Recorded with every printout. |
 | Printer name | The name the client uses for the machine ("Front till", "Gate ETR"). | Optional, up to 60 characters. |
-| Paper | A4, A5, Letter, 80 mm, 76 mm or 58 mm roll, or another size. | Another size takes a width of 40 to 420 mm and either a height of 60 to 600 mm or "a roll", cut to the length of what is printed. |
+| Paper | A0, A1, A2, A3, A4, A5, A6, Letter, 80 mm, 76 mm or 58 mm roll, or another size. | Another size takes a width of 40 to 1200 mm and either a height of 60 to 1700 mm or "a roll", cut to the length of what is printed. The till receipt tells the browser the exact sheet, or the measured length of a roll, so the print preview shows that paper. Every other Print button opens the PDF in the browser's viewer in a new tab, so the paper shape is seen before it is printed from there. A refused reprint closes that tab and says why. |
 | Copies when it is first printed | How many printouts come out together the first time the document is printed. The first is the original. | From 1 up to the most copies at one time. |
 | Most copies at one time | The most a person can ask for in one go. | 1 to 10. A request above it is refused and nothing is printed. |
 | Who may print it again | Anyone who can print it, only people allowed to reprint, or nobody. | The first printout is never held back. After that the rule applies, on the server. |
