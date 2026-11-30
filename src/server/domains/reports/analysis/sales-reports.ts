@@ -319,7 +319,39 @@ export interface TimeReportInput {
   current: readonly CutRow[];
   previous: readonly CutRow[];
   totals: OrderTotals;
+  /** What was credited back in the window and in the comparison (credit notes, by the day they were issued). */
+  returns?: { current: number; previous: number };
   title: string;
+}
+
+/** Returns and net sales beside the sales figure: what was credited back, and what is left of the sales after it. */
+export function returnKpis(
+  returns: { current: number; previous: number } | undefined,
+  sales: number,
+  prevSales: number,
+  unit: Unit,
+): Kpi[] {
+  if (returns === undefined) return [];
+  return [
+    {
+      key: 'returns',
+      label: 'Returns and credits',
+      value: round2(returns.current),
+      unit,
+      previous: round2(returns.previous),
+      upIsGood: false,
+      note: 'Credit notes issued in the period',
+    },
+    {
+      key: 'net',
+      label: 'Net sales',
+      value: round2(sales - returns.current),
+      unit,
+      previous: round2(prevSales - returns.previous),
+      upIsGood: true,
+      note: 'Sales less returns and credits',
+    },
+  ];
 }
 
 export function buildTimeReport(input: TimeReportInput): AnalysisReport {
@@ -384,6 +416,7 @@ export function buildTimeReport(input: TimeReportInput): AnalysisReport {
       previous: round2(prevSales),
       upIsGood: true,
     },
+    ...returnKpis(input.returns, sales, prevSales, money(cur)),
     {
       key: 'orders',
       label: 'Orders',

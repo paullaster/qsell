@@ -157,12 +157,16 @@ function orderCutBuild(
 function timeBuild(by: 'day' | 'weekday' | 'hour', title: string): Build {
   return async (db, ctx) => {
     const read = reader(db, ctx);
-    const [current, previous, totals] = await Promise.all([
+    const [current, previous, totals, credited, creditedBefore] = await Promise.all([
       read.order(by, ctx.period),
       read.order(by, ctx.period.previous),
       read.totals(ctx.period),
+      read.returnsByReason(ctx.period),
+      read.returnsByReason(ctx.period.previous),
     ]);
+    const amountOf = (rows: readonly ReturnRow[]): number => rows.reduce((a, r) => a + r.amount, 0);
     return buildTimeReport({
+      returns: { current: amountOf(credited), previous: amountOf(creditedBefore) },
       facts: factsOf(ctx),
       seesCost: ctx.seesCost,
       by,

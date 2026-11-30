@@ -203,7 +203,7 @@ Every report below opens from **Reports** (`/admin/reports`) and from the Busine
 
 | Report | Question it answers | Rows | Columns and figures | Row click |
 |---|---|---|---|---|
-| **Sales summary** | How much did we sell each day, and is it growing? | One per day | Orders, sales, average order, share of the period, change against the same position in the comparison period. Headline: sales, orders, average order, tax, units. Chart: sales per day against the comparison | none |
+| **Sales summary** | How much did we sell each day, and is it growing? | One per day | Orders, sales, average order, share of the period, change against the same position in the comparison period. Headline: sales, returns and credits (credit notes issued in the period), net sales (sales less returns and credits), orders, average order, tax, units. Chart: sales per day against the comparison | none |
 | **Sales by product** (item sales, top selling) | Which products sell best, and which are slipping? | One per product, biggest first | Units, orders, sales, share, change, average price; with cost rights: cost, margin, margin %. Chart: top ten products | Opens the product |
 | **Sales by category** | Which parts of the range earn the most? | One per category (a product with no category is one row, "Not in a category") | As above. Charts: top categories and share of sales | none |
 | **Sales by supplier** | Which suppliers' goods sell the most? | One per supplier (a product with no purchase on record is one row, "No supplier on record") | As above. A product's supplier is the vendor of its latest approved purchase order | Opens the vendor |

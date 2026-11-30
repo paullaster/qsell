@@ -1,13 +1,13 @@
 {
   "version": "1.0.0",
-  "gitSha": "c1cb15f",
-  "versionTag": "v1.0.0-c1cb15f",
-  "buildDate": "2026-11-26T20:19:04.926Z",
-  "sourceChecksum": "9610bfb610939efdb0eb5dc0a6624ca11b6f1162183393ce14eb3af005026d23",
-  "pdfFilename": "omnicommerce-implementor-guide-v1.0.0-c1cb15f.pdf",
-  "pdfUrl": "/downloads/omnicommerce-implementor-guide-v1.0.0-c1cb15f.pdf",
-  "pdfSizeBytes": 530549,
-  "chaptersCount": 17,
-  "pdfSha256": "38164a515ba72b56358c1a97420cfeab56ce7cbe08611ead63f1408097223f29",
-  "pdfPageCount": 157
+  "gitSha": "a417dab",
+  "versionTag": "v1.0.0-a417dab",
+  "buildDate": "2026-11-30T05:01:24.746Z",
+  "sourceChecksum": "4d5ec9e0837c07ef7a0c4e42b19be5014605ea793adcb4cee9fbc60e916d2f90",
+  "pdfFilename": "omnicommerce-implementor-guide-v1.0.0-a417dab.pdf",
+  "pdfUrl": "/downloads/omnicommerce-implementor-guide-v1.0.0-a417dab.pdf",
+  "pdfSizeBytes": 556446,
+  "chaptersCount": 18,
+  "pdfSha256": "3faf3e54f6bb8b165b1525e585e87fb4b7031bf6539b4fc5620d22a5ef688dd5",
+  "pdfPageCount": 164
 }

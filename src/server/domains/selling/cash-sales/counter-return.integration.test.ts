@@ -99,6 +99,28 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
     expect(await c.counterReturns.returnable(companyId, sale.orderId)).toEqual({ ok: false, error: 'Everything on this sale has already been returned.' });
   });
 
+  it('lists the return in the cash sale returns, with its goods and refund, and counts damaged goods apart', async () => {
+    const person = await user('register');
+    await shiftFor(person);
+    const product = await tea();
+    const sale = await sell(person, product, 4);
+    const good = await giveBack(person, sale.orderId, product, 1);
+    const bad = await giveBack(person, sale.orderId, product, 1, { restock: false });
+    expect(good.ok && bad.ok).toBe(true);
+    if (!good.ok || !bad.ok) return;
+    const page = await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber });
+    const byNo = new Map(page.rows.map((r) => [r.creditNoteNo, r]));
+    expect(byNo.get(good.ret.creditNoteNo)).toMatchObject({ goods: 'confirmed', refund: 'completed', finished: true, orderNumber: sale.orderNumber });
+    expect(byNo.get(good.ret.creditNoteNo)?.dispositions).toEqual(['return_to_stock']);
+    expect(byNo.get(bad.ret.creditNoteNo)).toMatchObject({ goods: 'none', reasonCode: 'damaged_goods', finished: true });
+    const totals = await c.salesReturns.totals(companyId, { kind: 'cash', query: sale.orderNumber });
+    expect(totals).toMatchObject({ count: 2, amount: 200, damagedCount: 1, open: 0 });
+    // The same sale does not appear under another kind of sale, and a date range that excludes it leaves it out.
+    expect((await c.salesReturns.page(companyId, { kind: 'web', query: sale.orderNumber })).rows).toHaveLength(0);
+    expect((await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber, from: '2000-01-01', to: '2000-01-31' })).rows).toHaveLength(0);
+    expect((await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber, status: 'open' })).rows).toHaveLength(0);
+  });
+
   it('returns part of a sale, keeps the rest returnable, and leaves damaged goods out of stock', async () => {
     const person = await user('partial');
     await shiftFor(person);

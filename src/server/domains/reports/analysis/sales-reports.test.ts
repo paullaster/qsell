@@ -8,8 +8,7 @@ import {
   changePct,
   dateOfInstant,
   linkFor,
-  pair,
-} from './sales-reports';
+  pair, returnKpis } from './sales-reports';
 import type { ReportFacts } from './types';
 
 const facts: ReportFacts = {
@@ -333,5 +332,17 @@ describe('sales returns', () => {
     expect(r.kpis.find((k) => k.key === 'rate')?.value).toBe(10);
     expect(r.table.rows[0]?.[4]).toBe(75);
     expect(r.rowLinks[0]).toBe('/admin/products/p1');
+  });
+});
+
+describe('returns and net sales', () => {
+  const kes = { kind: 'money', currency: 'KES' } as const;
+  it('shows nothing when returns were not read', () => {
+    expect(returnKpis(undefined, 1000, 800, kes)).toEqual([]);
+  });
+  it('takes the returns off the sales, for the period and for the comparison', () => {
+    const [returns, net] = returnKpis({ current: 150, previous: 50 }, 1000, 800, kes);
+    expect(returns).toMatchObject({ key: 'returns', value: 150, previous: 50, upIsGood: false });
+    expect(net).toMatchObject({ key: 'net', value: 850, previous: 750, upIsGood: true });
   });
 });

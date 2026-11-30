@@ -732,6 +732,12 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'Ring up a counter sale in your own open shift, take the payment and give the receipt',
   },
+  'sales_returns:read': {
+    resource: 'sales_returns',
+    action: 'read',
+    category: 'Orders & Sales',
+    description: 'See the returns of cash sales, web shop orders and invoices, with where the goods and the refund stand',
+  },
   'cash_sales:return': {
     resource: 'cash_sales',
     action: 'return',
