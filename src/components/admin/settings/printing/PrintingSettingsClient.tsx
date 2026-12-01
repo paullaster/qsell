@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { savePrintSettingsAction, type printSettingsScreenAction } from '@/server/domains/printing/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -32,6 +33,7 @@ export function PrintingSettingsClient({ firstPromise }: { firstPromise: ReturnT
 const DOCUMENT_HINTS: Record<PrintDocument, string> = {
   invoice: 'The invoice that goes to the customer and is signed with KRA.',
   proforma: 'The advance invoice a customer pays against.',
+  quotation: 'The price offer a customer reads before deciding.',
   cash_receipt: 'The slip a customer takes home from the till.',
   payment_receipt: 'The receipt for money received against invoices or on account.',
   credit_note: 'What a customer is credited for goods returned or a price put right.',
@@ -77,9 +79,12 @@ function Body({ initial }: { initial: PrintProfiles }) {
         title="Printing"
         intro="Set the printer, paper and copies for each document. The first printout of a document is always the original; every later one is marked as a copy with its number."
         actions={
-          <button type="button" className={primaryClass} disabled={busy || !changed} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save changes'}
-          </button>
+          <>
+            <Link href="/admin/settings/printing/history" className={buttonClass}>Who printed what</Link>
+            <button type="button" className={primaryClass} disabled={busy || !changed} onClick={() => void save()}>
+              {busy ? 'Saving…' : 'Save changes'}
+            </button>
+          </>
         }
       />
       <div aria-live="polite">

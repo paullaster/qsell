@@ -8,8 +8,7 @@ import {
   changePct,
   dateOfInstant,
   linkFor,
-  pair,
-} from './sales-reports';
+  pair, returnKpis, marginAfterReturns } from './sales-reports';
 import type { ReportFacts } from './types';
 
 const facts: ReportFacts = {
@@ -333,5 +332,29 @@ describe('sales returns', () => {
     expect(r.kpis.find((k) => k.key === 'rate')?.value).toBe(10);
     expect(r.table.rows[0]?.[4]).toBe(75);
     expect(r.rowLinks[0]).toBe('/admin/products/p1');
+  });
+});
+
+describe('returns and net sales', () => {
+  const kes = { kind: 'money', currency: 'KES' } as const;
+  it('shows nothing when returns were not read', () => {
+    expect(returnKpis(undefined, 1000, 800, kes)).toEqual([]);
+  });
+  it('takes the returns off the sales, for the period and for the comparison', () => {
+    const [returns, net] = returnKpis({ current: 150, previous: 50 }, 1000, 800, kes);
+    expect(returns).toMatchObject({ key: 'returns', value: 150, previous: 50, upIsGood: false });
+    expect(net).toMatchObject({ key: 'net', value: 850, previous: 750, upIsGood: true });
+  });
+});
+
+describe('margin after returns', () => {
+  it('takes the credited value off the sales and gives back only the cost of goods put back in stock', () => {
+    // Sold 1000 at a cost of 600 (40%). 100 credited: goods back in stock give 60 of cost back.
+    expect(marginAfterReturns(1000, 600, { revenue: 100, knownRevenue: 100, costBack: 60 })).toBe(40);
+    // The same return scrapped: the cost stays, so the margin falls.
+    expect(marginAfterReturns(1000, 600, { revenue: 100, knownRevenue: 100, costBack: 0 })).toBe(33.3);
+  });
+  it('has no margin when everything sold came back', () => {
+    expect(marginAfterReturns(100, 60, { revenue: 100, knownRevenue: 100, costBack: 60 })).toBeNull();
   });
 });

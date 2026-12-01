@@ -224,7 +224,7 @@ export function AdminSalesQuotes({
   const handlePreview = async (id: string) => {
     try {
       setBusyId(id);
-      const result = unwrapQuoteAction(await generateSalesQuotePdfAction(id));
+      const result = unwrapQuoteAction(await generateSalesQuotePdfAction(id, true));
       setPreviewPdf(result.pdfBase64);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not preview this quotation.');

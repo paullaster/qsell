@@ -12,8 +12,10 @@ async function main(): Promise<void> {
   const saved = flags.includes('saved') ? 'saved' : undefined;
   // `unpaid`: the shopper's first order is waiting for its payment (a prompt went out and nothing came back).
   const unpaid = flags.includes('unpaid');
+  // `invoiced`: the shopper's shipped orders (the even ones) each carry a tax invoice, so goods can be sent back from them.
+  const invoiced = flags.includes('invoiced');
   if (tag === undefined || count === undefined)
-    throw new Error('usage: shopper-fixture <tag> <orders> [saved] [unpaid]');
+    throw new Error('usage: shopper-fixture <tag> <orders> [saved] [unpaid] [invoiced]');
   const { getContainer } = await import('@/server/di/container');
   const { UserRepository } = await import('@/server/domains/auth/user-repository');
   const { StorefrontCustomerService } =
@@ -54,6 +56,9 @@ async function main(): Promise<void> {
       VALUES (${id}, ${number}, ${userId}, ${branch.id}::uuid, ${name}, ${email}, '0711000111', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 1000, 160, 0, 1160, 'mpesa_daraja', ${n % 2 === 0 ? 'shipped' : 'pending'}, ${unpaid && n === 1 ? 'unpaid' : 'paid'}, ${`INTERNAL-${label}`}, ${created}::timestamptz)`);
     await db.execute(sql`INSERT INTO order_items (order_id, product_id, product_name, sku, quantity, unit_price, total_price, image_url)
       VALUES (${id}, 'p1', ${`Solar lamp ${tag}`}, 'SL-1', 2, 500, 1000, '')`);
+    if (invoiced && n % 2 === 0 && userId === customer.id)
+      await db.execute(sql`INSERT INTO invoice_documents (order_id, order_number, invoice_number, document_type, customer_email, customer_name, currency, subtotal, tax, shipping_fee, total_amount, pdf_storage_key, email_status, meta)
+        VALUES (${id}, ${number}, ${`TI-${tag}-${String(n)}`}, 'tax_invoice', ${email}, ${name}, 'KES', 1000, 160, 0, 1160, 'x.pdf', 'not_sent', '{}'::jsonb)`);
   };
   for (let n = 1; n <= Number(count); n += 1) await insert(n, customer.id, 'mine');
   await insert(99, `someone-else-${tag}`, 'theirs');

@@ -431,6 +431,8 @@ export class CreditNoteService {
       issuedBy: string;
       /** Put the credited units back into stock. */
       restock?: boolean;
+      /** The goods come back but are not fit to sell: they are expected back, counted in as damaged and not put into stock. */
+      damaged?: boolean;
       /** The part invoice credited, for an order invoiced in parts. */
       billingId?: string;
     },
@@ -489,7 +491,7 @@ export class CreditNoteService {
           // Delivery is a service: nothing comes back, and it earns no rebate or points. Only the goods lines do.
           const goods = lines.filter((l) => !isDeliveryLine(l.productId, target));
           // The goods are only *expected* back. Stock is added when a person confirms what arrived.
-          if (input.restock === true && goods.length > 0) {
+          if ((input.restock === true || input.damaged === true) && goods.length > 0) {
             await container().returns.requestIn(tx, { companyId: cn.companyId, creditNote: cn, lines: goods, orderId: order.id, requestedBy: input.issuedBy });
           }
           // What the customer owes, and (once live) the books: in this same transaction.

@@ -8,6 +8,7 @@ import { has, isRecord } from '@/lib/values';
 export const PRINT_DOCUMENTS = [
   'invoice',
   'proforma',
+  'quotation',
   'cash_receipt',
   'payment_receipt',
   'credit_note',
@@ -16,9 +17,12 @@ export const PRINT_DOCUMENTS = [
 ] as const;
 export type PrintDocument = (typeof PRINT_DOCUMENTS)[number];
 
+export const isPrintDocument = (value: unknown): value is PrintDocument => PRINT_DOCUMENTS.some((d) => d === value);
+
 export const PRINT_DOCUMENT_LABELS: Record<PrintDocument, string> = {
   invoice: 'Tax invoice',
   proforma: 'Proforma invoice',
+  quotation: 'Quotation',
   cash_receipt: 'Receipt for a cash sale',
   payment_receipt: 'Payment receipt',
   credit_note: 'Credit note',
@@ -152,6 +156,8 @@ const slipProfile = (): PrintProfile => ({
 export const DEFAULT_PRINT_PROFILES: PrintProfiles = {
   invoice: officeProfile(),
   proforma: officeProfile(),
+  // A quotation carries no money and staff send it again and again, so anyone may print it; every printout is still counted and marked.
+  quotation: { ...officeProfile(), reprint: 'anyone' },
   cash_receipt: slipProfile(),
   payment_receipt: officeProfile(),
   credit_note: officeProfile(),

@@ -105,4 +105,32 @@ describe.skipIf(url === undefined || url === '')('printouts (database)', () => {
     await expect(db.update(schema.documentPrintEvents).set({ copyNo: 9 }).where(eq(schema.documentPrintEvents.documentId, id))).rejects.toThrow();
     await expect(db.delete(schema.documentPrintEvents).where(eq(schema.documentPrintEvents.documentId, id))).rejects.toThrow();
   });
+
+  it('lists the printouts newest first with who made them, counts originals and copies, and narrows by document, number and day', async () => {
+    const { PrintHistory } = await import('./print-history');
+    const history = new PrintHistory(db);
+    const [user] = await db.insert(schema.users).values({ email: `printer-${randomUUID().slice(0, 8)}@example.test`, passwordHash: 'x', name: 'Wanjiku Printer', role: 'admin' }).returning({ id: schema.users.id });
+    const who = user?.id ?? '';
+    const number = `HIST-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const id = randomUUID();
+    const again = profile({ reprint: 'anyone' });
+    await takePrintouts(db, request(id, { documentNumber: number, userId: who }));
+    await takePrintouts(db, request(id, { documentNumber: number, userId: 'cashier', profile: again }));
+    await takePrintouts(db, request(randomUUID(), { documentNumber: `${number}-B`, kind: 'credit_note', userId: who }));
+
+    const all = await history.page(companyId, { query: number });
+    expect(all.rows.map((r) => [r.documentNumber, r.copyNo])).toEqual([[`${number}-B`, 1], [number, 2], [number, 1]]);
+    expect(all.rows[0]?.printedBy).toBe('Wanjiku Printer');
+    expect(all.rows[1]?.printedBy).toBe('cashier');
+    expect(await history.totals(companyId, { query: number })).toEqual({ printouts: 3, originals: 2, copies: 1, reprinted: 1 });
+
+    const notes = await history.page(companyId, { query: number, kind: 'credit_note' });
+    expect(notes.rows.map((r) => r.documentNumber)).toEqual([`${number}-B`]);
+    expect((await history.page(companyId, { query: 'Wanjiku Printer', kind: 'credit_note' })).rows.some((r) => r.documentNumber === `${number}-B`)).toBe(true);
+    expect((await history.page(companyId, { query: number, from: '2000-01-01', to: '2000-01-31' })).rows).toEqual([]);
+
+    const first = await history.page(companyId, { query: number, cursor: null });
+    const second = await history.page(companyId, { query: number, cursor: first.rows[1]?.id ?? '' });
+    expect(second.rows.map((r) => r.copyNo)).toEqual([1]);
+  });
 });

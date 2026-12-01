@@ -15,6 +15,7 @@ import {
 import { has } from '@/lib/values';
 import { SignInPrompt } from './SignInPrompt';
 import { PayPrompt } from '@/components/store/payment/PayPrompt';
+import { ReturnRequestPanel } from './ReturnRequestPanel';
 
 /** Where the delivery stands, in words, with the page that follows it; nothing is drawn for an order with no delivery to follow. */
 function DeliveryProgress({ tracking }: { tracking: Promise<AccountResult<MyOrderTracking | null>> }) {
@@ -243,6 +244,8 @@ export function OrderDetailClient({ result, tracking, visits, payPrompt = false 
           </div>
         </dl>
       </section>
+
+      <ReturnRequestPanel orderId={order.id} />
 
       <section
         aria-label="Delivery address"

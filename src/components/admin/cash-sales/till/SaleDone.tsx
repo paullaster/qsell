@@ -122,22 +122,27 @@ const askOnce = printOnce();
 export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; onDone: (problem?: string) => void }) {
   const logo = brand.logoUrl;
   const [job, setJob] = useState<ReceiptJob | null>(null);
+  // Whether the screen is on show now. React mounts, unmounts and mounts again in development: the answer to the one request asked on the
+  // first mount arrives after the second, so what matters is the state at the time it arrives, not at the time it was asked.
+  const shown = useRef(true);
   useEffect(() => {
-    let live = true;
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  useEffect(() => {
     // The printer is asked once for this sale, even if React mounts this twice (development, a recompile, a parent re-render).
     askOnce(sale, () => {
       void cashReceiptPrintAction(sale.orderId).then(
         (r) => {
-          if (!live) return;
+          if (!shown.current) return;
           if (r.ok) setJob(r.data);
           else onDone(r.error);
         },
         () => onDone('The receipt could not be prepared. Check the connection and try again.'),
       );
     });
-    return () => {
-      live = false;
-    };
   }, [sale, onDone]);
   useEffect(() => {
     if (job === null) return;

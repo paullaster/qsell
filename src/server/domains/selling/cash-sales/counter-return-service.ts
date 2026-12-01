@@ -116,7 +116,7 @@ export class CounterReturnService {
       try {
         const reason = await c.reasonCodes.require(companyId, { code: input.reason.code, text: input.reason.text }, 'refund');
         row = await withAfterCommit(this.db, async (tx) => {
-          const cn = await c.creditNotes.issueForOrder({ orderId: input.orderId, lines: input.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })), reason: { code: input.restock ? 'returned_goods' : 'damaged_goods', note: reason.text ?? reason.code }, issuedBy: who.userId, restock: input.restock }, tx);
+          const cn = await c.creditNotes.issueForOrder({ orderId: input.orderId, lines: input.lines.map((l) => ({ productId: l.productId, quantity: l.quantity })), reason: { code: input.restock ? 'returned_goods' : 'damaged_goods', note: reason.text ?? reason.code }, issuedBy: who.userId, restock: input.restock, damaged: !input.restock }, tx);
           const [made] = await tx.insert(counterReturns).values({ companyId, orderId: input.orderId, idempotencyKey: input.key, creditNoteId: cn.id, requestedBy: who.userId, reasonCode: reason.code, reasonText: reason.text, restock: input.restock, restockLocationId: input.backTo ?? null, refundMethodId: method.id, payoutDetails: method.kind === 'mobile_money' ? { phone } : { recipientName: (input.refund.recipient ?? '').trim() === '' ? order.customerName : (input.refund.recipient ?? '').trim().slice(0, 80) }, amount: cn.totalAmount, lines: input.lines }).returning();
           if (made === undefined) throw new CreditNoteError('NOT_FOUND', 'The return could not be recorded.');
           return made;
@@ -162,6 +162,20 @@ export class CounterReturnService {
         await this.db.update(counterReturns).set({ stockBack: true, updatedAt: new Date() }).where(eq(counterReturns.id, row.id));
       } catch (error) {
         return stop(error, 'putting the goods back into stock');
+      }
+    }
+
+    // Goods not fit to sell are still counted in, as damaged and scrapped, so what came back and what became of it is on record.
+    if (!row.restock) {
+      try {
+        const receipt = (await c.returns.forCreditNotes([cn.id])).get(cn.id);
+        if (receipt !== undefined) {
+          const lines = await this.db.select().from(returnReceiptLines).where(eq(returnReceiptLines.receiptId, receipt.id));
+          const open = lines.filter((l) => l.expectedQty - l.receivedQty > 0);
+          if (open.length > 0) await c.returns.confirm({ companyId, actorId: userId, origin: ctx.origin }, receipt.id, open.map((l) => ({ lineId: l.id, quantity: l.expectedQty - l.receivedQty, condition: 'damaged' as const, disposition: 'scrap' as const })));
+        }
+      } catch (error) {
+        return stop(error, 'recording the damaged goods');
       }
     }
 

@@ -99,6 +99,83 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
     expect(await c.counterReturns.returnable(companyId, sale.orderId)).toEqual({ ok: false, error: 'Everything on this sale has already been returned.' });
   });
 
+  it('lists the return in the cash sale returns, with its goods and refund, and counts damaged goods apart', async () => {
+    const person = await user('register');
+    await shiftFor(person);
+    const product = await tea();
+    const sale = await sell(person, product, 4);
+    const good = await giveBack(person, sale.orderId, product, 1);
+    const bad = await giveBack(person, sale.orderId, product, 1, { restock: false });
+    expect(good.ok && bad.ok).toBe(true);
+    if (!good.ok || !bad.ok) return;
+    const page = await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber });
+    const byNo = new Map(page.rows.map((r) => [r.creditNoteNo, r]));
+    expect(byNo.get(good.ret.creditNoteNo)).toMatchObject({ goods: 'confirmed', refund: 'completed', finished: true, orderNumber: sale.orderNumber });
+    expect(byNo.get(good.ret.creditNoteNo)?.dispositions).toEqual(['return_to_stock']);
+    expect(byNo.get(bad.ret.creditNoteNo)).toMatchObject({ goods: 'confirmed', reasonCode: 'damaged_goods', conditions: ['damaged'], dispositions: ['scrap'], finished: true });
+    const totals = await c.salesReturns.totals(companyId, { kind: 'cash', query: sale.orderNumber });
+    expect(totals).toMatchObject({ count: 2, amount: 200, damagedCount: 1, open: 0 });
+    // The same sale does not appear under another kind of sale, and a date range that excludes it leaves it out.
+    expect((await c.salesReturns.page(companyId, { kind: 'web', query: sale.orderNumber })).rows).toHaveLength(0);
+    expect((await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber, from: '2000-01-01', to: '2000-01-31' })).rows).toHaveLength(0);
+    expect((await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber, status: 'open' })).rows).toHaveLength(0);
+  });
+
+  it('takes the margin lost to returns into the reports: goods back in stock give their cost back, scrapped goods do not', async () => {
+    const { returnImpact } = await import('@/server/domains/reports/analysis/sales-queries');
+    const person = await user('impact');
+    await shiftFor(person);
+    const product = await tea();
+    await db.update(schema.products).set({ costPrice: '60' }).where(eq(schema.products.id, product)).catch(() => undefined);
+    const sale = await sell(person, product, 4);
+    await db.update(schema.orderItems).set({ unitCost: '60' }).where(eq(schema.orderItems.orderId, sale.orderId));
+    expect((await giveBack(person, sale.orderId, product, 1)).ok).toBe(true);
+    expect((await giveBack(person, sale.orderId, product, 1, { restock: false })).ok).toBe(true);
+    const window = { from: new Date(Date.now() - 3_600_000), to: new Date(Date.now() + 3_600_000), fromDate: '2000-01-01', toDate: '2100-01-01' };
+    const impact = await returnImpact(db, window, { kind: 'all' }, 'KES');
+    // Two units of 100 are credited; the cost (60) comes back only for the one counted into stock.
+    expect(impact.revenue).toBeGreaterThanOrEqual(200);
+    expect(impact.costBack).toBeGreaterThanOrEqual(60);
+    expect(impact.costBack).toBeLessThan(impact.knownRevenue);
+  });
+
+  it('takes a customer\'s request to send goods back: one waits at a time, a decline needs words, and an accepted one issues the credit note with the goods expected back', async () => {
+    const person = await user('requester');
+    await shiftFor(person);
+    const product = await tea();
+    const sale = await sell(person, product, 4);
+    const form = await c.returnRequests.formFor(sale.orderId);
+    expect(form).toMatchObject({ eligible: true, lines: [expect.objectContaining({ productId: product, remaining: 4 })] });
+    const ask = (quantity: number, reason: unknown = 'changed_mind', note = '') => c.returnRequests.create(companyId, 'customer-1', { orderId: sale.orderId, lines: [{ productId: product, quantity }], reason, note });
+    await expect(ask(5)).rejects.toThrow('at most 4');
+    await expect(ask(1, 'because')).rejects.toThrow('why you are sending it back');
+    await expect(ask(1, 'other', '')).rejects.toThrow('a little about why');
+    const first = await ask(2, 'damaged');
+    await expect(ask(1)).rejects.toThrow('with the shop');
+    expect((await c.returnRequests.formFor(sale.orderId)).eligible).toBe(false);
+    await expect(c.returnRequests.decline(companyId, person.id, first.id, '  ')).rejects.toThrow('Say why');
+    await c.returnRequests.decline(companyId, person.id, first.id, 'Past the return window');
+    expect((await c.returnRequests.ofOrder(sale.orderId))[0]).toMatchObject({ status: 'declined', decisionNote: 'Past the return window' });
+    await expect(c.returnRequests.decline(companyId, person.id, first.id, 'again')).rejects.toThrow('not waiting');
+    const second = await ask(3, 'changed_mind', 'Too big');
+    await expect(c.returnRequests.withdraw('someone-else', second.id)).rejects.toThrow('not waiting');
+    await c.returnRequests.withdraw('customer-1', second.id);
+    expect((await c.returnRequests.ofOrder(sale.orderId)).find((r) => r.id === second.id)?.status).toBe('cancelled');
+    const third = await ask(3);
+    const waiting = await c.returnRequests.list(companyId, 'requested');
+    expect(waiting.map((r) => r.id)).toContain(third.id);
+    const done = await c.returnRequests.approve(companyId, person.id, third.id);
+    expect(done.status).toBe('issued');
+    expect(done.creditNoteNo).toMatch(/\S/);
+    const [decided] = await c.returnRequests.ofOrder(sale.orderId);
+    expect(decided).toMatchObject({ status: 'approved', creditNoteNo: done.creditNoteNo });
+    await expect(c.returnRequests.approve(companyId, person.id, third.id)).rejects.toThrow('decided already');
+    // The credit note is in the cash sale returns with its goods waiting to be counted in; what is left to return went down.
+    const listed = (await c.salesReturns.page(companyId, { kind: 'cash', query: sale.orderNumber })).rows;
+    expect(listed.find((r) => r.creditNoteNo === done.creditNoteNo)).toMatchObject({ goods: 'awaiting_goods', finished: false });
+    expect((await c.returnRequests.formFor(sale.orderId)).lines[0]?.remaining).toBe(1);
+  });
+
   it('returns part of a sale, keeps the rest returnable, and leaves damaged goods out of stock', async () => {
     const person = await user('partial');
     await shiftFor(person);

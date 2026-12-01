@@ -121,8 +121,8 @@ export interface ShopperFixture {
 }
 
 /** A shopper made for this test alone, with `orders` orders of their own and one order of somebody else (see shopper-fixture.ts). With `unpaid`, the first order is still waiting for its payment. */
-export function makeShopper(tag: string, orders: number, saved = false, unpaid = false): ShopperFixture {
-  const output = execFileSync('pnpm', ['exec', 'tsx', 'e2e/support/shopper-fixture.ts', tag, String(orders), ...(saved ? ['saved'] : []), ...(unpaid ? ['unpaid'] : [])], { env: { ...process.env, ...e2eEnvironment() }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+export function makeShopper(tag: string, orders: number, saved = false, unpaid = false, invoiced = false): ShopperFixture {
+  const output = execFileSync('pnpm', ['exec', 'tsx', 'e2e/support/shopper-fixture.ts', tag, String(orders), ...(saved ? ['saved'] : []), ...(unpaid ? ['unpaid'] : []), ...(invoiced ? ['invoiced'] : [])], { env: { ...process.env, ...e2eEnvironment() }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
   const line = output.split('\n').find((l) => l.startsWith('FIXTURE '));
   if (line === undefined) throw new Error(`the shopper fixture printed nothing usable: ${output.slice(-500)}`);
   return JSON.parse(line.slice('FIXTURE '.length)) as ShopperFixture;
@@ -140,7 +140,7 @@ export async function signInAsShopper(page: Page, shopper: Pick<ShopperFixture, 
 }
 
 /** Steps of the invoice and payment tests that need a second staff member or the books set up (see invoice-fixture.ts). Returns the fixture's answer. */
-export function invoiceTool(action: 'prepare' | 'approve' | 'payments-prepare' | 'book' | 'approve-voucher' | 'run' | 'approve-run' | 'approve-credit' | 'petty-float' | 'petty-receipt' | 'petty-approve' | 'petty-approve-topup' | 'refund-credit' | 'refund-post' | 'statement-line' | 'statement-voucher' | 'return-note' | 'return-post' | 'requisition-approve' | 'contract-approve' | 'landed-post' | 'scorecard-review', arg?: string): Record<string, string> {
+export function invoiceTool(action: 'prepare' | 'approve' | 'payments-prepare' | 'book' | 'approve-voucher' | 'run' | 'approve-run' | 'approve-credit' | 'petty-float' | 'petty-receipt' | 'petty-approve' | 'petty-approve-topup' | 'refund-credit' | 'refund-post' | 'statement-line' | 'statement-voucher' | 'return-note' | 'return-post' | 'stock-return-post' | 'stock-count' | 'requisition-approve' | 'contract-approve' | 'landed-post' | 'scorecard-review', arg?: string): Record<string, string> {
   const args = ['exec', 'tsx', 'e2e/support/invoice-fixture.ts', action, ...(arg === undefined ? [] : [arg])];
   const output = execFileSync('pnpm', args, { env: { ...process.env, ...e2eEnvironment() }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
   const line = output.split('\n').find((l) => l.startsWith('FIXTURE '));

@@ -152,21 +152,43 @@ function PerformanceView({ data }: { data: Performance }) {
 }
 
 type Purchases = Extract<Awaited<ReturnType<typeof purchasesAction>>, { ok: true }>['data'];
+const change = (now: number, before: number): string => {
+  if (before <= 0) return '';
+  const pct = ((now - before) / before) * 100;
+  return ` (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% on the period before)`;
+};
+
 function PurchasesView({ data }: { data: Purchases }) {
+  const tiles = [
+    { label: 'Gross purchases', now: data.grossCents, before: data.previous.grossCents, note: 'Invoices booked, by posting date' },
+    { label: 'Goods sent back', now: data.returnedCents, before: data.previous.returnedCents, note: 'Returns posted, at cost, by return date' },
+    { label: 'Credit notes', now: data.creditsCents, before: data.previous.creditsCents, note: 'Vendor credit notes posted, by credit date' },
+    { label: 'Net purchases', now: data.netCents, before: data.previous.netCents, note: 'Gross less goods sent back and credit notes' },
+  ];
   return (
     <div className="space-y-3">
-      <p className="text-sm text-fg">Booked between {data.range.from} and {data.range.to}: <span className="font-semibold">{money(data.totalCents)}</span></p>
+      <p className="text-sm text-fg">Between {data.range.from} and {data.range.to}, compared with {data.previousRange.from} to {data.previousRange.to}.</p>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="purchase-figures">
+        {tiles.map((t) => (
+          <div key={t.label} className={cardClass}>
+            <dt className="text-xs text-fg-muted">{t.label}</dt>
+            <dd className="text-lg font-bold tabular-nums text-fg-strong">{money(t.now)}</dd>
+            <p className="text-[11px] text-fg-muted">{t.note}{change(t.now, t.before)}</p>
+          </div>
+        ))}
+      </dl>
       <Rows
         label="Purchases by vendor"
         rows={data.lines}
         keyOf={(r) => `${r.vendorId}-${r.currency}`}
-        empty="No invoices were booked in this period."
+        empty="No invoices, returns or credit notes in this period."
         cols={[
           { head: 'Vendor', cell: (r) => `${r.name} (${r.currency})` },
           { head: 'Invoices', cell: (r) => String(r.invoices), right: true },
-          { head: 'Before tax', cell: (r) => money(r.subtotalCents), right: true },
-          { head: 'Tax', cell: (r) => money(r.taxCents), right: true },
-          { head: 'Total', cell: (r) => money(r.totalCents), right: true },
+          { head: 'Gross', cell: (r) => money(r.totalCents), right: true },
+          { head: 'Sent back', cell: (r) => money(r.returnedCents), right: true },
+          { head: 'Credit notes', cell: (r) => money(r.creditsCents), right: true },
+          { head: 'Net', cell: (r) => money(r.netCents), right: true },
         ]}
       />
     </div>

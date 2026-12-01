@@ -53,6 +53,11 @@ describe('resolvePrintProfiles', () => {
     expect(all.cash_receipt.paper.preset).toBe('roll80');
     expect(all.invoice.paper.preset).toBe('a4');
   });
+  it('lets anyone print a quotation again, and keeps the rule for an invoice', () => {
+    const all = resolvePrintProfiles(undefined);
+    expect(all.quotation.reprint).toBe('anyone');
+    expect(all.invoice.reprint).toBe('permission');
+  });
   it('keeps a stored choice and repairs a bad one', () => {
     const all = resolvePrintProfiles({
       invoice: {
