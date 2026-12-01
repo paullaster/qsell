@@ -64,5 +64,15 @@ test.describe('van sales settings', () => {
     await expect(again.getByRole('checkbox', { name: /^Van sell/ })).toBeChecked();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
+
+    // The rule is company-wide and a rep cannot start a visit without a position while it holds, so the tests that follow would be refused: put it back.
+    await again.getByRole('radio', { name: /Record how far the rep was from the customer/ }).check();
+    await expect(async () => {
+      await again.getByRole('combobox', { name: /Reason/ }).click();
+      await page.getByRole('option').first().click({ timeout: 4000 });
+      await expect(again.getByRole('button', { name: 'Save' })).toBeEnabled({ timeout: 3000 });
+    }).toPass({ timeout: 120_000 });
+    await again.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved. Van sales now follows these rules.')).toBeVisible({ timeout: 30_000 });
   });
 });
