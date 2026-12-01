@@ -478,7 +478,7 @@ export class CatalogRepository {
   private shopAvailable(): SQL {
     return sql`CASE WHEN ${products.inventoryKind} <> 'inventory' THEN 1
       WHEN COALESCE((SELECT ledger_mode FROM stock_settings WHERE company_id = stock_current_company()), false)
-      THEN COALESCE((SELECT sum(b.on_hand - b.reserved) FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
+      THEN COALESCE((SELECT sum(b.on_hand - b.reserved - b.unavailable) FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
                      WHERE b.product_id = products.id AND l.is_active AND l.is_sellable AND 'ecommerce' = ANY (l.sells_channels)), 0)
       ELSE products.stock_quantity - products.reserved_quantity END`;
   }

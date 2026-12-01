@@ -126,6 +126,31 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
     unit = required(u);
   });
 
+  describe('batches', () => {
+    it('asks for no batch while receipts do not go into bins, and keeps what is written on a draft', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      await db.update(schema.products).set({ tracking: 'lot_expiry' }).where(eq(schema.products.id, prod));
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const out = await c.rgns.outstanding(companyId, order.id);
+      expect(out.lines[0]).toMatchObject({ tracking: 'lot_expiry', batchNeeded: false });
+      const line = { ...rl(required(order.lines[0]), '4'), lotCode: 'K2411', expiresOn: '2027-03-12', supplierLot: 'V-77' };
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [line]);
+      const saved = required(await c.rgns.get(companyId, id));
+      expect(saved.lines[0]?.l).toMatchObject({ lotCode: 'K2411', lotExpiresOn: '2027-03-12', supplierLot: 'V-77' });
+      await c.rgns.post(staff('storeman'), id);
+      expect((await stockOf(prod)).stockQuantity).toBe(4);
+    });
+
+    it('refuses a batch that makes no sense when the draft is saved', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const bad = { ...rl(required(order.lines[0]), '4'), lotCode: 'K2411', expiresOn: '2027-02-30' };
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [bad]))).toBe('INVALID');
+    });
+  });
+
   describe('receiving', () => {
     it('puts accepted stock in at the order’s net cost, raises the order’s counters, and moves the order along', async () => {
       const v = await approvedVendor();

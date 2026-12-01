@@ -1,6 +1,7 @@
-import { and, eq, sql } from 'drizzle-orm';
-import { stockDocumentLines, stockDocuments, stockLocations, stockSettings, type StockDocumentLineRow, type StockDocumentRow } from '@/server/db/drizzle/schema';
-import { COUNT_MODES, MAX_DOCUMENT_LINES, checkCountEntries, countNeedsApproval, countVariance, varianceValue, type CountMode } from '@/lib/stock-documents';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { products, stockBins, stockDocumentLines, stockDocuments, stockLocations, stockLots, stockSettings, type StockDocumentLineRow, type StockDocumentRow, type StockLocationRow } from '@/server/db/drizzle/schema';
+import { COUNT_MODES, MAX_DOCUMENT_LINES, checkBinCountEntries, checkCountEntries, countNeedsApproval, countVariance, varianceValue, type CountMode } from '@/lib/stock-documents';
+import type { TrackingKind } from '@/lib/lots';
 import { StockError } from './errors';
 import { cleanReason, documentLines, journalChange, lockDocument, logStep, mustBe, nextNumber, productFacts, requireLedger, touch, unitProblem, type DocActor, type DocumentDeps, type Tx } from './documents';
 
@@ -14,6 +15,8 @@ export interface CountInput {
   blind?: boolean;
   /** The products to count in a cycle count. */
   productIds?: unknown;
+  /** A count by bin: limit it to this container or bin. Empty means the whole location. */
+  scopeBinId?: unknown;
   note?: string;
 }
 
@@ -76,6 +79,7 @@ export class CountService {
       if (loc === undefined) throw new StockError('That location could not be found.', 'NOT_FOUND');
       if (!loc.isActive || loc.kind === 'transit') throw new StockError(`${loc.name} cannot be counted.`, 'INACTIVE');
       const snapshot = Number([...(await tx.execute<{ id: string }>(sql`SELECT COALESCE(max(id), 0) AS id FROM stock_movements`))][0]?.id ?? 0);
+      if (mode === 'bin') return await this.openBins(tx, companyId, actor, loc, input, note, snapshot);
 
       let productIds: string[];
       if (mode === 'full') {
@@ -105,6 +109,99 @@ export class CountService {
     });
   }
 
+  /**
+   * Opens a count of the bins of a location, or of one container: a line for each product in each bin, and each batch of it, as the
+   * bin ledger stood at that moment. Bins blocked from counting are left out.
+   */
+  private async openBins(tx: Tx, companyId: string, actor: DocActor, loc: StockLocationRow, input: CountInput, note: string, snapshot: number): Promise<{ id: string; number: string; lines: number }> {
+    if (loc.binMode === 'off') throw new StockError(`${loc.name} does not use bins. Count it by product, or switch bins on first.`, 'BINS_OFF');
+    let scope = sql`true`;
+    let scopeBinId: string | null = null;
+    if (typeof input.scopeBinId === 'string' && input.scopeBinId !== '') {
+      const [node] = await tx.select({ id: stockBins.id, path: stockBins.path }).from(stockBins).where(and(eq(stockBins.id, input.scopeBinId), eq(stockBins.locationId, loc.id), eq(stockBins.companyId, companyId))).limit(1);
+      if (node === undefined) throw new StockError('That place to count could not be found in this location.', 'NOT_FOUND');
+      scopeBinId = node.id;
+      scope = sql`(b.path = ${node.path} OR (b.path >= ${`${node.path}/`} AND b.path < ${`${node.path}0`}))`;
+    }
+    const binSnapshot = Number([...(await tx.execute<{ id: string }>(sql`SELECT COALESCE(max(id), 0) AS id FROM stock_bin_movements`))][0]?.id ?? 0);
+    const found = [
+      ...(await tx.execute<{ product_id: string; bin_id: string; lot_code: string | null; lot_expires_on: string | null; q: string }>(sql`
+        SELECT bm.product_id, bm.bin_id, l.code AS lot_code, l.expires_on::text AS lot_expires_on, sum(bm.quantity) AS q
+        FROM stock_bin_movements bm
+        JOIN stock_bins b ON b.id = bm.bin_id
+        JOIN products p ON p.id = bm.product_id AND p.deleted_at IS NULL AND p.inventory_kind = 'inventory'
+        LEFT JOIN stock_lots l ON l.id = bm.lot_id
+        WHERE bm.location_id = ${loc.id}::uuid AND bm.id <= ${binSnapshot} AND NOT b.block_count AND ${scope}
+        GROUP BY bm.product_id, bm.bin_id, l.code, l.expires_on, b.pick_sequence, b.full_code
+        HAVING sum(bm.quantity) <> 0
+        ORDER BY b.pick_sequence NULLS LAST, b.full_code, bm.product_id, l.code
+        LIMIT ${MAX_FULL_COUNT_LINES + 1}`)),
+    ];
+    if (found.length > MAX_FULL_COUNT_LINES) throw new StockError(`That is more than one count can list (${String(MAX_FULL_COUNT_LINES)} lines). Count a smaller part, an aisle at a time.`, 'TOO_MANY');
+    const id = crypto.randomUUID();
+    const number = await nextNumber(this.deps, tx, 'stock_count', companyId, id);
+    await tx.insert(stockDocuments).values({ id, companyId, number, kind: 'count', state: 'counting', fromLocationId: loc.id, countMode: 'bin', blind: input.blind === true, snapshotMovementId: snapshot, snapshotBinMovementId: binSnapshot, scopeBinId, note, createdBy: actor.id });
+    for (let i = 0; i < found.length; i += 500) {
+      await tx.insert(stockDocumentLines).values(
+        found.slice(i, i + 500).map((r, j) => ({ documentId: id, lineNo: i + j + 1, productId: r.product_id, binId: r.bin_id, lotCode: r.lot_code, lotExpiresOn: r.lot_expires_on, expectedQuantity: round(Number(r.q)) })),
+      );
+    }
+    await logStep(this.deps, tx, { id, companyId, kind: 'count' }, 'opened', actor, null, 'counting', { outcome: { number, location: loc.code, mode: 'bin', blind: input.blind === true, lines: found.length, snapshot, binSnapshot, scope: scopeBinId } });
+    return { id, number, lines: found.length };
+  }
+
+  /**
+   * Writes down what was found in each bin: the product, the bin, the batch if there is one, and how many. Something not on the list
+   * is added to it. The bin must be one of this location that may be counted.
+   */
+  async recordBins(companyId: string, actor: DocActor, id: string, entries: unknown): Promise<{ counted: number }> {
+    const checked = checkBinCountEntries(entries);
+    if (!checked.ok) throw new StockError(checked.error, 'BAD_LINES');
+    return await this.deps.db.transaction(async (tx) => {
+      const doc = await lockDocument(tx, companyId, id, 'count');
+      mustBe(doc, ['counting'], 'counted into');
+      if (doc.countMode !== 'bin') throw new StockError('This count is by product, not by bin.', 'NOT_BIN_COUNT');
+      const lines = await documentLines(tx, id);
+      const facts = await productFacts(tx, checked.entries.map((e) => e.productId));
+      const binIds = [...new Set(checked.entries.map((e) => e.binId))];
+      const bins = await tx.select({ id: stockBins.id, isLeaf: stockBins.isLeaf, isActive: stockBins.isActive, blockCount: stockBins.blockCount, code: stockBins.fullCode }).from(stockBins).where(and(inArray(stockBins.id, binIds), eq(stockBins.locationId, doc.fromLocationId ?? ''), eq(stockBins.companyId, companyId)));
+      const key = (productId: string, binId: string | null, lot: string | null) => `${productId}|${binId ?? ''}|${(lot ?? '').toLowerCase()}`;
+      const have = new Map(lines.map((l) => [key(l.productId, l.binId, l.lotCode), l]));
+      if (lines.length + checked.entries.filter((e) => !have.has(key(e.productId, e.binId, e.lotCode))).length > MAX_FULL_COUNT_LINES) throw new StockError('This count is full.', 'TOO_MANY');
+      let next = lines.reduce((m, l) => Math.max(m, l.lineNo), 0);
+      for (const e of checked.entries) {
+        const f = facts.get(e.productId);
+        if (f === undefined || f.deleted) throw new StockError('A counted product could not be found.', 'NO_PRODUCT');
+        const problem = unitProblem(f, e.quantity, 'The counted quantity');
+        if (problem !== null) throw new StockError(problem, 'BAD_QUANTITY');
+        const bin = bins.find((b) => b.id === e.binId);
+        if (bin === undefined || !bin.isLeaf || !bin.isActive) throw new StockError('A bin to count could not be found in this location.', 'NO_BIN');
+        if (bin.blockCount) throw new StockError(`${bin.code} is blocked from counting.`, 'BLOCKED');
+        const existing = have.get(key(e.productId, e.binId, e.lotCode));
+        if (existing === undefined) {
+          next += 1;
+          const expected = await this.binExpected(tx, doc, e.productId, e.binId, e.lotCode);
+          await tx.insert(stockDocumentLines).values({ documentId: id, lineNo: next, productId: e.productId, binId: e.binId, lotCode: e.lotCode, lotExpiresOn: e.expiresOn, expectedQuantity: expected, countedQuantity: e.quantity, countedBy: actor.id, countedAt: sql`now()` });
+        } else {
+          await tx.update(stockDocumentLines).set({ countedQuantity: e.quantity, countedBy: actor.id, countedAt: sql`now()` }).where(eq(stockDocumentLines.id, existing.id));
+        }
+      }
+      await touch(tx, id, {});
+      return { counted: checked.entries.length };
+    });
+  }
+
+  /** What the bin ledger said was in a bin for a product and batch when the count opened. */
+  private async binExpected(tx: Tx, doc: StockDocumentRow, productId: string, binId: string, lotCode: string | null): Promise<number> {
+    const rows = [
+      ...(await tx.execute<{ q: string }>(sql`
+        SELECT COALESCE(sum(bm.quantity), 0) AS q FROM stock_bin_movements bm LEFT JOIN stock_lots l ON l.id = bm.lot_id
+        WHERE bm.location_id = ${doc.fromLocationId ?? ''}::uuid AND bm.product_id = ${productId} AND bm.bin_id = ${binId}::uuid
+          AND bm.id <= ${doc.snapshotBinMovementId ?? 0} AND COALESCE(lower(l.code), '') = ${(lotCode ?? '').toLowerCase()}`)),
+    ];
+    return round(Number(rows[0]?.q ?? 0));
+  }
+
   /** Writes down what was counted, each with who counted it and when. A product not on the list is added to it. */
   async record(companyId: string, actor: DocActor, id: string, entries: unknown): Promise<{ counted: number }> {
     const checked = checkCountEntries(entries);
@@ -112,6 +209,7 @@ export class CountService {
     return await this.deps.db.transaction(async (tx) => {
       const doc = await lockDocument(tx, companyId, id, 'count');
       mustBe(doc, ['counting'], 'counted into');
+      if (doc.countMode === 'bin') throw new StockError('This count is by bin. Count each product in its bin.', 'IS_BIN_COUNT');
       const lines = await documentLines(tx, id);
       const facts = await productFacts(tx, checked.lines.map((l) => l.productId));
       const unlisted = checked.lines.filter((l) => !lines.some((x) => x.productId === l.productId));
@@ -158,7 +256,33 @@ export class CountService {
     });
   }
 
+  /** The same as `work` for a count by bin: what moved in each bin and batch after the snapshot, up to the moment it was counted. */
+  private async workBins(tx: Tx, doc: StockDocumentRow, lines: StockDocumentLineRow[]) {
+    const facts = await productFacts(tx, lines.map((l) => l.productId));
+    const counted = lines.filter((l) => l.countedAt !== null);
+    const until = counted.reduce((latest, l) => (l.countedAt !== null && l.countedAt > latest ? l.countedAt : latest), new Date(0));
+    const moves =
+      counted.length === 0
+        ? []
+        : [
+            ...(await tx.execute<{ product_id: string; bin_id: string; lot: string; quantity: string; recorded_at: Date }>(sql`
+              SELECT bm.product_id, bm.bin_id, COALESCE(lower(l.code), '') AS lot, bm.quantity, bm.recorded_at
+              FROM stock_bin_movements bm LEFT JOIN stock_lots l ON l.id = bm.lot_id
+              WHERE bm.location_id = ${doc.fromLocationId ?? ''}::uuid AND bm.id > ${doc.snapshotBinMovementId ?? 0} AND bm.recorded_at <= ${until.toISOString()}::timestamptz`)),
+          ];
+    return lines.map((l) => {
+      const f = facts.get(l.productId);
+      const base = { line: l, productName: f?.name ?? l.productId, cost: f?.cost ?? 0 };
+      if (l.countedQuantity === null || l.countedAt === null) return { ...base, movedSince: null, variance: null };
+      const at = l.countedAt;
+      const lot = (l.lotCode ?? '').toLowerCase();
+      const moved = moves.filter((m) => m.product_id === l.productId && m.bin_id === l.binId && m.lot === lot && new Date(m.recorded_at) <= at).reduce((n, m) => n + Number(m.quantity), 0);
+      return { ...base, movedSince: round(moved), variance: countVariance(l.expectedQuantity ?? 0, moved, l.countedQuantity) };
+    });
+  }
+
   private async work(tx: Tx, doc: StockDocumentRow, lines: StockDocumentLineRow[]) {
+    if (doc.countMode === 'bin') return await this.workBins(tx, doc, lines);
     const facts = await productFacts(tx, lines.map((l) => l.productId));
     const out: { line: StockDocumentLineRow; productName: string; cost: number; movedSince: number | null; variance: number | null }[] = [];
     for (const l of lines) {
@@ -219,10 +343,28 @@ export class CountService {
         throw new StockError(`The differences are worth ${value.toFixed(2)}, more than can be posted without a second person agreeing.`, 'NEEDS_APPROVAL');
       }
       let adjusted = 0;
-      for (const w of [...counted].sort((a, b) => a.line.productId.localeCompare(b.line.productId))) {
+      const binLines = counted.filter((w) => w.line.binId !== null && (w.variance ?? 0) !== 0);
+      const tracked = binLines.length === 0 ? [] : await tx.select({ id: products.id, tracking: products.tracking }).from(products).where(inArray(products.id, [...new Set(binLines.map((w) => w.line.productId))]));
+      const named = binLines.length === 0 ? [] : await tx.select({ id: stockLots.id, productId: stockLots.productId, code: stockLots.code }).from(stockLots).where(inArray(stockLots.productId, [...new Set(binLines.map((w) => w.line.productId))]));
+      const order = (x: { line: StockDocumentLineRow }, y: { line: StockDocumentLineRow }): number =>
+        [x.line.productId.localeCompare(y.line.productId), (x.line.binId ?? '').localeCompare(y.line.binId ?? ''), (x.line.lotCode ?? '').localeCompare(y.line.lotCode ?? '')].find((c) => c !== 0) ?? 0;
+      for (const w of [...counted].sort(order)) {
         const variance = w.variance ?? 0;
         if (variance !== 0) {
+          // A line in a bin names the bin and the batch, so the stock is added to or taken from exactly where it was counted.
+          let where: { bins?: { binId: string; lotId: string | null; quantity: number }[]; lot?: { code: string; expiresOn: string | null } } = {};
+          if (w.line.binId !== null) {
+            const followed: TrackingKind = tracked.find((t) => t.id === w.line.productId)?.tracking ?? 'none';
+            const lotRow = w.line.lotCode === null ? undefined : named.find((n) => n.productId === w.line.productId && n.code.toLowerCase() === (w.line.lotCode ?? '').toLowerCase());
+            if (variance > 0 && followed !== 'none' && w.line.lotCode === null) throw new StockError(`${w.productName} is followed by batch. Write the batch of what was found.`, 'LOT_NEEDED');
+            if (variance < 0 && w.line.lotCode !== null && lotRow === undefined) throw new StockError(`Batch ${w.line.lotCode} of ${w.productName} could not be found.`, 'NO_LOT');
+            where = {
+              bins: [{ binId: w.line.binId, lotId: variance < 0 ? (lotRow?.id ?? null) : null, quantity: Math.abs(variance) }],
+              ...(variance > 0 && followed !== 'none' && w.line.lotCode !== null ? { lot: { code: w.line.lotCode, expiresOn: w.line.lotExpiresOn } } : {}),
+            };
+          }
           await this.deps.ledger.post(tx, {
+            ...where,
             companyId,
             productId: w.line.productId,
             locationId: doc.fromLocationId ?? '',

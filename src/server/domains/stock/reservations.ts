@@ -117,7 +117,7 @@ export class StockReservations {
     const grid = new Map<string, Map<string, number>>();
     for (const r of rows) {
       const perLocation = grid.get(r.locationId) ?? new Map<string, number>();
-      perLocation.set(r.productId, round((perLocation.get(r.productId) ?? 0) + Math.max(0, round(r.onHand - r.reserved))));
+      perLocation.set(r.productId, round((perLocation.get(r.productId) ?? 0) + Math.max(0, round(r.onHand - r.reserved - r.unavailable))));
       grid.set(r.locationId, perLocation);
     }
     const plan = planSourcing(remaining, candidates.map((c) => ({ locationId: c.id, code: c.code })), grid);
@@ -129,7 +129,7 @@ export class StockReservations {
     const reserved: Reserved[] = [];
     for (const a of plan.allocations) {
       // Take it from the shards of that place with the most free, so a hot product spreads over its shards.
-      const shards = rows.filter((r) => r.productId === a.productId && r.locationId === a.locationId).map((r) => ({ shard: r.shard, free: round(r.onHand - r.reserved) })).sort((x, y) => (y.free === x.free ? x.shard - y.shard : y.free - x.free));
+      const shards = rows.filter((r) => r.productId === a.productId && r.locationId === a.locationId).map((r) => ({ shard: r.shard, free: round(r.onHand - r.reserved - r.unavailable) })).sort((x, y) => (y.free === x.free ? x.shard - y.shard : y.free - x.free));
       let left = a.quantity;
       for (const s of shards) {
         if (left <= 0) break;
@@ -350,8 +350,8 @@ export class StockReservations {
       .for('update');
     const made: string[] = [];
     let left = input.quantity;
-    for (const r of [...rows].sort((x, y) => round(y.onHand - y.reserved) - round(x.onHand - x.reserved))) {
-      const take = Math.min(left, Math.max(0, round(r.onHand - r.reserved)));
+    for (const r of [...rows].sort((x, y) => round(y.onHand - y.reserved - y.unavailable) - round(x.onHand - x.reserved - x.unavailable))) {
+      const take = Math.min(left, Math.max(0, round(r.onHand - r.reserved - r.unavailable)));
       if (take <= 0) continue;
       await tx
         .update(stockBalances)
@@ -579,7 +579,7 @@ export class StockReservations {
         .where(and(eq(stockBalances.productId, input.productId), inArray(stockBalances.locationId, places)))
         .orderBy(asc(stockBalances.locationId), asc(stockBalances.shard))
         .for('update');
-      const shards = rows.filter((r) => r.locationId === target.id).map((r) => ({ shard: r.shard, free: round(r.onHand - r.reserved) })).sort((x, y) => (y.free === x.free ? x.shard - y.shard : y.free - x.free));
+      const shards = rows.filter((r) => r.locationId === target.id).map((r) => ({ shard: r.shard, free: round(r.onHand - r.reserved - r.unavailable) })).sort((x, y) => (y.free === x.free ? x.shard - y.shard : y.free - x.free));
       const free = round(shards.reduce((sum, s) => sum + Math.max(0, s.free), 0));
       if (free < amount) throw new StockError(`${target.name} has ${String(free)} free of this product, and ${String(amount)} is needed.`, 'INSUFFICIENT');
 
