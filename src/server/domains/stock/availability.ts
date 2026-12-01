@@ -6,11 +6,13 @@ import type { SalesChannel } from '@/lib/stock';
 export interface Availability {
   onHand: number;
   reserved: number;
-  /** What can still be promised: on hand minus reserved, over the places this channel may sell from. */
+  /** The part of on hand that sits in bins that cannot be sold (quarantine, damaged). */
+  unavailable: number;
+  /** What can still be promised: on hand minus reserved minus what sits in bins that cannot be sold, over the places this channel may sell from. */
   available: number;
 }
 
-const NONE: Availability = { onHand: 0, reserved: 0, available: 0 };
+const NONE: Availability = { onHand: 0, reserved: 0, unavailable: 0, available: 0 };
 
 /**
  * The one definition of "available": the sum over the active, sellable locations that sell to this channel of on hand minus
@@ -23,8 +25,8 @@ export class StockAvailability {
     const out = new Map<string, Availability>();
     const ids = [...new Set(productIds)];
     if (ids.length === 0) return out;
-    const rows = await this.db.execute<{ product_id: string; on_hand: string; reserved: string }>(sql`
-      SELECT b.product_id, sum(b.on_hand) AS on_hand, sum(b.reserved) AS reserved
+    const rows = await this.db.execute<{ product_id: string; on_hand: string; reserved: string; unavailable: string }>(sql`
+      SELECT b.product_id, sum(b.on_hand) AS on_hand, sum(b.reserved) AS reserved, sum(b.unavailable) AS unavailable
       FROM stock_balances b
       JOIN stock_locations l ON l.id = b.location_id
       WHERE b.product_id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
@@ -34,7 +36,8 @@ export class StockAvailability {
     for (const r of rows) {
       const onHand = Number(r.on_hand);
       const reserved = Number(r.reserved);
-      out.set(r.product_id, { onHand, reserved, available: roundQty(onHand - reserved) });
+      const unavailable = Number(r.unavailable);
+      out.set(r.product_id, { onHand, reserved, unavailable, available: roundQty(onHand - reserved - unavailable) });
     }
     for (const id of ids) if (!out.has(id)) out.set(id, NONE);
     return out;
@@ -54,7 +57,7 @@ export class StockAvailability {
     const ids = [...new Set(productIds)];
     if (ids.length === 0 || branchIds.length === 0) return out;
     const rows = await this.db.execute<{ branch_id: string | null; product_id: string; free: string }>(sql`
-      SELECT l.branch_id, b.product_id, sum(greatest(b.on_hand - b.reserved, 0)) AS free
+      SELECT l.branch_id, b.product_id, sum(greatest(b.on_hand - b.reserved - b.unavailable, 0)) AS free
       FROM stock_balances b
       JOIN stock_locations l ON l.id = b.location_id
       JOIN products p ON p.id = b.product_id AND p.inventory_kind = 'inventory'

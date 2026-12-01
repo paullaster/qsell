@@ -559,6 +559,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'stock:read',
       },
       {
+        id: 'stock-bins',
+        title: 'Bins and layout',
+        name: 'stock-bins',
+        href: '/admin/inventory/bins',
+        description: 'The zones, aisles, racks and bins inside each location',
+        icon: 'Layers',
+        permission: 'stock:bins_view',
+      },
+      {
         id: 'stock-transfers',
         title: 'Stock transfers',
         name: 'stock-transfers',

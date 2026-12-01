@@ -30,7 +30,7 @@ async function withLedgerAvailability(products: PublicProduct[]): Promise<Public
   const found = await container.stockAvailability.forProducts(products.map((p) => p.id), 'ecommerce');
   return products.map((p) => {
     const a = found.get(p.id);
-    return a === undefined ? p : { ...p, stockQuantity: a.onHand, reservedQuantity: a.reserved };
+    return a === undefined ? p : { ...p, stockQuantity: a.onHand, reservedQuantity: a.reserved + a.unavailable };
   });
 }
 
@@ -69,7 +69,7 @@ async function withKitAvailability(products: PublicProduct[]): Promise<PublicPro
     const found = await container.stockAvailability.forProducts(partIds, 'ecommerce');
     for (const [id, a] of found) {
       const part = parts.get(id);
-      if (part !== undefined) parts.set(id, { ...part, stock: a.onHand, reserved: a.reserved });
+      if (part !== undefined) parts.set(id, { ...part, stock: a.onHand, reserved: a.reserved + a.unavailable });
     }
   }
   return products.map((p) => {

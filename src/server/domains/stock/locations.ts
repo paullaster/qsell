@@ -80,6 +80,9 @@ export class StockLocationService {
     const checked = checkLocation(input);
     if (!checked.ok) throw new StockError(checked.error, 'BAD_LOCATION');
     await this.branchOk(companyId, checked.location.branchId);
+    if (checked.location.allowNegative && current.binMode !== 'off') {
+      throw new StockError('This location uses bins, and a bin cannot hold less than nothing. Switch bins off before letting it go below zero.', 'BINS_ON');
+    }
     try {
       const [row] = await this.db
         .update(stockLocations)

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { currencies, products, purchaseOrderEvents, purchaseOrderLines, purchaseOrders, rgnLines, rgns, unitsOfMeasure, vendorSettings, vendors, type PurchaseOrderStatus, type RgnRow } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
-import { acceptedOf, checkRgnHeader, checkRgnLine, mostAcceptable, receiptStatus, sameUnit, type RgnHeaderForm, type RgnLineForm } from '@/lib/rgn';
+import { acceptedOf, batchProblem, checkRgnHeader, checkRgnLine, lotInputOf, mostAcceptable, receiptStatus, sameUnit, type RgnHeaderForm, type RgnLineForm } from '@/lib/rgn';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { FxService } from '@/server/domains/finance/fx-service';
@@ -40,15 +40,34 @@ export class RgnService {
     return Number(s?.t ?? '0');
   }
 
+  /**
+   * Whether stock received now goes into a location that uses bins: the per-location ledger is on and the default location, where
+   * receipts go, is switched on for bins. Only then does a product followed by batch need its batch on the note.
+   */
+  private async receiptsGoIntoBins(db: Tx | DrizzleDb, companyId: string): Promise<boolean> {
+    const [r] = [
+      ...(await db.execute<{ on: boolean }>(sql`
+        SELECT (coalesce((SELECT ledger_mode FROM stock_settings WHERE company_id = ${companyId}::uuid), false)
+                AND EXISTS (SELECT 1 FROM stock_locations WHERE company_id = ${companyId}::uuid AND is_default AND bin_mode <> 'off')) AS "on"`)),
+    ];
+    return r?.on === true;
+  }
+
   /** What is still to come on an order, line by line: the starting point of a new note. */
   async outstanding(companyId: string, poId: string) {
     const [po] = await this.db.select().from(purchaseOrders).where(and(eq(purchaseOrders.companyId, companyId), eq(purchaseOrders.id, poId)));
     if (po === undefined) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
     const lines = await this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, poId)).orderBy(asc(purchaseOrderLines.position));
     const tolerance = await this.toleranceOf(this.db, companyId);
+    const productIds = [...new Set(lines.flatMap((l) => (l.productId === null ? [] : [l.productId])))];
+    const tracked = productIds.length === 0 ? [] : await this.db.select({ id: products.id, tracking: products.tracking, shelfLifeDays: products.shelfLifeDays }).from(products).where(inArray(products.id, productIds));
+    const intoBins = tracked.some((p) => p.tracking !== 'none') && (await this.receiptsGoIntoBins(this.db, companyId));
     return {
       po,
       lines: lines.map((l) => ({
+        tracking: tracked.find((p) => p.id === l.productId)?.tracking ?? 'none',
+        shelfLifeDays: tracked.find((p) => p.id === l.productId)?.shelfLifeDays ?? null,
+        batchNeeded: intoBins && (tracked.find((p) => p.id === l.productId)?.tracking ?? 'none') !== 'none',
         id: l.id,
         description: l.description,
         unit: l.unit,
@@ -94,7 +113,8 @@ export class RgnService {
       }
       await tx.insert(rgnLines).values(kept.map((l) => {
         const rejected = l.rejected.trim() === '' ? '0' : l.rejected.trim();
-        return { rgnId, poLineId: l.poLineId, delivered: l.delivered.trim(), accepted: String(acceptedOf(l)), rejected, rejectReason: Number(rejected) > 0 ? l.rejectReason : null };
+        const clean = (v: string | undefined): string | null => (v === undefined || v.trim() === '' ? null : v.trim());
+        return { rgnId, poLineId: l.poLineId, delivered: l.delivered.trim(), accepted: String(acceptedOf(l)), rejected, rejectReason: Number(rejected) > 0 ? l.rejectReason : null, lotCode: clean(l.lotCode), lotMadeOn: clean(l.madeOn), lotExpiresOn: clean(l.expiresOn), supplierLot: clean(l.supplierLot) };
       }));
       return { id: rgnId };
     });
@@ -123,6 +143,7 @@ export class RgnService {
       const poLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, r.poId)).for('update');
       const tolerance = await this.toleranceOf(tx, ctx.companyId);
       const [{ base } = { base: 'KES' }] = await tx.select({ base: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
+      const intoBins = await this.receiptsGoIntoBins(tx, ctx.companyId);
       const { number } = await this.numbering.assign('rgn', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'rgn', id } }, tx);
       for (const l of lines) {
         const pl = poLines.find((x) => x.id === l.poLineId);
@@ -131,7 +152,7 @@ export class RgnService {
         if (Number(l.accepted) > room + 1e-9) throw new FinanceError('OVER_RECEIPT', `“${pl.description}”: ${l.accepted} accepted, but only ${String(room)} more is allowed on the order${tolerance > 0 ? ` (with ${String(tolerance)}% tolerance)` : ''}. Refuse the extra, or amend the order first.`);
         let unitCost: string | null = null;
         if (pl.productId !== null && Number(l.accepted) > 0) {
-          const [p] = await tx.select({ unitId: products.baseUnitId, name: products.name, inventoryKind: products.inventoryKind }).from(products).where(eq(products.id, pl.productId));
+          const [p] = await tx.select({ unitId: products.baseUnitId, name: products.name, inventoryKind: products.inventoryKind, tracking: products.tracking, shelfLifeDays: products.shelfLifeDays }).from(products).where(eq(products.id, pl.productId));
           const [u] = p === undefined ? [] : await tx.select({ code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(unitsOfMeasure).where(eq(unitsOfMeasure.id, p.unitId));
           if (u !== undefined && !sameUnit(pl.unit, u)) throw new FinanceError('UNIT_MISMATCH', `“${pl.description}” is ordered in ${pl.unit}, but ${p?.name ?? 'the product'} is counted in ${u.name}. Amend the order line to the same unit first.`);
           // Stock from an order in another currency costs what it is worth in the books' currency on the day it arrived.
@@ -139,7 +160,14 @@ export class RgnService {
           const net = Number(pl.unitPrice) * (1 - Number(pl.discountPercent) / 100) * Number(rate);
           if (p?.inventoryKind === 'inventory') {
             unitCost = net.toFixed(4);
-            await applyStockDelta(tx, { productId: pl.productId, delta: Number(l.accepted), costPrice: Number(unitCost), changeType: 'purchase_order_receipt', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Received on ${number} against ${po.number ?? 'an order'}; vendor delivery note ${r.deliveryNoteNo}` });
+            // A product followed by batch that goes into a location with bins arrives with its batch, or the note is not posted.
+            const batched = intoBins && p.tracking !== 'none';
+            const batch = { lotCode: l.lotCode ?? '', madeOn: l.lotMadeOn ?? '', expiresOn: l.lotExpiresOn ?? '', supplierLot: l.supplierLot ?? '' };
+            if (batched) {
+              const why = batchProblem(batch, p);
+              if (why !== null) throw new FinanceError('BATCH_NEEDED', `“${pl.description}”: ${why}`);
+            }
+            await applyStockDelta(tx, { productId: pl.productId, delta: Number(l.accepted), costPrice: Number(unitCost), ...(batched ? { lot: lotInputOf(batch) } : {}), changeType: 'purchase_order_receipt', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Received on ${number} against ${po.number ?? 'an order'}; vendor delivery note ${r.deliveryNoteNo}` });
           }
         }
         await tx.update(rgnLines).set({ unitCost }).where(eq(rgnLines.id, l.id));
@@ -194,7 +222,7 @@ export class RgnService {
           const [p] = await tx.select({ stock: products.stockQuantity, name: products.name, inventoryKind: products.inventoryKind }).from(products).where(eq(products.id, pl.productId)).for('update');
           if (p?.inventoryKind === 'inventory') {
             if (p.stock < Number(l.accepted)) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${l.accepted} cannot be taken out: some was sold. Use a purchase return.`);
-            await applyStockDelta(tx, { productId: pl.productId, delta: -Number(l.accepted), changeType: 'purchase_receipt_reversal', referenceId: r.number ?? id, actor: ctx.actor.id ?? 'system', note: `Reversal of ${r.number ?? 'a note'}: ${text.slice(0, 200)}` });
+            await applyStockDelta(tx, { productId: pl.productId, delta: -Number(l.accepted), ...(l.lotCode === null ? {} : { fromLot: l.lotCode }), changeType: 'purchase_receipt_reversal', referenceId: r.number ?? id, actor: ctx.actor.id ?? 'system', note: `Reversal of ${r.number ?? 'a note'}: ${text.slice(0, 200)}` });
           }
         }
         await tx.update(purchaseOrderLines).set({ receivedQuantity: String(Math.max(0, Math.round((Number(pl.receivedQuantity) - Number(l.accepted)) * 1000) / 1000)) }).where(eq(purchaseOrderLines.id, pl.id));

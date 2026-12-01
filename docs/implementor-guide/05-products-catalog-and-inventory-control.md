@@ -212,6 +212,7 @@ A **package** is one product made of **choices**, for a business whose customers
   - System freezes an inventory snapshot at count initiation: **Cashiers keep selling!**
   - Reconciliation view highlights positive/negative variances with KES financial impact.
   - Manager approves count, posting adjustment entries to the stock ledger.
+  - **Count by bin.** For a location that uses bins ([Guide 18](18-bins-and-layout.md)), choose *Count by bin* when opening a count, and optionally one aisle or bin. The count lists each product in each bin, batch by batch, with what the bin ledger says it should hold. Staff write what they find on each line; something found that is not on the list is added with its bin, and its batch and expiry date if it has them. Differences are posted to the bin they were found in, a sale made while counting is not taken for a loss, and bins blocked from counting are left out. A product followed by batch that turns up with no batch cannot be posted until the batch is written.
 
 ### Sub-Module 11: Stock Ledger & Cutover (`/admin/inventory/ledger`)
 - The single source of truth: An immutable, append-only log of every physical movement (receipts, sales dispatches, transfers, adjustments, returns, write-offs).

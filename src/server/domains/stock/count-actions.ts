@@ -2,7 +2,7 @@
 
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
-import { decisionLog, stockDocuments, stockLocations, users } from '@/server/db/drizzle/schema';
+import { decisionLog, stockBins, stockDocuments, stockLocations, users } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { isCountState } from '@/lib/stock-documents';
@@ -29,6 +29,11 @@ export interface CountLineView {
   id: string;
   productId: string;
   productName: string;
+  /** A count by bin: where the line is and its batch, as counted. */
+  binId: string | null;
+  binCode: string | null;
+  lotCode: string | null;
+  lotExpiresOn: string | null;
   /** Hidden from the counter of a blind count until it is handed in. */
   expected: number | null;
   movedSince: number | null;
@@ -55,6 +60,8 @@ export interface CountDetail {
   blind: boolean;
   note: string;
   location: { id: string; code: string; name: string };
+  /** A count by bin limited to one container or bin: its code. Empty when it covers the whole location. */
+  scope: string | null;
   createdAt: string;
   lines: CountLineView[];
   steps: CountStep[];
@@ -130,6 +137,9 @@ export async function stockCountAction(id: unknown) {
     const [place] = await drizzleDb.select({ id: stockLocations.id, code: stockLocations.code, name: stockLocations.name }).from(stockLocations).where(eq(stockLocations.id, doc.fromLocationId ?? ''));
     const log = await drizzleDb.select().from(decisionLog).where(and(eq(decisionLog.companyId, ctx.companyId), eq(decisionLog.subjectType, 'stock_count'), eq(decisionLog.subjectId, doc.id))).orderBy(decisionLog.occurredAt);
     const names = await namesOf([...log.map((l) => l.actorId), ...view.lines.map((l) => l.line.countedBy)]);
+    const binIds = [...new Set([...view.lines.flatMap((l) => (l.line.binId === null ? [] : [l.line.binId])), ...(doc.scopeBinId === null ? [] : [doc.scopeBinId])])];
+    const binRows = binIds.length === 0 ? [] : await drizzleDb.select({ id: stockBins.id, code: stockBins.fullCode }).from(stockBins).where(inArray(stockBins.id, binIds));
+    const binCode = (binId: string | null): string | null => (binId === null ? null : (binRows.find((b) => b.id === binId)?.code ?? null));
     return {
       id: doc.id,
       number: doc.number,
@@ -138,11 +148,16 @@ export async function stockCountAction(id: unknown) {
       blind: doc.blind,
       note: doc.note,
       location: place ?? { id: doc.fromLocationId ?? '', code: '?', name: 'Unknown location' },
+      scope: binCode(doc.scopeBinId),
       createdAt: doc.createdAt.toISOString(),
       lines: view.lines.map((l) => ({
         id: l.line.id,
         productId: l.line.productId,
         productName: l.productName,
+        binId: l.line.binId,
+        binCode: binCode(l.line.binId),
+        lotCode: l.line.lotCode,
+        lotExpiresOn: l.line.lotExpiresOn,
         expected: l.expected,
         movedSince: l.movedSince,
         counted: l.line.countedQuantity,
@@ -167,6 +182,7 @@ export async function openStockCountAction(input: unknown) {
       mode: i.mode,
       blind: i.blind === true,
       productIds: i.productIds,
+      scopeBinId: i.scopeBinId,
       note: typeof i.note === 'string' ? i.note : '',
     });
   }, [ROOT]);
@@ -176,6 +192,16 @@ export async function recordStockCountAction(id: unknown, entries: unknown) {
   return await runStock('stock:count', async (ctx) => {
     const lines = Array.isArray(entries) ? entries.map((e) => ({ productId: objectOf(e).productId, quantity: objectOf(e).quantity })) : [];
     return await getContainer().stockCounts.record(ctx.companyId, { id: ctx.userId }, idOf(id, 'count'), lines);
+  }, [ROOT]);
+}
+
+/** What was found in each bin of a count by bin: the product, the bin, the batch if any, and how many. */
+export async function recordBinCountAction(id: unknown, entries: unknown) {
+  return await runStock('stock:count', async (ctx) => {
+    const lines = Array.isArray(entries)
+      ? entries.map((e) => ({ productId: objectOf(e).productId, binId: objectOf(e).binId, lotCode: objectOf(e).lotCode, expiresOn: objectOf(e).expiresOn, quantity: objectOf(e).quantity }))
+      : [];
+    return await getContainer().stockCounts.recordBins(ctx.companyId, { id: ctx.userId }, idOf(id, 'count'), lines);
   }, [ROOT]);
 }
 

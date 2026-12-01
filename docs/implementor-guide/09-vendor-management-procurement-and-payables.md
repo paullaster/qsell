@@ -103,6 +103,7 @@ graph TD
   - When the delivery truck arrives, warehouse staff inspect physical boxes.
   - Record line-by-line acceptance (e.g. Ordered: 100, Received Good: 95, Damaged: 5).
   - Automatically posts the accounting accrual: `Dr Inventory / Cr Goods Received Not Invoiced (GRNI)`.
+  - **Batch and expiry date.** For a product that is followed by batch (see [Guide 18](18-bins-and-layout.md)), when the stock is going into a location that uses bins, the line shows *Batch number*, *Made on*, *Expires on* and *Vendor's batch*. The batch number is needed to post; the expiry date is needed too when the product is followed by expiry date, and is filled in from the day it was made if the product has a shelf life. Posting without them is refused with the line named. A batch received again joins the stock in that batch, and a batch keeps its first expiry date. Reversing the note takes the stock back out of that same batch. These fields do not appear for products that are not followed by batch, nor while receipts go into a location that does not use bins.
 
 ### Goods sent back to vendors (`/admin/vendors/returns`)
 - **Against a received goods note.** From the note, *Send goods back to the vendor*: choose how much of each line goes back and why. Another person posts it; posting takes the stock out at the cost it came in at and lowers what is received on the order.
@@ -183,6 +184,7 @@ graph TD
 3. The lines auto-populate with the ordered items: *"100 units of 500W Panels"*.
 4. Enter the vendor's physical **Delivery Note Number** (e.g. `DN-88192`).
 5. In the **Received Qty** column, type `100`.
+5a. For a product followed by batch that goes into bins, also write the batch number from the carton and the expiry date.
 6. If 2 panels are shattered upon inspection, enter `Accepted: 98`, `Rejected: 2`, and select Rejection Reason: *"Physical Transit Damage"*.
 7. Click **Post Goods Receipt (RGN)**.
 8. The system updates warehouse stock immediately by 98 units, posts the GRNI accrual in the general ledger, and generates formal PDF RGN documentation for the delivery driver.

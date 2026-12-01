@@ -3867,6 +3867,16 @@ export const products = pgTable(
       .$type<'inventory' | 'non_inventory' | 'service'>()
       .notNull()
       .default('inventory'),
+    /** Whether stock of this product is followed by batch (`lot`) and by batch and expiry date (`lot_expiry`) inside the bins of a location. */
+    tracking: text('tracking').$type<'none' | 'lot' | 'lot_expiry'>().notNull().default('none'),
+    /** How long the product keeps from the day it was made, so an expiry date can be suggested when it is received. */
+    shelfLifeDays: integer('shelf_life_days'),
+    /** How many days before its expiry stock of this product counts as near expiry; empty means 30. */
+    nearExpiryDays: integer('near_expiry_days'),
+    /** The class of bin the product must be put in (cold, secure, hazardous); empty when any bin will do. */
+    storageClass: text('storage_class'),
+    /** How fast it sells, set by hand: A is fast. Used by put-away rules that keep fast sellers near the dock. */
+    velocityClass: text('velocity_class'),
     /**
      * Whether this product is sold to customers at all (web shop, quotes, orders and the invoices made from them). Kept in step with
      * the business classification by the database itself (`item_types_cascade_trg`): the classification says whether its products may
@@ -3948,6 +3958,11 @@ export const products = pgTable(
     check('products_package_only_not_packaging_chk', sql`NOT ${t.soldOnlyInPackages} OR NOT ${t.isCheckoutPackaging}`),
     check('products_volume_chk', sql`${t.volumeLitres} IS NULL OR (${t.volumeLitres} > 0 AND ${t.volumeLitres} <= 1000000)`),
     check('products_min_order_qty_chk', sql`${t.minOrderQty} IS NULL OR ${t.minOrderQty} > 0`),
+    check('products_storage_class_chk', sql`${t.storageClass} IS NULL OR ${t.storageClass} IN ('ambient','chilled','frozen','secure','hazard')`),
+    check('products_velocity_class_chk', sql`${t.velocityClass} IS NULL OR ${t.velocityClass} IN ('A','B','C')`),
+    check('products_tracking_chk', sql`${t.tracking} IN ('none','lot','lot_expiry')`),
+    check('products_shelf_life_chk', sql`${t.shelfLifeDays} IS NULL OR (${t.shelfLifeDays} > 0 AND ${t.shelfLifeDays} <= 36500)`),
+    check('products_near_expiry_chk', sql`${t.nearExpiryDays} IS NULL OR (${t.nearExpiryDays} >= 0 AND ${t.nearExpiryDays} <= 3650)`),
     check('products_max_order_qty_chk', sql`${t.maxOrderQty} IS NULL OR ${t.maxOrderQty} > 0`),
     check(
       'products_order_qty_range_chk',
@@ -4218,6 +4233,16 @@ export const stockLocations = pgTable(
     isActive: boolean('is_active').notNull().default(true),
     /** Reserved for bins and zones inside a location; unused until then. */
     parentId: uuid('parent_id'),
+    /** Bins inside the location: off (none), track (recorded) or directed (tasks). Design: docs/architecture/bins-and-putaway.md §4.1. */
+    binMode: text('bin_mode').notNull().default('off'),
+    /** The company's own names for the levels, outermost first (1 to 5). */
+    binLevels: jsonb('bin_levels').$type<string[]>(),
+    binCodeSeparator: text('bin_code_separator').notNull().default('-'),
+    binsWentLiveAt: timestamp('bins_went_live_at', { withTimezone: true }),
+    /** Stock that cannot be sold is marked inside the bins ('column') or kept in a location of its own ('locations'). */
+    binUnavailableHandling: text('bin_unavailable_handling').notNull().default('column'),
+    /** Who chooses the bin when a sale takes stock in Track mode: the system by rule, or a person afterwards. */
+    binPicking: text('bin_picking').notNull().default('system'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -4233,6 +4258,166 @@ export const stockLocations = pgTable(
       sql`${t.kind} IN ('warehouse','store','van','quarantine','damaged','consignment_in','transit')`,
     ),
     check('stock_locations_default_active_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+    check('stock_locations_bin_mode_chk', sql`${t.binMode} IN ('off','track','directed')`),
+    check('stock_locations_bin_unavailable_chk', sql`${t.binUnavailableHandling} IN ('column','locations')`),
+    check('stock_locations_bin_picking_chk', sql`${t.binPicking} IN ('system','manual')`),
+    check('stock_locations_bin_separator_chk', sql`${t.binCodeSeparator} IN ('-','.','/',':')`),
+    check('stock_locations_bin_levels_chk', sql`${t.binLevels} IS NULL OR (jsonb_typeof(${t.binLevels}) = 'array' AND jsonb_array_length(${t.binLevels}) BETWEEN 1 AND 5)`),
+    check('stock_locations_bin_mode_levels_chk', sql`${t.binMode} = 'off' OR ${t.binLevels} IS NOT NULL`),
+  ],
+);
+
+/** What a bin is for and what may be done in it. Ten are made for every company; a company may add its own. */
+export const stockBinTypes = pgTable(
+  'stock_bin_types',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    role: text('role').notNull(),
+    countsAsAvailable: boolean('counts_as_available').notNull(),
+    allowsReceipt: boolean('allows_receipt').notNull(),
+    allowsPutaway: boolean('allows_putaway').notNull(),
+    allowsPick: boolean('allows_pick').notNull(),
+    allowsDispatch: boolean('allows_dispatch').notNull(),
+    allowsCount: boolean('allows_count').notNull(),
+    defaultMixing: text('default_mixing').notNull().default('any'),
+    isSystem: boolean('is_system').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_bin_types_company_code_uidx').on(t.companyId, sql`lower(${t.code})`),
+    check(
+      'stock_bin_types_role_chk',
+      sql`${t.role} IN ('storage','pick_face','bulk','receiving','dispatch','quarantine','damaged','returns','floor_stack','van_shelf')`,
+    ),
+    check('stock_bin_types_mixing_chk', sql`${t.defaultMixing} IN ('any','one_product','one_lot')`),
+  ],
+);
+
+/**
+ * The structure of a location: containers (zone, aisle, rack) and the bins inside them. Only a leaf holds stock. A trigger keeps the
+ * tree honest (parent in the same location, one level down, never under a leaf).
+ */
+export const stockBins = pgTable(
+  'stock_bins',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'restrict' }),
+    parentId: uuid('parent_id').references((): AnyPgColumn => stockBins.id, { onDelete: 'restrict' }),
+    level: smallint('level').notNull(),
+    segment: text('segment').notNull(),
+    fullCode: text('full_code').notNull(),
+    /** Segments joined by `/`, for finding everything under an aisle with a prefix search. */
+    path: text('path').notNull(),
+    binTypeId: uuid('bin_type_id').references(() => stockBinTypes.id, { onDelete: 'restrict' }),
+    /** The short code printed on the shelf label and scanned. It never changes when the bin is renamed. */
+    labelCode: text('label_code')
+      .notNull()
+      .default(sql`'B' || lpad(nextval('stock_bin_label_seq')::text, 7, '0')`),
+    isLeaf: boolean('is_leaf').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    isSystem: boolean('is_system').notNull().default(false),
+    blockInbound: boolean('block_inbound').notNull().default(false),
+    blockOutbound: boolean('block_outbound').notNull().default(false),
+    blockCount: boolean('block_count').notNull().default(false),
+    blockReason: text('block_reason'),
+    pickSequence: integer('pick_sequence'),
+    ranking: smallint('ranking').notNull().default(50),
+    storageClass: text('storage_class').notNull().default('ambient'),
+    mixing: text('mixing'),
+    capacityUnits: quantity('capacity_units'),
+    capacityWeightKg: quantity('capacity_weight_kg'),
+    capacityVolumeM3: quantity('capacity_volume_m3'),
+    capacityPositions: integer('capacity_positions'),
+    usedWeightKg: quantity('used_weight_kg').notNull().default(0),
+    usedVolumeM3: quantity('used_volume_m3').notNull().default(0),
+    usedPositions: integer('used_positions').notNull().default(0),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+    retiredReason: text('retired_reason'),
+  },
+  (t) => [
+    uniqueIndex('stock_bins_location_code_uidx').on(t.locationId, sql`lower(${t.fullCode})`),
+    uniqueIndex('stock_bins_company_label_uidx').on(t.companyId, t.labelCode),
+    uniqueIndex('stock_bins_one_system_uidx')
+      .on(t.locationId)
+      .where(sql`${t.isSystem}`),
+    index('stock_bins_path_idx').using('btree', t.locationId, sql`${t.path} text_pattern_ops`),
+    index('stock_bins_parent_idx').on(t.parentId),
+    // The search for an empty place to put stock away (used from the put-away rules on).
+    index('stock_bins_empty_search_idx')
+      .on(t.locationId, t.storageClass, sql`${t.ranking} desc`, t.pickSequence)
+      .where(sql`${t.isLeaf} AND ${t.isActive} AND NOT ${t.blockInbound} AND NOT ${t.isSystem}`),
+    check('stock_bins_level_chk', sql`${t.level} BETWEEN 1 AND 5`),
+    check('stock_bins_top_chk', sql`(${t.parentId} IS NULL) = (${t.level} = 1)`),
+    check('stock_bins_leaf_type_chk', sql`${t.isLeaf} = (${t.binTypeId} IS NOT NULL)`),
+    check('stock_bins_system_chk', sql`NOT ${t.isSystem} OR (${t.isLeaf} AND ${t.level} = 1 AND ${t.isActive})`),
+    check('stock_bins_class_chk', sql`${t.storageClass} IN ('ambient','chilled','frozen','secure','hazard')`),
+    check('stock_bins_mixing_chk', sql`${t.mixing} IS NULL OR ${t.mixing} IN ('any','one_product','one_lot')`),
+    check('stock_bins_ranking_chk', sql`${t.ranking} BETWEEN 1 AND 100`),
+    check(
+      'stock_bins_capacity_chk',
+      sql`(${t.capacityUnits} IS NULL OR ${t.capacityUnits} > 0) AND (${t.capacityWeightKg} IS NULL OR ${t.capacityWeightKg} > 0) AND (${t.capacityVolumeM3} IS NULL OR ${t.capacityVolumeM3} > 0) AND (${t.capacityPositions} IS NULL OR ${t.capacityPositions} > 0)`,
+    ),
+    check('stock_bins_used_chk', sql`${t.usedWeightKg} >= 0 AND ${t.usedVolumeM3} >= 0 AND ${t.usedPositions} >= 0`),
+    check('stock_bins_retired_chk', sql`${t.isActive} OR ${t.retiredAt} IS NOT NULL`),
+  ],
+);
+
+/** Says a product belongs in a bin: a pick face with a minimum and maximum, a default bin for receipts, or a soft preference. */
+export const stockBinAssignments = pgTable(
+  'stock_bin_assignments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'restrict' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    binId: uuid('bin_id')
+      .notNull()
+      .references(() => stockBins.id, { onDelete: 'restrict' }),
+    role: text('role').notNull(),
+    minQuantity: quantity('min_quantity'),
+    maxQuantity: quantity('max_quantity'),
+    fixed: boolean('fixed').notNull().default(false),
+    /** Moves on with every change, so a save made on an old copy is refused. */
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_bin_assignments_product_bin_uidx').on(t.productId, t.binId),
+    // One default bin per product and location.
+    uniqueIndex('stock_bin_assignments_one_default_uidx')
+      .on(t.productId, t.locationId)
+      .where(sql`${t.role} = 'default'`),
+    // A pick face is one product's slot: two products cannot both be fixed to the same bin.
+    uniqueIndex('stock_bin_assignments_one_pick_face_uidx')
+      .on(t.binId)
+      .where(sql`${t.role} = 'pick_face'`),
+    index('stock_bin_assignments_bin_idx').on(t.binId),
+    check('stock_bin_assignments_role_chk', sql`${t.role} IN ('pick_face','default','preferred')`),
+    check(
+      'stock_bin_assignments_limits_chk',
+      sql`(${t.minQuantity} IS NULL OR ${t.minQuantity} >= 0) AND (${t.maxQuantity} IS NULL OR ${t.maxQuantity} > 0) AND (${t.minQuantity} IS NULL OR ${t.maxQuantity} IS NULL OR ${t.minQuantity} <= ${t.maxQuantity})`,
+    ),
   ],
 );
 
@@ -4253,6 +4438,8 @@ export const stockBalances = pgTable(
     shard: smallint('shard').notNull().default(0),
     onHand: quantity('on_hand').notNull().default(0),
     reserved: quantity('reserved').notNull().default(0),
+    /** The part of `on_hand` that sits in bins that cannot be sold. Always 0 for a location with bins off. Available is on hand minus reserved minus this. */
+    unavailable: quantity('unavailable').notNull().default(0),
     version: bigint('version', { mode: 'number' }).notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -4260,6 +4447,7 @@ export const stockBalances = pgTable(
     primaryKey({ columns: [t.productId, t.locationId, t.shard] }),
     index('stock_balances_location_idx').on(t.locationId, t.productId),
     check('stock_balances_reserved_chk', sql`${t.reserved} >= 0`),
+    check('stock_balances_unavailable_chk', sql`${t.unavailable} >= 0 AND (${t.unavailable} = 0 OR ${t.unavailable} <= ${t.onHand})`),
     check('stock_balances_shard_chk', sql`${t.shard} >= 0`),
   ],
 );
@@ -4412,6 +4600,10 @@ export const stockDocuments = pgTable(
     blind: boolean('blind').notNull().default(false),
     /** The last movement in the ledger when a count was opened; what is "expected" is the ledger up to it. */
     snapshotMovementId: bigint('snapshot_movement_id', { mode: 'number' }),
+    /** For a count by bin: the last line of the bin ledger when it opened. */
+    snapshotBinMovementId: bigint('snapshot_bin_movement_id', { mode: 'number' }),
+    /** For a count by bin: the container or bin it is limited to; none means the whole location. */
+    scopeBinId: uuid('scope_bin_id').references((): AnyPgColumn => stockBins.id, { onDelete: 'restrict' }),
     reasonCode: text('reason_code'),
     note: text('note').notNull().default(''),
     sourceType: text('source_type'),
@@ -4454,7 +4646,7 @@ export const stockDocuments = pgTable(
     ),
     check(
       'stock_documents_count_place_chk',
-      sql`${t.kind} <> 'count' OR (${t.fromLocationId} IS NOT NULL AND ${t.countMode} IN ('cycle','full'))`,
+      sql`${t.kind} <> 'count' OR (${t.fromLocationId} IS NOT NULL AND ${t.countMode} IN ('cycle','full','bin'))`,
     ),
   ],
 );
@@ -4482,10 +4674,19 @@ export const stockDocumentLines = pgTable(
     countedBy: text('counted_by'),
     countedAt: timestamp('counted_at', { withTimezone: true }),
     varianceQuantity: quantity('variance_quantity'),
+    /** A count by bin: the bin this line is in, and the batch, as counted. Empty for a count by product. */
+    binId: uuid('bin_id').references((): AnyPgColumn => stockBins.id, { onDelete: 'restrict' }),
+    lotCode: text('lot_code'),
+    lotExpiresOn: date('lot_expires_on'),
     note: text('note').notNull().default(''),
   },
   (t) => [
-    uniqueIndex('stock_document_lines_product_uidx').on(t.documentId, t.productId),
+    uniqueIndex('stock_document_lines_product_uidx').on(
+      t.documentId,
+      t.productId,
+      sql`coalesce(${t.binId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      sql`coalesce(lower(${t.lotCode}), '')`,
+    ),
     uniqueIndex('stock_document_lines_no_uidx').on(t.documentId, t.lineNo),
     index('stock_document_lines_product_idx').on(t.productId),
     check(
@@ -4559,7 +4760,193 @@ export const stockSettings = pgTable('stock_settings', {
   backfillDoneAt: timestamp('backfill_done_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check('stock_settings_issue_moment_chk', sql`${t.issueMoment} IN ('payment','dispatch','delivery')`)]);
+/**
+ * A batch of a product, with the date it expires. Lots are made when stock is received or counted; once stock has moved, only the
+ * state changes. Design: docs/architecture/bins-and-putaway.md §4.6. Nothing makes lots until slice B-2.
+ */
+export const stockLots = pgTable(
+  'stock_lots',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    manufacturedOn: date('manufactured_on'),
+    expiresOn: date('expires_on'),
+    receivedOn: date('received_on'),
+    supplierLot: text('supplier_lot'),
+    state: text('state').notNull().default('ok'),
+    stateReason: text('state_reason'),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_lots_product_code_uidx').on(t.productId, sql`lower(${t.code})`),
+    check('stock_lots_state_chk', sql`${t.state} IN ('ok','hold','recalled','expired')`),
+  ],
+);
+
+/**
+ * What is in each bin: one row per product, bin and lot. The bin side of the stock, under the location's balance; for a location
+ * switched on for bins the rows of a product add up to the location's on hand. Design: §4.7.
+ */
+export const stockBinBalances = pgTable(
+  'stock_bin_balances',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'restrict' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    binId: uuid('bin_id')
+      .notNull()
+      .references(() => stockBins.id, { onDelete: 'restrict' }),
+    lotId: uuid('lot_id').references(() => stockLots.id, { onDelete: 'restrict' }),
+    expiresOn: date('expires_on'),
+    onHand: quantity('on_hand').notNull().default(0),
+    /** Held by open pick tasks (from slice B-4); never more than is there. */
+    allocated: quantity('allocated').notNull().default(0),
+    /** True when the bin's type is not for sale or the lot is not ok: this stock is counted in the location's `unavailable`. */
+    unavailable: boolean('unavailable').notNull().default(false),
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    lastMovedAt: timestamp('last_moved_at', { withTimezone: true }).notNull().defaultNow(),
+    lastCountedAt: timestamp('last_counted_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('stock_bin_balances_key_uidx').on(
+      t.locationId,
+      t.productId,
+      t.binId,
+      sql`coalesce(${t.lotId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+    ),
+    index('stock_bin_balances_bin_idx').on(t.binId),
+    index('stock_bin_balances_product_idx').on(t.locationId, t.productId),
+    // The search for what to take first: oldest expiry first, among what can be sold and is not already promised to a pick.
+    index('stock_bin_balances_fefo_idx')
+      .on(t.locationId, t.productId, sql`${t.expiresOn} nulls last`, t.lastMovedAt)
+      .where(sql`${t.onHand} > ${t.allocated} AND NOT ${t.unavailable}`),
+    check('stock_bin_balances_onhand_chk', sql`${t.onHand} >= 0`),
+    check('stock_bin_balances_allocated_chk', sql`${t.allocated} >= 0 AND ${t.allocated} <= ${t.onHand}`),
+  ],
+);
+
+/** The kinds of change the bin ledger records. */
+export const BIN_MOVEMENT_KINDS = ['receipt', 'issue', 'move_out', 'move_in', 'count_variance', 'adjust', 'status_change', 'opening', 'wind_down'] as const;
+
+/**
+ * The bin ledger: every change of what is in a bin, append-only. A change that alters the location's stock points at the
+ * `stock_movements` row it belongs to; a move inside the location points at none and posts nothing to the books. Design: §4.8.
+ */
+export const stockBinMovements = pgTable(
+  'stock_bin_movements',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull(),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'restrict' }),
+    productId: text('product_id').notNull(),
+    lotId: uuid('lot_id').references(() => stockLots.id, { onDelete: 'restrict' }),
+    binId: uuid('bin_id')
+      .notNull()
+      .references(() => stockBins.id, { onDelete: 'restrict' }),
+    quantity: quantity('quantity').notNull(),
+    kind: text('kind').notNull(),
+    movementId: bigint('movement_id', { mode: 'number' }).references((): AnyPgColumn => stockMovements.id, { onDelete: 'restrict' }),
+    /** Joins the two halves of a move inside the location. */
+    pairId: uuid('pair_id'),
+    documentType: text('document_type'),
+    documentId: text('document_id'),
+    documentLineId: text('document_line_id'),
+    reasonCode: text('reason_code'),
+    actorType: text('actor_type').notNull().default('system'),
+    actorId: text('actor_id'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+    correlationId: text('correlation_id'),
+    note: text('note').notNull().default(''),
+  },
+  (t) => [
+    index('stock_bin_movements_bin_idx').on(t.binId, t.id),
+    index('stock_bin_movements_product_idx').on(t.productId, t.locationId, t.id),
+    index('stock_bin_movements_movement_idx').on(t.movementId),
+    index('stock_bin_movements_document_idx').on(t.documentType, t.documentId),
+    // The same line of the same document changes the same bin and lot in the same way once, so a retry changes nothing.
+    uniqueIndex('stock_bin_movements_document_line_uidx')
+      .on(t.documentType, t.documentId, t.documentLineId, t.productId, t.binId, sql`coalesce(${t.lotId}, '00000000-0000-0000-0000-000000000000'::uuid)`, t.kind)
+      .where(sql`${t.documentLineId} IS NOT NULL`),
+    check('stock_bin_movements_quantity_chk', sql`${t.quantity} <> 0`),
+    check('stock_bin_movements_kind_chk', sql`${t.kind} IN (${sql.raw(BIN_MOVEMENT_KINDS.map((x) => `'${x}'`).join(','))})`),
+    check('stock_bin_movements_pair_chk', sql`${t.kind} NOT IN ('move_out','move_in') OR ${t.pairId} IS NOT NULL`),
+  ],
+);
+
+/**
+ * Put-away rules (and, later, removal rules) as data: when each applies, how it chooses, where it looks. Only a draft can be edited;
+ * publishing makes it active, and a rule that replaces another retires it in the same step. Design: §4.9.
+ */
+export const stockBinRules = pgTable(
+  'stock_bin_rules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** Empty means every location that uses bins. */
+    locationId: uuid('location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull().default('put_away'),
+    name: text('name').notNull(),
+    sequence: integer('sequence').notNull().default(100),
+    state: text('state').notNull().default('draft'),
+    conditions: jsonb('conditions').$type<Record<string, unknown>>().notNull().default({}),
+    method: text('method').notNull(),
+    target: jsonb('target').$type<Record<string, unknown>>().notNull().default({}),
+    tieBreaks: text('tie_breaks').array().notNull().default(sql`ARRAY['ranking','pick_sequence']::text[]`),
+    respectCapacity: boolean('respect_capacity').notNull().default(true),
+    respectClass: boolean('respect_class').notNull().default(true),
+    respectMixing: boolean('respect_mixing').notNull().default(true),
+    /** Why a safeguard is switched off; needed whenever one is. */
+    constraintReason: text('constraint_reason'),
+    /** The active rule this draft will replace when it is published. */
+    replacesId: uuid('replaces_id').references((): AnyPgColumn => stockBinRules.id, { onDelete: 'set null' }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    publishedBy: text('published_by'),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('stock_bin_rules_active_idx').on(t.companyId, t.kind, t.sequence).where(sql`${t.state} = 'active'`),
+    index('stock_bin_rules_location_idx').on(t.locationId),
+    check('stock_bin_rules_kind_chk', sql`${t.kind} IN ('put_away','removal')`),
+    check('stock_bin_rules_state_chk', sql`${t.state} IN ('draft','active','retired')`),
+    check(
+      'stock_bin_rules_method_chk',
+      sql`${t.kind} <> 'put_away' OR ${t.method} IN ('pick_face','default_bin','same_product_same_lot','same_product','empty_bin','bulk_by_capacity','nearest_to_dock','fixed_bin')`,
+    ),
+    check('stock_bin_rules_published_chk', sql`${t.state} = 'draft' OR ${t.publishedAt} IS NOT NULL`),
+    check(
+      'stock_bin_rules_reason_chk',
+      sql`(${t.respectCapacity} AND ${t.respectClass} AND ${t.respectMixing}) OR (${t.constraintReason} IS NOT NULL AND ${t.constraintReason} <> '')`,
+    ),
+  ],
+);
+
 export type StockLocationRow = typeof stockLocations.$inferSelect;
+export type StockBinTypeRow = typeof stockBinTypes.$inferSelect;
+export type StockBinRow = typeof stockBins.$inferSelect;
 export type StockBalanceRow = typeof stockBalances.$inferSelect;
 export type StockMovementRow = typeof stockMovements.$inferSelect;
 
@@ -11123,6 +11510,12 @@ export const rgnLines = pgTable(
     rejectReason: text('reject_reason'),
     /** What the accepted goods cost per unit, fixed when the note is posted. */
     unitCost: numeric('unit_cost', { precision: 14, scale: 4 }),
+    /** The batch the accepted goods belong to, for a product followed by batch that goes into a location with bins. */
+    lotCode: text('lot_code'),
+    lotMadeOn: date('lot_made_on'),
+    lotExpiresOn: date('lot_expires_on'),
+    /** The vendor's own batch number, when it differs from the one we use. */
+    supplierLot: text('supplier_lot'),
     // Kept by supplier invoices (V-6): how much of the accepted quantity has been invoiced.
     invoicedQuantity: numeric('invoiced_quantity', { precision: 16, scale: 3 })
       .notNull()

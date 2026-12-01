@@ -1,0 +1,3 @@
+ALTER TABLE "stock_bin_assignments" ADD COLUMN "version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "stock_bin_assignments" ADD COLUMN "updated_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "stock_bin_assignments_one_pick_face_uidx" ON "stock_bin_assignments" USING btree ("bin_id") WHERE "stock_bin_assignments"."role" = 'pick_face';
