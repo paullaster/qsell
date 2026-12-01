@@ -98,8 +98,10 @@ test.describe('van sales: days', () => {
 
     // While the day is open its route cannot be stopped.
     await expect(async () => {
-      await page.getByRole('link', { name: 'Open the route' }).click();
-      await expect(page.getByRole('heading', { name: routeName, level: 2 })).toBeVisible({ timeout: 5000 });
+      const heading = page.getByRole('heading', { name: routeName, level: 2 });
+      // Once the route page is open the link is gone: only wait for the heading, never click again.
+      if (!(await heading.isVisible())) await page.getByRole('link', { name: 'Open the route' }).click({ timeout: 5000 });
+      await expect(heading).toBeVisible({ timeout: 15_000 });
     }).toPass({ timeout: 120_000 });
     await page.getByRole('button', { name: 'Stop this route' }).click();
     const stop = page.getByRole('form', { name: `Stop ${routeName}` });

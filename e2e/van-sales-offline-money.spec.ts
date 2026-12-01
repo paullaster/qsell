@@ -38,7 +38,7 @@ test.describe('van sales: payments and goods taken back with no signal', () => {
     const soda = stockedProduct(tag, 40, place);
     vanTool('par', routeName, soda.id, '20');
     vanTool('owe', owing, '1500');
-    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 7 : 6));
+    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 27 : 26));
     const dayId = dayFix.dayId ?? '';
     // A sale made earlier from this van to the second customer, who stays at the visit: what can be taken back.
     vanTool('sold-here', dayId, bought, '3');
