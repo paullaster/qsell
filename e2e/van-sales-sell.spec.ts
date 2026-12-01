@@ -54,7 +54,7 @@ test.describe('van sales: selling at a visit', () => {
     const plan = page.getByRole('form', { name: 'Plan a day' });
     await open(page.getByRole('button', { name: 'Plan a day' }), plan);
     await chooseFirst(page, plan.getByRole('combobox', { name: /Route/ }), routeName);
-    await plan.getByLabel('Date').fill(mondayAhead(phone ? 5 : 4));
+    await plan.getByLabel('Date').fill(mondayAhead(phone ? 25 : 24));
     await plan.getByRole('button', { name: 'Plan the day' }).click();
     await expect(page).toHaveURL(/\/admin\/van-sales\/days\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     await expect(page.getByRole('heading', { name: /^VDY-\d{2}-\d{8}$/, level: 2 })).toBeVisible({ timeout: 30_000 });

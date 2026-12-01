@@ -24,7 +24,9 @@ test.describe('vendor reports', () => {
 
     await page.getByRole('tab', { name: 'Purchases' }).dispatchEvent('click');
     const purchases = page.getByRole('tabpanel', { name: 'Purchases' });
-    await expect(purchases.getByText(/Booked between/)).toBeVisible({ timeout: 60_000 });
+    await expect(purchases.getByText(/compared with/)).toBeVisible({ timeout: 60_000 });
+    await expect(purchases.getByTestId('purchase-figures')).toContainText('Net purchases');
+    await expect(purchases.getByTestId('purchase-figures')).toContainText('Gross purchases');
 
     for (const [tab, text] of [
       ['Quotations', /Awarded between/],

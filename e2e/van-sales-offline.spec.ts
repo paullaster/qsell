@@ -38,7 +38,7 @@ test.describe('van sales: working with no signal', () => {
     makePlace(place, `Offline warehouse ${tag}`);
     const soda = stockedProduct(tag, 40, place);
     vanTool('par', routeName, soda.id, '20');
-    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 3 : 2));
+    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 21 : 20));
     const dayId = dayFix.dayId ?? '';
 
     // While there is signal: the phone is made ready.
@@ -97,7 +97,7 @@ test.describe('van sales: what the phones sent that needs a person', () => {
     makePlace(place, `Review warehouse ${tag}`);
     const soda = stockedProduct(tag, 40, place);
     vanTool('par', routeName, soda.id, '20');
-    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 5 : 4));
+    const dayFix = vanTool('out-day', routeName, place, mondayAhead(phone ? 23 : 22));
     const parked = vanTool('parked-doc', dayFix.dayId ?? '');
     expect(parked.status).toBe('parked');
 
@@ -138,7 +138,7 @@ test.describe('van sales: the report', () => {
     makePlace(place, `Report warehouse ${tag}`);
     const soda = stockedProduct(tag, 40, place);
     vanTool('par', routeName, soda.id, '20');
-    const date = mondayAhead(phone ? 7 : 6);
+    const date = mondayAhead(phone ? 29 : 28);
     vanTool('out-day', routeName, place, date);
 
     await page.goto('/admin/reports/van-sales');
