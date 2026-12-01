@@ -93,6 +93,15 @@ describe.skipIf(url === undefined || url === '')('printouts (database)', () => {
     expect((await takePrintouts(db, request(b))).copyNos).toEqual([1]);
   });
 
+  it('counts a part invoice apart from the order invoice that shares its order', async () => {
+    const order = randomUUID();
+    const open = profile({ reprint: 'anyone' });
+    await takePrintouts(db, request(order));
+    expect((await takePrintouts(db, request(`part:${order}`, { documentNumber: 'INV-1-1' }))).copyNos).toEqual([1]);
+    expect((await takePrintouts(db, request(`part:${order}`, { documentNumber: 'INV-1-1', profile: open }))).copyNos).toEqual([2]);
+    expect((await takePrintouts(db, request(order, { profile: open }))).copyNos).toEqual([2]);
+  });
+
   it('counts a download as a printout too', async () => {
     const id = randomUUID();
     await takePrintouts(db, request(id, { channel: 'download' }));

@@ -483,7 +483,7 @@ export class InvoiceService {
    * invoice that finishes the order) the delivery charge. Made from the saved invoice every time, so it never differs from what
    * was numbered and signed.
    */
-  async generatePartPdf(billingId: string): Promise<GeneratedInvoice> {
+  async generatePartPdf(billingId: string, printing?: (invoiceNumber: string) => Promise<PrintOptions>): Promise<GeneratedInvoice> {
     const detail = await getContainer().partialBilling.detail(billingId);
     if (detail === null) throw new Error('That part invoice does not exist.');
     const { billing, lines } = detail;
@@ -516,7 +516,7 @@ export class InvoiceService {
     if (Number(billing.remainderAmount) > 0) deliveryLine = (await this.planFor(order, 'tax_invoice')).figures.deliveryLine;
     const figures: InvoiceFigures = { subtotal: Math.round((total - tax) * 100) / 100, shippingFee: 0, totalTax: tax, totalAmount: total, taxRows: [{ label: 'Tax', amount: tax }], deliveryLine };
     const payload = this.buildPayload({ ...order, items }, billing.invoiceNumber, company, 'tax_invoice', buyerTaxPin, figures);
-    const pdf = await this.deps.invoicePdf.generate(payload);
+    const pdf = await this.deps.invoicePdf.generate(payload, printing === undefined ? undefined : await printing(billing.invoiceNumber));
     return { invoiceNumber: billing.invoiceNumber, documentType: 'tax_invoice', orderId: order.id, orderNumber: order.orderNumber, pdfBase64: pdf.toString('base64'), filename: `${billing.invoiceNumber}.pdf`, mimeType: 'application/pdf' };
   }
 
