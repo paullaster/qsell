@@ -1,6 +1,7 @@
 'use server';
 
 import { isOfferedIn } from '@/lib/offered-in';
+import { has } from '@/lib/values';
 import { revalidatePath } from 'next/cache';
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
@@ -11,7 +12,6 @@ import { quotePrinting } from '@/server/domains/printing/quote-printing';
 import type { CatalogueProduct } from '@/lib/catalogue-entry';
 import { getProductAction, listProductsAction } from '@/server/domains/catalog/actions';
 import type { Product } from '@/types/index';
-import { listTradeCustomersAction } from '@/server/domains/customers/master-actions';
 import type { KitAllocation } from '@/server/domains/pricing/domain/kits';
 import { SalesQuoteService, type QuoteInput, type QuoteTemplateInput } from './service';
 import { readSources } from '@/server/domains/email-routing/email-routes';
@@ -45,14 +45,14 @@ export async function getSalesQuoteAction(id: string) {
 export interface EditorKit {
   productId: string;
   allocation: KitAllocation;
-  components: Array<{
+  components: {
     productId: string;
     quantity: number;
     price: number;
     cost: number;
     weight: number | null;
     taxRate: number;
-  }>;
+  }[];
 }
 
 async function editorKits(): Promise<EditorKit[]> {
@@ -177,7 +177,7 @@ export async function getSectionTemplateAction(id: string) {
 }
 
 export async function saveSalesQuoteTemplateAction(id: string | null, input: QuoteTemplateInput) {
-  const userId = await requirePermission(id ? 'quotes:update' : 'quotes:create');
+  const userId = await requirePermission(has(id) ? 'quotes:update' : 'quotes:create');
   const template = await service().saveTemplate(userId, id, input);
   revalidatePath('/admin/quotes');
   return template;
@@ -185,7 +185,7 @@ export async function saveSalesQuoteTemplateAction(id: string | null, input: Quo
 
 export async function saveSectionTemplateAction(id: string | null, input: unknown) {
   return run(async () => {
-    const userId = await requirePermission(id ? 'quotes:update' : 'quotes:create');
+    const userId = await requirePermission(has(id) ? 'quotes:update' : 'quotes:create');
     const template = await new SectionTemplateService().save(userId, id, input);
     revalidatePath('/admin/quotes');
     return template;
@@ -212,7 +212,7 @@ export async function archiveSectionTemplateAction(id: string) {
 /** Quotes of any status to choose from when making a template. */
 export async function searchSalesQuotesAction(term: string, status?: string) {
   await requirePermission('quotes:read');
-  return service().searchQuotes(term, { status: status || undefined });
+  return service().searchQuotes(term, { status: has(status) ? status : undefined });
 }
 
 /** What a quote would make as a template, for the template editor to start from. */

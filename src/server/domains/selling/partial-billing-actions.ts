@@ -6,6 +6,8 @@ import { runSetting } from '@/server/domains/settings/action-runner';
 import { ReasonError } from '@/server/kernel/reason-codes/service';
 import type { PlannedBilling } from './domain/partial-billing';
 import { BillingError, type OrderBillingView } from './partial-billing-service';
+import { partInvoicePrinting } from '@/server/domains/printing/invoice-printing';
+import { PrintRefused } from '@/server/domains/printing/print-log';
 
 const ORDER_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,12 +73,13 @@ export async function issuePartInvoiceAction(orderId: unknown, raw: unknown): Pr
 
 /** Staff: the PDF of one part invoice, to print or download. */
 export async function partInvoicePdfAction(billingId: unknown): Promise<{ ok: true; data: { filename: string; pdfBase64: string } } | { ok: false; error: string }> {
-  await requirePermission('sales_invoices:send');
+  const userId = await requirePermission('sales_invoices:send');
   if (typeof billingId !== 'string' || !UUID.test(billingId)) return { ok: false, error: 'That invoice could not be found.' };
   try {
-    const made = await getContainer().invoices.generatePartPdf(billingId);
+    const made = await getContainer().invoices.generatePartPdf(billingId, await partInvoicePrinting({ billingId, channel: 'download', userId }));
     return { ok: true, data: { filename: made.filename, pdfBase64: made.pdfBase64 } };
   } catch (error) {
+    if (error instanceof PrintRefused) return { ok: false, error: error.message };
     console.error('[partial billing] pdf', error);
     return { ok: false, error: 'The invoice could not be made into a document just now. Please try again.' };
   }
