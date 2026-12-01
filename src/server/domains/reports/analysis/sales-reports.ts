@@ -1,7 +1,7 @@
 import { formatLocalDate } from '@/lib/reports/format';
 import type { Unit } from '@/lib/reports/units';
 import type { ExportColumn, ExportTable } from '../export/table';
-import type { CustomerMix, CutRow, OrderTotals, ReturnRow } from './sales-queries';
+import type { CustomerMix, CutRow, OrderTotals, ReturnImpact, ReturnRow } from './sales-queries';
 import type { AnalysisReport, ChartSpec, Kpi, ReportFacts, RowLinks } from './types';
 
 /**
@@ -81,7 +81,15 @@ export interface CutReportInput {
   donut?: boolean;
   /** Sort the table by margin instead of by sales. */
   byMargin?: boolean;
+  /** What returns took off the margin in the period and in the comparison; leaves the margin after returns out when missing. */
+  returnImpact?: { current: ReturnImpact; previous: ReturnImpact };
   title: string;
+}
+
+/** The margin left after returns: the credited value comes off the sales, and only the cost of goods that went back into stock comes off the cost. */
+export function marginAfterReturns(known: number, cost: number, impact: ReturnImpact): number | null {
+  const sales = known - impact.knownRevenue;
+  return sales > 0 ? Number((((sales - (cost - impact.costBack)) / sales) * 100).toFixed(1)) : null;
 }
 
 function marginOf(r: CutRow): number | null {
@@ -231,6 +239,17 @@ export function buildCutReport(input: CutReportInput): AnalysisReport {
         prevKnown > 0 ? Number((((prevKnown - prevCost) / prevKnown) * 100).toFixed(1)) : null,
       upIsGood: true,
     });
+    if (input.returnImpact !== undefined) {
+      kpis.push({
+        key: 'margin_after_returns',
+        label: 'Margin after returns',
+        value: marginAfterReturns(known, cost, input.returnImpact.current),
+        unit: PERCENT,
+        previous: marginAfterReturns(prevKnown, prevCost, input.returnImpact.previous),
+        upIsGood: true,
+        note: 'Credited value comes off the sales; only goods that went back into stock give their cost back',
+      });
+    }
   }
 
   const charts: ChartSpec[] = [
@@ -319,7 +338,39 @@ export interface TimeReportInput {
   current: readonly CutRow[];
   previous: readonly CutRow[];
   totals: OrderTotals;
+  /** What was credited back in the window and in the comparison (credit notes, by the day they were issued). */
+  returns?: { current: number; previous: number };
   title: string;
+}
+
+/** Returns and net sales beside the sales figure: what was credited back, and what is left of the sales after it. */
+export function returnKpis(
+  returns: { current: number; previous: number } | undefined,
+  sales: number,
+  prevSales: number,
+  unit: Unit,
+): Kpi[] {
+  if (returns === undefined) return [];
+  return [
+    {
+      key: 'returns',
+      label: 'Returns and credits',
+      value: round2(returns.current),
+      unit,
+      previous: round2(returns.previous),
+      upIsGood: false,
+      note: 'Credit notes issued in the period',
+    },
+    {
+      key: 'net',
+      label: 'Net sales',
+      value: round2(sales - returns.current),
+      unit,
+      previous: round2(prevSales - returns.previous),
+      upIsGood: true,
+      note: 'Sales less returns and credits',
+    },
+  ];
 }
 
 export function buildTimeReport(input: TimeReportInput): AnalysisReport {
@@ -384,6 +435,7 @@ export function buildTimeReport(input: TimeReportInput): AnalysisReport {
       previous: round2(prevSales),
       upIsGood: true,
     },
+    ...returnKpis(input.returns, sales, prevSales, money(cur)),
     {
       key: 'orders',
       label: 'Orders',

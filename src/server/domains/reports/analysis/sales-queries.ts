@@ -409,3 +409,47 @@ export async function returnsByProduct(
     notes: x.notes,
   }));
 }
+
+/**
+ * What returns took off the profit in a window. `revenue` is the item value credited back, `knownRevenue` the part of it on lines whose
+ * cost was known when they were sold, and `costBack` the cost of the goods that went back into stock (a scrapped or damaged return gets
+ * its cost back from no one, so the whole credit is lost margin).
+ */
+export interface ReturnImpact {
+  revenue: number;
+  knownRevenue: number;
+  costBack: number;
+}
+
+export async function returnImpact(
+  db: DrizzleDb,
+  w: TimeWindow,
+  scope: ReportScope,
+  currency: string,
+): Promise<ReturnImpact> {
+  const r = await rows<{ revenue: string; known: string; cost_back: string }>(
+    db,
+    sql`
+      select coalesce(sum(l.amount), 0)::text as revenue,
+             coalesce(sum(l.amount) filter (where oi.unit_cost is not null), 0)::text as known,
+             coalesce(sum(l.quantity * oi.unit_cost) filter (
+               where oi.unit_cost is not null and exists (
+                 select 1 from return_receipts rr
+                   join return_receipt_lines rl on rl.receipt_id = rr.id
+                   join return_receipt_confirmations c on c.line_id = rl.id
+                  where rr.credit_note_id = cn.id and rl.product_id = l.product_id and c.stock_added)
+             ), 0)::text as cost_back
+      from credit_notes cn
+      join credit_note_lines l on l.credit_note_id = cn.id
+      left join lateral (
+        select i.unit_cost from order_items i
+         where i.order_id = cn.source_id and i.product_id = l.product_id and i.unit_cost is not null
+         limit 1) oi on true
+      where cn.created_at >= ${ts(w.from)} and cn.created_at < ${ts(w.to)}
+        and cn.currency = ${currency}
+        ${branchFilter(scope, sql`cn.branch_id`)}
+    `,
+  );
+  const x = r[0];
+  return { revenue: num(x?.revenue), knownRevenue: num(x?.known), costBack: num(x?.cost_back) };
+}

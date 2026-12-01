@@ -12299,6 +12299,105 @@ export const purchaseReturnLines = pgTable(
   ],
 );
 
+/**
+ * Stock sent back to a vendor that was not received on a goods note here (opening stock, stock found at a count, goods taken in before the
+ * system). Posting takes the stock out and leaves the vendor's credit note to settle the money. Another person than the writer posts it.
+ */
+export const vendorStockReturns = pgTable(
+  'vendor_stock_returns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** Given when the return is posted, from the same series as the returns against a goods note. */
+    number: text('number'),
+    status: text('status').$type<PurchaseReturnStatus>().notNull().default('draft'),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    returnDate: date('return_date', { mode: 'string' }).notNull(),
+    reason: text('reason').notNull(),
+    notes: text('notes'),
+    vendorReference: text('vendor_reference'),
+    createdBy: text('created_by'),
+    postedBy: text('posted_by'),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    cancelReason: text('cancel_reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('vendor_stock_returns_company_number_uidx')
+      .on(t.companyId, t.number)
+      .where(sql`${t.number} IS NOT NULL`),
+    index('vendor_stock_returns_vendor_idx').on(t.vendorId, t.createdAt),
+    index('vendor_stock_returns_company_idx').on(t.companyId, t.createdAt),
+    check('vendor_stock_returns_status_chk', sql`${t.status} IN ('draft','posted','cancelled')`),
+    check('vendor_stock_returns_poster_chk', sql`${t.postedBy} IS NULL OR ${t.postedBy} IS DISTINCT FROM ${t.createdBy}`),
+    check('vendor_stock_returns_posted_chk', sql`${t.status} <> 'posted' OR (${t.number} IS NOT NULL AND ${t.postedAt} IS NOT NULL)`),
+  ],
+);
+
+export const vendorStockReturnLines = pgTable(
+  'vendor_stock_return_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    returnId: uuid('return_id')
+      .notNull()
+      .references(() => vendorStockReturns.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    quantity: numeric('quantity', { precision: 16, scale: 3 }).notNull(),
+    /** What the goods cost per unit: typed by the writer, starting from the product's cost. */
+    unitCost: numeric('unit_cost', { precision: 14, scale: 4 }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('vendor_stock_return_lines_uidx').on(t.returnId, t.productId),
+    index('vendor_stock_return_lines_product_idx').on(t.productId),
+    check('vendor_stock_return_lines_qty_chk', sql`${t.quantity} > 0`),
+    check('vendor_stock_return_lines_cost_chk', sql`${t.unitCost} >= 0`),
+  ],
+);
+
+/**
+ * A customer's request to send goods back, made from their own order page. The shop accepts it (which issues the credit note, with the goods
+ * expected back) or declines it with a reason; the customer can withdraw it while it waits. One request waits per order at a time.
+ */
+export const returnRequests = pgTable(
+  'return_requests',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'restrict' }),
+    /** The signed-in customer's own id, set from the session. */
+    requestedBy: text('requested_by').notNull(),
+    lines: jsonb('lines').$type<{ productId: string; quantity: number }[]>().notNull(),
+    reasonCode: text('reason_code').notNull(),
+    note: text('note'),
+    status: text('status').$type<'requested' | 'approved' | 'declined' | 'cancelled'>().notNull().default('requested'),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+    creditNoteId: uuid('credit_note_id').references(() => creditNotes.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('return_requests_one_waiting_uidx').on(t.orderId).where(sql`${t.status} = 'requested'`),
+    index('return_requests_company_status_idx').on(t.companyId, t.status, t.createdAt),
+    index('return_requests_order_idx').on(t.orderId),
+    check('return_requests_status_chk', sql`${t.status} IN ('requested','approved','declined','cancelled')`),
+    check('return_requests_decided_chk', sql`${t.status} NOT IN ('approved','declined') OR (${t.decidedBy} IS NOT NULL AND ${t.decidedAt} IS NOT NULL)`),
+    check('return_requests_declined_chk', sql`${t.status} <> 'declined' OR (${t.decisionNote} IS NOT NULL AND ${t.decisionNote} <> '')`),
+  ],
+);
+
 export const purchaseReturnEvents = pgTable(
   'purchase_return_events',
   {

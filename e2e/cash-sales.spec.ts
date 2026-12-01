@@ -122,6 +122,25 @@ test.describe('cash sales at the counter', () => {
     await expect(done).toContainText('handed back');
     await done.getByRole('button', { name: 'Done' }).click();
 
+    // The return is in the cash sale returns: its goods are back, the refund is paid, and the dates narrow the list.
+    await gotoAdmin(page, '/admin/sales-returns/cash', 'Cash sale returns');
+    const returned = page.getByTestId('sales-return').first();
+    await expect(returned).toContainText('Goods received', { timeout: 60_000 });
+    await expect(returned).toContainText('Refunded');
+    await expect(returned).toContainText('Back in stock');
+    await expect(page.getByTestId('returns-totals')).toContainText('Value credited', { timeout: 30_000 });
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
+    await expect(async () => {
+      await page.getByLabel('To', { exact: true }).fill('2000-01-31');
+      await expect(page.getByLabel('To', { exact: true })).toHaveValue('2000-01-31', { timeout: 2000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(page.getByTestId('returns-empty')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Show all dates' }).click();
+    await expect(page.getByTestId('sales-return').first()).toBeVisible({ timeout: 30_000 });
+    await gotoAdmin(page, '/admin/sales-returns/web', 'Web shop returns');
+    await expect(page.getByTestId('sales-return')).toHaveCount(0);
+
     // The shift's X report shows the cash taken; close it counting exactly what the till should hold.
     await gotoAdmin(page, '/admin/shifts', 'Shifts');
     const x = page.getByTestId('x-report');

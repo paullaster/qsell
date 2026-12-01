@@ -171,6 +171,18 @@ async function main(): Promise<void> {
     process.stdout.write(`FIXTURE ${JSON.stringify({ id: arg })}\n`);
     return;
   }
+  if (action === 'stock-count' && arg !== undefined) {
+    // arg = <productId>|<quantity>: the counter the app reads for what is in stock, set to that quantity.
+    const [productId = '', quantity = '0'] = arg.split('|');
+    await db.update(schema.products).set({ stockQuantity: Number(quantity) }).where(eq(schema.products.id, productId));
+    process.stdout.write(`FIXTURE ${JSON.stringify({ productId, quantity })}\n`);
+    return;
+  }
+  if (action === 'stock-return-post' && arg !== undefined) {
+    await container.stockReturns.post({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, arg);
+    process.stdout.write(`FIXTURE ${JSON.stringify({ id: arg })}\n`);
+    return;
+  }
   if (action === 'refund-credit' && arg !== undefined) {
     // arg = <vendorId>: a payment of 300 on account, prepared, approved and paid by other people.
     const staff = (id: string) => ({ companyId: company.id, actor: { type: 'user' as const, id }, origin: { surface: 'e2e', action: 'fixture' } });

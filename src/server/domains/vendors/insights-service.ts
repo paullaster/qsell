@@ -152,26 +152,93 @@ export class VendorInsightsService {
     return { range, lines };
   }
 
-  /** What was bought in the period, from booked invoices, by vendor. */
+  /**
+   * Gross purchases, what went back, and net purchases, by vendor. Gross is the invoices booked in the period (by posting date), goods sent
+   * back is the cost of posted returns (by return date) and credits is the vendor credit notes posted (by credit date). The same figures
+   * for the equal stretch of time before the period say whether buying is growing.
+   */
   async purchases(companyId: string, range: { from: string; to: string }) {
-    const rows = await this.db
-      .select({
-        vendorId: vendors.id,
-        number: vendors.number,
-        name: vendors.legalName,
-        currency: purchaseInvoices.currency,
-        invoices: sql<number>`count(*)::int`,
-        subtotal: sql<string>`COALESCE(SUM(${purchaseInvoices.subtotal}), 0)::text`,
-        tax: sql<string>`COALESCE(SUM(${purchaseInvoices.taxTotal}), 0)::text`,
-        total: sql<string>`COALESCE(SUM(${purchaseInvoices.total}), 0)::text`,
-      })
-      .from(purchaseInvoices)
-      .innerJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
-      .where(and(eq(purchaseInvoices.companyId, companyId), gte(purchaseInvoices.postingDate, range.from), lte(purchaseInvoices.postingDate, range.to)))
-      .groupBy(vendors.id, vendors.number, vendors.legalName, purchaseInvoices.currency)
-      .orderBy(desc(sql`sum(${purchaseInvoices.total})`), asc(vendors.legalName));
-    const lines = rows.map((r) => ({ vendorId: r.vendorId, number: r.number, name: r.name, currency: r.currency, invoices: r.invoices, subtotalCents: toCents(r.subtotal), taxCents: toCents(r.tax), totalCents: toCents(r.total) }));
-    return { range, lines, totalCents: lines.reduce((s, l) => s + l.totalCents, 0) };
+    const days = Math.max(1, Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1);
+    const shift = (d: string, by: number): string => new Date(Date.parse(d) + by * 86_400_000).toISOString().slice(0, 10);
+    const before = { from: shift(range.from, -days), to: shift(range.from, -1) };
+    const [now, earlier] = await Promise.all([this.purchaseFigures(companyId, range), this.purchaseFigures(companyId, before)]);
+    const sum = (f: (l: (typeof now)[number]) => number, rows: typeof now): number => rows.reduce((n, l) => n + f(l), 0);
+    const totals = (rows: typeof now) => {
+      const gross = sum((l) => l.totalCents, rows);
+      const returned = sum((l) => l.returnedCents, rows);
+      const credits = sum((l) => l.creditsCents, rows);
+      return { grossCents: gross, returnedCents: returned, creditsCents: credits, netCents: gross - returned - credits };
+    };
+    return { range, previousRange: before, lines: now, totalCents: sum((l) => l.totalCents, now), ...totals(now), previous: totals(earlier) };
+  }
+
+  private async purchaseFigures(companyId: string, range: { from: string; to: string }) {
+    const [invoiced, returned, credited] = await Promise.all([
+      this.db
+        .select({
+          vendorId: vendors.id,
+          number: vendors.number,
+          name: vendors.legalName,
+          currency: purchaseInvoices.currency,
+          invoices: sql<number>`count(*)::int`,
+          subtotal: sql<string>`COALESCE(SUM(${purchaseInvoices.subtotal}), 0)::text`,
+          tax: sql<string>`COALESCE(SUM(${purchaseInvoices.taxTotal}), 0)::text`,
+          total: sql<string>`COALESCE(SUM(${purchaseInvoices.total}), 0)::text`,
+        })
+        .from(purchaseInvoices)
+        .innerJoin(vendors, eq(vendors.id, purchaseInvoices.vendorId))
+        .where(and(eq(purchaseInvoices.companyId, companyId), gte(purchaseInvoices.postingDate, range.from), lte(purchaseInvoices.postingDate, range.to)))
+        .groupBy(vendors.id, vendors.number, vendors.legalName, purchaseInvoices.currency),
+      this.db.execute<{ vendor_id: string; number: string | null; name: string; currency: string; cost: string }>(sql`
+        SELECT x.vendor_id, x.number, x.name, x.currency, SUM(x.cost)::text AS cost FROM (
+          SELECT v.id::text AS vendor_id, v.number, v.legal_name AS name, po.currency, COALESCE(SUM(l.quantity * COALESCE(l.unit_cost, 0)), 0) AS cost
+            FROM purchase_returns r
+            JOIN purchase_return_lines l ON l.return_id = r.id
+            JOIN purchase_orders po ON po.id = r.po_id
+            JOIN vendors v ON v.id = r.vendor_id
+           WHERE r.company_id = ${companyId}::uuid AND r.status = 'posted' AND r.return_date BETWEEN ${range.from}::date AND ${range.to}::date
+           GROUP BY v.id, v.number, v.legal_name, po.currency
+          UNION ALL
+          SELECT v.id::text, v.number, v.legal_name, COALESCE((SELECT c.code FROM currencies c WHERE c.is_base_currency LIMIT 1), 'KES'), COALESCE(SUM(l.quantity * l.unit_cost), 0)
+            FROM vendor_stock_returns r
+            JOIN vendor_stock_return_lines l ON l.return_id = r.id
+            JOIN vendors v ON v.id = r.vendor_id
+           WHERE r.company_id = ${companyId}::uuid AND r.status = 'posted' AND r.return_date BETWEEN ${range.from}::date AND ${range.to}::date
+           GROUP BY v.id, v.number, v.legal_name
+        ) x GROUP BY x.vendor_id, x.number, x.name, x.currency`),
+      this.db.execute<{ vendor_id: string; number: string | null; name: string; currency: string; total: string }>(sql`
+        SELECT v.id::text AS vendor_id, v.number, v.legal_name AS name, m.currency, COALESCE(SUM(m.total), 0)::text AS total
+          FROM vendor_credit_memos m JOIN vendors v ON v.id = m.vendor_id
+         WHERE m.company_id = ${companyId}::uuid AND m.state = 'posted' AND m.credit_date BETWEEN ${range.from}::date AND ${range.to}::date
+         GROUP BY v.id, v.number, v.legal_name, m.currency`),
+    ]);
+    interface Line {
+      vendorId: string;
+      number: string | null;
+      name: string;
+      currency: string;
+      invoices: number;
+      subtotalCents: number;
+      taxCents: number;
+      totalCents: number;
+      returnedCents: number;
+      creditsCents: number;
+      netCents: number;
+    }
+    const byKey = new Map<string, Line>();
+    const line = (vendorId: string, number: string | null, name: string, currency: string): Line => {
+      const key = `${vendorId}|${currency}`;
+      const found = byKey.get(key);
+      if (found !== undefined) return found;
+      const made: Line = { vendorId, number, name, currency, invoices: 0, subtotalCents: 0, taxCents: 0, totalCents: 0, returnedCents: 0, creditsCents: 0, netCents: 0 };
+      byKey.set(key, made);
+      return made;
+    };
+    for (const r of invoiced) Object.assign(line(r.vendorId, r.number, r.name, r.currency), { invoices: r.invoices, subtotalCents: toCents(r.subtotal), taxCents: toCents(r.tax), totalCents: toCents(r.total) });
+    for (const r of returned) line(r.vendor_id, r.number, r.name, r.currency).returnedCents = toCents(r.cost);
+    for (const r of credited) line(r.vendor_id, r.number, r.name, r.currency).creditsCents = toCents(r.total);
+    const lines = [...byKey.values()].map((l) => ({ ...l, netCents: l.totalCents - l.returnedCents - l.creditsCents }));
+    return lines.sort((x, y) => (y.totalCents === x.totalCents ? x.name.localeCompare(y.name) : y.totalCents - x.totalCents));
   }
 
   /** Things worth a second look. It reports; it never blocks or changes anything. */

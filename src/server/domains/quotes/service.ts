@@ -52,6 +52,7 @@ import { conversionKey, type QuoteTarget } from '@/lib/quote-conversion';
 import { sharedStateOf, type SharedQuoteState } from '@/lib/shared-quote';
 import { checkAcceptance, DEFAULT_ACCEPTANCE, readAcceptance, type AcceptanceOutcome, type AcceptanceSettings } from '@/lib/quote-acceptance';
 import { quotePdfItems } from './pdf-items';
+import type { PrintOptions } from '@/lib/print-profiles';
 import { templateDraftFromQuote, type TemplateDraft } from './template-from-quote';
 import type { PriceResult } from '@/server/domains/pricing/domain/types';
 
@@ -2061,7 +2062,7 @@ export class SalesQuoteService {
     }
   }
 
-  async send(userId: string, id: string) {
+  async send(userId: string, id: string, printing?: (quoteNumber: string) => Promise<PrintOptions>) {
     const quote = await this.get(id);
     if (!quote) throw new Error('Quote not found.');
     if (!['draft', 'approved'].includes(quote.status))
@@ -2095,7 +2096,7 @@ export class SalesQuoteService {
       '';
     const acceptUrl = baseUrl ? `${baseUrl}/quote/${token}` : '';
     const contacts = await this.contactsOf(quote);
-    const pdf = await this.renderPdf(quote, company, contacts);
+    const pdf = await this.renderPdf(quote, company, contacts, printing);
     const html = `<div style="font-family:Arial,sans-serif;color:#111827"><h2>${escapeHtml(company.tradingName)}</h2><p>Your quotation <strong>${escapeHtml(quote.quoteNumber)}</strong> totals ${escapeHtml(quote.currency)} ${num(quote.totalAmount).toFixed(2)}.</p>${quote.validUntil === null ? '' : `<p>Valid until ${quote.validUntil.toLocaleDateString('en-GB', { timeZone: businessTimeZone() })}.</p>`}${has(quote.publicNotes) ? `<p>${escapeHtml(quote.publicNotes)}</p>` : ''}${acceptUrl !== '' ? `<p><a href="${acceptUrl}">Review and respond to this quote</a></p>` : ''}${contacts.length === 0 ? '' : `<p>Questions? Contact ${escapeHtml(contacts.join(', '))}.</p>`}<p>This proforma quotation is not a tax invoice and does not confirm receipt of funds.</p></div>`;
     const sent = await getContainer().email.send({
       ...addressing(route),
@@ -2126,11 +2127,11 @@ export class SalesQuoteService {
     return this.get(id);
   }
 
-  async generatePdf(id: string) {
+  async generatePdf(id: string, printing?: (quoteNumber: string) => Promise<PrintOptions>) {
     const quote = await this.get(id);
     if (!quote) throw new Error('Quote not found.');
     const company = await getContainer().companySettings.getProfile();
-    const pdf = await this.renderPdf(quote, company, await this.contactsOf(quote));
+    const pdf = await this.renderPdf(quote, company, await this.contactsOf(quote), printing);
     // A quote only has a proforma, which is never signed. It still goes through the signing
     // service so the log records that it was considered and why it was not signed. Not
     // awaited: the PDF must not wait on bookkeeping.
@@ -2145,8 +2146,9 @@ export class SalesQuoteService {
     return await getContainer().emailRoutes.quoteContacts((await getContainer().companySettings.ensureSeeded()).id, quote);
   }
 
-  private async renderPdf(quote: SalesQuote, profile: CompanyProfile, contacts: string[]) {
+  private async renderPdf(quote: SalesQuote, profile: CompanyProfile, contacts: string[], printing?: (quoteNumber: string) => Promise<PrintOptions>) {
     const company = contacts.length === 0 ? profile : { ...profile, email: contacts.join(', ') };
+    const options = printing === undefined ? undefined : await printing(quote.quoteNumber);
     return getContainer().invoicePdf.generate({
       documentType: 'sales_quote',
       invoiceNumber: quote.quoteNumber,
@@ -2200,7 +2202,7 @@ export class SalesQuoteService {
       paymentTerms: quote.paymentTerms,
       termsAndConditions: quote.termsAndConditions,
       validUntil: quote.validUntil?.toLocaleDateString('en-GB', { timeZone: businessTimeZone() }),
-    });
+    }, options);
   }
 
   /**

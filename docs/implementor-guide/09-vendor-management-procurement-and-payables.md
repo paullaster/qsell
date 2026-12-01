@@ -104,6 +104,12 @@ graph TD
   - Record line-by-line acceptance (e.g. Ordered: 100, Received Good: 95, Damaged: 5).
   - Automatically posts the accounting accrual: `Dr Inventory / Cr Goods Received Not Invoiced (GRNI)`.
 
+### Goods sent back to vendors (`/admin/vendors/returns`)
+- **Against a received goods note.** From the note, *Send goods back to the vendor*: choose how much of each line goes back and why. Another person posts it; posting takes the stock out at the cost it came in at and lowers what is received on the order.
+- **Stock with no goods note** (*Send stock back*, on the same screen): for opening stock, stock found at a count or goods taken in before the system. Choose the vendor, the reason, the products, the quantity and the cost each; save; another person posts it, which takes the stock out. It refuses when the stock is no longer there.
+- **The money.** Neither return moves money by itself: record the vendor's credit note under *Credit memos from vendors*.
+- **Reading it.** *Vendor reports > Purchases* shows gross purchases (invoices booked), goods sent back at cost, vendor credit notes posted and net purchases, by vendor and for any dates, against the period before. See [Guide 17](17-returns.md).
+
 ### 5. Supplier Invoices (`/admin/vendors/invoices`)
 - The 3-Way Matcher:
   - Vendor submits their invoice via the Vendor Portal (or staff type it in).

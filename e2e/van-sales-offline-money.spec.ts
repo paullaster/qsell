@@ -56,9 +56,22 @@ test.describe('van sales: payments and goods taken back with no signal', () => {
     await noNativeSelect(page);
     await page.waitForTimeout(3000);
 
-    // No signal: a payment from the customer who owes, written with its own reference.
     await context.setOffline(true);
     await expect(page.getByTestId('van-connection')).toContainText('No signal', { timeout: 30_000 });
+    // The visit left open by the earlier sale comes first, since only one visit is open at a time: goods taken back from that sale, paid back in cash.
+    await page.getByRole('button', { name: `Take goods back from ${bought}` }).click();
+    const back = page.getByRole('form', { name: `Take goods back from ${bought}` });
+    await expect(back.getByRole('button', { name: 'Take the goods back' })).toBeDisabled();
+    await back.getByLabel(`Quantity of ${soda.name} taken back`).fill('1');
+    await back.getByRole('group', { name: 'Why' }).getByRole('button').first().click();
+    await expect(back.getByTestId('offline-refund')).toContainText('Pay the customer back KES');
+    await noHorizontalScroll(page);
+    await back.getByRole('button', { name: 'Take the goods back' }).click();
+    await expect(page.getByTestId('van-slip')).toContainText('Goods taken back VAN-', { timeout: 30_000 });
+    await page.getByRole('button', { name: `Finish the visit to ${bought}` }).click();
+    await page.getByRole('form', { name: `Finish ${bought}` }).getByRole('button', { name: 'Finish the visit' }).click();
+
+    // A payment from the customer who owes, written with its own reference.
     await page.getByRole('button', { name: `I am at ${owing}` }).click();
     await page.getByRole('button', { name: `Take a payment from ${owing}` }).click();
     const pay = page.getByRole('form', { name: `Take a payment from ${owing}` });
@@ -75,18 +88,6 @@ test.describe('van sales: payments and goods taken back with no signal', () => {
     await page.getByRole('button', { name: `Finish the visit to ${owing}` }).click();
     await page.getByRole('form', { name: `Finish ${owing}` }).getByRole('button', { name: 'Finish the visit' }).click();
 
-    // Goods taken back from the earlier sale, paid back in cash.
-    await page.getByRole('button', { name: `Take goods back from ${bought}` }).click();
-    const back = page.getByRole('form', { name: `Take goods back from ${bought}` });
-    await expect(back.getByRole('button', { name: 'Take the goods back' })).toBeDisabled();
-    await back.getByLabel(`Quantity of ${soda.name} taken back`).fill('1');
-    await back.getByRole('group', { name: 'Why' }).getByRole('button').first().click();
-    await expect(back.getByTestId('offline-refund')).toContainText('Pay the customer back KES');
-    await noHorizontalScroll(page);
-    await back.getByRole('button', { name: 'Take the goods back' }).click();
-    await expect(page.getByTestId('van-slip')).toContainText('Goods taken back VAN-', { timeout: 30_000 });
-    await page.getByRole('button', { name: `Finish the visit to ${bought}` }).click();
-    await page.getByRole('form', { name: `Finish ${bought}` }).getByRole('button', { name: 'Finish the visit' }).click();
     await expect(page.getByTestId('van-status')).toContainText('5 things waiting to be sent', { timeout: 30_000 });
 
     // The signal returns: everything is sent in order and taken in.
