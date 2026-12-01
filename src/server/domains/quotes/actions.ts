@@ -7,6 +7,7 @@ import { getContainer } from '@/server/di/container';
 import { parseQuoteListRequest } from './quote-list';
 import { parseTemplateListRequest } from './template-list';
 import { runQuoteAction } from './run';
+import { quotePrinting } from '@/server/domains/printing/quote-printing';
 import type { CatalogueProduct } from '@/lib/catalogue-entry';
 import { getProductAction, listProductsAction } from '@/server/domains/catalog/actions';
 import type { Product } from '@/types/index';
@@ -288,16 +289,17 @@ export async function resubmitSalesQuoteApprovalAction(id: string) {
 export async function sendSalesQuoteAction(id: string) {
   return run(async () => {
     const userId = await requirePermission('quotes:update');
-    const quote = await service().send(userId, id);
+    const quote = await service().send(userId, id, await quotePrinting({ quoteId: id, channel: 'email', userId }));
     revalidatePath('/admin/quotes');
     return quote;
   });
 }
 
-export async function generateSalesQuotePdfAction(id: string) {
+/** The quote's PDF. A look on screen (`preview`) is not a printout and is not counted; a download is. */
+export async function generateSalesQuotePdfAction(id: string, preview = false) {
   return run(async () => {
-    await requirePermission('quotes:read');
-    return service().generatePdf(id);
+    const userId = await requirePermission('quotes:read');
+    return service().generatePdf(id, preview ? undefined : await quotePrinting({ quoteId: id, channel: 'download', userId }));
   });
 }
 

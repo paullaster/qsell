@@ -24,7 +24,7 @@ test.describe('printing settings', () => {
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
-    for (const name of ['Tax invoice', 'Proforma invoice', 'Receipt for a cash sale', 'Payment receipt', 'Credit note', 'Return note', 'Delivery note']) {
+    for (const name of ['Tax invoice', 'Proforma invoice', 'Quotation', 'Receipt for a cash sale', 'Payment receipt', 'Credit note', 'Return note', 'Delivery note']) {
       await expect(page.getByRole('region', { name })).toBeVisible();
     }
     await expect(page.getByRole('button', { name: 'Save changes' }).first()).toBeDisabled();
@@ -94,5 +94,24 @@ test.describe('printing settings', () => {
     } finally {
       await setReceiptPrinting(page, 'A4', /A4/, '1');
     }
+  });
+
+  test('the history shows who printed what, with dates and totals, and narrows to nothing for a day long ago', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/settings/printing', 'Printing');
+    await page.getByRole('link', { name: 'Who printed what' }).click();
+    await expect(page.getByRole('heading', { name: 'Who printed what', level: 2 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('prints-totals')).toContainText('Documents printed again', { timeout: 60_000 });
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+    // The page is drawn before it is wired up, so the date is typed again until it is kept.
+    await expect(async () => {
+      await page.getByLabel('To', { exact: true }).fill('2000-01-31');
+      await expect(page.getByLabel('To', { exact: true })).toHaveValue('2000-01-31', { timeout: 2000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(page.getByTestId('prints-empty')).toContainText('No printouts match', { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Show all dates' }).click();
+    await expect(page.getByLabel('To', { exact: true })).toHaveValue('');
   });
 });

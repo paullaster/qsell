@@ -1,7 +1,7 @@
 import { SUPPORT_KIND_CHOICES } from '@/lib/support-kinds';
 import { BANNER_MOTION_CHOICES, BANNER_SIZE_CHOICES, BANNER_SPEED_CHOICES, type BannerChoice } from '@/lib/banner-choices';
 import { acceptFilters, staticSource, type LookupSource } from '@/server/domains/lookups/runner';
-import { PAPER_PRESETS, PAPER_PRESET_LABELS, PRINTER_TYPES, PRINTER_TYPE_LABELS, REPRINT_RULES, REPRINT_RULE_LABELS } from '@/lib/print-profiles';
+import { PAPER_PRESETS, PAPER_PRESET_LABELS, PRINT_DOCUMENTS, PRINT_DOCUMENT_LABELS, PRINTER_TYPES, PRINTER_TYPE_LABELS, REPRINT_RULES, REPRINT_RULE_LABELS } from '@/lib/print-profiles';
 import { offsetLabel } from '@/lib/business-timezone';
 import { timeZoneCatalogue } from './timezone-catalogue';
 
@@ -57,6 +57,14 @@ export const COMPANY_LOOKUP_SOURCES: LookupSource[] = [
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return REPRINT_RULES.map((id) => ({ id, label: REPRINT_RULE_LABELS[id], description: null }));
+    },
+  }),
+  staticSource({
+    key: 'print-documents',
+    permission: 'company:manage',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return PRINT_DOCUMENTS.map((id) => ({ id, label: PRINT_DOCUMENT_LABELS[id], description: null }));
     },
   }),
   bannerChoices('banner-motions', BANNER_MOTION_CHOICES),

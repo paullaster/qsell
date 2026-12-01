@@ -1,4 +1,5 @@
 import { AccessDeniedError } from '@/server/domains/access-control/engine';
+import { PrintRefused } from '@/server/domains/printing/print-log';
 import type { QuoteActionResult } from './action-result';
 
 /**
@@ -12,6 +13,7 @@ export async function runQuoteAction<T>(fn: () => Promise<T>): Promise<QuoteActi
     if (error instanceof AccessDeniedError) {
       return { ok: false, error: 'You do not have permission to do that.' };
     }
+    if (error instanceof PrintRefused) return { ok: false, error: error.message };
     if (error instanceof Error && error.constructor === Error) {
       return { ok: false, error: error.message };
     }

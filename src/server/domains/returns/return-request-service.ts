@@ -99,12 +99,16 @@ export class ReturnRequestService {
        WHERE ${where}
        ORDER BY (rr.status = 'requested') DESC, rr.created_at DESC LIMIT ${limit}`);
     const ids = [...new Set([...found].flatMap((r) => r.lines.map((l) => l.productId)))];
+    const orderIds = [...new Set([...found].map((r) => r.order_id))];
+    // The name the customer bought it under is the one on their order; the catalogue name is only a fallback.
     const names = new Map<string, string>();
     if (ids.length > 0) {
       const named = await this.db.execute<{ id: string; name: string }>(sql`SELECT id, name FROM products WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`);
       for (const n of named) names.set(n.id, n.name);
+      const sold = await this.db.execute<{ order_id: string; product_id: string; name: string }>(sql`SELECT order_id, product_id, product_name AS name FROM order_items WHERE order_id IN (${sql.join(orderIds.map((i) => sql`${i}`), sql`, `)})`);
+      for (const n of sold) names.set(`${n.order_id}:${n.product_id}`, n.name);
     }
-    return [...found].map((r) => ({ id: r.id, orderId: r.order_id, orderNumber: r.order_number, customerName: r.customer_name ?? '', at: r.at, lines: r.lines.map((l) => ({ productId: l.productId, description: names.get(l.productId) ?? 'An item', quantity: l.quantity })), reasonCode: r.reason_code, note: r.note, status: r.status, decisionNote: r.decision_note, creditNoteNo: r.credit_note_no }));
+    return [...found].map((r) => ({ id: r.id, orderId: r.order_id, orderNumber: r.order_number, customerName: r.customer_name ?? '', at: r.at, lines: r.lines.map((l) => ({ productId: l.productId, description: names.get(`${r.order_id}:${l.productId}`) ?? names.get(l.productId) ?? 'An item', quantity: l.quantity })), reasonCode: r.reason_code, note: r.note, status: r.status, decisionNote: r.decision_note, creditNoteNo: r.credit_note_no }));
   }
 
   /** The shop accepts: the credit note is issued with the goods expected back. A credit that needs an approver waits for one, and the request says so. */
