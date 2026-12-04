@@ -220,7 +220,10 @@ The time zone the business works in. It decides which **day** a sale or a postin
 - **Not affected**: the time written to the KRA eTIMS and in M-Pesa messages follows those services' own Kenya-time rules and does not move with this setting.
 - **Pitfalls**: change it before go-live, or on a quiet day, and check the clock on the screen afterwards; changing it in the middle of a trading day means that day's documents straddle two zones.
 
-### 7b. Email Routing (`/admin/settings/email-routing`)
+### 7b. Email (`/admin/settings/email`)
+Opening **Email** shows its two parts, **Routing** and **Templates**; it does not open one of them for you. Routing is who receives each email; Templates is what each email says.
+
+#### 7b-1. Routing (`/admin/settings/email/routing`)
 Who each business email goes to, and which business emails a quote shows. Behind its own permission (**Email routing**, in the *Company & Settings* group); without it the screen is not in the menu and its pickers refuse.
 
 - **Two lists of cards.** *Emails* (nine places the system writes a mail) and *Business emails shown on quotes* (two lists printed on quote documents). Each card says what it is, whether it is **On/Off**, whether it is **As built in** or **Changed**, and who it goes to now (To, Cc, Bcc, Replies).
@@ -231,6 +234,22 @@ Who each business email goes to, and which business emails a quote shows. Behind
 - **Replies**: *Replies go to* sets the Reply-To of the email, several addresses allowed, so a customer who presses Reply writes to the right people. Replies are not captured inside the system yet (that comes with the CRM).
 - **Business emails shown on quotes**: the "Questions? Contact …" emails printed on the quote PDF, the public quote page and the quote email, one list for quotes staff make and one for quotes asked for on the web shop. Empty means the company email. A single quote can have its own list: in the quote editor, **Business contacts shown on this quote** (add people; *Use the company's default contacts* goes back).
 - **Changing a card**: press **Change**, edit the lists, choose a **reason**, **Save**. It applies to the next email. **Put back as built in** (asks first) removes your changes. Every change is recorded with who, when and why.
+
+#### 7b-2. Templates (`/admin/settings/email/templates`)
+The words of every email the system sends, in one place. Behind its own permission (**Email templates**, in the *Company & Settings* group, separate from Email routing); without it the screen is not in the menu and the actions refuse.
+
+- **The list.** The emails are grouped by what they are about: *Accounts and sign-in*, *Web shop orders*, *Quotes*, *Invoices*, *Delivery and collection*, *Vendors and purchasing*, *Newsletter* and *Alerts to the team*. Each group shows how many emails it holds and how many you have changed. Each row says what the email is and when it is sent, and shows **Changed** with the date when you have edited it. **Find an email** narrows the list by name or by when it is sent.
+- **Before you change anything**, every email says what it said when the system first sent it. A company that never edits anything sends exactly those words.
+- **The editor.** Press an email to open it. It shows only the parts that email has: **Subject**, **Heading**, **Greeting**, **Message** (a blank line starts a new paragraph), **Button** (empty means no button) and **Small print** (empty means none). Beside it, **How it will look** draws the email as it will arrive, with example values, as you type. Under the preview, *The system adds* names what is put under the words and cannot be edited here (a table of items and totals, the sign-in details, an attached PDF).
+- **Values you can use.** A list of what can be put in the words, such as the order number or the customer's first name. Press one to put it where the cursor is; it is replaced by the real value when the email is sent. {{tradingName}} is available in every email. A value that is not on the list is refused when you save, with the name of the one that is wrong.
+- **Showing a part only sometimes.** Put words between `{{#if value}}` and `{{/if}}` to show them only when that value has something in it, and add `{{else}}` for what to show otherwise. The original wording uses this, for example, to add the delivery code only when the shop asks for one.
+- **Save changes** keeps your words from the next email on. Only the parts you changed are kept; if what you typed matches the original, the email goes back to being unchanged. **Undo my typing** drops what has not been saved. **Restore the original** (asks first) removes your changes and the email says what it said at the start.
+- **Refused when saving**, with the reason on the screen: an empty subject; a message with neither a heading nor words; a value that is not on the list; a part that is opened and never closed; a part longer than allowed (subject and heading 200 characters, message 5,000, button 80, small print 600).
+- **Two people editing.** If someone else saved the same email after you opened it, your save is refused and says so; reload to see their words and make your change again. Nothing is overwritten silently.
+- **Earlier changes.** Each email lists who changed it, when, and whether they went back to the original. This record cannot be edited or deleted.
+- **What this does not change.** Who receives an email (Routing), the rows of figures drawn under the words, and text messages and browser alerts. An email that has no editable words, such as a PDF, is not listed.
+- **Every email is here.** A new email added to the system is not finished until it has a template; the build refuses one that does not.
+- **Pitfalls**: keep `{{...}}` values exactly as listed; write the subject for the person reading it, not for the system; after changing a customer-facing email, trigger a test (for example place a test order) and read it.
 
 ### 7. Tax Compliance & KRA eTIMS (`/admin/settings/tax-compliance`)
 The comprehensive regulatory suite divided into five sub-screens:

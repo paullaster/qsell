@@ -58,7 +58,7 @@ The quote PDF, the public quote page and the quote email say "Questions? Contact
 
 ## 7. Admin
 
-`Settings → Email routing` (`/admin/settings/email-routing`), behind its own permission `email_routing:manage` (read: `email_routing:read`). One card per point: on/off, and To, Cc, Bcc, Reply-To (and, for the quote document points, Shown on the quote) each as a list of chips with an *Add* that chooses the kind of source then the person or channel. Staff and channels are picked from the shared lookup pickers (never `<select>`, never the whole list). Each card shows **who it would go to now** (a server preview using sample context), and warns when To would be empty. Saving needs a reason like other settings. The quote editor gets **Business contacts on this quote** (override).
+`Settings → Email routing` (`/admin/settings/email/routing`), behind its own permission `email_routing:manage` (read: `email_routing:read`). One card per point: on/off, and To, Cc, Bcc, Reply-To (and, for the quote document points, Shown on the quote) each as a list of chips with an *Add* that chooses the kind of source then the person or channel. Staff and channels are picked from the shared lookup pickers (never `<select>`, never the whole list). Each card shows **who it would go to now** (a server preview using sample context), and warns when To would be empty. Saving needs a reason like other settings. The quote editor gets **Business contacts on this quote** (override).
 
 ## 8. Slices
 
@@ -74,7 +74,7 @@ The quote PDF, the public quote page and the quote email say "Questions? Contact
 
 ## 9. Built
 
-All slices are built. The mail port takes `cc`, `bcc`, `toMore` and many Reply-To addresses (E-0). `domain/email-points.ts` and `email-routes.ts` are the registry and the pure rules; `email_routes` (migration 0182) and `EmailRouteService` store, resolve, label and change them with a reason and the decision log (E-1). The screen is `/admin/settings/email-routing` behind `email_routing:manage`, with lookup sources `email-routing-*` (and `quote-contact-*` for the quote editor, behind `quotes:update`) (E-2). The senders use `emailRoutes.resolve` for the shop quote request mails, the quote email, and the shop order mails; the two staff order alerts are new jobs (`shop-order-email` with `audience: 'staff'`) (E-3). The quote document prints `quoteContacts` (PDF, public page, email), and `sales_quotes.contact_emails` holds a quote's own list (E-4). `/profile/quotes` lists the shopper's own requests (E-5).
+All slices are built. The mail port takes `cc`, `bcc`, `toMore` and many Reply-To addresses (E-0). `domain/email-points.ts` and `email-routes.ts` are the registry and the pure rules; `email_routes` (migration 0182) and `EmailRouteService` store, resolve, label and change them with a reason and the decision log (E-1). The screen is `/admin/settings/email/routing` behind `email_routing:manage`, with lookup sources `email-routing-*` (and `quote-contact-*` for the quote editor, behind `quotes:update`) (E-2). The senders use `emailRoutes.resolve` for the shop quote request mails, the quote email, and the shop order mails; the two staff order alerts are new jobs (`shop-order-email` with `audience: 'staff'`) (E-3). The quote document prints `quoteContacts` (PDF, public page, email), and `sales_quotes.contact_emails` holds a quote's own list (E-4). `/profile/quotes` lists the shopper's own requests (E-5).
 
 ## 10. Not in scope
 

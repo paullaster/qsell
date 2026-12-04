@@ -1,19 +1,19 @@
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { users, type UserRow } from '@/server/db/drizzle/schema';
 import { eq } from 'drizzle-orm';
-import type { EmailMessage, EmailPort } from '@/server/ports/communications';
+import type { EmailPort } from '@/server/ports/communications';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
 import type { UserRepository } from './user-repository';
 import type { AuthTokenPurpose, AuthTokenRepository } from './token-repository';
-import { accountCreatedEmail, passwordResetEmail, verificationEmail } from './emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
 const TOKEN_POLICY = {
-  email_verification: { ttlMs: 24 * HOUR_MS, validFor: '24 hours', path: '/verify-email' },
-  password_reset: { ttlMs: HOUR_MS, validFor: '1 hour', path: '/reset-password' },
-} as const satisfies Record<AuthTokenPurpose, { ttlMs: number; validFor: string; path: string }>;
+  email_verification: { ttlMs: 24 * HOUR_MS, validFor: '24 hours', path: '/verify-email', template: 'account_verification' },
+  password_reset: { ttlMs: HOUR_MS, validFor: '1 hour', path: '/reset-password', template: 'account_password_reset' },
+} as const satisfies Record<AuthTokenPurpose, { ttlMs: number; validFor: string; path: string; template: string }>;
 
 /** Per user and purpose: stops inbox flooding and bounds SMTP spend from a single target. */
 const SEND_THROTTLE = { minIntervalMs: MINUTE_MS, maxPerHour: 5 } as const;
@@ -44,7 +44,7 @@ export class AccountService {
 
   /** Mail a verification link to a newly registered (or still unverified) user. */
   async sendVerification(user: Pick<UserRow, 'id' | 'email' | 'name'>): Promise<void> {
-    await this.issueAndSend(user, 'email_verification', verificationEmail);
+    await this.issueAndSend(user, 'email_verification');
   }
 
   /**
@@ -57,15 +57,13 @@ export class AccountService {
     temporaryPassword: string,
   ): Promise<void> {
     const context = await this.mailContext();
-    await this.deps.email.send(
-      accountCreatedEmail({
-        to: user.email,
-        recipientName: user.name,
-        storeName: context.storeName,
-        actionUrl: `${context.baseUrl}/login`,
-        temporaryPassword,
-      }),
-    );
+    const message = await composeEmail({
+      key: 'account_created',
+      vars: { recipientName: user.name, tradingName: context.storeName },
+      actionUrl: `${context.baseUrl}/login`,
+      details: [['Email', user.email], ['Temporary password', temporaryPassword]],
+    });
+    await this.deps.email.send({ to: user.email, ...message });
   }
 
   async resendVerification(email: string): Promise<void> {
@@ -76,7 +74,7 @@ export class AccountService {
     if (user.emailVerifiedAt !== null || !isAccountUsable(user)) {
       return;
     }
-    await this.issueAndSend(user, 'email_verification', verificationEmail);
+    await this.issueAndSend(user, 'email_verification');
   }
 
   async requestPasswordReset(email: string): Promise<void> {
@@ -84,7 +82,7 @@ export class AccountService {
     if (user === null || !isAccountUsable(user)) {
       return;
     }
-    await this.issueAndSend(user, 'password_reset', passwordResetEmail);
+    await this.issueAndSend(user, 'password_reset');
   }
 
   async verifyEmail(token: string): Promise<TokenRedemption> {
@@ -123,7 +121,6 @@ export class AccountService {
   private async issueAndSend(
     user: Pick<UserRow, 'id' | 'email' | 'name'>,
     purpose: AuthTokenPurpose,
-    render: typeof verificationEmail,
   ): Promise<void> {
     if (await this.isThrottled(user.id, purpose)) {
       return;
@@ -134,14 +131,12 @@ export class AccountService {
       this.mailContext(),
     ]);
     const actionUrl = `${context.baseUrl}${policy.path}?token=${encodeURIComponent(token)}`;
-    const message: EmailMessage = render({
-      to: user.email,
-      recipientName: user.name,
-      storeName: context.storeName,
+    const message = await composeEmail({
+      key: policy.template,
+      vars: { recipientName: user.name, tradingName: context.storeName, validFor: policy.validFor },
       actionUrl,
-      validFor: policy.validFor,
     });
-    await this.deps.email.send(message);
+    await this.deps.email.send({ to: user.email, ...message });
   }
 
   private async isThrottled(userId: string, purpose: AuthTokenPurpose): Promise<boolean> {

@@ -404,6 +404,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Your logo, address and contacts on downloaded reports and on till receipts',
       'Time limits for each order stage, with late-order alerts',
       'Your own SMS provider, connected with your own keys',
+      'The wording of every email the system sends, editable by you, with who receives each',
       'Printer, paper size and copies for every invoice, receipt and delivery note, with each reprint marked as a copy',
     ],
     keywords: [
@@ -422,7 +423,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Tax Compliance',
       'Order Targets',
       'SMS Providers',
-      'Email Routing',
+      'Email',
       'Sales',
       'Reports',
       'Business Time Zone',

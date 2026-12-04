@@ -630,6 +630,12 @@ export const PERMISSIONS = {
     category: 'Company & Settings',
     description: 'Choose who receives the business emails (quotes and web shop orders), who is copied, where replies go, and which business emails a quote shows',
   },
+  'email_templates:manage': {
+    resource: 'email_templates',
+    action: 'manage',
+    category: 'Company & Settings',
+    description: 'Change the words of every email the system sends: the subject, heading, message, button and small print of each',
+  },
   'timezone:manage': {
     resource: 'timezone',
     action: 'manage',

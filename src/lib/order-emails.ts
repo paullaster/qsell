@@ -1,3 +1,5 @@
+import type { EmailParts } from './email-templates/render';
+
 /** The mails a shopper gets about their order: placed, and payment received. Pure: the words and the rules; the sending is the server's. */
 
 export const ORDER_EMAIL_KINDS = ['placed', 'paid'] as const;
@@ -30,43 +32,19 @@ export interface OrderEmailFacts {
   trackUrl: string;
 }
 
-export interface OrderEmailContent {
-  subject: string;
-  heading: string;
-  greeting: string;
-  body: string;
-  cta: string;
-  details: [string, string][];
-}
-
 const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 
-export function orderEmailContent(kind: OrderEmailKind, f: OrderEmailFacts): OrderEmailContent {
-  const hello = firstName(f.customerName) === '' ? 'Hello,' : `Hello ${firstName(f.customerName)},`;
+const payFlags = (payLater: 'account' | 'door' | null): Record<string, string> => ({ payAtDoor: payLater === 'door' ? 'yes' : '', onAccount: payLater === 'account' ? 'yes' : '', payOnline: payLater === null ? 'yes' : '' });
+
+/** What the shopper's mail needs: which template, its values, and the rows (what was ordered and the totals) the system adds under the words. */
+export function orderEmail(kind: OrderEmailKind, f: OrderEmailFacts): EmailParts {
   const lines: [string, string][] = f.lines.map((l) => [`${l.quantity} × ${l.name}`, l.amount]);
   const money: [string, string][] = [['Subtotal', f.subtotal], ['Tax', f.tax], ...(f.shipping === null ? [] : ([['Delivery', f.shipping]] as [string, string][])), ['Total', f.total]];
+  const vars = { tradingName: f.tradingName, firstName: firstName(f.customerName), orderNumber: f.orderNumber, ...payFlags(f.payLater) };
   if (kind === 'paid') {
-    return {
-      subject: `Payment received for order ${f.orderNumber}`,
-      heading: 'We have received your payment',
-      greeting: hello,
-      body: `Thank you. Your payment for order ${f.orderNumber} was received and ${f.tradingName} is getting your order ready.`,
-      cta: 'Follow your order',
-      details: [['Order', f.orderNumber], ...(f.reference === null ? [] : ([['Payment reference', f.reference]] as [string, string][])), ['Paid by', f.paymentWords], ...lines, ...money],
-    };
+    return { key: 'shop_order_paid_customer', vars, details: [['Order', f.orderNumber], ...(f.reference === null ? [] : ([['Payment reference', f.reference]] as [string, string][])), ['Paid by', f.paymentWords], ...lines, ...money] };
   }
-  let body = `Thank you for ordering from ${f.tradingName}. We have your order ${f.orderNumber} and are holding the items for you.`;
-  if (f.payLater === 'door') body += ' You pay when it arrives: please have the amount ready.';
-  else if (f.payLater === 'account') body += ' It has been added to your account.';
-  else body += ' It is confirmed when your payment is received, and we will write to you then.';
-  return {
-    subject: `We have your order ${f.orderNumber}`,
-    heading: 'We have your order',
-    greeting: hello,
-    body,
-    cta: 'Follow your order',
-    details: [['Order', f.orderNumber], ['Payment', f.paymentWords], ...lines, ...money],
-  };
+  return { key: 'shop_order_placed_customer', vars, details: [['Order', f.orderNumber], ['Payment', f.paymentWords], ...lines, ...money] };
 }
 
 export interface StaffOrderEmailFacts extends OrderEmailFacts {
@@ -75,7 +53,7 @@ export interface StaffOrderEmailFacts extends OrderEmailFacts {
 }
 
 /** The alert to the company's own people that a web shop order was placed or paid: who, how to reach them, what and how much. */
-export function staffOrderEmailContent(kind: OrderEmailKind, f: StaffOrderEmailFacts): OrderEmailContent {
+export function staffOrderEmail(kind: OrderEmailKind, f: StaffOrderEmailFacts): EmailParts {
   const lines: [string, string][] = f.lines.map((l) => [`${l.quantity} × ${l.name}`, l.amount]);
   const who = f.customerName.trim() === '' ? 'A shopper' : f.customerName.trim();
   const contact: [string, string][] = [
@@ -83,24 +61,9 @@ export function staffOrderEmailContent(kind: OrderEmailKind, f: StaffOrderEmailF
     ...(f.customerEmail === null || f.customerEmail === '' ? [] : ([['Email', f.customerEmail]] as [string, string][])),
     ...(f.customerPhone === null || f.customerPhone === '' ? [] : ([['Phone', f.customerPhone]] as [string, string][])),
   ];
+  const vars = { tradingName: f.tradingName, customerName: who, orderNumber: f.orderNumber, total: f.total, ...payFlags(f.payLater) };
   if (kind === 'paid') {
-    return {
-      subject: `Order ${f.orderNumber} is paid (${f.total})`,
-      heading: 'An order was paid',
-      greeting: 'Hello,',
-      body: `${who} paid for order ${f.orderNumber} on the web shop. It is ready to be prepared.`,
-      cta: 'Open Web Shop Orders',
-      details: [['Order', f.orderNumber], ...contact, ['Paid by', f.paymentWords], ...(f.reference === null ? [] : ([['Payment reference', f.reference]] as [string, string][])), ...lines, ['Total', f.total]],
-    };
+    return { key: 'shop_order_paid_staff', vars, details: [['Order', f.orderNumber], ...contact, ['Paid by', f.paymentWords], ...(f.reference === null ? [] : ([['Payment reference', f.reference]] as [string, string][])), ...lines, ['Total', f.total]] };
   }
-  const paymentWords = { door: 'To be paid at the door.', account: 'On the customer\'s account.' };
-  const payment = f.payLater === null ? 'Waiting for payment.' : paymentWords[f.payLater];
-  return {
-    subject: `New web shop order ${f.orderNumber} from ${who}`,
-    heading: 'A new order was placed',
-    greeting: 'Hello,',
-    body: `${who} placed order ${f.orderNumber} on the web shop. ${payment}`,
-    cta: 'Open Web Shop Orders',
-    details: [['Order', f.orderNumber], ...contact, ['Payment', f.paymentWords], ...lines, ['Total', f.total]],
-  };
+  return { key: 'shop_order_placed_staff', vars, details: [['Order', f.orderNumber], ...contact, ['Payment', f.paymentWords], ...lines, ['Total', f.total]] };
 }

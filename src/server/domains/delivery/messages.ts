@@ -2,14 +2,14 @@ import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { branches, deliveries, deliveryEvents, deliveryMessages, orderCollections, orderVisits, orders } from '@/server/db/drizzle/schema';
 import { MAX_DELIVERY_ATTEMPTS } from '@/lib/delivery-document';
-import { isMessageKind, isVisitMessageKind, messageContent, quietEndsAt, textContent, visitOfMessageKey, type MessageFacts, type MessageKind } from '@/lib/delivery-messages';
+import { isMessageKind, isVisitMessageKind, deliveryEmail, quietEndsAt, textContent, visitOfMessageKey, type MessageFacts, type MessageKind } from '@/lib/delivery-messages';
 import { windowWords } from '@/lib/delivery-sla';
 import { showCollectionCode } from '@/lib/collection-code';
 import { decryptCredentials } from '@/server/domains/payments/crypto';
 import { internationalPhone, maskedPhone } from '@/lib/sms-providers';
 import { maskEmail } from '@/lib/tracking-token';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
-import { layout } from '@/server/domains/auth/emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import { businessTimeZone } from '@/server/kernel/numbering/business-date';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
 import type { EmailPort } from '@/server/ports/communications';
@@ -264,20 +264,18 @@ export class DeliveryMessages {
     const base = resolvePublicBaseUrl(settings.publicBaseUrl);
     // With the link turned off the message still goes, pointing at the shop's own "Track my order".
     const url = token === null ? `${base}/` : `${base}/track/${token}`;
-    const { facts, orderNumber } = await this.factsFor(m, kind, settings.tradingName, url, base);
-    const content = messageContent(kind, facts);
+    const { facts } = await this.factsFor(m, kind, settings.tradingName, url, base);
+    const parts = deliveryEmail(kind, facts);
     if (m.channel === 'sms') {
       const sender = await this.texting?.sender(m.companyId);
       if (sender === null || sender === undefined) throw new SmsSendError('No SMS provider is set up, so the text could not be sent. Connect one in Settings > SMS providers.', true);
       await sender.send({ to: m.recipient, text: textContent(kind, facts) });
       return;
     }
-    const footer = `You are receiving this because you placed order ${orderNumber}. Please do not forward it: the link shows your order.`;
     // A visit is not on the tracking page: its message points at the customer's own orders, where the visit is shown.
     const actionUrl = isVisitMessageKind(kind) ? `${base}/profile/orders` : url;
-    const html = layout({ heading: content.heading, greeting: content.greeting, body: content.body, cta: content.cta, actionUrl, footer, details: content.details });
-    const text = `${content.heading}\n\n${content.greeting}\n\n${content.body}\n\n${content.details.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${content.cta}: ${actionUrl}\n\n${footer}`;
-    await this.email.send({ to: m.recipient, subject: content.subject, html, text });
+    const message = await composeEmail({ key: parts.key, vars: parts.vars, details: parts.details, actionUrl });
+    await this.email.send({ to: m.recipient, ...message });
   }
 
   /** The messages a delivery has caused, newest first, with the address hidden but for its first letter. */

@@ -1,7 +1,7 @@
 import { getContainer } from '@/server/di/container';
-import { layout } from '@/server/domains/auth/emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
-import { isOrderEmailKind, orderEmailContent, staffOrderEmailContent } from '@/lib/order-emails';
+import { isOrderEmailKind, orderEmail, staffOrderEmail } from '@/lib/order-emails';
 import { addressing } from '@/server/domains/email-routing/email-routes';
 import { shownPaymentReference } from '@/lib/paymentReference';
 import { formatCartAmount, resolveBaseCurrency } from '@/lib/cartMoney';
@@ -54,12 +54,10 @@ export async function sendOrderEmail(orderId: string, kind: string, audience: 'c
     payLater: payLaterOf(order.paymentMethod),
     trackUrl,
   };
-  const content = audience === 'staff' ? staffOrderEmailContent(kind, { ...facts, customerEmail: order.customerEmail, customerPhone: order.customerPhone }) : orderEmailContent(kind, facts);
+  const parts = audience === 'staff' ? staffOrderEmail(kind, { ...facts, customerEmail: order.customerEmail, customerPhone: order.customerPhone }) : orderEmail(kind, facts);
   // The team goes to the orders screen; the shopper follows their own order.
   const actionUrl = audience === 'staff' ? `${base}/admin/orders` : trackUrl;
-  const footer = audience === 'staff' ? `You are receiving this because you are told about web shop orders (order ${order.orderNumber}).` : `You are receiving this because you placed order ${order.orderNumber}. Please do not forward it: the link shows your order.`;
-  const html = layout({ heading: content.heading, greeting: content.greeting, body: content.body, cta: content.cta, actionUrl, footer, details: content.details });
-  const text = `${content.heading}\n\n${content.greeting}\n\n${content.body}\n\n${content.details.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${content.cta}: ${actionUrl}\n\n${footer}`;
-  await c.email.send({ ...addressing(route), subject: content.subject, html, text, sender: { name: orElse(settings.tradingName, 'our shop'), address: settings.email } });
+  const message = await composeEmail({ key: parts.key, vars: parts.vars, details: parts.details, actionUrl });
+  await c.email.send({ ...addressing(route), ...message, sender: { name: orElse(settings.tradingName, 'our shop'), address: settings.email } });
   return 'sent';
 }

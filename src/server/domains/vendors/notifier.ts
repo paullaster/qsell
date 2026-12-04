@@ -2,19 +2,12 @@ import { eq } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { users, vendorContacts, vendors } from '@/server/db/drizzle/schema';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
-import type { EmailMessage, EmailPort } from '@/server/ports/communications';
+import type { EmailPort } from '@/server/ports/communications';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
-import { layout } from '@/server/domains/auth/emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import { sectionLabel } from '@/lib/vendor-profile';
 
-interface Mail {
-  heading: string;
-  body: string;
-  cta: string;
-  path: string;
-  details?: readonly (readonly [string, string])[];
-  footer?: string;
-}
+type Details = readonly (readonly [string, string])[];
 
 /**
  * The mail vendors and staff get about onboarding, bank changes and expiring documents (design doc §20). A message that cannot
@@ -28,25 +21,22 @@ export class VendorNotifier {
     private readonly company: CompanySettingsRepository,
   ) {}
 
-  private async send(to: string[], subject: string, mail: Mail, audience: 'vendor' | 'staff'): Promise<boolean> {
+  /** Writes one mail from its template. The words are the company's (Settings, Email, Templates); this works out who gets it and the values. */
+  private async send(to: string[], key: string, vars: Record<string, string>, path: string, details?: Details): Promise<boolean> {
     const recipients = [...new Set(to.map((a) => a.trim().toLowerCase()).filter((a) => a !== ''))];
     if (recipients.length === 0) return false;
     try {
       const settings = await this.company.ensureSeeded();
       const base = resolvePublicBaseUrl(settings.publicBaseUrl);
-      const url = `${base}${mail.path}`;
       const store = settings.tradingName.trim() === '' ? 'our store' : settings.tradingName;
-      const footer = mail.footer ?? (audience === 'vendor' ? `You are receiving this because your business is a vendor of ${store}.` : 'You are receiving this because you manage vendors.');
-      const html = layout({ heading: mail.heading, greeting: 'Hello,', body: mail.body, cta: mail.cta, actionUrl: url, footer, details: mail.details });
-      const text = `${mail.heading}\n\n${mail.body}\n\n${(mail.details ?? []).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${mail.cta}: ${url}\n\n${footer}`;
+      const message = await composeEmail({ key, vars: { tradingName: store, ...vars }, actionUrl: `${base}${path}`, details });
       for (const to1 of recipients) {
-        const message: EmailMessage = { to: to1, subject: `${subject} · ${store}`, html, text };
-        const result = await this.email.send(message);
+        const result = await this.email.send({ to: to1, ...message });
         if (result.provider === 'console') return false;
       }
       return true;
     } catch (error) {
-      console.error('[vendor.notify] mail not sent', { subject, error });
+      console.error('[vendor.notify] mail not sent', { key, error });
       return false;
     }
   }
@@ -67,65 +57,30 @@ export class VendorNotifier {
 
   async applicationReceived(vendorId: string, version: number): Promise<void> {
     const { legalName } = await this.vendorAddresses(vendorId);
-    await this.send(await this.staffAddress(), 'A vendor application is waiting', {
-      heading: 'A vendor sent its profile for review',
-      body: `${legalName} sent its profile (version ${String(version)}). Open the review queue to take it.`,
-      cta: 'Open the review queue',
-      path: '/admin/vendors/review',
-    }, 'staff');
+    await this.send(await this.staffAddress(), 'vendor_application_received', { legalName, version: String(version) }, '/admin/vendors/review');
   }
 
   async revisionRequested(vendorId: string, notes: Partial<Record<string, string>>, comment: string | null): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
     const details = Object.entries(notes).map(([k, v]) => [sectionLabel(k), v ?? ''] as const);
-    await this.send(addresses, 'Please update your vendor profile', {
-      heading: 'We need a few changes to your profile',
-      body: comment === null ? 'We reviewed your profile and need you to change the sections below, then send it again.' : `We reviewed your profile and need you to change the sections below, then send it again. ${comment}`,
-      cta: 'Open my profile',
-      path: '/vendor/profile',
-      details,
-    }, 'vendor');
+    await this.send(addresses, 'vendor_revision_requested', { comment: comment ?? '' }, '/vendor/profile', details);
   }
 
   async approved(vendorId: string, number: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, 'Your vendor application is approved', {
-      heading: 'Your business is now an approved vendor',
-      body: 'Your profile was reviewed and approved. You can keep your contacts and documents up to date from the vendor portal.',
-      cta: 'Open the vendor portal',
-      path: '/vendor',
-      details: [['Vendor number', number]],
-    }, 'vendor');
+    await this.send(addresses, 'vendor_approved', {}, '/vendor', [['Vendor number', number]]);
   }
 
   async refused(vendorId: string, reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, 'About your vendor application', {
-      heading: 'We could not accept your application',
-      body: 'Your application was reviewed and was not accepted. You may apply again after 30 days.',
-      cta: 'Open the vendor portal',
-      path: '/vendor',
-      details: [['Reason', reason]],
-    }, 'vendor');
+    await this.send(addresses, 'vendor_refused', {}, '/vendor', [['Reason', reason]]);
   }
 
   async bankChangeProposed(vendorId: string, bankName: string, last4: string): Promise<void> {
     const { legalName, addresses } = await this.vendorAddresses(vendorId, 'finance');
     const details = [['Bank', bankName], ['Account ending', last4]] as const;
-    await this.send(addresses, 'A bank account change was requested', {
-      heading: 'A change to your bank details was requested',
-      body: 'Someone at your business asked to add or change a bank account. If this was not you, tell us at once: no money will be sent to the new account until we have confirmed it with you by phone.',
-      cta: 'Open the vendor portal',
-      path: '/vendor/profile/financial',
-      details,
-    }, 'vendor');
-    await this.send(await this.staffAddress(), 'A vendor asked to change bank details', {
-      heading: `${legalName} asked to change its bank details`,
-      body: 'Call the vendor on the number we hold, record the call, then ask a second person to approve.',
-      cta: 'Open bank changes',
-      path: '/admin/vendors/bank-changes',
-      details,
-    }, 'staff');
+    await this.send(addresses, 'vendor_bank_change_proposed', {}, '/vendor/profile/financial', details);
+    await this.send(await this.staffAddress(), 'vendor_bank_change_proposed_staff', { legalName }, '/admin/vendors/bank-changes', details);
   }
 
   async bankChangeDecided(vendorId: string, outcome: 'approved' | 'refused', note: string | null, effectiveFrom: Date | null): Promise<void> {
@@ -133,97 +88,46 @@ export class VendorNotifier {
     const details: [string, string][] = [];
     if (effectiveFrom !== null) details.push(['In use from', effectiveFrom.toISOString().slice(0, 10)]);
     if (note !== null) details.push(['Note', note]);
-    await this.send(addresses, outcome === 'approved' ? 'Your bank change is approved' : 'Your bank change was not accepted', {
-      heading: outcome === 'approved' ? 'Your new bank account is approved' : 'Your bank change was not accepted',
-      body: outcome === 'approved' ? 'Payments will move to the new account after a short waiting period, which protects you from fraud.' : 'We could not accept the requested change. Your existing bank details are unchanged.',
-      cta: 'Open the vendor portal',
-      path: '/vendor/profile/financial',
-      details,
-    }, 'vendor');
+    await this.send(addresses, outcome === 'approved' ? 'vendor_bank_change_approved' : 'vendor_bank_change_refused', {}, '/vendor/profile/financial', details);
   }
 
   async documentExpiring(vendorId: string, typeName: string, expiresOn: string, daysLeft: number): Promise<void> {
     const { legalName, addresses } = await this.vendorAddresses(vendorId);
     const when = daysLeft <= 0 ? 'expires today' : `expires in ${String(daysLeft)} days`;
-    await this.send(addresses, `Your ${typeName.toLowerCase()} ${when}`, {
-      heading: `Your ${typeName.toLowerCase()} ${when}`,
-      body: 'Upload a current copy in the vendor portal so we can keep buying from you.',
-      cta: 'Upload a new document',
-      path: '/vendor/profile/attachments',
-      details: [['Document', typeName], ['Expires on', expiresOn]],
-    }, 'vendor');
+    const documentType = typeName.toLowerCase();
+    await this.send(addresses, 'vendor_document_expiring', { documentType, when }, '/vendor/profile/attachments', [['Document', typeName], ['Expires on', expiresOn]]);
     if (daysLeft <= 7) {
-      await this.send(await this.staffAddress(), `${legalName}: ${typeName.toLowerCase()} ${when}`, {
-        heading: `${legalName}'s ${typeName.toLowerCase()} ${when}`,
-        body: 'The vendor has been reminded.',
-        cta: 'Open expiring documents',
-        path: '/admin/vendors/expiring',
-        details: [['Vendor', legalName], ['Expires on', expiresOn]],
-      }, 'staff');
+      await this.send(await this.staffAddress(), 'vendor_document_expiring_staff', { legalName, documentType, when }, '/admin/vendors/expiring', [['Vendor', legalName], ['Expires on', expiresOn]]);
     }
   }
 
   async documentExpired(vendorId: string, typeName: string, expiresOn: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Your ${typeName.toLowerCase()} has expired`, {
-      heading: `Your ${typeName.toLowerCase()} has expired`,
-      body: 'Upload a current copy in the vendor portal.',
-      cta: 'Upload a new document',
-      path: '/vendor/profile/attachments',
-      details: [['Document', typeName], ['Expired on', expiresOn]],
-    }, 'vendor');
+    await this.send(addresses, 'vendor_document_expired', { documentType: typeName.toLowerCase() }, '/vendor/profile/attachments', [['Document', typeName], ['Expired on', expiresOn]]);
   }
 
   /** Mailed to someone invited to a vendor's portal; `path` carries the single-use link. */
   async invitation(to: string, name: string, businessName: string, path: string, role: string): Promise<void> {
-    const sent = await this.send([to], 'You are invited to the vendor portal', {
-      heading: `Join ${businessName} in the vendor portal`,
-      body: `Hello ${name}, you have been invited to manage ${businessName} as a vendor. Choose a password to start; this link works for 7 days.`,
-      cta: 'Choose my password',
-      path,
-      details: [['Your role', role]],
-      footer: 'If you did not expect this invitation, ignore this email: nothing happens until you use the link.',
-    }, 'vendor');
+    const sent = await this.send([to], 'vendor_invitation', { name, businessName }, path, [['Your role', role]]);
     if (!sent) throw new Error('Invitation email delivery did not complete.');
   }
 
   async suspended(vendorId: string, reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, 'Your vendor account is suspended', {
-      heading: 'Your vendor account is suspended',
-      body: 'We have paused your vendor account. Contact the buyer to understand the reason and the way back.',
-      cta: 'Open the vendor portal',
-      path: '/vendor',
-      details: [['Reason', reason]],
-    }, 'vendor');
+    await this.send(addresses, 'vendor_suspended', {}, '/vendor', [['Reason', reason]]);
   }
 
   async prequalSubmitted(vendorId: string, categoryName: string): Promise<void> {
     const { legalName } = await this.vendorAddresses(vendorId);
-    await this.send(await this.staffAddress(), 'A prequalification application is waiting', {
-      heading: `${legalName} applied to be qualified`,
-      body: `${legalName} applied for ${categoryName}. Take it for evaluation from the prequalification queue.`,
-      cta: 'Open the queue',
-      path: '/admin/vendors/prequalification',
-    }, 'staff');
+    await this.send(await this.staffAddress(), 'vendor_prequal_submitted', { legalName, categoryName }, '/admin/vendors/prequalification');
   }
 
   async prequalDecided(vendorId: string, categoryName: string, outcome: 'approved' | 'rejected' | 'revision' | 'suspended' | 'revoked' | 'reinstated' | 'expired', note: string | null, until: string | null): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    const words = {
-      approved: ['You are qualified', 'Your application was approved.'],
-      rejected: ['Your application was not accepted', 'Your application was reviewed and was not accepted.'],
-      revision: ['We need changes to your application', 'Please update your answers and send the application again.'],
-      suspended: ['Your qualification is suspended', 'Your qualification is paused until the reason below is resolved.'],
-      revoked: ['Your qualification was withdrawn', 'We have withdrawn your qualification.'],
-      reinstated: ['Your qualification is back', 'Your qualification is active again.'],
-      expired: ['Your qualification has expired', 'Apply again to renew it: your earlier answers are filled in for you.'],
-    } as const;
-    const [heading, body] = words[outcome];
     const details: [string, string][] = [['Category', categoryName]];
     if (until !== null) details.push(['Qualified until', until]);
     if (note !== null) details.push(['Note', note]);
-    await this.send(addresses, `${heading}: ${categoryName}`, { heading, body, cta: 'Open prequalification', path: '/vendor/prequalification', details }, 'vendor');
+    await this.send(addresses, `vendor_prequal_${outcome}`, { categoryName }, '/vendor/prequalification', details);
   }
 
   /** Every vendor's own contacts, separately: one invitation each, never a shared list of who else was invited. */
@@ -236,121 +140,99 @@ export class VendorNotifier {
 
   async rfqInvited(vendorIds: string[], number: string, title: string, deadline: Date): Promise<void> {
     await this.eachVendor(vendorIds, async (_id, addresses) => {
-      await this.send(addresses, `You are invited to quote: ${number}`, {
-        heading: `You are invited to quote for ${title}`,
-        body: 'Open the request in the vendor portal to read what is wanted and send your quote before the deadline.',
-        cta: 'Open the request',
-        path: '/vendor/rfqs',
-        details: [['Request', number], ['Quotes are due', `${deadline.toISOString().replace('T', ' ').slice(0, 16)  } UTC`]],
-      }, 'vendor');
+      await this.send(addresses, 'vendor_rfq_invited', { number, title }, '/vendor/rfqs', [['Request', number], ['Quotes are due', utc(deadline)]]);
     });
   }
 
   async rfqAddendum(vendorIds: string[], number: string, title: string, text: string, deadline: Date | null): Promise<void> {
-    const details: [string, string][] = [['Request', number === '' ? title : `${number} · ${title}`]];
-    if (deadline !== null) details.push(['New deadline', `${deadline.toISOString().replace('T', ' ').slice(0, 16)  } UTC`]);
+    const requestRef = number === '' ? title : `${number} · ${title}`;
+    const details: [string, string][] = [['Request', requestRef]];
+    if (deadline !== null) details.push(['New deadline', utc(deadline)]);
     await this.eachVendor(vendorIds, async (_id, addresses) => {
-      await this.send(addresses, `Update to ${number === '' ? title : number}`, { heading: 'An update to a request you were invited to', body: text, cta: 'Open the request', path: '/vendor/rfqs', details }, 'vendor');
+      await this.send(addresses, 'vendor_rfq_addendum', { requestRef: number === '' ? title : number, text }, '/vendor/rfqs', details);
     });
   }
 
   async rfqClosed(vendorIds: string[], number: string, title: string, reason: string): Promise<void> {
     await this.eachVendor(vendorIds, async (_id, addresses) => {
-      await this.send(addresses, `${number} is closed`, { heading: `${title} is closed to new quotes`, body: `The buyer closed this request early: ${reason}`, cta: 'Open the request', path: '/vendor/rfqs', details: [['Request', number]] }, 'vendor');
+      await this.send(addresses, 'vendor_rfq_closed', { number, title, reason }, '/vendor/rfqs', [['Request', number]]);
     });
   }
 
   async rfqCancelled(vendorIds: string[], number: string, title: string, reason: string): Promise<void> {
     await this.eachVendor(vendorIds, async (_id, addresses) => {
-      await this.send(addresses, `${number} is cancelled`, { heading: `${title} is cancelled`, body: `The buyer cancelled this request: ${reason}`, cta: 'Open the request', path: '/vendor/rfqs', details: [['Request', number]] }, 'vendor');
+      await this.send(addresses, 'vendor_rfq_cancelled', { number, title, reason }, '/vendor/rfqs', [['Request', number]]);
     });
   }
 
   async rfqReminder(vendorId: string, number: string, title: string, deadline: Date, hours: number): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Quotes for ${number} are due in ${String(hours)} hours`, { heading: `Quotes for ${title} are due soon`, body: 'You have not sent a quote yet. Send it before the deadline, or tell us you are not bidding.', cta: 'Open the request', path: '/vendor/rfqs', details: [['Request', number], ['Quotes are due', `${deadline.toISOString().replace('T', ' ').slice(0, 16)  } UTC`]] }, 'vendor');
+    await this.send(addresses, 'vendor_rfq_reminder', { number, title, hours: String(hours) }, '/vendor/rfqs', [['Request', number], ['Quotes are due', utc(deadline)]]);
   }
 
   async quoteReceived(vendorId: string, number: string, version: number): Promise<void> {
     const { legalName } = await this.vendorAddresses(vendorId);
-    await this.send(await this.staffAddress(), `A quote came in for ${number}`, { heading: `${legalName} sent a quote`, body: `Version ${String(version)} of a quote for ${number} was received. Sealed quotes stay closed until the deadline.`, cta: 'Open the request', path: '/admin/vendors/rfqs', details: [['Request', number]] }, 'staff');
+    await this.send(await this.staffAddress(), 'vendor_quote_received', { legalName, number, version: String(version) }, '/admin/vendors/rfqs', [['Request', number]]);
   }
 
   async quoteRevisionRequested(vendorId: string, number: string, title: string, comment: string, due: Date): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Please revise your quote for ${number}`, { heading: `The buyer asks you to revise your quote for ${title}`, body: comment, cta: 'Revise my quote', path: '/vendor/rfqs', details: [['Request', number], ['Send the revision by', `${due.toISOString().replace('T', ' ').slice(0, 16)  } UTC`]] }, 'vendor');
+    await this.send(addresses, 'vendor_quote_revision_requested', { number, title, comment }, '/vendor/rfqs', [['Request', number], ['Send the revision by', utc(due)]]);
   }
 
   async quoteRejected(vendorId: string, number: string, title: string, reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Your quote for ${number} was not accepted`, { heading: `Your quote for ${title} was not accepted`, body: 'Thank you for quoting.', cta: 'See why', path: '/vendor/rfqs', details: [['Request', number], ['Reason', reason]] }, 'vendor');
+    await this.send(addresses, 'vendor_quote_rejected', { number, title }, '/vendor/rfqs', [['Request', number], ['Reason', reason]]);
   }
 
   async rfqResult(vendorId: string, number: string, title: string, awarded: boolean): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, awarded ? `You were awarded ${number}` : `Result of ${number}`, {
-      heading: awarded ? `You were awarded work on ${title}` : `${title} was awarded to another vendor`,
-      body: awarded ? 'Congratulations. A purchase order will follow.' : 'Thank you for quoting. We do not share other vendors’ details or prices.',
-      cta: 'Open the request',
-      path: '/vendor/rfqs',
-      details: [['Request', number]],
-    }, 'vendor');
+    await this.send(addresses, awarded ? 'vendor_rfq_awarded' : 'vendor_rfq_not_awarded', { number, title }, '/vendor/rfqs', [['Request', number]]);
   }
 
   async poSent(vendorId: string, number: string, total: string, currency: string, expected: string | null): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Purchase order ${number}`, {
-      heading: `You have a purchase order: ${number}`,
-      body: 'Open it in the vendor portal, check it, and confirm that you accept it.',
-      cta: 'Open the order',
-      path: '/vendor/orders',
-      details: [['Order', number], ['Total', `${total} ${currency}`], ['Expected delivery', expected ?? 'to be agreed']],
-    }, 'vendor');
+    await this.send(addresses, 'vendor_po_sent', { number }, '/vendor/orders', [['Order', number], ['Total', `${total} ${currency}`], ['Expected delivery', expected ?? 'to be agreed']]);
   }
 
   async poAmended(vendorId: string, number: string, version: number, changes: string[], reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Purchase order ${number} was changed`, {
-      heading: `Purchase order ${number} was changed`,
-      body: `Version ${String(version)} replaces the earlier one. Please read the changes and confirm again. Reason: ${reason}`,
-      cta: 'Review and confirm',
-      path: '/vendor/orders',
-      details: changes.slice(0, 8).map((c, i) => [`Change ${String(i + 1)}`, c] as const),
-    }, 'vendor');
+    await this.send(addresses, 'vendor_po_amended', { number, version: String(version), reason }, '/vendor/orders', changes.slice(0, 8).map((c, i) => [`Change ${String(i + 1)}`, c] as const));
   }
 
   async poCancelled(vendorId: string, number: string, reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Purchase order ${number} is cancelled`, { heading: `Purchase order ${number} is cancelled`, body: `The buyer cancelled this order: ${reason}`, cta: 'Open my orders', path: '/vendor/orders', details: [['Order', number]] }, 'vendor');
+    await this.send(addresses, 'vendor_po_cancelled', { number, reason }, '/vendor/orders', [['Order', number]]);
   }
 
   async poConfirmed(vendorId: string, number: string): Promise<void> {
     const { legalName } = await this.vendorAddresses(vendorId);
-    await this.send(await this.staffAddress(), `${legalName} confirmed ${number}`, { heading: `${legalName} confirmed purchase order ${number}`, body: 'The vendor accepted the order.', cta: 'Open the order', path: '/admin/vendors/orders', details: [['Order', number]] }, 'staff');
+    await this.send(await this.staffAddress(), 'vendor_po_confirmed', { legalName, number }, '/admin/vendors/orders', [['Order', number]]);
   }
 
   async advanceApproved(vendorId: string, number: string, amount: string, currency: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Advance payment approved for ${number}`, { heading: `An advance payment was approved for order ${number}`, body: 'It will be paid into your bank account on record. You will get a remittance when it is paid.', cta: 'Open the order', path: '/vendor/orders', details: [['Order', number], ['Advance', `${amount} ${currency}`]] }, 'vendor');
+    await this.send(addresses, 'vendor_advance_approved', { number }, '/vendor/orders', [['Order', number], ['Advance', `${amount} ${currency}`]]);
   }
+
   async returnPosted(vendorId: string, number: string, orderNumber: string, reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Goods returned to you: ${number}`, { heading: `We returned goods to you on order ${orderNumber}`, body: `Return ${number}. Reason: ${reason}. Please collect or arrange the goods, and send a credit memo if the invoice was already booked.`, cta: 'Open my orders', path: '/vendor/orders', details: [['Return', number], ['Order', orderNumber]] }, 'vendor');
+    await this.send(addresses, 'vendor_return_posted', { number, orderNumber, reason }, '/vendor/orders', [['Return', number], ['Order', orderNumber]]);
   }
 
   async refundRecorded(vendorId: string, number: string, amount: string, currency: string, reference: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Refund received: ${number}`, { heading: 'We recorded your refund', body: 'Thank you. The refund has been set against what we had paid or credited you.', cta: 'Open my statement', path: '/vendor/payments', details: [['Refund', number], ['Amount', `${amount} ${currency}`], ['Your reference', reference]] }, 'vendor');
+    await this.send(addresses, 'vendor_refund_recorded', { number }, '/vendor/payments', [['Refund', number], ['Amount', `${amount} ${currency}`], ['Your reference', reference]]);
   }
 
   async contractApproved(vendorId: string, number: string, title: string, validFrom: string, validTo: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Contract ${number} is in force`, { heading: `A contract with you is in force: ${title}`, body: 'Orders called off under it will use the prices agreed in it.', cta: 'Open my orders', path: '/vendor/orders', details: [['Contract', number], ['From', validFrom], ['To', validTo]] }, 'vendor');
+    await this.send(addresses, 'vendor_contract_approved', { number, title }, '/vendor/orders', [['Contract', number], ['From', validFrom], ['To', validTo]]);
   }
 
   async contractEnded(vendorId: string, number: string, reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
-    await this.send(addresses, `Contract ${number} has ended`, { heading: `Contract ${number} has ended`, body: `No more orders will be called off under it. Orders already placed stand. Reason: ${reason}`, cta: 'Open my orders', path: '/vendor/orders', details: [['Contract', number]] }, 'vendor');
+    await this.send(addresses, 'vendor_contract_ended', { number, reason }, '/vendor/orders', [['Contract', number]]);
   }
 
   /** Tells the person who wrote a requisition what was decided, at the address on their account. */
@@ -358,52 +240,53 @@ export class VendorNotifier {
     if (userId === null || !/^[0-9a-f-]{36}$/i.test(userId)) return;
     const [u] = await this.db.select({ email: users.email }).from(users).where(eq(users.id, userId));
     if (u === undefined) return;
-    const words = { approved: 'was approved', refused: 'was refused', sent_back: 'was sent back to you', converted: 'has been turned into an order or a request for quotation' }[outcome];
-    await this.send([u.email], `Requisition ${number} ${words}`, { heading: `Your requisition ${number} ${words}`, body: `${title}.${note === null ? '' : ` ${note}`}`, cta: 'Open the requisition', path: '/admin/vendors/requisitions', details: [['Requisition', number]] }, 'staff');
+    await this.send([u.email], `vendor_requisition_${outcome}`, { number, title, note: note ?? '' }, '/admin/vendors/requisitions', [['Requisition', number]]);
   }
 
   async invoiceSubmitted(vendorId: string, number: string): Promise<void> {
     const { legalName } = await this.vendorAddresses(vendorId);
-    await this.send(await this.staffAddress(), `${legalName} sent invoice ${number}`, { heading: `${legalName} sent a supplier invoice: ${number}`, body: 'It is waiting in the supplier invoices queue.', cta: 'Open the queue', path: '/admin/vendors/invoices', details: [['Invoice', number]] }, 'staff');
+    await this.send(await this.staffAddress(), 'vendor_invoice_submitted', { legalName, number }, '/admin/vendors/invoices', [['Invoice', number]]);
   }
 
   async invoiceReturned(vendorId: string, number: string, reason: string, note: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Invoice ${number} was returned`, { heading: `Your invoice ${number} was returned`, body: 'Please correct what we ask for and send it again.', cta: 'Open the invoice', path: '/vendor/invoices', details: [['Invoice', number], ['Reason', reason], ['What to fix', note === '' ? 'See the invoice' : note]] }, 'vendor');
+    await this.send(addresses, 'vendor_invoice_returned', { number }, '/vendor/invoices', [['Invoice', number], ['Reason', reason], ['What to fix', note === '' ? 'See the invoice' : note]]);
   }
 
   async invoiceRefused(vendorId: string, number: string, reason: string, note: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Invoice ${number} was refused`, { heading: `We cannot accept invoice ${number}`, body: 'You can make a new invoice if this was a mistake.', cta: 'Open my invoices', path: '/vendor/invoices', details: [['Invoice', number], ['Reason', reason], ['Note', note === '' ? '-' : note]] }, 'vendor');
+    await this.send(addresses, 'vendor_invoice_refused', { number }, '/vendor/invoices', [['Invoice', number], ['Reason', reason], ['Note', note === '' ? '-' : note]]);
   }
 
   async invoiceBooked(vendorId: string, number: string, vendorNo: string, total: string, currency: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Invoice ${number} was approved`, { heading: `Your invoice ${vendorNo} was approved`, body: 'It has been booked for payment. You will get a remittance when it is paid.', cta: 'Open my invoices', path: '/vendor/invoices', details: [['Our number', number], ['Your number', vendorNo], ['Amount', `${total} ${currency}`]] }, 'vendor');
+    await this.send(addresses, 'vendor_invoice_booked', { number, vendorNo }, '/vendor/invoices', [['Our number', number], ['Your number', vendorNo], ['Amount', `${total} ${currency}`]]);
   }
 
   async paymentMade(vendorId: string, number: string, amount: string, currency: string, reference: string, invoiceNos: string[]): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Payment ${number} was made`, { heading: `We paid you: ${number}`, body: 'This is your remittance advice. You can see it again in the vendor portal.', cta: 'Open my payments', path: '/vendor/payments', details: [['Payment', number], ['Amount', `${amount} ${currency}`], ['Reference', reference], ['For', invoiceNos.length === 0 ? 'An advance payment' : invoiceNos.join(', ')]] }, 'vendor');
+    await this.send(addresses, 'vendor_payment_made', { number }, '/vendor/payments', [['Payment', number], ['Amount', `${amount} ${currency}`], ['Reference', reference], ['For', invoiceNos.length === 0 ? 'An advance payment' : invoiceNos.join(', ')]]);
   }
 
   async creditSubmitted(vendorId: string, number: string): Promise<void> {
     const { legalName } = await this.vendorAddresses(vendorId);
-    await this.send(await this.staffAddress(), `${legalName} sent credit note ${number}`, { heading: `${legalName} sent a credit note: ${number}`, body: 'It is waiting in the credit memos queue.', cta: 'Open the queue', path: '/admin/vendors/credit-memos', details: [['Credit note', number]] }, 'staff');
+    await this.send(await this.staffAddress(), 'vendor_credit_submitted', { legalName, number }, '/admin/vendors/credit-memos', [['Credit note', number]]);
   }
 
   async creditReturned(vendorId: string, number: string, reason: string, note: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Credit note ${number} was returned`, { heading: `Your credit note ${number} was returned`, body: 'Please correct what we ask for and send it again.', cta: 'Open the credit note', path: '/vendor/credits', details: [['Credit note', number], ['Reason', reason], ['What to fix', note === '' ? 'See the credit note' : note]] }, 'vendor');
+    await this.send(addresses, 'vendor_credit_returned', { number }, '/vendor/credits', [['Credit note', number], ['Reason', reason], ['What to fix', note === '' ? 'See the credit note' : note]]);
   }
 
   async creditRefused(vendorId: string, number: string, reason: string, note: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Credit note ${number} was refused`, { heading: `We cannot accept credit note ${number}`, body: 'You can make a new one if this was a mistake.', cta: 'Open my credit notes', path: '/vendor/credits', details: [['Credit note', number], ['Reason', reason], ['Note', note === '' ? '-' : note]] }, 'vendor');
+    await this.send(addresses, 'vendor_credit_refused', { number }, '/vendor/credits', [['Credit note', number], ['Reason', reason], ['Note', note === '' ? '-' : note]]);
   }
 
   async creditBooked(vendorId: string, number: string, vendorNo: string, total: string, currency: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, `Credit note ${number} was booked`, { heading: `Your credit note ${vendorNo} was booked`, body: 'It has been taken off what we owe you.', cta: 'Open my credit notes', path: '/vendor/credits', details: [['Our number', number], ['Your number', vendorNo], ['Amount', `${total} ${currency}`]] }, 'vendor');
+    await this.send(addresses, 'vendor_credit_booked', { number, vendorNo }, '/vendor/credits', [['Our number', number], ['Your number', vendorNo], ['Amount', `${total} ${currency}`]]);
   }
 }
+
+const utc = (when: Date): string => `${when.toISOString().replace('T', ' ').slice(0, 16)} UTC`;

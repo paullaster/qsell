@@ -76,7 +76,7 @@ export function QuoteAcceptanceSettings({ onClose }: { onClose: () => void }) {
             <legend className="text-sm font-bold text-fg-strong">How should staff be told?</legend>
             <p className="text-sm text-fg-muted">Staff are told every time, whichever you chose above. Switch off the ways you do not want.</p>
             <Switch id={`${uid}-email`} icon={Mail} label="Email" on={settings.notifyEmail} onChange={(v) => set('notifyEmail', v)}>
-              Goes to the people chosen under <Link className="font-semibold text-indigo-700 underline" href="/admin/settings/email-routing">Settings, Email routing</Link> (the staff member who made the quote, until you choose others), and to whoever sent the quote.
+              Goes to the people chosen under <Link className="font-semibold text-indigo-700 underline" href="/admin/settings/email/routing">Settings, Email routing</Link> (the staff member who made the quote, until you choose others), and to whoever sent the quote.
             </Switch>
             <Switch id={`${uid}-sms`} icon={MessageSquareText} label="Text message" on={settings.notifySms} onChange={(v) => set('notifySms', v)} problem={load.smsConnected ? null : <>No text message provider is connected yet, so nothing can be sent. Connect one under <Link className="font-semibold underline" href="/admin/settings/sms">Settings, Text messages</Link>.</>}>
               Sent to the staff concerned who have a phone number on their account.

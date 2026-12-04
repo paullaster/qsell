@@ -13556,3 +13556,44 @@ export const documentPrintEvents = pgTable(
   ],
 );
 export type DocumentPrintEventRow = typeof documentPrintEvents.$inferSelect;
+
+/**
+ * The words a company has chosen for one email, over what the system says by default (see `src/lib/email-templates`). A template with no row
+ * here says its default. `content` holds only the parts that were changed.
+ */
+export const emailTemplates = pgTable(
+  'email_templates',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    templateKey: text('template_key').notNull(),
+    content: jsonb('content').$type<Record<string, string>>().notNull().default({}),
+    /** Rises with every save, so two people editing the same template are told rather than overwritten. */
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('email_templates_company_key_uidx').on(t.companyId, t.templateKey)],
+);
+
+/** Every save and every return to the original, kept as it was and never changed (a trigger refuses). */
+export const emailTemplateRevisions = pgTable(
+  'email_template_revisions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    templateKey: text('template_key').notNull(),
+    version: integer('version').notNull(),
+    /** What the template said from then on; empty when it went back to the original. */
+    content: jsonb('content').$type<Record<string, string>>().notNull().default({}),
+    kind: text('kind').notNull(),
+    changedBy: text('changed_by').notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('email_template_revisions_key_idx').on(t.companyId, t.templateKey, t.id),
+    check('email_template_revisions_kind_chk', sql`${t.kind} IN ('edit','restore')`),
+  ],
+);
+export type EmailTemplateRow = typeof emailTemplates.$inferSelect;

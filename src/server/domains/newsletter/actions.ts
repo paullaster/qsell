@@ -30,7 +30,7 @@ export async function subscribeNewsletterAction(raw: unknown): Promise<Result> {
     if (token !== null) {
       const company = await getContainer().companySettings.ensureSeeded();
       const base = await siteBaseUrl();
-      await getContainer().email.send(newsletterConfirmEmail({ to: email, storeName: company.tradingName, confirmUrl: `${base}/newsletter/confirm?token=${token}` }));
+      await getContainer().email.send(await newsletterConfirmEmail({ to: email, storeName: company.tradingName, confirmUrl: `${base}/newsletter/confirm?token=${token}` }));
     }
     return { ok: true, message: SAME_ANSWER };
   } catch (error) {
@@ -95,7 +95,7 @@ export async function sendNewsletterAction(raw: unknown): Promise<SettingsResult
     if (input.mode === 'test') {
       const to = (await auth())?.user.email ?? '';
       if (newsletterEmail(to) === null) throw new SettingsError('Your account has no email address to send the test to.');
-      await getContainer().email.send(newsletterMessageEmail({ to, storeName: ctx.company.tradingName, ...draft.value, unsubscribeUrl: `${base}/newsletter/unsubscribe?token=${'x'.repeat(43)}` }));
+      await getContainer().email.send(await newsletterMessageEmail({ to, storeName: ctx.company.tradingName, ...draft.value, unsubscribeUrl: `${base}/newsletter/unsubscribe?token=${'x'.repeat(43)}` }));
       return { queued: false, sentTo: to };
     }
     const campaignId = typeof input.campaignId === 'string' && /^[0-9a-f-]{36}$/i.test(input.campaignId) ? input.campaignId : null;

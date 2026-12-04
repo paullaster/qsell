@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_REMINDERS, TEXT_KIND_CHOICES, readReminders, isMessageKind, kindForStep, messageContent, messageKey, minutesToClock, quietEndsAt, readQuietHours, readTextKinds, reasonForCustomer, textContent, MESSAGE_KINDS, isVisitMessageKind, visitMessageKey, visitOfMessageKey, type MessageFacts } from './delivery-messages';
+import { originalOf } from './email-templates/render';
+import { DEFAULT_REMINDERS, TEXT_KIND_CHOICES, readReminders, isMessageKind, kindForStep, deliveryEmail, messageKey, minutesToClock, quietEndsAt, readQuietHours, readTextKinds, reasonForCustomer, textContent, MESSAGE_KINDS, isVisitMessageKind, visitMessageKey, visitOfMessageKey, type MessageFacts } from './delivery-messages';
 
 const facts: MessageFacts = { tradingName: 'Test Traders', firstName: 'Wanjiru', orderNumber: 'ORD-77', deliveryNumber: 'DLV-26-0000000007', trackUrl: 'https://shop.example.test/track/abc', courierName: null, receivedBy: null,
   handoverCode: null, reasonCode: null, triesLeft: null, collection: null };
+
+const messageContent = (...args: Parameters<typeof deliveryEmail>) => originalOf(deliveryEmail(...args));
 
 describe('which step sends which message', () => {
   it('sends one for going out, arriving (whole or in part), a failed attempt and a return, and none for the quiet steps', () => {
