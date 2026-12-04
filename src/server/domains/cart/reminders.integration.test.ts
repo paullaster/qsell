@@ -13,7 +13,7 @@ let failSending = false;
 
 vi.mock('@/server/di/container', () => ({
   getContainer: () => ({
-    companySettings: { ensureSeeded: () => Promise.resolve({ tradingName: 'Acme Shop', publicBaseUrl: 'https://shop.example.test' }) },
+    companySettings: { ensureSeeded: () => Promise.resolve({ id: '00000000-0000-4000-8000-000000000001', tradingName: 'Acme Shop', publicBaseUrl: 'https://shop.example.test' }) },
     email: {
       send: (message: { to: string; subject: string; html: string; text: string }) => {
         if (failSending) return Promise.reject(new Error('mail server down'));

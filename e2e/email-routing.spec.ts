@@ -23,7 +23,7 @@ async function pickKind(page: Page, scope: Locator, list: string, kind: RegExp):
 test.describe('email routing', () => {
   test('the admin chooses who each business email goes to, copies, blind-copies and answers to, with a reason, and it stays as saved', async ({ page }) => {
     test.slow();
-    await gotoAdmin(page, '/admin/settings/email-routing', 'Email routing');
+    await gotoAdmin(page, '/admin/settings/email/routing', 'Routing');
     await expect(page.getByRole('heading', { name: 'Emails', level: 2, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Business emails shown on quotes', level: 2, exact: true })).toBeVisible();
     await noNativeSelect(page);
@@ -68,7 +68,7 @@ test.describe('email routing', () => {
     await expect(saved).toContainText('The customer');
 
     // It is still there after a reload, and can be put back to how it was built in (asking first).
-    await gotoAdmin(page, '/admin/settings/email-routing', 'Email routing');
+    await gotoAdmin(page, '/admin/settings/email/routing', 'Routing');
     const again = page.getByRole('listitem').filter({ hasText: 'Web shop quote request: alert to staff' });
     await expect(again).toContainText('audit@acme-e2e.test');
     await again.getByRole('button', { name: /^Change Web shop quote request: alert to staff/ }).click();

@@ -1,3 +1,5 @@
+import type { EmailParts } from './email-templates/render';
+
 /** The mails about a quote a shopper asked for on the web shop: a confirmation to the shopper and an alert to the staff. Pure: the words only; sending is the server's. */
 
 export const QUOTE_REQUEST_EMAIL_KINDS = ['shopper', 'staff'] as const;
@@ -20,39 +22,23 @@ export interface QuoteRequestFacts {
   total: string;
 }
 
-export interface QuoteRequestEmailContent {
-  subject: string;
-  heading: string;
-  greeting: string;
-  body: string;
-  cta: string;
-  details: [string, string][];
-}
-
 const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 
-/** The words of one mail. The shopper's own words are shown as plain text; the sender escapes them. */
-export function quoteRequestEmailContent(kind: QuoteRequestEmailKind, facts: QuoteRequestFacts): QuoteRequestEmailContent {
+/** The values and rows of one mail; its words are the template's. The shopper's own words are shown as plain text; the sender escapes them. */
+export function quoteRequestEmail(kind: QuoteRequestEmailKind, facts: QuoteRequestFacts): EmailParts {
   const asked: [string, string][] = facts.lines.map((line, n) => [n === 0 ? 'Asked for' : '', line]);
   const when: [string, string][] = facts.neededOn === '' ? [] : [['Needed on', facts.neededOn]];
   if (kind === 'shopper') {
-    const name = firstName(facts.customerName);
     return {
-      subject: `We have your quote request ${facts.quoteNumber}`,
-      heading: 'We have your quote request',
-      greeting: name === '' ? 'Hello,' : `Hello ${name},`,
-      body: `Thank you. We will check your request ${facts.quoteNumber} and send you the quote with the price. Nothing is ordered or charged until you accept it.`,
-      cta: `Visit ${facts.tradingName}`,
+      key: 'shop_quote_request_customer',
+      vars: { tradingName: facts.tradingName, firstName: firstName(facts.customerName), quoteNumber: facts.quoteNumber },
       details: [['Request', facts.quoteNumber], ...asked, ...when, ['Price as it stands today', facts.total]],
     };
   }
   const contact: [string, string][] = [['Customer', facts.customerName], ...(facts.customerEmail === null || facts.customerEmail === '' ? [] : [['Email', facts.customerEmail] as [string, string]]), ...(facts.customerPhone === null || facts.customerPhone === '' ? [] : [['Phone', facts.customerPhone] as [string, string]])];
   return {
-    subject: `New quote request ${facts.quoteNumber} from ${facts.customerName}`,
-    heading: 'A shopper asked for a quote',
-    greeting: 'Hello,',
-    body: `${facts.customerName} asked for a quote on the web shop. It is waiting in Sales Quotes as a draft: check the price, send it, and when they accept it becomes an order.`,
-    cta: 'Open Sales Quotes',
+    key: 'shop_quote_request_staff',
+    vars: { tradingName: facts.tradingName, customerName: facts.customerName, quoteNumber: facts.quoteNumber },
     details: [['Quote', facts.quoteNumber], ...contact, ...asked, ...when, ...(facts.message === '' ? [] : [['They wrote', facts.message] as [string, string]]), ['Total', facts.total]],
   };
 }

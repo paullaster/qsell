@@ -160,7 +160,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         id: 'sales-returns',
         title: 'Sales Returns',
         name: 'sales-returns',
-        href: '/admin/sales-returns/cash',
+        href: '/admin/sales-returns',
         description: 'Goods taken back from customers: cash sales, web shop orders and invoices, with where the goods and the refund stand',
         icon: 'Boxes',
         permission: 'sales_returns:read',
@@ -347,7 +347,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         id: 'pricing',
         title: 'Pricing',
         name: 'pricing',
-        href: '/admin/pricing',
+        href: '/admin/hub/pricing',
         description: 'Price lists, customer groups, and how every price is worked out',
         icon: 'Tags',
         subLinks: [
@@ -593,7 +593,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     id: 'delivery',
     title: 'Delivery',
     name: 'delivery',
-    href: '/admin/delivery/zones',
+    href: '/admin/hub/delivery',
     description:
       'Where you deliver, how each branch gets orders to customers, and what delivery costs',
     icon: 'Truck',
@@ -783,7 +783,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     id: 'users-access',
     title: 'Users & Access',
     name: 'users-access',
-    href: '/admin/users',
+    href: '/admin/hub/users-access',
     description: 'User accounts, roles, permissions, and ABAC access policies',
     icon: 'UserCog',
     subLinks: [
@@ -829,7 +829,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     id: 'vendor-management',
     title: 'Vendor Management',
     name: 'vendor-management',
-    href: '/admin/vendors',
+    href: '/admin/hub/vendor-management',
     description:
       'The businesses you buy from: vendors, prequalification, quotations, purchase orders and supplier invoices',
     icon: 'Store',
@@ -1066,7 +1066,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         id: 'general-ledger',
         title: 'General Ledger',
         name: 'general-ledger',
-        href: '/admin/finance/accounts',
+        href: '/admin/hub/general-ledger',
         description: 'Chart of accounts, journals, postings and the trial balance',
         icon: 'BookOpen',
         subLinks: [
@@ -1131,7 +1131,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         id: 'accounts-receivable',
         title: 'Accounts Receivable',
         name: 'accounts-receivable',
-        href: '/admin/finance/receipts',
+        href: '/admin/hub/accounts-receivable',
         description: 'Money received from customers, applied to invoices, and what is still owed',
         icon: 'Receipt',
         subLinks: [
@@ -1263,7 +1263,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         id: 'bank-cash',
         title: 'Bank & Cash',
         name: 'bank-cash',
-        href: '/admin/finance/bank-accounts',
+        href: '/admin/hub/bank-cash',
         description: 'Bank accounts, cash drawers and mobile-money settlement accounts',
         icon: 'Building2',
         subLinks: [
@@ -1386,7 +1386,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     id: 'reports',
     title: 'Reports',
     name: 'reports',
-    href: '/admin/reports',
+    href: '/admin/hub/reports',
     description:
       'Every report in one place: find it by the question it answers, compare, and download',
     icon: 'BarChart3',
@@ -1602,14 +1602,33 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'company:manage',
       },
       {
-        id: 'settings-email-routing',
-        title: 'Email Routing',
-        name: 'settings-email-routing',
-        href: '/admin/settings/email-routing',
-        description:
-          'Who receives quote and web shop order emails, who is copied, where replies go, and which business emails a quote shows',
+        id: 'settings-email',
+        title: 'Email',
+        name: 'settings-email',
+        href: '/admin/settings/email',
+        description: 'Who receives the business emails, and the words of every email the system sends',
         icon: 'Mail',
-        permission: 'email_routing:manage',
+        subLinks: [
+          {
+            id: 'settings-email-routing',
+            title: 'Routing',
+            name: 'settings-email-routing',
+            href: '/admin/settings/email/routing',
+            description:
+              'Who receives quote and web shop order emails, who is copied, where replies go, and which business emails a quote shows',
+            icon: 'Route',
+            permission: 'email_routing:manage',
+          },
+          {
+            id: 'settings-email-templates',
+            title: 'Templates',
+            name: 'settings-email-templates',
+            href: '/admin/settings/email/templates',
+            description: 'The subject, heading, message, button and small print of every email, grouped by what it is about',
+            icon: 'FileText',
+            permission: 'email_templates:manage',
+          },
+        ],
       },
       {
         id: 'settings-document-numbering',

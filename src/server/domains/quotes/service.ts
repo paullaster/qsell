@@ -1,6 +1,7 @@
 import { isOfferedIn, notOfferedRefusal } from '@/lib/offered-in';
 import { packageOnlyRefusal } from '@/lib/package-only';
 import { addressing, readSources, type RouteSource } from '@/server/domains/email-routing/email-routes';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import { has, required } from '@/lib/values';
 import { basketQuantityProblems } from '@/lib/quantity-limits';
 import { effectiveStandardPrice } from '@/lib/standard-price';
@@ -2097,12 +2098,23 @@ export class SalesQuoteService {
     const acceptUrl = baseUrl ? `${baseUrl}/quote/${token}` : '';
     const contacts = await this.contactsOf(quote);
     const pdf = await this.renderPdf(quote, company, contacts, printing);
-    const html = `<div style="font-family:Arial,sans-serif;color:#111827"><h2>${escapeHtml(company.tradingName)}</h2><p>Your quotation <strong>${escapeHtml(quote.quoteNumber)}</strong> totals ${escapeHtml(quote.currency)} ${num(quote.totalAmount).toFixed(2)}.</p>${quote.validUntil === null ? '' : `<p>Valid until ${quote.validUntil.toLocaleDateString('en-GB', { timeZone: businessTimeZone() })}.</p>`}${has(quote.publicNotes) ? `<p>${escapeHtml(quote.publicNotes)}</p>` : ''}${acceptUrl !== '' ? `<p><a href="${acceptUrl}">Review and respond to this quote</a></p>` : ''}${contacts.length === 0 ? '' : `<p>Questions? Contact ${escapeHtml(contacts.join(', '))}.</p>`}<p>This proforma quotation is not a tax invoice and does not confirm receipt of funds.</p></div>`;
+    const message = await composeEmail({
+      key: 'quote_sent',
+      vars: {
+        tradingName: company.tradingName,
+        quoteNumber: quote.quoteNumber,
+        currency: quote.currency,
+        total: num(quote.totalAmount).toFixed(2),
+        validUntil: quote.validUntil === null ? '' : quote.validUntil.toLocaleDateString('en-GB', { timeZone: businessTimeZone() }),
+        notes: has(quote.publicNotes) ? quote.publicNotes : '',
+        contacts: contacts.join(', '),
+        acceptUrl,
+      },
+      actionUrl: acceptUrl,
+    });
     const sent = await getContainer().email.send({
       ...addressing(route),
-      subject: `${company.tradingName} quotation ${quote.quoteNumber}`,
-      html,
-      text: `Your quotation ${quote.quoteNumber} totals ${quote.currency} ${num(quote.totalAmount).toFixed(2)}.${acceptUrl ? ` Review and respond: ${acceptUrl}` : ''}${contacts.length === 0 ? '' : ` Questions? Contact ${contacts.join(', ')}.`}`,
+      ...message,
       sender: { name: company.tradingName, address: company.email },
       attachments: [
         { filename: `${quote.quoteNumber}.pdf`, content: pdf, contentType: 'application/pdf' },

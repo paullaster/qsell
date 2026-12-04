@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
 import type { EmailMessage, EmailPort } from '@/server/ports/communications';
+vi.mock('@/server/domains/email-templates/compose', async () => {
+  const t = await import('@/server/domains/email-templates/testing');
+  return { composeEmail: t.composeOriginal, composeParts: t.composePartsOriginal };
+});
+
 import { OrderSlaNotifier, type LateOrder } from './sla-notifier';
 
 const company = { ensureSeeded: () => Promise.resolve({ email: 'Owner@Shop.co.ke', tradingName: 'Duka', publicBaseUrl: 'https://duka.example' }) } as unknown as CompanySettingsRepository;

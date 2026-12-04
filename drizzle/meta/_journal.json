@@ -1653,6 +1653,13 @@
       "when": 1796023869891,
       "tag": "0235_return_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1796135158799,
+      "tag": "0236_email_templates",
+      "breakpoints": true
     }
   ]
 }

@@ -146,3 +146,22 @@ Everything on this project, screens, words, documents, tests and commit messages
 5. **No machine habits in text or code.** Do not produce symmetrical lists of three, stock openings and closings, summary paragraphs that repeat the above, hedging phrases, or comments that narrate the obvious. Comments say only why. Commit messages and pull requests describe the change in plain words, as a person on the team would.
 6. **Real data, never placeholder showpieces.** No invented names, figures, quotes, testimonials or demo content on a screen a customer can reach. Demonstration data lives only in the style guide, and says so.
 7. **Review against this rule.** A change is not finished until its screens have been read for anything a person would find pointless, odd or robotic, and that has been removed. If you find existing work that breaks this rule, fix it in the same change.
+
+## 15. Every email is an editable template (permanent, no exception)
+
+Every kind of email this system sends, today and in future, is a **template** that a person with the right permission can read and change in **Settings and Configuration > Email > Templates**, grouped by domain (Accounts, Orders, Quotes, Invoices, Delivery, Vendors, Shop, Newsletter, ...). This binds every person, agent, session and tool that works here, whichever model or tool it runs on, and it is checked by a test that fails the build.
+
+1. **No email text lives only in code.** A sender never builds a subject or body by itself and calls `email.send`. It asks the email templates module for the template by key, gives it the values, and sends what comes back.
+2. **The default is the content the email had before it became a template.** The registry holds each template's key, domain, name, what triggers it, its variables (with a plain description and a sample value) and its default subject and body. An edit is stored per company; "Restore the original" removes the edit. A company that never edits anything receives exactly the default.
+3. **A new email is not finished until it has a template**: registered in the email template registry with its domain, trigger, variables and default content, shown on the Templates screen, covered by a test, and described in the implementor guide. A test fails when a send call exists that does not go through a registered template.
+4. **Safe by design.** Variables are the only way values enter a template and are escaped on output; an unknown variable, or one a template does not offer, is refused on save with a plain message; a template that would send an empty subject or body is refused; every change records who and when, and the previous text is kept.
+5. **Menu.** Settings and Configuration > Email has two sub menus: **Routing** (who receives and who is copied) and **Templates** (what is said). Changing templates needs its own permission, separate from routing.
+
+## 16. A module with nested modules opens on its list of them (permanent, nothing supersedes this)
+
+Any module or sub module, at any depth, that has nested sub modules **reveals them when it is clicked**. It never loads the content of its first nested module. This is the strictest navigation rule and nothing overrides it.
+
+1. A parent's address is its own page: a hub that lists its nested modules (`AdminNavHub`). Where the parent's natural address already belongs to its first screen, the parent uses `/admin/hub/<nav id>` and the first screen keeps its own address.
+2. A parent never redirects to a child and never shares an address with a child. The test in `src/config/admin-nav/nav.test.ts` fails when it does.
+3. The sidebar opens the nested items when a parent is clicked and takes the person to the hub.
+4. A new module with nested modules is not finished until its hub exists and the test passes.

@@ -2,10 +2,10 @@ import { eq } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { users } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
-import { layout } from '@/server/domains/auth/emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
 import { usableEmail } from '@/lib/order-emails';
-import { cartReminderContent } from '@/lib/shop-cart';
+import { cartReminderEmail } from '@/lib/shop-cart';
 import { orElse } from '@/lib/values';
 import { ShopCartService } from './service';
 
@@ -47,10 +47,9 @@ export async function sendCartReminder(userId: string, updatedAt: Date, now: Dat
   const settings = await c.companySettings.ensureSeeded();
   const base = resolvePublicBaseUrl(settings.publicBaseUrl);
   const cartUrl = `${base}/checkout`;
-  const content = cartReminderContent({ tradingName: orElse(settings.tradingName, 'our shop'), customerName: user.name, items, cartUrl, stopUrl: `${base}/cart/reminders-off?token=${token}` });
-  const html = layout({ heading: content.heading, greeting: content.greeting, body: content.body, cta: content.cta, actionUrl: cartUrl, footer: content.footer, details: content.details });
-  const text = `${content.heading}\n\n${content.greeting}\n\n${content.body}\n\n${content.details.map(([k, v]) => `${k} ${v}`.trim()).join('\n')}\n\n${content.cta}: ${cartUrl}\n\n${content.footer}`;
-  await c.email.send({ to, subject: content.subject, html, text });
+  const parts = cartReminderEmail({ tradingName: orElse(settings.tradingName, 'our shop'), customerName: user.name, items, cartUrl, stopUrl: `${base}/cart/reminders-off?token=${token}` });
+  const message = await composeEmail({ key: parts.key, vars: parts.vars, details: parts.details, actionUrl: cartUrl });
+  await c.email.send({ to, ...message });
   await ShopCartService.markReminded(userId, updatedAt, now);
   return 'sent';
 }

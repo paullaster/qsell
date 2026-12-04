@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cartReminderContent, cleanCartLines, isReminderToken, mergeCartLines, sameCartLines, SERVER_CART_MAX_LINES } from './shop-cart';
+import { originalOf } from './email-templates/render';
+import { cartReminderEmail, cleanCartLines, isReminderToken, mergeCartLines, sameCartLines, SERVER_CART_MAX_LINES } from './shop-cart';
 
 describe('cleanCartLines', () => {
   it('keeps good lines once and drops the rest', () => {
@@ -49,6 +50,8 @@ describe('isReminderToken', () => {
     expect(isReminderToken(undefined)).toBe(false);
   });
 });
+
+const cartReminderContent = (...args: Parameters<typeof cartReminderEmail>) => originalOf(cartReminderEmail(...args));
 
 describe('cartReminderContent', () => {
   const base = { tradingName: 'Acme', customerName: 'Wanjiru Kamau', items: [{ name: 'Kettle', quantity: '1' }], cartUrl: 'https://s/checkout', stopUrl: 'https://s/off?token=t' };

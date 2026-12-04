@@ -4,6 +4,7 @@ import { pushSubscriptions, users } from '@/server/db/drizzle/schema';
 import { acceptanceNotice, type AcceptanceFacts, type AcceptanceSettings } from '@/lib/quote-acceptance';
 import { internationalPhone } from '@/lib/sms-providers';
 import { addressing } from '@/server/domains/email-routing/email-routes';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import type { EmailRouteService } from '@/server/domains/email-routing/email-route-service';
 import type { SmsAccounts } from '@/server/domains/sms/accounts';
 import type { EmailPort } from '@/server/ports/communications';
@@ -72,7 +73,8 @@ export class QuoteAcceptanceNotices {
         const [row] = await this.db.select({ email: users.email }).from(users).where(and(eq(users.id, sender), eq(users.status, 'active'))).limit(1);
         if (row !== undefined && !to.some((a) => a.toLowerCase() === row.email.toLowerCase()) && !route.cc.some((a) => a.toLowerCase() === row.email.toLowerCase())) to.push(row.email);
       }
-      await this.email.send({ ...addressing({ ...route, to }), subject: notice.subject, html: notice.html, text: notice.text, sender: input.sender });
+      const message = await composeEmail({ key: notice.email.key, vars: notice.email.vars, details: notice.email.details, actionUrl: input.facts.link });
+      await this.email.send({ ...addressing({ ...route, to }), ...message, sender: input.sender });
       return { channel: 'email', status: 'sent', detail: `Written to ${String(to.length + route.cc.length + route.bcc.length)} ${to.length + route.cc.length + route.bcc.length === 1 ? 'address' : 'addresses'}.` };
     } catch (error) {
       console.error('[quote acceptance] the email was not sent', error);

@@ -1,8 +1,8 @@
 import { getContainer } from '@/server/di/container';
-import { layout } from '@/server/domains/auth/emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
 import { addressing } from '@/server/domains/email-routing/email-routes';
-import { isQuoteRequestEmailKind, quoteRequestEmailContent } from '@/lib/quote-request-emails';
+import { isQuoteRequestEmailKind, quoteRequestEmail } from '@/lib/quote-request-emails';
 import { formatCartAmount, resolveBaseCurrency } from '@/lib/cartMoney';
 import { listCurrenciesAction } from '@/server/domains/currencies/actions';
 import { orElse } from '@/lib/values';
@@ -39,8 +39,8 @@ export async function sendQuoteRequestEmail(quoteId: string, kind: string): Prom
   }
   const money = (amount: number): string => formatCartAmount(amount, currency);
   const tradingName = orElse(company.tradingName, 'our shop');
-  const message = /The customer wrote: (.*)$/s.exec(quote.internalNotes ?? '')?.[1] ?? '';
-  const content = quoteRequestEmailContent(kind, {
+  const wrote = /The customer wrote: (.*)$/s.exec(quote.internalNotes ?? '')?.[1] ?? '';
+  const parts = quoteRequestEmail(kind, {
     tradingName,
     quoteNumber: quote.quoteNumber,
     customerName: quote.customerName,
@@ -48,13 +48,11 @@ export async function sendQuoteRequestEmail(quoteId: string, kind: string): Prom
     customerPhone: quote.customerPhone,
     lines: quote.lines.filter((l) => !l.isGift).map((l) => `${String(Number(l.quantity))} × ${asked(l)}`),
     neededOn: quote.neededOn ?? '',
-    message,
+    message: wrote,
     total: money(Number(quote.totalAmount)),
   });
   const actionUrl = kind === 'shopper' ? `${base}/` : `${base}/admin/quotes`;
-  const footer = kind === 'shopper' ? `You are receiving this because a quote was requested for ${quote.quoteNumber} on ${tradingName}'s web shop.` : 'You are receiving this because a quote was requested on your web shop.';
-  const html = layout({ heading: content.heading, greeting: content.greeting, body: content.body, cta: content.cta, actionUrl, footer, details: content.details });
-  const text = `${content.heading}\n\n${content.greeting}\n\n${content.body}\n\n${content.details.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${content.cta}: ${actionUrl}\n\n${footer}`;
-  await c.email.send({ ...addressing(route), subject: content.subject, html, text, sender: { name: tradingName, address: company.email } });
+  const composed = await composeEmail({ key: parts.key, vars: parts.vars, details: parts.details, actionUrl });
+  await c.email.send({ ...addressing(route), ...composed, sender: { name: tradingName, address: company.email } });
   return 'sent';
 }
