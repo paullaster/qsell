@@ -371,7 +371,7 @@ describe.skipIf(!has(url))('counts by bin (database)', () => {
       ),
     ).toMatch(/could not be found in this location/i);
     expect(await words(a.recordStockCountAction(id, [{ productId: p, quantity: 1 }]))).toMatch(
-      /count by bin/i,
+      /this count is by bin/i,
     );
     const byProduct = await ok(
       a.openStockCountAction({ locationId: loc, mode: 'cycle', productIds: [p] }),

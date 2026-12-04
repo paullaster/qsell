@@ -238,9 +238,9 @@ describe.skipIf(!has(url))('stock per location (database)', () => {
       await put(back.id, 7);
       await put(quarantine.id, 99);
       await db.update(schema.stockBalances).set({ reserved: 3 }).where(and(eq(schema.stockBalances.productId, p), eq(schema.stockBalances.locationId, shop.id)));
-      expect(await c.stockAvailability.forProduct(p, 'ecommerce')).toEqual({ onHand: 10, reserved: 3, available: 7 });
-      expect(await c.stockAvailability.forProduct(p, 'sales_order')).toEqual({ onHand: 7, reserved: 0, available: 7 });
-      expect(await c.stockAvailability.forProduct(p, 'pos_cash_sale')).toEqual({ onHand: 0, reserved: 0, available: 0 });
+      expect(await c.stockAvailability.forProduct(p, 'ecommerce')).toEqual({ onHand: 10, reserved: 3, unavailable: 0, available: 7 });
+      expect(await c.stockAvailability.forProduct(p, 'sales_order')).toEqual({ onHand: 7, reserved: 0, unavailable: 0, available: 7 });
+      expect(await c.stockAvailability.forProduct(p, 'pos_cash_sale')).toEqual({ onHand: 0, reserved: 0, unavailable: 0, available: 0 });
       await c.stockLocations.update(companyId, shop.id, { code: shop.code, name: 'Online only', kind: 'warehouse', sellsChannels: ['ecommerce'], isSellable: false });
       expect((await c.stockAvailability.forProduct(p, 'ecommerce')).available).toBe(0);
     });
@@ -251,7 +251,7 @@ describe.skipIf(!has(url))('stock per location (database)', () => {
       const map = await c.stockAvailability.forProducts([a, b, a, 'prod_missing'], 'ecommerce');
       expect([...map.keys()].sort()).toEqual([a, b, 'prod_missing'].sort());
       expect(map.get(a)?.available).toBe(4);
-      expect(map.get(b)).toEqual({ onHand: 0, reserved: 0, available: 0 });
+      expect(map.get(b)).toEqual({ onHand: 0, reserved: 0, unavailable: 0, available: 0 });
       expect((await c.stockAvailability.forProducts([], 'ecommerce')).size).toBe(0);
     });
   });
