@@ -1,5 +1,5 @@
 {
-  "id": "c489c15e-b1a9-427a-b0d0-7d7057c63173",
+  "id": "50c0f2b8-21e6-4889-90ea-f40b76404a93",
   "prevId": "54f58851-0e4c-4299-b245-cb1f44057c46",
   "version": "7",
   "dialect": "postgresql",
@@ -18823,229 +18823,6 @@
         "email_routes_company_id_company_settings_id_fk": {
           "name": "email_routes_company_id_company_settings_id_fk",
           "tableFrom": "email_routes",
-          "tableTo": "company_settings",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.email_template_revisions": {
-      "name": "email_template_revisions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "email_template_revisions_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template_key": {
-          "name": "template_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changed_by": {
-          "name": "changed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "email_template_revisions_key_idx": {
-          "name": "email_template_revisions_key_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "template_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "email_template_revisions_company_id_company_settings_id_fk": {
-          "name": "email_template_revisions_company_id_company_settings_id_fk",
-          "tableFrom": "email_template_revisions",
-          "tableTo": "company_settings",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "email_template_revisions_kind_chk": {
-          "name": "email_template_revisions_kind_chk",
-          "value": "\"email_template_revisions\".\"kind\" IN ('edit','restore')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.email_templates": {
-      "name": "email_templates",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template_key": {
-          "name": "template_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content": {
-          "name": "content",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "email_templates_company_key_uidx": {
-          "name": "email_templates_company_key_uidx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "template_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "email_templates_company_id_company_settings_id_fk": {
-          "name": "email_templates_company_id_company_settings_id_fk",
-          "tableFrom": "email_templates",
           "tableTo": "company_settings",
           "columnsFrom": [
             "company_id"
@@ -50562,6 +50339,805 @@
       },
       "isRLSEnabled": false
     },
+    "public.stock_bin_assignments": {
+      "name": "stock_bin_assignments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bin_id": {
+          "name": "bin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_quantity": {
+          "name": "min_quantity",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_quantity": {
+          "name": "max_quantity",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fixed": {
+          "name": "fixed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stock_bin_assignments_product_bin_uidx": {
+          "name": "stock_bin_assignments_product_bin_uidx",
+          "columns": [
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bin_assignments_one_default_uidx": {
+          "name": "stock_bin_assignments_one_default_uidx",
+          "columns": [
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stock_bin_assignments\".\"role\" = 'default'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bin_assignments_bin_idx": {
+          "name": "stock_bin_assignments_bin_idx",
+          "columns": [
+            {
+              "expression": "bin_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_bin_assignments_company_id_company_settings_id_fk": {
+          "name": "stock_bin_assignments_company_id_company_settings_id_fk",
+          "tableFrom": "stock_bin_assignments",
+          "tableTo": "company_settings",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stock_bin_assignments_location_id_stock_locations_id_fk": {
+          "name": "stock_bin_assignments_location_id_stock_locations_id_fk",
+          "tableFrom": "stock_bin_assignments",
+          "tableTo": "stock_locations",
+          "columnsFrom": [
+            "location_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_bin_assignments_product_id_products_id_fk": {
+          "name": "stock_bin_assignments_product_id_products_id_fk",
+          "tableFrom": "stock_bin_assignments",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stock_bin_assignments_bin_id_stock_bins_id_fk": {
+          "name": "stock_bin_assignments_bin_id_stock_bins_id_fk",
+          "tableFrom": "stock_bin_assignments",
+          "tableTo": "stock_bins",
+          "columnsFrom": [
+            "bin_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "stock_bin_assignments_role_chk": {
+          "name": "stock_bin_assignments_role_chk",
+          "value": "\"stock_bin_assignments\".\"role\" IN ('pick_face','default','preferred')"
+        },
+        "stock_bin_assignments_limits_chk": {
+          "name": "stock_bin_assignments_limits_chk",
+          "value": "(\"stock_bin_assignments\".\"min_quantity\" IS NULL OR \"stock_bin_assignments\".\"min_quantity\" >= 0) AND (\"stock_bin_assignments\".\"max_quantity\" IS NULL OR \"stock_bin_assignments\".\"max_quantity\" > 0) AND (\"stock_bin_assignments\".\"min_quantity\" IS NULL OR \"stock_bin_assignments\".\"max_quantity\" IS NULL OR \"stock_bin_assignments\".\"min_quantity\" <= \"stock_bin_assignments\".\"max_quantity\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_bin_types": {
+      "name": "stock_bin_types",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counts_as_available": {
+          "name": "counts_as_available",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allows_receipt": {
+          "name": "allows_receipt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allows_putaway": {
+          "name": "allows_putaway",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allows_pick": {
+          "name": "allows_pick",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allows_dispatch": {
+          "name": "allows_dispatch",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "allows_count": {
+          "name": "allows_count",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "default_mixing": {
+          "name": "default_mixing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'any'"
+        },
+        "is_system": {
+          "name": "is_system",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "stock_bin_types_company_code_uidx": {
+          "name": "stock_bin_types_company_code_uidx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"code\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_bin_types_company_id_company_settings_id_fk": {
+          "name": "stock_bin_types_company_id_company_settings_id_fk",
+          "tableFrom": "stock_bin_types",
+          "tableTo": "company_settings",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "stock_bin_types_role_chk": {
+          "name": "stock_bin_types_role_chk",
+          "value": "\"stock_bin_types\".\"role\" IN ('storage','pick_face','bulk','receiving','dispatch','quarantine','damaged','returns','floor_stack','van_shelf')"
+        },
+        "stock_bin_types_mixing_chk": {
+          "name": "stock_bin_types_mixing_chk",
+          "value": "\"stock_bin_types\".\"default_mixing\" IN ('any','one_product','one_lot')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.stock_bins": {
+      "name": "stock_bins",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level": {
+          "name": "level",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "segment": {
+          "name": "segment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_code": {
+          "name": "full_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bin_type_id": {
+          "name": "bin_type_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "label_code": {
+          "name": "label_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'B' || lpad(nextval('stock_bin_label_seq')::text, 7, '0')"
+        },
+        "is_leaf": {
+          "name": "is_leaf",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "is_system": {
+          "name": "is_system",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "block_inbound": {
+          "name": "block_inbound",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "block_outbound": {
+          "name": "block_outbound",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "block_count": {
+          "name": "block_count",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "block_reason": {
+          "name": "block_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pick_sequence": {
+          "name": "pick_sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ranking": {
+          "name": "ranking",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 50
+        },
+        "storage_class": {
+          "name": "storage_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'ambient'"
+        },
+        "mixing": {
+          "name": "mixing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capacity_units": {
+          "name": "capacity_units",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capacity_weight_kg": {
+          "name": "capacity_weight_kg",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capacity_volume_m3": {
+          "name": "capacity_volume_m3",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capacity_positions": {
+          "name": "capacity_positions",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "used_weight_kg": {
+          "name": "used_weight_kg",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "used_volume_m3": {
+          "name": "used_volume_m3",
+          "type": "numeric(16, 3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "used_positions": {
+          "name": "used_positions",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retired_reason": {
+          "name": "retired_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "stock_bins_location_code_uidx": {
+          "name": "stock_bins_location_code_uidx",
+          "columns": [
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"full_code\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bins_company_label_uidx": {
+          "name": "stock_bins_company_label_uidx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "label_code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bins_one_system_uidx": {
+          "name": "stock_bins_one_system_uidx",
+          "columns": [
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stock_bins\".\"is_system\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bins_path_idx": {
+          "name": "stock_bins_path_idx",
+          "columns": [
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"path\" text_pattern_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bins_parent_idx": {
+          "name": "stock_bins_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_bins_empty_search_idx": {
+          "name": "stock_bins_empty_search_idx",
+          "columns": [
+            {
+              "expression": "location_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "storage_class",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "\"ranking\" desc",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "pick_sequence",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"stock_bins\".\"is_leaf\" AND \"stock_bins\".\"is_active\" AND NOT \"stock_bins\".\"block_inbound\" AND NOT \"stock_bins\".\"is_system\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_bins_company_id_company_settings_id_fk": {
+          "name": "stock_bins_company_id_company_settings_id_fk",
+          "tableFrom": "stock_bins",
+          "tableTo": "company_settings",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "stock_bins_location_id_stock_locations_id_fk": {
+          "name": "stock_bins_location_id_stock_locations_id_fk",
+          "tableFrom": "stock_bins",
+          "tableTo": "stock_locations",
+          "columnsFrom": [
+            "location_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_bins_parent_id_stock_bins_id_fk": {
+          "name": "stock_bins_parent_id_stock_bins_id_fk",
+          "tableFrom": "stock_bins",
+          "tableTo": "stock_bins",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "stock_bins_bin_type_id_stock_bin_types_id_fk": {
+          "name": "stock_bins_bin_type_id_stock_bin_types_id_fk",
+          "tableFrom": "stock_bins",
+          "tableTo": "stock_bin_types",
+          "columnsFrom": [
+            "bin_type_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "stock_bins_level_chk": {
+          "name": "stock_bins_level_chk",
+          "value": "\"stock_bins\".\"level\" BETWEEN 1 AND 5"
+        },
+        "stock_bins_top_chk": {
+          "name": "stock_bins_top_chk",
+          "value": "(\"stock_bins\".\"parent_id\" IS NULL) = (\"stock_bins\".\"level\" = 1)"
+        },
+        "stock_bins_leaf_type_chk": {
+          "name": "stock_bins_leaf_type_chk",
+          "value": "\"stock_bins\".\"is_leaf\" = (\"stock_bins\".\"bin_type_id\" IS NOT NULL)"
+        },
+        "stock_bins_system_chk": {
+          "name": "stock_bins_system_chk",
+          "value": "NOT \"stock_bins\".\"is_system\" OR (\"stock_bins\".\"is_leaf\" AND \"stock_bins\".\"level\" = 1 AND \"stock_bins\".\"is_active\")"
+        },
+        "stock_bins_class_chk": {
+          "name": "stock_bins_class_chk",
+          "value": "\"stock_bins\".\"storage_class\" IN ('ambient','chilled','frozen','secure','hazard')"
+        },
+        "stock_bins_mixing_chk": {
+          "name": "stock_bins_mixing_chk",
+          "value": "\"stock_bins\".\"mixing\" IS NULL OR \"stock_bins\".\"mixing\" IN ('any','one_product','one_lot')"
+        },
+        "stock_bins_ranking_chk": {
+          "name": "stock_bins_ranking_chk",
+          "value": "\"stock_bins\".\"ranking\" BETWEEN 1 AND 100"
+        },
+        "stock_bins_capacity_chk": {
+          "name": "stock_bins_capacity_chk",
+          "value": "(\"stock_bins\".\"capacity_units\" IS NULL OR \"stock_bins\".\"capacity_units\" > 0) AND (\"stock_bins\".\"capacity_weight_kg\" IS NULL OR \"stock_bins\".\"capacity_weight_kg\" > 0) AND (\"stock_bins\".\"capacity_volume_m3\" IS NULL OR \"stock_bins\".\"capacity_volume_m3\" > 0) AND (\"stock_bins\".\"capacity_positions\" IS NULL OR \"stock_bins\".\"capacity_positions\" > 0)"
+        },
+        "stock_bins_used_chk": {
+          "name": "stock_bins_used_chk",
+          "value": "\"stock_bins\".\"used_weight_kg\" >= 0 AND \"stock_bins\".\"used_volume_m3\" >= 0 AND \"stock_bins\".\"used_positions\" >= 0"
+        },
+        "stock_bins_retired_chk": {
+          "name": "stock_bins_retired_chk",
+          "value": "\"stock_bins\".\"is_active\" OR \"stock_bins\".\"retired_at\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.stock_document_lines": {
       "name": "stock_document_lines",
       "schema": "",
@@ -51356,6 +51932,46 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bin_mode": {
+          "name": "bin_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'off'"
+        },
+        "bin_levels": {
+          "name": "bin_levels",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bin_code_separator": {
+          "name": "bin_code_separator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'-'"
+        },
+        "bins_went_live_at": {
+          "name": "bins_went_live_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bin_unavailable_handling": {
+          "name": "bin_unavailable_handling",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'column'"
+        },
+        "bin_picking": {
+          "name": "bin_picking",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'system'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -51464,6 +52080,30 @@
         "stock_locations_default_active_chk": {
           "name": "stock_locations_default_active_chk",
           "value": "NOT \"stock_locations\".\"is_default\" OR \"stock_locations\".\"is_active\""
+        },
+        "stock_locations_bin_mode_chk": {
+          "name": "stock_locations_bin_mode_chk",
+          "value": "\"stock_locations\".\"bin_mode\" IN ('off','track','directed')"
+        },
+        "stock_locations_bin_unavailable_chk": {
+          "name": "stock_locations_bin_unavailable_chk",
+          "value": "\"stock_locations\".\"bin_unavailable_handling\" IN ('column','locations')"
+        },
+        "stock_locations_bin_picking_chk": {
+          "name": "stock_locations_bin_picking_chk",
+          "value": "\"stock_locations\".\"bin_picking\" IN ('system','manual')"
+        },
+        "stock_locations_bin_separator_chk": {
+          "name": "stock_locations_bin_separator_chk",
+          "value": "\"stock_locations\".\"bin_code_separator\" IN ('-','.','/',':')"
+        },
+        "stock_locations_bin_levels_chk": {
+          "name": "stock_locations_bin_levels_chk",
+          "value": "\"stock_locations\".\"bin_levels\" IS NULL OR (jsonb_typeof(\"stock_locations\".\"bin_levels\") = 'array' AND jsonb_array_length(\"stock_locations\".\"bin_levels\") BETWEEN 1 AND 5)"
+        },
+        "stock_locations_bin_mode_levels_chk": {
+          "name": "stock_locations_bin_mode_levels_chk",
+          "value": "\"stock_locations\".\"bin_mode\" = 'off' OR \"stock_locations\".\"bin_levels\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false

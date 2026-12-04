@@ -379,6 +379,48 @@ export const PERMISSIONS = {
     category: 'Products & Inventory',
     description: 'Add, change, stop and restart the places stock is held (warehouses, shops, vans)',
   },
+  'stock:bins_view': {
+    resource: 'stock',
+    action: 'bins_view',
+    category: 'Products & Inventory',
+    description: 'See the layout of a location: its zones, aisles, racks and bins',
+  },
+  'stock:bins_manage': {
+    resource: 'stock',
+    action: 'bins_manage',
+    category: 'Products & Inventory',
+    description: 'Name the levels of a location, make, rename, block and retire its bins, and add bin types',
+  },
+  'stock:lots_manage': {
+    resource: 'stock',
+    action: 'lots_manage',
+    category: 'Products & Inventory',
+    description: 'Choose which products are followed by batch and expiry date, and bring batches up to date when their dates pass',
+  },
+  'stock:lots_hold': {
+    resource: 'stock',
+    action: 'lots_hold',
+    category: 'Products & Inventory',
+    description: 'Put a batch on hold, release it, or recall it',
+  },
+  'stock:bins_rules': {
+    resource: 'stock',
+    action: 'bins_rules',
+    category: 'Products & Inventory',
+    description: 'Write, publish and stop the rules that choose which bin arriving stock goes into',
+  },
+  'stock:bins_move': {
+    resource: 'stock',
+    action: 'bins_move',
+    category: 'Products & Inventory',
+    description: 'Move stock from one bin to another inside a location',
+  },
+  'stock:bins_golive': {
+    resource: 'stock',
+    action: 'bins_golive',
+    category: 'Products & Inventory',
+    description: 'Switch a location on for bins, with its stock placed in the unassigned bin, and switch it off again',
+  },
   'stock:transfer_request': {
     resource: 'stock',
     action: 'transfer_request',

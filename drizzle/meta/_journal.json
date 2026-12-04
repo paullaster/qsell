@@ -1657,8 +1657,57 @@
     {
       "idx": 236,
       "version": "7",
-      "when": 1796135158799,
-      "tag": "0236_email_templates",
+      "when": 1796088398046,
+      "tag": "0236_bins_structure",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1796091231180,
+      "tag": "0237_pick_faces",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1796092530861,
+      "tag": "0238_bin_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1796093801235,
+      "tag": "0239_lot_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1796095378092,
+      "tag": "0240_rgn_lines_batch",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1796097699672,
+      "tag": "0241_count_by_bin",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1796099179273,
+      "tag": "0242_putaway_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1796392542941,
+      "tag": "0243_email_templates",
       "breakpoints": true
     }
   ]

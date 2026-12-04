@@ -70,7 +70,7 @@ export class PackageShopService {
       const found = await this.stockAvailability.forProducts([...optionProducts.keys()], 'ecommerce');
       for (const productId of free.keys()) {
         const a = found.get(productId);
-        free.set(productId, a === undefined ? 0 : Math.max(0, a.onHand - a.reserved));
+        free.set(productId, a === undefined ? 0 : Math.max(0, a.onHand - a.reserved - a.unavailable));
       }
     }
 

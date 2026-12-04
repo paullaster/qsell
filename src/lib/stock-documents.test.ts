@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COUNT_MODES,
   COUNT_STATES,
+  checkBinCountEntries,
   COUNT_STATE_WORDS,
   TRANSFER_STATES,
   TRANSFER_STATE_WORDS,
@@ -125,5 +127,47 @@ describe('the words for states', () => {
   it('say something plain for every state there is', () => {
     for (const s of TRANSFER_STATES) expect(TRANSFER_STATE_WORDS[s].label.length, s).toBeGreaterThan(3);
     for (const s of COUNT_STATES) expect(COUNT_STATE_WORDS[s].label.length, s).toBeGreaterThan(3);
+  });
+});
+
+describe('checkBinCountEntries', () => {
+  const bin = '0b1f6d0e-3c5a-4a0e-9d0b-6f1b6d0e3c5a';
+  const ok = (raw: unknown) => {
+    const r = checkBinCountEntries(raw);
+    if (!r.ok) throw new Error(r.error);
+    return r.entries;
+  };
+  const why = (raw: unknown): string => {
+    const r = checkBinCountEntries(raw);
+    return r.ok ? '' : r.error;
+  };
+
+  it('keeps what was found in each bin, with the batch and its date when there is one', () => {
+    expect(ok([{ productId: 'p1', binId: bin, quantity: 4 }, { productId: 'p1', binId: bin, lotCode: ' K1 ', expiresOn: '2027-03-12', quantity: 3 }])).toEqual([
+      { productId: 'p1', binId: bin, lotCode: null, expiresOn: null, quantity: 4 },
+      { productId: 'p1', binId: bin, lotCode: 'K1', expiresOn: '2027-03-12', quantity: 3 },
+    ]);
+  });
+
+  it('counts a product once per bin and batch, whatever the case of the batch', () => {
+    expect(why([{ productId: 'p1', binId: bin, lotCode: 'K1', quantity: 1 }, { productId: 'p1', binId: bin, lotCode: 'k1', quantity: 2 }])).toMatch(/once per bin and batch/i);
+  });
+
+  it('needs a product, a real bin and a sensible quantity', () => {
+    expect(why([])).toMatch(/at least one/i);
+    expect(why([{ productId: '', binId: bin, quantity: 1 }])).toMatch(/product/i);
+    expect(why([{ productId: 'p1', binId: 'A-1', quantity: 1 }])).toMatch(/bin it was found in/i);
+    expect(why([{ productId: 'p1', binId: bin, quantity: -1 }])).toMatch(/zero or more/i);
+    expect(why([{ productId: 'p1', binId: bin, quantity: 1.0005 }])).toMatch(/three decimals/i);
+  });
+
+  it('refuses a date with no batch, and a batch that cannot exist', () => {
+    expect(why([{ productId: 'p1', binId: bin, expiresOn: '2027-03-12', quantity: 1 }])).toMatch(/needs the batch number/i);
+    expect(why([{ productId: 'p1', binId: bin, lotCode: 'K1', expiresOn: '2027-02-30', quantity: 1 }])).toMatch(/not a date/i);
+    expect(why([{ productId: 'p1', binId: bin, lotCode: '-', quantity: 1 }])).toMatch(/batch number/i);
+  });
+
+  it('knows the count by bin as a kind of count', () => {
+    expect(COUNT_MODES).toContain('bin');
   });
 });

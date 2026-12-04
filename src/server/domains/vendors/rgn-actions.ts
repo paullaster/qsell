@@ -47,7 +47,7 @@ export async function rgnAction(rgnId: string | null, poId: string | null) {
       reverseReason: note?.rgn.reverseReason ?? null,
       lines: out.lines.map((l) => {
         const mine = note?.lines.find((x) => x.l.poLineId === l.id)?.l;
-        return { ...l, delivered: mine?.delivered ?? '', rejected: mine === undefined || Number(mine.rejected) === 0 ? '' : mine.rejected, rejectReason: mine?.rejectReason ?? '', accepted: mine?.accepted ?? null };
+        return { ...l, delivered: mine?.delivered ?? '', rejected: mine === undefined || Number(mine.rejected) === 0 ? '' : mine.rejected, rejectReason: mine?.rejectReason ?? '', accepted: mine?.accepted ?? null, lotCode: mine?.lotCode ?? '', madeOn: mine?.lotMadeOn ?? '', expiresOn: mine?.lotExpiresOn ?? '', supplierLot: mine?.supplierLot ?? '' };
       }),
       can: { create, post, reverse },
     };
@@ -60,7 +60,7 @@ export async function saveRgnAction(rgnId: string | null, poId: string, header: 
     const clean: RgnHeaderForm = { receivedDate: str(h.receivedDate, 12), deliveryNoteNo: str(h.deliveryNoteNo, 80), vehicle: str(h.vehicle, 80), notes: str(h.notes, 2000) };
     const rows: RgnLineForm[] = (Array.isArray(lines) ? lines.slice(0, 300) : []).map((x) => {
       const l = obj(x);
-      return { poLineId: id(l.poLineId), delivered: str(l.delivered, 20), rejected: str(l.rejected, 20), rejectReason: str(l.rejectReason, 30) };
+      return { poLineId: id(l.poLineId), delivered: str(l.delivered, 20), rejected: str(l.rejected, 20), rejectReason: str(l.rejectReason, 30), lotCode: str(l.lotCode, 60), madeOn: str(l.madeOn, 12), expiresOn: str(l.expiresOn, 12), supplierLot: str(l.supplierLot, 60) };
     });
     return await getContainer().rgns.saveDraft(ctx, rgnId === null ? null : id(rgnId), id(poId), clean, rows);
   }, ['/admin/vendors/receipts']);

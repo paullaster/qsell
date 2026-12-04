@@ -7,6 +7,7 @@ import { cancelRgnDraftAction, postRgnAction, reverseRgnAction, saveRgnAction, t
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { acceptedOf, REJECT_REASONS, RGN_STATUS, type RgnHeaderForm } from '@/lib/rgn';
+import { suggestExpiry } from '@/lib/lots';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
@@ -37,7 +38,7 @@ function Editor({ view }: { view: View }) {
     return r === undefined ? null : { id: r.id, label: r.label };
   };
   const patch = (id: string, p: Partial<(typeof rows)[number]>) => setRows((r) => r.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  const data = () => rows.filter((r) => r.delivered.trim() !== '').map((r) => ({ poLineId: r.id, delivered: r.delivered, rejected: r.rejected, rejectReason: r.rejectReason }));
+  const data = () => rows.filter((r) => r.delivered.trim() !== '').map((r) => ({ poLineId: r.id, delivered: r.delivered, rejected: r.rejected, rejectReason: r.rejectReason, lotCode: r.batchNeeded ? r.lotCode : '', madeOn: r.batchNeeded ? r.madeOn : '', expiresOn: r.batchNeeded ? r.expiresOn : '', supplierLot: r.batchNeeded ? r.supplierLot : '' }));
 
   const act = async (call: Promise<Result>, done: string): Promise<boolean> => {
     setBusy(true);
@@ -108,6 +109,14 @@ function Editor({ view }: { view: View }) {
             <Field id={`${uid}-d${String(i)}`} label="Arrived"><input id={`${uid}-d${String(i)}`} inputMode="decimal" value={l.delivered} onChange={(e) => patch(l.id, { delivered: e.target.value })} className={fieldClass} /></Field>
             <Field id={`${uid}-x${String(i)}`} label="Refused"><input id={`${uid}-x${String(i)}`} inputMode="decimal" value={l.rejected} onChange={(e) => patch(l.id, { rejected: e.target.value })} className={fieldClass} /></Field>
             <div className="col-span-2"><ChoicePicker label="Why refused" source="rgn-reject-reasons" choice={reasonLabel(l.rejectReason)} onChoice={(c) => patch(l.id, { rejectReason: c?.id ?? '' })} placeholder="Only if you refused some" disabled={!draft || l.rejected.trim() === ''} /></div>
+            {l.batchNeeded ? (
+              <div className="col-span-2 grid grid-cols-2 gap-3 border-t border-line pt-3 sm:col-span-4 sm:grid-cols-4" role="group" aria-label={`Batch of ${l.description}`}>
+                <Field id={`${uid}-b${String(i)}`} label="Batch number" hint="As printed on the goods."><input id={`${uid}-b${String(i)}`} value={l.lotCode} onChange={(e) => patch(l.id, { lotCode: e.target.value })} className={fieldClass} maxLength={40} autoComplete="off" /></Field>
+                <Field id={`${uid}-m${String(i)}`} label="Made on (optional)"><input id={`${uid}-m${String(i)}`} type="date" value={l.madeOn} onChange={(e) => patch(l.id, { madeOn: e.target.value, ...(l.expiresOn === '' ? { expiresOn: suggestExpiry(e.target.value, l.shelfLifeDays) ?? '' } : {}) })} className={fieldClass} /></Field>
+                <Field id={`${uid}-e${String(i)}`} label={l.tracking === 'lot_expiry' ? 'Expires on' : 'Expires on (optional)'} hint={l.shelfLifeDays === null ? undefined : `Keeps ${String(l.shelfLifeDays)} days from the day it was made.`}><input id={`${uid}-e${String(i)}`} type="date" value={l.expiresOn} onChange={(e) => patch(l.id, { expiresOn: e.target.value })} className={fieldClass} /></Field>
+                <Field id={`${uid}-s${String(i)}`} label="Vendor’s batch (optional)"><input id={`${uid}-s${String(i)}`} value={l.supplierLot} onChange={(e) => patch(l.id, { supplierLot: e.target.value })} className={fieldClass} maxLength={60} autoComplete="off" /></Field>
+              </div>
+            ) : null}
             <p className="col-span-2 text-sm text-fg sm:col-span-4" aria-live="polite">Accepted: <span className="font-semibold">{l.delivered.trim() === '' ? '—' : String(acceptedOf(l))}</span></p>
           </fieldset>
         ))}

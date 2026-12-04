@@ -1,6 +1,6 @@
 # Bins, zones and put-away (B-0 to B-9): research and design
 
-Status: **draft for correction**, written 2026-11-25. Nothing is built. It extends [stock-locations.md](./stock-locations.md) (stock per location, built) and touches [delivery-module.md](./delivery-module.md) (picking for a delivery), [van-sales.md](./van-sales.md) (a van is a location), [vendor-management-module.md](./vendor-management-module.md) (goods received), [core-finance-module.md](./core-finance-module.md) (stock at cost), [offline-selling.md](./offline-selling.md) (working without a connection) and [order-stage-timeline.md](./order-stage-timeline.md).
+Status: **decisions taken 2026-12-01; B-0 started** (see "Build status" in section 19). Written 2026-11-25. It extends [stock-locations.md](./stock-locations.md) (stock per location, built) and touches [delivery-module.md](./delivery-module.md) (picking for a delivery), [van-sales.md](./van-sales.md) (a van is a location), [vendor-management-module.md](./vendor-management-module.md) (goods received), [core-finance-module.md](./core-finance-module.md) (stock at cost), [offline-selling.md](./offline-selling.md) (working without a connection) and [order-stage-timeline.md](./order-stage-timeline.md).
 
 Read §1 for what the best systems taught us, §2 for what we take and what we refuse, §4 to §9 for the model, §10 to §14 for the behaviour, §17 for the order of work and §19 for what I need you to decide.
 
@@ -632,22 +632,48 @@ B-0 to B-2 are the first release: structure, Track mode and lots, with FEFO. Tha
 
 ## 19. Decisions needed (my recommendation first)
 
-1. **Lots and expiry in the same programme?** *Yes*, B-2 right after Track mode. Bins without lots are half a solution for FMCG. If no: B-1 stands alone, and `lot_id` stays in the key unused.
-2. **Unavailable stock: a column on the balance, or separate locations?** *A column* (§4.2), so a quarantine shelf inside the same warehouse is one move. The alternative (quarantine as a location) is what we do today and still works; both can be used.
-3. **Bin hierarchy: path text or the Postgres `ltree` extension?** *Path text with a prefix index.* No extension to install on a customer's database, enough speed for prefix queries; `ltree` is a later optimisation if renames become common.
-4. **Depth: 5 levels?** *Yes* (SAP Business One allows four; Business Central uses zone and bin; five covers zone, aisle, rack, shelf, position).
-5. **Default mode for a new location?** *Off.* Never switched on without the go-live document.
-6. **At the till and on the web in Track mode: who picks the bin?** *The system, by rule, at posting.* No task. People can correct afterwards on the move screen.
-7. **A warehouse app of its own (`/warehouse`) or inside the rider app?** *Its own*, same pattern and shared offline code, because the people and the permissions differ.
-8. **Order of Directed features:** *put-away and pick first, then replenishment.* Replenishment depends on the others and pays back only where there are pick faces.
-9. **Customer minimum shelf life in B-2 or later?** *B-2*; it is small once lots exist and decides winning supermarket accounts.
-10. **Bin labels:** *A4 sheets with QR and big text first*; thermal-printer output second.
-11. **Language of screens:** *plain Kenyan English* as now; company-written names for levels and types.
-12. **Pilot customer.** I want to design the layout wizard and the phone flow with one real Kenyan distributor or wholesaler and one shop before B-1 is final. Can you name them?
+1. **Lots and expiry in the same programme?** *Yes*, B-2 right after Track mode. Bins without lots are half a solution for FMCG. If no: B-1 stands alone, and `lot_id` stays in the key unused. - recommendation accepted
+2. **Unavailable stock: a column on the balance, or separate locations?** *A column* (§4.2), so a quarantine shelf inside the same warehouse is one move. The alternative (quarantine as a location) is what we do today and still works; both can be used. - can this be configurable so that users can choose between the two. recommendation becomes default
+3. **Bin hierarchy: path text or the Postgres `ltree` extension?** *Path text with a prefix index.* No extension to install on a customer's database, enough speed for prefix queries; `ltree` is a later optimisation if renames become common. - recommendation accepted
+4. **Depth: 5 levels?** *Yes* (SAP Business One allows four; Business Central uses zone and bin; five covers zone, aisle, rack, shelf, position). -recommendation accepted
+5. **Default mode for a new location?** *Off.* Never switched on without the go-live document. - correct
+6. **At the till and on the web in Track mode: who picks the bin?** *The system, by rule, at posting.* No task. People can correct afterwards on the move screen. can this be made a configuration that user can change and defaulted to system.
+7. **A warehouse app of its own (`/warehouse`) or inside the rider app?** *Its own*, same pattern and shared offline code, because the people and the permissions differ. - recommendation accepted
+8. **Order of Directed features:** *put-away and pick first, then replenishment.* Replenishment depends on the others and pays back only where there are pick faces. - recommendation accepted
+9. **Customer minimum shelf life in B-2 or later?** *B-2*; it is small once lots exist and decides winning supermarket accounts. - recommendation accepted
+10. **Bin labels:** *A4 sheets with QR and big text first*; thermal-printer output second. - accepted
+11. **Language of screens:** *plain Kenyan English* as now; company-written names for levels and types. - accepted
+12. **Pilot customer.** I want to design the layout wizard and the phone flow with one real Kenyan distributor or wholesaler and one shop before B-1 is final. Can you name them? - alifonia stores
 
 ### Decisions taken
 
-None yet.
+All twelve answered on 2026-12-01.
+
+1. Lots and expiry in the same programme: yes, B-2 right after Track mode.
+2. Unavailable stock: **configurable per location**, either a column on the balance or locations of their own. Default: the column. Stored as `stock_locations.bin_unavailable_handling` (`column` or `locations`).
+3. Bin hierarchy: path text with a prefix index.
+4. Depth: five levels.
+5. A new location starts with bins off; only the go-live document switches them on.
+6. Who picks the bin in Track mode: **configurable per location**, either the system by rule or a person afterwards on the move screen. Default: the system. Stored as `stock_locations.bin_picking` (`system` or `manual`).
+7. The warehouse app is its own (`/warehouse`).
+8. Directed mode: put-away and pick first, replenishment after.
+9. Customer minimum shelf life is in B-2.
+10. Bin labels: A4 sheets with a QR code and large text first; thermal printers second.
+11. Screens in plain Kenyan English; level and type names are the company's own.
+12. Pilot customer: Alifonia Stores.
+
+### Build status
+
+* **B-0 Structure: built in part (2026-12-01).** Migration `0236_bins_structure`: the bin columns on `stock_locations`, `stock_bin_types`, `stock_bins` (with the tree rules as a trigger), `stock_bin_assignments` (table only, no screen yet). Screens under Products & Inventory > Bins and layout: setup of levels, the layout wizard with preview, search, drill-down, bin settings, blocks, rename, retire and restore, and bin types. Implementor guide 18.
+* **B-0, added 2026-12-01:** CSV import of bins (the file is checked line by line before anything is made; up to 20,000 lines) and A4 label sheets with a QR code, in two sizes. The QR encoder is our own (`src/lib/qr.ts`, version 2, level M, up to 26 bytes) because no QR library is installed; it passes the standard's format-bit table and error-correction checks but has not yet been read by a phone camera.
+* **B-0, map added 2026-12-01:** a map of the bins by container, coloured by what is in them (empty, in use, full, blocked, retired) or by storage class, each with a mark as well as a colour. Until bins hold stock every open bin is empty; the state already reads the used-capacity columns on the bin, so it fills in when B-1 maintains them.
+* **B-0, pick faces added 2026-12-01:** the assignment screen (migration `0237_pick_faces`): a pick face with its refill levels, a default bin, or a preferred bin, per product and location. One pick face per bin and one default bin per product and location are held by the database; the bin type must allow picking for a pick face. The current level and the next refill are not shown, since no stock sits in bins yet.
+* **B-0 gate check, written 2026-12-01, not yet run:** `bin-scale.integration.test.ts` builds 10,000 bins from a file and fails above 20 seconds, then times the repeat import, the screens, labels, the map, a rename and retire of 1,111 places, and a 5,000-bin pattern. Without a database, only the parts that need none were measured: reading a 10,000-line file takes about 60 ms, planning 10,000 bins under 1 ms, and 200 label codes about 150 ms. The lookup of codes that already exist now goes through the unique index on (location, code).
+* **B-1 Track mode, started 2026-12-01 (migration `0238_bin_ledger`):** bin balances, the append-only bin ledger, lots (table only), and `stock_balances.unavailable`. The stock ledger splits each movement of a bin-controlled location over its bins in the same transaction (`bin-ledger.ts`, called from `StockLedger.post`; a location with bins off is untouched). Switching on and off are documents (`bin-modes.ts`). The default-bin ladder is product default, preferred, returns (for customer returns), receiving, unassigned; removal is soonest expiry then walking order, and a person-chosen mode starts from the unassigned bin. Moves between bins post nothing to the books. Available is on hand minus reserved minus unavailable in the availability reader, the web shop, packages and the reservation planner. Decisions made while building: a location with bins cannot allow negative stock (refused at switch-on and afterwards); wind-down deletes the bin balances and closes each with a `wind_down` line rather than moving stock to the unassigned bin; the stock movement reads its location with a key-share lock so switching on waits for movements in flight. **Not yet in B-1:** counting by bin, category default bins, and the `bins` argument being used by callers other than tests. The integration tests (`bin-track.integration.test.ts`) are written, not run.
+* **B-2 Lots and expiry, started 2026-12-01 (migration `0239_lot_tracking`):** `products.tracking`, `shelf_life_days`, `near_expiry_days`. Receiving a tracked product into a bin-controlled location needs the batch (`MovementInput.lot`); the batch is made or found by number, a batch keeps its date, and stock in a batch that is not good or is past its date is unavailable. Removal already takes the soonest expiry first and now skips expired stock for sales and transfers by date, so no expired batch ships in the hours before the sweep. `stock_lots` states: hold, release, recall (reason kept, every location in one step, locks taken balance first then batch to match stock movements), and an expiry sweep run when the Batches and expiry screen opens. Following a product by batch moves its existing bin stock into the batch OPENING. **Added later the same day (migration `0240_rgn_lines_batch`):** the received goods note takes the batch on each line that needs one (number, made on, expires on, vendor's batch), refuses to post without it, passes it to the ledger, and a reversal takes the stock from that batch (`MovementInput.fromLot`). **Count by bin, same day (migration `0241_count_by_bin`):** a count of mode `bin` lists each product in each bin and batch from the bin ledger at a snapshot, optionally limited to one container; entries name the bin and batch; differences post through the stock ledger with the bin and batch named; sales made during the count are allowed for by the bin ledger as the location ledger did before. Lines of a count by product are unchanged. **Not yet:** cycle-count scheduling by zone and ABC class, two-person counts for high-value bins, and a count that starts from a short pick (those are B-6). **B-3 Put-away rules, started the same day (migration `0242_putaway_rules`):** the engine (`src/lib/bins-putaway.ts`: hard filters, eight methods, tie-breaks, splitting, a trace of each rule), rules as data with draft, publish, replace and stop, the Put-away rules screen with Try it, and receipts using the rules when any are in use (`bin-ledger.ts`; what no rule places falls back to the B-1 ladder). Products gain `storage_class` and `velocity_class`. Decisions made while building: capacity is in units, measured from the bin balances (no `used_*` maintenance yet); weight and volume limits are kept but not used; a location with no rules in use behaves as in B-1, and the standard rules are started by a button rather than made silently; a rule that finds room for only part of an arrival passes the rest on. **Not yet in B-3:** removal rules (the table allows them), velocity worked out from sales, the override report, and the simulator comparing against a reference implementation on 10,000 random cases (the unit tests cover the methods one by one). The integration tests (`bin-putaway.integration.test.ts`) are written, not run.
+* **Not yet in B-2:** purchase returns and sales do not name a batch; the customer minimum shelf life; the forward and backward trace reports beyond the where-is-it list; a scheduled job for the sweep. The integration tests (`bin-lots.integration.test.ts`) are written, not run.
+* **B-0 still to do:** a thermal-printer label list, and a run of the timing test against a real database.
+* Nothing later has been started. `bin_mode` stays `off`; no stock is placed in bins.
 
 ---
 

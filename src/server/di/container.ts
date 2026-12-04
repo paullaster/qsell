@@ -104,6 +104,12 @@ import { VendorReviewService } from '@/server/domains/vendors/review-service';
 import { VendorNotifier } from '@/server/domains/vendors/notifier';
 import { OrderSlaService } from '@/server/domains/orders/sla-service';
 import { StockLocationService } from '@/server/domains/stock/locations';
+import { BinService } from '@/server/domains/stock/bins';
+import { BinAssignmentService } from '@/server/domains/stock/bin-assignments';
+import { BinModeService } from '@/server/domains/stock/bin-modes';
+import { BinStockService } from '@/server/domains/stock/bin-stock';
+import { StockLotService } from '@/server/domains/stock/lots';
+import { PutawayRuleService } from '@/server/domains/stock/putaway';
 import { StockLedger } from '@/server/domains/stock/ledger';
 import type { StockAvailability } from '@/server/domains/stock/availability';
 import type { StockSettingsService } from '@/server/domains/stock/settings';
@@ -259,6 +265,12 @@ export interface AppContainer {
   orders: OrderRepository;
   orderSla: OrderSlaService;
   stockLocations: StockLocationService;
+  stockBins: BinService;
+  stockBinAssignments: BinAssignmentService;
+  stockBinModes: BinModeService;
+  stockBinStock: BinStockService;
+  stockLots: StockLotService;
+  stockPutawayRules: PutawayRuleService;
   stockLedger: StockLedger;
   stockAvailability: StockAvailability;
   stockShadow: StockShadow;
@@ -632,6 +644,12 @@ export function getContainer(): AppContainer {
   const vendors = new VendorService(drizzleDb, numbering);
   const vendorFiles = new VendorFileStore(drizzleDb);
   const stockLocations = new StockLocationService(drizzleDb);
+  const stockBins = new BinService(drizzleDb, decisionLog);
+  const stockBinAssignments = new BinAssignmentService(drizzleDb, decisionLog);
+  const stockBinModes = new BinModeService(drizzleDb, decisionLog);
+  const stockBinStock = new BinStockService(drizzleDb);
+  const stockLots = new StockLotService(drizzleDb, decisionLog);
+  const stockPutawayRules = new PutawayRuleService(drizzleDb, decisionLog);
   const stockLedger = new StockLedger(drizzleDb);
   const stockShadow = new StockShadow(drizzleDb, stockLocations);
   const geoCompanyId = async (): Promise<string> => (await companySettings.ensureSeeded()).id;
@@ -784,6 +802,12 @@ export function getContainer(): AppContainer {
     orders,
     orderSla,
     stockLocations,
+    stockBins,
+    stockBinAssignments,
+    stockBinModes,
+    stockBinStock,
+    stockLots,
+    stockPutawayRules,
     stockLedger,
     stockAvailability: deliveryServices.stockAvailability,
     stockShadow,

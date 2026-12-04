@@ -18,6 +18,7 @@ import { InventoryReservationService } from './reservation-service';
 import { isLedgerModeIn } from '@/server/domains/stock/settings';
 import type { Queryable } from '@/server/domains/stock/ledger';
 import { movementTypeOfJournal } from '@/lib/stock';
+import type { LotInput } from '@/lib/lots';
 import { toLedgerEntry, toProduct } from '@/server/domains/catalog/mappers';
 import type { ProductJoined } from '@/server/domains/catalog/repository';
 
@@ -57,6 +58,10 @@ interface StockDelta {
   note: string;
   /** Where the stock moves, when the per-location ledger is the truth. None means the default location. */
   locationId?: string;
+  /** The batch received, for a product followed by batch that goes into a location that uses bins. */
+  lot?: LotInput;
+  /** Take the stock out of this batch only (by its number), for a reversal of a receipt. */
+  fromLot?: string;
 }
 
 /**
@@ -138,6 +143,8 @@ export async function applyStockDelta(tx: Tx, params: StockDelta): Promise<numbe
         documentId: params.referenceId,
         actor: { type: 'user', id: params.actor.slice(0, 200) },
         note: params.note,
+        ...(params.lot === undefined ? {} : { lot: params.lot }),
+        ...(params.fromLot === undefined ? {} : { fromLot: params.fromLot }),
       });
     }
   }
