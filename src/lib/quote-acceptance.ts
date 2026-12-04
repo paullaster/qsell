@@ -2,6 +2,7 @@
  * What happens when a customer accepts a quote from their link, and what staff are told. Pure: the setting is read and checked here, and the
  * words of each notice are made here, so every channel (email, text, browser alert) says the same thing in the same way.
  */
+import type { EmailParts } from './email-templates/render';
 import { TARGET_WORDS, type QuoteTarget } from './quote-conversion';
 
 export const ACCEPTANCE_MODES = ['notify', 'sales_order', 'sales_invoice', 'credit_sale'] as const;
@@ -68,14 +69,12 @@ export interface AcceptanceFacts {
 }
 
 export interface AcceptanceNotice {
-  subject: string;
-  text: string;
-  html: string;
+  /** The mail to the staff: its template, values and nothing else; the words are the template's. */
+  email: EmailParts;
   sms: string;
   push: { title: string; body: string; url: string; tag: string };
 }
 
-const esc = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const money = (currency: string, total: string): string => `${currency} ${Number(total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** What happened, and what the staff member is to do, in one sentence each. */
@@ -97,15 +96,10 @@ export function acceptanceSentences(f: AcceptanceFacts): { what: string; next: s
 export function acceptanceNotice(f: AcceptanceFacts): AcceptanceNotice {
   const { what, next } = acceptanceSentences(f);
   const needsYou = f.outcome.kind !== 'converted' || f.outcome.waitingForApproval;
-  const subject = `${f.customerName} accepted quotation ${f.quoteNumber}${needsYou ? ': action needed' : ''}`;
-  const link = f.link === '' ? '' : `\n\nOpen the quote: ${f.link}`;
-  const html = `<div style="font-family:Arial,sans-serif;color:#111827"><h2>${esc(f.shop)}</h2><p>${esc(what)}</p><p><strong>${esc(next)}</strong></p>${f.link === '' ? '' : `<p><a href="${esc(f.link)}">Open the quote</a></p>`}</div>`;
   // A text message is short and has no link to lean on: who, which quote, how much, and whether it needs the reader.
   const sms = `${f.shop}: ${f.customerName} accepted ${f.quoteNumber} (${money(f.currency, f.total)}).${needsYou ? ' Needs your action.' : ''}`.slice(0, 300);
   return {
-    subject,
-    text: `${what}\n\n${next}${link}`,
-    html,
+    email: { key: 'quote_accepted_staff', vars: { tradingName: f.shop, customerName: f.customerName, quoteNumber: f.quoteNumber, needsAction: needsYou ? 'yes' : '', what, next, link: f.link }, details: [] },
     sms,
     push: { title: needsYou ? `Quote accepted: action needed` : 'Quote accepted', body: `${f.customerName} accepted ${f.quoteNumber} for ${money(f.currency, f.total)}.`, url: f.path, tag: `quote-accepted-${f.quoteNumber}` },
   };

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { isQuoteRequestEmailKind, quoteRequestEmailContent, type QuoteRequestFacts } from './quote-request-emails';
+import { originalOf } from './email-templates/render';
+import { isQuoteRequestEmailKind, quoteRequestEmail, type QuoteRequestFacts } from './quote-request-emails';
+
+const quoteRequestEmailContent = (...args: Parameters<typeof quoteRequestEmail>) => originalOf(quoteRequestEmail(...args));
 
 const facts: QuoteRequestFacts = { tradingName: 'Acme', quoteNumber: 'QT-26-000007', customerName: 'Wanjiru Kamau', customerEmail: 'w@x.co', customerPhone: '0711222333', lines: ['12 × Express lunch: Large fish and Ugali'], neededOn: '2030-05-04', message: 'Office party', total: 'KES 7,440.00' };
 

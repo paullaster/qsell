@@ -1,3 +1,5 @@
+import { checkLot, type LotInput, type TrackingKind } from '@/lib/lots';
+
 /** Rules for received goods notes (design doc §10). Pure: shared by the form and the server. */
 
 export const RGN_STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'sky' | 'gray' }> = {
@@ -28,6 +30,11 @@ export interface RgnLineForm {
   delivered: string;
   rejected: string;
   rejectReason: string;
+  /** The batch, for a product followed by batch that goes into a location with bins. Empty for anything else. */
+  lotCode?: string;
+  madeOn?: string;
+  expiresOn?: string;
+  supplierLot?: string;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,7 +57,37 @@ export function checkRgnLine(l: RgnLineForm): Record<string, string> {
     if (Number(rejected) > Number(l.delivered)) p.rejected = 'You cannot refuse more than arrived.';
     else if (Number(rejected) > 0 && !REJECT_REASONS.some((r) => r.id === l.rejectReason)) p.rejectReason = 'Say why the goods were refused.';
   }
+  const batch = batchShape(l);
+  if (batch !== null) p.lotCode = batch;
   return p;
+}
+
+const filled = (v: string | undefined): boolean => v !== undefined && v.trim() !== '';
+
+/** The batch of a line as the ledger takes it. */
+export const lotInputOf = (l: Pick<RgnLineForm, 'lotCode' | 'madeOn' | 'expiresOn' | 'supplierLot'>): LotInput => ({
+  code: l.lotCode ?? '',
+  manufacturedOn: l.madeOn ?? '',
+  expiresOn: l.expiresOn ?? '',
+  supplierLot: l.supplierLot ?? '',
+});
+
+/** Whatever is written about a batch must make sense on its own: a number, real dates, the expiry not before the day it was made. */
+function batchShape(l: RgnLineForm): string | null {
+  if (![l.lotCode, l.madeOn, l.expiresOn, l.supplierLot].some(filled)) return null;
+  const checked = checkLot(lotInputOf(l), { tracking: 'lot', shelfLifeDays: null });
+  return checked.ok ? null : checked.error;
+}
+
+/**
+ * Whether the batch written on a line is enough for the product it is for: a product followed by batch needs a number, and one
+ * followed by expiry date needs a date, or a day made and a shelf life to work it out from. Null when it is.
+ */
+export function batchProblem(l: Pick<RgnLineForm, 'lotCode' | 'madeOn' | 'expiresOn' | 'supplierLot'>, product: { tracking: TrackingKind; shelfLifeDays: number | null }): string | null {
+  if (product.tracking === 'none') return null;
+  if (!filled(l.lotCode)) return 'Write the batch number printed on the goods.';
+  const checked = checkLot(lotInputOf(l), product);
+  return checked.ok ? null : checked.error;
 }
 
 export const acceptedOf = (l: Pick<RgnLineForm, 'delivered' | 'rejected'>): number => Math.round((Number(l.delivered) - Number(l.rejected === '' ? '0' : l.rejected)) * 1000) / 1000;

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { drawMessage } from '@/server/domains/email-templates/message';
+import { originalOf } from './email-templates/render';
 import { acceptanceNotice, acceptanceSentences, checkAcceptance, DEFAULT_ACCEPTANCE, isAcceptanceMode, readAcceptance, type AcceptanceFacts } from './quote-acceptance';
 
 const base: Omit<AcceptanceFacts, 'outcome'> = { quoteNumber: 'QTE-7', customerName: 'Acme <Ltd>', total: '12400', currency: 'KES', shop: 'Bigbro', path: '/admin/quotes', link: 'https://shop.test/admin/quotes' };
+
+const mail = (parts: Parameters<typeof originalOf>[0], url: string) => drawMessage(originalOf(parts), { actionUrl: url });
 
 describe('what happens when a customer accepts a quote', () => {
   it('keeps making a sales order and telling staff by email and browser alert until someone chooses', () => {
@@ -42,22 +46,24 @@ describe('what staff are told', () => {
 
   it('makes one notice for every channel, marks the ones that need action, and escapes the name in the mail', () => {
     const waiting = acceptanceNotice({ ...base, outcome: { kind: 'waiting' } });
-    expect(waiting.subject).toBe('Acme <Ltd> accepted quotation QTE-7: action needed');
-    expect(waiting.html).toContain('Acme &lt;Ltd&gt;');
-    expect(waiting.html).not.toContain('<Ltd>');
-    expect(waiting.html).toContain('href="https://shop.test/admin/quotes"');
+    const waitingMail = mail(waiting.email, 'https://shop.test/admin/quotes');
+    expect(waitingMail.subject).toBe('Acme <Ltd> accepted quotation QTE-7: action needed');
+    expect(waitingMail.html).toContain('Acme &lt;Ltd&gt;');
+    expect(waitingMail.html).not.toContain('<Ltd>');
+    expect(waitingMail.html).toContain('href="https://shop.test/admin/quotes"');
     expect(waiting.sms).toBe('Bigbro: Acme <Ltd> accepted QTE-7 (KES 12,400.00). Needs your action.');
     expect(waiting.push).toMatchObject({ title: 'Quote accepted: action needed', url: '/admin/quotes', tag: 'quote-accepted-QTE-7' });
     const done = acceptanceNotice({ ...base, outcome: { kind: 'converted', target: 'sales_order', number: 'ORD-1', invoiceNumber: null, waitingForApproval: false } });
-    expect(done.subject).not.toContain('action needed');
+    expect(mail(done.email, '').subject).not.toContain('action needed');
     expect(done.sms).not.toContain('Needs your action');
     expect(done.push.title).toBe('Quote accepted');
   });
 
   it('leaves out the link when the site\'s address is not known, and keeps a text message short', () => {
     const n = acceptanceNotice({ ...base, link: '', customerName: 'N'.repeat(500), outcome: { kind: 'waiting' } });
-    expect(n.html).not.toContain('<a ');
-    expect(n.text).not.toContain('Open the quote:');
+    const mailed = mail(n.email, '');
+    expect(mailed.html).not.toContain('<a ');
+    expect(mailed.text).not.toContain('Open the quote:');
     expect(n.sms.length).toBeLessThanOrEqual(300);
   });
 });

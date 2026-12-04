@@ -34,3 +34,25 @@ export async function invoicePrinting(input: {
       })
     ).options;
 }
+
+/** The same for one part invoice: it has its own number, so it is counted on its own and not with the order's invoice. */
+export async function partInvoicePrinting(input: {
+  billingId: string;
+  channel: PrintChannel;
+  userId: string;
+}): Promise<(invoiceNumber: string) => Promise<PrintOptions>> {
+  const company = await getContainer().companySettings.ensureSeeded();
+  return async (invoiceNumber) =>
+    (
+      await issuePrintouts({
+        companyId: company.id,
+        userId: input.userId,
+        kind: 'invoice',
+        documentId: `part:${input.billingId}`,
+        documentNumber: invoiceNumber,
+        channel: input.channel,
+        copies: null,
+        customer: false,
+      })
+    ).options;
+}

@@ -4,7 +4,7 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { branches, deliveries, deliverySlaEvents, deliverySlaNotices, orders } from '@/server/db/drizzle/schema';
 import { LEVEL_WORDS, lateWords, windowWords } from '@/lib/delivery-sla';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
-import { layout } from '@/server/domains/auth/emails';
+import { composeEmail } from '@/server/domains/email-templates/compose';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
 import type { EmailPort } from '@/server/ports/communications';
 import { retryWaitMinutes } from './messages';
@@ -83,7 +83,6 @@ export class DeliverySlaNotices {
     const headline = LEVEL_WORDS[row.level];
     const late = row.level === 'at_risk' ? 'Not late yet' : `Late by ${lateWords(row.minutesLate)}`;
     const firstName = row.customerName.trim().split(/\s+/)[0] ?? '';
-    const subject = `${row.level === 'at_risk' ? 'At risk' : 'Late'}: delivery ${row.d.number} (${windowText})`.slice(0, 200);
     const details: [string, string][] = [
       ['Delivery', row.d.number],
       ['Order', row.orderNumber],
@@ -92,11 +91,13 @@ export class DeliverySlaNotices {
       ['Promised', windowText],
       ['Where it stands', late],
     ];
-    const body = `${headline}. Open the Late deliveries screen to see what is being done and to acknowledge it with a note.`;
-    const footer = `You are receiving this because your address is on the list for delivery lateness at ${settings.tradingName}.`;
-    const html = layout({ heading: `Delivery ${row.d.number} is ${row.level === 'at_risk' ? 'at risk' : 'late'}`, greeting: 'Hello,', body, cta: 'Open Late deliveries', actionUrl: url, footer, details });
-    const text = `Delivery ${row.d.number}\n\n${body}\n\n${details.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nOpen Late deliveries: ${url}\n\n${footer}`;
-    await this.email.send({ to: n.recipient, subject, html, text });
+    const message = await composeEmail({
+      key: 'delivery_late_notice',
+      vars: { tradingName: settings.tradingName, deliveryNumber: row.d.number, level: row.level === 'at_risk' ? 'at risk' : 'late', levelTitle: row.level === 'at_risk' ? 'At risk' : 'Late', windowText, headline },
+      actionUrl: url,
+      details,
+    });
+    await this.email.send({ to: n.recipient, ...message, subject: message.subject.slice(0, 200) });
   }
 
   /** The notices an event has caused, for the Late deliveries screen. */

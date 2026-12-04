@@ -154,4 +154,23 @@ describe.skipIf(url === undefined || url === '')('invoicing part of an order (da
     expect((await c.creditNotes.creditableForOrder(orderId, made.billingId)).lines[0]).toMatchObject({ creditedQuantity: 1, remainingQuantity: 3 });
     await expect(c.creditNotes.issueForOrder({ orderId, lines: [{ productId: tea, quantity: 1 }], reason: { code: 'returned_goods' }, issuedBy: person.id })).rejects.toThrow('invoiced in parts');
   });
+
+  it('makes the part invoice document with the paper and mark it was asked for, only after the number is known', async () => {
+    const person = await user();
+    const { orderId, tea } = await order(person);
+    const made = await c.partialBilling.issue(companyId, { userId: person.id }, orderId, { asks: [{ orderItemId: await itemOf(orderId, tea), quantity: 2 }], rest: false });
+    if (!made.ok) throw new Error(made.error);
+    const asked: string[] = [];
+    const pdf = await c.invoices.generatePartPdf(made.billingId, (number) => {
+      asked.push(number);
+      return Promise.resolve({ paper: { preset: 'a4', widthMm: 210, heightMm: 297 }, marks: ['ORIGINAL', 'COPY 2'] });
+    });
+    expect(asked).toEqual([made.invoiceNumber]);
+    expect(pdf.invoiceNumber).toBe(made.invoiceNumber);
+    const body = Buffer.from(pdf.pdfBase64, 'base64');
+    expect(body.subarray(0, 4).toString()).toBe('%PDF');
+    expect((body.toString('latin1').match(/\/Type \/Page\b(?!s)/g) ?? []).length).toBe(2);
+    const plain = await c.invoices.generatePartPdf(made.billingId);
+    expect((Buffer.from(plain.pdfBase64, 'base64').toString('latin1').match(/\/Type \/Page\b(?!s)/g) ?? []).length).toBe(1);
+  });
 });

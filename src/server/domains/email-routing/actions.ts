@@ -5,7 +5,7 @@ import { runSetting } from '@/server/domains/settings/action-runner';
 import { ReasonError } from '@/server/kernel/reason-codes/service';
 import { EmailRoutingError, type PointView } from './email-route-service';
 
-const PATHS = ['/admin/settings/email-routing'];
+const PATHS = ['/admin/settings/email/routing'];
 const friendly = (error: unknown): string | null => (error instanceof EmailRoutingError || error instanceof ReasonError ? error.message : null);
 const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
 const reasonOf = (value: unknown): { code: string; text?: string } => {

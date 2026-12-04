@@ -448,7 +448,7 @@ describe.skipIf(!has(url))('deliveries of an order (database)', () => {
       // Moved, then taken off (null), and the history says from where to where.
       expect(await c.deliveryDocuments.amend(staff(), id, { pin: { latitude: -1.3, longitude: 36.78 } })).toMatchObject({ ok: true, data: { destination: { pin: { latitude: -1.3, longitude: 36.78 } } } });
       expect(await c.deliveryDocuments.amend(staff(), id, { pin: null })).toMatchObject({ ok: true, data: { destination: { pin: null, positionFrom: 'none' } } });
-      const events = await db.select().from(schema.deliveryEvents).where(eq(schema.deliveryEvents.deliveryId, id));
+      const events = await db.select().from(schema.deliveryEvents).where(eq(schema.deliveryEvents.deliveryId, id)).orderBy(schema.deliveryEvents.sequence);
       const moves = events.filter((e) => e.action === 'amend' && 'pinTo' in (e.detail as object)).map((e) => e.detail as { pinFrom: unknown; pinTo: unknown });
       expect(moves).toEqual([{ pinFrom: null, pinTo: { latitude: -1.2921, longitude: 36.8219 } }, { pinFrom: { latitude: -1.2921, longitude: 36.8219 }, pinTo: { latitude: -1.3, longitude: 36.78 } }, { pinFrom: { latitude: -1.3, longitude: 36.78 }, pinTo: null }].map((m) => expect.objectContaining(m) as unknown));
       // The same place again says nothing in the history; after it goes out it cannot be changed.

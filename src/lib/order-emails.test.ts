@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { orderEmailContent, staffOrderEmailContent, usableEmail, type OrderEmailFacts } from './order-emails';
+import { originalOf } from './email-templates/render';
+import { orderEmail, staffOrderEmail, usableEmail, type OrderEmailFacts } from './order-emails';
+
+const orderEmailContent = (...args: Parameters<typeof orderEmail>) => originalOf(orderEmail(...args));
+const staffOrderEmailContent = (...args: Parameters<typeof staffOrderEmail>) => originalOf(staffOrderEmail(...args));
 
 const facts: OrderEmailFacts = { tradingName: 'Acme', customerName: 'Amina Wanjiru', orderNumber: 'SO-26-000001', lines: [{ name: 'Tea', quantity: '2', amount: 'KES 200.00' }], subtotal: 'KES 200.00', tax: 'KES 0.00', shipping: 'KES 150.00', total: 'KES 350.00', paymentWords: 'M-Pesa', reference: 'QWE123', payLater: null, trackUrl: 'https://x.test/track/t' };
 

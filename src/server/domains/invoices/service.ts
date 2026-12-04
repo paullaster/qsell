@@ -10,6 +10,7 @@ import {
   type OrderDeliveryRow,
 } from '@/server/db/drizzle/schema';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
+import { composeParts } from '@/server/domains/email-templates/compose';
 import type { PrintOptions } from '@/lib/print-profiles';
 import type { EmailPort, InvoicePayload, InvoicePdfPort } from '@/server/ports/communications';
 import type { Order } from '@/types/index';
@@ -122,6 +123,9 @@ function buildInvoiceEmailHtml(args: {
   figures: InvoiceFigures;
   /** True for the delivery service's own invoice: no product lines. */
   deliveryOnly?: boolean;
+  /** The words above the table, from the invoice email's template. */
+  greeting: string;
+  body: string;
 }): string {
   const { documentType, labels, company, order, invoiceNumber, buyerTaxPin, figures } = args;
   const ship = order.shippingAddress;
@@ -197,15 +201,12 @@ function buildInvoiceEmailHtml(args: {
         Email: ${escapeHtml(company.email)} · Phone: ${escapeHtml(company.phone)}${has(company.kraPin) ? `<br/>
         KRA PIN: ${escapeHtml(company.kraPin)}` : ''}
       </p>
-      <p style="margin: 0 0 16px; color: #4B5563;">
-        Your ${escapeHtml(labels.emailIntro)} for order <strong>${escapeHtml(order.orderNumber)}</strong>.
-      </p>
-      <p>Dear ${escapeHtml(order.customerName)},</p>
-      <p>
-        Please find attached your <strong>${escapeHtml(labels.title)}</strong>
-        <strong>${escapeHtml(invoiceNumber)}</strong> totaling
-        <strong>${formatMoney(figures.totalAmount, order.currency)}</strong>.
-      </p>
+      ${args.greeting.trim() === '' ? '' : `<p>${escapeHtml(args.greeting)}</p>`}
+      ${args.body
+        .split(/\n{2,}/)
+        .filter((p) => p.trim() !== '')
+        .map((p) => `<p>${escapeHtml(p).replaceAll('\n', '<br/>')}</p>`)
+        .join('\n      ')}
 
       <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
         <thead>
@@ -483,7 +484,7 @@ export class InvoiceService {
    * invoice that finishes the order) the delivery charge. Made from the saved invoice every time, so it never differs from what
    * was numbered and signed.
    */
-  async generatePartPdf(billingId: string): Promise<GeneratedInvoice> {
+  async generatePartPdf(billingId: string, printing?: (invoiceNumber: string) => Promise<PrintOptions>): Promise<GeneratedInvoice> {
     const detail = await getContainer().partialBilling.detail(billingId);
     if (detail === null) throw new Error('That part invoice does not exist.');
     const { billing, lines } = detail;
@@ -516,7 +517,7 @@ export class InvoiceService {
     if (Number(billing.remainderAmount) > 0) deliveryLine = (await this.planFor(order, 'tax_invoice')).figures.deliveryLine;
     const figures: InvoiceFigures = { subtotal: Math.round((total - tax) * 100) / 100, shippingFee: 0, totalTax: tax, totalAmount: total, taxRows: [{ label: 'Tax', amount: tax }], deliveryLine };
     const payload = this.buildPayload({ ...order, items }, billing.invoiceNumber, company, 'tax_invoice', buyerTaxPin, figures);
-    const pdf = await this.deps.invoicePdf.generate(payload);
+    const pdf = await this.deps.invoicePdf.generate(payload, printing === undefined ? undefined : await printing(billing.invoiceNumber));
     return { invoiceNumber: billing.invoiceNumber, documentType: 'tax_invoice', orderId: order.id, orderNumber: order.orderNumber, pdfBase64: pdf.toString('base64'), filename: `${billing.invoiceNumber}.pdf`, mimeType: 'application/pdf' };
   }
 
@@ -537,7 +538,20 @@ export class InvoiceService {
 
     const buyerTaxPin = await this.buyerTaxPin(order);
     const { figures } = await this.planFor(order, documentType);
-    const subject = `${company.tradingName} ${labels.emailSubjectKind} ${generated.invoiceNumber}`;
+    const words = await composeParts({
+      key: 'invoice_send',
+      vars: {
+        tradingName: company.tradingName,
+        customerName: order.customerName,
+        orderNumber: order.orderNumber,
+        documentKind: labels.emailIntro,
+        subjectKind: labels.emailSubjectKind,
+        documentTitle: labels.title,
+        invoiceNumber: generated.invoiceNumber,
+        total: formatMoney(figures.totalAmount, order.currency),
+      },
+    });
+    const subject = words.subject.replace(/\s+/g, ' ').trim();
     const html = buildInvoiceEmailHtml({
       documentType,
       labels,
@@ -547,6 +561,8 @@ export class InvoiceService {
       buyerTaxPin,
       figures,
       deliveryOnly: documentType === 'delivery_invoice',
+      greeting: words.greeting,
+      body: words.body,
     });
 
     const [outbox] = await this.deps.db
@@ -581,7 +597,7 @@ export class InvoiceService {
         to: order.customerEmail,
         subject,
         html,
-        text: `Your ${company.tradingName} ${labels.title} ${generated.invoiceNumber} for ${order.currency} ${figures.totalAmount} is attached.`,
+        text: [words.greeting, words.body].filter((p) => p.trim() !== '').join('\n\n'),
         sender: { name: company.tradingName, address: company.email },
         attachments: [
           {

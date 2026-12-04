@@ -1,5 +1,7 @@
 /** The shopper's cart as the server keeps it, and the reminder about a cart that was left. Pure: the rules and the words. */
 
+import type { EmailParts } from './email-templates/render';
+
 export const SERVER_CART_MAX_LINES = 100;
 /** A cart is left behind once it has not changed for this long. */
 export const REMINDER_IDLE_MINUTES = 180;
@@ -58,31 +60,13 @@ export interface CartReminderFacts {
   stopUrl: string;
 }
 
-export interface CartReminderContent {
-  subject: string;
-  heading: string;
-  greeting: string;
-  body: string;
-  cta: string;
-  details: [string, string][];
-  footer: string;
-}
-
 const SHOWN = 6;
 const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 
-export function cartReminderContent(f: CartReminderFacts): CartReminderContent {
+export function cartReminderEmail(f: CartReminderFacts): EmailParts {
   const shown = f.items.slice(0, SHOWN);
   const more = f.items.length - shown.length;
   const details: [string, string][] = shown.map((item) => [item.name, `× ${item.quantity}`]);
   if (more > 0) details.push([`and ${more} more`, '']);
-  return {
-    subject: `You left something in your cart at ${f.tradingName}`,
-    heading: 'Your cart is waiting',
-    greeting: firstName(f.customerName) === '' ? 'Hello,' : `Hello ${firstName(f.customerName)},`,
-    body: `You left ${f.items.length === 1 ? 'an item' : 'some items'} in your cart at ${f.tradingName}. Nothing is held for you until you check out, so stock and prices may change. Prices are shown again when you open your cart.`,
-    cta: 'Return to your cart',
-    details,
-    footer: `We send at most one of these a week, and only when a cart is left. To stop them: ${f.stopUrl}`,
-  };
+  return { key: 'shop_cart_reminder', vars: { tradingName: f.tradingName, firstName: firstName(f.customerName), itemWord: f.items.length === 1 ? 'an item' : 'some items', stopUrl: f.stopUrl }, details };
 }

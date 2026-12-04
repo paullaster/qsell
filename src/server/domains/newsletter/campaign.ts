@@ -29,7 +29,7 @@ export async function sendCampaignSlice(step: CampaignStep): Promise<{ sent: num
   let lastError: unknown = null;
   for (const row of rows) {
     try {
-      await c.email.send(newsletterMessageEmail({ to: row.email, storeName: company.tradingName, subject: step.subject, body: step.body, unsubscribeUrl: `${base}/newsletter/unsubscribe?token=${row.token}` }));
+      await c.email.send(await newsletterMessageEmail({ to: row.email, storeName: company.tradingName, subject: step.subject, body: step.body, unsubscribeUrl: `${base}/newsletter/unsubscribe?token=${row.token}` }));
       sent += 1;
     } catch (error) {
       failed += 1;

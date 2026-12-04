@@ -53,7 +53,8 @@ function Ranged<T>({ load, render }: { load: (from?: string, to?: string) => Pro
   const uid = useId();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [pending, setPending] = useState(() => attempt(load()));
+  // The first ask waits a tick: a server action started while the screen is drawn updates the router in the middle of that render.
+  const [pending, setPending] = useState(() => attempt(Promise.resolve().then(() => load())));
   const change = (f: string, t: string) => {
     setFrom(f);
     setTo(t);

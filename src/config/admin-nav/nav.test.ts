@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getAdminNav, normalizeAdminNav } from './nav.utils';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
@@ -172,5 +174,31 @@ describe('who sees what in the admin sidebar', () => {
     expect(
       all.filter((x) => (x.item.subLinks ?? []).length === 0 && x.item.permission === undefined),
     ).toEqual([]);
+  });
+});
+
+describe('a module with nested modules opens on its list of them (permanent rule)', () => {
+  const parents = all.filter((x) => (x.item.subLinks?.length ?? 0) > 0);
+  const pageOf = (href: string): string =>
+    href.startsWith('/admin/hub/')
+      ? path.join(process.cwd(), 'app', 'admin', 'hub', '[id]', 'page.tsx')
+      : path.join(process.cwd(), 'app', ...href.split('/').filter(Boolean), 'page.tsx');
+
+  it('never gives a parent the address of one of its own children', () => {
+    const clashes = parents.flatMap(({ item }) => (item.subLinks ?? []).filter((c) => c.href === item.href).map((c) => `${item.id} opens ${c.id}`));
+    expect(clashes).toEqual([]);
+  });
+
+  it('has a page at every parent address that shows the nested modules, never one that redirects to a child', () => {
+    const wrong: string[] = [];
+    for (const { item } of parents) {
+      const file = pageOf(item.href.split('?')[0] ?? item.href);
+      if (!fs.existsSync(file)) {
+        wrong.push(`${item.id}: no page at ${item.href}`);
+        continue;
+      }
+      if (fs.readFileSync(file, 'utf8').includes('redirect(')) wrong.push(`${item.id}: redirects to a child`);
+    }
+    expect(wrong).toEqual([]);
   });
 });

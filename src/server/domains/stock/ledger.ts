@@ -1,8 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { products, stockBalances, stockLocations, stockMovements } from '@/server/db/drizzle/schema';
+import type { LotInput } from '@/lib/lots';
 import { isMovementType, type StockMovementType } from '@/lib/stock';
 import { StockError } from './errors';
+import { BinLedger, type GivenBin } from './bin-ledger';
 
 /** A database handle or an open transaction: all the writer needs. */
 export type Queryable = Pick<DrizzleDb, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
@@ -25,6 +27,12 @@ export interface MovementInput {
   correlationId?: string;
   note?: string;
   shard?: number;
+  /** For a location with bins on: the bins this movement goes into or comes out of. Left out, the rules choose them. */
+  bins?: GivenBin[];
+  /** The batch received, for a product that is followed by batch in a location with bins on. Ignored otherwise. */
+  lot?: LotInput;
+  /** For a movement that takes stock out of a location with bins: take it from this batch only, by its number. */
+  fromLot?: string;
 }
 
 export interface PostResult {
@@ -44,6 +52,8 @@ const isWhole = (q: number): boolean => Number.isFinite(q) && Math.abs(q * QUANT
  * Design: docs/architecture/stock-locations.md §4.2, §4.3, §5.
  */
 export class StockLedger {
+  private readonly bins = new BinLedger();
+
   constructor(private readonly db: DrizzleDb) {}
 
   /** The default location of the current company, read in the caller's transaction. */
@@ -58,11 +68,12 @@ export class StockLedger {
     if (!isMovementType(m.type)) throw new StockError('That kind of stock movement is not known.', 'BAD_TYPE');
     if (!isWhole(m.quantity) || (m.quantity === 0 && m.type !== 'cost_revaluation')) throw new StockError('A stock movement needs a quantity that is not zero, to at most three decimals.', 'BAD_QUANTITY');
     if (m.documentLineId !== undefined && m.documentType === undefined) throw new StockError('A document line needs its document type.', 'BAD_DOCUMENT');
-    const [product] = await tx.select({ id: products.id, inventoryKind: products.inventoryKind }).from(products).where(eq(products.id, m.productId)).limit(1);
+    const [product] = await tx.select({ id: products.id, inventoryKind: products.inventoryKind, tracking: products.tracking, shelfLifeDays: products.shelfLifeDays }).from(products).where(eq(products.id, m.productId)).limit(1);
     if (product === undefined) throw new StockError('That product could not be found.', 'NOT_FOUND');
     if (product.inventoryKind !== 'inventory') throw new StockError('Stock movements can only be posted for inventory-managed products.', 'NOT_INVENTORY');
     const shard = m.shard ?? 0;
-    const [location] = await tx.select().from(stockLocations).where(and(eq(stockLocations.id, m.locationId), eq(stockLocations.companyId, m.companyId))).limit(1);
+    // A key-share lock: movements do not wait for each other here, but switching the location on or off for bins waits for them.
+    const [location] = await tx.select().from(stockLocations).where(and(eq(stockLocations.id, m.locationId), eq(stockLocations.companyId, m.companyId))).limit(1).for('key share');
     if (location === undefined) throw new StockError('That location could not be found.', 'NOT_FOUND');
     if (!location.isActive) throw new StockError(`The location ${location.code} is stopped and cannot take stock movements.`, 'INACTIVE');
 
@@ -108,10 +119,19 @@ export class StockLedger {
       .returning({ id: stockMovements.id });
     if (row === undefined) return { posted: false, movementId: null, onHand: balance.onHand };
 
+    // A location with bins off is untouched by anything below. One with bins on has the movement split over its bins in this same
+    // transaction, and the part of the stock that cannot be sold moves with it, in the same statement as the quantity.
+    const plan = location.binMode === 'off' ? null : await this.bins.plan(tx, location, m, m.bins, product);
     await tx
       .update(stockBalances)
-      .set({ onHand: sql`${stockBalances.onHand} + ${m.quantity}`, version: sql`${stockBalances.version} + 1`, updatedAt: sql`now()` })
+      .set({
+        onHand: sql`${stockBalances.onHand} + ${m.quantity}`,
+        ...(plan === null || plan.unavailableDelta === 0 ? {} : { unavailable: sql`${stockBalances.unavailable} + ${plan.unavailableDelta}` }),
+        version: sql`${stockBalances.version} + 1`,
+        updatedAt: sql`now()`,
+      })
       .where(and(eq(stockBalances.productId, m.productId), eq(stockBalances.locationId, m.locationId), eq(stockBalances.shard, shard)));
+    if (plan !== null) await this.bins.write(tx, plan, m, row.id);
     return { posted: true, movementId: row.id, onHand: after };
   }
 
