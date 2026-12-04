@@ -93,9 +93,9 @@ describe.skipIf(url === undefined || url === '')('vans and sales reps (database)
       await db.insert(schema.products).values({ id: product, sku: `VS-${randomUUID().slice(0, 8)}`.toUpperCase(), stockCode: `VSS-${randomUUID().slice(0, 8)}`.toUpperCase(), name: `Van tea ${tag}`, slug: `van-tea-${randomUUID().slice(0, 8)}`, itemTypeId, price: '100', costPrice: '50', stockQuantity: 5 });
       await db.insert(schema.stockBalances).values({ companyId, productId: product, locationId: made.locationId, onHand: 5, reserved: 0 });
       for (const channel of ['ecommerce', 'sales_order', 'credit_sale', 'pos_cash_sale', 'sales_invoice'] as const) {
-        expect(await c.stockAvailability.forProduct(product, channel), channel).toEqual({ onHand: 0, reserved: 0, available: 0 });
+        expect(await c.stockAvailability.forProduct(product, channel), channel).toEqual({ onHand: 0, reserved: 0, unavailable: 0, available: 0 });
       }
-      expect(await c.stockAvailability.forProduct(product, 'van_sale' as never)).toEqual({ onHand: 5, reserved: 0, available: 5 });
+      expect(await c.stockAvailability.forProduct(product, 'van_sale' as never)).toEqual({ onHand: 5, reserved: 0, unavailable: 0, available: 5 });
       expect((await c.vans.get(companyId, made.id)).productsOnVan).toBe(1);
     });
 
