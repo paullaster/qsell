@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, setNumbers, addVendor, needs } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, setNumbers, addVendor, needs, documents } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -14,6 +14,7 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   setNumbers: vi.fn(),
   addVendor: vi.fn(),
   needs: vi.fn(),
+  documents: vi.fn(),
 }));
 class Denied extends Error {}
 
@@ -25,7 +26,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/db/drizzle/client', () => ({ drizzleDb: {} }));
 vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
 vi.mock('./replenishment', () => ({ ItemReplenishmentService: class { setNumbers = setNumbers; addVendor = addVendor; needsReordering = needs; view = vi.fn(); updateVendor = vi.fn(); removeVendor = vi.fn(); makePreferred = vi.fn(); } }));
-vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; } }));
+vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; documents = documents; } }));
 
 const actions = await import('./actions');
 
@@ -43,6 +44,7 @@ beforeEach(() => {
   setNumbers.mockReset().mockResolvedValue({});
   addVendor.mockReset().mockResolvedValue([]);
   needs.mockReset().mockResolvedValue({ lines: [], nextCursor: null });
+  documents.mockReset().mockResolvedValue({ rows: [], nextCursor: null });
 });
 
 describe('the item card actions', () => {
@@ -150,5 +152,14 @@ describe('the item card actions', () => {
     await actions.needsReorderingAction({ evil: true });
     await actions.needsReorderingAction('prod_9');
     expect(needs.mock.calls.map((c: unknown[]) => c[1])).toEqual([null, 'prod_9']);
+  });
+
+  it('read the documents of an item with the product permission, for the right company, from a cursor that is text', async () => {
+    await actions.itemDocumentsAction('prod_1');
+    await actions.itemDocumentsAction('prod_1', { evil: true });
+    await actions.itemDocumentsAction('prod_1', '2026-12-05T10:11:12.123456Z|quote:1');
+    expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['products:read', 'products:read', 'products:read']);
+    expect(documents.mock.calls.map((c: unknown[]) => [c[0], c[2]])).toEqual([['company-1', null], ['company-1', null], ['company-1', '2026-12-05T10:11:12.123456Z|quote:1']]);
+    expect(await actions.itemDocumentsAction('bad id')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
   });
 });

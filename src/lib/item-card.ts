@@ -255,3 +255,68 @@ export const LOT_STATE_WORDS: Record<string, string> = {
 
 /** A figure of stock without trailing zeros, to at most three decimals. */
 export const figure = (n: number): string => String(Math.round(n * 1000) / 1000);
+
+/** The kinds of document an item appears on, as they are told apart in the Documents tab. */
+export type DocumentKind = 'sales_order' | 'quote' | 'purchase_order' | 'transfer' | 'count';
+
+export interface DocumentRow {
+  kind: DocumentKind;
+  id: string;
+  occurredAt: string;
+  number: string;
+  /** The customer or vendor, empty for a transfer or a count. */
+  party: string;
+  status: string;
+  /** What the document carries of this item, in the item's base unit. */
+  quantity: number;
+}
+
+export interface DocumentPage {
+  rows: DocumentRow[];
+  nextCursor: string | null;
+}
+
+export const DOCUMENT_KIND_WORDS: Record<DocumentKind, string> = {
+  sales_order: 'Sales order',
+  quote: 'Quote',
+  purchase_order: 'Purchase order',
+  transfer: 'Stock transfer',
+  count: 'Stock count',
+};
+
+/** Where a document opens, or null for a kind that has no page of its own to link to (a quote opens from the quotes list). */
+export function documentHref(kind: DocumentKind, id: string): string | null {
+  switch (kind) {
+    case 'sales_order':
+      return `/admin/orders/view/${id}`;
+    case 'purchase_order':
+      return `/admin/vendors/orders/${id}`;
+    case 'transfer':
+      return `/admin/inventory/transfers/${id}`;
+    case 'count':
+      return `/admin/inventory/counts/${id}`;
+    case 'quote':
+      return null;
+  }
+}
+
+/** A cursor into the documents list: when the last row happened and which document it was, so rows that share a time are not repeated or lost. */
+export function documentCursor(row: Pick<DocumentRow, 'occurredAt' | 'kind' | 'id'>): string {
+  return `${row.occurredAt}|${row.kind}:${row.id}`;
+}
+
+export function parseDocumentCursor(value: string | null): { at: string; key: string } | null {
+  if (value === null) return null;
+  const cut = value.indexOf('|');
+  if (cut < 1) return null;
+  const at = value.slice(0, cut);
+  const key = value.slice(cut + 1);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(at) || !/^[a-z_]+:[\w-]{1,100}$/.test(key)) return null;
+  return { at, key };
+}
+
+/** A stored status as words: "partially_received" becomes "Partially received". */
+export function statusWords(status: string): string {
+  const words = status.replace(/_/g, ' ').trim();
+  return words === '' ? '' : words.charAt(0).toUpperCase() + words.slice(1);
+}

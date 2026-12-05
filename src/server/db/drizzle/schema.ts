@@ -3499,6 +3499,7 @@ export const orderItems = pgTable(
   (t) => [
     index('order_items_order_idx').on(t.orderId),
     index('order_items_unit_idx').on(t.unitId),
+    index('order_items_product_idx').on(t.productId),
     // A place on an order is used once, and is a real place.
     uniqueIndex('order_items_order_line_uidx').on(t.orderId, t.lineNo).where(sql`${t.lineNo} IS NOT NULL`),
     check('order_items_line_no_chk', sql`${t.lineNo} IS NULL OR ${t.lineNo} > 0`),
@@ -6635,6 +6636,7 @@ export const salesQuoteLines = pgTable(
   (t) => [
     uniqueIndex('sales_quote_lines_number_uidx').on(t.quoteId, t.lineNumber),
     index('sales_quote_lines_unit_idx').on(t.unitId),
+    index('sales_quote_lines_product_idx').on(t.productId),
   ],
 );
 
@@ -11427,6 +11429,7 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     index('purchase_order_lines_po_idx').on(t.poId, t.position),
+    index('purchase_order_lines_product_idx').on(t.productId),
     check('purchase_order_lines_qty_chk', sql`${t.quantity} > 0 AND ${t.unitPrice} >= 0`),
     check('purchase_order_lines_discount_chk', sql`${t.discountPercent} BETWEEN 0 AND 100`),
   ],

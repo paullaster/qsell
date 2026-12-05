@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { availableAt, discountReach, expiryWords, figure, openQuantity } from './item-card';
+import { availableAt, discountReach, documentCursor, documentHref, expiryWords, figure, openQuantity, parseDocumentCursor, statusWords } from './item-card';
 
 const item = { id: 'p1', brand: 'Kimbo', categoryChain: ['cat-oil', 'cat-food'], groupIds: ['g1'] };
 
@@ -70,5 +70,27 @@ describe('a figure of stock', () => {
     expect(figure(2.5)).toBe('2.5');
     expect(figure(0.1 + 0.2)).toBe('0.3');
     expect(figure(1.23456)).toBe('1.235');
+  });
+});
+
+describe('the documents list', () => {
+  it('links the documents that have a page and leaves a quote as plain text', () => {
+    expect(documentHref('sales_order', 'ord_1')).toBe('/admin/orders/view/ord_1');
+    expect(documentHref('purchase_order', 'abc')).toBe('/admin/vendors/orders/abc');
+    expect(documentHref('transfer', 'abc')).toBe('/admin/inventory/transfers/abc');
+    expect(documentHref('count', 'abc')).toBe('/admin/inventory/counts/abc');
+    expect(documentHref('quote', 'abc')).toBeNull();
+  });
+  it('writes a cursor and reads it back, and refuses anything else', () => {
+    const cursor = documentCursor({ occurredAt: '2026-12-05T10:11:12.123456Z', kind: 'quote', id: 'abc-1' });
+    expect(parseDocumentCursor(cursor)).toEqual({ at: '2026-12-05T10:11:12.123456Z', key: 'quote:abc-1' });
+    expect(parseDocumentCursor(null)).toBeNull();
+    for (const bad of ['', 'x', '2026-12-05|quote:1', '2026-12-05T10:11:12.123456Z|', "2026-12-05T10:11:12.123456Z|a'; DROP TABLE x;--", '2026-12-05T10:11:12.123456Z|nocolon']) {
+      expect(parseDocumentCursor(bad), bad).toBeNull();
+    }
+  });
+  it('says a stored status in words', () => {
+    expect(statusWords('partially_received')).toBe('Partially received');
+    expect(statusWords('')).toBe('');
   });
 });

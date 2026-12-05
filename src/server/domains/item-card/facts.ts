@@ -16,6 +16,10 @@ import {
   type ItemHeader,
   type LocationStockRow,
   type MovementPage,
+  type DocumentKind,
+  type DocumentPage,
+  documentCursor,
+  parseDocumentCursor,
   type OnOrderRow,
 } from '@/lib/item-card';
 import type { DiscountTarget } from '@/server/domains/pricing/domain/discounts';
@@ -313,5 +317,65 @@ export class ItemFacts {
       })),
       nextCursor: rows.length > take ? Number(page[page.length - 1]?.id) : null,
     };
+  }
+
+  /**
+   * The documents that carry the item, newest first, a page at a time: sales orders, quotes, purchase orders, transfers and counts.
+   * Each kind is read on its own, from the newest down to the page's size, and the few rows that come back are merged, so no kind
+   * reads more than one page however long the item's history is. The cursor is the time and the document of the last row, so
+   * documents made at the same instant are neither repeated nor lost.
+   */
+  async documents(companyId: string, productId: string, cursor: string | null, size = 25): Promise<DocumentPage> {
+    const take = Math.min(Math.max(1, size), 100);
+    const after = parseDocumentCursor(cursor);
+    const stamp = (column: ReturnType<typeof sql.raw>) => sql`to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+    // Rows are ordered by time, then by "kind:id" in byte order, in every branch and in the merge, so the cursor means the same everywhere.
+    const before = (kind: string, at: ReturnType<typeof sql.raw>, id: ReturnType<typeof sql.raw>) =>
+      after === null
+        ? sql``
+        : sql`AND (${at} < ${after.at}::timestamptz OR (${at} = ${after.at}::timestamptz AND (${`${kind}:`} || ${id}::text) COLLATE "C" < ${after.key} COLLATE "C"))`;
+    const rows = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT * FROM (
+        (SELECT 'sales_order' AS kind, o.id::text AS id, ${stamp(sql.raw('o.created_at'))} AS at, o.order_number AS number, o.customer_name AS party,
+                o.status AS status, sum(i.quantity) AS quantity
+         FROM order_items i JOIN orders o ON o.id = i.order_id
+         WHERE i.product_id = ${productId} ${before('sales_order', sql.raw('o.created_at'), sql.raw('o.id'))}
+         GROUP BY o.id, o.order_number, o.customer_name, o.status, o.created_at
+         ORDER BY o.created_at DESC, o.id::text COLLATE "C" DESC LIMIT ${take + 1})
+        UNION ALL
+        (SELECT 'quote', q.id::text, ${stamp(sql.raw('q.created_at'))}, q.quote_number, q.customer_name, q.status, sum(l.quantity)
+         FROM sales_quote_lines l JOIN sales_quotes q ON q.id = l.quote_id
+         WHERE q.company_id = ${companyId}::uuid AND l.product_id = ${productId} ${before('quote', sql.raw('q.created_at'), sql.raw('q.id'))}
+         GROUP BY q.id, q.quote_number, q.customer_name, q.status, q.created_at
+         ORDER BY q.created_at DESC, q.id::text COLLATE "C" DESC LIMIT ${take + 1})
+        UNION ALL
+        (SELECT 'purchase_order', po.id::text, ${stamp(sql.raw('po.created_at'))}, coalesce(po.number, 'Draft'), coalesce(v.trading_name, v.legal_name), po.status, sum(pl.quantity)
+         FROM purchase_order_lines pl JOIN purchase_orders po ON po.id = pl.po_id JOIN vendors v ON v.id = po.vendor_id
+         WHERE po.company_id = ${companyId}::uuid AND pl.product_id = ${productId} ${before('purchase_order', sql.raw('po.created_at'), sql.raw('po.id'))}
+         GROUP BY po.id, po.number, v.trading_name, v.legal_name, po.status, po.created_at
+         ORDER BY po.created_at DESC, po.id::text COLLATE "C" DESC LIMIT ${take + 1})
+        UNION ALL
+        (SELECT d.kind, d.id::text, ${stamp(sql.raw('d.created_at'))}, d.number, '', d.state, coalesce(sum(CASE WHEN d.kind = 'count' THEN l.counted_quantity ELSE l.quantity END), 0)
+         FROM stock_document_lines l JOIN stock_documents d ON d.id = l.document_id
+         WHERE d.company_id = ${companyId}::uuid AND l.product_id = ${productId}
+           ${after === null ? sql`` : sql`AND (d.created_at < ${after.at}::timestamptz OR (d.created_at = ${after.at}::timestamptz AND (d.kind || ':' || d.id::text) COLLATE "C" < ${after.key} COLLATE "C"))`}
+         GROUP BY d.id, d.kind, d.number, d.state, d.created_at
+         ORDER BY d.created_at DESC, (d.kind || ':' || d.id::text) COLLATE "C" DESC LIMIT ${take + 1})
+        ) merged
+        ORDER BY at COLLATE "C" DESC, (kind || ':' || id) COLLATE "C" DESC
+        LIMIT ${take + 1}`)),
+    ];
+    const page = rows.slice(0, take).map((r) => ({
+      kind: String(r.kind) as DocumentKind,
+      id: String(r.id),
+      occurredAt: String(r.at),
+      number: String(r.number),
+      party: String(r.party ?? ''),
+      status: String(r.status),
+      quantity: num(r.quantity),
+    }));
+    const last = page[page.length - 1];
+    return { rows: page, nextCursor: rows.length > take && last !== undefined ? documentCursor(last) : null };
   }
 }

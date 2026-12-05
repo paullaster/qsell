@@ -8,6 +8,7 @@ import type {
   BinStockRow,
   CostFacts,
   CoverageFacts,
+  DocumentPage,
   ItemHeader,
   LocationStockRow,
   MovementPage,
@@ -76,6 +77,12 @@ export async function itemCoverageAction(id: unknown): Promise<SettingsResult<Co
 export async function itemMovementsAction(id: unknown, cursor?: unknown): Promise<SettingsResult<MovementPage>> {
   const after = typeof cursor === 'number' && Number.isSafeInteger(cursor) && cursor > 0 ? cursor : null;
   return await read('inventory:read', async (f, c) => await f.movements(c, itemId(id), after));
+}
+
+/** The documents that carry the item, newest first. Pass the cursor an answer gave to carry on. */
+export async function itemDocumentsAction(id: unknown, cursor?: unknown): Promise<SettingsResult<DocumentPage>> {
+  const after = typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 200 ? cursor : null;
+  return await read('products:read', async (f, c) => await f.documents(c, itemId(id), after));
 }
 
 /** Whether this person may see cost, so the page can leave the box out instead of showing a refusal. */

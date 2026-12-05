@@ -231,4 +231,97 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
     expect(cover?.discounts.find((d) => d.id === named)?.via).toBe('product');
     await db.delete(schema.discountRules).where(inArray(schema.discountRules.id, [named, elsewhere, retired]));
   });
+
+  describe('the documents that carry the item', () => {
+    const stamp = (n: number) => new Date(Date.UTC(2026, 10, 1, 8, 0, n));
+    const salesOrder = async (productId: string, quantity: number, at: Date) => {
+      const id = `ord_ic_${randomUUID()}`;
+      await db.insert(schema.orders).values({
+        id,
+        orderNumber: `ORD-IC-${randomUUID().slice(0, 6)}`,
+        customerName: 'Card customer',
+        customerEmail: 'c@example.test',
+        customerPhone: '0700000000',
+        shippingAddress: { street: 's', city: 'c', countyOrState: 'k', country: 'KE' },
+        subtotal: '100',
+        tax: '0',
+        shippingFee: '0',
+        totalAmount: '100',
+        paymentMethod: 'cash',
+        createdAt: at,
+      } as never);
+      await db.insert(schema.orderItems).values({ orderId: id, productId, productName: 'Card item', sku: 'X', quantity, unitPrice: '10', totalPrice: String(10 * quantity) } as never);
+      return id;
+    };
+    const quote = async (productId: string, quantity: number, at: Date, forCompany = companyId) => {
+      const [q] = await db
+        .insert(schema.salesQuotes)
+        .values({ companyId: forCompany, quoteNumber: `Q-IC-${randomUUID().slice(0, 6)}`, customerName: 'Quote customer', createdAt: at } as never)
+        .returning({ id: schema.salesQuotes.id });
+      await db.insert(schema.salesQuoteLines).values({ quoteId: q?.id ?? '', productId, lineNumber: 1, description: 'Card item', quantity: String(quantity), unitPrice: '10', unitCost: '5', netAmount: '10', taxAmount: '0', lineAmount: '10', costAmount: '5' } as never);
+      return q?.id ?? '';
+    };
+    const stockDocument = async (productId: string, kind: 'transfer' | 'count', quantity: number, at: Date) => {
+      const [d] = await db
+        .insert(schema.stockDocuments)
+        .values({
+          companyId,
+          number: `SD-IC-${randomUUID().slice(0, 6)}`,
+          kind,
+          state: kind === 'count' ? 'counting' : 'draft',
+          createdBy: 'test',
+          fromLocationId: main,
+          ...(kind === 'transfer' ? { toLocationId: shed } : { countMode: 'cycle' }),
+          createdAt: at,
+        } as never)
+        .returning({ id: schema.stockDocuments.id });
+      await db.insert(schema.stockDocumentLines).values({ documentId: d?.id ?? '', lineNo: 1, productId, quantity: String(quantity) } as never);
+      return d?.id ?? '';
+    };
+
+    it('lists orders, quotes, purchase orders, transfers and counts together, newest first, and adds up a document\'s lines', async () => {
+      const p = await newProduct();
+      const o = await salesOrder(p, 3, stamp(1));
+      await db.insert(schema.orderItems).values({ orderId: o, productId: p, productName: 'Card item', sku: 'X', quantity: 2, unitPrice: '10', totalPrice: '20' } as never);
+      const q = await quote(p, 4, stamp(2));
+      const po = await order(p, 20);
+      const t = await stockDocument(p, 'transfer', 6, stamp(4));
+      const c = await stockDocument(p, 'count', 7, stamp(5));
+      await db.update(schema.purchaseOrders).set({ createdAt: stamp(3) }).where(eq(schema.purchaseOrders.id, po));
+      const page = await facts.documents(companyId, p, null);
+      expect(page.rows.map((r) => `${r.kind}:${r.id}`)).toEqual([`count:${c}`, `transfer:${t}`, `purchase_order:${po}`, `quote:${q}`, `sales_order:${o}`]);
+      expect(page.rows.find((r) => r.kind === 'sales_order')?.quantity).toBe(5);
+      expect(page.rows.find((r) => r.kind === 'purchase_order')).toMatchObject({ quantity: 20, status: 'sent' });
+      expect(page.nextCursor).toBeNull();
+    });
+
+    it('pages with no repeats and no gaps, even when documents share one instant', async () => {
+      const p = await newProduct();
+      const same = stamp(30);
+      for (let i = 0; i < 4; i += 1) await salesOrder(p, 1, same);
+      for (let i = 0; i < 3; i += 1) await quote(p, 1, same);
+      await stockDocument(p, 'count', 1, same);
+      await stockDocument(p, 'transfer', 1, stamp(31));
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      for (let guard = 0; guard < 10; guard += 1) {
+        const page = await facts.documents(companyId, p, cursor, 3);
+        seen.push(...page.rows.map((r) => `${r.kind}:${r.id}`));
+        cursor = page.nextCursor;
+        if (cursor === null) break;
+      }
+      expect(seen).toHaveLength(9);
+      expect(new Set(seen).size).toBe(9);
+    });
+
+    it('shows only documents of this item and of this company, and refuses a made-up cursor quietly', async () => {
+      const p = await newProduct();
+      const other = await newProduct();
+      await salesOrder(other, 1, stamp(40));
+      await quote(p, 1, stamp(41));
+      expect((await facts.documents(companyId, p, null)).rows.map((r) => r.kind)).toEqual(['quote']);
+      expect((await facts.documents(randomUUID(), p, null)).rows).toEqual([]);
+      expect((await facts.documents(companyId, p, "x'; DROP TABLE orders;--")).rows).toHaveLength(1);
+    });
+  });
 });

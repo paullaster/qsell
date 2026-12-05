@@ -5,10 +5,11 @@ import { useProductUpdated } from '@/components/admin/product-updated';
 import { BatchesBox, BinsBox, Box, CostBox, CoverageBox, HeaderBox, LocationsBox, OnOrderBox } from './boxes';
 import { MovementsTab } from './MovementsTab';
 import { BarcodesBox } from './BarcodesBox';
+import { DocumentsTab } from './DocumentsTab';
 import { ReplenishmentBox } from './ReplenishmentBox';
 import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
 
-type Tab = 'overview' | 'movements' | 'bins';
+type Tab = 'overview' | 'movements' | 'documents' | 'bins';
 
 export function ItemCardClient({
   productId,
@@ -36,6 +37,7 @@ export function ItemCardClient({
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'movements', label: 'Movements' },
+    { id: 'documents', label: 'Documents' },
     ...(access.bins ? [{ id: 'bins' as const, label: 'Bins' }] : []),
   ];
 
@@ -93,6 +95,11 @@ export function ItemCardClient({
         {tab === 'movements' ? (
           <Box id="ic-movements" title="Movements" note="Every change to this item's stock, newest first.">
             <MovementsTab productId={productId} />
+          </Box>
+        ) : null}
+        {tab === 'documents' ? (
+          <Box id="ic-documents" title="Documents" note="Orders, quotes, purchase orders, transfers and counts that carry this item, newest first.">
+            <DocumentsTab productId={productId} />
           </Box>
         ) : null}
         {tab === 'bins' && answers.bins !== null ? (

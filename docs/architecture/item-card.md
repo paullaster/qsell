@@ -1,6 +1,6 @@
 # The item card
 
-Status: design, written 2026-12-05. IC-1, IC-2 and IC-3 are built (sections 12 to 14).
+Status: design, written 2026-12-05. IC-1 to IC-4 are built (sections 12 to 15).
 
 ## 1. What this is for
 
@@ -142,3 +142,12 @@ Each slice ships with unit, integration, API and browser tests (phone and deskto
 * **Tests**: unit (`replenishment.test.ts`, `actions.test.ts`), database (`replenishment.integration.test.ts`: numbers, refusals, places, old low-stock fallback, on-order, promised stock, excluded items, preferred vendor, vendor code clashes, another company, the database's own checks) and browser (`e2e/item-card.spec.ts`).
 * **Scan on counts and receiving**: `ScanBox` (one shared component) finds the item by its code and each screen decides what to do (`src/lib/scan-lines.ts`, unit tested). A count adds the scanned quantity to the item's one line, offers an item that is not on the sheet as "another product" for the person to confirm, and leaves an item on several lines (a bin each) to be counted on the line the person means. A goods-received note adds it to the "Arrived" figure of the one order line of that item, and says so when the item is on no line or on two. Nothing is kept until the person saves.
 * **Not in this slice**: creating a purchase order from the list, minimum order rounding, seasonal numbers, and on-order by place.
+
+## 15. Slice IC-4 as built: the Documents tab (2026-12-05)
+
+* **What it lists**: sales orders, quotes, purchase orders, stock transfers and stock counts that carry the item, newest first, with the document's total of the item in the base unit. Not yet: invoices, credit notes, cash sales, deliveries and vendor returns, which carry the item through their orders.
+* **How it is read**: one query, each kind read on its own down to one page and the few rows merged, so no kind reads more than a page however long the item's history is. The cursor is the document's time to the microsecond plus its kind and id, compared in byte order in every branch and in the merge, so documents made at the same instant are neither repeated nor lost.
+* **Indexes** (migration `0247_item_document_indexes`): `order_items`, `sales_quote_lines` and `purchase_order_lines` had no index on the product; they have one now. Stock document lines already had one.
+* **Company scope**: quotes, purchase orders and stock documents are read inside the company. Sales orders carry no company of their own in this system, so they are found by the item alone, as the item itself is.
+* **A quote has no page to link to** (it opens from the quotes list), so its number is plain text.
+* **Tests**: unit (cursor, links, status words, action), database (all five kinds together, one document with two lines, paging across documents made at one instant, another item and another company, a made-up cursor) and browser (the tab, its empty state, layout on phone and desktop).

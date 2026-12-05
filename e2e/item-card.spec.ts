@@ -130,4 +130,16 @@ test.describe('the item card', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
   });
+
+  test('lists the documents of the item in a tab of its own', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    await clickUntilVisible(page.getByRole('tab', { name: 'Documents' }), page.getByRole('tabpanel'));
+    // The card's item was received by the stock ledger and sold on no order: the tab says so rather than staying blank.
+    await expect(page.locator('[data-tab="documents"]')).toContainText('This item is on no document yet', { timeout: 60_000 });
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+  });
 });

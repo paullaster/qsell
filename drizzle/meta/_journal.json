@@ -1730,6 +1730,13 @@
       "when": 1796490820348,
       "tag": "0246_item_replenishment",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1796494456861,
+      "tag": "0247_item_document_indexes",
+      "breakpoints": true
     }
   ]
 }
