@@ -102,7 +102,7 @@ export function ItemCardClient({
           </Box>
         ) : null}
         {tab === 'documents' ? (
-          <Box id="ic-documents" title="Documents" note="Orders, quotes, purchase orders, transfers and counts that carry this item, newest first.">
+          <Box id="ic-documents" title="Documents" note="Orders, quotes, purchase orders, transfers, counts, credit notes, deliveries and returns to vendors that carry this item, newest first.">
             <DocumentsTab productId={productId} />
           </Box>
         ) : null}

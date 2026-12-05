@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeProblem, gs1CheckDigit, kindOfCode, normaliseCode } from './barcodes';
+import { codeProblem, gs1CheckDigit, internalCode, kindOfCode, normaliseCode } from './barcodes';
 
 describe('a code as it is kept', () => {
   it('has no spaces and capital letters, and keeps leading zeros', () => {
@@ -46,5 +46,22 @@ describe('the kind of a code', () => {
     expect(kindOfCode('00012345678905')).toBe('gtin14');
     expect(kindOfCode('TEA-250G')).toBe('other');
     expect(kindOfCode('12345')).toBe('other');
+  });
+});
+
+describe('a code of the shop\'s own', () => {
+  it('is an EAN-13 in the in-store range with the right last digit, so it passes the same check as any trade code', () => {
+    for (const digits of ['0000000000', '1234567890', '9999999999', '0000000001']) {
+      const code = internalCode(digits);
+      expect(code).toHaveLength(13);
+      expect(code.startsWith('20')).toBe(true);
+      expect(codeProblem(code)).toBeNull();
+      expect(kindOfCode(code)).toBe('ean13');
+    }
+  });
+  it('asks for exactly ten digits', () => {
+    expect(() => internalCode('123')).toThrow();
+    expect(() => internalCode('12345678901')).toThrow();
+    expect(() => internalCode('abcdefghij')).toThrow();
   });
 });

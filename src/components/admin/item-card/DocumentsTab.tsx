@@ -7,7 +7,7 @@ import { usePagedList } from '@/components/ui/usePagedList';
 import { buttonClass } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
-/** The documents that carry the item, newest first, a page at a time: sales orders, quotes, purchase orders, transfers and counts. */
+/** The documents that carry the item, newest first, a page at a time: sales orders, quotes, purchase orders, transfers, counts, credit notes, deliveries and returns to vendors. */
 export function DocumentsTab({ productId }: { productId: string }) {
   const when = useWhen();
   const list = usePagedList<DocumentRow, { productId: string }>({
@@ -48,8 +48,7 @@ export function DocumentsTab({ productId }: { productId: string }) {
                   </Link>
                 )}
                 <p className="text-xs break-words text-fg-muted">
-                  {when(d.occurredAt)}
-                  {d.party === '' ? '' : ` · ${d.party}`} · {statusWords(d.status)}
+                  {[when(d.occurredAt), d.party, statusWords(d.status)].filter((x) => x !== '').join(' · ')}
                 </p>
               </div>
               <p className="text-right font-semibold tabular-nums">{figure(d.quantity)}</p>

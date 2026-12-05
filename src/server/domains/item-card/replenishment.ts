@@ -302,13 +302,14 @@ export class ItemReplenishmentService {
    * order, and says where to carry on from. An item with numbers for particular places is judged place by place, from what sits at
    * that place; what is on order is not kept by place, so it counts only against the item as a whole.
    */
-  async needsReordering(companyId: string, cursor: string | null): Promise<{ lines: ReorderLine[]; nextCursor: string | null }> {
+  async needsReordering(companyId: string, cursor: string | null, only: readonly string[] | null = null): Promise<{ lines: ReorderLine[]; nextCursor: string | null }> {
     const candidates = [
       ...(await this.db.execute<Row>(sql`
         SELECT p.id, p.name, p.sku, p.low_stock_threshold AS low
         FROM products p
         WHERE p.deleted_at IS NULL AND p.is_active AND p.inventory_kind = 'inventory'
           AND (${cursor}::text IS NULL OR p.id > ${cursor})
+          ${only === null ? sql`` : sql`AND p.id IN (${sql.join(only.map((i) => sql`${i}`), sql`, `)})`}
           AND (p.low_stock_threshold > 0 OR EXISTS (
             SELECT 1 FROM item_replenishment r WHERE r.product_id = p.id AND r.company_id = ${companyId}::uuid AND r.reorder_point IS NOT NULL))
         ORDER BY p.id

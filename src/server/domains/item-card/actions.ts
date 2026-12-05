@@ -19,8 +19,10 @@ import { ItemBarcodeService } from './barcodes';
 import type { BarcodeHit, BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import { ItemReplenishmentService } from './replenishment';
 import { ItemPostingGroupService } from './posting-group';
+import { ReorderOrderService } from './reorder-orders';
+import { run } from '@/server/domains/finance/action-runner';
 import type { ItemPostingView } from '@/lib/item-posting';
-import type { ItemVendorRow, ReorderLine, ReplenishmentView } from '@/lib/replenishment';
+import type { DraftsResult, ItemVendorRow, ReorderLine, ReplenishmentView } from '@/lib/replenishment';
 
 /**
  * The item card's boxes, one action each so the page shows them as they arrive and so each has its own permission. A person who may
@@ -129,6 +131,11 @@ export async function addItemBarcodeAction(
   return await runSetting('item_barcodes:manage', async (ctx) => await (await barcodes()).add(ctx.companyId, itemId(id), input, ctx.userId));
 }
 
+/** Makes a code of the shop's own for the item, for a shop whose goods carry none. */
+export async function generateItemBarcodeAction(id: unknown, input: { unitId?: unknown; note?: unknown; makePrimary?: unknown }): Promise<SettingsResult<BarcodeRow[]>> {
+  return await runSetting('item_barcodes:manage', async (ctx) => await (await barcodes()).generate(ctx.companyId, itemId(id), input, ctx.userId));
+}
+
 export async function removeItemBarcodeAction(id: unknown): Promise<SettingsResult<BarcodeRow[]>> {
   return await runSetting('item_barcodes:manage', async (ctx) => await (await barcodes()).remove(ctx.companyId, barcodeId(id), ctx.userId));
 }
@@ -195,7 +202,7 @@ export async function needsReorderingAction(cursor?: unknown): Promise<SettingsR
 async function postingGroups(): Promise<ItemPostingGroupService> {
   const { drizzleDb } = await import('@/server/db/drizzle/client');
   const c = getContainer();
-  return new ItemPostingGroupService(drizzleDb, c.decisionLog, c.finance.postingSetup);
+  return new ItemPostingGroupService(drizzleDb, c.decisionLog, c.finance.postingSetup, c.finance.engine);
 }
 
 export async function itemPostingAction(id: unknown): Promise<SettingsResult<ItemPostingView>> {
@@ -205,4 +212,30 @@ export async function itemPostingAction(id: unknown): Promise<SettingsResult<Ite
 /** Gives the item a posting group, or none (null). Changes what reaches the ledger, so it needs the finance permission. */
 export async function setItemPostingGroupAction(id: unknown, groupId: unknown): Promise<SettingsResult<ItemPostingView>> {
   return await runSetting('posting_setup:edit', async (ctx) => await (await postingGroups()).set(ctx.companyId, itemId(id), groupId, ctx.userId));
+}
+
+/**
+ * Makes draft purchase orders, one for each preferred vendor, from items on the reorder list. Needs the permission to create purchase
+ * orders. What and how much comes from the server's own reorder list, never from the browser.
+ */
+export async function makeReorderDraftsAction(productIds: unknown, categoryId: unknown) {
+  return await run(
+    'purchase_orders:create',
+    { surface: 'inventory/reorder', action: 'make_drafts' },
+    async (ctx): Promise<DraftsResult> => {
+      const { drizzleDb } = await import('@/server/db/drizzle/client');
+      const c = getContainer();
+      const service = new ReorderOrderService(drizzleDb, await replenishment(), async (fctx, header, lines) =>
+        await c.purchaseOrders.saveDraft(fctx, null, header, lines, false),
+      );
+      return await service.makeDrafts(ctx, { productIds, categoryId });
+    },
+    ['/admin/vendors/orders'],
+  );
+}
+
+/** Whether this person may turn the reorder list into draft orders, so the list can leave the button out instead of showing a refusal. */
+export async function reorderAccessAction(): Promise<{ makeOrders: boolean }> {
+  const { canPermission } = await import('@/server/domains/access-control/guard');
+  return { makeOrders: await canPermission('purchase_orders:create') };
 }

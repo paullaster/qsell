@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivesBy, effectiveNumbers, NO_NUMBERS, numbersProblem, parseNumber, reorderVerdict, vendorCodeProblem } from './replenishment';
+import { arrivesBy, groupByVendor, orderQuantity, effectiveNumbers, NO_NUMBERS, numbersProblem, parseNumber, reorderVerdict, vendorCodeProblem } from './replenishment';
 
 describe('parseNumber', () => {
   it('reads blank as not set and numbers as numbers', () => {
@@ -64,5 +64,21 @@ describe('arrivesBy and vendor codes', () => {
     expect(vendorCodeProblem('')).toBeNull();
     expect(vendorCodeProblem('AB-12/3')).toBeNull();
     expect(vendorCodeProblem('a;b')).toMatch(/letters, digits/);
+  });
+});
+
+describe('draft orders from the reorder list', () => {
+  it('orders at least the vendor\'s smallest order, to three decimals', () => {
+    expect(orderQuantity(8, 12)).toBe(12);
+    expect(orderQuantity(30, 12)).toBe(30);
+    expect(orderQuantity(2.0004, null)).toBe(2.001);
+  });
+  it('puts the items of one vendor on one order, vendors in the order they first appear', () => {
+    const drafts = groupByVendor([
+      { productId: 'a', vendorId: 'v1', vendorName: 'One', quantity: 1 },
+      { productId: 'b', vendorId: 'v2', vendorName: 'Two', quantity: 2 },
+      { productId: 'c', vendorId: 'v1', vendorName: 'One', quantity: 3 },
+    ]);
+    expect(drafts.map((d) => [d.vendorId, d.items.map((i) => i.productId)])).toEqual([['v1', ['a', 'c']], ['v2', ['b']]]);
   });
 });

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { creditNoteLines, orderItems, productPostingGroups, products } from '@/server/db/drizzle/schema';
 import { weightsByGroup, type GroupWeight } from './domain/item-groups';
@@ -34,13 +34,21 @@ export async function groupCodesInUse(w: Reader, companyId: string): Promise<str
 }
 
 /**
- * What each posting group earned on an order, by the value of its lines, so the sale's income (or a credit note's returns) can be
+ * A line's value without its tax, as the item's own tax rate gives it: a price that includes tax is divided by one plus the rate. An
+ * item with no rate of its own, or sold at a price without tax, counts at its value as it stands. Income is shared by this, so goods
+ * taxed at 16% and goods taxed at 0% share it by what they earned, not by what they were priced at.
+ */
+const netOf = (amount: SQL): SQL =>
+  sql`(CASE WHEN COALESCE(${products.isTaxInclusive}, true) AND ${products.taxRate} IS NOT NULL THEN ${amount} / (1 + ${products.taxRate} / 100) ELSE ${amount} END)`;
+
+/**
+ * What each posting group earned on an order, by the net value of its lines, so the sale's income (or a credit note's returns) can be
  * shared out the same way. A group of null means the company's default group. An order whose items have no group of their own comes
  * back as one default entry, so nothing changes for a company that does not use item groups.
  */
 export async function orderGroupWeights(w: Reader, companyId: string, orderId: string): Promise<GroupWeight[]> {
   const rows = await w
-    .select({ code: productPostingGroups.code, value: sql<string>`COALESCE(SUM(${orderItems.totalPrice}), 0)::text` })
+    .select({ code: productPostingGroups.code, value: sql<string>`COALESCE(SUM(${netOf(sql`${orderItems.totalPrice}`)}), 0)::text` })
     .from(orderItems)
     .leftJoin(products, eq(products.id, orderItems.productId))
     .leftJoin(productPostingGroups, and(eq(productPostingGroups.id, products.productPostingGroupId), eq(productPostingGroups.companyId, companyId)))
@@ -77,7 +85,7 @@ export async function accountsByGroup(
  */
 export async function creditNoteGroupWeights(w: Reader, companyId: string, creditNoteId: string): Promise<GroupWeight[]> {
   const rows = await w
-    .select({ code: productPostingGroups.code, value: sql<string>`COALESCE(SUM(${creditNoteLines.amount}), 0)::text` })
+    .select({ code: productPostingGroups.code, value: sql<string>`COALESCE(SUM(${netOf(sql`${creditNoteLines.amount}`)}), 0)::text` })
     .from(creditNoteLines)
     .leftJoin(products, eq(products.id, creditNoteLines.productId))
     .leftJoin(productPostingGroups, and(eq(productPostingGroups.id, products.productPostingGroupId), eq(productPostingGroups.companyId, companyId)))

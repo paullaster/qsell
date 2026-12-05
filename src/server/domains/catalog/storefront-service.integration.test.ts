@@ -116,6 +116,21 @@ describe.skipIf(!has(url))('storefront catalog (database)', () => {
     expect(await search({ q: `${tag} nothing-like-this` })).toMatchObject({ total: 0, products: [], nextCursor: null });
   });
 
+  it('finds the item a barcode stands for, exactly, whatever its name', async () => {
+    const id = await product('Plain tin');
+    const other = await product('Other tin');
+    const [{ company }] = [...(await db.execute<{ company: string }>(sql`SELECT stock_current_company()::text AS company`))] as [{ company: string }];
+    const code = `7${String(Date.now()).slice(-9)}${run.slice(0, 2)}`.toUpperCase();
+    await db.insert(schema.itemBarcodes).values({ companyId: company, productId: id, code, kind: 'other', isPrimary: true, createdBy: 'test' });
+    expect((await search({ q: code })).products.map((p) => p.id)).toEqual([id]);
+    // Exact only: part of a code finds nothing, and another item is not found by it.
+    expect((await search({ q: code.slice(0, 8) })).total).toBe(0);
+    expect((await search({ q: code })).products.some((p) => p.id === other)).toBe(false);
+    // A code of an item that is not for sale is not found in the shop.
+    await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, id));
+    expect((await search({ q: code })).total).toBe(0);
+  });
+
   it('also finds a word from the description or the tags, including the start of a word', async () => {
     await product('Plain pot', { description: 'Heavy cast iron, seasoned', tags: ['cookware', 'kitchen'] });
     expect(names(await search({ q: `${tag} cast` }))).toEqual(['Plain pot']);

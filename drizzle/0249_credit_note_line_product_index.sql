@@ -1,0 +1,1 @@
+CREATE INDEX "credit_note_lines_product_idx" ON "credit_note_lines" USING btree ("product_id");

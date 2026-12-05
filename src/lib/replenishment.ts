@@ -126,3 +126,39 @@ export interface ReorderLine {
   vendorName: string | null;
   vendorItemCode: string | null;
 }
+
+/** What to order of an item: what the list suggests, but never below the vendor's smallest order. */
+export function orderQuantity(suggested: number, minOrderQuantity: number | null): number {
+  const wanted = Math.max(suggested, minOrderQuantity ?? 0);
+  return Math.ceil(wanted * 1000) / 1000;
+}
+
+export interface DraftItem {
+  productId: string;
+  vendorId: string;
+  vendorName: string;
+  quantity: number;
+}
+
+export interface VendorDraft {
+  vendorId: string;
+  vendorName: string;
+  items: DraftItem[];
+}
+
+/** One draft order for each vendor, the items of the same vendor together, vendors in the order they first appear. */
+export function groupByVendor(items: readonly DraftItem[]): VendorDraft[] {
+  const out = new Map<string, VendorDraft>();
+  for (const it of items) {
+    const have = out.get(it.vendorId);
+    if (have === undefined) out.set(it.vendorId, { vendorId: it.vendorId, vendorName: it.vendorName, items: [it] });
+    else have.items.push(it);
+  }
+  return [...out.values()];
+}
+
+/** What came of asking for draft orders: the drafts made, and each item left out with the reason, in words. */
+export interface DraftsResult {
+  made: { poId: string; vendorName: string; lines: number }[];
+  left: { name: string; reason: string }[];
+}

@@ -127,7 +127,7 @@ graph TD
 
 - The business-to-accounting translation matrix: Maps product business classifications, customer groups, and payment methods to specific G/L accounts (e.g. _Retail Hardware Sales $\rightarrow$ Account 4100; Wholesale Cement Sales $\rightarrow$ Account 4200_).
 - **Item posting groups.** Each row of the matrix is a business group (domestic, export) against a *product posting group*. An item belongs to the company's default product group unless it is given another on its item card (Posting group box, [Guide 05](05-products-catalog-and-inventory-control.md)). The item's group decides the accounts of:
-  - its **sales** on cash sales and credit invoices: when an order holds items of several groups, the income is shared between the groups' sales accounts by the value of each group's lines, to the cent (tax and shipping are not part of the share);
+  - its **sales** on cash sales and credit invoices: when an order holds items of several groups, the income is shared between the groups' sales accounts by what each group's lines earned without tax (worked out from each item's own tax rate), to the cent (tax and shipping are not part of the share);
   - its **returns** on credit notes: the returns account of the group of each item credited, shared by the value of the credit note's own lines (returning one item debits only that item's group);
   - its **stock**, **cost of sales**, **stock adjustments** and **stock received, not invoiced**: every change in stock posts to the item's group, and a vendor invoice or credit memo clears stock group by group, because each group's receipts went in against its own clearing account;
   - the **opening stock** when stock is switched on: one line for each group the stock is in, against one offset.

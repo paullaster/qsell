@@ -295,6 +295,28 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
       expect(page.nextCursor).toBeNull();
     });
 
+    it('also lists credit notes, deliveries and returns to vendors that carry the item', async () => {
+      const p = await newProduct();
+      const o = await salesOrder(p, 2, stamp(50));
+      const [cn] = await db
+        .insert(schema.creditNotes)
+        .values({ companyId, module: 'ecommerce', sourceKind: 'order', sourceId: o, sourceRef: 'ORD-REF', creditNoteNo: `CN-IC-${randomUUID().slice(0, 6)}`, originalDocumentKey: `k:${o}`, reasonCode: 'returned_goods', currency: 'KES', totalAmount: '10', issuedBy: 'test', createdAt: stamp(51) } as never)
+        .returning({ id: schema.creditNotes.id });
+      await db.insert(schema.creditNoteLines).values({ creditNoteId: cn?.id ?? '', productId: p, description: 'Card item', quantity: 3, unitPrice: '10', amount: '30' } as never);
+      const [dv] = await db
+        .insert(schema.deliveries)
+        .values({ companyId, orderId: o, number: `DLV-IC-${randomUUID().slice(0, 6)}`, method: 'own_fleet', branchId: (await db.select({ id: schema.branches.id }).from(schema.branches).limit(1))[0]?.id, destination: {}, createdAt: stamp(52) } as never)
+        .returning({ id: schema.deliveries.id });
+      await db.insert(schema.deliveryLines).values({ deliveryId: dv?.id ?? '', productId: p, quantity: '4' } as never);
+      const [vr] = await db.insert(schema.vendorStockReturns).values({ companyId, vendorId, returnDate: '2026-11-01', reason: 'Damaged', createdAt: stamp(53) } as never).returning({ id: schema.vendorStockReturns.id });
+      await db.insert(schema.vendorStockReturnLines).values({ returnId: vr?.id ?? '', productId: p, quantity: '5', unitCost: '4' } as never);
+      const page = await facts.documents(companyId, p, null);
+      expect(page.rows.map((r) => `${r.kind}:${r.id}`)).toEqual([`vendor_return:${vr?.id ?? ''}`, `delivery:${dv?.id ?? ''}`, `credit_note:${cn?.id ?? ''}`, `sales_order:${o}`]);
+      expect(page.rows.map((r) => r.quantity)).toEqual([5, 4, 3, 2]);
+      expect(page.rows.find((r) => r.kind === 'credit_note')?.party).toBe('ORD-REF');
+      expect((await facts.documents(randomUUID(), p, null)).rows.map((r) => r.kind)).toEqual(['sales_order']);
+    });
+
     it('pages with no repeats and no gaps, even when documents share one instant', async () => {
       const p = await newProduct();
       const same = stamp(30);

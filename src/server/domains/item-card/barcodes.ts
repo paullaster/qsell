@@ -3,8 +3,10 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { itemBarcodes, productUnits, products, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import { isUniqueViolation, SettingsError } from '@/server/domains/settings/errors';
+import { randomInt } from 'node:crypto';
 import {
   codeProblem,
+  internalCode,
   kindOfCode,
   MAX_BARCODES_PER_ITEM,
   normaliseCode,
@@ -164,6 +166,24 @@ export class ItemBarcodeService {
       );
     });
     return await this.list(companyId, productId);
+  }
+
+  /**
+   * Makes a code of the shop's own for an item that has none, and adds it as any other code (so every rule of {@link add} holds). The
+   * code is an EAN-13 in the range kept for use inside one business, ten random digits long; the rare clash with a code already held is
+   * simply tried again.
+   */
+  async generate(companyId: string, productId: string, input: { unitId?: unknown; note?: unknown; makePrimary?: unknown }, actor: string): Promise<BarcodeRow[]> {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const digits = Array.from({ length: 10 }, () => String(randomInt(0, 10))).join('');
+      try {
+        return await this.add(companyId, productId, { ...input, code: internalCode(digits) }, actor);
+      } catch (error) {
+        const clash = error instanceof SettingsError && error.code === 'DUPLICATE' && !error.message.startsWith('This item already has');
+        if (!clash) throw error;
+      }
+    }
+    throw new SettingsError('A code could not be made just now. Try again.', 'CONFLICT');
   }
 
   /** Takes a barcode off the item. When the main one goes, the oldest that is left becomes the main one, so a labelled item always has one. */

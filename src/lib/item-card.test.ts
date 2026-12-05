@@ -79,7 +79,10 @@ describe('the documents list', () => {
     expect(documentHref('purchase_order', 'abc')).toBe('/admin/vendors/orders/abc');
     expect(documentHref('transfer', 'abc')).toBe('/admin/inventory/transfers/abc');
     expect(documentHref('count', 'abc')).toBe('/admin/inventory/counts/abc');
+    expect(documentHref('delivery', 'abc')).toBe('/admin/delivery/deliveries/abc');
+    expect(documentHref('vendor_return', 'abc')).toBe('/admin/vendors/returns/store/abc');
     expect(documentHref('quote', 'abc')).toBeNull();
+    expect(documentHref('credit_note', 'abc')).toBeNull();
   });
   it('writes a cursor and reads it back, and refuses anything else', () => {
     const cursor = documentCursor({ occurredAt: '2026-12-05T10:11:12.123456Z', kind: 'quote', id: 'abc-1' });

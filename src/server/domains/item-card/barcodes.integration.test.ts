@@ -213,4 +213,27 @@ describe.skipIf(!has(url))('item barcodes (database)', () => {
     expect(await c.counterCatalogue.byCode(randomUUID(), c2)).toBeNull();
     expect((await c.counterCatalogue.byCode(companyId, c2))?.tile.id).toBe(q);
   });
+
+  it('makes a code of the shop\'s own for an item that has none, which passes every rule and finds the item', async () => {
+    const p = await newProduct();
+    const rows = await service.generate(companyId, p, {}, 'u1');
+    expect(rows).toHaveLength(1);
+    const made = rows[0];
+    expect(made?.code).toMatch(/^20\d{11}$/);
+    expect(made).toMatchObject({ kind: 'ean13', isPrimary: true });
+    expect(await service.find(companyId, made?.code ?? '')).toMatchObject({ productId: p });
+    // A second one is another code, and the item keeps the first as its main one.
+    const two = await service.generate(companyId, p, {}, 'u1');
+    expect(two).toHaveLength(2);
+    expect(new Set(two.map((r) => r.code)).size).toBe(2);
+    expect(two.filter((r) => r.isPrimary)).toHaveLength(1);
+  });
+
+  it('stops at the limit and for a unit that is not the item\'s, as adding does', async () => {
+    const p = await newProduct();
+    for (let i = 0; i < 20; i += 1) await service.generate(companyId, p, {}, 'u1');
+    expect(await refusal(service.generate(companyId, p, {}, 'u1'))).toMatch(/at most 20/);
+    const q = await newProduct();
+    expect(await refusal(service.generate(companyId, q, { unitId: randomUUID() }, 'u1'))).toMatch(/not one of this item/);
+  });
 });

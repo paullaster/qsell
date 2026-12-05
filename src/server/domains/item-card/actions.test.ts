@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, setNumbers, addVendor, needs, documents, setGroup } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, generate, setNumbers, addVendor, needs, documents, setGroup } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -11,6 +11,7 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   add: vi.fn(),
   remove: vi.fn(),
   find: vi.fn(),
+  generate: vi.fn(),
   setNumbers: vi.fn(),
   addVendor: vi.fn(),
   needs: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock('@/server/domains/access-control/engine', () => ({ AccessDeniedError: De
 vi.mock('@/server/domains/finance/action-runner', () => ({ injectedDelay: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/db/drizzle/client', () => ({ drizzleDb: {} }));
-vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
+vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; generate = generate; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
 vi.mock('./replenishment', () => ({ ItemReplenishmentService: class { setNumbers = setNumbers; addVendor = addVendor; needsReordering = needs; view = vi.fn(); updateVendor = vi.fn(); removeVendor = vi.fn(); makePreferred = vi.fn(); } }));
 vi.mock('./posting-group', () => ({ ItemPostingGroupService: class { set = setGroup; view = vi.fn(); } }));
 vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; documents = documents; } }));
@@ -43,6 +44,7 @@ beforeEach(() => {
   add.mockReset().mockResolvedValue([]);
   remove.mockReset().mockResolvedValue([]);
   find.mockReset().mockResolvedValue(null);
+  generate.mockReset().mockResolvedValue([]);
   setNumbers.mockReset().mockResolvedValue({});
   addVendor.mockReset().mockResolvedValue([]);
   needs.mockReset().mockResolvedValue({ lines: [], nextCursor: null });
@@ -177,5 +179,14 @@ describe('the item card actions', () => {
     requirePermission.mockRejectedValue(new Denied());
     expect(await actions.setItemPostingGroupAction('prod_1', null)).toMatchObject({ ok: false, forbidden: true });
     expect(setGroup).not.toHaveBeenCalled();
+  });
+
+  it('ask for the barcode permission to make a code, and make none for a person without it', async () => {
+    await actions.generateItemBarcodeAction('prod_1', { makePrimary: true });
+    expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['item_barcodes:manage']);
+    expect(generate).toHaveBeenCalledWith('company-1', 'prod_1', { makePrimary: true }, 'user-1');
+    requirePermission.mockRejectedValue(new Denied());
+    expect(await actions.generateItemBarcodeAction('prod_1', {})).toMatchObject({ ok: false, forbidden: true });
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,6 +14,7 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))('item posting group (databa
   const k = refundKit('IPG');
   const run = randomUUID().slice(0, 6);
   let service: ItemPostingGroupService;
+  const fullCode = `FULL${run}`.toUpperCase();
   let full: string;
   let partial: string;
   let business: string;
@@ -34,7 +35,7 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))('item posting group (databa
   };
 
   beforeAll(async () => {
-    service = new ItemPostingGroupService(k.db, k.c.decisionLog, k.fin.postingSetup);
+    service = new ItemPostingGroupService(k.db, k.c.decisionLog, k.fin.postingSetup, k.fin.engine);
     itemTypeId = `it_ipg_${run}`;
     await k.db.insert(k.schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     business = required((await k.fin.postingSetup.overview(k.companyId)).business.find((b) => b.code === 'DOMESTIC')).id;
@@ -91,25 +92,34 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))('item posting group (databa
     expect(await refusal(service.set(k.companyId, p, required(theirs).id, 'u1'))).toMatch(/could not be found/);
   });
 
-  it('holds the group while stock sits in the books under the old one, and lets go when it is gone', async () => {
+  it('moves the item\'s stock between the stock accounts when the group changes, and holds the change while the books are behind the shelves', async () => {
     const p = await newProduct();
-    await service.set(k.companyId, p, full, 'u1');
+    await k.db.update(k.schema.products).set({ stockQuantity: 4, costPrice: '5.00' }).where(eq(k.schema.products.id, p));
     await k.db.update(k.schema.financeSettings).set({ inventoryGlGoLive: '2000-01-01' }).where(eq(k.schema.financeSettings.companyId, k.companyId));
-    const location = (await k.c.stockLocations.ensureDefault(k.companyId)).id;
-    const receive = (quantity: number) =>
-      k.db.transaction((tx) => k.c.stockLedger.post(tx, { companyId: k.companyId, productId: p, locationId: location, type: quantity > 0 ? 'receipt' : 'sale_issue', quantity, actor: { type: 'job' }, documentType: 'test', documentId: randomUUID(), documentLineId: randomUUID() }));
+    const no = new Map(Object.entries(k.acct).map(([n, id]) => [id, n]));
+    const linesOf = async (note: string) => {
+      const [register] = await k.db.select().from(k.schema.ledgerRegisters).where(eq(k.schema.ledgerRegisters.description, note));
+      return (await k.db.select().from(k.schema.glEntries).where(eq(k.schema.glEntries.registerId, required(register).id))).map((l) => [no.get(l.accountId), Number(l.debit), Number(l.credit)]).sort();
+    };
     try {
-      await receive(4);
-      const held = await service.view(k.companyId, p);
-      expect(held.lockedBecause).toMatch(/stock on hand/);
-      expect(await refusal(service.set(k.companyId, p, null, 'u1'))).toMatch(/stock on hand/);
-      expect((await service.view(k.companyId, p)).group?.id).toBe(full);
-      await receive(-4);
-      // What happened is still waiting to be posted: the books are not yet square with the shelves.
-      const waiting = await service.view(k.companyId, p);
-      expect(waiting.lockedBecause === null || waiting.lockedBecause.includes('not reached the books')).toBe(true);
+      expect((await service.view(k.companyId, p)).stockValueCents).toBe(2000);
+      // 4 at 5.00 is 20.00, out of the default group's stock account and into the group's.
+      const moved = await service.set(k.companyId, p, full, 'u1');
+      expect(moved.group?.id).toBe(full);
+      expect(await linesOf(`Stock of GOODS moved to ${fullCode}: ${p}`)).toEqual([['1310', 0, 20], ['6100', 20, 0]]);
+      // And back: the other way round.
+      await service.set(k.companyId, p, null, 'u1');
+      expect(await linesOf(`Stock of ${fullCode} moved to GOODS: ${p}`)).toEqual([['1310', 20, 0], ['6100', 0, 20]]);
+      const log = await k.db.select().from(k.schema.decisionLog).where(eq(k.schema.decisionLog.subjectId, p));
+      expect(log.filter((l) => l.action === 'item.posting_group_changed')).toHaveLength(2);
+
+      // A change to the item's stock that has not reached the books yet holds the change.
+      await k.db.insert(k.schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: p, productName: 'x', changeAmount: 1, previousStock: 4, newStock: 5, changeType: 'purchase_order_receipt', referenceId: 'IPG' });
+      await k.db.update(k.schema.products).set({ stockQuantity: 5 }).where(eq(k.schema.products.id, p));
+      expect((await service.view(k.companyId, p)).lockedBecause).toMatch(/not reached the books/);
+      expect(await refusal(service.set(k.companyId, p, full, 'u1'))).toMatch(/not reached the books/);
       await k.db.update(k.schema.financeInventoryEvents).set({ status: 'posted' }).where(eq(k.schema.financeInventoryEvents.productId, p));
-      expect((await service.set(k.companyId, p, null, 'u1')).group).toBeNull();
+      expect((await service.set(k.companyId, p, full, 'u1')).group?.id).toBe(full);
     } finally {
       await k.db.update(k.schema.financeSettings).set({ inventoryGlGoLive: null }).where(eq(k.schema.financeSettings.companyId, k.companyId));
     }

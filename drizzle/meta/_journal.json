@@ -1744,6 +1744,13 @@
       "when": 1796497150888,
       "tag": "0248_item_posting_group",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1796502617043,
+      "tag": "0249_credit_note_line_product_index",
+      "breakpoints": true
     }
   ]
 }

@@ -320,7 +320,7 @@ export class ItemFacts {
   }
 
   /**
-   * The documents that carry the item, newest first, a page at a time: sales orders, quotes, purchase orders, transfers and counts.
+   * The documents that carry the item, newest first, a page at a time: sales orders, quotes, purchase orders, transfers, counts, credit notes, deliveries and returns to vendors.
    * Each kind is read on its own, from the newest down to the page's size, and the few rows that come back are merged, so no kind
    * reads more than one page however long the item's history is. The cursor is the time and the document of the last row, so
    * documents made at the same instant are neither repeated nor lost.
@@ -362,6 +362,24 @@ export class ItemFacts {
            ${after === null ? sql`` : sql`AND (d.created_at < ${after.at}::timestamptz OR (d.created_at = ${after.at}::timestamptz AND (d.kind || ':' || d.id::text) COLLATE "C" < ${after.key} COLLATE "C"))`}
          GROUP BY d.id, d.kind, d.number, d.state, d.created_at
          ORDER BY d.created_at DESC, (d.kind || ':' || d.id::text) COLLATE "C" DESC LIMIT ${take + 1})
+        UNION ALL
+        (SELECT 'credit_note', cn.id::text, ${stamp(sql.raw('cn.created_at'))}, cn.credit_note_no, cn.source_ref, '', sum(l.quantity)
+         FROM credit_note_lines l JOIN credit_notes cn ON cn.id = l.credit_note_id
+         WHERE cn.company_id = ${companyId}::uuid AND l.product_id = ${productId} ${before('credit_note', sql.raw('cn.created_at'), sql.raw('cn.id'))}
+         GROUP BY cn.id, cn.credit_note_no, cn.source_ref, cn.created_at
+         ORDER BY cn.created_at DESC, cn.id::text COLLATE "C" DESC LIMIT ${take + 1})
+        UNION ALL
+        (SELECT 'delivery', dv.id::text, ${stamp(sql.raw('dv.created_at'))}, dv.number, '', dv.status, sum(l.quantity)
+         FROM delivery_lines l JOIN deliveries dv ON dv.id = l.delivery_id
+         WHERE dv.company_id = ${companyId}::uuid AND l.product_id = ${productId} ${before('delivery', sql.raw('dv.created_at'), sql.raw('dv.id'))}
+         GROUP BY dv.id, dv.number, dv.status, dv.created_at
+         ORDER BY dv.created_at DESC, dv.id::text COLLATE "C" DESC LIMIT ${take + 1})
+        UNION ALL
+        (SELECT 'vendor_return', vr.id::text, ${stamp(sql.raw('vr.created_at'))}, coalesce(vr.number, 'Draft'), coalesce(v.trading_name, v.legal_name), vr.status, sum(l.quantity)
+         FROM vendor_stock_return_lines l JOIN vendor_stock_returns vr ON vr.id = l.return_id JOIN vendors v ON v.id = vr.vendor_id
+         WHERE vr.company_id = ${companyId}::uuid AND l.product_id = ${productId} ${before('vendor_return', sql.raw('vr.created_at'), sql.raw('vr.id'))}
+         GROUP BY vr.id, vr.number, v.trading_name, v.legal_name, vr.status, vr.created_at
+         ORDER BY vr.created_at DESC, vr.id::text COLLATE "C" DESC LIMIT ${take + 1})
         ) merged
         ORDER BY at COLLATE "C" DESC, (kind || ':' || id) COLLATE "C" DESC
         LIMIT ${take + 1}`)),

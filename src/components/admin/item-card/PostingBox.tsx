@@ -47,6 +47,9 @@ export function PostingBox({ productId, answer, canEdit }: { productId: string; 
         )}
       </p>
       {view.lockedBecause === null ? null : <p className="text-xs text-fg-muted">{view.lockedBecause}</p>}
+      {view.stockValueCents === 0 ? null : (
+        <p className="text-xs text-fg-muted">Changing the group moves this item&rsquo;s stock, worth {(view.stockValueCents / 100).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at cost, from one stock account to the other.</p>
+      )}
       {canEdit ? (
         <div className="max-w-sm space-y-2">
           <ChoicePicker

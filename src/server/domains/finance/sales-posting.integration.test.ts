@@ -190,6 +190,31 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     expect(await reconcile()).toEqual([0]);
   });
 
+  it('shares the income of goods taxed differently by what each earned without tax, not by what it was priced at', async () => {
+    const [food] = await db.select().from(schema.productPostingGroups).where(and(eq(schema.productPostingGroups.companyId, companyId), eq(schema.productPostingGroups.code, `FOODS${run}`.toUpperCase())));
+    const itemTypeId = `it_${run}_t`;
+    await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
+    const make = async (name: string, rate: string, groupId: string | null) => {
+      const id = `prod_${run}_${name}`;
+      await db.insert(schema.products).values({ id, sku: `T-${run}-${name}`.toUpperCase(), stockCode: `TS-${run}-${name}`.toUpperCase(), name, slug: `t-${run}-${name}`, itemTypeId, price: '100', stockQuantity: 0, taxRate: rate, isTaxInclusive: true, ...(groupId === null ? {} : { productPostingGroupId: groupId }) });
+      return id;
+    };
+    const taxed = await make('taxed', '16', null);
+    const zero = await make('zero', '0', required(food).id);
+    const c = await customer('credit');
+    // 1,160 with 16% tax in it (1,000 earned) and 1,000 at no tax (1,000 earned): 2,160 in all, 2,000 earned, 160 tax.
+    const o = await order(c, { total: 2160, tax: 160 });
+    await db.insert(schema.orderItems).values([
+      { orderId: o.id, productId: taxed, productName: 'taxed', sku: 'T', quantity: 1, unitPrice: '1160', totalPrice: '1160' },
+      { orderId: o.id, productId: zero, productName: 'zero', sku: 'Z', quantity: 1, unitPrice: '1000', totalPrice: '1000' },
+    ]);
+    await invoice(c, o, 2160);
+    await fin.salesPosting.processDue();
+    const row = required((await rows('invoice')).find((r) => r.subjectId === o.id));
+    expect(await glFor(required(row.registerId))).toEqual([['1210', 2160, 0], ['2310', 0, 160], ['4100', 0, 1000], ['4400', 0, 1000]]);
+    expect(await reconcile()).toEqual([0]);
+  });
+
   it('readiness names a group an item was given whose accounts are not all set', async () => {
     const overview = await fin.postingSetup.overview(companyId);
     const business = required(overview.business.find((b) => b.code === 'DOMESTIC'));

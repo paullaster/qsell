@@ -2302,6 +2302,7 @@ export const creditNoteLines = pgTable(
   },
   (t) => [
     index('credit_note_lines_cn_idx').on(t.creditNoteId),
+    index('credit_note_lines_product_idx').on(t.productId),
     index('credit_note_lines_unit_idx').on(t.unitId),
   ],
 );

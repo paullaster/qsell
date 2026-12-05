@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
+import { attemptTag, makeRfq, makeVendor } from './support/vendors';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('the item card', () => {
@@ -82,6 +83,14 @@ test.describe('the item card', () => {
     await add.click();
     await expect(box.getByRole('alert')).toContainText('already has that barcode');
 
+    // The product list finds the item by the barcode typed into its search box, though no name or SKU contains it.
+    await open(page, '/admin/products', 'Product Catalog Master');
+    await page.getByPlaceholder('Search by SKU, title or barcode...').fill(good);
+    await expect(page.getByRole('link', { name: 'Open the item card of Card tea 250g' }).first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('link', { name: 'Open the item card of Card tea 250g' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Card tea 250g', level: 2 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(`[data-barcode="${good}"]`)).toBeVisible({ timeout: 60_000 });
+
     await row.getByRole('button', { name: `Remove barcode ${good}` }).click();
     await row.getByRole('button', { name: `Confirm: Remove barcode ${good}` }).click();
     await expect(row).toHaveCount(0, { timeout: 30_000 });
@@ -129,6 +138,18 @@ test.describe('the item card', () => {
     await expect(line).toContainText('160');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
+
+    // The list becomes a draft order to the preferred vendor, in the category chosen.
+    const tag = attemptTag(testInfo.project.name, testInfo.retry);
+    const cat = makeRfq(tag, [makeVendor(tag, 'approved').vendorId], 'category');
+    await page.locator('[data-reorder]:visible', { hasText: 'Card tea 250g' }).first().getByRole('checkbox').check();
+    await pick(page, page.getByRole('combobox', { name: 'Category of the orders' }), cat.categoryName.slice(-10), new RegExp(cat.categoryName));
+    await page.getByRole('button', { name: /Make draft orders \(1\)/ }).click();
+    const drafts = page.locator('[data-drafts]');
+    // The preferred vendor is the first one added to the item, which the other browser project may have done: either way an order is
+    // made, or the item is left out because that vendor already has a draft for it, and the screen says which.
+    await expect(drafts).toContainText(/Draft order to E2E Vendor|Already on a draft order/, { timeout: 30_000 });
+    await noHorizontalScroll(page);
   });
 
   test('lists the documents of the item in a tab of its own', async ({ page }) => {
@@ -137,8 +158,9 @@ test.describe('the item card', () => {
     const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
     await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
     await clickUntilVisible(page.getByRole('tab', { name: 'Documents' }), page.getByRole('tabpanel'));
-    // The card's item was received by the stock ledger and sold on no order: the tab says so rather than staying blank.
-    await expect(page.locator('[data-tab="documents"]')).toContainText('This item is on no document yet', { timeout: 60_000 });
+    // The item was received by the stock ledger and sold on no order, so the tab says so rather than staying blank; when the reorder
+    // test ran first it has made a draft purchase order, which the tab lists.
+    await expect(page.locator('[data-tab="documents"]')).toContainText(/This item is on no document yet|Purchase order/, { timeout: 60_000 });
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
   });
@@ -162,5 +184,39 @@ test.describe('the item card', () => {
     await box.getByRole('button', { name: 'Confirm: Use the default posting group' }).click();
     await expect(box).toContainText('default group', { timeout: 30_000 });
     await expect(box).not.toContainText('Posts under Goods');
+  });
+
+  test('makes a code of the shop\'s own and prints labels with its bars', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    const box = page.locator('[data-box="ic-barcodes"]');
+    await expect(box.getByRole('button', { name: 'Make a code for me' })).toBeVisible({ timeout: 60_000 });
+    await box.getByRole('button', { name: 'Make a code for me' }).click();
+    const made = box.locator('[data-barcode^="20"]').first();
+    await expect(made).toBeVisible({ timeout: 30_000 });
+    await expect(made).toContainText('EAN-13');
+    const code = (await made.getAttribute('data-barcode')) ?? '';
+    expect(code).toMatch(/^20\d{11}$/);
+
+    await box.getByRole('link', { name: 'Print labels' }).click();
+    await expect(page.getByRole('heading', { name: 'Labels for Card tea 250g', level: 2 })).toBeVisible({ timeout: 60_000 });
+    const sheet = page.locator('[data-label-sheet]');
+    await expect(sheet.locator('[data-label]')).toHaveCount(24);
+    await expect(sheet.locator('svg').first()).toBeVisible();
+    await expect(sheet.locator('[data-label]').first()).toContainText(code);
+    await page.getByLabel('How many').fill('3');
+    await expect(sheet.locator('[data-label]')).toHaveCount(3);
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    // Put the item back as it was found.
+    await page.getByRole('link', { name: 'Back to the item' }).click();
+    const row = page.locator(`[data-barcode="${code}"]`);
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await row.getByRole('button', { name: `Remove barcode ${code}` }).click();
+    await row.getByRole('button', { name: `Confirm: Remove barcode ${code}` }).click();
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
   });
 });

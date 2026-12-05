@@ -7,6 +7,8 @@ export interface ItemPostingView {
   defaultCode: string;
   /** Why the group cannot be changed now, in words, or null when it can. */
   lockedBecause: string | null;
+  /** What the item's stock is worth at cost, in cents, once stock is in the books: what changing the group moves between stock accounts. Zero before then. */
+  stockValueCents: number;
 }
 
 /** The purposes a group needs an account for before items may be given to it. */
@@ -22,17 +24,14 @@ export const PURPOSE_WORDS: Record<(typeof REQUIRED_PURPOSES)[number], string> =
 };
 
 /**
- * Whether an item's group may change now. Once stock is in the books, an item's stock sits in its group's stock account, so the
- * group is fixed while any of it is on hand or any change to its stock is still waiting to be posted; otherwise the old account would
- * keep a balance the item no longer draws down.
+ * Whether an item's group may change now. The item's stock sits in its group's stock account, so changing the group moves that stock's
+ * value from the old account to the new one, in the same step. That can only be worked out while the books agree with the shelves, so
+ * the change waits while any change to the item's stock has not reached the books yet.
  */
-export function lockReason(input: { stockInBooks: boolean; onHand: number; waitingChanges: number }): string | null {
+export function lockReason(input: { stockInBooks: boolean; waitingChanges: number }): string | null {
   if (!input.stockInBooks) return null;
-  if (input.onHand !== 0) {
-    return 'This item has stock on hand, and its stock is in the books under its present group. Change the group when none is left, or move the stock out first.';
-  }
   if (input.waitingChanges > 0) {
-    return 'Some changes to this item’s stock have not reached the books yet. Try again when they have.';
+    return 'Some changes to this item\u2019s stock have not reached the books yet. Try again when they have.';
   }
   return null;
 }

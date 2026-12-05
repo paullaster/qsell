@@ -3,6 +3,10 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { financeSettings, productPostingGroups, products } from '@/server/db/drizzle/schema';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { PostingSetupService } from '@/server/domains/finance/posting-setup-service';
+import type { PostingEngine } from '@/server/domains/finance/engine';
+import { FinanceError } from '@/server/domains/finance/errors';
+import { fromCents } from '@/server/domains/finance/domain/receivables';
+import { randomUUID } from 'node:crypto';
 import { SettingsError } from '@/server/domains/settings/errors';
 import { lockReason, PURPOSE_WORDS, REQUIRED_PURPOSES, type ItemPostingView } from '@/lib/item-posting';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -22,6 +26,7 @@ export class ItemPostingGroupService {
     private readonly db: DrizzleDb,
     private readonly decisionLog: DecisionLog,
     private readonly setup: PostingSetupService,
+    private readonly engine: PostingEngine,
   ) {}
 
   async view(companyId: string, productId: string): Promise<ItemPostingView> {
@@ -36,20 +41,21 @@ export class ItemPostingGroupService {
     return {
       group: row.id === null || row.code === null || row.name === null ? null : { id: row.id, code: row.code, name: row.name },
       defaultCode: fs?.g ?? 'GOODS',
-      lockedBecause: await this.locked(companyId, productId),
+      ...(await this.standing(companyId, productId)),
     };
   }
 
-  private async locked(companyId: string, productId: string): Promise<string | null> {
-    const [fs] = await this.db.select({ live: financeSettings.inventoryGlGoLive }).from(financeSettings).where(eq(financeSettings.companyId, companyId));
+  /** Whether the change must wait, and what the item's stock is worth in the books (what a change of group moves). */
+  private async standing(companyId: string, productId: string, w: Pick<DrizzleDb, 'execute' | 'select'> = this.db): Promise<{ lockedBecause: string | null; stockValueCents: number }> {
+    const [fs] = await w.select({ live: financeSettings.inventoryGlGoLive }).from(financeSettings).where(eq(financeSettings.companyId, companyId));
     const stockInBooks = fs?.live !== null && fs?.live !== undefined;
-    if (!stockInBooks) return null;
+    if (!stockInBooks) return { lockedBecause: null, stockValueCents: 0 };
     const [r] = [
-      ...(await this.db.execute<Row>(sql`
-        SELECT (SELECT COALESCE(SUM(on_hand), 0) FROM stock_balances WHERE company_id = ${companyId}::uuid AND product_id = ${productId}) AS on_hand,
+      ...(await w.execute<Row>(sql`
+        SELECT (SELECT ROUND(p.stock_quantity::numeric * p.cost_price * 100) FROM products p WHERE p.id = ${productId}) AS cents,
                (SELECT count(*) FROM finance_inventory_events WHERE company_id = ${companyId}::uuid AND product_id = ${productId} AND status IN ('pending', 'failed')) AS waiting`)),
     ];
-    return lockReason({ stockInBooks, onHand: Number(r?.on_hand ?? 0), waitingChanges: Number(r?.waiting ?? 0) });
+    return { lockedBecause: lockReason({ stockInBooks, waitingChanges: Number(r?.waiting ?? 0) }), stockValueCents: Number(r?.cents ?? 0) };
   }
 
   /** Gives the item a group, or takes it back to the company's default group with null. */
@@ -86,6 +92,52 @@ export class ItemPostingGroupService {
       }
     }
     await this.db.transaction(async (tx) => {
+      // The item is locked while its stock is read and moved, so nothing changes its stock between the two.
+      await tx.execute(sql`SELECT 1 FROM products WHERE id = ${productId} FOR UPDATE`);
+      const now = await this.standing(companyId, productId, tx);
+      if (now.lockedBecause !== null) throw new SettingsError(now.lockedBecause, 'CONFLICT');
+      if (fs !== undefined && now.stockValueCents !== 0) {
+        const date = businessDate();
+        const [from, to] = await Promise.all([
+          this.setup.resolveGeneral(companyId, fs.defaultBusinessGroup, before.group?.code ?? fs.defaultProductGroup, 'inventory', date, tx),
+          this.setup.resolveGeneral(companyId, fs.defaultBusinessGroup, chosen?.code ?? fs.defaultProductGroup, 'inventory', date, tx),
+        ]).catch((error: unknown) => {
+          throw new SettingsError(error instanceof Error ? error.message : 'The stock accounts are not set up.', 'INVALID');
+        });
+        if (from.accountId !== to.accountId) {
+          const cents = now.stockValueCents;
+          const amount = fromCents(Math.abs(cents));
+          const label = `Stock of ${before.group?.code ?? fs.defaultProductGroup} moved to ${chosen?.code ?? fs.defaultProductGroup}`;
+          try {
+            await this.engine.post(
+              {
+                companyId,
+                idempotencyKey: `item-posting-group:${productId}:${randomUUID()}`,
+                postingDate: date,
+                documentType: 'stock_reclassification',
+                documentNo: `RECL-${productId.slice(-8).toUpperCase()}`,
+                description: `${label}: ${productId}`,
+                currency: fs.baseCurrency,
+                rate: '1',
+                rateSource: 'base',
+                lines: [
+                  { accountId: cents > 0 ? to.accountId : from.accountId, debit: amount, credit: '0', description: label },
+                  { accountId: cents > 0 ? from.accountId : to.accountId, debit: '0', credit: amount, description: label },
+                ],
+                chainKey: 'general',
+                origin: { surface: 'item-card/posting-group', action: 'reclassify' },
+                source: { type: 'item_posting_group', id: productId },
+                postedBy: 'engine',
+              },
+              { canPostSoftClosed: true, canPostControlAccounts: true },
+              tx,
+            );
+          } catch (error) {
+            if (error instanceof FinanceError) throw new SettingsError(error.message, 'CONFLICT');
+            throw error;
+          }
+        }
+      }
       const done = await tx
         .update(products)
         .set({ productPostingGroupId: chosen?.id ?? null })
@@ -100,6 +152,7 @@ export class ItemPostingGroupService {
           actor: { type: 'user', id: actor },
           from: before.group?.code ?? '',
           to: chosen?.code ?? '',
+          inputs: { stockMovedCents: now.stockValueCents },
         },
         tx,
       );

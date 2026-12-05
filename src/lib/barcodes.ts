@@ -90,3 +90,14 @@ export interface ItemUnit {
   perBase: number;
   isBase: boolean;
 }
+
+/**
+ * A code of the shop's own for an item that has none: an EAN-13 in the range the GS1 standard sets aside for use inside one business
+ * (it starts with 20), so it can never be the same as a code a manufacturer printed. `digits` are ten digits chosen by the caller;
+ * the last digit is worked out here, so every scanner reads it.
+ */
+export function internalCode(digits: string): string {
+  if (!/^\d{10}$/.test(digits)) throw new Error('An own code needs ten digits to start from.');
+  const body = `20${digits}`;
+  return `${body}${String(gs1CheckDigit(body))}`;
+}
