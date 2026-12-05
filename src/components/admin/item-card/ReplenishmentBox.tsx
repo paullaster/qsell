@@ -43,7 +43,8 @@ function NumbersForm({
   title: string;
   start: ReorderNumbers;
   canManage: boolean;
-  save: (f: NumberFields) => Promise<boolean>;
+  /** Returns the refusal in words, or null when it was saved. */
+  save: (f: NumberFields) => Promise<string | null>;
   hint?: string;
   onRemove?: () => void;
 }) {
@@ -54,9 +55,9 @@ function NumbersForm({
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     setBusy(true);
-    const ok = await save(f);
+    const refused = await save(f);
     setBusy(false);
-    setNotice(ok ? { kind: 'ok', text: 'Saved.' } : null);
+    setNotice(refused === null ? { kind: 'ok', text: 'Saved.' } : { kind: 'error', text: refused });
   };
   const box = (key: keyof NumberFields, label: string, placeholder: string) => (
     <div>
@@ -214,15 +215,13 @@ export function ReplenishmentBox({ productId, answer, canManage }: { productId: 
   const [busy, setBusy] = useState(false);
   if (!first.ok || view === null) return <LoadFailed error={first.ok ? 'Could not load.' : first.error} />;
 
-  const saveNumbers = (locationId: string | null) => async (f: NumberFields): Promise<boolean> => {
+  const saveNumbers = (locationId: string | null) => async (f: NumberFields): Promise<string | null> => {
     const res = await attempt(saveItemNumbersAction(productId, locationId, { reorderPoint: f.reorderPoint, reorderMax: f.reorderMax, safetyStock: f.safetyStock, leadTimeDays: f.leadTimeDays }));
     if (res.ok) {
       setView(res.data);
-      setNotice(null);
-      return true;
+      return null;
     }
-    setNotice({ kind: 'error', text: res.error });
-    return false;
+    return res.error;
   };
   const vendorCall = async (call: ReturnType<typeof removeItemVendorAction>) => {
     setBusy(true);
@@ -236,8 +235,8 @@ export function ReplenishmentBox({ productId, answer, canManage }: { productId: 
     }
   };
   const withoutPlace = (id: string) => async () => {
-    const ok = await saveNumbers(id)({ reorderPoint: '', reorderMax: '', safetyStock: '', leadTimeDays: '' });
-    if (ok) setView((v) => (v === null ? v : { ...v, places: v.places.filter((p) => p.locationId !== id) }));
+    const refused = await saveNumbers(id)({ reorderPoint: '', reorderMax: '', safetyStock: '', leadTimeDays: '' });
+    if (refused === null) setView((v) => (v === null ? v : { ...v, places: v.places.filter((p) => p.locationId !== id) }));
   };
   const taken = new Set(view.places.map((p) => p.locationId));
 
