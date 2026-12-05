@@ -1716,6 +1716,13 @@
       "when": 1796448159186,
       "tag": "0244_item_card_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1796452339407,
+      "tag": "0245_item_barcodes",
+      "breakpoints": true
     }
   ]
 }

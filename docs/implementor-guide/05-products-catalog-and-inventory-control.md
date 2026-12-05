@@ -83,7 +83,7 @@ graph TD
 - **Product Editor (`/admin/products/[id]`)**:
   - **Basic Info**: Title, SKU, stock code, Brand, Category, Short Description, and HTML Rich-Text Body.
   - **Pricing & Tax**: Selling Price, Cost Price (for gross margin calculation), KRA Tax Classification (16% VAT, Zero-Rated, Exempt).
-  - **Stock & Units**: Unit of Measure picker, the low-stock threshold, and how the item is kept (kept in stock, a service, and so on). Barcodes, reorder points and safety stock are not on the editor yet: they come with the item card (see Sub-Module 1A).
+  - **Stock & Units**: Unit of Measure picker, the low-stock threshold, and how the item is kept (kept in stock, a service, and so on). Barcodes are kept on the item card (Sub-Module 1A). Reorder points and safety stock are not built yet.
   - **Web Shop Flags**: `Show on Web Shop` toggle, `Sold only inside packages` toggle, SEO title/description, and high-resolution gallery image uploader.
 
 ### Sub-Module 1A: The Item Card (`/admin/products/[id]/card`)
@@ -95,6 +95,13 @@ One page for one item, with its live facts beside its details. It opens from the
   - **On order from vendors**: open purchase orders for the item with the vendor, the status, the expected date, how many were ordered and received, and how many are still to come. Each order number opens that order. Draft, cancelled and closed orders are left out.
   - **Cost** (only for people allowed to see cost): the average cost the books use, the last receipt cost and its date, the vendor it last came from, and what the stock is worth. The company costs by one average for the whole company; the card says so.
   - **Prices and discounts**: every discount that reaches the item (named on the rule, through its category, brand or product group, for every product, or as part of a deal) with its state and dates, and every price list that has a price for it. **New discount for this item** (for people who may manage pricing) opens the new discount form already aimed at the item.
+- **Barcodes**: the codes the item is known by. A person who may manage barcodes types or scans a code into the box and presses **Add barcode** (a scanner types the digits and presses Enter, which adds it). Optionally they write a note, choose which unit the code stands for (for an item sold by the carton as well as by the piece, the carton can have a code of its own) and tick **Make it the main barcode**. Each row shows the code, whether it is the main one, its kind (EAN-13, EAN-8, UPC-A, GTIN-14 or an own code) and its unit; **Make main** and **Remove** (asks once) change it.
+  - A code is kept as text with its leading zeros, in capitals, without spaces. Letters, digits and . _ / - are allowed, up to 48 characters.
+  - A code of 8, 12, 13 or 14 digits is taken to be a trade code and must end in the right check digit; if it does not, the screen says what the last digit should be. Check the code against the label before trying again.
+  - One code belongs to one item in the company. A code another item already holds is refused, naming that item; if that item is in the trash, the message says so (restore it or remove it for good first).
+  - An item has at most 20 barcodes. The first one added is the main one; removing the main one makes the oldest left the main one.
+  - Every product picker (quotes, orders, receiving, counts, transfers and the rest) and the till's search find an item by its exact barcode. The till does not yet sell a scanned carton code as a carton: it adds the item in its usual unit.
+  - Needs the permission *Add, change and remove the barcodes of an item*, given to every role that can change products. Seeing barcodes and scanning need only product viewing.
 - **Movements tab**: the item's own stock ledger, newest first, a page at a time: what happened, where, when, on which document and why.
 - **Bins tab** (only for people allowed to see bins): which bins hold the item, in which batch, how many, and how many are promised.
 - **Permissions**: the card needs `products:read`; stock, batches, on-order and movements need `inventory:read`; bins need `stock:bins_view`; cost needs `product_costs:read` (given to every role that can read products when this was introduced, so nobody lost sight of cost; take it away from a role in Users & Access to hide cost from it). A person without a permission does not get a refusal message in a box: the box is simply not there.

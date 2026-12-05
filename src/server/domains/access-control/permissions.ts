@@ -283,6 +283,12 @@ export const PERMISSIONS = {
     category: 'Products & Inventory',
     description: 'See what an item costs: the average cost, the last receipt cost, the vendor it came from and the value of the stock',
   },
+  'item_barcodes:manage': {
+    resource: 'item_barcodes',
+    action: 'manage',
+    category: 'Products & Inventory',
+    description: 'Add, change and remove the barcodes of an item',
+  },
   'products:create': {
     resource: 'products',
     action: 'create',

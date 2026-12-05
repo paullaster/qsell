@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -8,15 +8,19 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   cost: vi.fn(),
   movements: vi.fn(),
   locations: vi.fn(),
+  add: vi.fn(),
+  remove: vi.fn(),
+  find: vi.fn(),
 }));
 class Denied extends Error {}
 
-vi.mock('@/server/di/container', () => ({ getContainer: () => ({ companySettings: { ensureSeeded } }) }));
+vi.mock('@/server/di/container', () => ({ getContainer: () => ({ companySettings: { ensureSeeded }, decisionLog: {} }) }));
 vi.mock('@/server/domains/access-control/guard', () => ({ requirePermission, canPermission }));
 vi.mock('@/server/domains/access-control/engine', () => ({ AccessDeniedError: Denied }));
 vi.mock('@/server/domains/finance/action-runner', () => ({ injectedDelay: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/db/drizzle/client', () => ({ drizzleDb: {} }));
+vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
 vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; } }));
 
 const actions = await import('./actions');
@@ -29,6 +33,9 @@ beforeEach(() => {
   cost.mockReset().mockResolvedValue({ average: 10 });
   movements.mockReset().mockResolvedValue({ rows: [], nextCursor: null });
   locations.mockReset().mockResolvedValue([]);
+  add.mockReset().mockResolvedValue([]);
+  remove.mockReset().mockResolvedValue([]);
+  find.mockReset().mockResolvedValue(null);
 });
 
 describe('the item card actions', () => {
@@ -75,6 +82,33 @@ describe('the item card actions', () => {
 
   it('tell the page which boxes a person may have, without asking for them', async () => {
     canPermission.mockImplementation((key: string) => Promise.resolve(key === 'products:update'));
-    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false });
+    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false });
+  });
+
+  it('ask for the barcode permission to change barcodes, and the product permission only to look one up', async () => {
+    await actions.addItemBarcodeAction('prod_1', { code: '123' });
+    await actions.removeItemBarcodeAction('4b2c1c06-3f5e-4d3c-9d3b-0a7b3f2f9e11');
+    await actions.findItemByCodeAction('123');
+    expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['item_barcodes:manage', 'item_barcodes:manage', 'products:read']);
+  });
+
+  it('change nothing for a person who may not manage barcodes', async () => {
+    requirePermission.mockRejectedValue(new Denied());
+    expect(await actions.addItemBarcodeAction('prod_1', { code: '123' })).toMatchObject({ ok: false, forbidden: true });
+    expect(await actions.removeItemBarcodeAction('4b2c1c06-3f5e-4d3c-9d3b-0a7b3f2f9e11')).toMatchObject({ ok: false, forbidden: true });
+    expect(add).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('refuse a barcode id that is not an id before touching anything', async () => {
+    expect(await actions.removeItemBarcodeAction('not-an-id')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await actions.makeItemBarcodeMainAction(42)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('answer a scan of a code nobody has with nothing, not with a refusal, and never look up what is not text', async () => {
+    expect(await actions.findItemByCodeAction('999')).toEqual({ ok: true, data: null });
+    expect(await actions.findItemByCodeAction({ code: '999' })).toEqual({ ok: true, data: null });
+    expect(find).toHaveBeenCalledTimes(1);
   });
 });

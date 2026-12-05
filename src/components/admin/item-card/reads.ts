@@ -1,4 +1,5 @@
 import {
+  itemBarcodesAction,
   itemBatchesAction,
   itemBinsAction,
   itemCostAction,
@@ -6,8 +7,10 @@ import {
   itemHeaderAction,
   itemLocationsAction,
   itemOnOrderAction,
+  itemUnitsAction,
 } from '@/server/domains/item-card/actions';
 import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, LocationStockRow, OnOrderRow } from '@/lib/item-card';
+import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import type { Answer } from './boxes';
 
 /** Everything the card reads, as answers still on their way. The page starts them; each box waits only for its own. */
@@ -19,6 +22,8 @@ export interface ItemCardAnswers {
   coverage: Answer<CoverageFacts>;
   bins: Answer<BinStockRow[]> | null;
   cost: Answer<CostFacts> | null;
+  barcodes: Answer<BarcodeRow[]>;
+  units: Answer<ItemUnit[]>;
 }
 
 export interface ItemCardAccess {
@@ -26,6 +31,8 @@ export interface ItemCardAccess {
   bins: boolean;
   edit: boolean;
   discounts: boolean;
+  /** May add, change and remove barcodes. */
+  barcodes: boolean;
 }
 
 /** Starts every read the person may make, at once. The server page and the client (when the item is saved) both call it. */
@@ -38,6 +45,8 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     coverage: itemCoverageAction(productId),
     bins: access.bins ? itemBinsAction(productId) : null,
     cost: access.cost ? itemCostAction(productId) : null,
+    barcodes: itemBarcodesAction(productId),
+    units: itemUnitsAction(productId),
   };
 }
 

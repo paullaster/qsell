@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { useProductUpdated } from '@/components/admin/product-updated';
 import { BatchesBox, BinsBox, Box, CostBox, CoverageBox, HeaderBox, LocationsBox, OnOrderBox } from './boxes';
 import { MovementsTab } from './MovementsTab';
+import { BarcodesBox } from './BarcodesBox';
 import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
 
 type Tab = 'overview' | 'movements' | 'bins';
@@ -68,6 +69,9 @@ export function ItemCardClient({
               </Box>
             </div>
             <div className="space-y-4">
+              <Box id="ic-barcodes" title="Barcodes" note="A code belongs to one item. A scan of it finds the item in the till, in receiving and in counts.">
+                <BarcodesBox productId={productId} answer={answers.barcodes} unitsAnswer={answers.units} canManage={access.barcodes} />
+              </Box>
               <Box id="ic-onorder" title="On order from vendors">
                 <OnOrderBox answer={answers.onOrder} />
               </Box>

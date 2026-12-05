@@ -5,7 +5,7 @@ import { getContainer } from '@/server/di/container';
 import { runSetting } from '@/server/domains/settings/action-runner';
 import { HeldSaleError, type HeldSaleRow, type RecalledSale } from './held-sale-service';
 import { TillSettingsError } from './till-settings-service';
-import type { CounterCategory, CounterTile } from './counter-catalogue-service';
+import type { CounterCategory, CounterTile, ScannedTile } from './counter-catalogue-service';
 import type { ReceiptDiscount, TillMode } from './till-rules';
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -54,7 +54,8 @@ export async function tillTilesAction(raw: unknown): Promise<Result<{ tiles: Cou
   const after = obj(r.after);
   const cursor = typeof after.name === 'string' && typeof after.id === 'string' ? { name: after.name.slice(0, 200), id: after.id.slice(0, 80) } : null;
   try {
-    const page = await getContainer().counterCatalogue.page({ categoryId: text(r.categoryId, 80) === '' ? null : text(r.categoryId, 80), query: text(r.query, 80), after: cursor });
+    const companyId = (await getContainer().companySettings.ensureSeeded()).id;
+    const page = await getContainer().counterCatalogue.page({ categoryId: text(r.categoryId, 80) === '' ? null : text(r.categoryId, 80), query: text(r.query, 80), after: cursor, companyId });
     return { ok: true, data: page };
   } catch (error) {
     console.error('[till] tiles', error);
@@ -62,11 +63,12 @@ export async function tillTilesAction(raw: unknown): Promise<Result<{ tiles: Cou
   }
 }
 
-/** Staff: a code typed or scanned and confirmed with Enter: the product with exactly that SKU, if the counter may sell it. */
-export async function tillCodeAction(code: unknown): Promise<Result<CounterTile | null>> {
+/** Staff: a code typed or scanned and confirmed with Enter: the item with exactly that barcode (and the unit it stands for) or that SKU, if the counter may sell it. */
+export async function tillCodeAction(code: unknown): Promise<Result<ScannedTile | null>> {
   await requirePermission('cash_sales:create');
   try {
-    return { ok: true, data: await getContainer().counterCatalogue.byCode(text(code, 80)) };
+    const companyId = (await getContainer().companySettings.ensureSeeded()).id;
+    return { ok: true, data: await getContainer().counterCatalogue.byCode(companyId, text(code, 80)) };
   } catch (error) {
     console.error('[till] code', error);
     return { ok: false, error: 'That code could not be looked up. Please try again.' };

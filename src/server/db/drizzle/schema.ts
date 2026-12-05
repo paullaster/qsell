@@ -3823,6 +3823,43 @@ export const productUnits = pgTable(
   ],
 );
 
+/**
+ * The barcodes of an item. One code belongs to one item in a company, whatever unit it stands for: a carton of twelve has a code of
+ * its own and names the carton unit, so a scan of it sells or counts a carton. At most one barcode of an item is its main one (the one
+ * printed on its label). A code is text, kept with its leading zeros, in capitals, without spaces. The kind is worked out from the
+ * code by the server. Design: docs/architecture/item-card.md §4.
+ */
+export const itemBarcodes = pgTable(
+  'item_barcodes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    /** The unit this code stands for: the item's base unit or one of its other units. Null means the base unit. */
+    unitId: uuid('unit_id').references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    code: text('code').notNull(),
+    kind: text('kind').notNull().default('other'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    note: text('note').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('item_barcodes_company_code_uidx').on(t.companyId, t.code),
+    uniqueIndex('item_barcodes_primary_uidx')
+      .on(t.productId)
+      .where(sql`${t.isPrimary}`),
+    index('item_barcodes_product_idx').on(t.productId),
+    check('item_barcodes_code_chk', sql`${t.code} ~ '^[A-Z0-9._/-]{1,48}$'`),
+    check('item_barcodes_kind_chk', sql`${t.kind} IN ('ean13', 'ean8', 'upca', 'gtin14', 'other')`),
+    check('item_barcodes_note_chk', sql`char_length(${t.note}) <= 200`),
+  ],
+);
+
 /** Enabled display currencies. Exactly one row has is_base_currency = true. */
 export const currencies = pgTable('currencies', {
   /** ISO 4217 alpha code, e.g. "KES". Primary key. */

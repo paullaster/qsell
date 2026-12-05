@@ -1,5 +1,6 @@
 'use server';
 
+import { getContainer } from '@/server/di/container';
 import { runSetting, SettingsError, type SettingsResult } from '@/server/domains/settings/action-runner';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import type {
@@ -13,6 +14,8 @@ import type {
   OnOrderRow,
 } from '@/lib/item-card';
 import { ItemFacts } from './facts';
+import { ItemBarcodeService } from './barcodes';
+import type { BarcodeHit, BarcodeRow, ItemUnit } from '@/lib/barcodes';
 
 /**
  * The item card's boxes, one action each so the page shows them as they arrive and so each has its own permission. A person who may
@@ -74,13 +77,54 @@ export async function itemMovementsAction(id: unknown, cursor?: unknown): Promis
 }
 
 /** Whether this person may see cost, so the page can leave the box out instead of showing a refusal. */
-export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean }> {
+export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean }> {
   const { canPermission } = await import('@/server/domains/access-control/guard');
-  const [cost, bins, edit, discounts] = await Promise.all([
+  const [cost, bins, edit, discounts, manageBarcodes] = await Promise.all([
     canPermission('product_costs:read'),
     canPermission('stock:bins_view'),
     canPermission('products:update'),
     canPermission('pricing:manage'),
+    canPermission('item_barcodes:manage'),
   ]);
-  return { cost, bins, edit, discounts };
+  return { cost, bins, edit, discounts, barcodes: manageBarcodes };
+}
+
+
+async function barcodes(): Promise<ItemBarcodeService> {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  return new ItemBarcodeService(drizzleDb, getContainer().decisionLog);
+}
+
+const BARCODE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function barcodeId(value: unknown): string {
+  if (typeof value !== 'string' || !BARCODE_ID.test(value)) throw new SettingsError('That barcode could not be found.', 'NOT_FOUND');
+  return value;
+}
+
+export async function itemBarcodesAction(id: unknown): Promise<SettingsResult<BarcodeRow[]>> {
+  return await runSetting('products:read', async (ctx) => await (await barcodes()).list(ctx.companyId, itemId(id)));
+}
+
+export async function itemUnitsAction(id: unknown): Promise<SettingsResult<ItemUnit[]>> {
+  return await runSetting('products:read', async () => await (await barcodes()).units(itemId(id)));
+}
+
+export async function addItemBarcodeAction(
+  id: unknown,
+  input: { code: unknown; unitId?: unknown; note?: unknown; makePrimary?: unknown },
+): Promise<SettingsResult<BarcodeRow[]>> {
+  return await runSetting('item_barcodes:manage', async (ctx) => await (await barcodes()).add(ctx.companyId, itemId(id), input, ctx.userId));
+}
+
+export async function removeItemBarcodeAction(id: unknown): Promise<SettingsResult<BarcodeRow[]>> {
+  return await runSetting('item_barcodes:manage', async (ctx) => await (await barcodes()).remove(ctx.companyId, barcodeId(id), ctx.userId));
+}
+
+export async function makeItemBarcodeMainAction(id: unknown): Promise<SettingsResult<BarcodeRow[]>> {
+  return await runSetting('item_barcodes:manage', async (ctx) => await (await barcodes()).setPrimary(ctx.companyId, barcodeId(id), ctx.userId));
+}
+
+/** What a scanned or typed code stands for, or nothing. For the till, receiving and counting: the answer is an item and a unit, never a refusal for a code nobody has. */
+export async function findItemByCodeAction(code: unknown): Promise<SettingsResult<BarcodeHit | null>> {
+  return await runSetting('products:read', async (ctx) => (typeof code === 'string' ? await (await barcodes()).find(ctx.companyId, code) : null));
 }

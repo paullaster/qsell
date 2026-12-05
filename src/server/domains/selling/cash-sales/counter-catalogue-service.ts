@@ -1,6 +1,8 @@
 import { and, asc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { categories, orderItems, orders, products } from '@/server/db/drizzle/schema';
+import { categories, itemBarcodes, orderItems, orders, productUnits, products, unitsOfMeasure } from '@/server/db/drizzle/schema';
+import { normaliseCode } from '@/lib/barcodes';
+import { scannedBarcode } from '@/server/domains/lookups/barcode-search';
 
 export interface CounterTile {
   id: string;
@@ -14,6 +16,13 @@ export interface CounterTile {
   /** Units that can be sold now (on hand less reserved), or null for a service or an item that is not counted in stock. */
   inStock: number | null;
   lowStock: boolean;
+}
+
+/** What a typed or scanned code found: the tile, how many of the item's base unit to add (a carton code adds the whole carton), and the unit named. */
+export interface ScannedTile {
+  tile: CounterTile;
+  quantity: number;
+  unitCode: string | null;
 }
 
 export interface CounterCategory {
@@ -63,12 +72,13 @@ export class CounterCatalogueService {
   }
 
   /** A page of tiles, by name: filtered by category and by a search over the name, SKU and stock code. `after` is the last name and id of the page before. */
-  async page(input: { categoryId: string | null; query: string; after: { name: string; id: string } | null }): Promise<{ tiles: CounterTile[]; next: { name: string; id: string } | null }> {
+  async page(input: { categoryId: string | null; query: string; after: { name: string; id: string } | null; companyId?: string; only?: string }): Promise<{ tiles: CounterTile[]; next: { name: string; id: string } | null }> {
     const q = input.query.trim().slice(0, 80);
     const filters = [
       sellable(),
       input.categoryId === null ? undefined : eq(products.categoryId, input.categoryId),
-      q === '' ? undefined : or(ilike(products.name, `%${likeSafe(q)}%`), ilike(products.sku, `%${likeSafe(q)}%`), ilike(products.stockCode, `%${likeSafe(q)}%`)),
+      q === '' ? undefined : or(ilike(products.name, `%${likeSafe(q)}%`), ilike(products.sku, `%${likeSafe(q)}%`), ilike(products.stockCode, `%${likeSafe(q)}%`), input.companyId === undefined ? undefined : scannedBarcode(products.id, input.companyId, q)),
+      input.only === undefined ? undefined : eq(products.id, input.only),
       input.after === null ? undefined : or(gt(products.name, input.after.name), and(eq(products.name, input.after.name), gt(products.id, input.after.id))),
     ];
     const rows = await this.db
@@ -117,11 +127,32 @@ export class CounterCatalogueService {
   }
 
   /** One product by its exact SKU or stock code (a scanner types it and presses Enter), or null. */
-  async byCode(code: string): Promise<CounterTile | null> {
+  async byCode(companyId: string, code: string): Promise<ScannedTile | null> {
     const c = code.trim().slice(0, 80);
     if (c === '') return null;
+    // A barcode first: it names the unit it stands for, and a carton code adds the whole carton, in the item's base unit.
+    const wanted = normaliseCode(c);
+    const [barcode] = await this.db
+      .select({ productId: itemBarcodes.productId, unitCode: unitsOfMeasure.code, perBase: productUnits.qtyPerBase })
+      .from(itemBarcodes)
+      .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, itemBarcodes.unitId))
+      .leftJoin(productUnits, and(eq(productUnits.productId, itemBarcodes.productId), eq(productUnits.unitId, itemBarcodes.unitId)))
+      .where(and(eq(itemBarcodes.companyId, companyId), eq(itemBarcodes.code, wanted)))
+      .limit(1);
+    if (barcode !== undefined) {
+      const tile = await this.tileOf(barcode.productId);
+      if (tile === null) return null;
+      const quantity = barcode.perBase === null ? 1 : Number(barcode.perBase);
+      return { tile, quantity, unitCode: barcode.unitCode };
+    }
     const found = await this.page({ categoryId: null, query: c, after: null });
     const exact = found.tiles.find((t) => t.sku.toLowerCase() === c.toLowerCase());
-    return exact ?? null;
+    return exact === undefined ? null : { tile: exact, quantity: 1, unitCode: null };
+  }
+
+  /** One tile by id, under the same rule as the list: what the counter may not sell is not found. */
+  private async tileOf(productId: string): Promise<CounterTile | null> {
+    const found = await this.page({ categoryId: null, query: '', after: null, only: productId });
+    return found.tiles[0] ?? null;
   }
 }

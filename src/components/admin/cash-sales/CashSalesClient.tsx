@@ -48,7 +48,7 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
   return <Counter initial={first.data} />;
 }
 
-function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
+function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   if (start !== null) return <ProductPane start={start} inCart={inCart} onPick={onPick} searchRef={searchRef} />;
   if (problem !== null) return <p role="alert" className="text-sm text-red-700">{problem}</p>;
   return <p className="py-10 text-center text-sm text-fg-muted" role="status">Loading the products…</p>;
@@ -143,12 +143,12 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     setPaying(false);
     setCartOpen(false);
   };
-  const pick = (tile: CounterTile) => {
+  const pick = (tile: CounterTile, quantity = 1) => {
     if (tile.isPackage) {
       setChoosingPackage(tile.id);
       return;
     }
-    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice: tile.price, imageUrl: tile.imageUrl }, nextKey()));
+    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice: tile.price, imageUrl: tile.imageUrl, quantity }, nextKey()));
     setProblem(null);
   };
   const complete = async (tenders: { methodId: string; amount: number; reference: string }[]) => {

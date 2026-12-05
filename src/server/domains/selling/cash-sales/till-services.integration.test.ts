@@ -123,8 +123,8 @@ describe.skipIf(url === undefined || url === '')('the till screen (database)', (
     const found = await c.counterCatalogue.page({ categoryId: null, query: `Haircut ${tag}`, after: null });
     expect(found.tiles.map((t) => t.id)).toEqual([service]);
     const [row] = await db.select({ sku: schema.products.sku }).from(schema.products).where(eq(schema.products.id, tea));
-    expect((await c.counterCatalogue.byCode(row?.sku.toLowerCase() ?? ''))?.id).toBe(tea);
-    expect(await c.counterCatalogue.byCode('NO-SUCH-CODE')).toBeNull();
+    expect((await c.counterCatalogue.byCode(companyId, row?.sku.toLowerCase() ?? ''))?.tile.id).toBe(tea);
+    expect(await c.counterCatalogue.byCode(companyId, 'NO-SUCH-CODE')).toBeNull();
     // A search that has a wildcard in it is taken as plain text.
     expect((await c.counterCatalogue.page({ categoryId: null, query: '%', after: null })).tiles).toHaveLength(0);
   });

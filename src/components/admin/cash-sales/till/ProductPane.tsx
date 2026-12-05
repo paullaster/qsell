@@ -11,7 +11,7 @@ import { hueOf, initials, kes } from '@/lib/till/tile-style';
 type Cursor = TillStart['next'];
 
 /** The left side of the till: one bar that searches and takes a scanned code, the categories, what this person sells most, and the tiles. */
-export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillStart; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
+export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillStart; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [tiles, setTiles] = useState<CounterTile[]>(start.tiles);
@@ -61,9 +61,10 @@ export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillS
     if (code === '') return;
     const r = await tillCodeAction(code);
     if (r.ok && r.data !== null) {
-      onPick(r.data);
+      const { tile, quantity, unitCode } = r.data;
+      onPick(tile, quantity);
       setQuery('');
-      setNote(`Added ${r.data.name}.`);
+      setNote(quantity === 1 ? `Added ${tile.name}.` : `Added ${String(quantity)} × ${tile.name}${unitCode === null ? '' : ` (one ${unitCode})`}.`);
     } else if (r.ok) setNote(`No product has the code ${code}.`);
     else setProblem(r.error);
   };

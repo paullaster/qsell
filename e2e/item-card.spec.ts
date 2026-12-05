@@ -45,4 +45,45 @@ test.describe('the item card', () => {
     expect(response).not.toBeNull();
     await expect(page.getByText(/could not be found|not found|404/i).first()).toBeVisible({ timeout: 60_000 });
   });
+
+  test('takes a barcode for the item, refuses a mistyped one, and lets it go again', async ({ page }, testInfo) => {
+    test.slow();
+    // Each project adds its own code, so the two do not meet on the one the database keeps.
+    const good = testInfo.project.name === 'phone' ? '036000291452' : '4006381333931';
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    const box = page.locator('[data-box="ic-barcodes"]');
+    await expect(box).toContainText('This item has no barcode yet', { timeout: 60_000 });
+    await noNativeSelect(page);
+
+    const field = box.getByLabel('Barcode', { exact: true });
+    const add = box.getByRole('button', { name: 'Add barcode' });
+    // A wrong last digit is a typing slip: it is refused in words, and nothing is kept.
+    await expect(async () => {
+      await field.fill(`${good.slice(0, -1)}9`);
+      await add.click();
+      await expect(box.getByRole('alert')).toContainText('last digit looks wrong', { timeout: 4000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(box).toContainText('This item has no barcode yet');
+
+    await field.fill(good);
+    await add.click();
+    const row = box.locator(`[data-barcode="${good}"]`);
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(row).toContainText('Main');
+    await expect(row).toContainText(good.length === 13 ? 'EAN-13' : 'UPC-A');
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    // The same code on the same item is refused, not added twice.
+    await field.fill(good);
+    await add.click();
+    await expect(box.getByRole('alert')).toContainText('already has that barcode');
+
+    await row.getByRole('button', { name: `Remove barcode ${good}` }).click();
+    await row.getByRole('button', { name: `Confirm: Remove barcode ${good}` }).click();
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
+    await expect(box).toContainText('This item has no barcode yet');
+  });
 });
