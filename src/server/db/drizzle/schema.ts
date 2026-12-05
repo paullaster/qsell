@@ -3860,6 +3860,82 @@ export const itemBarcodes = pgTable(
   ],
 );
 
+/**
+ * When an item should be ordered, and how much: the reorder point, the most to hold, the safety stock and the lead time. One row
+ * with no location is the item's own numbers; a row with a location overrides them for that place. A blank number is not set.
+ */
+export const itemReplenishment = pgTable(
+  'item_replenishment',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id').references(() => stockLocations.id, { onDelete: 'cascade' }),
+    reorderPoint: quantity('reorder_point'),
+    reorderMax: quantity('reorder_max'),
+    safetyStock: quantity('safety_stock'),
+    leadTimeDays: integer('lead_time_days'),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('item_replenishment_item_uidx')
+      .on(t.productId)
+      .where(sql`${t.locationId} IS NULL`),
+    uniqueIndex('item_replenishment_place_uidx')
+      .on(t.productId, t.locationId)
+      .where(sql`${t.locationId} IS NOT NULL`),
+    index('item_replenishment_company_idx').on(t.companyId),
+    check('item_replenishment_numbers_chk', sql`(${t.reorderPoint} IS NULL OR ${t.reorderPoint} >= 0) AND (${t.reorderMax} IS NULL OR ${t.reorderMax} >= 0) AND (${t.safetyStock} IS NULL OR ${t.safetyStock} >= 0)`),
+    check('item_replenishment_max_chk', sql`${t.reorderMax} IS NULL OR ${t.reorderMax} = 0 OR ${t.reorderPoint} IS NULL OR ${t.reorderMax} >= ${t.reorderPoint}`),
+    check('item_replenishment_lead_chk', sql`${t.leadTimeDays} IS NULL OR (${t.leadTimeDays} >= 0 AND ${t.leadTimeDays} <= 365)`),
+  ],
+);
+
+/** The vendors an item is bought from, with the vendor's own code for it. At most one is the preferred vendor. */
+export const itemVendors = pgTable(
+  'item_vendors',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    vendorItemCode: text('vendor_item_code').notNull().default(''),
+    vendorBarcode: text('vendor_barcode').notNull().default(''),
+    lastCost: numeric('last_cost', { precision: 18, scale: 4 }),
+    leadTimeDays: integer('lead_time_days'),
+    minOrderQuantity: quantity('min_order_quantity'),
+    isPreferred: boolean('is_preferred').notNull().default(false),
+    note: text('note').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('item_vendors_item_vendor_uidx').on(t.productId, t.vendorId),
+    uniqueIndex('item_vendors_preferred_uidx')
+      .on(t.productId)
+      .where(sql`${t.isPreferred}`),
+    uniqueIndex('item_vendors_code_uidx')
+      .on(t.vendorId, t.vendorItemCode)
+      .where(sql`${t.vendorItemCode} <> ''`),
+    index('item_vendors_company_idx').on(t.companyId, t.vendorId),
+    check('item_vendors_cost_chk', sql`${t.lastCost} IS NULL OR ${t.lastCost} >= 0`),
+    check('item_vendors_lead_chk', sql`${t.leadTimeDays} IS NULL OR (${t.leadTimeDays} >= 0 AND ${t.leadTimeDays} <= 365)`),
+    check('item_vendors_min_chk', sql`${t.minOrderQuantity} IS NULL OR ${t.minOrderQuantity} >= 0`),
+    check('item_vendors_text_chk', sql`char_length(${t.vendorItemCode}) <= 60 AND char_length(${t.vendorBarcode}) <= 48 AND char_length(${t.note}) <= 200`),
+  ],
+);
+
 /** Enabled display currencies. Exactly one row has is_base_currency = true. */
 export const currencies = pgTable('currencies', {
   /** ISO 4217 alpha code, e.g. "KES". Primary key. */

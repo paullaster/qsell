@@ -1723,6 +1723,13 @@
       "when": 1796452339407,
       "tag": "0245_item_barcodes",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1796490820348,
+      "tag": "0246_item_replenishment",
+      "breakpoints": true
     }
   ]
 }

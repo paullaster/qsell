@@ -559,6 +559,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'stock:read',
       },
       {
+        id: 'stock-reorder',
+        title: 'Items to reorder',
+        name: 'stock-reorder',
+        href: '/admin/inventory/reorder',
+        description: 'Items whose stock plus what is on order has fallen to the reorder point, with the vendor to buy from',
+        icon: 'ClipboardCheck',
+        permission: 'inventory:read',
+      },
+      {
         id: 'stock-bins',
         title: 'Bins and layout',
         name: 'stock-bins',

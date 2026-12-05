@@ -5,6 +5,7 @@ import { useProductUpdated } from '@/components/admin/product-updated';
 import { BatchesBox, BinsBox, Box, CostBox, CoverageBox, HeaderBox, LocationsBox, OnOrderBox } from './boxes';
 import { MovementsTab } from './MovementsTab';
 import { BarcodesBox } from './BarcodesBox';
+import { ReplenishmentBox } from './ReplenishmentBox';
 import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
 
 type Tab = 'overview' | 'movements' | 'bins';
@@ -71,6 +72,9 @@ export function ItemCardClient({
             <div className="space-y-4">
               <Box id="ic-barcodes" title="Barcodes" note="A code belongs to one item. A scan of it finds the item in the till, in receiving and in counts.">
                 <BarcodesBox productId={productId} answer={answers.barcodes} unitsAnswer={answers.units} canManage={access.barcodes} />
+              </Box>
+              <Box id="ic-replenishment" title="Reordering and vendors" note="The item is due for ordering when what can be sold plus what is already on order falls to the reorder point.">
+                <ReplenishmentBox productId={productId} answer={answers.replenishment} canManage={access.replenishment} />
               </Box>
               <Box id="ic-onorder" title="On order from vendors">
                 <OnOrderBox answer={answers.onOrder} />

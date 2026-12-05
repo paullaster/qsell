@@ -16,6 +16,8 @@ import type {
 import { ItemFacts } from './facts';
 import { ItemBarcodeService } from './barcodes';
 import type { BarcodeHit, BarcodeRow, ItemUnit } from '@/lib/barcodes';
+import { ItemReplenishmentService } from './replenishment';
+import type { ItemVendorRow, ReorderLine, ReplenishmentView } from '@/lib/replenishment';
 
 /**
  * The item card's boxes, one action each so the page shows them as they arrive and so each has its own permission. A person who may
@@ -77,16 +79,17 @@ export async function itemMovementsAction(id: unknown, cursor?: unknown): Promis
 }
 
 /** Whether this person may see cost, so the page can leave the box out instead of showing a refusal. */
-export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean }> {
+export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean; replenishment: boolean }> {
   const { canPermission } = await import('@/server/domains/access-control/guard');
-  const [cost, bins, edit, discounts, manageBarcodes] = await Promise.all([
+  const [cost, bins, edit, discounts, manageBarcodes, manageReplenishment] = await Promise.all([
     canPermission('product_costs:read'),
     canPermission('stock:bins_view'),
     canPermission('products:update'),
     canPermission('pricing:manage'),
     canPermission('item_barcodes:manage'),
+    canPermission('item_replenishment:manage'),
   ]);
-  return { cost, bins, edit, discounts, barcodes: manageBarcodes };
+  return { cost, bins, edit, discounts, barcodes: manageBarcodes, replenishment: manageReplenishment };
 }
 
 
@@ -127,4 +130,54 @@ export async function makeItemBarcodeMainAction(id: unknown): Promise<SettingsRe
 /** What a scanned or typed code stands for, or nothing. For the till, receiving and counting: the answer is an item and a unit, never a refusal for a code nobody has. */
 export async function findItemByCodeAction(code: unknown): Promise<SettingsResult<BarcodeHit | null>> {
   return await runSetting('products:read', async (ctx) => (typeof code === 'string' ? await (await barcodes()).find(ctx.companyId, code) : null));
+}
+
+async function replenishment(): Promise<ItemReplenishmentService> {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  return new ItemReplenishmentService(drizzleDb, getContainer().decisionLog);
+}
+
+function lineId(value: unknown): string {
+  if (typeof value !== 'string' || !BARCODE_ID.test(value)) throw new SettingsError('That vendor line could not be found.', 'NOT_FOUND');
+  return value;
+}
+
+export async function itemReplenishmentAction(id: unknown): Promise<SettingsResult<ReplenishmentView>> {
+  return await runSetting('products:read', async (ctx) => await (await replenishment()).view(ctx.companyId, itemId(id)));
+}
+
+/** Sets the numbers of the item, or of one place when a place is given. A blank number is not set. */
+export async function saveItemNumbersAction(
+  id: unknown,
+  locationId: unknown,
+  input: { reorderPoint?: unknown; reorderMax?: unknown; safetyStock?: unknown; leadTimeDays?: unknown },
+): Promise<SettingsResult<ReplenishmentView>> {
+  return await runSetting('item_replenishment:manage', async (ctx) => {
+    const none = locationId === null || locationId === undefined || locationId === '';
+    const place = typeof locationId === 'string' && locationId !== '' ? locationId : null;
+    if (!none && (place === null || !BARCODE_ID.test(place))) throw new SettingsError('That place could not be found.', 'NOT_FOUND');
+    return await (await replenishment()).setNumbers(ctx.companyId, itemId(id), place, input, ctx.userId);
+  });
+}
+
+export async function addItemVendorAction(id: unknown, input: Record<string, unknown>): Promise<SettingsResult<ItemVendorRow[]>> {
+  return await runSetting('item_replenishment:manage', async (ctx) => await (await replenishment()).addVendor(ctx.companyId, itemId(id), input, ctx.userId));
+}
+
+export async function updateItemVendorAction(id: unknown, input: Record<string, unknown>): Promise<SettingsResult<ItemVendorRow[]>> {
+  return await runSetting('item_replenishment:manage', async (ctx) => await (await replenishment()).updateVendor(ctx.companyId, lineId(id), input, ctx.userId));
+}
+
+export async function removeItemVendorAction(id: unknown): Promise<SettingsResult<ItemVendorRow[]>> {
+  return await runSetting('item_replenishment:manage', async (ctx) => await (await replenishment()).removeVendor(ctx.companyId, lineId(id), ctx.userId));
+}
+
+export async function makeItemVendorPreferredAction(id: unknown): Promise<SettingsResult<ItemVendorRow[]>> {
+  return await runSetting('item_replenishment:manage', async (ctx) => await (await replenishment()).makePreferred(ctx.companyId, lineId(id), ctx.userId));
+}
+
+/** The items to order now. Read in steps: pass the cursor an answer gave to carry on. */
+export async function needsReorderingAction(cursor?: unknown): Promise<SettingsResult<{ lines: ReorderLine[]; nextCursor: string | null }>> {
+  const after = typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 100 ? cursor : null;
+  return await runSetting('inventory:read', async (ctx) => await (await replenishment()).needsReordering(ctx.companyId, after));
 }

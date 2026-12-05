@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('the item card', () => {
@@ -85,5 +86,48 @@ test.describe('the item card', () => {
     await row.getByRole('button', { name: `Confirm: Remove barcode ${good}` }).click();
     await expect(row).toHaveCount(0, { timeout: 30_000 });
     await expect(box).toContainText('This item has no barcode yet');
+  });
+
+  test('sets when the item is reordered and who it is bought from, and the reorder list says so', async ({ page }, testInfo) => {
+    test.slow();
+    // Each project names its own vendor, so the two do not meet on the one vendor line an item can hold.
+    const vendor = testInfo.project.name === 'phone' ? 'E2E Vendor Bravo' : 'E2E Vendor Alpha';
+    const code = testInfo.project.name === 'phone' ? 'TEA-PH-250' : 'TEA-DT-250';
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    const box = page.locator('[data-box="ic-replenishment"]');
+    await expect(box.getByLabel('Reorder point').first()).toBeVisible({ timeout: 60_000 });
+    await noNativeSelect(page);
+
+    const item = box.locator('[data-numbers="This item"]');
+    await item.getByLabel('Reorder point').fill('100');
+    await item.getByLabel('Most to hold').fill('50');
+    await item.getByRole('button', { name: 'Save' }).click();
+    await expect(item.getByRole('alert')).toContainText('maximum cannot be below the reorder point');
+
+    await item.getByLabel('Most to hold').fill('200');
+    await item.getByLabel('Lead time (days)').fill('6');
+    await item.getByRole('button', { name: 'Save' }).click();
+    await expect(item.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+
+    const add = box.getByRole('form', { name: 'Add a vendor' });
+    await pick(page, add.getByRole('combobox', { name: 'Vendor' }), vendor.slice(-5), new RegExp(vendor));
+    await add.getByLabel("The vendor's code for this item").fill(code);
+    await add.getByLabel('Last cost per unit').fill('95');
+    await add.getByRole('button', { name: 'Add vendor' }).click();
+    const row = box.locator(`[data-item-vendor="${vendor}"]`);
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(row).toContainText(`Code ${code}`);
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    // 40 on hand against a point of 100: the item is on the list, with how many to order.
+    await open(page, '/admin/inventory/reorder', 'Items to reorder');
+    const line = page.locator('[data-reorder]:visible', { hasText: 'Card tea 250g' }).first();
+    await expect(line).toBeVisible({ timeout: 60_000 });
+    await expect(line).toContainText('160');
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
   });
 });

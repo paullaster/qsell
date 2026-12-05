@@ -1,6 +1,6 @@
 # The item card
 
-Status: design, written 2026-12-05. Nothing in this document is built yet.
+Status: design, written 2026-12-05. IC-1, IC-2 and IC-3 are built (sections 12 to 14).
 
 ## 1. What this is for
 
@@ -120,10 +120,25 @@ Each slice ships with unit, integration, API and browser tests (phone and deskto
 
 * **Table `item_barcodes`** (migration `0245_item_barcodes`): company, item, optional unit, code, kind, main flag, note, who made it. A code is unique in a company; at most one code of an item is its main one (partial unique index); the code is checked in the database as well (`^[A-Z0-9._/-]{1,48}$`).
 * **A code is text**: kept with leading zeros, in capitals, without spaces. The kind (EAN-13, EAN-8, UPC-A, GTIN-14 or own code) is worked out from the digits by the server (`src/lib/barcodes.ts`), never taken from the browser. A code of 8, 12, 13 or 14 digits must end in the right GS1 check digit; the refusal names the digit it should be, because a wrong one is nearly always a typing slip.
-* **A code stands for a unit.** A carton of twelve can have a code of its own that names the carton unit. The unit must be the item's base unit or one of its other units (checked in the service). The scan lookup returns the item, the unit and how many base units it holds. *Not yet:* the till, receiving and counts finding the item by a scan still take the item in its default unit; carrying the scanned unit into the line is the next step and needs those screens' own line rules.
+* **A code stands for a unit.** A carton of twelve can have a code of its own that names the carton unit. The unit must be the item's base unit or one of its other units (checked in the service). The scan lookup returns the item, the unit and how many base units it holds. The till, receiving and counts carry the scanned unit into the line (section 14): a carton code adds the carton's quantity in the base unit. The till still prices per base unit.
 * **Rules the service keeps:** at most 20 codes per item; a code held by another item is refused in words naming that item (and saying so when that item is in the trash); the first code of an item is its main one; removing the main one promotes the oldest left, so a labelled item always has a main code; a deleted item is not found by its code.
 * **Scan lookup.** Every list of products (`tableSource` over `products`, so every picker, present and future) and the till's tiles also find an item by an exact barcode typed or scanned into their search box. Exact, not "contains". `findItemByCodeAction` answers a code with the item and unit, or with nothing for a code nobody holds (never a refusal).
 * **Permission:** `item_barcodes:manage`, given to every role that can change products (migration and seed). Looking a code up needs `products:read`.
 * **Every change is in the decision log** (`barcodes.added`, `barcodes.removed`, `barcodes.made_main`).
 * **Tests:** unit (`barcodes.test.ts`, `actions.test.ts`), database (`barcodes.integration.test.ts`: leading zeros, kinds, check digits, duplicates across items and case, main code rules, units, deleted items, the limit, the decision log, another company, the database's own check, the till and lists finding a scanned code) and browser (`e2e/item-card.spec.ts`: add, refuse a mistyped code, refuse a repeat, remove).
-* **Not in this slice:** vendor item codes (they come with the item's vendors in IC-3), label printing, and a "make a code for me" for shops with no codes of their own.
+* **Not in this slice:** label printing, and a "make a code for me" for shops with no codes of their own.
+
+## 14. Slice IC-3 as built: reordering and vendors (2026-12-05)
+
+* **Tables** (migration `0246_item_replenishment`). Different from section 4: the numbers live in one table, `item_replenishment`, with an optional place, not in columns on `products` plus a second table. A row with no place is the item's own numbers and a row with a place overrides them for that place; one partial unique index each keeps one row per item and one per item and place. This leaves `products` untouched (it has no company, and the old low-stock check refers to it). `item_vendors` holds the vendor, the vendor's item code and barcode, the last cost, lead time, smallest order and a preferred flag.
+* **Rules in the database**: numbers are zero or more; the most to hold is zero or not below the reorder point; lead time is 0 to 365 days; an item has a vendor once; one preferred vendor per item (partial unique index); a vendor's item code is unique within the vendor, so a code names one item there.
+* **Inheritance**: a number left blank at a place is taken from the item; a blank reorder point falls back on the old `low_stock_threshold`. A reorder point of zero that a person sets is kept (zero is not blank).
+* **The verdict** (`src/lib/replenishment.ts`, pure and unit tested): needs ordering when available plus on order is at or below the point; the suggestion is the maximum less that position, or the point plus the safety stock when no maximum is set, never less than one.
+* **Vendor line vs lead time**: on the reorder list the preferred vendor's own lead time wins over the item's.
+* **List**: `needsReordering` reads up to 500 items with a reorder point at a time, in item order, with a cursor; balances, open order lines and preferred vendors are fetched for the whole step at once, so the cost does not grow per item. A place with its own numbers is judged by what sits at that place. Purchase orders carry no receiving place, so what is on order counts against the item as a whole only; this is said in the guide.
+* **Permission**: `item_replenishment:manage`, given to every role that can change products (migration and seed). Reading the numbers needs `products:read`, the list needs `inventory:read`.
+* **Decision log**: `replenishment.changed` (old and new numbers), `item_vendors.added`, `changed`, `removed`, `made_preferred`.
+* **Screens**: the "Reordering and vendors" box on the card, and `/admin/inventory/reorder` (Items to reorder), registered in the navigation and for platform SEO.
+* **Tests**: unit (`replenishment.test.ts`, `actions.test.ts`), database (`replenishment.integration.test.ts`: numbers, refusals, places, old low-stock fallback, on-order, promised stock, excluded items, preferred vendor, vendor code clashes, another company, the database's own checks) and browser (`e2e/item-card.spec.ts`).
+* **Scan on counts and receiving**: `ScanBox` (one shared component) finds the item by its code and each screen decides what to do (`src/lib/scan-lines.ts`, unit tested). A count adds the scanned quantity to the item's one line, offers an item that is not on the sheet as "another product" for the person to confirm, and leaves an item on several lines (a bin each) to be counted on the line the person means. A goods-received note adds it to the "Arrived" figure of the one order line of that item, and says so when the item is on no line or on two. Nothing is kept until the person saves.
+* **Not in this slice**: creating a purchase order from the list, minimum order rounding, seasonal numbers, and on-order by place.

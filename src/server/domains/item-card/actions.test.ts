@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, setNumbers, addVendor, needs } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -11,6 +11,9 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   add: vi.fn(),
   remove: vi.fn(),
   find: vi.fn(),
+  setNumbers: vi.fn(),
+  addVendor: vi.fn(),
+  needs: vi.fn(),
 }));
 class Denied extends Error {}
 
@@ -21,6 +24,7 @@ vi.mock('@/server/domains/finance/action-runner', () => ({ injectedDelay: () => 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/db/drizzle/client', () => ({ drizzleDb: {} }));
 vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
+vi.mock('./replenishment', () => ({ ItemReplenishmentService: class { setNumbers = setNumbers; addVendor = addVendor; needsReordering = needs; view = vi.fn(); updateVendor = vi.fn(); removeVendor = vi.fn(); makePreferred = vi.fn(); } }));
 vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; } }));
 
 const actions = await import('./actions');
@@ -36,6 +40,9 @@ beforeEach(() => {
   add.mockReset().mockResolvedValue([]);
   remove.mockReset().mockResolvedValue([]);
   find.mockReset().mockResolvedValue(null);
+  setNumbers.mockReset().mockResolvedValue({});
+  addVendor.mockReset().mockResolvedValue([]);
+  needs.mockReset().mockResolvedValue({ lines: [], nextCursor: null });
 });
 
 describe('the item card actions', () => {
@@ -82,7 +89,7 @@ describe('the item card actions', () => {
 
   it('tell the page which boxes a person may have, without asking for them', async () => {
     canPermission.mockImplementation((key: string) => Promise.resolve(key === 'products:update'));
-    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false });
+    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false, replenishment: false });
   });
 
   it('ask for the barcode permission to change barcodes, and the product permission only to look one up', async () => {
@@ -110,5 +117,38 @@ describe('the item card actions', () => {
     expect(await actions.findItemByCodeAction('999')).toEqual({ ok: true, data: null });
     expect(await actions.findItemByCodeAction({ code: '999' })).toEqual({ ok: true, data: null });
     expect(find).toHaveBeenCalledTimes(1);
+  });
+
+  it('ask for the replenishment permission to change numbers and vendors, and for stock reading to see the reorder list', async () => {
+    await actions.saveItemNumbersAction('prod_1', null, { reorderPoint: '5' });
+    await actions.addItemVendorAction('prod_1', { vendorId: 'x' });
+    await actions.needsReorderingAction();
+    expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['item_replenishment:manage', 'item_replenishment:manage', 'inventory:read']);
+  });
+
+  it('change nothing for a person who may not manage replenishment', async () => {
+    requirePermission.mockRejectedValue(new Denied());
+    expect(await actions.saveItemNumbersAction('prod_1', null, { reorderPoint: '5' })).toMatchObject({ ok: false, forbidden: true });
+    expect(await actions.addItemVendorAction('prod_1', {})).toMatchObject({ ok: false, forbidden: true });
+    expect(setNumbers).not.toHaveBeenCalled();
+    expect(addVendor).not.toHaveBeenCalled();
+  });
+
+  it('refuse a place or a vendor line that is not an id, before touching anything', async () => {
+    expect(await actions.saveItemNumbersAction('prod_1', 'not-an-id', {})).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await actions.saveItemNumbersAction('prod_1', 42, {})).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await actions.removeItemVendorAction('nope')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(setNumbers).not.toHaveBeenCalled();
+  });
+
+  it('treat a blank place as the item itself, and pass the company and person from the server', async () => {
+    await actions.saveItemNumbersAction('prod_1', '', { reorderPoint: '5' });
+    expect(setNumbers).toHaveBeenCalledWith('company-1', 'prod_1', null, { reorderPoint: '5' }, 'user-1');
+  });
+
+  it('carry on the reorder list only from a cursor that is text', async () => {
+    await actions.needsReorderingAction({ evil: true });
+    await actions.needsReorderingAction('prod_9');
+    expect(needs.mock.calls.map((c: unknown[]) => c[1])).toEqual([null, 'prod_9']);
   });
 });

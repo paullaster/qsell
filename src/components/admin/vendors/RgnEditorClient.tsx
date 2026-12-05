@@ -8,6 +8,9 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { acceptedOf, REJECT_REASONS, RGN_STATUS, type RgnHeaderForm } from '@/lib/rgn';
 import { suggestExpiry } from '@/lib/lots';
+import { addScanned, scanTarget } from '@/lib/scan-lines';
+import type { BarcodeHit } from '@/lib/barcodes';
+import { ScanBox } from '@/components/admin/item-card/ScanBox';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
@@ -38,6 +41,14 @@ function Editor({ view }: { view: View }) {
     return r === undefined ? null : { id: r.id, label: r.label };
   };
   const patch = (id: string, p: Partial<(typeof rows)[number]>) => setRows((r) => r.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  // A scan adds what the code stands for to the "Arrived" figure of the one order line of that item (a carton code adds a whole carton).
+  const scanned = (hit: BarcodeHit): string | null => {
+    const target = scanTarget(rows, hit.productId);
+    if (target.kind === 'none') return `${hit.name} is not on this order.`;
+    if (target.kind === 'many') return `${hit.name} is on ${String(target.count)} lines of this order. Fill in the line you mean.`;
+    setRows((all) => all.map((x) => (x.id === target.id ? { ...x, delivered: addScanned(x.delivered, hit.qtyPerBase) } : x)));
+    return `Added ${String(hit.qtyPerBase)} of ${hit.name}${hit.unitCode === null ? '' : ` (one ${hit.unitCode})`} to what arrived.`;
+  };
   const data = () => rows.filter((r) => r.delivered.trim() !== '').map((r) => ({ poLineId: r.id, delivered: r.delivered, rejected: r.rejected, rejectReason: r.rejectReason, lotCode: r.batchNeeded ? r.lotCode : '', madeOn: r.batchNeeded ? r.madeOn : '', expiresOn: r.batchNeeded ? r.expiresOn : '', supplierLot: r.batchNeeded ? r.supplierLot : '' }));
 
   const act = async (call: Promise<Result>, done: string): Promise<boolean> => {
@@ -102,6 +113,7 @@ function Editor({ view }: { view: View }) {
       <section className={`${cardClass} space-y-3`} aria-label="What arrived">
         <h3 className="text-sm font-bold text-fg-strong">What arrived</h3>
         <p className="text-xs text-fg-muted">Fill in only the lines that arrived. What you refuse does not go into stock; say why.</p>
+        {draft ? <ScanBox label="Scan what arrived" disabled={busy} onHit={scanned} /> : null}
         {rows.map((l, i) => (
           <fieldset key={l.id} className="grid grid-cols-2 gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" disabled={!draft}>
             <legend className="px-1 text-sm font-semibold text-fg-strong">{i + 1}. {l.description}</legend>

@@ -7,10 +7,12 @@ import {
   itemHeaderAction,
   itemLocationsAction,
   itemOnOrderAction,
+  itemReplenishmentAction,
   itemUnitsAction,
 } from '@/server/domains/item-card/actions';
 import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, LocationStockRow, OnOrderRow } from '@/lib/item-card';
 import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
+import type { ReplenishmentView } from '@/lib/replenishment';
 import type { Answer } from './boxes';
 
 /** Everything the card reads, as answers still on their way. The page starts them; each box waits only for its own. */
@@ -24,6 +26,7 @@ export interface ItemCardAnswers {
   cost: Answer<CostFacts> | null;
   barcodes: Answer<BarcodeRow[]>;
   units: Answer<ItemUnit[]>;
+  replenishment: Answer<ReplenishmentView>;
 }
 
 export interface ItemCardAccess {
@@ -33,6 +36,8 @@ export interface ItemCardAccess {
   discounts: boolean;
   /** May add, change and remove barcodes. */
   barcodes: boolean;
+  /** May set the reorder numbers and the vendors of the item. */
+  replenishment: boolean;
 }
 
 /** Starts every read the person may make, at once. The server page and the client (when the item is saved) both call it. */
@@ -47,6 +52,7 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     cost: access.cost ? itemCostAction(productId) : null,
     barcodes: itemBarcodesAction(productId),
     units: itemUnitsAction(productId),
+    replenishment: itemReplenishmentAction(productId),
   };
 }
 

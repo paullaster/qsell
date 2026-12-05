@@ -83,7 +83,7 @@ graph TD
 - **Product Editor (`/admin/products/[id]`)**:
   - **Basic Info**: Title, SKU, stock code, Brand, Category, Short Description, and HTML Rich-Text Body.
   - **Pricing & Tax**: Selling Price, Cost Price (for gross margin calculation), KRA Tax Classification (16% VAT, Zero-Rated, Exempt).
-  - **Stock & Units**: Unit of Measure picker, the low-stock threshold, and how the item is kept (kept in stock, a service, and so on). Barcodes are kept on the item card (Sub-Module 1A). Reorder points and safety stock are not built yet.
+  - **Stock & Units**: Unit of Measure picker, the low-stock threshold, and how the item is kept (kept in stock, a service, and so on). Barcodes are kept on the item card (Sub-Module 1A). The reorder point, the most to hold, the safety stock and the lead time are set on the item card (Sub-Module 1A); the low-stock threshold here stands in as the reorder point until one is set.
   - **Web Shop Flags**: `Show on Web Shop` toggle, `Sold only inside packages` toggle, SEO title/description, and high-resolution gallery image uploader.
 
 ### Sub-Module 1A: The Item Card (`/admin/products/[id]/card`)
@@ -100,8 +100,11 @@ One page for one item, with its live facts beside its details. It opens from the
   - A code of 8, 12, 13 or 14 digits is taken to be a trade code and must end in the right check digit; if it does not, the screen says what the last digit should be. Check the code against the label before trying again.
   - One code belongs to one item in the company. A code another item already holds is refused, naming that item; if that item is in the trash, the message says so (restore it or remove it for good first).
   - An item has at most 20 barcodes. The first one added is the main one; removing the main one makes the oldest left the main one.
-  - Every product picker (quotes, orders, receiving, counts, transfers and the rest) and the till's search find an item by its exact barcode. The till does not yet sell a scanned carton code as a carton: it adds the item in its usual unit.
+  - Every product picker (quotes, orders, receiving, counts, transfers and the rest) and the till's search find an item by its exact barcode. A scanned code that stands for a carton (or any other unit of the item) adds that many of the item's base unit: the till adds twelve pieces for a carton of twelve, a count adds twelve to the counted figure, and receiving adds twelve to what arrived. The till still prices every piece at the piece price; a carton price that differs from twelve times the piece price needs a price list.
   - Needs the permission *Add, change and remove the barcodes of an item*, given to every role that can change products. Seeing barcodes and scanning need only product viewing.
+- **Reordering and vendors**: when the item is ordered again and from whom. People who may manage replenishment (the permission *Set when an item is reordered and how much, and which vendors it is bought from*, given to every role that can change products) set four numbers for **This item**: the **Reorder point**, **Most to hold**, **Safety stock** and **Lead time (days)**. A blank number is not set; saving all four blank takes the numbers away. The most to hold cannot be below the reorder point (zero means no limit) and the lead time is a whole number of days, at most 365. Where one place needs different numbers, **Different numbers for one place** adds a block for that place; a number left blank there is taken from the item. Until a reorder point is set, the old low-stock threshold answers.
+  - **Vendors**: each line is a vendor with its own code for the item, its barcode, the last cost, the lead time and the smallest order. The first vendor added is the preferred one; **Make preferred** moves it (there is only ever one), and removing the preferred vendor makes the oldest left preferred. A vendor appears once on an item. A vendor's code can name only one item at that vendor: a code already used for another item is refused, naming that item. The same code at a different vendor is a different code.
+  - Nothing here changes stock or creates an order. Every change is in the decision log.
 - **Movements tab**: the item's own stock ledger, newest first, a page at a time: what happened, where, when, on which document and why.
 - **Bins tab** (only for people allowed to see bins): which bins hold the item, in which batch, how many, and how many are promised.
 - **Permissions**: the card needs `products:read`; stock, batches, on-order and movements need `inventory:read`; bins need `stock:bins_view`; cost needs `product_costs:read` (given to every role that can read products when this was introduced, so nobody lost sight of cost; take it away from a role in Users & Access to hide cost from it). A person without a permission does not get a refusal message in a box: the box is simply not there.
@@ -220,6 +223,15 @@ A **package** is one product made of **choices**, for a business whose customers
   - `Reserved`: Units committed to active customer orders awaiting dispatch.
   - `Available`: Uncommitted stock available to promise (`On-Hand - Reserved`).
 
+### Sub-Module 8A: Items to Reorder (`/admin/inventory/reorder`)
+
+Seen by anyone who may read inventory. It lists the items to order now: an item is on the list when what can be sold (on hand less what is promised and what cannot be sold) plus what is already on open purchase orders has fallen to its reorder point. Each line shows the item (a link to its card), available, on order, the reorder point, how many to order and the preferred vendor with its code and lead time.
+
+- How many to order: up to the most to hold when one is set, otherwise up to the reorder point plus the safety stock, and never less than one.
+- An item with numbers set for a particular place is judged at that place from what sits there. What is on order is not kept by place, so it counts against the item as a whole only.
+- Only active stock items appear; services, items that are switched off and items in the trash are left out.
+- A long catalogue is read in steps: **Look further** reads the next part. The list does not create orders; it tells the buyer what to order.
+
 ### Sub-Module 9: Stock Transfers (`/admin/inventory/transfers`)
 - Two-step inter-location workflow:
   1. **Dispatch Transfer**: Source location picks and dispatches goods. Stock moves from source `On-Hand` to `In-Transit`.
@@ -230,6 +242,7 @@ A **package** is one product made of **choices**, for a business whose customers
 - Cycle counting engine:
   - Create a count session for a specific warehouse, aisle, or category.
   - Staff scan barcodes and record physical counts on mobile or desktop.
+  - **Scan to count.** While a count is open, **Scan an item to count it** takes a barcode from a scanner (which types the code and presses Enter) or the keyboard. It adds what the code stands for to the counted figure of that item's line: a piece code adds one, a carton-of-twelve code adds twelve. The figure is only typed into the line; **Save counted figures** keeps it. An item that is not on the sheet is filled into *Found something that is not on the list?* for the person to confirm (in a count by bin it asks for the bin first). An item on several lines of the count, one for each bin, is not chosen for the person: the screen says so and they count it on the line they mean. A code nobody holds is said in words.
   - System freezes an inventory snapshot at count initiation: **Cashiers keep selling!**
   - Reconciliation view highlights positive/negative variances with KES financial impact.
   - Manager approves count, posting adjustment entries to the stock ledger.

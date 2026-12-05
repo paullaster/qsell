@@ -289,6 +289,12 @@ export const PERMISSIONS = {
     category: 'Products & Inventory',
     description: 'Add, change and remove the barcodes of an item',
   },
+  'item_replenishment:manage': {
+    resource: 'item_replenishment',
+    action: 'manage',
+    category: 'Products & Inventory',
+    description: 'Set when an item is reordered and how much, and which vendors it is bought from',
+  },
   'products:create': {
     resource: 'products',
     action: 'create',

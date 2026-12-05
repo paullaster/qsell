@@ -103,6 +103,7 @@ graph TD
   - When the delivery truck arrives, warehouse staff inspect physical boxes.
   - Record line-by-line acceptance (e.g. Ordered: 100, Received Good: 95, Damaged: 5).
   - Automatically posts the accounting accrual: `Dr Inventory / Cr Goods Received Not Invoiced (GRNI)`.
+  - **Scan what arrived.** While the note is a draft, **Scan what arrived** takes a barcode and adds what it stands for to the *Arrived* figure of the order line for that item: a carton-of-twelve code adds twelve. An item that is not on the order, or that is on two lines of it, is said in words and nothing is added; fill in the line by hand. Scanning only fills the screen: nothing is kept until the draft is saved.
   - **Batch and expiry date.** For a product that is followed by batch (see [Guide 18](18-bins-and-layout.md)), when the stock is going into a location that uses bins, the line shows *Batch number*, *Made on*, *Expires on* and *Vendor's batch*. The batch number is needed to post; the expiry date is needed too when the product is followed by expiry date, and is filled in from the day it was made if the product has a shelf life. Posting without them is refused with the line named. A batch received again joins the stock in that batch, and a batch keeps its first expiry date. Reversing the note takes the stock back out of that same batch. These fields do not appear for products that are not followed by batch, nor while receipts go into a location that does not use bins.
 
 ### Goods sent back to vendors (`/admin/vendors/returns`)

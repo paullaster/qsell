@@ -200,7 +200,8 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Packages with choices inside, such as a lunch where the customer picks the fish, the starch and the vegetables, priced as a base plus a difference per choice or option by option; a group order link where each person chooses their own and one person pays',
       'Kilograms, litres, pieces and packs with the right decimals',
       'Stock ledger with every movement recorded',
-      'An item card for each product with its stock at every place, batches, what is on order, cost, and the discounts and price lists that reach it',
+      'An item card for each product with its stock at every place, barcodes, batches, what is on order, cost, and the discounts and price lists that reach it',
+      'Reorder points per item and per place, the vendors each item is bought from with their own codes, and a list of what to order now',
     ],
     keywords: [
       'inventory management software Kenya',
@@ -224,6 +225,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Stock levels',
       'Stock by location',
       'Stock locations',
+      'Items to reorder',
       'Bins and layout',
       'Stock transfers',
       'Stock counts',
