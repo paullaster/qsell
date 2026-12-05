@@ -70,7 +70,7 @@ describe.skipIf(!has(url))('item replenishment (database)', () => {
       .returning({ id: schema.purchaseOrders.id });
     const id = po?.id ?? '';
     await db.insert(schema.purchaseOrderLines).values({ poId: id, position: 1, productId, description: 'Reorder item', quantity: String(quantity), unitPrice: '10' } as never);
-    await db.update(schema.purchaseOrders).set({ status: 'sent' as never }).where(eq(schema.purchaseOrders.id, id));
+    await db.update(schema.purchaseOrders).set({ status: 'sent' }).where(eq(schema.purchaseOrders.id, id));
   };
 
   beforeAll(async () => {
@@ -172,13 +172,13 @@ describe.skipIf(!has(url))('item replenishment (database)', () => {
   });
 
   it('leaves out items that are not stock items, not active, or deleted', async () => {
-    const service_ = await newProduct({ inventoryKind: 'service', lowStockThreshold: 0 });
+    const serviceItem = await newProduct({ inventoryKind: 'service', lowStockThreshold: 0 });
     const off = await newProduct({ isActive: false });
     const gone = await newProduct();
     for (const p of [off, gone]) await service.setNumbers(companyId, p, null, { reorderPoint: '5' }, 'u1');
     await db.update(schema.products).set({ deletedAt: new Date() }).where(eq(schema.products.id, gone));
     const ids = (await service.needsReordering(companyId, null)).lines.map((l) => l.productId);
-    expect(ids).not.toContain(service_);
+    expect(ids).not.toContain(serviceItem);
     expect(ids).not.toContain(off);
     expect(ids).not.toContain(gone);
   });

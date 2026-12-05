@@ -29,6 +29,7 @@ import { approvalRefusal, fromCents, toCents } from '@/lib/vendor-payment';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { PostingEngine } from '@/server/domains/finance/engine';
 import type { PostingSetupService } from '@/server/domains/finance/posting-setup-service';
+import { groupCodesOf } from '@/server/domains/finance/item-posting-groups';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { originalLines, writeMemoEvent, type Tx } from './credit-memo-support';
@@ -200,11 +201,13 @@ export class CreditMemoService {
       const byInv = new Map(invLines.map((l) => [l.id, l]));
       const byPo = new Map(poLines.map((l) => [l.id, l]));
 
+      const groupOf = await groupCodesOf(tx, ctx.companyId, [...byPo.values()].flatMap((p) => (p.productId === null ? [] : [p.productId])));
       const plan: PostingLine[] = lines.map((l) => {
         const il = byInv.get(l.invoiceLineId);
-        const stock = il === undefined ? false : byPo.get(il.poLineId)?.productId != null;
+        const productId = il === undefined ? null : (byPo.get(il.poLineId)?.productId ?? null);
+        const stock = productId !== null;
         if (!stock && il?.glAccountId == null) throw new FinanceError('ACCOUNT_MISSING', `Line ${String(l.position)} was booked to no account on the invoice, so it cannot be credited back.`);
-        return { kind: stock ? 'stock' : 'account', accountId: il?.glAccountId ?? null, netCents: toCents(l.netAmount) };
+        return { kind: stock ? 'stock' : 'account', accountId: il?.glAccountId ?? null, netCents: toCents(l.netAmount), group: productId === null ? null : (groupOf.get(productId) ?? null) };
       });
       const taxCents = toCents(m.taxTotal);
       const built = postingPlan(plan, taxCents);
@@ -222,7 +225,7 @@ export class CreditMemoService {
         let accountId = d.accountId;
         if (d.purpose === 'inventory_clearing') {
           try {
-            accountId = (await this.setup.resolveGeneral(ctx.companyId, fs.defaultBusinessGroup, fs.defaultProductGroup, 'inventory_clearing', date, tx)).accountId;
+            accountId = (await this.setup.resolveGeneral(ctx.companyId, fs.defaultBusinessGroup, d.group ?? fs.defaultProductGroup, 'inventory_clearing', date, tx)).accountId;
           } catch (error) {
             throw new FinanceError('POSTING_SETUP_MISSING', error instanceof Error ? error.message : 'Posting setup is incomplete.');
           }

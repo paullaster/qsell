@@ -7,12 +7,14 @@ import {
   itemHeaderAction,
   itemLocationsAction,
   itemOnOrderAction,
+  itemPostingAction,
   itemReplenishmentAction,
   itemUnitsAction,
 } from '@/server/domains/item-card/actions';
 import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, LocationStockRow, OnOrderRow } from '@/lib/item-card';
 import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import type { ReplenishmentView } from '@/lib/replenishment';
+import type { ItemPostingView } from '@/lib/item-posting';
 import type { Answer } from './boxes';
 
 /** Everything the card reads, as answers still on their way. The page starts them; each box waits only for its own. */
@@ -27,6 +29,7 @@ export interface ItemCardAnswers {
   barcodes: Answer<BarcodeRow[]>;
   units: Answer<ItemUnit[]>;
   replenishment: Answer<ReplenishmentView>;
+  posting: Answer<ItemPostingView>;
 }
 
 export interface ItemCardAccess {
@@ -38,6 +41,8 @@ export interface ItemCardAccess {
   barcodes: boolean;
   /** May set the reorder numbers and the vendors of the item. */
   replenishment: boolean;
+  /** May give the item a finance posting group. */
+  posting: boolean;
 }
 
 /** Starts every read the person may make, at once. The server page and the client (when the item is saved) both call it. */
@@ -53,6 +58,7 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     barcodes: itemBarcodesAction(productId),
     units: itemUnitsAction(productId),
     replenishment: itemReplenishmentAction(productId),
+    posting: itemPostingAction(productId),
   };
 }
 

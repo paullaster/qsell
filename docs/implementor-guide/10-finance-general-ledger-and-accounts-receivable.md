@@ -126,6 +126,12 @@ graph TD
 #### 7. Posting Setup (`/admin/finance/posting-setup`)
 
 - The business-to-accounting translation matrix: Maps product business classifications, customer groups, and payment methods to specific G/L accounts (e.g. _Retail Hardware Sales $\rightarrow$ Account 4100; Wholesale Cement Sales $\rightarrow$ Account 4200_).
+- **Item posting groups.** Each row of the matrix is a business group (domestic, export) against a *product posting group*. An item belongs to the company's default product group unless it is given another on its item card (Posting group box, [Guide 05](05-products-catalog-and-inventory-control.md)). The item's group decides the accounts of:
+  - its **sales** on cash sales and credit invoices: when an order holds items of several groups, the income is shared between the groups' sales accounts by the value of each group's lines, to the cent (tax and shipping are not part of the share);
+  - its **returns** on credit notes, shared the same way over the order the credit note is for;
+  - its **stock**, **cost of sales**, **stock adjustments** and **stock received, not invoiced**: every change in stock posts to the item's group, and a vendor invoice or credit memo clears stock group by group, because each group's receipts went in against its own clearing account;
+  - the **opening stock** when stock is switched on: one line for each group the stock is in, against one offset.
+  A company that gives no item a group posts exactly as before. A group that an item uses must have an account for every one of these purposes: the item card refuses a group with accounts missing, and the readiness checks of sales and stock name the group and the account that is missing. The stock reconciliation adds up the stock accounts of the default group and of every group in use.
 
 ---
 

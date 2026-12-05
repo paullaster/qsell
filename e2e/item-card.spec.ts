@@ -142,4 +142,25 @@ test.describe('the item card', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
   });
+
+  test('gives the item a posting group and takes it back to the default', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    const box = page.locator('[data-box="ic-posting"]');
+    await expect(box).toContainText('default group', { timeout: 60_000 });
+    await noNativeSelect(page);
+
+    await pick(page, box.getByRole('combobox', { name: 'Posting group' }), 'Goods', /Goods/);
+    await expect(box).toContainText('Posts under Goods', { timeout: 30_000 });
+    await expect(box.getByText('Saved.')).toBeVisible();
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    await box.getByRole('button', { name: 'Use the default posting group' }).click();
+    await box.getByRole('button', { name: 'Confirm: Use the default posting group' }).click();
+    await expect(box).toContainText('default group', { timeout: 30_000 });
+    await expect(box).not.toContainText('Posts under Goods');
+  });
 });

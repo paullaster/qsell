@@ -18,6 +18,8 @@ import { ItemFacts } from './facts';
 import { ItemBarcodeService } from './barcodes';
 import type { BarcodeHit, BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import { ItemReplenishmentService } from './replenishment';
+import { ItemPostingGroupService } from './posting-group';
+import type { ItemPostingView } from '@/lib/item-posting';
 import type { ItemVendorRow, ReorderLine, ReplenishmentView } from '@/lib/replenishment';
 
 /**
@@ -86,17 +88,18 @@ export async function itemDocumentsAction(id: unknown, cursor?: unknown): Promis
 }
 
 /** Whether this person may see cost, so the page can leave the box out instead of showing a refusal. */
-export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean; replenishment: boolean }> {
+export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean; replenishment: boolean; posting: boolean }> {
   const { canPermission } = await import('@/server/domains/access-control/guard');
-  const [cost, bins, edit, discounts, manageBarcodes, manageReplenishment] = await Promise.all([
+  const [cost, bins, edit, discounts, manageBarcodes, manageReplenishment, editPosting] = await Promise.all([
     canPermission('product_costs:read'),
     canPermission('stock:bins_view'),
     canPermission('products:update'),
     canPermission('pricing:manage'),
     canPermission('item_barcodes:manage'),
     canPermission('item_replenishment:manage'),
+    canPermission('posting_setup:edit'),
   ]);
-  return { cost, bins, edit, discounts, barcodes: manageBarcodes, replenishment: manageReplenishment };
+  return { cost, bins, edit, discounts, barcodes: manageBarcodes, replenishment: manageReplenishment, posting: editPosting };
 }
 
 
@@ -187,4 +190,19 @@ export async function makeItemVendorPreferredAction(id: unknown): Promise<Settin
 export async function needsReorderingAction(cursor?: unknown): Promise<SettingsResult<{ lines: ReorderLine[]; nextCursor: string | null }>> {
   const after = typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 100 ? cursor : null;
   return await runSetting('inventory:read', async (ctx) => await (await replenishment()).needsReordering(ctx.companyId, after));
+}
+
+async function postingGroups(): Promise<ItemPostingGroupService> {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const c = getContainer();
+  return new ItemPostingGroupService(drizzleDb, c.decisionLog, c.finance.postingSetup);
+}
+
+export async function itemPostingAction(id: unknown): Promise<SettingsResult<ItemPostingView>> {
+  return await runSetting('products:read', async (ctx) => await (await postingGroups()).view(ctx.companyId, itemId(id)));
+}
+
+/** Gives the item a posting group, or none (null). Changes what reaches the ledger, so it needs the finance permission. */
+export async function setItemPostingGroupAction(id: unknown, groupId: unknown): Promise<SettingsResult<ItemPostingView>> {
+  return await runSetting('posting_setup:edit', async (ctx) => await (await postingGroups()).set(ctx.companyId, itemId(id), groupId, ctx.userId));
 }

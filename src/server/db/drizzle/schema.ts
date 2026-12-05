@@ -4034,6 +4034,8 @@ export const products = pgTable(
     stockQuantity: quantity('stock_quantity').notNull().default(0),
     reservedQuantity: quantity('reserved_quantity').notNull().default(0),
     lowStockThreshold: quantity('low_stock_threshold').notNull().default(0),
+    /** The finance group whose accounts this item posts to (sales, stock, cost of sales and the rest). Null: the company-wide default group. Set from the item card. */
+    productPostingGroupId: uuid('product_posting_group_id').references((): AnyPgColumn => productPostingGroups.id, { onDelete: 'restrict' }),
     isActive: boolean('is_active').notNull().default(true),
     /** Checkout-only packaging item: inventory-bearing, but excluded from ordinary catalogue browsing. */
     isCheckoutPackaging: boolean('is_checkout_packaging').notNull().default(false),
@@ -4091,6 +4093,7 @@ export const products = pgTable(
       sql`${t.inventoryKind} IN ('inventory','non_inventory','service') AND (${t.inventoryKind} = 'inventory' OR (${t.stockQuantity} = 0 AND ${t.reservedQuantity} = 0 AND ${t.lowStockThreshold} = 0))`,
     ),
     index('products_category_idx').on(t.categoryId),
+    index('products_posting_group_idx').on(t.productPostingGroupId).where(sql`${t.productPostingGroupId} IS NOT NULL`),
     index('products_item_type_idx').on(t.itemTypeId),
     index('products_inventory_kind_idx').on(t.inventoryKind, t.id),
     index('products_active_idx').on(t.isActive),

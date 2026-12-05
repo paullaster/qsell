@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, setNumbers, addVendor, needs, documents } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, setNumbers, addVendor, needs, documents, setGroup } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -15,10 +15,11 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   addVendor: vi.fn(),
   needs: vi.fn(),
   documents: vi.fn(),
+  setGroup: vi.fn(),
 }));
 class Denied extends Error {}
 
-vi.mock('@/server/di/container', () => ({ getContainer: () => ({ companySettings: { ensureSeeded }, decisionLog: {} }) }));
+vi.mock('@/server/di/container', () => ({ getContainer: () => ({ companySettings: { ensureSeeded }, decisionLog: {}, finance: { postingSetup: {} } }) }));
 vi.mock('@/server/domains/access-control/guard', () => ({ requirePermission, canPermission }));
 vi.mock('@/server/domains/access-control/engine', () => ({ AccessDeniedError: Denied }));
 vi.mock('@/server/domains/finance/action-runner', () => ({ injectedDelay: () => Promise.resolve() }));
@@ -26,6 +27,7 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/db/drizzle/client', () => ({ drizzleDb: {} }));
 vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
 vi.mock('./replenishment', () => ({ ItemReplenishmentService: class { setNumbers = setNumbers; addVendor = addVendor; needsReordering = needs; view = vi.fn(); updateVendor = vi.fn(); removeVendor = vi.fn(); makePreferred = vi.fn(); } }));
+vi.mock('./posting-group', () => ({ ItemPostingGroupService: class { set = setGroup; view = vi.fn(); } }));
 vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; documents = documents; } }));
 
 const actions = await import('./actions');
@@ -45,6 +47,7 @@ beforeEach(() => {
   addVendor.mockReset().mockResolvedValue([]);
   needs.mockReset().mockResolvedValue({ lines: [], nextCursor: null });
   documents.mockReset().mockResolvedValue({ rows: [], nextCursor: null });
+  setGroup.mockReset().mockResolvedValue({ group: null });
 });
 
 describe('the item card actions', () => {
@@ -91,7 +94,7 @@ describe('the item card actions', () => {
 
   it('tell the page which boxes a person may have, without asking for them', async () => {
     canPermission.mockImplementation((key: string) => Promise.resolve(key === 'products:update'));
-    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false, replenishment: false });
+    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false, replenishment: false, posting: false });
   });
 
   it('ask for the barcode permission to change barcodes, and the product permission only to look one up', async () => {
@@ -161,5 +164,18 @@ describe('the item card actions', () => {
     expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['products:read', 'products:read', 'products:read']);
     expect(documents.mock.calls.map((c: unknown[]) => [c[0], c[2]])).toEqual([['company-1', null], ['company-1', null], ['company-1', '2026-12-05T10:11:12.123456Z|quote:1']]);
     expect(await actions.itemDocumentsAction('bad id')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('ask for the finance posting permission, not the product one, to give an item a posting group', async () => {
+    await actions.setItemPostingGroupAction('prod_1', '4b2c1c06-3f5e-4d3c-9d3b-0a7b3f2f9e11');
+    await actions.itemPostingAction('prod_1');
+    expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['posting_setup:edit', 'products:read']);
+    expect(setGroup).toHaveBeenCalledWith('company-1', 'prod_1', '4b2c1c06-3f5e-4d3c-9d3b-0a7b3f2f9e11', 'user-1');
+  });
+
+  it('change no group for a person who may not edit posting setup', async () => {
+    requirePermission.mockRejectedValue(new Denied());
+    expect(await actions.setItemPostingGroupAction('prod_1', null)).toMatchObject({ ok: false, forbidden: true });
+    expect(setGroup).not.toHaveBeenCalled();
   });
 });

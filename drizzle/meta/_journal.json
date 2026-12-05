@@ -1737,6 +1737,13 @@
       "when": 1796494456861,
       "tag": "0247_item_document_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1796497150888,
+      "tag": "0248_item_posting_group",
+      "breakpoints": true
     }
   ]
 }

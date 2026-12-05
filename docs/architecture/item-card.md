@@ -1,6 +1,6 @@
 # The item card
 
-Status: design, written 2026-12-05. IC-1 to IC-4 are built (sections 12 to 15).
+Status: design, written 2026-12-05. IC-1 to IC-5 are built (sections 12 to 16).
 
 ## 1. What this is for
 
@@ -151,3 +151,21 @@ Each slice ships with unit, integration, API and browser tests (phone and deskto
 * **Company scope**: quotes, purchase orders and stock documents are read inside the company. Sales orders carry no company of their own in this system, so they are found by the item alone, as the item itself is.
 * **A quote has no page to link to** (it opens from the quotes list), so its number is plain text.
 * **Tests**: unit (cursor, links, status words, action), database (all five kinds together, one document with two lines, paging across documents made at one instant, another item and another company, a made-up cursor) and browser (the tab, its empty state, layout on phone and desktop).
+
+## 16. Slice IC-5 as built: the posting group (2026-12-05)
+
+* **Column**: `products.product_posting_group_id` (migration `0248_item_posting_group`), nullable, restrict on delete, with a partial index. Null means the company's default product group (`finance_settings.default_product_group`).
+* **What reads it** (everything that used the default product group for an item):
+  * stock changes (`InventoryPostingService.postRow`): stock, cost of sales, adjustments and clearing accounts of the item's group;
+  * stock go-live: the opening stock is one line per group against one offset (`stockValueByGroup`); a group of another company counts as the default;
+  * stock reconciliation: the balance of the stock accounts of the default group and of every group in use against the shelves;
+  * vendor invoices and credit memos: stock lines are cleared group by group (`postingPlan` keys stock by group), so each group's clearing account is cleared by what went into it;
+  * cash sales and credit invoices: the sale's income is shared over the groups' sales accounts by line value, to the cent (`allocateCents`, largest remainder, earlier first on a tie);
+  * credit notes: returns shared the same way over the order's lines;
+  * readiness of sales and stock: checks every group in use, naming the group and the account missing.
+* **Not changed on purpose**: sales discounts, service charge and tax have no item group (they are not item income); a gift or a mix is posted at the line value it was sold at. Sales discounts by group would need the discount split by line, which the order does not keep.
+* **Approximation, said plainly**: income and returns are shared by the value of the order's lines (tax-inclusive when prices are), not by net amounts per line. The shares match exactly when every line has the same tax rate; with mixed rates the split between groups is proportional, and the total is always exact.
+* **Changing the group**: needs `posting_setup:edit` (finance), not just product editing. A group is refused unless it has an account for every purpose it will be asked for. Once stock is in the books the group is held while any is on hand or any change waits to be posted, so the old stock account is never left with a balance the item no longer draws down. Before stock goes live it can change freely.
+* **Tests**: unit (`item-groups.test.ts`, `supplier-invoice.test.ts`, the sale and credit-note line builders, `item-posting.test.ts`, actions); database (`inventory-posting.integration.test.ts`: every kind of stock change posts to the group's accounts, a group half set up fails with the reason and posts once fixed, go-live opening by group; `sales-posting.integration.test.ts`: an order of two groups credits two accounts and balances, an order with no group posts one line as before, readiness names the group; `posting-group.integration.test.ts`); browser (`e2e/item-card.spec.ts`).
+* **Also tested end to end**: a vendor invoice of an item in a group clears that group's account (`invoice.integration.test.ts`).
+* **Not covered by a database test**: a credit note and a vendor credit memo of grouped items. Their line builders are unit tested and use the same group reader, but no end-to-end posting test reaches them yet.

@@ -137,6 +137,70 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     expect((await rows('invoice')).length).toBe(1);
   });
 
+  it('items in a posting group of their own earn into that group\'s income account, and the sale still balances to the cent', async () => {
+    const overview = await fin.postingSetup.overview(companyId);
+    const business = required(overview.business.find((b) => b.code === 'DOMESTIC'));
+    await fin.postingSetup.addGroup(ctx, 'product', `FOODS${run}`.toUpperCase(), 'Foods');
+    const foods = required((await fin.postingSetup.overview(companyId)).product.find((g) => g.code === `FOODS${run}`.toUpperCase()));
+    await fin.postingSetup.saveGeneral(ctx, {
+      businessGroupId: business.id,
+      productGroupId: foods.id,
+      effectiveFrom: '2026-01-01',
+      accounts: { sales: acct['4400'], sales_returns: acct['4300'], sales_discount: acct['4300'], cogs: acct['5200'], inventory_adjustment: acct['5100'], inventory: acct['1310'], inventory_clearing: acct['2130'] },
+    });
+    const itemTypeId = `it_${run}_g`;
+    await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
+    const make = async (name: string, groupId: string | null) => {
+      const id = `prod_${run}_${name}`;
+      await db.insert(schema.products).values({ id, sku: `G-${run}-${name}`.toUpperCase(), stockCode: `GS-${run}-${name}`.toUpperCase(), name, slug: `g-${run}-${name}`, itemTypeId, price: '100', stockQuantity: 0, ...(groupId === null ? {} : { productPostingGroupId: groupId }) });
+      return id;
+    };
+    const plain = await make('plain', null);
+    const food = await make('food', foods.id);
+    const c = await customer('credit');
+    const o = await order(c, { total: 11600, tax: 1600 });
+    await db.insert(schema.orderItems).values([
+      { orderId: o.id, productId: plain, productName: 'plain', sku: 'P', quantity: 1, unitPrice: '6960', totalPrice: '6960' },
+      { orderId: o.id, productId: food, productName: 'food', sku: 'F', quantity: 1, unitPrice: '4640', totalPrice: '4640' },
+    ]);
+    await invoice(c, o, 11600);
+    await fin.salesPosting.processDue();
+    const row = required((await rows('invoice')).find((r) => r.subjectId === o.id));
+    expect(row.status).toBe('posted');
+    // 10000 of income, shared 6960 : 4640 of what was sold (tax is not a part of either): 6000 and 4000.
+    expect(await glFor(required(row.registerId))).toEqual([['1210', 11600, 0], ['2310', 0, 1600], ['4100', 0, 6000], ['4400', 0, 4000]]);
+    expect(await reconcile()).toEqual([0]);
+
+    // An order of items with no group of their own posts exactly one income line, as it always did.
+    const o2 = await order(c, { total: 3000 });
+    await db.insert(schema.orderItems).values({ orderId: o2.id, productId: plain, productName: 'plain', sku: 'P', quantity: 1, unitPrice: '3000', totalPrice: '3000' });
+    await invoice(c, o2, 3000);
+    await fin.salesPosting.processDue();
+    const row2 = required((await rows('invoice')).find((r) => r.subjectId === o2.id));
+    expect(await glFor(required(row2.registerId))).toEqual([['1210', 3000, 0], ['4100', 0, 3000]]);
+    expect(await reconcile()).toEqual([0]);
+  });
+
+  it('readiness names a group an item was given whose accounts are not all set', async () => {
+    const overview = await fin.postingSetup.overview(companyId);
+    const business = required(overview.business.find((b) => b.code === 'DOMESTIC'));
+    await fin.postingSetup.addGroup(ctx, 'product', `HALF${run}`.toUpperCase(), 'Half set up');
+    const half = required((await fin.postingSetup.overview(companyId)).product.find((g) => g.code === `HALF${run}`.toUpperCase()));
+    await fin.postingSetup.saveGeneral(ctx, { businessGroupId: business.id, productGroupId: half.id, effectiveFrom: '2026-01-01', accounts: { sales: null, sales_returns: acct['4200'] } });
+    const itemTypeId = `it_${run}_h`;
+    await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
+    const id = `prod_${run}_half`;
+    await db.insert(schema.products).values({ id, sku: `H-${run}`.toUpperCase(), stockCode: `HS-${run}`.toUpperCase(), name: 'half', slug: `h-${run}`, itemTypeId, price: '1', stockQuantity: 0, productPostingGroupId: half.id });
+    try {
+      const checks = await fin.salesPosting.readiness(companyId);
+      const sales = checks.find((c) => c.key === 'sales');
+      expect(sales).toMatchObject({ ok: false });
+      expect(sales?.detail).toContain(`HALF${run}`.toUpperCase());
+    } finally {
+      await db.update(schema.products).set({ productPostingGroupId: null }).where(eq(schema.products.id, id));
+    }
+  });
+
   it('a gateway payment of a credit order moves money in and debt out', async () => {
     const c = await customer('credit');
     const o = await order(c, { total: 5000, method: 'mpesa_daraja' });

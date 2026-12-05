@@ -23,6 +23,7 @@ import {
 } from '@/server/db/drizzle/schema';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import { businessDate } from '@/server/kernel/numbering/business-date';
+import { accountsByGroup, groupCodesInUse, orderGroupWeights } from './item-posting-groups';
 import { fromCents, toCents } from './domain/receivables';
 import { formatAmount, parseAmount } from './domain/amount';
 import { baseValue, toCentsRounded } from './domain/fx';
@@ -174,19 +175,23 @@ export class SalesPostingService {
   }
 
   private async saleAccounts(
+    w: Writer,
     companyId: string,
     s: Awaited<ReturnType<SalesPostingService['settings']>>,
     group: string,
     date: string,
     figures: { taxCents: number; shippingCents: number },
+    orderId: string,
   ): Promise<SaleAccounts> {
     const sales = await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, 'sales', date);
+    // Items with a posting group of their own earn into that group's income account; the sale's income is shared out by line value.
+    const salesParts = await accountsByGroup(this.setup, companyId, s, await orderGroupWeights(w, companyId, orderId), 'sales', date);
     const serviceCharge =
       figures.shippingCents > 0 ? (await this.setup.resolveCustomer(companyId, group, 'service_charge')).accountId : null;
     if (figures.taxCents > 0 && !has(s.outputTaxAccountId)) {
       throw new Error('Tax was charged, but the account for tax owed on sales is not set (Finance → Sales posting).');
     }
-    return { sales: sales.accountId, outputTax: s.outputTaxAccountId, serviceCharge };
+    return { sales: sales.accountId, ...(salesParts === undefined ? {} : { salesParts }), outputTax: s.outputTaxAccountId, serviceCharge };
   }
 
   private async submit(
@@ -252,7 +257,7 @@ export class SalesPostingService {
 
     if (row.kind === 'invoice') {
       if (!live) return null;
-      const accounts = await this.saleAccounts(row.companyId, s, group, row.eventDate, figures);
+      const accounts = await this.saleAccounts(tx, row.companyId, s, group, row.eventDate, figures, order.id);
       const receivables = (await this.setup.resolveCustomer(row.companyId, group, 'receivables')).accountId;
       return await this.submit(tx, row, s, {
         documentType: 'sales_invoice',
@@ -268,7 +273,7 @@ export class SalesPostingService {
     // Cash sale: settled at payment, by the payment method's account and/or gift card / points.
     const { lines: settled, carried } = await this.settle(tx, row, s, order, figures.totalCents, group, 'cash_sale', live);
     if (!live) return null;
-    const accounts = await this.saleAccounts(row.companyId, s, group, row.eventDate, figures);
+    const accounts = await this.saleAccounts(tx, row.companyId, s, group, row.eventDate, figures, order.id);
     const registerId = await this.submit(tx, row, s, {
       documentType: 'cash_sale',
       documentNo: label,
@@ -769,20 +774,28 @@ export class SalesPostingService {
     }
     let salesOk = true;
     let salesDetail = `${s.defaultBusinessGroup} × ${s.defaultProductGroup}.`;
-    try {
-      await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, 'sales', today);
-    } catch (e) {
-      salesOk = false;
-      salesDetail = e instanceof Error ? e.message : 'Missing.';
+    // The default group, and every group an item was given: a sale of such an item posts to that group's income account.
+    const groups = [s.defaultProductGroup, ...(await groupCodesInUse(this.db, companyId)).filter((g) => g !== s.defaultProductGroup)];
+    for (const g of groups) {
+      try {
+        await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, g, 'sales', today);
+      } catch (e) {
+        salesOk = false;
+        salesDetail = e instanceof Error ? e.message : 'Missing.';
+        break;
+      }
     }
     add('sales', 'Sales have an income account', salesOk, salesDetail);
     let returnsOk = true;
     let returnsDetail = 'Credit notes post to it.';
-    try {
-      await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, 'sales_returns', today);
-    } catch (e) {
-      returnsOk = false;
-      returnsDetail = e instanceof Error ? e.message : 'Missing.';
+    for (const g of groups) {
+      try {
+        await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, g, 'sales_returns', today);
+      } catch (e) {
+        returnsOk = false;
+        returnsDetail = e instanceof Error ? e.message : 'Missing.';
+        break;
+      }
     }
     add('returns', 'Credit notes have a sales-returns account (a credit note cannot be issued without it once live)', returnsOk, returnsDetail);
     const [{ n }] = (await this.db

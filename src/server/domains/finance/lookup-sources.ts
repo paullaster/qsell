@@ -1,7 +1,7 @@
 import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { APPLIES_ANYWHERE } from '@/server/kernel/reason-codes/lookup-sources';
 import { LIMIT_MODES } from '@/lib/refund-limits-form';
-import { bankAccounts, customers, glAccounts, paymentMethods, paymentProviderConfigs, reasonCodes } from '@/server/db/drizzle/schema';
+import { bankAccounts, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, reasonCodes } from '@/server/db/drizzle/schema';
 import { ADJUSTMENT_STATUS, CHEQUE_STATUS, RECEIPT_STATUS, REFUND_FILE_STATUS, REFUND_STATUS, statusChoices } from '@/lib/finance-statuses';
 import { METHOD_KINDS, labelOf } from '@/lib/payment-options';
 import { AUTO_APPLY_MODES, CREDIT_NOTE_MODES, OVERPAYMENT_MODES } from '@/lib/wallet-policy';
@@ -390,7 +390,24 @@ const glPostingAccounts = (key: string, permission: PermissionKey, extra: (compa
     }),
   });
 
+/** The product posting groups of the company: what an item can be given on its card so its sales and stock post to that group's accounts. */
+const productPostingGroupSource = tableSource({
+  key: 'product-posting-groups',
+  permission: 'posting_setup:edit',
+  table: productPostingGroups,
+  id: productPostingGroups.id,
+  label: productPostingGroups.name,
+  searchColumns: [productPostingGroups.name, productPostingGroups.code],
+  select: { code: productPostingGroups.code },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(productPostingGroups.companyId, companyId)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+});
+
 export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
+  productPostingGroupSource,
   fixedChoices('gl-account-types', 'gl_accounts:read', ACCOUNT_TYPES),
   fixedChoices('gl-account-categories', 'gl_accounts:read', ACCOUNT_CATEGORIES),
   fixedChoices('gl-normal-balances', 'gl_accounts:read', NORMAL_BALANCES),
