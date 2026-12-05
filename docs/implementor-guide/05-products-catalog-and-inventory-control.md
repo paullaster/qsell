@@ -81,10 +81,24 @@ graph TD
 ### Sub-Module 1: Products Master (`/admin/products`)
 - **Product Directory**: Server-paged table with instant filtering by Category, Stock Status (`In Stock`, `Low Stock`, `Out of Stock`), Classification, and Channel visibility.
 - **Product Editor (`/admin/products/[id]`)**:
-  - **Basic Info**: Title, SKU, Barcode (EAN-13/UPC), Brand, Category, Short Description, and HTML Rich-Text Body.
+  - **Basic Info**: Title, SKU, stock code, Brand, Category, Short Description, and HTML Rich-Text Body.
   - **Pricing & Tax**: Selling Price, Cost Price (for gross margin calculation), KRA Tax Classification (16% VAT, Zero-Rated, Exempt).
-  - **Stock & Units**: Unit of Measure picker, Minimum Reorder Threshold, Safety Stock, and Track Inventory toggle.
+  - **Stock & Units**: Unit of Measure picker, the low-stock threshold, and how the item is kept (kept in stock, a service, and so on). Barcodes, reorder points and safety stock are not on the editor yet: they come with the item card (see Sub-Module 1A).
   - **Web Shop Flags**: `Show on Web Shop` toggle, `Sold only inside packages` toggle, SEO title/description, and high-resolution gallery image uploader.
+
+### Sub-Module 1A: The Item Card (`/admin/products/[id]/card`)
+One page for one item, with its live facts beside its details. It opens from the **Item card** icon on each row of the Product Directory, and the page's **Edit item** button opens the product editor over it (saving there refreshes the card).
+- **Header**: name, SKU, stock code, category and brand; whether the item is in use, for sale, on the web shop, followed by batch, or not kept in stock. Four figures: **On hand**, **Promised** (held for orders), **Available** (can be sold now) and **On order** (still to come from vendors).
+- **Overview tab**, in boxes that each fill in on their own, so one slow box never holds back the rest:
+  - **Stock at each place**: on hand, promised, what sits where it cannot be sold, and what is available, for every place that holds the item. Places that are switched off or not for sale are marked.
+  - **Batches**: batches with stock left, soonest expiry first, with how many days remain, and any that are on hold, recalled or expired. Only for items followed by batch.
+  - **On order from vendors**: open purchase orders for the item with the vendor, the status, the expected date, how many were ordered and received, and how many are still to come. Each order number opens that order. Draft, cancelled and closed orders are left out.
+  - **Cost** (only for people allowed to see cost): the average cost the books use, the last receipt cost and its date, the vendor it last came from, and what the stock is worth. The company costs by one average for the whole company; the card says so.
+  - **Prices and discounts**: every discount that reaches the item (named on the rule, through its category, brand or product group, for every product, or as part of a deal) with its state and dates, and every price list that has a price for it. **New discount for this item** (for people who may manage pricing) opens the new discount form already aimed at the item.
+- **Movements tab**: the item's own stock ledger, newest first, a page at a time: what happened, where, when, on which document and why.
+- **Bins tab** (only for people allowed to see bins): which bins hold the item, in which batch, how many, and how many are promised.
+- **Permissions**: the card needs `products:read`; stock, batches, on-order and movements need `inventory:read`; bins need `stock:bins_view`; cost needs `product_costs:read` (given to every role that can read products when this was introduced, so nobody lost sight of cost; take it away from a role in Users & Access to hide cost from it). A person without a permission does not get a refusal message in a box: the box is simply not there.
+- **An item that does not exist** (or was deleted) shows the not-found page.
 
 ### Sub-Module 2: Trash (`/admin/trash/products`)
 - Soft-delete recovery screen. Products removed from the catalog can be **Restored as Drafts** or permanently purged (only if no historic transaction or stock ledger records exist).

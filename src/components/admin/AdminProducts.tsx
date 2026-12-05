@@ -19,6 +19,7 @@ import {
   ArrowUpDown,
   Copy,
   Upload,
+  ClipboardList,
 } from 'lucide-react';
 import { type Product, type Category } from '@/types/index';
 import { AppImage, PRODUCT_IMAGE_FALLBACK } from '@/components/ui/AppImage';
@@ -640,6 +641,14 @@ export function AdminProducts({
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
+                          <Link
+                            href={`/admin/products/${encodeURIComponent(p.id)}/card`}
+                            className="cursor-pointer rounded-lg bg-surface-sunken p-1.5 text-fg transition-colors hover:bg-hover hover:text-fg-strong"
+                            title="Item card: stock, cost and prices"
+                            aria-label={`Open the item card of ${p.name}`}
+                          >
+                            <ClipboardList className="h-3.5 w-3.5" />
+                          </Link>
                           <button
                             type="button"
                             onClick={() => onDuplicateProduct(p)}

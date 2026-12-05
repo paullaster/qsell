@@ -277,6 +277,12 @@ export const PERMISSIONS = {
     category: 'Products & Inventory',
     description: 'View products and categories',
   },
+  'product_costs:read': {
+    resource: 'product_costs',
+    action: 'read',
+    category: 'Products & Inventory',
+    description: 'See what an item costs: the average cost, the last receipt cost, the vendor it came from and the value of the stock',
+  },
   'products:create': {
     resource: 'products',
     action: 'create',

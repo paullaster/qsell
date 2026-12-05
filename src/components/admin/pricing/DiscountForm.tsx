@@ -214,6 +214,7 @@ export function DiscountForm({
   initial,
   lookups,
   productNames,
+  startWith,
   onSaved,
   onCancel,
 }: {
@@ -222,12 +223,17 @@ export function DiscountForm({
   lookups: DiscountLookups;
   /** Names of the products an existing rule names. */
   productNames: Record<string, string>;
+  /** A new rule that starts out aimed at one item (opened from the item card). Ignored when changing an existing rule. */
+  startWith?: { id: string; label: string };
   onSaved: (id: string) => void;
   onCancel: () => void;
 }) {
   const uid = useId();
   const timeZone = useBusinessTimeZone();
-  const [s, setS] = useState<State>(() => initialState(initial, productNames, timeZone));
+  const [s, setS] = useState<State>(() => {
+    const base = initialState(initial, productNames, timeZone);
+    return startWith === undefined || initial !== undefined ? base : { ...base, target: targetToState({ productIds: [startWith.id] }, { [startWith.id]: startWith.label }) };
+  });
   const [reason, setReason] = useState<ReasonValue>({ code: '', text: '' });
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);

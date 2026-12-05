@@ -1,0 +1,317 @@
+import { sql } from 'drizzle-orm';
+import type { DrizzleDb } from '@/server/db/drizzle/client';
+import { categoryChain } from '@/server/domains/catalog/category-tree';
+import { roundQty } from '@/lib/decimal';
+import {
+  availableAt,
+  discountReach,
+  OPEN_PURCHASE_STATUSES,
+  openQuantity,
+  type BatchRow,
+  type BinStockRow,
+  type CostFacts,
+  type CoverageFacts,
+  type CoverDiscount,
+  type CoverPriceList,
+  type ItemHeader,
+  type LocationStockRow,
+  type MovementPage,
+  type OnOrderRow,
+} from '@/lib/item-card';
+import type { DiscountTarget } from '@/server/domains/pricing/domain/discounts';
+import type { MixConfig } from '@/server/domains/pricing/domain/mix';
+
+/** What the database hands back for a plain column. */
+type Cell = string | number | boolean | Date | null;
+type Row = Record<string, Cell>;
+type RuleRow = Row & { target: DiscountTarget | null; mix: MixConfig | null };
+
+const num = (value: Cell | undefined): number => (value === null || value === undefined ? 0 : Number(value));
+const text = (value: Cell | undefined): string | null => (value === null || value === undefined ? null : String(value));
+const day = (value: Cell | undefined): string | null => {
+  if (value === null || value === undefined) return null;
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+};
+const instant = (value: Cell | undefined): string => (value instanceof Date ? value.toISOString() : String(value));
+
+const OPEN = sql.join(
+  OPEN_PURCHASE_STATUSES.map((s) => sql`${s}`),
+  sql`, `,
+);
+
+/**
+ * The facts on the item card, each read on its own. Every read is scoped to the company, names its columns, and is one query (or
+ * two) however many places, batches or orders the item has: nothing here loops over rows to ask again. Stock figures come from the
+ * balances and the bin ledger, never from the old counters on the product. Design: docs/architecture/item-card.md §5.
+ */
+export class ItemFacts {
+  constructor(private readonly db: DrizzleDb) {}
+
+  /** The item and the figures people look at first, or null when there is no such item. */
+  async header(companyId: string, productId: string): Promise<ItemHeader | null> {
+    const found = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT p.id, p.name, p.sku, p.stock_code, p.image_url, p.category_name, p.brand, p.inventory_kind, p.tracking,
+               p.is_active, p.is_sellable, p.show_on_web_shop, u.code AS unit_code
+        FROM products p
+        LEFT JOIN units_of_measure u ON u.id = p.base_unit_id
+        WHERE p.id = ${productId} AND p.deleted_at IS NULL
+        LIMIT 1`)),
+    ][0];
+    if (found === undefined) return null;
+    const [stock, ordered] = await Promise.all([this.locations(companyId, productId), this.onOrder(companyId, productId)]);
+    const active = stock.filter((l) => l.isActive);
+    const selling = active.filter((l) => l.isSellable);
+    return {
+      id: String(found.id),
+      name: String(found.name),
+      sku: String(found.sku),
+      stockCode: String(found.stock_code),
+      imageUrl: text(found.image_url) ?? '',
+      categoryName: text(found.category_name) ?? '',
+      brand: text(found.brand),
+      inventoryKind: String(found.inventory_kind),
+      tracking: String(found.tracking) as ItemHeader['tracking'],
+      isActive: found.is_active === true,
+      isSellable: found.is_sellable === true,
+      showOnWebShop: found.show_on_web_shop === true,
+      unitCode: text(found.unit_code),
+      onHand: roundQty(active.reduce((n, l) => n + l.onHand, 0)),
+      reserved: roundQty(active.reduce((n, l) => n + l.reserved, 0)),
+      unavailable: roundQty(active.reduce((n, l) => n + l.unavailable, 0)),
+      available: roundQty(selling.reduce((n, l) => n + l.available, 0)),
+      onOrder: roundQty(ordered.reduce((n, o) => n + o.open, 0)),
+    };
+  }
+
+  /** Stock at each place that holds or ever held the item. The shards of one balance are added up in the query. */
+  async locations(companyId: string, productId: string): Promise<LocationStockRow[]> {
+    const rows = await this.db.execute<Row>(sql`
+      SELECT l.id, l.code, l.name, l.kind, l.is_active, l.is_sellable, l.bin_mode,
+             coalesce(sum(b.on_hand), 0) AS on_hand, coalesce(sum(b.reserved), 0) AS reserved, coalesce(sum(b.unavailable), 0) AS unavailable
+      FROM stock_balances b
+      JOIN stock_locations l ON l.id = b.location_id AND l.company_id = b.company_id
+      WHERE b.company_id = ${companyId}::uuid AND b.product_id = ${productId}
+      GROUP BY l.id, l.code, l.name, l.kind, l.is_active, l.is_sellable, l.bin_mode
+      ORDER BY l.is_default DESC, l.name`);
+    return [...rows].map((r) => {
+      const onHand = num(r.on_hand);
+      const reserved = num(r.reserved);
+      const unavailable = num(r.unavailable);
+      return {
+        locationId: String(r.id),
+        code: String(r.code),
+        name: String(r.name),
+        kind: String(r.kind),
+        isActive: r.is_active === true,
+        isSellable: r.is_sellable === true,
+        binMode: String(r.bin_mode),
+        onHand,
+        reserved,
+        unavailable,
+        available: availableAt(onHand, reserved, unavailable),
+      };
+    });
+  }
+
+  /** What sits in each bin (and batch) for one item, for the places that use bins. Capped: a long list is a report, not a card. */
+  async bins(companyId: string, productId: string, limit = 200): Promise<BinStockRow[]> {
+    const rows = await this.db.execute<Row>(sql`
+      SELECT sb.bin_id, bn.full_code, sb.location_id, l.code AS lot_code, sb.on_hand, sb.allocated, sb.unavailable, sb.expires_on
+      FROM stock_bin_balances sb
+      JOIN stock_bins bn ON bn.id = sb.bin_id
+      LEFT JOIN stock_lots l ON l.id = sb.lot_id
+      WHERE sb.company_id = ${companyId}::uuid AND sb.product_id = ${productId} AND sb.on_hand > 0
+      ORDER BY sb.expires_on NULLS LAST, bn.full_code
+      LIMIT ${Math.min(Math.max(1, limit), 500)}`);
+    return [...rows].map((r) => ({
+      binId: String(r.bin_id),
+      binCode: String(r.full_code),
+      locationId: String(r.location_id),
+      lotCode: text(r.lot_code),
+      onHand: num(r.on_hand),
+      allocated: num(r.allocated),
+      unavailable: r.unavailable === true,
+      expiresOn: day(r.expires_on),
+    }));
+  }
+
+  /** The item's batches with what is left of each, soonest expiry first. A batch with nothing left is left out. */
+  async batches(companyId: string, productId: string): Promise<BatchRow[]> {
+    const rows = await this.db.execute<Row>(sql`
+      SELECT l.id, l.code, l.supplier_lot, l.expires_on, l.state, coalesce(sum(sb.on_hand), 0) AS on_hand
+      FROM stock_lots l
+      LEFT JOIN stock_bin_balances sb ON sb.lot_id = l.id
+      WHERE l.company_id = ${companyId}::uuid AND l.product_id = ${productId}
+      GROUP BY l.id, l.code, l.supplier_lot, l.expires_on, l.state
+      HAVING coalesce(sum(sb.on_hand), 0) > 0
+      ORDER BY l.expires_on NULLS LAST, l.code`);
+    return [...rows].map((r) => ({
+      id: String(r.id),
+      code: String(r.code),
+      supplierLot: text(r.supplier_lot),
+      expiresOn: day(r.expires_on),
+      state: String(r.state),
+      onHand: num(r.on_hand),
+    }));
+  }
+
+  /** Open purchase order lines for the item: what was ordered, what came, what is still to come. Soonest expected first. */
+  async onOrder(companyId: string, productId: string): Promise<OnOrderRow[]> {
+    const rows = await this.db.execute<Row>(sql`
+      SELECT po.id, po.number, po.status, po.expected_date, coalesce(v.trading_name, v.legal_name) AS vendor_name,
+             sum(pl.quantity) AS ordered, sum(coalesce(pl.received_quantity, 0)) AS received, sum(coalesce(pl.cancelled_quantity, 0)) AS cancelled
+      FROM purchase_order_lines pl
+      JOIN purchase_orders po ON po.id = pl.po_id
+      JOIN vendors v ON v.id = po.vendor_id
+      WHERE po.company_id = ${companyId}::uuid AND pl.product_id = ${productId} AND po.status IN (${OPEN})
+      GROUP BY po.id, po.number, po.status, po.expected_date, v.trading_name, v.legal_name
+      ORDER BY po.expected_date NULLS LAST, po.number`);
+    return [...rows]
+      .map((r) => {
+        const ordered = num(r.ordered);
+        const received = num(r.received);
+        const cancelled = num(r.cancelled);
+        return {
+          poId: String(r.id),
+          number: text(r.number),
+          vendorName: String(r.vendor_name),
+          status: String(r.status),
+          expectedDate: day(r.expected_date),
+          ordered,
+          received,
+          cancelled,
+          open: openQuantity(ordered, received, cancelled),
+        };
+      })
+      .filter((o) => o.open > 0);
+  }
+
+  /** The average cost the books use, the last receipt and who it came from. The caller has already checked the cost permission. */
+  async cost(companyId: string, productId: string): Promise<CostFacts | null> {
+    const found = [
+      ...(await this.db.execute<Row>(sql`SELECT cost_price FROM products WHERE id = ${productId} AND deleted_at IS NULL LIMIT 1`)),
+    ][0];
+    if (found === undefined) return null;
+    const average = num(found.cost_price);
+    const last = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT m.unit_cost, m.occurred_at, m.document_type, m.document_id
+        FROM stock_movements m
+        WHERE m.company_id = ${companyId}::uuid AND m.product_id = ${productId} AND m.movement_type = 'receipt' AND m.quantity > 0
+        ORDER BY m.id DESC LIMIT 1`)),
+    ][0];
+    const vendor = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT coalesce(v.trading_name, v.legal_name) AS name
+        FROM purchase_order_lines pl
+        JOIN purchase_orders po ON po.id = pl.po_id
+        JOIN vendors v ON v.id = po.vendor_id
+        WHERE po.company_id = ${companyId}::uuid AND pl.product_id = ${productId} AND coalesce(pl.received_quantity, 0) > 0
+        ORDER BY po.order_date DESC, po.created_at DESC LIMIT 1`)),
+    ][0];
+    const held = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT coalesce(sum(b.on_hand), 0) AS on_hand
+        FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
+        WHERE b.company_id = ${companyId}::uuid AND b.product_id = ${productId} AND l.is_active`)),
+    ][0];
+    return {
+      average,
+      lastReceiptCost: last === undefined ? null : num(last.unit_cost),
+      lastReceiptAt: last === undefined ? null : instant(last.occurred_at),
+      lastVendorName: vendor === undefined ? null : String(vendor.name),
+      stockValue: Math.round(num(held?.on_hand) * average * 100) / 100,
+    };
+  }
+
+  /** The discounts and price lists that reach the item, live ones first. */
+  async coverage(companyId: string, productId: string): Promise<CoverageFacts | null> {
+    const product = [
+      ...(await this.db.execute<Row>(sql`SELECT id, brand, category_id FROM products WHERE id = ${productId} AND deleted_at IS NULL LIMIT 1`)),
+    ][0];
+    if (product === undefined) return null;
+    const [categories, groups, rules, lists] = await Promise.all([
+      this.db.execute<Row>(sql`SELECT id, parent_id FROM categories`),
+      this.db.execute<Row>(sql`SELECT group_id FROM product_group_members WHERE product_id = ${productId}`),
+      this.db.execute<RuleRow>(sql`
+        SELECT id, code, name, kind, status, valid_from, valid_to, target, mix
+        FROM discount_rules
+        WHERE company_id = ${companyId}::uuid AND status IN ('draft', 'active', 'paused')
+        ORDER BY (status = 'active') DESC, priority DESC, code`),
+      this.db.execute<Row>(sql`
+        SELECT l.id, l.code, l.name, l.kind, l.status, l.currency, l.valid_from, l.valid_to, line.price
+        FROM price_list_lines line
+        JOIN price_lists l ON l.id = line.price_list_id
+        WHERE l.company_id = ${companyId}::uuid AND line.product_id = ${productId} AND l.status IN ('draft', 'active')
+        ORDER BY (l.status = 'active') DESC, l.priority DESC, l.code`),
+    ]);
+    const parents = new Map<string, string | null>([...categories].map((c) => [String(c.id), text(c.parent_id)]));
+    const item = {
+      id: productId,
+      brand: text(product.brand),
+      categoryChain: categoryChain(text(product.category_id), parents),
+      groupIds: [...groups].map((g) => String(g.group_id)),
+    };
+    const discounts: CoverDiscount[] = [];
+    for (const r of rules) {
+      const via = discountReach(r.target ?? {}, r.mix ?? null, item);
+      if (via === null) continue;
+      discounts.push({
+        id: String(r.id),
+        code: String(r.code),
+        name: String(r.name),
+        kind: String(r.kind),
+        status: String(r.status),
+        validFrom: instant(r.valid_from),
+        validTo: r.valid_to === null ? null : instant(r.valid_to),
+        via,
+      });
+    }
+    const priceLists: CoverPriceList[] = [...lists].map((r) => ({
+      id: String(r.id),
+      code: String(r.code),
+      name: String(r.name),
+      kind: String(r.kind),
+      status: String(r.status),
+      currency: String(r.currency),
+      price: num(r.price),
+      validFrom: instant(r.valid_from),
+      validTo: r.valid_to === null ? null : instant(r.valid_to),
+    }));
+    return { discounts, priceLists };
+  }
+
+  /** The item's own ledger, newest first, a page at a time by movement number: no repeats and no gaps however fast it grows. */
+  async movements(companyId: string, productId: string, cursor: number | null, size = 25): Promise<MovementPage> {
+    const take = Math.min(Math.max(1, size), 100);
+    const rows = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT m.id, m.occurred_at, m.movement_type, m.quantity, m.unit_cost, l.code AS location_code, m.document_type, m.document_id,
+               m.actor_type, m.actor_id, m.reason_code, m.note
+        FROM stock_movements m
+        JOIN stock_locations l ON l.id = m.location_id
+        WHERE m.company_id = ${companyId}::uuid AND m.product_id = ${productId}
+          ${cursor === null ? sql`` : sql`AND m.id < ${cursor}`}
+        ORDER BY m.id DESC
+        LIMIT ${take + 1}`)),
+    ];
+    const page = rows.slice(0, take);
+    return {
+      rows: page.map((r) => ({
+        id: Number(r.id),
+        occurredAt: instant(r.occurred_at),
+        type: String(r.movement_type),
+        quantity: num(r.quantity),
+        unitCost: r.unit_cost === null ? null : num(r.unit_cost),
+        locationCode: String(r.location_code),
+        documentType: text(r.document_type),
+        documentId: text(r.document_id),
+        actor: r.actor_id === null ? String(r.actor_type) : `${String(r.actor_type)}:${String(r.actor_id)}`,
+        reason: text(r.reason_code),
+        note: text(r.note) ?? '',
+      })),
+      nextCursor: rows.length > take ? Number(page[page.length - 1]?.id) : null,
+    };
+  }
+}

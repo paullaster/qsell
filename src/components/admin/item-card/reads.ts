@@ -1,0 +1,43 @@
+import {
+  itemBatchesAction,
+  itemBinsAction,
+  itemCostAction,
+  itemCoverageAction,
+  itemHeaderAction,
+  itemLocationsAction,
+  itemOnOrderAction,
+} from '@/server/domains/item-card/actions';
+import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, LocationStockRow, OnOrderRow } from '@/lib/item-card';
+import type { Answer } from './boxes';
+
+/** Everything the card reads, as answers still on their way. The page starts them; each box waits only for its own. */
+export interface ItemCardAnswers {
+  header: Answer<ItemHeader>;
+  locations: Answer<LocationStockRow[]>;
+  onOrder: Answer<OnOrderRow[]>;
+  batches: Answer<BatchRow[]>;
+  coverage: Answer<CoverageFacts>;
+  bins: Answer<BinStockRow[]> | null;
+  cost: Answer<CostFacts> | null;
+}
+
+export interface ItemCardAccess {
+  cost: boolean;
+  bins: boolean;
+  edit: boolean;
+  discounts: boolean;
+}
+
+/** Starts every read the person may make, at once. The server page and the client (when the item is saved) both call it. */
+export function startItemCardReads(productId: string, access: ItemCardAccess): ItemCardAnswers {
+  return {
+    header: itemHeaderAction(productId),
+    locations: itemLocationsAction(productId),
+    onOrder: itemOnOrderAction(productId),
+    batches: itemBatchesAction(productId),
+    coverage: itemCoverageAction(productId),
+    bins: access.bins ? itemBinsAction(productId) : null,
+    cost: access.cost ? itemCostAction(productId) : null,
+  };
+}
+

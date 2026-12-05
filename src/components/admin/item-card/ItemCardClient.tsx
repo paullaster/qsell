@@ -1,0 +1,98 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import { useProductUpdated } from '@/components/admin/product-updated';
+import { BatchesBox, BinsBox, Box, CostBox, CoverageBox, HeaderBox, LocationsBox, OnOrderBox } from './boxes';
+import { MovementsTab } from './MovementsTab';
+import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
+
+type Tab = 'overview' | 'movements' | 'bins';
+
+export function ItemCardClient({
+  productId,
+  initial,
+  access,
+  today,
+}: {
+  productId: string;
+  initial: ItemCardAnswers;
+  access: ItemCardAccess;
+  /** Today in the business's time zone, from the server: the card does not read the clock itself. */
+  today: string;
+}) {
+  const [answers, setAnswers] = useState(initial);
+  const [tab, setTab] = useState<Tab>('overview');
+  // After the item is saved in the edit window over this page, read every box again.
+  const refresh = useCallback(
+    (id: string) => {
+      if (id === productId) setAnswers(startItemCardReads(productId, access));
+    },
+    [productId, access],
+  );
+  useProductUpdated(refresh);
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'movements', label: 'Movements' },
+    ...(access.bins ? [{ id: 'bins' as const, label: 'Bins' }] : []),
+  ];
+
+  return (
+    <div className="max-w-7xl space-y-4" data-screen="item-card">
+      <HeaderBox answer={answers.header} canEdit={access.edit} />
+      <div role="tablist" aria-label="Item card sections" className="flex gap-1 overflow-x-auto border-b border-line">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`ic-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`ic-panel-${t.id}`}
+            onClick={() => setTab(t.id)}
+            className={`min-h-10 shrink-0 border-b-2 px-3 text-sm font-medium ${tab === t.id ? 'border-indigo-600 text-fg-strong' : 'border-transparent text-fg-muted hover:text-fg'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`ic-panel-${tab}`} aria-labelledby={`ic-tab-${tab}`}>
+        {tab === 'overview' ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="space-y-4">
+              <Box id="ic-locations" title="Stock at each place" note="Available is on hand less what is promised and what sits where it cannot be sold.">
+                <LocationsBox answer={answers.locations} />
+              </Box>
+              <Box id="ic-batches" title="Batches">
+                <BatchesBox answer={answers.batches} today={today} />
+              </Box>
+            </div>
+            <div className="space-y-4">
+              <Box id="ic-onorder" title="On order from vendors">
+                <OnOrderBox answer={answers.onOrder} />
+              </Box>
+              {answers.cost === null ? null : (
+                <Box id="ic-cost" title="Cost" note="Costed by one average for the whole company, updated when goods are received.">
+                  <CostBox answer={answers.cost} />
+                </Box>
+              )}
+              <Box id="ic-coverage" title="Prices and discounts">
+                <CoverageBox answer={answers.coverage} canManage={access.discounts} productId={productId} />
+              </Box>
+            </div>
+          </div>
+        ) : null}
+        {tab === 'movements' ? (
+          <Box id="ic-movements" title="Movements" note="Every change to this item's stock, newest first.">
+            <MovementsTab productId={productId} />
+          </Box>
+        ) : null}
+        {tab === 'bins' && answers.bins !== null ? (
+          <Box id="ic-bins" title="Bins holding this item">
+            <BinsBox answer={answers.bins} />
+          </Box>
+        ) : null}
+      </div>
+    </div>
+  );
+}

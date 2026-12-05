@@ -1,0 +1,117 @@
+# The item card
+
+Status: design, written 2026-12-05. Nothing in this document is built yet.
+
+## 1. What this is for
+
+One page per item that tells a person everything about it that matters to stock, cost and price, and lets them change it. In Business Central this is the Item Card with its fact boxes. Today the nearest thing is the product edit modal: a good form, but it reads nothing live. It cannot say how many are on hand in each place, what is promised, what is on order, what the item cost last time, which discounts touch it, or where it sits in the warehouse.
+
+## 2. What exists today
+
+| Need | Where it is now |
+|---|---|
+| Item fields | `products` (nine tabs in `AdminProductModal`, shown as a modal at `/admin/products/[id]`) |
+| Stock by place | `stock_balances` per location, read through `StockAvailability` |
+| Promises | `stock_reservations` (reservation ledger) |
+| Bins and batches | `stock_bin_balances`, `stock_lots` |
+| Movements | `stock_movements` (the Ledger screen lists them for all items) |
+| Cost | one moving-average figure, `products.cost_price`; each movement freezes its own `unit_cost` |
+| Posting | finance has product posting groups and general posting setup, but no product is assigned to a group and posting does not read one |
+| Discounts and prices | `discount_rules` and `price_lists` / `price_list_lines`, each naming the products it covers in its scopes |
+| Reorder | one number, `products.low_stock_threshold` |
+| Barcodes, item references | nothing |
+| Vendor of an item | nothing on the item (vendor contracts and purchase orders carry products, but the item does not point back) |
+
+## 3. The card
+
+A full page at `/admin/products/[id]/card`. It is a route of its own (not `/admin/products/[id]`) because that address is intercepted into the edit modal on a soft click, and the card must open the same way from every screen. The product list has an Item card link on each row. The edit modal stays for quick edits from lists and from other screens, and the card's Edit item button opens it over the card (`?quick=1`); on save the card reads every box again. The page has three parts.
+
+1. **Header.** Name, item number, picture, whether it is active, sellable and on the web shop, and the figures people look at first: on hand, available, on order.
+2. **The form**, in groups, not nine tabs: General, Stock handling, Costing and posting, Prices and discounts, Replenishment, Barcodes and references, Packaging, Description and media, KRA eTIMS. Each group saves on its own with the version check the other settings screens use, so two people editing different groups do not collide.
+3. **Facts beside the form** (below it on a phone):
+   * Stock by location: on hand, reserved, unavailable, available, and the same by bin when the location uses bins.
+   * Batches with the next expiry.
+   * On purchase orders (ordered, received, still open) and on sales orders and quotes.
+   * Cost: current average, last receipt cost, last vendor.
+   * Discounts and price lists that cover it, with their dates.
+4. **Related lists** as tabs: Movements, Documents (where it appears), Bins, Batches.
+
+Everything that can be read is read on the server, in parallel, and handed to the page as un-awaited promises, so the form shows first and each fact box fills as its query returns.
+
+## 4. What is new in the database
+
+Kept small and each piece separate.
+
+* **`item_barcodes`** (company, product, optional unit, code, kind, is_primary). One code means one item and unit in a company (unique index). Codes are text, never numbers, so leading zeros survive. Lookup by code is an index read.
+* **`item_vendors`** (company, product, vendor, vendor item code, vendor barcode, last cost, lead time days, is_preferred). One preferred vendor per item (partial unique index). This is the Business Central "item vendor" and the source of the reorder suggestion.
+* **Replenishment on `products`:** `reorder_point`, `reorder_max`, `safety_stock`, `lead_time_days`, and the same four per location in **`item_location_settings`** (company, product, location, the four numbers). The existing `low_stock_threshold` is kept and shown as the reorder point until a person sets a real one.
+* **`products.product_posting_group_id`**, nullable, pointing at the finance product posting group. See section 6.
+
+No existing column changes meaning. No new write path for stock: nothing on the card writes balances.
+
+## 5. Facts: how they are read
+
+All reads go through the existing readers, never straight from the tables the old counters live in.
+
+* Stock by location and bin: `StockAvailability` and the bin balances.
+* Promises: the reservation ledger.
+* On order: purchase order lines (ordered less received), sales order lines not yet issued.
+* Movements: `stock_movements`, paged by id with a keyset cursor, newest first.
+* Each fact box is its own server action with its own permission (`inventory:read` for stock, `products:read` for the rest) so a person who may not see cost does not get it by opening the card.
+* Cost and margin figures need `products:cost_read` if that permission exists; if it does not, adding it is part of slice 1 and the built-in roles that read cost today keep it.
+
+## 6. Costing and posting: the honest position
+
+* The system costs by company-wide moving average. The card shows that, and the last receipt cost, and says so in words. It does **not** offer FIFO or standard cost: the ledger does not do them, and a setting that changes nothing is a lie on a screen. Lot or location costing is a separate design (bins document, section 18).
+* The finance posting groups exist but posting does not read them. Adding a picker that does nothing would break the project's own rule against decoration. So slice 5 first makes posting read the item's product posting group (falling back to today's company-wide accounts when the item has none, so nothing changes for anyone who does not opt in), with its own tests against the books, and only then shows the field on the card. This needs the finance owner's agreement: it touches what reaches the general ledger.
+
+## 7. Discounts
+
+Decided 2026-12-05: a person creates a discount from the card, and the card shows every discount that reaches the item.
+
+* **Showing.** Every live or draft discount rule whose target reaches the item (named, through its category chain, brand or product group, "every product", or through a slot of a deal or a gift) and every price list with a line for the item, each with how it reaches the item, its state and its dates. The matching is the sale's own (`targetMatches`), so the card and a sale never disagree about what a rule covers.
+* **Creating.** "New discount for this item" opens the existing discount form with the item already named in its target (`/admin/pricing/discounts/new?product=<id>`). The rule is made by the same service, with the same checks, approval and decision log as any other; the card does not get a second way to make one. Needs `pricing:manage`. This is slice IC-6.
+* **Changing or stopping** a discount stays on the discount's own screen (the card links to it). Two screens editing one rule would let them drift.
+
+## 8. Security
+
+* Every action checks its permission on the server; every query is scoped to the company.
+* Barcodes and vendor codes are validated on the server (length, characters, uniqueness in the company).
+* The card never trusts an id from the browser: the item is read by id inside the company, a missing or malformed id shows the not-found page.
+* Changes to replenishment, barcodes, vendors and posting group are written to the decision log with who, when, the old value and the new.
+
+## 9. Slices
+
+Each slice ships with unit, integration, API and browser tests (phone and desktop), the implementor guide, and its platform-modules entry. A slice is not done until they pass.
+
+| Slice | Contents | Gate |
+|---|---|---|
+| **IC-1 The page and the facts** | The full page, header, grouped form (the existing fields, saved by group), stock by location and bin, batches, on order, cost, covering discounts and lists, Movements tab. Read-only facts, no new tables | Opens in under 300 ms to first paint on a 20,000-item catalogue; every fact equals what the Ledger and the reports say; a person without cost permission sees no cost |
+| **IC-2 Barcodes and references** | `item_barcodes`, add and remove on the card, scan lookup in the till, in receiving and in counts | A code finds one item and unit; a repeated code is refused in words; leading zeros survive |
+| **IC-3 Replenishment** | The four numbers per item and per location, preferred vendor and `item_vendors`, a "needs reordering" list from them | The list agrees with a hand count on a seeded set; nothing writes stock |
+| **IC-4 Where-used and documents** | The Documents and Bins tabs, quotes and orders that carry the item | Paged by keyset; no query reads a whole table |
+| **IC-5 Posting group** | Posting reads the item's product posting group; the card field | Books balance; an item with no group posts exactly as before; a posting test per kind of movement |
+| **IC-6 Discounts from the card** | The discount form opens with the item named; the card lists what is made | A rule made from the card is the same as one made from the discounts screen, and appears on the card at once |
+
+## 10. What this deliberately does not do
+
+* Variants (size, colour). The catalogue has none today and they change every document line; separate design.
+* Serial numbers.
+* Standard cost, FIFO and landed-cost layers in the ledger (bins document, section 18).
+* Editing discounts or price lists from the item.
+
+## 11. Decisions (taken 2026-12-05)
+
+1. **Posting group (slice 5):** agreed. Posting reads the item's group and falls back to the company-wide accounts when the item has none.
+2. **Discounts on the card:** a person can create a discount from the card, and the card shows every discount linked to the item (section 7).
+3. **Per-location reorder numbers (slice 3):** yes, per item and per location.
+4. **Cost visibility:** a permission of its own, `product_costs:read`, given to every role that can read products today, so nobody loses sight of cost and a company can take it away from a role.
+
+## 12. Slice IC-1 as built (2026-12-05)
+
+* `src/lib/item-card.ts`: the shapes, the open-quantity, availability, discount-reach and expiry rules (pure, unit tested).
+* `src/server/domains/item-card/facts.ts`: seven readers, each company-scoped and one or two queries however much the item holds; the item ledger is paged by movement number.
+* `src/server/domains/item-card/actions.ts`: one action per box, each with its own permission. Stock boxes need `inventory:read`, bins need `stock:bins_view`, the header and discount box need `products:read`, and cost needs `product_costs:read` (migration `0244_item_card_permissions`, which grants it to every role that has `products:read`).
+* The page `app/admin/products/[id]/card/page.tsx` draws its frame at once; each box waits only for its own answer; a missing item shows the not-found page.
+* Tests: unit (`item-card.test.ts`), database (`facts.integration.test.ts`: places, promises, unsellable places, deleted and unknown items, another company, open orders only, cost, paging with no repeats or gaps, discount reach) and browser (`e2e/item-card.spec.ts`, desktop and phone).
+* Not in this slice: barcodes, replenishment, the posting group, the Documents tab, creating a discount from the card (the button is shown to people with `pricing:manage` and goes to the discount form; naming the item there is IC-6).

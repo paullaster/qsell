@@ -1709,6 +1709,13 @@
       "when": 1796392542941,
       "tag": "0243_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1796448159186,
+      "tag": "0244_item_card_permissions",
+      "breakpoints": true
     }
   ]
 }

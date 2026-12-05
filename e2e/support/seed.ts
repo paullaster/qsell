@@ -101,6 +101,39 @@ async function main(): Promise<void> {
     });
   }
 
+  // An item with stock in the location ledger, for the item card's browser test (the other items only have the old counters).
+  const cardItemId = `prod_${randomUUID()}`;
+  await db.insert(schema.products).values({
+    id: cardItemId,
+    sku: 'E2E-CARDTEA',
+    stockCode: 'E2ES-CARDTEA',
+    name: 'Card tea 250g',
+    slug: `e2e-${randomUUID()}`,
+    itemTypeId,
+    categoryId,
+    categoryName: 'E2E Pantry',
+    price: '250',
+    costPrice: '120',
+    taxRate: '0',
+    isTaxInclusive: true,
+    stockQuantity: 0,
+  });
+  const cardPlace = await container.stockLocations.ensureDefault(company.id);
+  await db.transaction((tx) =>
+    container.stockLedger.post(tx, {
+      companyId: company.id,
+      productId: cardItemId,
+      locationId: cardPlace.id,
+      type: 'receipt',
+      quantity: 40,
+      unitCost: 120,
+      actor: { type: 'system' },
+      documentType: 'e2e_seed',
+      documentId: 'card-tea',
+      documentLineId: 'card-tea-1',
+    }),
+  );
+
   const user = (await db.select().from(schema.users).limit(1)).at(0);
   if (user === undefined) throw new Error('e2e seed: the admin was not created');
   const line = (name: string, quantity = 1) => ({
