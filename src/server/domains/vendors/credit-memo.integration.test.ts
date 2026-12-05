@@ -306,6 +306,39 @@ describe.skipIf(!has(url))('credit memos from vendors (database)', () => {
   });
 
   describe('booking', () => {
+    it('credits back the goods of an item in a posting group of its own against that group\'s clearing account, as the invoice cleared it', async () => {
+      const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
+      const idOf = (n: string) => required(accounts.find((a) => a.no === n)).id;
+      const [business] = await db.select().from(schema.businessPostingGroups).where(eq(schema.businessPostingGroups.companyId, companyId));
+      const [group] = await db.insert(schema.productPostingGroups).values({ companyId, code: `CM${run}`.toUpperCase(), name: 'Food' }).returning();
+      await db.insert(schema.generalPostingSetup).values({
+        companyId,
+        businessGroupId: required(business).id,
+        productGroupId: required(group).id,
+        effectiveFrom: '2000-01-01',
+        salesAccountId: idOf('4400'),
+        salesReturnsAccountId: idOf('4300'),
+        cogsAccountId: idOf('4200'),
+        inventoryAccountId: idOf('6100'),
+        inventoryAdjustmentAccountId: idOf('4100'),
+        inventoryClearingAccountId: idOf('6200'),
+      });
+      const b = await setup({ qty: '4', discount: '0' });
+      await db.update(schema.products).set({ productPostingGroupId: required(group).id }).where(eq(schema.products.id, b.prod));
+      const inv = await approved(b, '100');
+      await c.invoicePosting.post(staff('finance'), inv.id);
+      const [pinv] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.supplierInvoiceId, inv.id));
+      const invoiceLines = await glLines(required(pinv?.registerId ?? null));
+      expect(invoiceLines.map((l) => l[0])).toContain('6200');
+      const { id } = await c.creditMemoPortal.start(b.v, companyId, { purchaseInvoiceId: required(pinv).id, vendorCreditNo: `CN-${run}-g${String(++seq)}` });
+      const loaded = await c.creditMemoPortal.load(b.v, id);
+      const file = await c.creditMemoPortal.addFile(b.v, companyId, { originalName: 'credit.pdf', data: PDF });
+      const memo = { id, no: `CN-${run}-g${String(seq)}`, line: required(loaded.originals[0]).id, file: file.id, v: b.v };
+      await approvedMemo(memo as never, [{ invoiceLineId: memo.line, mode: 'quantity', quantity: '1', unitPrice: '' }]);
+      await c.creditMemos.post(staff('finance'), id);
+      expect(await glLines(required((await memoRow(id)).registerId))).toEqual([['1410', 0, 16], ['2110', 116, 0], ['6200', 0, 100]].sort());
+    });
+
     it('is approved by another person, reduces what is owed, credits the lines back in the books, and makes the goods uninvoiced again', async () => {
       const s = await started();
       await sendMemo(s, [{ invoiceLineId: s.line, mode: 'quantity', quantity: '1', unitPrice: '' }]);

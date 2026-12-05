@@ -179,6 +179,15 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     const row2 = required((await rows('invoice')).find((r) => r.subjectId === o2.id));
     expect(await glFor(required(row2.registerId))).toEqual([['1210', 3000, 0], ['4100', 0, 3000]]);
     expect(await reconcile()).toEqual([0]);
+
+    // An order of items that are all in the one group earns into that group's account alone, not the default one.
+    const o3 = await order(c, { total: 2000 });
+    await db.insert(schema.orderItems).values({ orderId: o3.id, productId: food, productName: 'food', sku: 'F', quantity: 1, unitPrice: '2000', totalPrice: '2000' });
+    await invoice(c, o3, 2000);
+    await fin.salesPosting.processDue();
+    const row3 = required((await rows('invoice')).find((r) => r.subjectId === o3.id));
+    expect(await glFor(required(row3.registerId))).toEqual([['1210', 2000, 0], ['4400', 0, 2000]]);
+    expect(await reconcile()).toEqual([0]);
   });
 
   it('readiness names a group an item was given whose accounts are not all set', async () => {

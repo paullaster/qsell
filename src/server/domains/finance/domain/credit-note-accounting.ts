@@ -44,7 +44,7 @@ export function creditNoteLines(
   const gross = split.netCents + split.taxCents;
   const lines: CreditNoteLine[] = [];
   if (split.netCents > 0) {
-    const parts = accounts.salesReturnsParts !== undefined && accounts.salesReturnsParts.length > 1 ? accounts.salesReturnsParts : null;
+    const parts = accounts.salesReturnsParts !== undefined && accounts.salesReturnsParts.length > 0 ? accounts.salesReturnsParts : null;
     if (parts === null) {
       lines.push({ accountId: accounts.salesReturns, debitCents: split.netCents, creditCents: 0, description: `Returns ${label}` });
     } else {

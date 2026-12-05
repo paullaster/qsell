@@ -46,7 +46,7 @@ export function saleCredits(f: SaleFigures, a: SaleAccounts, label: string): Pla
   const { salesCents, taxCents, shippingCents } = splitSale(f);
   const lines: PlannedLine[] = [];
   if (salesCents > 0) {
-    const parts = a.salesParts !== undefined && a.salesParts.length > 1 ? a.salesParts : null;
+    const parts = a.salesParts !== undefined && a.salesParts.length > 0 ? a.salesParts : null;
     if (parts === null) {
       lines.push({ accountId: a.sales, debitCents: 0, creditCents: salesCents, description: `Sales ${label}` });
     } else {

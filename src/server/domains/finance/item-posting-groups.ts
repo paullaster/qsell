@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { orderItems, productPostingGroups, products } from '@/server/db/drizzle/schema';
+import { creditNoteLines, orderItems, productPostingGroups, products } from '@/server/db/drizzle/schema';
 import { weightsByGroup, type GroupWeight } from './domain/item-groups';
 import type { GeneralPurpose } from './domain/setup';
 import type { PostingSetupService } from './posting-setup-service';
@@ -69,4 +69,20 @@ export async function accountsByGroup(
     parts.push({ accountId: resolved.accountId, weight: g.weight });
   }
   return parts;
+}
+
+/**
+ * What each posting group is owed back on a credit note, by the value of the lines credited, so the returns are debited to the groups
+ * of the goods that came back, not of everything on the order. Lines that are not items (delivery) count as the default group.
+ */
+export async function creditNoteGroupWeights(w: Reader, companyId: string, creditNoteId: string): Promise<GroupWeight[]> {
+  const rows = await w
+    .select({ code: productPostingGroups.code, value: sql<string>`COALESCE(SUM(${creditNoteLines.amount}), 0)::text` })
+    .from(creditNoteLines)
+    .leftJoin(products, eq(products.id, creditNoteLines.productId))
+    .leftJoin(productPostingGroups, and(eq(productPostingGroups.id, products.productPostingGroupId), eq(productPostingGroups.companyId, companyId)))
+    .where(eq(creditNoteLines.creditNoteId, creditNoteId))
+    .groupBy(productPostingGroups.code);
+  const weights = rows.map((r) => ({ group: r.code, weight: Number(r.value) }));
+  return weights.length === 0 ? [{ group: null, weight: 1 }] : weights;
 }

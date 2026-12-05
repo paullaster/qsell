@@ -42,10 +42,10 @@ describe('credit note returns shared over posting groups', () => {
     expect(debit).toBe(credit);
     expect(credit).toBe(1160);
   });
-  it('is the one returns line it always was with no parts, or with a single one', () => {
-    for (const parts of [undefined, [{ accountId: 'ret-a', weight: 5 }]]) {
-      const lines = creditNoteLines({ netCents: 1000, taxCents: 0 }, { ...accounts, ...(parts === undefined ? {} : { salesReturnsParts: parts }) }, 'CN-2');
-      expect(lines.filter((l) => l.debitCents > 0).map((l) => [l.accountId, l.debitCents])).toEqual([['ret-default', 1000]]);
-    }
+  it('is the one returns line it always was with no parts, and the group\'s own account with a single part', () => {
+    const none = creditNoteLines({ netCents: 1000, taxCents: 0 }, accounts, 'CN-2');
+    expect(none.filter((l) => l.debitCents > 0).map((l) => [l.accountId, l.debitCents])).toEqual([['ret-default', 1000]]);
+    const one = creditNoteLines({ netCents: 1000, taxCents: 0 }, { ...accounts, salesReturnsParts: [{ accountId: 'ret-a', weight: 5 }] }, 'CN-3');
+    expect(one.filter((l) => l.debitCents > 0).map((l) => [l.accountId, l.debitCents])).toEqual([['ret-a', 1000]]);
   });
 });

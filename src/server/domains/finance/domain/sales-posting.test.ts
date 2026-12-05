@@ -46,10 +46,10 @@ describe('a sale\'s income shared over posting groups', () => {
     expect(lines.filter((l) => l.accountId.startsWith('sales-')).map((l) => [l.accountId, l.creditCents])).toEqual([['sales-a', 6000], ['sales-b', 2000], ['sales-c', 2000]]);
     expect(lines.reduce((n, l) => n + l.debitCents, 0)).toBe(lines.reduce((n, l) => n + l.creditCents, 0));
   });
-  it('leaves out a group that earned nothing, and posts one line when there is only one group', () => {
+  it('credits a single non-default group its own account, and the default account when no parts are given', () => {
     const one = creditInvoiceLines(figures, { ...accounts, salesParts: [{ accountId: 'sales-a', weight: 1 }] }, 'SO-2');
-    expect(one.filter((l) => l.creditCents > 0 && l.accountId.startsWith('sales-')).map((l) => [l.accountId, l.creditCents])).toEqual([['sales-default', 10000]]);
+    expect(one.filter((l) => l.creditCents > 0 && l.accountId.startsWith('sales-')).map((l) => [l.accountId, l.creditCents])).toEqual([['sales-a', 10000]]);
     const none = creditInvoiceLines(figures, accounts, 'SO-3');
-    expect(none.filter((l) => l.accountId.startsWith('sales-')).map((l) => l.creditCents)).toEqual([10000]);
+    expect(none.filter((l) => l.accountId.startsWith('sales-')).map((l) => [l.accountId, l.creditCents])).toEqual([['sales-default', 10000]]);
   });
 });
