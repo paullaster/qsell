@@ -14,6 +14,7 @@ import type {
   MovementPage,
   OnOrderRow,
 } from '@/lib/item-card';
+import type { ItemPrices } from '@/lib/item-prices';
 import { ItemFacts } from './facts';
 import { ItemBarcodeService } from './barcodes';
 import type { BarcodeHit, BarcodeRow, ItemUnit } from '@/lib/barcodes';
@@ -74,6 +75,14 @@ export async function itemOnOrderAction(id: unknown): Promise<SettingsResult<OnO
 
 export async function itemCostAction(id: unknown): Promise<SettingsResult<CostFacts>> {
   return await read('product_costs:read', async (f, c) => await f.cost(c, itemId(id)));
+}
+
+/** The item's prices and its branch and route prices. Cost comes with it only for a person who may see cost. */
+export async function itemPricesAction(id: unknown): Promise<SettingsResult<ItemPrices>> {
+  return await read('products:read', async (f, c) => {
+    const { canPermission } = await import('@/server/domains/access-control/guard');
+    return await f.prices(c, itemId(id), await canPermission('product_costs:read'));
+  });
 }
 
 export async function itemCoverageAction(id: unknown): Promise<SettingsResult<CoverageFacts>> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asRecord, compareValues, emptyToNull, firstNonZero, filledStrings, firstFilled, has, isRecord, labelled, nth, orElse, readText, required, toList, trimToNull } from './values';
+import { asRecord, compareValues, emptyToNull, firstNonZero, filledStrings, firstFilled, has, isRecord, labelled, nth, orElse, readText, required, toList, trimToNull, usable } from './values';
 
 describe('values', () => {
   it('knows when a text has something in it', () => {
@@ -95,5 +95,21 @@ describe('labelled', () => {
     expect(labelled('Tel: ', '   ')).toBeNull();
     expect(labelled('Tel: ', null)).toBeNull();
     expect(labelled('Tel: ', undefined)).toBeNull();
+  });
+});
+
+describe('a stand-in for a missing value', () => {
+  it('is not usable, whatever the case or the spaces', () => {
+    for (const word of ['Not given', ' not given ', 'N/A', 'n/a', 'NA', 'N', 'None', 'unknown', 'null', 'Not provided', '-', '\u2014', '']) {
+      expect(usable(word), JSON.stringify(word)).toBe(false);
+    }
+    expect(usable(null)).toBe(false);
+    expect(usable(undefined)).toBe(false);
+  });
+
+  it('lets real words through, including ones that only start like a stand-in', () => {
+    for (const word of ['Nairobi', 'Nakuru', 'Naivasha Road', 'Kenya', 'Nyeri', '0712 345 678', 'Noneville Rd']) {
+      expect(usable(word), word).toBe(true);
+    }
   });
 });

@@ -26,7 +26,7 @@ import { renderCustomerStatementPdf } from '@/server/adapters/pdf/pdfkit-custome
 import { isChequeCountsMode } from '@/lib/order-payment';
 import { parseAllocationRequest, type AllocationRequest } from '@/lib/allocation-request';
 import { invoiceTitle, lineText, printableLines } from '@/lib/invoice-reference';
-import { has } from '@/lib/values';
+import { has, usable } from '@/lib/values';
 import { displayedAvailableCredit } from '@/lib/customer-credit-settings';
 
 const fin = () => getContainer().finance;
@@ -757,7 +757,7 @@ export async function customerStatementDownloadAction(
         customerName: card.name,
         customerNumber: card.number,
         customerKraPin: card.buyerKraPin ?? '',
-        customerAddress: [card.street, [card.city, card.countyOrState, card.postalCode].filter(has).join(', '), card.country].filter((part): part is string => has(part)),
+        customerAddress: [card.street, [card.city, card.countyOrState, card.postalCode].filter(usable).join(', '), card.country].filter(usable),
         paymentTerms: card.accountType === 'credit' ? `Credit (on account), ${String(card.paymentTermDays)} days` : 'Cash',
         creditLimit: card.accountType === 'credit' ? card.creditLimit : '',
         currency: currencies.join(', '),

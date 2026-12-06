@@ -22,7 +22,6 @@ export function PackagingOptions() {
   const { lines, add, setQuantity } = useCart();
   const { money } = useStore();
   const [offers, setOffers] = useState<PackagingOffer[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const productIds = useMemo(
     () =>
       lines
@@ -43,11 +42,10 @@ export function PackagingOptions() {
       .then((result) => {
         if (current) {
           setOffers(result);
-          setError(null);
         }
       })
       .catch(() => {
-        if (current) setError('Packaging options could not be loaded. Try again in a moment.');
+        if (current) setOffers([]);
       });
     return () => {
       current = false;
@@ -65,7 +63,8 @@ export function PackagingOptions() {
     fits,
   );
   const offerById = new Map(offers.map((offer) => [offer.product.id, offer.product]));
-  if (goods.length === 0) return null;
+  // Packaging is only talked about when the shop has set up some that fits: no section, no note, and no error for a shopper to read.
+  if (goods.length === 0 || suggestions.length === 0) return null;
 
   return (
     <section
@@ -78,21 +77,8 @@ export function PackagingOptions() {
           <h3 id="packaging-options-title" className="text-sm font-semibold text-fg-strong">
             Packaging (optional)
           </h3>
-          <p className="text-xs text-fg-muted">
-            Suggested amounts are based on the shop’s fit and capacity settings.
-          </p>
         </div>
       </div>
-      {error !== null ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {suggestions.length === 0 && error === null ? (
-        <p className="text-sm text-fg-muted">
-          No configured packaging options fit the products in your cart.
-        </p>
-      ) : null}
       <ul className="space-y-2">
         {suggestions.map((suggestion) => {
           const product = offerById.get(suggestion.packagingProductId);

@@ -7,6 +7,7 @@ import {
   statementPeriodText,
   type StatementDownload,
 } from '@/lib/customer-statement';
+import { labelled, usable } from '@/lib/values';
 import type { CompanyProfile } from '@/server/ports/communications';
 
 const INK = '#111827';
@@ -15,9 +16,9 @@ const LINE = '#D1D5DB';
 const ACCENT = '#4F46E5';
 const BAND = '#F3F4F6';
 
-const text = (value: string | null | undefined): string => (value === null || value === undefined || value.trim() === '' ? '' : value);
+const text = (value: string | null | undefined): string => (usable(value) ? value : '');
 const amount = (value: string): string => (Number(value) === 0 ? '' : value);
-const part = (value: string | null | undefined): string[] => (value === null || value === undefined || value.trim() === '' ? [] : [value.trim()]);
+const part = (value: string | null | undefined): string[] => (usable(value) ? [value.trim()] : []);
 
 /**
  * The statement of account as a lender or bank reads it: who issued it and to whom, the period and currency, the account summary
@@ -50,10 +51,10 @@ export function renderCustomerStatementPdf(statement: StatementDownload, company
     const primary = company.primaryColor === '' ? INK : company.primaryColor;
     const tel = company.tel === null || company.tel === undefined || company.tel === '' ? company.phone : company.tel;
     const companyLines = [
-      [company.streetAddress, [company.city, company.countyOrState, company.postalCode].filter((v) => v !== '').join(', '), company.country].filter((v) => v !== '').join(', '),
-      [tel === '' ? '' : `Tel: ${tel}`, company.email === '' ? '' : `Email: ${company.email}`].filter((v) => v !== '').join('  ·  '),
-      [company.kraPin === '' ? '' : `KRA PIN: ${company.kraPin}`, ...part(company.vatNumber).map((v) => `VAT no.: ${v}`), ...part(company.registrationNumber).map((v) => `Reg. no.: ${v}`)].filter((v) => v !== '').join('  ·  '),
-    ].filter((v) => v !== '');
+      [company.streetAddress, [company.city, company.countyOrState, company.postalCode].filter(usable).join(', '), company.country].filter(usable).join(', '),
+      [labelled('Tel: ', tel), labelled('Email: ', company.email)].filter(usable).join('  ·  '),
+      [labelled('KRA PIN: ', company.kraPin), ...part(company.vatNumber).map((v) => `VAT no.: ${v}`), ...part(company.registrationNumber).map((v) => `Reg. no.: ${v}`)].filter(usable).join('  ·  '),
+    ].filter(usable);
     const balanceWidth = CW - 466;
     const columns = [
       { label: 'Date', width: 56, right: false },
@@ -107,7 +108,7 @@ export function renderCustomerStatementPdf(statement: StatementDownload, company
         doc.fillColor(accent).font('Helvetica-Bold').fontSize(8).text(heading.toUpperCase(), x, top, { width: half, lineBreak: false });
         let y = top + 13;
         for (const [label, value] of pairs) {
-          if (value === '') continue;
+          if (!usable(value)) continue;
           doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(label, x, y, { width: 92, lineBreak: false });
           doc.fillColor(INK).font('Helvetica').fontSize(8.5);
           const h = doc.heightOfString(value, { width: half - 96 });
@@ -120,7 +121,7 @@ export function renderCustomerStatementPdf(statement: StatementDownload, company
         ['Name', statement.customerName],
         [W.accountNumber, statement.customerNumber],
         ['KRA PIN', statement.customerKraPin],
-        ['Address', statement.customerAddress.join(', ')],
+        ['Address', statement.customerAddress.filter(usable).join(', ')],
       ]);
       const right = block(M + CW / 2 + 8, W.statementDetails, [
         [W.statementDate, statementDate(statement.statementDate)],

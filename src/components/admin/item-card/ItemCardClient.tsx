@@ -8,6 +8,7 @@ import { BarcodesBox } from './BarcodesBox';
 import { DocumentsTab } from './DocumentsTab';
 import { ReplenishmentBox } from './ReplenishmentBox';
 import { PostingBox } from './PostingBox';
+import { PricesBox } from './PricesBox';
 import { UnitPricesBox } from './UnitPricesBox';
 import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
 
@@ -64,7 +65,11 @@ export function ItemCardClient({
       </div>
       <div role="tabpanel" id={`ic-panel-${tab}`} aria-labelledby={`ic-tab-${tab}`}>
         {tab === 'overview' ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
+            <Box id="ic-prices" title="Prices" note="What the item sells for, the price the pricing engine starts from, and what it costs.">
+              <PricesBox answer={answers.prices} />
+            </Box>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-4">
               <Box id="ic-locations" title="Stock at each place" note="Available is on hand less what is promised and what sits where it cannot be sold.">
                 <LocationsBox answer={answers.locations} />
@@ -97,6 +102,7 @@ export function ItemCardClient({
               <Box id="ic-coverage" title="Prices and discounts">
                 <CoverageBox answer={answers.coverage} canManage={access.discounts} productId={productId} />
               </Box>
+            </div>
             </div>
           </div>
         ) : null}

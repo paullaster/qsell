@@ -142,6 +142,37 @@ async function main(): Promise<void> {
     });
     await db.insert(schema.productUnits).values({ productId: id, unitId: boxUnit.id, qtyPerBase: '12' });
   }
+  // An item with prices at a branch and on a route, for the item card's prices box. Its tax is 16%, so the margin is worked on the net.
+  const priceBranch = (await db.select().from(schema.branches).limit(1)).at(0);
+  if (priceBranch === undefined) throw new Error('e2e seed: the branch is missing');
+  const placeItemId = `prod_${randomUUID()}`;
+  await db.insert(schema.products).values({
+    id: placeItemId,
+    sku: 'E2E-PLACETEA',
+    stockCode: 'E2ES-PLACETEA',
+    name: 'Place tea',
+    slug: `e2e-${randomUUID()}`,
+    itemTypeId,
+    categoryId,
+    categoryName: 'E2E Pantry',
+    price: '116',
+    standardPrice: '110',
+    costPrice: '50',
+    taxRate: '16',
+    isTaxInclusive: true,
+    stockQuantity: 0,
+  });
+  await db.insert(schema.salesRoutes).values({ companyId: company.id, code: 'E2EROUTE', name: 'E2E Kisumu round', branchId: priceBranch.id, mode: 'both', createdBy: 'e2e' });
+  for (const [code, scopes, price] of [
+    ['E2E-BRANCH-PRICE', { branch: { op: 'in', values: [priceBranch.id] } }, '125'],
+    ['E2E-ROUTE-PRICE', { route: { op: 'in', values: ['e2eroute'] } }, '120'],
+  ] as const) {
+    const [list] = await db
+      .insert(schema.priceLists)
+      .values({ companyId: company.id, code, name: `${code} list`, currency: 'KES', scopes: scopes as never, status: 'active', createdBy: 'e2e' })
+      .returning({ id: schema.priceLists.id });
+    await db.insert(schema.priceListLines).values({ priceListId: list?.id ?? '', productId: placeItemId, price, createdBy: 'e2e' });
+  }
   const cardPlace = await container.stockLocations.ensureDefault(company.id);
   await db.transaction((tx) =>
     container.stockLedger.post(tx, {

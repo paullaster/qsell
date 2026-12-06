@@ -2,6 +2,9 @@ import { sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categoryChain } from '@/server/domains/catalog/category-tree';
 import { roundQty } from '@/lib/decimal';
+import { effectiveStandardPrice, hasOwnStandardPrice } from '@/lib/standard-price';
+import type { ItemPrices, PlacePrice } from '@/lib/item-prices';
+import { SCOPE_LABELS, type ScopeDimension, type Scopes } from '@/server/domains/pricing/domain/types';
 import {
   availableAt,
   discountReach,
@@ -226,6 +229,93 @@ export class ItemFacts {
       lastReceiptAt: last === undefined ? null : instant(last.occurred_at),
       lastVendorName: vendor === undefined ? null : String(vendor.name),
       stockValue: Math.round(num(held?.on_hand) * average * 100) / 100,
+    };
+  }
+
+  /**
+   * The item's own prices and the price lists that give it a price at particular branches or routes. Cost is included only when the
+   * caller says the person may see it. A route is written as a code in a price list, so it is matched to a route by code, ignoring case.
+   */
+  async prices(companyId: string, productId: string, withCost: boolean): Promise<ItemPrices | null> {
+    const product = [
+      ...(await this.db.execute<Row>(sql`
+        SELECT p.price, p.standard_price, p.compare_at_price, p.tax_rate, p.is_tax_inclusive, p.cost_price, u.code AS unit_code
+        FROM products p LEFT JOIN units_of_measure u ON u.id = p.base_unit_id
+        WHERE p.id = ${productId} AND p.deleted_at IS NULL LIMIT 1`)),
+    ][0];
+    if (product === undefined) return null;
+    const lines = [
+      ...(await this.db.execute<Row & { scopes: Scopes; tiers: unknown[] }>(sql`
+        SELECT l.id, l.code, l.name, l.kind, l.status, l.currency, l.tax_inclusive, l.scopes, l.valid_from, l.valid_to, line.price, line.tiers
+        FROM price_list_lines line
+        JOIN price_lists l ON l.id = line.price_list_id
+        WHERE l.company_id = ${companyId}::uuid AND line.product_id = ${productId} AND line.valid_to IS NULL AND l.status IN ('draft', 'active')
+        ORDER BY (l.status = 'active') DESC, l.priority DESC, l.code`)),
+    ].filter((l) => (l.scopes.branch?.op === 'in' && l.scopes.branch.values.length > 0) || (l.scopes.route?.op === 'in' && l.scopes.route.values.length > 0));
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const wanted = (d: ScopeDimension): string[] => [...new Set(lines.flatMap((l) => (l.scopes[d]?.op === 'in' ? l.scopes[d].values : [])))];
+    const uuids = (d: ScopeDimension): string[] => wanted(d).filter((v) => UUID.test(v));
+    const list = (values: string[], cast: string) => sql.join(values.map((v) => sql`${v}${sql.raw(cast)}`), sql`, `);
+    const named = async (table: 'branches' | 'customer_groups' | 'customers', d: ScopeDimension): Promise<Map<string, string>> => {
+      const ids = uuids(d);
+      if (ids.length === 0) return new Map();
+      const rows = await this.db.execute<Row>(sql`SELECT id, name FROM ${sql.identifier(table)} WHERE company_id = ${companyId}::uuid AND id IN (${list(ids, '::uuid')})`);
+      return new Map([...rows].map((r) => [String(r.id), String(r.name)]));
+    };
+    const routeCodes = wanted('route').map((c) => c.toLowerCase());
+    const [branchNames, groupNames, customerNames, routeRows] = await Promise.all([
+      named('branches', 'branch'),
+      named('customer_groups', 'customer_group'),
+      named('customers', 'customer'),
+      routeCodes.length === 0
+        ? Promise.resolve([] as Row[])
+        : this.db.execute<Row>(sql`SELECT code, name FROM sales_routes WHERE company_id = ${companyId}::uuid AND lower(code) IN (${list(routeCodes, '')})`).then((r) => [...r]),
+    ]);
+    const routeNames = new Map(routeRows.map((r) => [String(r.code).toLowerCase(), String(r.name)]));
+    const values = (l: { scopes: Scopes }, d: ScopeDimension, names: Map<string, string>): string[] => {
+      const rule = l.scopes[d];
+      return rule?.op === 'in' ? rule.values.map((v) => names.get(v) ?? 'a place that no longer exists') : [];
+    };
+    const lookup: Partial<Record<ScopeDimension, Map<string, string>>> = { customer: customerNames, customer_group: groupNames };
+    const places: PlacePrice[] = lines.map((l) => {
+      const limits: string[] = [];
+      for (const d of ['customer', 'customer_group', 'sales_type', 'channel', 'country'] as const) {
+        const rule = l.scopes[d];
+        if (rule === undefined || rule.values.length === 0) continue;
+        const names = lookup[d] ?? new Map<string, string>();
+        const shown = rule.values.map((v) => names.get(v) ?? v);
+        limits.push(`${SCOPE_LABELS[d]} ${rule.op === 'in' ? '' : 'not '}${shown.join(', ')}`);
+      }
+      const route = l.scopes.route;
+      return {
+        listId: String(l.id),
+        listCode: String(l.code),
+        listName: String(l.name),
+        kind: l.kind === 'contract' ? 'contract' : 'list',
+        status: l.status === 'active' ? 'active' : 'draft',
+        currency: String(l.currency),
+        taxInclusive: l.tax_inclusive === true,
+        price: num(l.price),
+        hasQuantityPrices: Array.isArray(l.tiers) && l.tiers.length > 0,
+        branches: values(l, 'branch', branchNames),
+        routes: route?.op === 'in' ? route.values.map((v) => routeNames.get(v.toLowerCase()) ?? v) : [],
+        otherLimits: limits,
+        validFrom: instant(l.valid_from),
+        validTo: l.valid_to === null ? null : instant(l.valid_to),
+      };
+    });
+    const price = product.price === null ? null : num(product.price);
+    const own = product.standard_price === null ? null : num(product.standard_price);
+    return {
+      selling: price,
+      standard: effectiveStandardPrice({ price, standardPrice: own }),
+      ownStandard: hasOwnStandardPrice({ standardPrice: own }),
+      compareAt: product.compare_at_price === null ? null : num(product.compare_at_price),
+      taxRate: Math.max(0, num(product.tax_rate)),
+      taxInclusive: product.is_tax_inclusive !== false,
+      unitCode: text(product.unit_code),
+      cost: withCost ? num(product.cost_price) : null,
+      places,
     };
   }
 

@@ -30,6 +30,30 @@ test.describe('the item card', () => {
     await expect(page.locator('[data-box="ic-coverage"]')).toContainText('It is on no price list');
   });
 
+  test('shows the selling, standard and cost prices, and the prices of a branch and of a route', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Place tea' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Place tea', level: 2 }));
+    const prices = page.locator('[data-box="ic-prices"]');
+    const figure = (label: string) => prices.locator(`[data-figure="${label}"]`);
+    await expect(figure('Selling price')).toContainText('116.00', { timeout: 60_000 });
+    await expect(figure('Selling price')).toContainText('Margin 50%');
+    await expect(figure('Standard price')).toContainText('110.00');
+    await expect(figure('Cost price')).toContainText('50.00');
+
+    const branch = prices.locator('[data-place-price="E2E-BRANCH-PRICE"]');
+    await expect(branch).toContainText('Branch');
+    await expect(branch).toContainText('125.00');
+    const route = prices.locator('[data-place-price="E2E-ROUTE-PRICE"]');
+    await expect(route).toContainText('Route E2E Kisumu round');
+    await expect(route).toContainText('120.00');
+
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+  });
+
   test('lists the movements of the item, newest first, in a tab of its own', async ({ page }) => {
     test.slow();
     await open(page, '/admin/products', 'Product Catalog Master');

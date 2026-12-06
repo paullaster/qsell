@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { has, labelled, orElse } from '@/lib/values';
+import { labelled, orElse, usable } from '@/lib/values';
 import type { DeliveryNoteDocument } from '@/server/domains/delivery/delivery-note';
 import { resolveLocalLogoPath } from './pdfkit-invoice.adapter';
 import { isSlipPaper } from '@/lib/print-profiles';
@@ -11,7 +11,7 @@ const MUTED = '#6B7280';
 const LINE = '#E5E7EB';
 
 const nonEmpty = (parts: (string | null | undefined)[]): string[] =>
-  parts.filter((p): p is string => has(p));
+  parts.filter(usable);
 const qty = (n: number): string => String(Math.round(n * 1000) / 1000);
 
 /**
@@ -49,8 +49,8 @@ export function renderDeliveryNotePdf(
     const H = doc.page.height;
     const M = Math.round(Math.min(42, W * 0.07));
     const CW = W - M * 2;
-    const primary = has(company.primaryColor) ? company.primaryColor : INK;
-    const accent = has(company.accentColor) ? company.accentColor : '#4F46E5';
+    const primary = usable(company.primaryColor) ? company.primaryColor : INK;
+    const accent = usable(company.accentColor) ? company.accentColor : '#4F46E5';
     const marks = options.marks.length === 0 ? [''] : options.marks;
     const stamp = markEachPage(doc);
     const drawCopy = () => {
@@ -80,7 +80,7 @@ export function renderDeliveryNotePdf(
       doc.fillColor(MUTED).font('Helvetica').fontSize(8);
       for (const row of nonEmpty([
         company.streetAddress,
-        [company.city, company.countyOrState].filter(has).join(', '),
+        [company.city, company.countyOrState].filter(usable).join(', '),
         labelled('Tel: ', orElse(company.tel, company.phone)),
         labelled('Email: ', company.email),
       ])) {
@@ -149,7 +149,7 @@ export function renderDeliveryNotePdf(
         doc.text(row, M, toY, { width: colW });
         toY = doc.y + 1;
       }
-      if (has(note.deliverTo.instructions)) {
+      if (usable(note.deliverTo.instructions)) {
         doc
           .fillColor(MUTED)
           .fontSize(8)
@@ -175,7 +175,7 @@ export function renderDeliveryNotePdf(
           .font('Helvetica')
           .fontSize(9)
           .text(`Courier: ${note.courier.name}`, fromX, doc.y + 3, { width: colW });
-        if (has(note.courier.tracking))
+        if (usable(note.courier.tracking))
           doc.text(`Tracking number: ${note.courier.tracking}`, fromX, doc.y + 1, { width: colW });
       }
       y = Math.max(toY, doc.y) + 22;
@@ -276,9 +276,9 @@ export function deliveryNoteSlip(note: DeliveryNoteDocument): SlipModel {
   return {
     heading: [
       orElse(company.tradingName, company.legalName),
-      [company.streetAddress, company.city].filter(has).join(', '),
+      [company.streetAddress, company.city].filter(usable).join(', '),
       labelled('Tel ', orElse(company.tel, company.phone)) ?? '',
-    ].filter(has),
+    ].filter(usable),
     title: 'Delivery note',
     facts: [
       ['Delivery', note.number],
@@ -301,7 +301,7 @@ export function deliveryNoteSlip(note: DeliveryNoteDocument): SlipModel {
       note.receivedBy === null
         ? 'Received in good order by:\n\nName ____________________\n\nSignature _______________'
         : `Received by ${note.receivedBy}${note.deliveredOn === null ? '' : ` on ${note.deliveredOn}`}`,
-    ].filter(has),
+    ].filter(usable),
     footer: '',
   };
 }

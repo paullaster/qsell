@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { has } from '@/lib/values';
+import { usable } from '@/lib/values';
 import { isSlipPaper } from '@/lib/print-profiles';
 import { A4_OPTIONS, markEachPage, pageSizePt, type PrintOptions } from './print-options';
 import { renderSlipPdf, type SlipModel } from './pdfkit-slip.adapter';
@@ -102,7 +102,7 @@ export function renderDocumentPdf(model: SlipModel, options: PrintOptions = A4_O
         doc.text(value, M + CW * 0.78, y, { width: CW * 0.22 - 8, align: 'right', lineBreak: false });
         y += 16;
       }
-      for (const note of model.notes.filter(has)) {
+      for (const note of model.notes.filter(usable)) {
         y += 8;
         if (y + 40 > H - 80) {
           doc.addPage();
@@ -111,7 +111,7 @@ export function renderDocumentPdf(model: SlipModel, options: PrintOptions = A4_O
         doc.fillColor(INK).font('Helvetica').fontSize(9).text(note, M, y, { width: CW, lineGap: 2 });
         y = doc.y;
       }
-      if (has(model.footer)) {
+      if (usable(model.footer)) {
         doc.moveTo(M, H - 60).lineTo(M + CW, H - 60).strokeColor(LINE).lineWidth(0.5).stroke();
         doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(model.footer, M, H - 52, { width: CW });
       }

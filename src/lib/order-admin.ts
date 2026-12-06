@@ -1,4 +1,5 @@
 import type { Order, OrderStatus } from '@/types/index';
+import { usable } from '@/lib/values';
 
 /** The admin Orders screen: the states, their words, and small rules about an order. Pure. */
 
@@ -72,5 +73,6 @@ export const unitsIn = (order: Pick<Order, 'items'>): number =>
 /** The words of the one-line address on a delivery. */
 export function addressLine(address: Order['shippingAddress'] | null | undefined): string {
   if (address === null || address === undefined) return 'No shipping address on file';
-  return [address.street, address.city, address.countyOrState, address.country].join(', ');
+  const line = [address.street, address.city, address.countyOrState, address.country].filter(usable).join(', ');
+  return line === '' ? 'No shipping address on file' : line;
 }

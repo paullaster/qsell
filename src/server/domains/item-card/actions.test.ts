@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, generate, setNumbers, addVendor, needs, documents, setGroup, setUnitPrice } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, generate, setNumbers, addVendor, needs, documents, setGroup, setUnitPrice, prices } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -18,6 +18,7 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   documents: vi.fn(),
   setGroup: vi.fn(),
   setUnitPrice: vi.fn(),
+  prices: vi.fn(),
 }));
 class Denied extends Error {}
 
@@ -31,7 +32,7 @@ vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = r
 vi.mock('./replenishment', () => ({ ItemReplenishmentService: class { setNumbers = setNumbers; addVendor = addVendor; needsReordering = needs; view = vi.fn(); updateVendor = vi.fn(); removeVendor = vi.fn(); makePreferred = vi.fn(); } }));
 vi.mock('./posting-group', () => ({ ItemPostingGroupService: class { set = setGroup; view = vi.fn(); } }));
 vi.mock('./unit-prices', () => ({ ItemUnitPriceService: class { set = setUnitPrice; view = vi.fn(); } }));
-vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; documents = documents; } }));
+vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; documents = documents; prices = prices; } }));
 
 const actions = await import('./actions');
 
@@ -53,6 +54,7 @@ beforeEach(() => {
   documents.mockReset().mockResolvedValue({ rows: [], nextCursor: null });
   setGroup.mockReset().mockResolvedValue({ group: null });
   setUnitPrice.mockReset().mockResolvedValue({ units: [] });
+  prices.mockReset().mockResolvedValue({ selling: 100, places: [] });
 });
 
 describe('the item card actions', () => {
@@ -70,6 +72,16 @@ describe('the item card actions', () => {
     expect(refused).toMatchObject({ ok: false, forbidden: true });
     expect(cost).not.toHaveBeenCalled();
     expect(await actions.itemHeaderAction('prod_1')).toMatchObject({ ok: true });
+  });
+
+  it('send cost with the prices only to a person who may see cost', async () => {
+    canPermission.mockImplementation((key: string) => Promise.resolve(key !== 'product_costs:read'));
+    await actions.itemPricesAction('prod_1');
+    expect(prices).toHaveBeenLastCalledWith('company-1', 'prod_1', false);
+    canPermission.mockResolvedValue(true);
+    await actions.itemPricesAction('prod_1');
+    expect(prices).toHaveBeenLastCalledWith('company-1', 'prod_1', true);
+    expect(requirePermission.mock.calls.at(-1)?.[0]).toBe('products:read');
   });
 
   it('read for the person\'s own company, whatever is asked', async () => {

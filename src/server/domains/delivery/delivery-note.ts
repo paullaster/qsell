@@ -1,4 +1,4 @@
-import { has } from '@/lib/values';
+import { usable } from '@/lib/values';
 import type { CompanyProfile } from '@/server/ports/communications';
 import type { DeliveryStatus } from '@/lib/delivery-document';
 import type { DeliveryView } from './documents';
@@ -23,7 +23,7 @@ export interface DeliveryNoteDocument {
 
 const words = (view: DeliveryView, street: string | null): string[] => {
   const a = view.destination.address;
-  return [street, a?.area, a?.town, a?.county].filter((p): p is string => typeof p === 'string' && p.trim() !== '');
+  return [street, a?.area, a?.town, a?.county].filter(usable);
 };
 
 /**
@@ -42,7 +42,7 @@ export function buildDeliveryNote(view: DeliveryView, order: { customerPhone: st
     method: view.method,
     from: { branch: view.branch.name },
     deliverTo: { name: view.recipientName ?? view.customerName, phone: view.recipientPhone ?? order.customerPhone, address: words(view, order.street), instructions: view.notes },
-    courier: has(view.courierName) ? { name: view.courierName, tracking: view.trackingNumber } : null,
+    courier: usable(view.courierName) ? { name: view.courierName, tracking: view.trackingNumber } : null,
     lines: view.lines.filter((l) => (l.picked ?? l.quantity) > 0).map((l) => ({ sku: l.sku, name: l.productName, quantity: l.picked ?? l.quantity })),
     receivedBy: view.receivedBy,
     deliveredOn: view.deliveredAt === null ? null : view.deliveredAt.slice(0, 10),

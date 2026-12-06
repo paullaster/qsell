@@ -1,4 +1,4 @@
-import { has, labelled, orElse } from '@/lib/values';
+import { labelled, orElse, usable } from '@/lib/values';
 import { isSlipPaper } from '@/lib/print-profiles';
 import { renderReceiptPdf } from '@/server/adapters/pdf/pdfkit-receipt.adapter';
 import { renderSlipPdf, type SlipModel } from '@/server/adapters/pdf/pdfkit-slip.adapter';
@@ -20,24 +20,24 @@ export function receiptSlip(receipt: ReceiptDocument, generatedOn: string): Slip
     receipt.isDeposit ? 'Kept on the customer’s account as an advance.' : null,
     Number(receipt.unapplied) > 0 && !receipt.isDeposit ? `Not yet applied to an invoice: ${money(receipt.unapplied, receipt.currency)}` : null,
     receipt.moreItems > 0 ? `and ${String(receipt.moreItems)} more ${receipt.moreItems === 1 ? 'item' : 'items'} (in the total)` : null,
-    receipt.status === 'reversed' ? `THIS RECEIPT WAS REVERSED${has(receipt.reversedOn) ? ` ON ${receipt.reversedOn}` : ''} AND IS NO LONGER PROOF OF PAYMENT.` : null,
+    receipt.status === 'reversed' ? `THIS RECEIPT WAS REVERSED${usable(receipt.reversedOn) ? ` ON ${receipt.reversedOn}` : ''} AND IS NO LONGER PROOF OF PAYMENT.` : null,
   ].filter((n): n is string => n !== null);
   return {
     heading: [
       orElse(company.tradingName, company.legalName),
-      [company.streetAddress, company.city].filter(has).join(', '),
+      [company.streetAddress, company.city].filter(usable).join(', '),
       labelled('Tel ', orElse(company.tel, company.phone)) ?? '',
       labelled('PIN ', company.kraPin) ?? '',
-    ].filter(has),
+    ].filter(usable),
     title: 'Payment receipt',
     facts: [
       ['Receipt', receipt.number],
       ['Date', receipt.paymentDate],
       ['From', receipt.customer.name],
       ['Method', receipt.method],
-      ...(has(receipt.reference) ? [['Reference', receipt.reference] as [string, string]] : []),
+      ...(usable(receipt.reference) ? [['Reference', receipt.reference] as [string, string]] : []),
       ...(cheque === null ? [] : [['Cheque', `No. ${cheque.number}`] as [string, string]]),
-      ...(has(receipt.receivedBy) ? [['Received by', receipt.receivedBy] as [string, string]] : []),
+      ...(usable(receipt.receivedBy) ? [['Received by', receipt.receivedBy] as [string, string]] : []),
     ],
     items: receipt.items.map((i) => ({ description: i.description, quantity: i.quantity, amount: Number(i.amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })),
     totals,

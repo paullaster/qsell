@@ -8,6 +8,7 @@ import {
   itemLocationsAction,
   itemOnOrderAction,
   itemPostingAction,
+  itemPricesAction,
   itemUnitPricesAction,
   itemReplenishmentAction,
   itemUnitsAction,
@@ -16,6 +17,7 @@ import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, Locat
 import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import type { ReplenishmentView } from '@/lib/replenishment';
 import type { ItemPostingView } from '@/lib/item-posting';
+import type { ItemPrices } from '@/lib/item-prices';
 import type { UnitPricesView } from '@/lib/unit-prices';
 import type { Answer } from './boxes';
 
@@ -33,6 +35,7 @@ export interface ItemCardAnswers {
   replenishment: Answer<ReplenishmentView>;
   posting: Answer<ItemPostingView>;
   unitPrices: Answer<UnitPricesView>;
+  prices: Answer<ItemPrices>;
 }
 
 export interface ItemCardAccess {
@@ -65,6 +68,7 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     replenishment: itemReplenishmentAction(productId),
     posting: itemPostingAction(productId),
     unitPrices: itemUnitPricesAction(productId),
+    prices: itemPricesAction(productId),
   };
 }
 

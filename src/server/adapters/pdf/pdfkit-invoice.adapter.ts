@@ -1,4 +1,4 @@
-import { has, labelled } from '@/lib/values';
+import { labelled, usable } from '@/lib/values';
 import PDFDocument from 'pdfkit';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -18,7 +18,7 @@ function money(amount: number, currency: string): string {
 }
 
 function nonEmpty(parts: (string | null | undefined)[]): string[] {
-  return parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
+  return parts.filter(usable);
 }
 
 export function resolveLocalLogoPath(logoUrl?: string | null): string | null {
@@ -55,7 +55,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
         payload.company.documentLayouts,
         payload.company.invoiceFooterNote ?? '',
       )[isQuote ? 'quote' : 'invoice'];
-      let title = has(payload.documentTitle) ? payload.documentTitle.toUpperCase() : 'TAX INVOICE';
+      let title = usable(payload.documentTitle) ? payload.documentTitle.toUpperCase() : 'TAX INVOICE';
       let docLabel = 'Invoice No.';
       if (isQuote) {
         title = 'SALES QUOTATION';
@@ -89,8 +89,8 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
       const PAGE_H = doc.page.height;
       const M = Math.round(Math.min(42, PAGE_W * 0.07));
       const CONTENT_W = PAGE_W - M * 2;
-      const primary = has(payload.company.primaryColor) ? payload.company.primaryColor : '#111827';
-      const accent = has(payload.company.accentColor) ? payload.company.accentColor : '#4F46E5';
+      const primary = usable(payload.company.primaryColor) ? payload.company.primaryColor : '#111827';
+      const accent = usable(payload.company.accentColor) ? payload.company.accentColor : '#4F46E5';
       const muted = '#6B7280';
       const ink = '#111827';
       const line = '#E5E7EB';
@@ -128,7 +128,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           .font('Helvetica-Bold')
           .fontSize(16)
           .text(
-            has(payload.company.tradingName)
+            usable(payload.company.tradingName)
               ? payload.company.tradingName
               : payload.company.legalName,
             brandX,
@@ -139,7 +139,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             },
           );
 
-        if (has(payload.company.tagline)) {
+        if (usable(payload.company.tagline)) {
           doc
             .fillColor(muted)
             .font('Helvetica')
@@ -158,7 +158,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             : null,
           payload.company.streetAddress,
           [payload.company.city, payload.company.countyOrState, payload.company.postalCode]
-            .filter(Boolean)
+            .filter(usable)
             .join(', '),
           payload.company.country,
           payload.company.locationLabel,
@@ -192,10 +192,10 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           ],
           ...(isQuote
             ? [
-                ...(has(payload.validUntil)
+                ...(usable(payload.validUntil)
                   ? [['Valid Until', payload.validUntil] as [string, string]]
                   : []),
-                ...(has(payload.customerReference)
+                ...(usable(payload.customerReference)
                   ? [['Customer Reference', payload.customerReference] as [string, string]]
                   : []),
               ]
@@ -272,7 +272,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             payload.billingInformation?.email ?? payload.customer.email,
             payload.billingInformation?.phone ?? payload.customer.phone,
             payload.billingInformation?.address ?? null,
-            has(payload.billingInformation?.taxId)
+            usable(payload.billingInformation?.taxId)
               ? `Tax PIN: ${payload.billingInformation.taxId}`
               : null,
           ]);
@@ -296,7 +296,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
                 payload.customer.shippingAddress.countyOrState,
                 payload.customer.shippingAddress.postalCode,
               ]
-                .filter(Boolean)
+                .filter(usable)
                 .join(', '),
               payload.customer.shippingAddress.country,
               payload.customer.phone,
@@ -389,7 +389,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             width: cols.desc.w - 8 - indent,
           });
           doc.text(
-            has(row.unit) ? `${String(row.quantity)} ${row.unit}` : String(row.quantity),
+            usable(row.unit) ? `${String(row.quantity)} ${row.unit}` : String(row.quantity),
             cols.qty.x,
             textY,
             {
@@ -426,7 +426,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
               .font('Helvetica-Bold')
               .fontSize(10)
               .text(item.name, M + 8, y + 7, { width: CONTENT_W * 0.67, lineBreak: false });
-            if (has(item.sectionDescription)) {
+            if (usable(item.sectionDescription)) {
               doc
                 .fillColor(muted)
                 .font('Helvetica')
@@ -531,7 +531,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
         }
 
         // Payment / bank instructions — proforma and quote documents.
-        if (isQuote && has(payload.paymentDetails)) {
+        if (isQuote && usable(payload.paymentDetails)) {
           if (y > PAGE_H - 160) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -562,15 +562,15 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
 
           const paymentLines = nonEmpty([
             `Preferred method: ${payload.paymentMethod.replace(/_/g, ' ')}`,
-            has(payload.paymentReference) ? `Reference: ${payload.paymentReference}` : null,
-            has(payload.company.bankName) ? `Bank: ${payload.company.bankName}` : null,
-            has(payload.company.bankAccountName)
+            usable(payload.paymentReference) ? `Reference: ${payload.paymentReference}` : null,
+            usable(payload.company.bankName) ? `Bank: ${payload.company.bankName}` : null,
+            usable(payload.company.bankAccountName)
               ? `Account name: ${payload.company.bankAccountName}`
               : null,
-            has(payload.company.bankAccountNumber)
+            usable(payload.company.bankAccountNumber)
               ? `Account number: ${payload.company.bankAccountNumber}`
               : null,
-            has(payload.company.bankBranch) ? `Branch: ${payload.company.bankBranch}` : null,
+            usable(payload.company.bankBranch) ? `Branch: ${payload.company.bankBranch}` : null,
           ]);
 
           doc.fillColor(ink).font('Helvetica').fontSize(8);
@@ -581,7 +581,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           y += 10;
         }
 
-        if (isQuote && has(payload.paymentTerms)) {
+        if (isQuote && usable(payload.paymentTerms)) {
           if (y > PAGE_H - 140) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -596,7 +596,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             .text(payload.paymentTerms, M, y, { width: CONTENT_W });
           y = doc.y + 10;
         }
-        if (isQuote && has(payload.termsAndConditions)) {
+        if (isQuote && usable(payload.termsAndConditions)) {
           if (y > PAGE_H - 140) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -639,7 +639,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
         }
         if (customFooter === '') {
           doc.fillColor(muted).font('Helvetica').fontSize(8);
-          const invoiceNote = has(payload.company.invoiceFooterNote)
+          const invoiceNote = usable(payload.company.invoiceFooterNote)
             ? payload.company.invoiceFooterNote
             : footerNote;
           doc.text(isQuote ? footerNote : invoiceNote, M, y, {
@@ -678,7 +678,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
                 ? customFooter
                 : [
                     payload.company.tradingName,
-                    has(payload.company.kraPin) ? `KRA PIN ${payload.company.kraPin}` : null,
+                    usable(payload.company.kraPin) ? `KRA PIN ${payload.company.kraPin}` : null,
                     title,
                   ]
                     .filter(Boolean)

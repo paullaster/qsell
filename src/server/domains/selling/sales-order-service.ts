@@ -128,7 +128,7 @@ export class SalesOrderService {
         customerName: customer.name,
         customerEmail: customer.email ?? '',
         customerPhone: text(customer.phone, '—'),
-        shippingAddress: { street: text(customer.street, 'Not given'), city: text(customer.city, 'Not given'), countyOrState: text(customer.countyOrState, 'Not given'), ...(customer.postalCode === null ? {} : { postalCode: customer.postalCode }), country: text(customer.country, 'Kenya') },
+        shippingAddress: { street: text(customer.street, ''), city: text(customer.city, ''), countyOrState: text(customer.countyOrState, ''), ...(customer.postalCode === null ? {} : { postalCode: customer.postalCode }), country: text(customer.country, 'Kenya') },
         items: input.lines.map((line, index) => {
           const at = packageLines.findIndex((p) => p.index === index);
           const picks = at < 0 ? undefined : resolved.picks[at];
