@@ -3660,11 +3660,14 @@ export const categories = pgTable(
     parentId: text('parent_id').references((): AnyPgColumn => categories.id, {
       onDelete: 'restrict',
     }),
+    /** Customs (HS) code, digits only. Items in the category use it unless they have their own. */
+    hsCode: text('hs_code'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('categories_slug_uidx').on(t.slug),
+    check('categories_hs_code_chk', sql`${t.hsCode} IS NULL OR ${t.hsCode} ~ '^[0-9]{4,10}$'`),
     index('categories_parent_idx').on(t.parentId),
     index('categories_display_order_idx').on(t.displayOrder),
   ],
@@ -3997,6 +4000,8 @@ export const products = pgTable(
     /** Kept for display when the category row is missing or renamed. */
     categoryName: text('category_name').notNull().default(''),
     brand: text('brand'),
+    /** Customs (HS) code of the item, digits only. Null follows its category. */
+    hsCode: text('hs_code'),
     itemTypeId: text('item_type_id')
       .notNull()
       .references(() => itemTypes.id, { onDelete: 'restrict' }),
@@ -4096,6 +4101,7 @@ export const products = pgTable(
       .where(sql`${t.deletedAt} is null`),
     check('products_package_only_hidden_chk', sql`NOT ${t.soldOnlyInPackages} OR NOT ${t.showOnWebShop}`),
     check('products_package_only_not_packaging_chk', sql`NOT ${t.soldOnlyInPackages} OR NOT ${t.isCheckoutPackaging}`),
+    check('products_hs_code_chk', sql`${t.hsCode} IS NULL OR ${t.hsCode} ~ '^[0-9]{4,10}$'`),
     check('products_volume_chk', sql`${t.volumeLitres} IS NULL OR (${t.volumeLitres} > 0 AND ${t.volumeLitres} <= 1000000)`),
     check('products_min_order_qty_chk', sql`${t.minOrderQty} IS NULL OR ${t.minOrderQty} > 0`),
     check('products_storage_class_chk', sql`${t.storageClass} IS NULL OR ${t.storageClass} IN ('ambient','chilled','frozen','secure','hazard')`),

@@ -9,6 +9,7 @@ import { DocumentsTab } from './DocumentsTab';
 import { ReplenishmentBox } from './ReplenishmentBox';
 import { PostingBox } from './PostingBox';
 import { PricesBox } from './PricesBox';
+import { CodesBox } from './CodesBox';
 import { UnitPricesBox } from './UnitPricesBox';
 import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
 
@@ -68,6 +69,9 @@ export function ItemCardClient({
           <div className="space-y-4">
             <Box id="ic-prices" title="Prices" note="What the item sells for, the price the pricing engine starts from, and what it costs.">
               <PricesBox answer={answers.prices} />
+            </Box>
+            <Box id="ic-codes" title="Customs and tax codes">
+              <CodesBox answer={answers.codes} />
             </Box>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-4">

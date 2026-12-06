@@ -49,7 +49,7 @@ async function main(): Promise<void> {
 
   // A product can only be saved in the editor with a category, so the seeded ones have one.
   const categoryId = `cat_e2e_${randomUUID().slice(0, 8)}`;
-  await db.insert(schema.categories).values({ id: categoryId, name: 'E2E Pantry', slug: categoryId });
+  await db.insert(schema.categories).values({ id: categoryId, name: 'E2E Pantry', slug: categoryId, hsCode: '2106' });
 
   const products: Record<string, string> = {};
   for (const [name, price] of [
@@ -161,6 +161,20 @@ async function main(): Promise<void> {
     taxRate: '16',
     isTaxInclusive: true,
     stockQuantity: 0,
+  });
+  await db.insert(schema.etimsItems).values({
+    productId: placeItemId,
+    companyId: company.id,
+    scope: 'company',
+    branchId: null,
+    kraItemCode: 'KE2E0001PLACE',
+    status: 'registered',
+    name: 'Place tea',
+    itemTypeCode: '2',
+    taxCode: 'B',
+    qtyUnitCode: 'U',
+    pkgUnitCode: 'CT',
+    itemClassCode: '99000000',
   });
   await db.insert(schema.salesRoutes).values({ companyId: company.id, code: 'E2EROUTE', name: 'E2E Kisumu round', branchId: priceBranch.id, mode: 'both', createdBy: 'e2e' });
   for (const [code, scopes, price] of [

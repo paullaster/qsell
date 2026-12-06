@@ -4,6 +4,8 @@ import { categoryChain } from '@/server/domains/catalog/category-tree';
 import { roundQty } from '@/lib/decimal';
 import { effectiveStandardPrice, hasOwnStandardPrice } from '@/lib/standard-price';
 import type { ItemPrices, PlacePrice } from '@/lib/item-prices';
+import type { ItemCodes, KraRegistration, KraRegistrationStatus } from '@/lib/item-codes';
+import { effectiveHsCode } from '@/lib/hs-code';
 import { SCOPE_LABELS, type ScopeDimension, type Scopes } from '@/server/domains/pricing/domain/types';
 import {
   availableAt,
@@ -316,6 +318,43 @@ export class ItemFacts {
       unitCode: text(product.unit_code),
       cost: withCost ? num(product.cost_price) : null,
       places,
+    };
+  }
+
+  /**
+   * The customs code that applies to the item (its own, or the nearest category's) and the codes KRA eTIMS gave it. A registration KRA
+   * has deleted is not listed, because the item is free to be registered again.
+   */
+  async codes(companyId: string, productId: string): Promise<ItemCodes | null> {
+    const product = [
+      ...(await this.db.execute<Row>(sql`SELECT hs_code, category_id FROM products WHERE id = ${productId} AND deleted_at IS NULL LIMIT 1`)),
+    ][0];
+    if (product === undefined) return null;
+    const [categories, registrations] = await Promise.all([
+      this.db.execute<Row>(sql`SELECT id, parent_id, name, hs_code FROM categories`),
+      this.db.execute<Row>(sql`
+        SELECT e.config_source, e.kra_item_code, e.status, e.error_message, b.name AS branch_name
+        FROM etims_items e LEFT JOIN branches b ON b.id = e.branch_id
+        WHERE e.company_id = ${companyId}::uuid AND e.product_id = ${productId} AND e.status <> 'deleted'
+        ORDER BY (e.branch_id IS NULL) DESC, b.name`),
+    ]);
+    const byId = new Map([...categories].map((c) => [String(c.id), c]));
+    const parents = new Map([...categories].map((c) => [String(c.id), text(c.parent_id)]));
+    const chain = categoryChain(text(product.category_id), parents).flatMap((id) => {
+      const c = byId.get(id);
+      return c === undefined ? [] : [{ name: String(c.name), hsCode: text(c.hs_code) }];
+    });
+    return {
+      hs: effectiveHsCode(text(product.hs_code), chain),
+      registrations: [...registrations].map(
+        (r): KraRegistration => ({
+          scope: r.config_source === 'branch' ? 'branch' : 'company',
+          branchName: text(r.branch_name),
+          code: text(r.kra_item_code),
+          status: String(r.status) as KraRegistrationStatus,
+          problem: text(r.error_message),
+        }),
+      ),
     };
   }
 

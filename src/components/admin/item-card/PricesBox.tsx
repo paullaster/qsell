@@ -70,7 +70,7 @@ export function PricesBox({ answer }: { answer: Answer<ItemPrices> }) {
                     <p className="text-xs text-fg-muted">
                       <Link
                         href={`/admin/pricing/lists/${l.listId}`}
-                        className="text-indigo-700 hover:underline"
+                        className="text-indigo-700 hover:underline dark:text-indigo-300"
                       >
                         {l.listName}
                       </Link>

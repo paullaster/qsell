@@ -25,6 +25,7 @@ import { ItemUnitPriceService } from './unit-prices';
 import type { UnitPricesView } from '@/lib/unit-prices';
 import { run } from '@/server/domains/finance/action-runner';
 import type { ItemPostingView } from '@/lib/item-posting';
+import type { ItemCodes } from '@/lib/item-codes';
 import type { DraftsResult, ItemVendorRow, ReorderLine, ReplenishmentView } from '@/lib/replenishment';
 
 /**
@@ -75,6 +76,11 @@ export async function itemOnOrderAction(id: unknown): Promise<SettingsResult<OnO
 
 export async function itemCostAction(id: unknown): Promise<SettingsResult<CostFacts>> {
   return await read('product_costs:read', async (f, c) => await f.cost(c, itemId(id)));
+}
+
+/** The item's customs (HS) code and the codes KRA eTIMS gave it. */
+export async function itemCodesAction(id: unknown): Promise<SettingsResult<ItemCodes>> {
+  return await read('products:read', async (f, c) => await f.codes(c, itemId(id)));
 }
 
 /** The item's prices and its branch and route prices. Cost comes with it only for a person who may see cost. */

@@ -11,6 +11,8 @@ export interface Category {
   displayOrder: number;
   /** The category this sits under, or null for a top-level one. */
   parentId?: string | null;
+  /** Customs (HS) code, digits only. Items filed here use it unless they have their own. */
+  hsCode?: string | null;
   /** "Shoes › Running": the names from the top down. Filled in when categories are listed. */
   path?: string;
   /** 0 for a top-level category, 1 for its sub-categories, and so on. */
@@ -66,6 +68,8 @@ export interface Product {
   description: string;
   category: string;
   brand?: string;
+  /** Customs (HS) code, digits only. Empty follows the category. */
+  hsCode?: string | null;
   itemTypeId: string;
   itemTypeName: string;
   itemTypeCode: number;

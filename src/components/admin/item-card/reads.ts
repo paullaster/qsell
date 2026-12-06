@@ -9,6 +9,7 @@ import {
   itemOnOrderAction,
   itemPostingAction,
   itemPricesAction,
+  itemCodesAction,
   itemUnitPricesAction,
   itemReplenishmentAction,
   itemUnitsAction,
@@ -18,6 +19,7 @@ import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import type { ReplenishmentView } from '@/lib/replenishment';
 import type { ItemPostingView } from '@/lib/item-posting';
 import type { ItemPrices } from '@/lib/item-prices';
+import type { ItemCodes } from '@/lib/item-codes';
 import type { UnitPricesView } from '@/lib/unit-prices';
 import type { Answer } from './boxes';
 
@@ -36,6 +38,7 @@ export interface ItemCardAnswers {
   posting: Answer<ItemPostingView>;
   unitPrices: Answer<UnitPricesView>;
   prices: Answer<ItemPrices>;
+  codes: Answer<ItemCodes>;
 }
 
 export interface ItemCardAccess {
@@ -69,6 +72,7 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     posting: itemPostingAction(productId),
     unitPrices: itemUnitPricesAction(productId),
     prices: itemPricesAction(productId),
+    codes: itemCodesAction(productId),
   };
 }
 

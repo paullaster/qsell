@@ -46,6 +46,7 @@ import {
   type PackagingRowState,
 } from '@/components/admin/ProductUnitsSection';
 import { quantityStep } from '@/lib/unit-rules';
+import { formatHsCode, normalizeHsCode } from '@/lib/hs-code';
 import {
   MAX_PRODUCT_SPECIFICATIONS,
   PRODUCT_SPECIFICATION_KEY_MAX_LENGTH,
@@ -148,6 +149,7 @@ function AdminProductModalForm({
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(productToEdit !== null);
   const [category, setCategory] = useState(template?.category ?? '');
   const [brand, setBrand] = useState(template?.brand ?? '');
+  const [hsCode, setHsCode] = useState(template?.hsCode == null ? '' : formatHsCode(template.hsCode));
   const [itemTypeId, setItemTypeId] = useState(template?.itemTypeId ?? '');
 
   // Item types & taxes — local copies so a shortcut create can append without resetting the form
@@ -512,6 +514,12 @@ function AdminProductModalForm({
       .map((t) => t.trim())
       .filter(Boolean);
     const brandValue = brand.trim();
+    const hs = normalizeHsCode(hsCode);
+    if (!hs.ok) {
+      setError(hs.error);
+      setIsSubmitting(false);
+      return;
+    }
     const cleanSlug = slug.trim();
     const autoSlug = cleanSlug === '' ? slugifyTitle(name) : cleanSlug;
     const stock = stockQuantity.trim() === '' ? 0 : Number(stockQuantity);
@@ -527,6 +535,7 @@ function AdminProductModalForm({
         slug: autoSlug,
         category,
         brand: brandValue === '' ? undefined : brandValue,
+        hsCode: hs.value,
         itemTypeId: activeItemType.id,
         itemTypeName: activeItemType.name,
         itemTypeCode: activeItemType.code,
@@ -828,6 +837,19 @@ function AdminProductModalForm({
                     placeholder="e.g. Sony, Apple, Samsung"
                     className={fieldClass}
                   />
+                </div>
+                <div>
+                  <label htmlFor="product-hs-code" className={labelClass}>HS code</label>
+                  <input
+                    type="text"
+                    id="product-hs-code"
+                    inputMode="numeric"
+                    value={hsCode}
+                    onChange={(e) => setHsCode(e.target.value)}
+                    placeholder="e.g. 0902.30.00"
+                    className={`${fieldClass} font-mono`}
+                  />
+                  <p className="mt-1 text-xs text-fg-muted">Leave empty to use the HS code of the category.</p>
                 </div>
                 <div>
                   <label className={labelClass}>URL Slug</label>

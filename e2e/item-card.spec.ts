@@ -54,6 +54,19 @@ test.describe('the item card', () => {
     await noInnerHorizontalScroll(page);
   });
 
+  test('shows the HS code the item takes from its category and the code KRA gave it', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Place tea' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Place tea', level: 2 }));
+    const codes = page.locator('[data-box="ic-codes"]');
+    await expect(codes.locator('[data-code="hs"]')).toContainText('2106', { timeout: 60_000 });
+    await expect(codes.locator('[data-code="hs"]')).toContainText('from the category E2E Pantry');
+    await expect(codes.locator('[data-kra-code="KE2E0001PLACE"]')).toContainText('The whole company');
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+  });
+
   test('lists the movements of the item, newest first, in a tab of its own', async ({ page }) => {
     test.slow();
     await open(page, '/admin/products', 'Product Catalog Master');

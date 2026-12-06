@@ -15,6 +15,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { type Category, type Product } from '@/types/index';
+import { formatHsCode, normalizeHsCode } from '@/lib/hs-code';
 import { createCategoryAction, updateCategoryAction, deleteCategoryAction } from '@/server/actions';
 
 /** True when `c` is the category being edited or sits somewhere below it (it cannot be its own parent). */
@@ -49,6 +50,7 @@ export function AdminCategories({
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
+  const [hsCode, setHsCode] = useState('');
   const [displayOrder, setDisplayOrder] = useState<number>(1);
   const [isActive, setIsActive] = useState(true);
   const [parentId, setParentId] = useState<string>('');
@@ -75,6 +77,7 @@ export function AdminCategories({
     setName('');
     setSlug('');
     setDescription('');
+    setHsCode('');
     setDisplayOrder(categories.length + 1);
     setIsActive(true);
     setParentId('');
@@ -87,6 +90,7 @@ export function AdminCategories({
     setName(cat.name);
     setSlug(cat.slug);
     setDescription(cat.description);
+    setHsCode(cat.hsCode == null ? '' : formatHsCode(cat.hsCode));
     setDisplayOrder(cat.displayOrder);
     setIsActive(cat.isActive);
     setParentId(cat.parentId ?? '');
@@ -100,6 +104,11 @@ export function AdminCategories({
       setFormError('Category name is required.');
       return;
     }
+    const hs = normalizeHsCode(hsCode);
+    if (!hs.ok) {
+      setFormError(hs.error);
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -111,6 +120,7 @@ export function AdminCategories({
           name: name.trim(),
           slug: generatedSlug,
           description: description.trim(),
+          hsCode: hs.value,
           displayOrder: Number(displayOrder),
           isActive,
           parentId: parentId || null,
@@ -120,6 +130,7 @@ export function AdminCategories({
           name: name.trim(),
           slug: generatedSlug,
           description: description.trim(),
+          hsCode: hs.value,
           displayOrder: Number(displayOrder),
           isActive,
           parentId: parentId || null,
@@ -413,6 +424,20 @@ export function AdminCategories({
                   placeholder="Brief description of products within this category..."
                   className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 text-xs text-fg-strong placeholder-fg-subtle focus:border-indigo-500 focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="category-hs-code" className="mb-1 block text-xs font-semibold text-fg">HS code</label>
+                <input
+                  type="text"
+                  id="category-hs-code"
+                  inputMode="numeric"
+                  value={hsCode}
+                  onChange={(e) => setHsCode(e.target.value)}
+                  placeholder="e.g. 0902.30"
+                  className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 font-mono text-xs text-fg-strong placeholder-fg-subtle focus:border-indigo-500 focus:outline-none"
+                />
+                <p className="mt-1 text-xs text-fg-muted">Items in this category use it unless they have their own.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
