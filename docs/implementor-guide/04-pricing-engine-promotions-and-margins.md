@@ -85,6 +85,22 @@ graph TD
 - Table of active and scheduled price lists showing Code, Name, Currency, Priority, Effective Dates, and Scope.
 - Line Editor: Set prices per SKU, Unit of Measure, and Quantity Breaks (e.g. Buy 10+, Buy 50+, Buy 100+).
 
+### Sub-Module 2A: Carton prices (`/admin/pricing/unit-prices`, and the Carton prices panel of a price list)
+
+An item can be sold by the carton, the pack or the box as well as by the piece. The catalogue holds one price for an item, for its base unit, so a carton of 12 is normally 12 times the piece price. Carton prices let a shop price the carton itself, for example 1,300 for a carton of 12 pieces that would be 1,440 as pieces.
+
+- **Where a carton price is set.**
+  - *On the item* (the item card, "Units and prices" box, [Guide 05](05-products-catalog-and-inventory-control.md)): the standard price of one carton, for everyone. Needs the permission to set a standard price.
+  - *In a price list* (the **Carton prices** panel of the list): the price of one carton for the customers the list is for, with optional quantity breaks that count cartons. Needs the permission to manage pricing, and a change to a list in force is held for approval in the same way a piece price is.
+- **How a carton is priced**, in this order. (1) A price list in force for the customer that names the carton: that price, final, with its breaks counted in cartons. (2) The price set on the item, when the company's choice below leaves the piece prices out. (3) Otherwise the carton is priced as its pieces: the piece price (from a price list or the standard price) times the pieces in it. A carton total is always exactly the carton price times the number of cartons, never a rounded piece price times 12.
+- **The company's choice, "Carton prices"** (Pricing menu, needs permission to manage pricing to change, anyone who may see pricing can read it). It says how price lists meet a price set on the item. The screen explains each way with what it does, an example, when to use it and what to expect.
+  - *A carton price is the carton's price* (the usual choice): the price set on the item is what a carton costs, however many are bought, and the piece prices and breaks in your lists do not reach it. A customer group gets a different carton price only from a list that names the carton.
+  - *Count the pieces inside the cartons*: the piece prices and breaks of your lists also reach cartons that have a price set on the item, by the same share. A piece at 120 reduced to 100 by a list is five sixths, so a carton set at 1,300 is 1,083.33 for that customer. The price of a carton can then fall as more are bought, without anyone choosing it at the till.
+  - Changing the choice affects prices from that moment; documents already made keep their prices. The change is recorded with who made it and the old way.
+- **The Carton prices panel of a list.** *Add a carton price* asks for the item, the unit (one of the item's own units; the base unit is priced by the list's ordinary prices), the price of one carton, optional breaks written as `5: 1200, 10: 1150` (from 5 cartons each is 1,200, from 10 each is 1,150) and optional floor price, and a reason. *Change* loads a row back into the form; *Remove* asks once. A list may hold only carton prices and still be activated.
+- **Safeguards.** A unit that a list prices cannot be taken away from the item until its carton price is removed from the list, and a unit with a price set on the item cannot be taken away until the price is cleared. Every change is in the decision log. Floors and override limits work on the price of one piece the carton comes to, so a carton cannot be sold below a floor that a piece could not.
+- **Not covered.** The web shop sells in base units only: buying by the carton on the shop is not offered.
+
 ### Sub-Module 3: Discounts & Coupons (`/admin/pricing/discounts`)
 - Configures promotional campaigns:
   - **Type**: Percentage discount (e.g. 10% off), Fixed amount (e.g. KES 500 off), or Free Item.

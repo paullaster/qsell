@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, generate, setNumbers, addVendor, needs, documents, setGroup } = vi.hoisted(() => ({
+const { ensureSeeded, requirePermission, canPermission, header, cost, movements, locations, add, remove, find, generate, setNumbers, addVendor, needs, documents, setGroup, setUnitPrice } = vi.hoisted(() => ({
   ensureSeeded: vi.fn(),
   requirePermission: vi.fn(),
   canPermission: vi.fn(),
@@ -17,6 +17,7 @@ const { ensureSeeded, requirePermission, canPermission, header, cost, movements,
   needs: vi.fn(),
   documents: vi.fn(),
   setGroup: vi.fn(),
+  setUnitPrice: vi.fn(),
 }));
 class Denied extends Error {}
 
@@ -29,6 +30,7 @@ vi.mock('@/server/db/drizzle/client', () => ({ drizzleDb: {} }));
 vi.mock('./barcodes', () => ({ ItemBarcodeService: class { add = add; remove = remove; find = find; generate = generate; list = vi.fn(); setPrimary = vi.fn(); units = vi.fn(); } }));
 vi.mock('./replenishment', () => ({ ItemReplenishmentService: class { setNumbers = setNumbers; addVendor = addVendor; needsReordering = needs; view = vi.fn(); updateVendor = vi.fn(); removeVendor = vi.fn(); makePreferred = vi.fn(); } }));
 vi.mock('./posting-group', () => ({ ItemPostingGroupService: class { set = setGroup; view = vi.fn(); } }));
+vi.mock('./unit-prices', () => ({ ItemUnitPriceService: class { set = setUnitPrice; view = vi.fn(); } }));
 vi.mock('./facts', () => ({ ItemFacts: class { header = header; cost = cost; movements = movements; locations = locations; documents = documents; } }));
 
 const actions = await import('./actions');
@@ -50,6 +52,7 @@ beforeEach(() => {
   needs.mockReset().mockResolvedValue({ lines: [], nextCursor: null });
   documents.mockReset().mockResolvedValue({ rows: [], nextCursor: null });
   setGroup.mockReset().mockResolvedValue({ group: null });
+  setUnitPrice.mockReset().mockResolvedValue({ units: [] });
 });
 
 describe('the item card actions', () => {
@@ -96,7 +99,7 @@ describe('the item card actions', () => {
 
   it('tell the page which boxes a person may have, without asking for them', async () => {
     canPermission.mockImplementation((key: string) => Promise.resolve(key === 'products:update'));
-    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false, replenishment: false, posting: false });
+    expect(await actions.itemCardAccessAction()).toEqual({ cost: false, bins: false, edit: true, discounts: false, barcodes: false, replenishment: false, posting: false, unitPrices: false });
   });
 
   it('ask for the barcode permission to change barcodes, and the product permission only to look one up', async () => {
@@ -188,5 +191,18 @@ describe('the item card actions', () => {
     requirePermission.mockRejectedValue(new Denied());
     expect(await actions.generateItemBarcodeAction('prod_1', {})).toMatchObject({ ok: false, forbidden: true });
     expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it('ask for the permission to set a standard price, not just to change products, to price a unit', async () => {
+    await actions.setItemUnitPriceAction('prod_1', '4b2c1c06-3f5e-4d3c-9d3b-0a7b3f2f9e11', '1300');
+    await actions.itemUnitPricesAction('prod_1');
+    expect(requirePermission.mock.calls.map((c: unknown[]) => c[0])).toEqual(['products:set_standard_price', 'products:read']);
+    expect(setUnitPrice).toHaveBeenCalledWith('company-1', 'prod_1', '4b2c1c06-3f5e-4d3c-9d3b-0a7b3f2f9e11', '1300', 'user-1');
+  });
+
+  it('price no unit for a person who may not set a standard price', async () => {
+    requirePermission.mockRejectedValue(new Denied());
+    expect(await actions.setItemUnitPriceAction('prod_1', 'x', '1')).toMatchObject({ ok: false, forbidden: true });
+    expect(setUnitPrice).not.toHaveBeenCalled();
   });
 });

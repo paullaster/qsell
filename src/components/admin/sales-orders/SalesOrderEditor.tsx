@@ -11,7 +11,7 @@ import { Field, buttonClass, cardClass, fieldClass, primaryClass } from '@/compo
 import { QuotePackageDialog, type ChosenPackage, type PackageDialogSource } from '@/components/admin/quotes/QuotePackageDialog';
 import type { Choice } from '@/lib/payment-options';
 import { SellingLines } from '@/components/admin/selling/SellingLines';
-import { listEstimate, payloadLine, quantityOf, readyToPlace, type DocLine, type Priced } from '@/lib/selling/lines';
+import { changeLineUnit, listEstimate, payloadLine, quantityOf, readyToPlace, type DocLine, type Priced } from '@/lib/selling/lines';
 import type { LineDiscount } from '@/lib/till/cart';
 
 /** The two documents this editor takes: an order for later, or a sale invoiced directly. Each has its own pickers and builder (behind the permission of taking it). */
@@ -139,13 +139,19 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
   const addProduct = (c: Choice | null) => {
     if (c === null) return;
     const list = Number(c.meta?.price);
-    setLines((current) => [...current, { key: nextKey(), productId: c.id, name: c.label, quantity: '1', listPrice: Number.isFinite(list) ? list : null }]);
+    setLines((current) => [...current, { key: nextKey(), productId: c.id, name: c.label, quantity: '1', listPrice: Number.isFinite(list) ? list : null, basePrice: Number.isFinite(list) ? list : null, ...(c.meta?.unit === undefined || c.meta.unit === '' ? {} : { baseUnit: c.meta.unit }) }]);
     setPickerKey((n) => n + 1);
   };
   const addPackage = (chosen: ChosenPackage) => {
     setLines((current) => [...current, { key: nextKey(), productId: chosen.productId, name: chosen.summary, quantity: String(chosen.servings), listPrice: null, package: { picks: chosen.picks, note: chosen.note, summary: chosen.summary } }]);
     setChoosing(false);
   };
+  const setUnit = (key: string, choice: Choice | null) => setLines((current) => current.map((l) => {
+    if (l.key !== key || choice === null) return l;
+    const size = Number(choice.meta?.qtyPerUnit ?? 1);
+    const price = Number(choice.meta?.price);
+    return changeLineUnit(l, size === 1 ? null : { id: choice.id, code: choice.meta?.code ?? choice.label.split(' · ')[0] ?? '', size, price: Number.isFinite(price) ? price : null });
+  }));
   const setQuantity = (key: string, quantity: string) => setLines((current) => current.map((l) => (l.key === key ? { ...l, quantity } : l)));
   const setPrice = (key: string, price: number | null) => setLines((current) => current.map((l) => {
     if (l.key !== key) return l;
@@ -238,7 +244,7 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
           <button type="button" className={`${buttonClass} self-end`} onClick={() => setChoosing(true)}><Package className="mr-1 h-4 w-4" aria-hidden="true" />Add a package</button>
         </div>
         {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Search for a product above to add the first line.</p> : (
-          <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
+          <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
         {pricing.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="pricing-problem">{pricing.problem}</p>}
       </section>

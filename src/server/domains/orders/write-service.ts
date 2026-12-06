@@ -19,9 +19,9 @@ import { broadcastRealtime } from '@/server/realtime';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
-import { productPackages, products as productsTable } from '@/server/db/drizzle/schema';
+import { productPackages, productUnits, products as productsTable, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { needsApprovalCheck } from './approval';
-import type { PriceResult, PriceTrace } from '@/server/domains/pricing/domain/types';
+import type { PriceResult, PriceTrace, UnitFacts } from '@/server/domains/pricing/domain/types';
 import type { GuardLine } from '@/server/domains/pricing/guard-service';
 import type {
   GiftLine,
@@ -119,7 +119,7 @@ export const OrderWriteService = {
       postalCode?: string;
       country: string;
     };
-    items: { productId: string; quantity: number; /** A price typed at the counter for one unit, by someone who may change prices (the caller checks that): it replaces the price list's, within the floors and that person's limit. */ priceOverride?: number; /** A discount typed at the counter (a percentage, or an amount off each unit), by someone who may discount (the caller checks that); the writer checks the company allows it for the branch, then holds the result to the floors and that person's limit. */ manualDiscount?: { kind: 'percent' | 'amount'; value: number }; /** A configurable package: the choices made (ids and counts only), and `quantity` is the servings. */ package?: { picks: RawPick[]; note?: string; groupId?: string } }[];
+    items: { productId: string; quantity: number; /** The line is in one of the item's own units (a carton): `quantity` is still in the base unit (what the stock moves), `count` is how many of the unit were asked for, and the writer works out the rest itself (the size of the unit, its price, the exact total). */ unit?: { id: string; count: number }; /** A price typed at the counter for one unit, by someone who may change prices (the caller checks that): it replaces the price list's, within the floors and that person's limit. */ priceOverride?: number; /** A discount typed at the counter (a percentage, or an amount off each unit), by someone who may discount (the caller checks that); the writer checks the company allows it for the branch, then holds the result to the floors and that person's limit. */ manualDiscount?: { kind: 'percent' | 'amount'; value: number }; /** A configurable package: the choices made (ids and counts only), and `quantity` is the servings. */ package?: { picks: RawPick[]; note?: string; groupId?: string } }[];
     quotedItems?: {
       productId: string;
       quantity: number;
@@ -215,7 +215,7 @@ export const OrderWriteService = {
           global: Record<string, string>;
           shortcut: Record<string, string>;
         };
-  }): Promise<{ success: boolean; order?: Order; error?: string; /** Why it was refused, for the checkout attempt's record. */ code?: CheckoutRefusal; /** What a `previewOnly` call priced. */ preview?: { subtotal: number; tax: number; totalAmount: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] } }> {
+  }): Promise<{ success: boolean; order?: Order; error?: string; /** Why it was refused, for the checkout attempt's record. */ code?: CheckoutRefusal; /** What a `previewOnly` call priced. */ preview?: { subtotal: number; tax: number; totalAmount: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number; /** Set for a line in a unit (a carton): how many, and what one comes to. */ unit?: { code: string; count: number; unitPrice: number } }[] } }> {
     // A shopper may leave the email out; whatever is given is checked here, not trusted from the browser.
     const contact = readOptionalEmail(raw.customerEmail);
     if (!contact.ok) return { success: false, error: contact.error, code: 'invalid_input' };
@@ -240,6 +240,28 @@ export const OrderWriteService = {
         p,
       ]),
     );
+    // A line in a unit of the item (a carton): the unit's size and price are read here, never taken from the caller, and the quantity must be
+    // exactly the count times the size, so what the stock moves and what the customer is charged cannot disagree.
+    const unitFacts = new Map<number, UnitFacts & { count: number }>();
+    {
+      const asked = params.items.flatMap((item, index) => (item.unit === undefined ? [] : [{ item, index, unit: item.unit }]));
+      if (asked.length > 0) {
+        const rows = await drizzleDb
+          .select({ productId: productUnits.productId, unitId: productUnits.unitId, qty: productUnits.qtyPerBase, price: productUnits.price, code: unitsOfMeasure.code })
+          .from(productUnits)
+          .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+          .where(inArray(productUnits.productId, asked.map((a) => a.item.productId)));
+        for (const { item, index, unit } of asked) {
+          const name = catalogProducts.get(item.productId)?.name ?? item.productId;
+          const row = rows.find((r) => r.productId === item.productId && r.unitId === unit.id);
+          if (row === undefined) return { success: false, error: `"${name}" is not sold in that unit. Choose one of its own units.`, code: 'invalid_quantity' };
+          if (item.package !== undefined) return { success: false, error: `"${name}" is a package and is sold in servings, not in units.`, code: 'invalid_quantity' };
+          const size = Number(row.qty);
+          if (!(unit.count > 0) || Math.abs(unit.count * size - item.quantity) > 1e-6) return { success: false, error: `The quantity of "${name}" does not match the number of ${row.code} asked for.`, code: 'invalid_quantity' };
+          unitFacts.set(index, { id: row.unitId, code: row.code, qtyPerBase: size, price: row.price === null ? null : Number(row.price), count: unit.count });
+        }
+      }
+    }
     if ((params.salesModule ?? 'ecommerce') === 'ecommerce') {
       const goods = params.items.flatMap((item) => {
         const product = catalogProducts.get(item.productId);
@@ -319,7 +341,8 @@ export const OrderWriteService = {
         toPrice.map((i) => {
           const item = nth(params.items, i);
           const prod = required(catalogProducts.get(item.productId), 'the product');
-          return priceItemFor(prod, item.quantity);
+          const u = unitFacts.get(i);
+          return priceItemFor(prod, item.quantity, u === undefined ? undefined : { id: u.id, code: u.code, qtyPerBase: u.qtyPerBase, price: u.price });
         }),
       );
       toPrice.forEach((i, n) => engine.set(i, nth(priced, n)));
@@ -342,6 +365,8 @@ export const OrderWriteService = {
     const changedPrices: { itemIndex: number; productId: string; label: string; quantity: number; taxRate: number; inclusive: boolean; listUnit: number; typed: number; floor: number | null; note: string | null; counter: { kind: 'percent' | 'amount'; value: number; before: number; perUnit: number } | null }[] = [];
     /** What the counter's own discounts come to over the whole order. */
     let manualTotal = 0;
+    /** The order lines that are in a unit (a carton), so what one unit came to is worked out again once discounts have been taken. */
+    const unitLines: number[] = [];
 
     /** Lines the price lists priced: discounts apply to them, then they are checked against floors. */
     const guarded: {
@@ -408,9 +433,14 @@ export const OrderWriteService = {
         prod.price,
         item.quantity,
       );
+      // A line in a unit (a carton): prices and discounts are worked out for one carton, as the person sees them, and the stock still moves in base units.
+      const inUnit = quoted === undefined ? unitFacts.get(index) : undefined;
+      const scale = inUnit?.qtyPerBase ?? 1;
+      const count = inUnit?.count ?? item.quantity;
       // A package serving costs the base price plus what the choices add (or the choices' own prices, added up).
       const chosen = quoted === undefined ? preparedPackages.get(index) : undefined;
-      const listUnit = chosen === undefined ? base.unitPrice : Math.round(((chosen.summedPerServing ?? base.unitPrice + (chosen.addedPerServing ?? 0)) + Number.EPSILON) * 100) / 100;
+      const servingPrice = chosen === undefined ? base.unitPrice : Math.round(((chosen.summedPerServing ?? base.unitPrice + (chosen.addedPerServing ?? 0)) + Number.EPSILON) * 100) / 100;
+      const listUnit = inUnit === undefined ? servingPrice : base.total / count;
       // A price typed at the counter by someone who may change prices stands in for the price list's; it is then held to the floors and to that person's limit below.
       const typedPrice = chosen === undefined && quoted === undefined && priced !== undefined ? item.priceOverride : undefined;
       // A discount typed at the counter comes off the price in force (the typed one, else the list's), where the company allows it for this branch.
@@ -424,15 +454,17 @@ export const OrderWriteService = {
         const off = manual.kind === 'percent' ? Math.round((start * manual.value) / 100 * 100) / 100 : manual.value;
         if (off >= start) return { success: false, error: `The discount on ${prod.name} is as much as the price. Give a smaller discount.`, code: 'invalid_input' };
         typed = Math.round((start - off + Number.EPSILON) * 100) / 100;
-        manualTotal += Math.round(off * item.quantity * 100) / 100;
+        manualTotal += Math.round(off * count * 100) / 100;
         counter = { kind: manual.kind, value: manual.value, before: start, perUnit: off };
         discountNote = `Discount of ${manual.kind === 'percent' ? `${String(manual.value)}%` : manual.value.toFixed(2)} given at the counter: ${start.toFixed(2)} to ${typed.toFixed(2)}.`;
       }
-      const unitPrice = typed ?? listUnit;
-      const itemTotal = chosen === undefined && typed === undefined ? base.total : Math.round((unitPrice * item.quantity + Number.EPSILON) * 100) / 100;
+      // What one unit sold comes to, kept per base unit in the order line (a carton at 1,300 is 108.3333 a piece; the total below stays exact).
+      const unitPrice = (typed ?? listUnit) / scale;
+      const itemTotal = chosen === undefined && typed === undefined ? base.total : Math.round(((typed ?? listUnit) * count + Number.EPSILON) * 100) / 100;
       if (typed !== undefined && priced) {
-        changedPrices.push({ itemIndex: orderItems.length, productId: prod.id, label: prod.name, quantity: item.quantity, taxRate: Math.max(0, prod.taxRate ?? 0), inclusive: prod.isTaxInclusive !== false, listUnit, typed, floor: priced.trace.floorPrice ?? null, note: discountNote, counter });
+        changedPrices.push({ itemIndex: orderItems.length, productId: prod.id, label: prod.name, quantity: item.quantity, taxRate: Math.max(0, prod.taxRate ?? 0), inclusive: prod.isTaxInclusive !== false, listUnit: listUnit / scale, typed: typed / scale, floor: priced.trace.floorPrice ?? null, note: discountNote, counter });
       }
+      if (inUnit !== undefined) unitLines.push(orderItems.length);
       // Promotions and coupons apply to every channel's price-list lines, the shop's included (price floors stay with the staff channels).
       if (priced && !quoted && typed === undefined) {
         guarded.push({
@@ -456,11 +488,11 @@ export const OrderWriteService = {
         priceTrace: quoted ? (quoted.priceTrace ?? null) : (priced?.trace ?? null),
         isGift: quoted?.isGift,
         // The unit a line was typed in; a line made from the product alone is in its base unit.
-        unitId: quoted?.unitId ?? prod.baseUnitId,
-        unitCode: quoted?.unitCode ?? prod.baseUnitCode,
-        enteredQuantity: quoted?.enteredQuantity ?? null,
-        qtyPerUnit: quoted?.qtyPerUnit ?? null,
-        enteredUnitPrice: quoted?.enteredUnitPrice ?? null,
+        unitId: quoted?.unitId ?? inUnit?.id ?? prod.baseUnitId,
+        unitCode: quoted?.unitCode ?? inUnit?.code ?? prod.baseUnitCode,
+        enteredQuantity: quoted?.enteredQuantity ?? (inUnit === undefined ? null : count),
+        qtyPerUnit: quoted?.qtyPerUnit ?? (inUnit === undefined ? null : String(scale)),
+        enteredUnitPrice: quoted?.enteredUnitPrice ?? (inUnit === undefined ? null : Math.round((itemTotal / count + Number.EPSILON) * 100) / 100),
       });
       pricedLines.push({
         productId: prod.id,
@@ -534,6 +566,11 @@ export const OrderWriteService = {
             value: g.value,
           })),
         };
+    }
+
+    for (const at of unitLines) {
+      const line = nth(orderItems, at);
+      if (line.enteredQuantity != null && line.enteredQuantity > 0) line.enteredUnitPrice = Math.round((line.totalPrice / line.enteredQuantity + Number.EPSILON) * 100) / 100;
     }
 
     // Price floors. A sale below a floor needs approval (or is refused outright by a "refuse"
@@ -781,7 +818,7 @@ export const OrderWriteService = {
       const refusal = params.checkTotal({ subtotal, tax: orderTax, totalAmount });
       if (refusal !== null) return { success: false, error: refusal, code: 'invalid_input' };
     }
-    if (params.previewOnly === true) return { success: true, preview: { subtotal, tax: orderTax, totalAmount, lines: orderItems.map((i) => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice, lineTotal: i.totalPrice })) } };
+    if (params.previewOnly === true) return { success: true, preview: { subtotal, tax: orderTax, totalAmount, lines: orderItems.map((i) => ({ productId: i.productId, quantity: i.quantity, unitPrice: i.unitPrice, lineTotal: i.totalPrice, ...(i.qtyPerUnit != null && i.enteredQuantity != null && i.unitCode != null && i.enteredUnitPrice != null ? { unit: { code: i.unitCode, count: i.enteredQuantity, unitPrice: i.enteredUnitPrice } } : {}) })) } };
     // The branch that processes a delivered order is the one chosen for it; stock is held from it first.
     const branchId = delivered?.branch.id ?? params.branchId;
     const orderId =

@@ -11,7 +11,7 @@ import { kes } from '@/lib/till/tile-style';
 export interface Priced {
   total: number;
   tax: number;
-  lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[];
+  lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number; unit?: { code: string; count: number; unitPrice: number } }[];
 }
 
 /** The right side of the till: the sale as it stands, line by line, with the total the server worked out and the Pay button. */
@@ -64,12 +64,13 @@ export function CartPane({
     setEditingPrice(null);
   };
   const used = new Set<number>();
-  const priceOf = (productId: string, quantity: number): { unit: number; line: number } | null => {
-    const at = priced?.lines.findIndex((l, n) => !used.has(n) && l.productId === productId && Math.abs(l.quantity - quantity) < 1e-9) ?? -1;
+  // The server counts a carton line in the item's base unit (12 pieces for a carton of 12) and says what one carton came to; the cart counts cartons.
+  const priceOf = (productId: string, quantity: number, size = 1): { unit: number; line: number } | null => {
+    const at = priced?.lines.findIndex((l, n) => !used.has(n) && l.productId === productId && Math.abs(l.quantity - quantity * size) < 1e-6) ?? -1;
     const hit = at < 0 ? undefined : priced?.lines[at];
     if (hit === undefined) return null;
     used.add(at);
-    return { unit: hit.unitPrice, line: hit.lineTotal };
+    return { unit: hit.unit?.unitPrice ?? hit.unitPrice, line: hit.lineTotal };
   };
   const priceCell = (l: Cart[number], unit: number | null) => {
     const p = { unit };
@@ -84,11 +85,11 @@ export function CartPane({
     if (canPrice) {
       return (
         <button type="button" className={`inline-flex min-h-10 min-w-0 flex-1 items-center gap-1 truncate rounded-lg px-2 text-left text-xs hover:bg-hover ${l.price === undefined ? 'text-fg-muted' : 'font-semibold text-amber-700'}`} title="Change the price of one" data-testid="price-edit" onClick={() => setEditingPrice({ key: l.key, draft: String(l.price ?? p.unit ?? l.listPrice ?? '') })}>
-                        <Pencil className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{eachShown(p.unit ?? null, l.listPrice)}{l.price === undefined ? '' : ' · price changed'}</span>
+                        <Pencil className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{eachShown(p.unit ?? null, l.listPrice, l.unit?.code)}{l.price === undefined ? '' : ' · price changed'}</span>
                       </button>
       );
     }
-    return <p className="min-w-0 flex-1 truncate text-xs text-fg-muted">{eachShown(p.unit ?? null, l.listPrice)}</p>;
+    return <p className="min-w-0 flex-1 truncate text-xs text-fg-muted">{eachShown(p.unit ?? null, l.listPrice, l.unit?.code)}</p>;
   };
   const empty = cart.length === 0;
   const canPay = !busy && priced !== null && !empty;
@@ -121,12 +122,12 @@ export function CartPane({
         ) : (
           <ul className="divide-y divide-line" data-testid="sale-lines">
             {cart.map((l) => {
-              const p = priceOf(l.productId, l.quantity);
+              const p = priceOf(l.productId, l.quantity, l.unit?.size);
               const line = p?.line ?? (l.listPrice === null ? null : l.listPrice * l.quantity);
               return (
                 <li key={l.key} className="space-y-1.5 px-2 py-2.5" data-testid="sale-line">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 text-sm font-semibold break-words text-fg-strong">{l.name}</p>
+                    <p className="min-w-0 text-sm font-semibold break-words text-fg-strong">{l.name}{l.unit === undefined ? '' : <span className="font-normal text-fg-muted"> · {l.unit.code} of {String(l.unit.size)}</span>}</p>
                     <p className={`shrink-0 font-mono text-sm font-bold ${p === null ? 'text-fg-muted' : 'text-fg-strong'}`} data-testid="line-total">{line === null ? '—' : kes(line)}</p>
                   </div>
                   <div className="flex items-center justify-between gap-2">

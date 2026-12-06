@@ -13,6 +13,12 @@ export interface DocLine {
   price?: number;
   /** A discount typed by someone who may give one. */
   discount?: LineDiscount;
+  /** The list price of one of the item's base unit, kept so a unit's guide price can be worked out from it. */
+  basePrice?: number | null;
+  /** The code of the item's base unit, to show beside the quantity when the line is not in another unit. */
+  baseUnit?: string;
+  /** The line is in a unit of the item (a carton), not its base unit: `quantity` counts that unit, `listPrice` is the price of one of it, and `size` is how many base units it holds. */
+  unit?: { id: string; code: string; size: number };
   package?: { picks: unknown[]; note: string; summary: string };
 }
 
@@ -21,6 +27,8 @@ export interface PricedLine {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  /** Set for a line in a unit (a carton): how many, and what one came to. */
+  unit?: { code: string; count: number; unitPrice: number };
 }
 
 export interface Priced {
@@ -43,6 +51,7 @@ export function payloadLine(line: DocLine) {
   return {
     productId: line.productId,
     quantity: quantityOf(line),
+    ...(line.package === undefined && line.unit !== undefined ? { unitId: line.unit.id } : {}),
     ...(line.package === undefined ? {} : { package: { picks: line.package.picks, note: line.package.note } }),
     ...(line.package === undefined && line.price !== undefined ? { unitPrice: line.price } : {}),
     ...(line.package === undefined && line.discount !== undefined ? { discount: line.discount } : {}),
@@ -54,8 +63,9 @@ export function pricedFor(priced: Priced | null, lines: readonly DocLine[]): (Pr
   if (priced === null) return lines.map(() => null);
   const used = new Set<number>();
   return lines.map((line, at) => {
-    const q = quantityOf(line);
-    const same = (p: PricedLine | undefined) => p?.productId === line.productId && Math.abs(p.quantity - q) < 1e-9;
+    // The server counts a line in a unit in the item's base unit (12 pieces for a carton of 12); the screen counts cartons.
+    const q = quantityOf(line) * (line.unit?.size ?? 1);
+    const same = (p: PricedLine | undefined) => p?.productId === line.productId && Math.abs(p.quantity - q) < 1e-6;
     let hit = same(priced.lines[at]) && !used.has(at) ? at : -1;
     if (hit < 0) hit = priced.lines.findIndex((p, n) => !used.has(n) && same(p));
     if (hit < 0) return null;
@@ -82,7 +92,7 @@ function changeOf(line: DocLine): LineShown['changed'] {
 /** What to show for a line: the server's price when it has priced it, else the list price. */
 export function lineShown(line: DocLine, priced: PricedLine | null): LineShown {
   const q = quantityOf(line);
-  const unit = priced?.unitPrice ?? line.price ?? line.listPrice;
+  const unit = priced?.unit?.unitPrice ?? priced?.unitPrice ?? line.price ?? line.listPrice;
   const total = priced?.lineTotal ?? (unit === null || q === 0 ? null : cents(unit * q));
   const changed = changeOf(line);
   // A discount comes off the typed price when there is one, else off the list price; a typed price is compared with the list price.
@@ -106,4 +116,17 @@ export function readyToPlace(hasCustomer: boolean, lines: readonly DocLine[]): b
 export function readTypedPrice(text: string): number | null {
   const n = Number(text.trim());
   return text.trim() !== '' && Number.isFinite(n) && n > 0 && n <= 100_000_000 ? cents(n) : null;
+}
+
+/**
+ * Moves a line to another unit of the item (or back to its base unit with `null`). The quantity typed stays, a price or discount typed for
+ * the old unit is dropped (it was for one of that unit), and the guide price becomes the price set for the new unit when there is one,
+ * else the base list price times how many it holds. The server prices the document either way.
+ */
+export function changeLineUnit(line: DocLine, to: { id: string; code: string; size: number; price: number | null } | null): DocLine {
+  const { price: _price, discount: _discount, unit: _unit, ...rest } = line;
+  const base = line.basePrice ?? null;
+  if (to === null || to.size === 1) return { ...rest, listPrice: base };
+  const listPrice = to.price ?? (base === null ? null : cents(base * to.size));
+  return { ...rest, unit: { id: to.id, code: to.code, size: to.size }, listPrice };
 }

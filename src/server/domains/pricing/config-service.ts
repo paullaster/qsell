@@ -8,9 +8,12 @@ import {
   customers,
   decisionLog,
   priceListLines,
+  priceListUnitLines,
   priceLists,
   priceSpecificityWeights,
+  productUnits,
   products,
+  unitsOfMeasure,
 } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
@@ -48,6 +51,15 @@ export class PricingConfigError extends Error {
 }
 
 /** A change that was made now, or held for approval. */
+/** A carton price (the price of one of an item's own units) in a price list. Quantity breaks count the unit. */
+export interface UnitLineInput {
+  productId: string;
+  unitId: string;
+  price: number;
+  tiers?: Tier[];
+  floorPrice?: number | null;
+}
+
 export type Gated<T> = ({ pending: false } & T) | { pending: true; message: string };
 
 export type ListRow = typeof priceLists.$inferSelect;
@@ -378,6 +390,169 @@ export class PricingConfigService {
     return row;
   }
 
+  // ── Carton prices: the price of one of an item's own units in a list ─────
+
+  /** The carton prices in force on a list, with the item and the unit named. */
+  async unitLines(companyId: string, id: string) {
+    await this.getList(companyId, id);
+    const rows = await this.db
+      .select({ line: priceListUnitLines, productName: products.name, sku: products.sku, unitCode: unitsOfMeasure.code, unitName: unitsOfMeasure.name, perBase: productUnits.qtyPerBase })
+      .from(priceListUnitLines)
+      .innerJoin(products, eq(products.id, priceListUnitLines.productId))
+      .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, priceListUnitLines.unitId))
+      .leftJoin(productUnits, and(eq(productUnits.productId, priceListUnitLines.productId), eq(productUnits.unitId, priceListUnitLines.unitId)))
+      .where(and(eq(priceListUnitLines.priceListId, id), isNull(priceListUnitLines.validTo)))
+      .orderBy(asc(products.name), asc(unitsOfMeasure.code));
+    return rows.map((r) => ({
+      id: r.line.id,
+      productId: r.line.productId,
+      productName: r.productName,
+      sku: r.sku,
+      unitId: r.line.unitId,
+      unitCode: r.unitCode,
+      unitName: r.unitName,
+      qtyPerBase: r.perBase === null ? null : Number(r.perBase),
+      price: Number(r.line.price),
+      tiers: (r.line.tiers ?? []).map((t) => ({ fromQty: Number(t.fromQty), price: Number(t.price) })),
+      floorPrice: r.line.floorPrice === null ? null : Number(r.line.floorPrice),
+      validFrom: r.line.validFrom.toISOString(),
+    }));
+  }
+
+  private async checkUnitLine(companyId: string, id: string, row: UnitLineInput, reason: Why) {
+    const why = await this.why(companyId, reason);
+    const list = await this.getList(companyId, id);
+    if (list.status === 'retired') throw new PricingConfigError('NOT_EDITABLE', 'A retired price list cannot be changed.');
+    if (list.approvalStatus === 'pending') throw new PricingConfigError('NOT_EDITABLE', 'This price list is waiting for approval. Cancel the request before changing it.');
+    const tiers = [...(row.tiers ?? [])].sort((a, b) => a.fromQty - b.fromQty);
+    const issues = validateTiers(tiers, row.price);
+    if (row.floorPrice != null && !(row.floorPrice >= 0)) issues.push({ path: 'floorPrice', message: 'The floor price must be zero or more.' });
+    if (issues.length > 0) throw new PricingConfigError('INVALID', issues[0]?.message ?? 'The price is not valid.');
+    // The unit must be one of the item's own, and not its base unit (the base unit is priced by the list's ordinary prices).
+    const [unit] = await this.db
+      .select({ id: productUnits.id, code: unitsOfMeasure.code })
+      .from(productUnits)
+      .innerJoin(products, eq(products.id, productUnits.productId))
+      .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+      .where(and(eq(productUnits.productId, row.productId), eq(productUnits.unitId, row.unitId), isNull(products.deletedAt)))
+      .limit(1);
+    if (unit === undefined) throw new PricingConfigError('INVALID', 'That unit is not one of this item\u2019s units. The base unit is priced by the list\u2019s ordinary prices.');
+    return { why, list, tiers, unitCode: unit.code };
+  }
+
+  /** Sets the price of one unit of an item in a list, in the caller's transaction (an approval releasing it) or its own. */
+  async setUnitLine(companyId: string, id: string, row: UnitLineInput, actor: Actor, reason: Why, opts: { writer?: Tx } = {}) {
+    const { why, list, tiers, unitCode } = await this.checkUnitLine(companyId, id, row, reason);
+    return await this.inTx(opts.writer, companyId, async (tx) => {
+      const [open] = await tx
+        .select()
+        .from(priceListUnitLines)
+        .where(and(eq(priceListUnitLines.priceListId, id), eq(priceListUnitLines.productId, row.productId), eq(priceListUnitLines.unitId, row.unitId), isNull(priceListUnitLines.validTo)))
+        .for('update');
+      const same = open !== undefined && Number(open.price) === row.price && JSON.stringify(open.tiers ?? []) === JSON.stringify(tiers) && (open.floorPrice === null ? null : Number(open.floorPrice)) === (row.floorPrice ?? null);
+      if (same) return { changed: false as const };
+      const now = new Date();
+      if (open !== undefined) await tx.update(priceListUnitLines).set({ validTo: now }).where(eq(priceListUnitLines.id, open.id));
+      await tx.insert(priceListUnitLines).values({
+        priceListId: id,
+        productId: row.productId,
+        unitId: row.unitId,
+        price: row.price.toFixed(4),
+        tiers,
+        floorPrice: row.floorPrice == null ? null : row.floorPrice.toFixed(4),
+        validFrom: now,
+        reasonCode: why.code,
+        createdBy: actor.id ?? 'system',
+      });
+      await this.decisions.record(
+        {
+          companyId,
+          actor,
+          subject: { type: 'price_list', id },
+          action: 'pricing.unit_price_changed',
+          reason: why,
+          from: open === undefined ? '' : String(Number(open.price)),
+          to: String(row.price),
+          inputs: { productId: row.productId, unit: unitCode, listVersion: list.version },
+        },
+        tx,
+      );
+      return { changed: true as const };
+    });
+  }
+
+  /** Stops pricing one unit of an item in a list, in the caller's transaction or its own. */
+  async removeUnitLine(companyId: string, id: string, productId: string, unitId: string, actor: Actor, reason: Why, opts: { writer?: Tx } = {}) {
+    const why = await this.why(companyId, reason);
+    const list = await this.getList(companyId, id);
+    if (list.status === 'retired' || list.approvalStatus === 'pending') throw new PricingConfigError('NOT_EDITABLE', 'This price list cannot be changed right now.');
+    return await this.inTx(opts.writer, companyId, async (tx) => {
+      const [open] = await tx
+        .select()
+        .from(priceListUnitLines)
+        .where(and(eq(priceListUnitLines.priceListId, id), eq(priceListUnitLines.productId, productId), eq(priceListUnitLines.unitId, unitId), isNull(priceListUnitLines.validTo)))
+        .for('update');
+      if (open === undefined) return { removed: false as const };
+      await tx.update(priceListUnitLines).set({ validTo: new Date() }).where(eq(priceListUnitLines.id, open.id));
+      await this.decisions.record(
+        { companyId, actor, subject: { type: 'price_list', id }, action: 'pricing.unit_price_removed', reason: why, from: String(Number(open.price)), inputs: { productId, unitId, listVersion: list.version } },
+        tx,
+      );
+      return { removed: true as const };
+    });
+  }
+
+  /** Sets a carton price. On a list in force this may need approval, as a piece price does: the facts approvers' conditions look at are the same. */
+  async setUnitLineGated(companyId: string, id: string, row: UnitLineInput, actor: { type: 'user'; id: string }, reason: Why): Promise<Gated<{ changed: boolean }>> {
+    const { why, list, unitCode } = await this.checkUnitLine(companyId, id, row, reason);
+    const direct = async () => ({ pending: false as const, ...(await this.setUnitLine(companyId, id, row, actor, why)) });
+    if (list.status !== 'active') return direct();
+    const [open] = await this.db
+      .select()
+      .from(priceListUnitLines)
+      .where(and(eq(priceListUnitLines.priceListId, id), eq(priceListUnitLines.productId, row.productId), eq(priceListUnitLines.unitId, row.unitId), isNull(priceListUnitLines.validTo)));
+    if (open !== undefined && Number(open.price) === row.price && JSON.stringify(open.tiers ?? []) === JSON.stringify([...(row.tiers ?? [])].sort((a, b) => a.fromQty - b.fromQty))) return direct();
+    const before = open === undefined ? 0 : Number(open.price);
+    const pct = before > 0 ? ((row.price - before) / before) * 100 : 0;
+    const round1 = (n: number) => Math.round(n * 10) / 10;
+    const outcome = await this.gate.gate(
+      {
+        trigger: 'price_list.live_change',
+        companyId,
+        requestedBy: actor.id,
+        amount: 0,
+        facts: { changedLines: 1, largestRisePercent: round1(Math.max(0, pct)), largestCutPercent: round1(Math.max(0, -pct)), newProducts: open === undefined ? 1 : 0, removesPrices: false, headerChange: false, listKind: list.kind, listCode: list.code },
+        action: 'set_unit_line',
+        payload: { listId: id, row: { ...row, tiers: row.tiers ?? [] }, reason: why },
+        summary: `Set the price of one ${unitCode} on ${list.code} (${list.name}) to ${row.price.toFixed(2)}${open === undefined ? '' : `, from ${before.toFixed(2)}`}. Reason: ${why.code.replace(/_/g, ' ').toLowerCase()}${why.text ? ` \u2014 ${why.text}` : ''}.`,
+      },
+      direct,
+    );
+    return outcome.parked ? { pending: true, message: outcome.message } : outcome.value;
+  }
+
+  /** Stops pricing a unit. On a list in force this may need approval. */
+  async removeUnitLineGated(companyId: string, id: string, productId: string, unitId: string, actor: { type: 'user'; id: string }, reason: Why): Promise<Gated<{ removed: boolean }>> {
+    const why = await this.why(companyId, reason);
+    const list = await this.getList(companyId, id);
+    const direct = async () => ({ pending: false as const, ...(await this.removeUnitLine(companyId, id, productId, unitId, actor, why)) });
+    if (list.status !== 'active') return direct();
+    const outcome = await this.gate.gate(
+      {
+        trigger: 'price_list.live_change',
+        companyId,
+        requestedBy: actor.id,
+        amount: 0,
+        facts: { changedLines: 1, largestRisePercent: 0, largestCutPercent: 0, newProducts: 0, removesPrices: true, headerChange: false, listKind: list.kind, listCode: list.code },
+        action: 'remove_unit_line',
+        payload: { listId: id, productId, unitId, reason: why },
+        summary: `Stop pricing a unit of an item on ${list.code} (${list.name}). Reason: ${why.code.replace(/_/g, ' ').toLowerCase()}${why.text ? ` \u2014 ${why.text}` : ''}.`,
+      },
+      direct,
+    );
+    return outcome.parked ? { pending: true, message: outcome.message } : outcome.value;
+  }
+
   /** Runs a change in the caller's transaction (an approval releasing it) or in its own; the cache is cleared once it has committed. */
   private async inTx<T>(writer: Tx | undefined, companyId: string, fn: (tx: Tx) => Promise<T>) {
     if (writer) {
@@ -666,7 +841,12 @@ export class PricingConfigService {
       .select({ n: count() })
       .from(priceListLines)
       .where(and(eq(priceListLines.priceListId, id), isNull(priceListLines.validTo)));
-    if (Number(n) === 0) issues.push({ path: 'lines', message: 'Add at least one price first.' });
+    // A list that holds only carton prices is still a list with prices.
+    const [{ u } = { u: 0 }] = await this.db
+      .select({ u: count() })
+      .from(priceListUnitLines)
+      .where(and(eq(priceListUnitLines.priceListId, id), isNull(priceListUnitLines.validTo)));
+    if (Number(n) + Number(u) === 0) issues.push({ path: 'lines', message: 'Add at least one price first.' });
     if (list.validTo && list.validTo <= new Date())
       issues.push({ path: 'validTo', message: 'The list has already ended.' });
     issues.push(...validateScopes(list.scopes));
@@ -880,7 +1060,11 @@ export class PricingConfigService {
       .select({ n: count() })
       .from(priceListLines)
       .where(and(eq(priceListLines.priceListId, id), isNull(priceListLines.validTo)));
-    return Number(row?.n ?? 0);
+    const [units] = await db
+      .select({ n: count() })
+      .from(priceListUnitLines)
+      .where(and(eq(priceListUnitLines.priceListId, id), isNull(priceListUnitLines.validTo)));
+    return Number(row?.n ?? 0) + Number(units?.n ?? 0);
   }
 
   /** The reason the requester gave, kept when they asked, to be recorded when the approval releases. */

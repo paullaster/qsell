@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
-import { attemptTag, makeRfq, makeVendor } from './support/vendors';
+import { attemptTag, makePriceList, makeRfq, makeVendor } from './support/vendors';
+import { openShiftOnNewTill, openCart } from './support/till-kit';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('the item card', () => {
@@ -218,5 +219,129 @@ test.describe('the item card', () => {
     await row.getByRole('button', { name: `Remove barcode ${code}` }).click();
     await row.getByRole('button', { name: `Confirm: Remove barcode ${code}` }).click();
     await expect(row).toHaveCount(0, { timeout: 30_000 });
+  });
+
+  test('prices a box of the item on its own, and the till sells a scanned box at that price', async ({ page }, testInfo) => {
+    test.slow();
+    await open(page, '/admin/products', 'Product Catalog Master');
+    const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
+    await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    const box = page.locator('[data-box="ic-unit-prices"]');
+    const row = box.locator('[data-unit="BOX"]');
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    await noNativeSelect(page);
+    // A run that failed half way may have left a price: start from none.
+    if ((await row.innerText()).includes('Price set')) await row.getByRole('button', { name: 'Price as pieces' }).click();
+    // With no price set, a box of 12 is 12 pieces at 250.
+    await expect(row).toContainText('Priced as 12', { timeout: 30_000 });
+    await expect(row).toContainText('3,000.00');
+    await row.getByRole('textbox', { name: 'Price of one BOX' }).fill('2500');
+    await row.getByRole('button', { name: 'Save' }).click();
+    await expect(row).toContainText('Price set: 2,500.00', { timeout: 30_000 });
+    await row.getByRole('textbox', { name: 'Price of one BOX' }).fill('-5');
+    await row.getByRole('button', { name: 'Save' }).click();
+    await expect(row.getByRole('alert')).toContainText('zero or more');
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    // A code of its own for the box (made for the box unit), which the till finds as one box.
+    const codes = page.locator('[data-box="ic-barcodes"]');
+    await expect(codes.getByRole('button', { name: 'Make a code for me' })).toBeVisible({ timeout: 60_000 });
+    await codes.getByText(/One BOX/).click();
+    await codes.getByRole('button', { name: 'Make a code for me' }).click();
+    const made = codes.locator('[data-barcode^="20"]', { hasText: 'BOX' }).first();
+    await expect(made).toBeVisible({ timeout: 30_000 });
+    const code = (await made.getAttribute('data-barcode')) ?? '';
+
+    // One person has one open shift: the other project's test may have opened it already, and it will do.
+    await open(page, '/admin/cash-sales', 'Cash Sales');
+    const noShift = page.getByTestId('no-shift');
+    await expect(noShift.or(page.getByTestId('shift-bar'))).toBeVisible({ timeout: 60_000 });
+    if (await noShift.isVisible()) {
+      await openShiftOnNewTill(page, testInfo, 'bx');
+      await open(page, '/admin/cash-sales', 'Cash Sales');
+    }
+    await expect(page.getByTestId('shift-bar')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('till-search').fill(code);
+    await page.getByTestId('till-search').press('Enter');
+    await openCart(page);
+    const line = page.getByTestId('till-cart');
+    await expect(line).toContainText('BOX of 12', { timeout: 30_000 });
+    // A box at its own price, not twelve pieces: 2,500 and not 3,000.
+    await expect(page.getByTestId('sale-total')).toContainText('2,500.00', { timeout: 60_000 });
+    await expect(line).toContainText('per BOX');
+    await noHorizontalScroll(page);
+
+    // Put it back as it was found.
+    await open(page, '/admin/products', 'Product Catalog Master');
+    await clickUntilVisible(page.getByRole('link', { name: 'Open the item card of Card tea 250g' }), page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
+    const again = page.locator('[data-box="ic-unit-prices"] [data-unit="BOX"]');
+    await expect(again).toContainText('Price set: 2,500.00', { timeout: 60_000 });
+    await again.getByRole('button', { name: 'Price as pieces' }).click();
+    await expect(again).toContainText('Priced as 12', { timeout: 30_000 });
+    const mine = page.locator(`[data-barcode="${code}"]`);
+    await mine.getByRole('button', { name: `Remove barcode ${code}` }).click();
+    await mine.getByRole('button', { name: `Confirm: Remove barcode ${code}` }).click();
+    await expect(mine).toHaveCount(0, { timeout: 30_000 });
+  });
+
+  test('lets a company choose how price lists meet a carton price, and explains each way', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/pricing/unit-prices', 'Carton prices');
+    await noNativeSelect(page);
+    const first = page.getByRole('radio', { name: /A carton price is the carton/ });
+    const second = page.getByRole('radio', { name: /Count the pieces inside the cartons/ });
+    await expect(first).toBeVisible({ timeout: 60_000 });
+    // Each way says what it does, gives an example, says when to use it and what to expect.
+    for (const word of ['What it does.', 'Example.', 'Use it when.', 'What to expect.']) await expect(page.getByText(word).first()).toBeVisible();
+    await expect(page.getByText('Usual choice')).toBeVisible();
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+    if (await first.isChecked()) {
+      await second.check();
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByText(/Saved\. It applies to prices from now on/)).toBeVisible({ timeout: 30_000 });
+      // Put it back for the next project.
+      await first.check();
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByText(/Saved\. It applies to prices from now on/)).toBeVisible({ timeout: 30_000 });
+    }
+  });
+
+  test('puts a carton price in a price list, with breaks counted in cartons, and takes it out again', async ({ page }, testInfo) => {
+    test.slow();
+    const tag = attemptTag(testInfo.project.name, testInfo.retry);
+    const made = makePriceList(`ct${tag}`);
+    await open(page, `/admin/pricing/lists/${made.listId}`, made.name);
+    const panel = page.locator('[data-panel="unit-prices"]');
+    await expect(panel).toBeVisible({ timeout: 60_000 });
+    await expect(panel).toContainText('No carton prices on this list', { timeout: 60_000 });
+    await noNativeSelect(page);
+    await panel.getByRole('button', { name: 'Add a carton price' }).click();
+    const form = panel.getByRole('form', { name: 'Carton price' });
+    // The item, then its carton (the base unit is not offered), then the price and a break.
+    await expect(async () => {
+      await form.getByLabel('Product', { exact: true }).fill('Card tea');
+      await form.getByRole('button', { name: /Card tea 250g/ }).first().click({ timeout: 4000 });
+    }).toPass({ timeout: 60_000 });
+    await pick(page, form.getByRole('combobox', { name: 'Unit' }), 'BOX', /BOX/);
+    await form.getByLabel('Price of one').fill('2400');
+    await form.getByLabel('Breaks (optional)').fill('five: 2300');
+    await pick(page, form.getByRole('combobox', { name: /Reason/ }), 'a', /./);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(panel.getByRole('alert')).toContainText('is not a break');
+    await form.getByLabel('Breaks (optional)').fill('5: 2300');
+    await form.getByRole('button', { name: 'Save' }).click();
+    const row = panel.locator('[data-unit-line="E2E-CARDTEA:BOX"]');
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(row).toContainText('One BOX of 12: 2,400.00');
+    await expect(row).toContainText('From 5: 2,300.00');
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    await row.getByRole('button', { name: /Remove the carton price of Card tea/ }).click();
+    await row.getByRole('button', { name: /Confirm: Remove the carton price of Card tea/ }).click();
+    await expect(row).toHaveCount(0, { timeout: 30_000 });
+    await expect(panel).toContainText('No carton prices on this list');
   });
 });

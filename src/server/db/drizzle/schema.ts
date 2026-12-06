@@ -3808,6 +3808,8 @@ export const productUnits = pgTable(
     isSalesDefault: boolean('is_sales_default').notNull().default(false),
     /** The unit offered first when buying this product. At most one per product. */
     isPurchaseDefault: boolean('is_purchase_default').notNull().default(false),
+    /** The standard price of one of this unit, in the item's own tax basis (as `products.price` is). Null: the unit is priced as the base price times `qty_per_base`. Design: docs/architecture/unit-pricing.md. */
+    price: numeric('price', { precision: 14, scale: 2 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -3822,7 +3824,24 @@ export const productUnits = pgTable(
     index('product_units_unit_idx').on(t.unitId),
     check('product_units_qty_chk', sql`${t.qtyPerBase} > 0`),
     check('product_units_weight_chk', sql`${t.weightKg} IS NULL OR ${t.weightKg} >= 0`),
+    check('product_units_price_chk', sql`${t.price} IS NULL OR ${t.price} >= 0`),
   ],
+);
+
+/** How a company prices units of an item that have a price of their own. One row for each company; no row means the defaults. */
+export const pricingSettings = pgTable(
+  'pricing_settings',
+  {
+    companyId: uuid('company_id')
+      .primaryKey()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** 'none': a price set on the item for a unit is that unit's price. 'piece_breaks': the lists' piece prices and breaks reach it by share. */
+    unitPriceBreaks: text('unit_price_breaks').notNull().default('none'),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('pricing_settings_breaks_chk', sql`${t.unitPriceBreaks} IN ('none', 'piece_breaks')`)],
 );
 
 /**
@@ -8622,6 +8641,45 @@ export const priceListLines = pgTable(
     uniqueIndex('price_list_lines_open_uidx')
       .on(t.priceListId, t.productId)
       .where(sql`${t.validTo} is null`),
+  ],
+);
+
+/**
+ * The price of one carton (or any other unit of an item that is not its base unit) in a price list. Kept apart from `price_list_lines`,
+ * which price the base unit, so everything that reads or changes those is untouched. `price` is for one of the unit; `tiers` count the
+ * unit too (a break at 5 is at 5 cartons). Changing a price closes the open row and adds a new one, as for base lines.
+ * Design: docs/architecture/unit-pricing.md.
+ */
+export const priceListUnitLines = pgTable(
+  'price_list_unit_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    priceListId: uuid('price_list_id')
+      .notNull()
+      .references(() => priceLists.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    unitId: uuid('unit_id')
+      .notNull()
+      .references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    price: numeric('price', { precision: 14, scale: 4 }).notNull(),
+    tiers: jsonb('tiers').$type<Tier[]>().notNull().default([]),
+    /** A soft floor for one of the unit, as for a base line. */
+    floorPrice: numeric('floor_price', { precision: 14, scale: 4 }),
+    validFrom: timestamp('valid_from', { withTimezone: true }).notNull().defaultNow(),
+    validTo: timestamp('valid_to', { withTimezone: true }),
+    reasonCode: text('reason_code'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('price_list_unit_lines_product_idx').on(t.productId, t.unitId, t.priceListId),
+    index('price_list_unit_lines_list_idx').on(t.priceListId, t.productId),
+    uniqueIndex('price_list_unit_lines_open_uidx')
+      .on(t.priceListId, t.productId, t.unitId)
+      .where(sql`${t.validTo} is null`),
+    check('price_list_unit_lines_price_chk', sql`${t.price} >= 0 AND (${t.floorPrice} IS NULL OR ${t.floorPrice} >= 0)`),
   ],
 );
 

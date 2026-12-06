@@ -15,6 +15,8 @@ export interface CartLine {
   discount?: LineDiscount;
   imageUrl: string;
   package?: { picks: unknown[]; note: string };
+  /** The line is in a unit of the item (a carton), not in its base unit: `quantity` counts that unit and `listPrice` is the price of one of it. `size` is how many of the base unit it holds. */
+  unit?: { id: string; code: string; size: number };
 }
 
 export interface LineDiscount {
@@ -33,7 +35,7 @@ const clamp = (n: number): number => Math.min(Math.max(Math.round(n * 1000) / 10
 export function addToCart(cart: Cart, item: Omit<CartLine, 'key' | 'quantity'> & { quantity?: number }, key: string): Cart {
   const quantity = item.quantity ?? 1;
   if (item.package === undefined) {
-    const same = cart.find((l) => l.productId === item.productId && l.package === undefined);
+    const same = cart.find((l) => l.productId === item.productId && l.package === undefined && l.unit?.id === item.unit?.id);
     if (same !== undefined) return cart.map((l) => (l.key === same.key ? { ...l, quantity: clamp(l.quantity + quantity) } : l));
   }
   if (cart.length >= MAX_LINES) return cart;
@@ -112,8 +114,9 @@ export function totalShown(pricedTotal: number | null, cart: Cart): string {
   return guide === null ? '…' : kes(guide);
 }
 
-/** "KES 50.00 each" for a line, from the server's price when it has one, else the list price, else nothing. */
-export function eachShown(serverUnit: number | null, listPrice: number | null): string {
+/** "KES 50.00 each" for a line, from the server's price when it has one, else the list price, else nothing. A line in a unit reads "per CT". */
+export function eachShown(serverUnit: number | null, listPrice: number | null, unitCode?: string): string {
   const unit = serverUnit ?? listPrice;
-  return unit === null ? '' : `${kes(unit)} each`;
+  if (unit === null) return '';
+  return unitCode === undefined ? `${kes(unit)} each` : `${kes(unit)} per ${unitCode}`;
 }

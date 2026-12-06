@@ -21,6 +21,7 @@ import {
   type Message,
 } from '../approvals/shared';
 import { PriceLinesPanel } from './PriceLinesPanel';
+import { UnitPriceLinesPanel } from './UnitPriceLinesPanel';
 import { PriceListForm } from './PriceListForm';
 import { listStatusChip } from './PriceListsClient';
 import { useWhen } from '@/components/business-time';
@@ -255,6 +256,8 @@ export function PriceListDetailClient({
         quantityMode={list.quantityMode}
         onChanged={() => router.refresh()}
       />
+
+      <UnitPriceLinesPanel listId={list.id} editable={editable} live={list.status === 'active'} onChanged={() => router.refresh()} />
 
       <section aria-labelledby="history" className={cardClass}>
         <h3 id="history" className="mb-2 text-sm font-bold text-fg-strong">

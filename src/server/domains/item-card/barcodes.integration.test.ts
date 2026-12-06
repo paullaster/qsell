@@ -188,7 +188,7 @@ describe.skipIf(!has(url))('item barcodes (database)', () => {
     expect((await c.counterCatalogue.page({ categoryId: null, query: c1.slice(0, 8), after: null, companyId })).tiles.map((t) => t.id)).not.toContain(p);
   });
 
-  it('is sold at the till as the unit it stands for: a carton code adds the whole carton, a piece code adds one', async () => {
+  it('is sold at the till as the unit it stands for: a carton code adds one carton, a piece code adds one piece', async () => {
     const p = await newProduct({ baseUnitId: kilogram, name: 'Tea by the carton' });
     await db.insert(schema.productUnits).values({ productId: p, unitId: carton, qtyPerBase: '12' });
     const pieceCode = `PC-${code()}`;
@@ -196,7 +196,8 @@ describe.skipIf(!has(url))('item barcodes (database)', () => {
     await service.add(companyId, p, { code: pieceCode }, 'tester');
     await service.add(companyId, p, { code: cartonCode, unitId: carton }, 'tester');
     const whole = await c.counterCatalogue.byCode(companyId, cartonCode.toLowerCase());
-    expect(whole).toMatchObject({ quantity: 12 });
+    // One carton, as a carton: its size and (when set) its price travel with it, and the till prices the sale.
+    expect(whole).toMatchObject({ quantity: 1, unit: { size: 12, price: null } });
     expect(whole?.tile.id).toBe(p);
     expect(whole?.unitCode).toMatch(/^CT/);
     expect(await c.counterCatalogue.byCode(companyId, pieceCode)).toMatchObject({ quantity: 1, unitCode: null });

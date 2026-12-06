@@ -256,6 +256,8 @@ A package set to **Request a quote** (or **Either**) in **Pricing → Packages**
 
 ### Sales Orders (`/admin/sales-orders`)
 
+- **Selling by the carton.** On a sales order, credit sale or sales invoice each line has a **Unit** box under the item name: the item's base unit, or one of its other units (a carton). Changing it keeps the quantity typed, which then counts that unit, and drops any price or discount typed for the old unit. The server prices the line by the carton's own price (a price list that names the carton, else the price set on the item, else its pieces, [Guide 04](04-pricing-engine-promotions-and-margins.md)); the line shows the price of one carton and the total. The order line keeps the carton, how many, and the price of one, while stock leaves in the base unit. A price typed by someone who may change prices, and a discount, are for one carton.
+
 Where staff **take an order for a customer**: by phone, at the counter for later, or for an account. Behind two permissions: _Sales orders: read_ (the list) and _Sales orders: create_ (taking one).
 
 - **The list**: the sales orders staff took, newest first, 25 at a time with **Show more**; **Find a sales order** searches the order number or the customer's name. Each row shows the number, customer, date, total, status, payment status and **Waiting for approval** when it is held. **Open order** opens that sales order over this list; closing it returns here.

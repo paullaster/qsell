@@ -4,8 +4,10 @@ import { isCalendarDay } from '@/server/domains/pricing/domain/package-quote-inp
 /** What staff send to place a sales order: ids, counts and choices only. Prices, credit and flags are never taken from here. */
 export interface SalesOrderLineInput {
   productId: string;
-  /** Units of the product, or servings of a package. */
+  /** Units of the product (or of `unitId`), or servings of a package. */
   quantity: number;
+  /** One of the item's own units (a carton): `quantity` then counts that unit, and the price typed below is the price of one of it. */
+  unitId?: string;
   /** A price typed at the till for one unit (tax included, as shown). Only the counter's own reader sets it (never the general order reader), only a counter sale honours it, and only from someone who may change prices. */
   unitPrice?: number;
   /** A discount typed at the till: a percentage of the price, or an amount off each unit (tax included, as shown). Read only by the counter's reader and honoured only for a counter sale, from someone who may discount where the company allows it. */
@@ -81,7 +83,9 @@ export function parseSalesOrderInput(raw: unknown): ParsedSalesOrder {
       if (typed !== undefined && typed !== null && (typeof typed !== 'number' || !Number.isFinite(typed) || typed <= 0 || typed > 100_000_000)) return { ok: false, error: `Line ${String(n + 1)}: the price must be more than nothing.` };
       const discount = readLineDiscount(entry.discount);
       if (discount === 'bad') return { ok: false, error: `Line ${String(n + 1)}: the discount must be a percentage under 100, or an amount more than nothing.` };
-      lines.push({ productId, quantity, ...(typeof typed === 'number' ? { unitPrice: Math.round(typed * 100) / 100 } : {}), ...(discount === null ? {} : { discount }) });
+      const unitId = text(entry.unitId, 40);
+      if (unitId !== '' && !UUID.test(unitId)) return { ok: false, error: `Line ${String(n + 1)}: that unit could not be read.` };
+      lines.push({ productId, quantity, ...(unitId === '' ? {} : { unitId }), ...(typeof typed === 'number' ? { unitPrice: Math.round(typed * 100) / 100 } : {}), ...(discount === null ? {} : { discount }) });
       continue;
     }
     if (!isRecord(entry.package)) return { ok: false, error: `Line ${String(n + 1)}: the package choices could not be read.` };

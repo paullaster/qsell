@@ -8,6 +8,7 @@ import { BarcodesBox } from './BarcodesBox';
 import { DocumentsTab } from './DocumentsTab';
 import { ReplenishmentBox } from './ReplenishmentBox';
 import { PostingBox } from './PostingBox';
+import { UnitPricesBox } from './UnitPricesBox';
 import { startItemCardReads, type ItemCardAccess, type ItemCardAnswers } from './reads';
 
 type Tab = 'overview' | 'movements' | 'documents' | 'bins';
@@ -81,6 +82,9 @@ export function ItemCardClient({
               </Box>
               <Box id="ic-onorder" title="On order from vendors">
                 <OnOrderBox answer={answers.onOrder} />
+              </Box>
+              <Box id="ic-unit-prices" title="Units and prices" note="What one carton, pack or other unit of this item costs.">
+                <UnitPricesBox productId={productId} answer={answers.unitPrices} canSet={access.unitPrices} canChooseBreaks={access.discounts} />
               </Box>
               <Box id="ic-posting" title="Posting group" note="Which accounts this item's sales, returns, stock and cost of sales go to in the books.">
                 <PostingBox productId={productId} answer={answers.posting} canEdit={access.posting} />

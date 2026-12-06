@@ -107,7 +107,7 @@ export class CashSaleService {
   }
 
   /** What these lines would total, priced as the sale will be. */
-  async price(companyId: string, who: { userId: string; branchId: string | null }, input: { customerId: string | null; lines: SalesOrderLineInput[] }): Promise<{ ok: true; subtotal: number; tax: number; total: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] } | { ok: false; error: string }> {
+  async price(companyId: string, who: { userId: string; branchId: string | null }, input: { customerId: string | null; lines: SalesOrderLineInput[] }): Promise<{ ok: true; subtotal: number; tax: number; total: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number; unit?: { code: string; count: number; unitPrice: number } }[] } | { ok: false; error: string }> {
     if (input.lines.length === 0) return { ok: false, error: 'Add something to sell.' };
     const customerId = input.customerId ?? (await this.walkIn(companyId));
     return await this.salesOrders.price(companyId, who, { customerId, lines: input.lines, paymentMethod: 'counter', neededOn: '', holdUntilPaid: false }, 'pos_cash_sale');

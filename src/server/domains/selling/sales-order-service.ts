@@ -1,6 +1,6 @@
-import { and, desc, eq, not, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, not, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { customers, orders, users } from '@/server/db/drizzle/schema';
+import { customers, orders, productUnits, users } from '@/server/db/drizzle/schema';
 import { OrderWriteService } from '@/server/domains/orders/write-service';
 import { WEB_SHOP_ORDER } from '@/server/domains/orders/order-origin';
 import type { PackageOrderService } from '@/server/domains/pricing/package-order-service';
@@ -108,6 +108,16 @@ export class SalesOrderService {
     const resolved = await this.packageOrders.resolve(companyId, packageLines);
     if (!resolved.ok) return { ok: false, error: resolved.error };
 
+    // A line in a unit of the item (a carton): the quantity counts that unit, and the stock still moves in the base unit, so it is turned into base units here from the unit's own size.
+    const inUnits = input.lines.flatMap((line, index) => (line.unitId === undefined || line.package !== undefined ? [] : [{ index, line }]));
+    const sizes = inUnits.length === 0 ? [] : await this.db.select({ productId: productUnits.productId, unitId: productUnits.unitId, qty: productUnits.qtyPerBase }).from(productUnits).where(inArray(productUnits.productId, inUnits.map((u) => u.line.productId)));
+    const unitOf = new Map<number, { id: string; count: number; base: number }>();
+    for (const { index, line } of inUnits) {
+      const row = sizes.find((r) => r.productId === line.productId && r.unitId === line.unitId);
+      if (row === undefined || line.unitId === undefined) return { ok: false, error: 'A line is in a unit that the item is not sold in. Choose one of its own units.' };
+      unitOf.set(index, { id: line.unitId, count: line.quantity, base: Math.round(line.quantity * Number(row.qty) * 1e6) / 1e6 });
+    }
+
     const branchId = who.branchId ?? (await this.branches.getDefault(companyId))?.id ?? null;
     const selling = await this.settings.get(companyId, kind);
     return {
@@ -122,7 +132,8 @@ export class SalesOrderService {
         items: input.lines.map((line, index) => {
           const at = packageLines.findIndex((p) => p.index === index);
           const picks = at < 0 ? undefined : resolved.picks[at];
-          return { productId: line.productId, quantity: line.quantity, ...(line.unitPrice !== undefined && picks === undefined ? { priceOverride: line.unitPrice } : {}), ...(line.discount !== undefined && picks === undefined ? { manualDiscount: line.discount } : {}), ...(picks === undefined ? {} : { package: { picks, ...(line.package?.note === undefined || line.package.note === '' ? {} : { note: line.package.note }) } }) };
+          const unit = unitOf.get(index);
+          return { productId: line.productId, quantity: unit?.base ?? line.quantity, ...(unit === undefined ? {} : { unit: { id: unit.id, count: unit.count } }), ...(line.unitPrice !== undefined && picks === undefined ? { priceOverride: line.unitPrice } : {}), ...(line.discount !== undefined && picks === undefined ? { manualDiscount: line.discount } : {}), ...(picks === undefined ? {} : { package: { picks, ...(line.package?.note === undefined || line.package.note === '' ? {} : { note: line.package.note }) } }) };
         }),
         currency: 'KES',
         // How they are expected to pay is a label: money is received by receipt, and a customer's credit comes from their account, not from this.
@@ -147,7 +158,7 @@ export class SalesOrderService {
   }
 
   /** What this order would total, worked out by the same pricing as placing it, without placing anything. For the till as lines are added. */
-  async price(companyId: string, who: { userId: string; branchId: string | null }, input: SalesOrderInput, kind: PlacedKind): Promise<{ ok: true; subtotal: number; tax: number; total: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] } | { ok: false; error: string }> {
+  async price(companyId: string, who: { userId: string; branchId: string | null }, input: SalesOrderInput, kind: PlacedKind): Promise<{ ok: true; subtotal: number; tax: number; total: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number; unit?: { code: string; count: number; unitPrice: number } }[] } | { ok: false; error: string }> {
     const prepared = await this.prepare(companyId, who, input, kind);
     if (!prepared.ok) return prepared;
     const result = await OrderWriteService.createOrder({ ...prepared.params, previewOnly: true });

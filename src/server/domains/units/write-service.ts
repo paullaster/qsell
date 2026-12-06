@@ -67,6 +67,8 @@ export interface LineUnitOut {
   enteredQuantity: number | null;
   qtyPerUnit: string | null;
   enteredUnitPrice: number | null;
+  /** Set when the line is in a unit other than the base unit: the unit and the price set for it on the item (null when none is set), for the pricing engine. */
+  unit?: { id: string; code: string; qtyPerBase: number; price: number | null };
 }
 
 export const fieldsOf = (row: UnitOfMeasureRow): UnitFields => ({
@@ -315,6 +317,7 @@ export class UnitWriteService {
       const perUnit = Number(alternate.qtyPerBase);
       const typed = line.unitPrice ?? null;
       return {
+        unit: { id: alternate.unitId, code: alternate.unitCode, qtyPerBase: perUnit, price: alternate.price === null ? null : Number(alternate.price) },
         quantity: base.value,
         unitPrice: typed === null ? undefined : Math.round((typed / perUnit) * 1e4) / 1e4,
         unitId: alternate.unitId,

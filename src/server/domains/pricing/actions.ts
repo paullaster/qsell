@@ -428,6 +428,32 @@ export async function savePriceLinesAction(
   });
 }
 
+/** The carton prices (prices of one of an item's own units) in force on a list. */
+export async function unitPriceLinesAction(id: string) {
+  return run('pricing:read', async ({ companyId }) => await getContainer().pricingConfig.unitLines(companyId, id));
+}
+
+/** Sets the price of one carton (or other unit) of an item on a list. On a list in force it may need approval, as a piece price does. */
+export async function saveUnitPriceLineAction(
+  id: string,
+  row: { productId: string; unitId: string; price: number; tiers?: Tier[]; floorPrice?: number | null },
+  reason: Reason,
+): Promise<PricingResult<Gated<{ changed: boolean }>>> {
+  return run('pricing:manage', async ({ companyId, actor }) => {
+    const result = await getContainer().pricingConfig.setUnitLineGated(companyId, id, row, actor, reason);
+    revalidate();
+    return result;
+  });
+}
+
+export async function removeUnitPriceLineAction(id: string, productId: string, unitId: string, reason: Reason): Promise<PricingResult<Gated<{ removed: boolean }>>> {
+  return run('pricing:manage', async ({ companyId, actor }) => {
+    const result = await getContainer().pricingConfig.removeUnitLineGated(companyId, id, productId, unitId, actor, reason);
+    revalidate();
+    return result;
+  });
+}
+
 export async function removePriceLinesAction(
   id: string,
   productIds: string[],

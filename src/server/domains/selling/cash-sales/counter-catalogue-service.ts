@@ -18,11 +18,12 @@ export interface CounterTile {
   lowStock: boolean;
 }
 
-/** What a typed or scanned code found: the tile, how many of the item's base unit to add (a carton code adds the whole carton), and the unit named. */
+/** What a typed or scanned code found: the tile, how many to add, and the unit named. A code for a unit of the item (a carton) adds one of that unit, and `unit` says what it is and what one of it is listed at; a piece or an own code adds one of the base unit. */
 export interface ScannedTile {
   tile: CounterTile;
   quantity: number;
   unitCode: string | null;
+  unit?: { id: string; code: string; size: number; price: number | null };
 }
 
 export interface CounterCategory {
@@ -130,10 +131,10 @@ export class CounterCatalogueService {
   async byCode(companyId: string, code: string): Promise<ScannedTile | null> {
     const c = code.trim().slice(0, 80);
     if (c === '') return null;
-    // A barcode first: it names the unit it stands for, and a carton code adds the whole carton, in the item's base unit.
+    // A barcode first: it names the unit it stands for, and a carton code adds a carton.
     const wanted = normaliseCode(c);
     const [barcode] = await this.db
-      .select({ productId: itemBarcodes.productId, unitCode: unitsOfMeasure.code, perBase: productUnits.qtyPerBase })
+      .select({ productId: itemBarcodes.productId, unitId: itemBarcodes.unitId, unitCode: unitsOfMeasure.code, perBase: productUnits.qtyPerBase, unitPrice: productUnits.price })
       .from(itemBarcodes)
       .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, itemBarcodes.unitId))
       .leftJoin(productUnits, and(eq(productUnits.productId, itemBarcodes.productId), eq(productUnits.unitId, itemBarcodes.unitId)))
@@ -142,8 +143,11 @@ export class CounterCatalogueService {
     if (barcode !== undefined) {
       const tile = await this.tileOf(barcode.productId);
       if (tile === null) return null;
-      const quantity = barcode.perBase === null ? 1 : Number(barcode.perBase);
-      return { tile, quantity, unitCode: barcode.unitCode };
+      // A carton code adds one carton, as a carton: the till prices it by the carton's own price and the stock still moves in the item's base unit.
+      if (barcode.unitId !== null && barcode.perBase !== null && barcode.unitCode !== null && Number(barcode.perBase) !== 1) {
+        return { tile, quantity: 1, unitCode: barcode.unitCode, unit: { id: barcode.unitId, code: barcode.unitCode, size: Number(barcode.perBase), price: barcode.unitPrice === null ? null : Number(barcode.unitPrice) } };
+      }
+      return { tile, quantity: 1, unitCode: barcode.unitCode };
     }
     const found = await this.page({ categoryId: null, query: c, after: null });
     const exact = found.tiles.find((t) => t.sku.toLowerCase() === c.toLowerCase());

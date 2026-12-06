@@ -201,6 +201,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Kilograms, litres, pieces and packs with the right decimals',
       'Stock ledger with every movement recorded',
       'An item card for each product with its stock at every place, barcodes, batches, what is on order, cost, and the discounts and price lists that reach it',
+      'A price for a carton or pack of its own, on the item or in a price list, with quantity breaks counted in cartons, sold at the till and on quotes and orders',
       'Reorder points per item and per place, the vendors each item is bought from with their own codes, and a list of what to order now',
     ],
     keywords: [

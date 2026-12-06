@@ -53,7 +53,7 @@ function pickers(prefix: 'sales-order' | 'sales-invoice' | 'credit-sale' | 'cash
     id: products.id,
     label: products.name,
     searchColumns: [products.name, products.sku, products.stockCode],
-    select: { sku: products.sku, price: products.price },
+    select: { sku: products.sku, price: products.price, unit: sql<string>`(SELECT u.code FROM units_of_measure u WHERE u.id = ${products.baseUnitId})` },
     scope: ({ filters }) => {
       acceptFilters(filters, {});
       return [
@@ -67,7 +67,7 @@ function pickers(prefix: 'sales-order' | 'sales-invoice' | 'credit-sale' | 'cash
         ) ?? eq(products.isActive, true),
       ];
     },
-    toOption: (row) => ({ id: String(row.id), label: String(row.label), description: `${String(row.sku)} · ${String(row.price)}`, badge: null, meta: { price: String(row.price) } }),
+    toOption: (row) => ({ id: String(row.id), label: String(row.label), description: `${String(row.sku)} · ${String(row.price)}`, badge: null, meta: { price: String(row.price), unit: typeof row.unit === 'string' ? row.unit : '' } }),
   });
   const packageList = tableSource({
     key: `${prefix}-packages`,

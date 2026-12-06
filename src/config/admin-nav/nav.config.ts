@@ -426,6 +426,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
             permission: 'pricing:read',
           },
           {
+            id: 'pricing-unit-prices',
+            title: 'Carton prices',
+            name: 'pricing-unit-prices',
+            href: '/admin/pricing/unit-prices',
+            description: 'How your price lists meet a price set on an item for a carton or a pack',
+            icon: 'Package',
+            permission: 'pricing:read',
+          },
+          {
             id: 'pricing-check',
             title: 'Price check',
             name: 'pricing-check',

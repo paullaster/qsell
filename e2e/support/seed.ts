@@ -118,6 +118,10 @@ async function main(): Promise<void> {
     isTaxInclusive: true,
     stockQuantity: 0,
   });
+  // A box of 12 for the carton price tests (the standard units include BOX).
+  const boxUnit = (await db.select().from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.code, 'BOX'))).at(0);
+  if (boxUnit === undefined) throw new Error('e2e seed: the standard units are missing');
+  await db.insert(schema.productUnits).values({ productId: cardItemId, unitId: boxUnit.id, qtyPerBase: '12' });
   const cardPlace = await container.stockLocations.ensureDefault(company.id);
   await db.transaction((tx) =>
     container.stockLedger.post(tx, {

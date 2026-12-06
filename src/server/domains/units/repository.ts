@@ -1,5 +1,6 @@
 import { and, asc, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { required } from '@/lib/values';
+import { UnitError } from './errors';
 import { NO_USAGE, type UnitUsage } from '@/lib/unit-rules';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -8,6 +9,8 @@ import {
   creditNoteLines,
   returnReceiptLines,
   priceListLines,
+  priceListUnitLines,
+  priceLists,
   productKitComponents,
   products,
   productUnits,
@@ -239,9 +242,26 @@ export class UnitRepository {
 
   /** Replaces a product's packaging units inside the caller's transaction, so a product save is all or nothing. */
   async replacePackagingIn(tx: Tx, productId: string, rows: PackagingRow[]): Promise<void> {
+    // The price of a unit is set on the item card, not in this form: it is kept for a unit that stays, and a unit that has one cannot be taken away unseen.
+    const before = await tx.select({ unitId: productUnits.unitId, price: productUnits.price, code: unitsOfMeasure.code }).from(productUnits).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId)).where(eq(productUnits.productId, productId));
+    const kept = new Map(before.map((b) => [b.unitId, b.price]));
+    const staying = new Set(rows.map((r) => r.unitId));
+    const priced = before.find((b) => b.price !== null && !staying.has(b.unitId));
+    if (priced !== undefined) throw new UnitError(`The ${priced.code} has a price set (${priced.price ?? ''}). Clear it on the item card before taking the unit away.`);
+    const away = before.filter((b) => !staying.has(b.unitId)).map((b) => b.unitId);
+    if (away.length > 0) {
+      const [named] = await tx
+        .select({ code: unitsOfMeasure.code, list: priceLists.code })
+        .from(priceListUnitLines)
+        .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, priceListUnitLines.unitId))
+        .innerJoin(priceLists, eq(priceLists.id, priceListUnitLines.priceListId))
+        .where(and(eq(priceListUnitLines.productId, productId), inArray(priceListUnitLines.unitId, away), sql`${priceListUnitLines.validTo} IS NULL`))
+        .limit(1);
+      if (named !== undefined) throw new UnitError(`The price list ${named.list} has a price for the ${named.code}. Remove it from the list before taking the unit away.`);
+    }
     await tx.delete(productUnits).where(eq(productUnits.productId, productId));
     if (rows.length > 0)
-      await tx.insert(productUnits).values(rows.map((r) => ({ ...r, productId })));
+      await tx.insert(productUnits).values(rows.map((r) => ({ ...r, productId, price: r.price ?? kept.get(r.unitId) ?? null })));
   }
 
   /** Whether quantities of this product were already recorded against its base unit, which would change meaning if the unit changed. */

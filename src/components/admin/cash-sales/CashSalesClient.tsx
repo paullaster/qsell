@@ -103,7 +103,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     };
   }, [canSell]);
 
-  const payload = { customerId: customer?.id ?? '', lines: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.price === undefined ? {} : { unitPrice: l.price }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }) })) };
+  const payload = { customerId: customer?.id ?? '', lines: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.unit === undefined ? {} : { unitId: l.unit.id }), ...(l.price === undefined ? {} : { unitPrice: l.price }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }) })) };
   const asked = cart.length > 0 ? JSON.stringify(payload) : '';
   const wanted = useDebouncedValue(asked, 300);
   useEffect(() => {
@@ -143,12 +143,14 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     setPaying(false);
     setCartOpen(false);
   };
-  const pick = (tile: CounterTile, quantity = 1) => {
+  const pick = (tile: CounterTile, quantity = 1, unit?: { id: string; code: string; size: number; price: number | null }) => {
     if (tile.isPackage) {
       setChoosingPackage(tile.id);
       return;
     }
-    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice: tile.price, imageUrl: tile.imageUrl, quantity }, nextKey()));
+    // A carton is a line of its own, listed at the carton's price when one is set, else as its pieces: the server prices the sale either way.
+    const listPrice = unit === undefined ? tile.price : (unit.price ?? (tile.price === null ? null : Math.round(tile.price * unit.size * 100) / 100));
+    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
     setProblem(null);
   };
   const complete = async (tenders: { methodId: string; amount: number; reference: string }[]) => {

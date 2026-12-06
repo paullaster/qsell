@@ -8,6 +8,7 @@ import {
   itemLocationsAction,
   itemOnOrderAction,
   itemPostingAction,
+  itemUnitPricesAction,
   itemReplenishmentAction,
   itemUnitsAction,
 } from '@/server/domains/item-card/actions';
@@ -15,6 +16,7 @@ import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, Locat
 import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import type { ReplenishmentView } from '@/lib/replenishment';
 import type { ItemPostingView } from '@/lib/item-posting';
+import type { UnitPricesView } from '@/lib/unit-prices';
 import type { Answer } from './boxes';
 
 /** Everything the card reads, as answers still on their way. The page starts them; each box waits only for its own. */
@@ -30,6 +32,7 @@ export interface ItemCardAnswers {
   units: Answer<ItemUnit[]>;
   replenishment: Answer<ReplenishmentView>;
   posting: Answer<ItemPostingView>;
+  unitPrices: Answer<UnitPricesView>;
 }
 
 export interface ItemCardAccess {
@@ -43,6 +46,8 @@ export interface ItemCardAccess {
   replenishment: boolean;
   /** May give the item a finance posting group. */
   posting: boolean;
+  /** May set the price of a unit of the item. */
+  unitPrices: boolean;
 }
 
 /** Starts every read the person may make, at once. The server page and the client (when the item is saved) both call it. */
@@ -59,6 +64,7 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     units: itemUnitsAction(productId),
     replenishment: itemReplenishmentAction(productId),
     posting: itemPostingAction(productId),
+    unitPrices: itemUnitPricesAction(productId),
   };
 }
 

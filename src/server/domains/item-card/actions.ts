@@ -20,6 +20,8 @@ import type { BarcodeHit, BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import { ItemReplenishmentService } from './replenishment';
 import { ItemPostingGroupService } from './posting-group';
 import { ReorderOrderService } from './reorder-orders';
+import { ItemUnitPriceService } from './unit-prices';
+import type { UnitPricesView } from '@/lib/unit-prices';
 import { run } from '@/server/domains/finance/action-runner';
 import type { ItemPostingView } from '@/lib/item-posting';
 import type { DraftsResult, ItemVendorRow, ReorderLine, ReplenishmentView } from '@/lib/replenishment';
@@ -90,9 +92,9 @@ export async function itemDocumentsAction(id: unknown, cursor?: unknown): Promis
 }
 
 /** Whether this person may see cost, so the page can leave the box out instead of showing a refusal. */
-export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean; replenishment: boolean; posting: boolean }> {
+export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boolean; edit: boolean; discounts: boolean; barcodes: boolean; replenishment: boolean; posting: boolean; unitPrices: boolean }> {
   const { canPermission } = await import('@/server/domains/access-control/guard');
-  const [cost, bins, edit, discounts, manageBarcodes, manageReplenishment, editPosting] = await Promise.all([
+  const [cost, bins, edit, discounts, manageBarcodes, manageReplenishment, editPosting, setPrices] = await Promise.all([
     canPermission('product_costs:read'),
     canPermission('stock:bins_view'),
     canPermission('products:update'),
@@ -100,8 +102,9 @@ export async function itemCardAccessAction(): Promise<{ cost: boolean; bins: boo
     canPermission('item_barcodes:manage'),
     canPermission('item_replenishment:manage'),
     canPermission('posting_setup:edit'),
+    canPermission('products:set_standard_price'),
   ]);
-  return { cost, bins, edit, discounts, barcodes: manageBarcodes, replenishment: manageReplenishment, posting: editPosting };
+  return { cost, bins, edit, discounts, barcodes: manageBarcodes, replenishment: manageReplenishment, posting: editPosting, unitPrices: setPrices };
 }
 
 
@@ -238,4 +241,18 @@ export async function makeReorderDraftsAction(productIds: unknown, categoryId: u
 export async function reorderAccessAction(): Promise<{ makeOrders: boolean }> {
   const { canPermission } = await import('@/server/domains/access-control/guard');
   return { makeOrders: await canPermission('purchase_orders:create') };
+}
+
+async function unitPrices(): Promise<ItemUnitPriceService> {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  return new ItemUnitPriceService(drizzleDb, getContainer().decisionLog);
+}
+
+export async function itemUnitPricesAction(id: unknown): Promise<SettingsResult<UnitPricesView>> {
+  return await runSetting('products:read', async (ctx) => await (await unitPrices()).view(ctx.companyId, itemId(id)));
+}
+
+/** Sets the price of one unit of the item (blank clears it). Needs the permission to set a standard price. */
+export async function setItemUnitPriceAction(id: unknown, unitId: unknown, price: unknown): Promise<SettingsResult<UnitPricesView>> {
+  return await runSetting('products:set_standard_price', async (ctx) => await (await unitPrices()).set(ctx.companyId, itemId(id), unitId, price, ctx.userId));
 }
