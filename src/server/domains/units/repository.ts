@@ -243,8 +243,9 @@ export class UnitRepository {
   /** Replaces a product's packaging units inside the caller's transaction, so a product save is all or nothing. */
   async replacePackagingIn(tx: Tx, productId: string, rows: PackagingRow[]): Promise<void> {
     // The price of a unit is set on the item card, not in this form: it is kept for a unit that stays, and a unit that has one cannot be taken away unseen.
-    const before = await tx.select({ unitId: productUnits.unitId, price: productUnits.price, code: unitsOfMeasure.code }).from(productUnits).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId)).where(eq(productUnits.productId, productId));
+    const before = await tx.select({ unitId: productUnits.unitId, price: productUnits.price, shop: productUnits.soldOnWebShop, code: unitsOfMeasure.code }).from(productUnits).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId)).where(eq(productUnits.productId, productId));
     const kept = new Map(before.map((b) => [b.unitId, b.price]));
+    const offered = new Map(before.map((b) => [b.unitId, b.shop]));
     const staying = new Set(rows.map((r) => r.unitId));
     const priced = before.find((b) => b.price !== null && !staying.has(b.unitId));
     if (priced !== undefined) throw new UnitError(`The ${priced.code} has a price set (${priced.price ?? ''}). Clear it on the item card before taking the unit away.`);
@@ -261,7 +262,7 @@ export class UnitRepository {
     }
     await tx.delete(productUnits).where(eq(productUnits.productId, productId));
     if (rows.length > 0)
-      await tx.insert(productUnits).values(rows.map((r) => ({ ...r, productId, price: r.price ?? kept.get(r.unitId) ?? null })));
+      await tx.insert(productUnits).values(rows.map((r) => ({ ...r, productId, price: r.price ?? kept.get(r.unitId) ?? null, soldOnWebShop: offered.get(r.unitId) ?? false })));
   }
 
   /** Whether quantities of this product were already recorded against its base unit, which would change meaning if the unit changed. */

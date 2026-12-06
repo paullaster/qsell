@@ -1,5 +1,7 @@
 'use client';
 
+import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
+import { orderLineQuantity } from '@/lib/shop-units';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { Suspense, use, useId, useState } from 'react';
 import { Chip } from '@/components/ui/screen-kit';
@@ -218,7 +220,7 @@ export function OrderDetailClient({ result, tracking, visits, payPrompt = false 
                 <p className="font-medium break-words text-fg-strong">{item.productName}</p>
                 <p className="text-sm text-fg-muted">
                   {item.isGift ? 'Free gift · ' : ''}
-                  {String(item.quantity)} × {money(item.unitPrice)}
+                  {orderLineQuantity(item)} × {money(item.enteredQuantity == null ? item.unitPrice : lineDisplay(lineFromRow(item)).unitPrice)}
                 </p>
               </div>
               <p className="shrink-0 font-medium text-fg-strong">{money(item.totalPrice)}</p>

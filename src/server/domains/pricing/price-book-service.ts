@@ -1,6 +1,6 @@
-import { and, asc, count, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { categories, products } from '@/server/db/drizzle/schema';
+import { categories, productUnits, products, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { priceItemFor } from './service';
 import { PricingConfigError } from './config-service';
 import type { DiscountService, PricedItem } from './discount-service';
@@ -26,7 +26,21 @@ export interface BookQuery {
   offset?: number;
 }
 
+/** What one carton (or pack) of an item sells for in the situation asked, worked out as a sale of one would be. */
+export interface BookUnitPrice {
+  code: string;
+  name: string;
+  /** How many of the item's base unit one holds. */
+  size: number;
+  /** Gross, as the customer pays for one of the unit, after line discounts. */
+  effectiveUnit: number | null;
+  source: string;
+  discounts: string[];
+}
+
 export interface BookRow {
+  /** The item's other units with their own prices (a carton), when it has any. */
+  units: BookUnitPrice[];
   productId: string;
   sku: string;
   name: string;
@@ -56,6 +70,13 @@ export interface BookPage {
 }
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** Where a carton's price came from, in words. */
+function unitSourceWords(how: 'derived' | 'set' | 'scaled' | 'list' | undefined): string {
+  if (how === 'set') return 'Set on the item';
+  if (how === 'scaled') return 'Set on the item, by the lists\u2019 share';
+  return 'As pieces';
+}
 
 /**
  * The price book: what each product sells for one unit in a given situation (a customer, branch,
@@ -200,6 +221,7 @@ export class PriceBookService {
       companyId,
       prods.map((p) => p.id),
     );
+    const units = await this.unitPrices(companyId, sale, prods);
     return prods.map((p, i) => {
       const res = results[i]!;
       const rate = p.taxRate == null ? 0 : Number(p.taxRate);
@@ -212,6 +234,7 @@ export class PriceBookService {
       const cost = Number(p.cost);
       const floorNet = floors.get(p.id)?.floorNet ?? null;
       return {
+        units: units.get(p.id) ?? [],
         productId: p.id,
         sku: p.sku,
         name: p.name,
@@ -240,6 +263,65 @@ export class PriceBookService {
     });
   }
 
+  /** The units of these items that are not the base unit (a carton), each priced as a sale of one, with the line discounts that would apply. One query for the units, one pass through the engine. */
+  private async unitPrices(
+    companyId: string,
+    sale: { customerId: string | null; branchId: string | null; channel: string; salesType: string | null; currency: string | null },
+    prods: { id: string; price: string | null; standardPrice: string | null; taxRate: string | null; inclusive: boolean | null }[],
+  ): Promise<Map<string, BookUnitPrice[]>> {
+    const out = new Map<string, BookUnitPrice[]>();
+    const rows = await this.db
+      .select({ productId: productUnits.productId, unitId: productUnits.unitId, size: productUnits.qtyPerBase, price: productUnits.price, code: unitsOfMeasure.code, name: unitsOfMeasure.name })
+      .from(productUnits)
+      .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+      .where(inArray(productUnits.productId, prods.map((p) => p.id)))
+      .orderBy(asc(productUnits.qtyPerBase), asc(unitsOfMeasure.code));
+    if (rows.length === 0) return out;
+    const byProduct = new Map(prods.map((p) => [p.id, p]));
+    const pairs = rows.flatMap((u) => {
+      const p = byProduct.get(u.productId);
+      return p === undefined || Number(u.size) === 1 ? [] : [{ u, p }];
+    });
+    const results = await this.pricing.priceLines(
+      companyId,
+      sale,
+      pairs.map(({ u, p }) =>
+        priceItemFor(
+          { id: p.id, price: p.price == null ? null : Number(p.price), standardPrice: p.standardPrice == null ? null : Number(p.standardPrice), taxRate: p.taxRate == null ? null : Number(p.taxRate), isTaxInclusive: p.inclusive },
+          Number(u.size),
+          { id: u.unitId, code: u.code, qtyPerBase: Number(u.size), price: u.price === null ? null : Number(u.price) },
+        ),
+      ),
+    );
+    const items: PricedItem[] = [];
+    const at = new Map<number, number>();
+    results.forEach((r, i) => {
+      const pair = pairs[i];
+      if (r.unitPrice == null || r.lineTotal == null || pair === undefined) return;
+      at.set(i, items.length);
+      items.push({ productId: pair.p.id, quantity: Number(pair.u.size), unitPrice: r.unitPrice, lineTotal: r.lineTotal, taxRate: pair.p.taxRate == null ? 0 : Number(pair.p.taxRate), lineTaxInclusive: pair.p.inclusive !== false, trace: r.trace });
+    });
+    const basket = items.length > 0 ? await this.discounts.evaluate(companyId, { ...sale, salesType: sale.salesType ?? 'cash' }, items, { stages: { order: false } }) : null;
+    pairs.forEach(({ u, p }, i) => {
+      const res = results[i];
+      if (res === undefined) return;
+      const bi = at.get(i);
+      const line = bi === undefined ? null : basket?.lines[bi];
+      const total = res.lineTotal == null ? null : (line?.lineTotalAfter ?? res.lineTotal);
+      const list = out.get(p.id) ?? [];
+      list.push({
+        code: u.code,
+        name: u.name,
+        size: Number(u.size),
+        effectiveUnit: total == null ? null : r2(total),
+        source: res.trace.unit?.how === 'list' && res.trace.winner ? `List ${res.trace.winner.listCode}` : unitSourceWords(res.trace.unit?.how),
+        discounts: (line?.trace.applied ?? []).map((a) => a.name),
+      });
+      out.set(p.id, list);
+    });
+    return out;
+  }
+
   /** A book as CSV text, with a header, ready to save as a file. */
   static toCsv(rows: BookRow[]): string {
     const esc = (v: unknown) => {
@@ -263,6 +345,7 @@ export class PriceBookService {
       'Floor (net)',
       'Below floor',
       'Margin %',
+      'Units',
     ];
     const lines = rows.map((r) =>
       [
@@ -280,6 +363,7 @@ export class PriceBookService {
         r.floorNet,
         r.belowFloor ? 'yes' : '',
         r.marginPercent,
+        r.units.map((u) => `${u.code} of ${String(u.size)}: ${u.effectiveUnit === null ? 'no price' : u.effectiveUnit.toFixed(2)}`).join('; '),
       ]
         .map(esc)
         .join(','),

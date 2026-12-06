@@ -20,6 +20,8 @@ import {
 } from '../approvals/shared';
 import { PriceTraceView } from './PriceTraceView';
 import { ProductPick } from './PriceLinesPanel';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import type { Choice } from '@/lib/payment-options';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { fromBusinessInput } from '@/lib/visit';
 import { toLocalInput } from './PriceListForm';
@@ -39,6 +41,8 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
   const uid = useId();
   const [product, setProduct] = useState<{ id: string; label: string } | null>(null);
   const [quantity, setQuantity] = useState('1');
+  // A unit of the item other than its base unit (a carton): the quantity then counts it.
+  const [unit, setUnit] = useState<Choice | null>(null);
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
   const [branchId, setBranchId] = useState('');
   const [salesType, setSalesType] = useState('');
@@ -59,6 +63,7 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
     const r = await checkPriceAction({
       productId: product.id,
       quantity: Number(quantity),
+      ...(unit === null ? {} : { unitId: unit.id }),
       customerId: customer?.id ?? null,
       branchId: branchId || null,
       salesType: salesType || null,
@@ -93,8 +98,8 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
           <div className="sm:col-span-2">
             <ProductPick
               value={product?.label ?? ''}
-              onPick={(p) => setProduct({ id: p.id, label: `${p.name} (${p.sku})` })}
-              onClear={() => setProduct(null)}
+              onPick={(p) => { setProduct({ id: p.id, label: `${p.name} (${p.sku})` }); setUnit(null); }}
+              onClear={() => { setProduct(null); setUnit(null); }}
             />
           </div>
           <div>
@@ -112,6 +117,18 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
               required
             />
           </div>
+          {product === null ? null : (
+            <ChoicePicker
+              key={product.id}
+              label="Unit (leave as it is for pieces)"
+              source="product-units"
+              filters={{ product: product.id }}
+              choice={unit}
+              onChoice={(c) => setUnit(c !== null && c.meta?.qtyPerUnit === '1' ? null : c)}
+              placeholder="The item's base unit"
+              clearable
+            />
+          )}
           <CustomerSelect value={customer} onChange={setCustomer} />
           <div>
             <label htmlFor={`${uid}-branch`} className={labelClass}>
@@ -237,14 +254,14 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
               {result.result.unitPrice == null ? (
                 <p className="text-2xl font-bold text-red-700">No price</p>
               ) : (
-                <p className="text-2xl font-bold text-fg-strong tabular-nums">
-                  {money(result.result.unitPrice)}{' '}
-                  <span className="text-sm font-normal text-fg-muted">each</span>
+                <p className="text-2xl font-bold text-fg-strong tabular-nums" data-testid="check-unit-price">
+                  {money(result.unit === undefined ? result.result.unitPrice : result.unit.unitPrice)}{' '}
+                  <span className="text-sm font-normal text-fg-muted">{result.unit === undefined ? 'each' : `per ${result.unit.code}`}</span>
                 </p>
               )}
               {result.result.lineTotal != null ? (
                 <p className="text-sm text-fg tabular-nums">
-                  {money(result.result.lineTotal)} for {t.inputs.quantity}
+                  {money(result.result.lineTotal)} for {result.unit === undefined ? t.inputs.quantity : `${String(result.unit.count)} ${result.unit.code} (${String(t.inputs.quantity)} pieces)`}
                 </p>
               ) : null}
             </div>

@@ -168,4 +168,24 @@ describe.skipIf(!has(url))('carton prices in price lists (database)', () => {
     await db.insert(schema.priceListUnitLines).values({ priceListId: pl.id, productId: p, unitId: carton, price: '10', createdBy: 'x' });
     await expect(db.insert(schema.priceListUnitLines).values({ priceListId: pl.id, productId: p, unitId: carton, price: '11', createdBy: 'x' })).rejects.toThrow();
   });
+
+  it('shows a carton in the price book at its own price, with where the price came from', async () => {
+    const cust = await customer();
+    const p = await product('1300');
+    const [row] = await db.select({ sku: schema.products.sku }).from(schema.products).where(eq(schema.products.id, p));
+    const sku = required(row).sku;
+    // The item's own price, for a customer on no list.
+    const plain = required((await c.priceBook.page(companyId, { customerId: (await customer()).id }, { search: sku })).rows[0]);
+    expect(plain.units).toHaveLength(1);
+    expect(plain.units[0]).toMatchObject({ code: expect.stringMatching(/^CT/) as unknown, size: 12, effectiveUnit: 1300, source: 'Set on the item' });
+    // A list that names the carton wins for its customer, and the book says which list.
+    const pl = await list(cust.id);
+    await c.pricingConfig.setUnitLine(companyId, pl.id, { productId: p, unitId: carton, price: 1100 }, actor, reason);
+    await c.pricingConfig.activate(companyId, pl.id, actor, reason);
+    const mine = required((await c.priceBook.page(companyId, { customerId: cust.id }, { search: sku })).rows[0]);
+    expect(mine.units[0]).toMatchObject({ effectiveUnit: 1100, source: `List ${pl.code}` });
+    // The export carries the carton too.
+    const { PriceBookService } = await import('./price-book-service');
+    expect(PriceBookService.toCsv([mine])).toMatch(/CT[A-Z0-9]* of 12: 1100\.00/);
+  });
 });

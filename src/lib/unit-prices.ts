@@ -10,6 +10,8 @@ export interface UnitPriceRow {
   price: number | null;
   /** What one of this unit costs when it is priced as the pieces are: the base price times `qtyPerBase`. */
   derivedPrice: number | null;
+  /** Shoppers can buy the item in this unit on the web shop. */
+  onWebShop: boolean;
 }
 
 export interface UnitPricesView {
@@ -76,7 +78,48 @@ export const BREAKS_CHOICES = [
   },
 ] as const;
 
+/** How the weight of a carton is worked out for a delivery charge. */
+export type CartonWeightWay = 'own' | 'pieces';
+
+export const CARTON_WEIGHT_CHOICES = [
+  {
+    value: 'own',
+    title: 'The carton\u2019s own weight',
+    recommended: true,
+    does: 'A delivery charge by weight uses the weight written on the carton\u2019s unit on the item card, which includes its packing. A carton with no weight written is worked out from the pieces inside.',
+    example: 'A tin weighs 0.4 kg and a carton of 12 is written as 5.2 kg. Three cartons weigh 15.6 kg, not 14.4 kg.',
+    use: 'You weigh your cartons, or the packing is heavy enough to change the delivery charge.',
+    expect: 'The weight on the checkout is only as good as the weights written on the units, so fill them in for the cartons you sell online.',
+  },
+  {
+    value: 'pieces',
+    title: 'The pieces inside',
+    recommended: false,
+    does: 'The weight of a carton is always the pieces inside it times the weight of one piece. The weight written on a carton\u2019s unit is not used for deliveries.',
+    example: 'A tin weighs 0.4 kg, so a carton of 12 is 4.8 kg and three cartons are 14.4 kg.',
+    use: 'You do not weigh cartons, or the packing weighs next to nothing.',
+    expect: 'A carton weighs the same as the same number of loose pieces, so the delivery charge is the same either way.',
+  },
+] as const;
+
 export interface PricingSettingsView {
   unitPriceBreaks: 'none' | 'piece_breaks';
+  cartonWeight: CartonWeightWay;
   version: number;
+}
+
+/** The weight of what a carton line holds, in kg: by the unit's own weight when the company chose that and the unit has one, else by its pieces. */
+export function cartonLineWeightKg(way: CartonWeightWay, count: number, piecesInOne: number, unitWeightKg: number | null, pieceWeightKg: number): number {
+  if (way === 'own' && unitWeightKg !== null && unitWeightKg > 0) return count * unitWeightKg;
+  return count * piecesInOne * pieceWeightKg;
+}
+
+/**
+ * The price of one of the unit a line was typed in (a carton), from what the engine worked out for its pieces. When the line has a total
+ * and no discount has moved it, that is the total over how many were typed, so a carton at 1,300 reads 1,300 and not 1,299.9996; otherwise
+ * it is the price of a piece times the pieces in one.
+ */
+export function priceOfOneTyped(answer: { unitPrice: number | null; lineTotal: number | null; discounted: boolean }, typedQuantity: number, piecesInOne: number): number {
+  if (piecesInOne !== 1 && answer.lineTotal !== null && !answer.discounted && typedQuantity > 0) return Math.round((answer.lineTotal / typedQuantity) * 1e4) / 1e4;
+  return Math.round((answer.unitPrice ?? 0) * piecesInOne * 1e4) / 1e4;
 }

@@ -1,17 +1,17 @@
 'use client';
 
-import { limitsOf } from '@/lib/quantity-limits';
 import { X, Trash2, ShoppingBag, ArrowRight, ShieldCheck, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { productHref } from '@/lib/product-link';
 import { cartTaxRows, cartTotals } from '@/lib/cartMoney';
-import type { CartLine } from '@/lib/cart-lines';
+import { keyOfLine, priceOfLine, roomOfLine, type CartLine } from '@/lib/cart-lines';
+import { unitLabel } from '@/lib/shop-units';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { useStore } from '@/components/store/StoreContext';
 import { useModalKeys } from '@/components/ui/useModalKeys';
 import { AppImage } from '@/components/ui/AppImage';
 import { QuantityStepper } from '@/components/store/QuantityStepper';
-import { availableOf, decimalsOf, perUnitSuffix } from '@/lib/cart-quantity';
+import { perUnitSuffix } from '@/lib/cart-quantity';
 import { PackagingOptions } from '@/components/store/PackagingOptions';
 import { PackageCartLines, packagesTotal } from '@/components/store/cart/PackageCartLines';
 
@@ -104,12 +104,15 @@ function OpenCart({ onClose }: { onClose: () => void }) {
             ) : null}
             {ready ? <PackageCartLines onNavigate={onClose} /> : null}
             {ready && items.length > 0 ? (
-              items.map(({ product, quantity }) => {
-                const available = availableOf(product);
-                const lineAmount = Math.round((product.price ?? 0) * quantity * 100) / 100;
+              items.map((line) => {
+                const { product, quantity, unit } = line;
+                const key = keyOfLine(line);
+                const room = roomOfLine(items, line);
+                const price = priceOfLine(line);
+                const lineAmount = Math.round(price * quantity * 100) / 100;
                 return (
                   <div
-                    key={product.id}
+                    key={key}
                     className="flex items-start gap-3.5 rounded-lg border border-line bg-surface p-3.5"
                   >
                     <AppImage
@@ -132,28 +135,33 @@ function OpenCart({ onClose }: { onClose: () => void }) {
                         {money(lineAmount)}
                         <span className="font-normal text-fg-subtle">
                           {' '}
-                          @ {money(product.price ?? 0)}
-                          {perUnitSuffix(product)}
+                          @ {money(price)}
+                          {unit === undefined ? perUnitSuffix(product) : ''}
                         </span>
                       </div>
+                      {unit === undefined ? null : (
+                        <p className="text-xs text-fg-muted" data-testid="cart-unit">
+                          {unitLabel(unit)}, {String(quantity * unit.qtyPerBase)} {product.baseUnitName.toLowerCase()} in all
+                        </p>
+                      )}
 
                       <div className="flex items-center justify-between pt-1">
                         <QuantityStepper
-                          label={`quantity of ${product.name}`}
+                          label={`quantity of ${unit === undefined ? product.name : `${product.name}, ${unitLabel(unit)}`}`}
                           value={quantity}
-                          decimals={decimalsOf(product)}
-                          unitCode={product.baseUnitCode}
-                          available={available}
-                          limits={limitsOf(product)}
-                          onChange={(next) => setQuantity(product.id, next)}
+                          decimals={room.decimals}
+                          {...(unit === undefined ? { unitCode: product.baseUnitCode } : {})}
+                          available={room.available}
+                          limits={room.limits}
+                          onChange={(next) => setQuantity(key, next)}
                         />
 
                         <button
                           type="button"
-                          onClick={() => remove(product.id)}
+                          onClick={() => remove(key)}
                           className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-fg-subtle transition-colors hover:text-red-600 focus-visible:outline-2 focus-visible:outline-indigo-500"
                           title="Remove item"
-                          aria-label={`Remove ${product.name}`}
+                          aria-label={`Remove ${unit === undefined ? product.name : `${product.name}, ${unitLabel(unit)}`}`}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>

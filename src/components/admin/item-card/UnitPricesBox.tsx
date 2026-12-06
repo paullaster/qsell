@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { use, useId, useState, type SyntheticEvent } from 'react';
 import { BREAKS_WORDS, costWords, type UnitPriceRow, type UnitPricesView } from '@/lib/unit-prices';
-import { setItemUnitPriceAction } from '@/server/domains/item-card/actions';
+import { setItemUnitPriceAction, setItemUnitShopOfferAction } from '@/server/domains/item-card/actions';
 import { attempt, buttonClass, fieldClass, LoadFailed, Message, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import type { Answer } from './boxes';
 
@@ -16,7 +16,7 @@ function priceWords(row: UnitPriceRow, view: UnitPricesView): string {
   return `Priced as ${String(row.qtyPerBase)} ${view.baseUnit.code}: ${kes(row.derivedPrice)}.`;
 }
 
-function Row({ row, view, productId, canSet, onView }: { row: UnitPriceRow; view: UnitPricesView; productId: string; canSet: boolean; onView: (v: UnitPricesView) => void }) {
+function Row({ row, view, productId, canSet, canEdit, onView }: { row: UnitPriceRow; view: UnitPricesView; productId: string; canSet: boolean; canEdit: boolean; onView: (v: UnitPricesView) => void }) {
   const uid = useId();
   const [text, setText] = useState(row.price === null ? '' : String(row.price));
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,21 @@ function Row({ row, view, productId, canSet, onView }: { row: UnitPriceRow; view
       setText(mine?.price === null || mine === undefined ? '' : String(mine.price));
       onView(res.data);
     } else {
+      setNotice({ kind: 'error', text: res.error });
+    }
+  };
+  const [sold, setSold] = useState(row.onWebShop);
+  // The box shows the choice at once and goes back to what the server holds when the server refuses.
+  const offer = async (on: boolean) => {
+    setSold(on);
+    setBusy(true);
+    const res = await attempt(setItemUnitShopOfferAction(productId, row.unitId, on));
+    setBusy(false);
+    if (res.ok) {
+      setNotice(null);
+      onView(res.data);
+    } else {
+      setSold(!on);
       setNotice({ kind: 'error', text: res.error });
     }
   };
@@ -53,6 +68,10 @@ function Row({ row, view, productId, canSet, onView }: { row: UnitPriceRow; view
         {priceWords(row, view)}
       </p>
       {below === null ? null : <p className="text-xs text-amber-700">{below}</p>}
+      <label className="flex items-center gap-2 text-sm text-fg">
+        <input type="checkbox" checked={sold} disabled={!canEdit || busy} onChange={(e) => void offer(e.target.checked)} />
+        Sold on the web shop
+      </label>
       {canSet ? (
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label={`Price of one ${row.name}`}>
           <div>
@@ -80,7 +99,7 @@ function Row({ row, view, productId, canSet, onView }: { row: UnitPriceRow; view
  * The prices of the item's units. A unit with a price set is sold at that price; one without is priced as its pieces. The company's
  * choice about how price lists meet a unit's own price is named at the foot, with where to change it.
  */
-export function UnitPricesBox({ productId, answer, canSet, canChooseBreaks }: { productId: string; answer: Answer<UnitPricesView>; canSet: boolean; canChooseBreaks: boolean }) {
+export function UnitPricesBox({ productId, answer, canSet, canEdit, canChooseBreaks }: { productId: string; answer: Answer<UnitPricesView>; canSet: boolean; canEdit: boolean; canChooseBreaks: boolean }) {
   const first = use(answer);
   const [view, setView] = useState<UnitPricesView | null>(first.ok ? first.data : null);
   if (!first.ok || view === null) return <LoadFailed error={first.ok ? 'Could not load.' : first.error} />;
@@ -91,7 +110,7 @@ export function UnitPricesBox({ productId, answer, canSet, canChooseBreaks }: { 
     <div className="space-y-2">
       <ul className="divide-y divide-line" aria-label="Prices of the units of this item">
         {view.units.map((u) => (
-          <Row key={`${u.unitId}-${String(u.price)}`} row={u} view={view} productId={productId} canSet={canSet} onView={setView} />
+          <Row key={`${u.unitId}-${String(u.price)}`} row={u} view={view} productId={productId} canSet={canSet} canEdit={canEdit} onView={setView} />
         ))}
       </ul>
       <p className="text-xs text-fg-muted">

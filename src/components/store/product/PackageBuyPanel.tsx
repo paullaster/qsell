@@ -9,10 +9,10 @@ import { ShopPackageBuilder } from '@/components/store/product/ShopPackageBuilde
 import { PackageOrderAgain } from '@/components/store/product/PackageOrderAgain';
 import { StartGroupOrder } from '@/components/store/product/StartGroupOrder';
 
-function Choice({ product, builder }: { product: PublicProduct; builder: Promise<ShopBuilder | null> }) {
+function Choice({ product, builder, initialUnitId }: { product: PublicProduct; builder: Promise<ShopBuilder | null>; initialUnitId: string | undefined }) {
   const found = use(builder);
   // An ordinary product keeps its ordinary purchase panel.
-  if (found === null) return <ProductPurchase product={product} />;
+  if (found === null) return <ProductPurchase product={product} initialUnitId={initialUnitId} />;
   if (!found.offered) {
     return <p role="status" className="rounded-xl border border-line bg-surface p-4 text-sm font-medium text-fg-muted">{product.name} is not available right now. Please check back soon.</p>;
   }
@@ -30,10 +30,10 @@ function Choice({ product, builder }: { product: PublicProduct; builder: Promise
  * The buy panel of a product page. The page does not wait to know whether the product is a package: the answer streams in here
  * (package choices, and what stock allows) while the rest of the page is already on screen.
  */
-export function PackageBuyPanel({ product, builder }: { product: PublicProduct; builder: Promise<ShopBuilder | null> }) {
+export function PackageBuyPanel({ product, builder, initialUnitId }: { product: PublicProduct; builder: Promise<ShopBuilder | null>; /** The unit a link asked the page to open on (a carton). */ initialUnitId?: string }) {
   return (
     <Suspense fallback={<div aria-busy="true" aria-label="Loading your choices" className="h-40 animate-pulse rounded-xl bg-surface-sunken" />}>
-      <Choice product={product} builder={builder} />
+      <Choice product={product} builder={builder} initialUnitId={initialUnitId} />
     </Suspense>
   );
 }

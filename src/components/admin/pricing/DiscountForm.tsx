@@ -496,6 +496,13 @@ export function DiscountForm({
                 />
               </div>
             </div>
+            {s.kind === 'line' && (s.rewardType === 'amount_per_unit' || s.rewardType === 'set_price') ? (
+              <p className="text-xs text-fg-muted" data-testid="per-unit-note">
+                This counts the item&rsquo;s base unit (the one its stock is counted in), whatever unit a line is sold in. For an item sold by the
+                carton of 12, 5 off each unit takes 60 off a carton, and a set price of 100 is 100 for each piece, 1,200 a carton. To give a
+                different amount for a carton, set the carton&rsquo;s own price on the item or in a price list, or type the discount on the line.
+              </p>
+            ) : null}
             <div>
               <p className={labelClass}>Bigger rewards for bigger buys (optional)</p>
               {s.tiers.map((t, i) => (

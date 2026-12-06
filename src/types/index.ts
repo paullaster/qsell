@@ -41,6 +41,21 @@ export interface ProductSpecification {
   value: string;
 }
 
+/** One unit of an item offered on the web shop, with what one of it costs the shopper at the count asked about (one, unless the cart says more). */
+export interface ShopUnit {
+  id: string;
+  code: string;
+  name: string;
+  /** How many of the product's base unit one holds. */
+  qtyPerBase: number;
+  /** The price of one, tax in the item's own basis, as the shop shows base prices. Null when the engine gave none. */
+  price: number | null;
+  /** What buying the same pieces loose would cost, when that is more than `price`; otherwise null. */
+  looseTotal: number | null;
+  /** Shipping weight of one, in kg, when the unit has one written. */
+  weightKg: number | null;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -76,6 +91,8 @@ export interface Product {
   isTaxInclusive?: boolean;
   /** Shipping weight of one base unit, in kg. */
   weight?: number;
+  /** The other units shoppers can buy this in (a carton), priced as the shop will charge. Set by the shop's price step; absent when the item is sold in its base unit only. */
+  shopUnits?: ShopUnit[];
   /** The space one base unit takes in a vehicle, in litres (1,000 litres is a cubic metre). */
   volumeLitres?: number;
   /** The unit stock is counted in (kg for fish, pieces for a phone). */

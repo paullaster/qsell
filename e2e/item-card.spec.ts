@@ -294,7 +294,7 @@ test.describe('the item card', () => {
     await expect(first).toBeVisible({ timeout: 60_000 });
     // Each way says what it does, gives an example, says when to use it and what to expect.
     for (const word of ['What it does.', 'Example.', 'Use it when.', 'What to expect.']) await expect(page.getByText(word).first()).toBeVisible();
-    await expect(page.getByText('Usual choice')).toBeVisible();
+    await expect(page.getByText('Usual choice').first()).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
     if (await first.isChecked()) {
@@ -343,5 +343,122 @@ test.describe('the item card', () => {
     await row.getByRole('button', { name: /Confirm: Remove the carton price of Card tea/ }).click();
     await expect(row).toHaveCount(0, { timeout: 30_000 });
     await expect(panel).toContainText('No carton prices on this list');
+  });
+
+  test('shows a carton in the price check and in the price book, as its pieces when it has no price of its own', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/pricing/check', 'Price check');
+    const form = page.getByRole('form', { name: 'Sale to check' });
+    await expect(async () => {
+      await form.getByLabel('Product', { exact: true }).fill('Card tea');
+      await form.getByRole('button', { name: /Card tea 250g/ }).first().click({ timeout: 4000 });
+    }).toPass({ timeout: 60_000 });
+    await pick(page, form.getByRole('combobox', { name: /Unit/ }), 'BOX', /BOX/);
+    await form.getByLabel('Quantity').fill('2');
+    await form.getByRole('button', { name: 'Check the price' }).click();
+    const result = page.getByRole('region', { name: 'Result' });
+    // 250 a piece, 12 in a box: 3,000 a box, 6,000 for two.
+    await expect(result.getByTestId('check-unit-price')).toContainText('3,000.00', { timeout: 60_000 });
+    await expect(result.getByTestId('check-unit-price')).toContainText('per BOX');
+    await expect(result).toContainText('6,000.00 for 2 BOX (24 pieces)');
+    await expect(result).toContainText('priced as 12 pieces');
+    await noHorizontalScroll(page);
+
+    await open(page, '/admin/pricing/book', 'Price book');
+    await page.getByLabel('Find a product (name or SKU)').fill('Card tea');
+    const line = page.locator('[data-unit-price="E2E-CARDTEA:BOX"]');
+    await expect(line).toBeVisible({ timeout: 60_000 });
+    await expect(line).toContainText('One BOX of 12');
+    await expect(line).toContainText('One BOX of 12: 3,000');
+    await expect(line).toContainText('As pieces');
+  });
+
+  test('sells a box on the web shop: switched on from the item card, chosen on the product page, a line of its own in the cart and at checkout', async ({ page }, testInfo) => {
+    test.slow();
+    const tea = testInfo.project.name.startsWith('phone') ? 'Shop tea Phone' : 'Shop tea Desktop';
+    await open(page, '/admin/products', 'Product Catalog Master');
+    await clickUntilVisible(page.getByRole('link', { name: `Open the item card of ${tea}` }), page.getByRole('heading', { name: tea, level: 2 }));
+    const row = page.locator('[data-box="ic-unit-prices"] [data-unit="BOX"]');
+    await expect(row).toBeVisible({ timeout: 60_000 });
+    // A run that failed half way may have left a price or the switch: start from none.
+    if ((await row.innerText()).includes('Price set')) await row.getByRole('button', { name: 'Price as pieces' }).click();
+    await expect(row).toContainText('Priced as 12', { timeout: 30_000 });
+    const sold = row.getByRole('checkbox', { name: 'Sold on the web shop' });
+    if (await sold.isChecked()) await sold.uncheck();
+    await expect(sold).not.toBeChecked({ timeout: 30_000 });
+    await row.getByRole('textbox', { name: 'Price of one BOX' }).fill('1300');
+    await row.getByRole('button', { name: 'Save' }).click();
+    await expect(row).toContainText('Price set: 1,300.00', { timeout: 30_000 });
+    await row.getByRole('checkbox', { name: 'Sold on the web shop' }).check();
+    await expect(row.getByRole('checkbox', { name: 'Sold on the web shop' })).toBeChecked({ timeout: 30_000 });
+
+    // The product page offers the box beside the piece, with its price and what it saves.
+    await page.goto(`/?q=${tea}`);
+    const product = page.getByRole('heading', { name: tea, level: 3 }).getByRole('link');
+    await expect(product).toBeVisible({ timeout: 60_000 });
+    const choice = page.getByRole('radiogroup', { name: 'Buy it as' });
+    const href = (await product.getAttribute('href')) ?? '/';
+    await page.goto(href);
+    await expect(page, `opened ${href}`).toHaveURL(/\/product\//);
+    await expect(page.getByRole('heading', { name: tea, level: 1 })).toBeVisible({ timeout: 60_000 });
+    await expect(choice).toBeVisible({ timeout: 60_000 });
+    await choice.locator('[data-unit="BOX"]').click();
+    await expect(choice.locator('[data-unit="BOX"]')).toHaveAttribute('aria-checked', 'true');
+    await expect(choice.locator('[data-unit="BOX"]')).toContainText('1,300');
+    await expect(page.getByTestId('unit-words')).toContainText('108.33 each');
+    await expect(page.getByTestId('unit-words')).toContainText('Saves');
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+    await noNativeSelect(page);
+
+    // Two boxes go into the cart as one line of boxes.
+    await page.getByRole('button', { name: new RegExp(`^More quantity of ${tea}`) }).click();
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Add to cart' }).click();
+      await expect(page.getByRole('button', { name: 'Shopping Cart' })).toContainText('2', { timeout: 3000 });
+    }).toPass({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Shopping Cart' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Your Cart' });
+    await expect(drawer.getByTestId('cart-unit')).toContainText('of 12, 24', { timeout: 30_000 });
+    await expect(drawer).toContainText('2,600');
+    await noHorizontalScroll(page);
+
+    // And at checkout the line reads in boxes, at the box price.
+    await page.goto('/checkout');
+    await expect(page.getByRole('heading', { name: 'Checkout', level: 1 })).toBeVisible({ timeout: 30_000 });
+    const summary = page.getByRole('list', { name: 'Items in your order' });
+    await expect(summary).toContainText('2 × ', { timeout: 30_000 });
+    await expect(summary).toContainText('of 12 at', { timeout: 30_000 });
+    await expect(summary).toContainText('2,600');
+    await noHorizontalScroll(page);
+
+    // Put it back as it was found.
+    await open(page, '/admin/products', 'Product Catalog Master');
+    await clickUntilVisible(page.getByRole('link', { name: `Open the item card of ${tea}` }), page.getByRole('heading', { name: tea, level: 2 }));
+    const again = page.locator('[data-box="ic-unit-prices"] [data-unit="BOX"]');
+    await expect(again).toContainText('Price set: 1,300.00', { timeout: 60_000 });
+    await again.getByRole('checkbox', { name: 'Sold on the web shop' }).uncheck();
+    await expect(again.getByRole('checkbox', { name: 'Sold on the web shop' })).not.toBeChecked({ timeout: 30_000 });
+    await again.getByRole('button', { name: 'Price as pieces' }).click();
+    await expect(again).toContainText('Priced as 12', { timeout: 30_000 });
+  });
+
+  test('lets a company choose how the weight of a carton is worked out for a delivery', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/pricing/unit-prices', 'Carton prices');
+    await expect(page.getByRole('heading', { name: 'Weight of a carton on a delivery' })).toBeVisible({ timeout: 60_000 });
+    const own = page.getByRole('radio', { name: /The carton.s own weight/ });
+    const pieces = page.getByRole('radio', { name: /The pieces inside/ });
+    await expect(own).toBeChecked();
+    await pieces.check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await page.reload();
+    await expect(page.getByRole('radio', { name: /The pieces inside/ })).toBeChecked({ timeout: 60_000 });
+    // Back to the usual way.
+    await page.getByRole('radio', { name: /The carton.s own weight/ }).check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await noHorizontalScroll(page);
   });
 });

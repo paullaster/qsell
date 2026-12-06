@@ -3810,6 +3810,8 @@ export const productUnits = pgTable(
     isPurchaseDefault: boolean('is_purchase_default').notNull().default(false),
     /** The standard price of one of this unit, in the item's own tax basis (as `products.price` is). Null: the unit is priced as the base price times `qty_per_base`. Design: docs/architecture/unit-pricing.md. */
     price: numeric('price', { precision: 14, scale: 2 }),
+    /** The unit is offered to shoppers on the web shop (the base unit always is). Design: docs/architecture/unit-pricing-shop.md. */
+    soldOnWebShop: boolean('sold_on_web_shop').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -3837,11 +3839,13 @@ export const pricingSettings = pgTable(
       .references(() => companySettings.id, { onDelete: 'cascade' }),
     /** 'none': a price set on the item for a unit is that unit's price. 'piece_breaks': the lists' piece prices and breaks reach it by share. */
     unitPriceBreaks: text('unit_price_breaks').notNull().default('none'),
+    /** How a carton's weight is worked out for a delivery charge: 'own' (the unit's own weight when it has one, else its pieces) or 'pieces' (always the pieces inside). */
+    cartonWeight: text('carton_weight').notNull().default('own'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('pricing_settings_breaks_chk', sql`${t.unitPriceBreaks} IN ('none', 'piece_breaks')`)],
+  (t) => [check('pricing_settings_breaks_chk', sql`${t.unitPriceBreaks} IN ('none', 'piece_breaks')`), check('pricing_settings_weight_chk', sql`${t.cartonWeight} IN ('own', 'pieces')`)],
 );
 
 /**

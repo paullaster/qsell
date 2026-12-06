@@ -117,7 +117,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
       const result = await placeOrderAction({
         ...data,
         items: [
-          ...cart.lines.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+          ...cart.lines.map((line) => ({ productId: line.product.id, ...(line.unit === undefined ? {} : { unitId: line.unit.id }), quantity: line.quantity })),
           ...cart.packages.map((line) => ({ productId: line.productId, quantity: line.servings, package: { picks: line.picks, ...(line.note === '' ? {} : { note: line.note }), ...(line.groupId === undefined ? {} : { groupId: line.groupId }) } })),
         ],
       });

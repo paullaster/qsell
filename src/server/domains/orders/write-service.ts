@@ -1,3 +1,5 @@
+import { cartonWeightWay } from './shop-units';
+import { cartonLineWeightKg } from '@/lib/unit-prices';
 import { isOfferedIn, notOfferedRefusal, offerTypeOfModule } from '@/lib/offered-in';
 import { packageAsLineRefusal, packageOnlyRefusal } from '@/lib/package-only';
 import { creditDaysFor, manualDiscountOffered, readSellingSettings, stockReleaseFor, type SellingSettings } from '@/server/domains/selling/selling-documents';
@@ -766,6 +768,10 @@ export const OrderWriteService = {
         .from(productsTable)
         .where(inArray(productsTable.id, [...new Set(orderItems.map((i) => i.productId))]));
       const weightOf = new Map(weights.map((w) => [w.id, { weightKg: Number(w.weight ?? 0), inventoryKind: w.inventoryKind }]));
+      // A line in a carton weighs the carton's own weight when the company works weights that way and the unit has one written.
+      const cartons = orderItems.filter((i) => i.enteredQuantity != null && i.unitId != null && i.qtyPerUnit != null);
+      const unitWeightRows = cartons.length === 0 ? [] : await drizzleDb.select({ productId: productUnits.productId, unitId: productUnits.unitId, weight: productUnits.weightKg }).from(productUnits).where(inArray(productUnits.productId, [...new Set(cartons.map((i) => i.productId))]));
+      const way = await cartonWeightWay(companyId);
       const planned = await deliveryPlans.plan(companyId, {
         at: new Date(),
         currency: params.currency,
@@ -781,7 +787,12 @@ export const OrderWriteService = {
         pin: params.delivery.pin ?? null,
         weightKg: orderItems.reduce((kg, item) => {
           const facts = weightOf.get(item.productId);
-          return facts?.inventoryKind === 'service' ? kg : kg + (facts?.weightKg ?? 0) * item.quantity;
+          if (facts?.inventoryKind === 'service') return kg;
+          if (item.enteredQuantity != null && item.qtyPerUnit != null) {
+            const written = unitWeightRows.find((r) => r.productId === item.productId && r.unitId === item.unitId)?.weight;
+            return kg + cartonLineWeightKg(way, Number(item.enteredQuantity), Number(item.qtyPerUnit), written == null ? null : Number(written), facts?.weightKg ?? 0);
+          }
+          return kg + (facts?.weightKg ?? 0) * item.quantity;
         }, 0),
         orderValue: subtotal + tax,
       });

@@ -36,7 +36,7 @@ export class ItemUnitPriceService {
     if (product === undefined) throw new SettingsError(NOT_FOUND, 'NOT_FOUND');
     const basePrice = effectiveStandardPrice({ price: num(product.price), standardPrice: num(product.standardPrice) });
     const rows = await this.db
-      .select({ unitId: productUnits.unitId, code: unitsOfMeasure.code, name: unitsOfMeasure.name, qty: productUnits.qtyPerBase, price: productUnits.price })
+      .select({ unitId: productUnits.unitId, code: unitsOfMeasure.code, name: unitsOfMeasure.name, qty: productUnits.qtyPerBase, price: productUnits.price, onWebShop: productUnits.soldOnWebShop })
       .from(productUnits)
       .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
       .where(eq(productUnits.productId, productId))
@@ -46,7 +46,7 @@ export class ItemUnitPriceService {
       baseUnit: { code: product.unitCode ?? 'each', name: product.unitName ?? 'Each' },
       basePrice,
       baseCost: Number(product.cost),
-      units: rows.map((r): UnitPriceRow => ({ unitId: r.unitId, code: r.code, name: r.name, qtyPerBase: Number(r.qty), price: num(r.price), derivedPrice: derivedUnitPrice(basePrice, Number(r.qty)) })),
+      units: rows.map((r): UnitPriceRow => ({ unitId: r.unitId, code: r.code, name: r.name, qtyPerBase: Number(r.qty), price: num(r.price), derivedPrice: derivedUnitPrice(basePrice, Number(r.qty)), onWebShop: r.onWebShop })),
       breaks: settings?.breaks === 'piece_breaks' ? 'piece_breaks' : 'none',
     };
   }
@@ -81,6 +81,30 @@ export class ItemUnitPriceService {
         },
         tx,
       );
+    });
+    return await this.view(companyId, productId);
+  }
+
+  /**
+   * Offers one unit of the item to shoppers on the web shop, or stops offering it. The base unit is always offered and has no switch, and
+   * a unit can only be offered when the item itself is shown on the web shop. Needs the permission to change the item.
+   */
+  async setShopOffer(companyId: string, productId: string, unitId: unknown, on: unknown, actor: string): Promise<UnitPricesView> {
+    if (typeof unitId !== 'string' || !/^[0-9a-f-]{36}$/i.test(unitId) || typeof on !== 'boolean') throw new SettingsError("That unit is not one of this item's units.", 'NOT_FOUND');
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: productUnits.id, was: productUnits.soldOnWebShop, code: unitsOfMeasure.code, base: products.baseUnitId, shown: products.showOnWebShop })
+        .from(productUnits)
+        .innerJoin(products, eq(products.id, productUnits.productId))
+        .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+        .where(and(eq(productUnits.productId, productId), eq(productUnits.unitId, unitId), sql`${products.deletedAt} IS NULL`))
+        .for('update', { of: productUnits })
+        .limit(1);
+      if (row === undefined || row.base === unitId) throw new SettingsError("That unit is not one of this item's units. The base unit is always sold online.", 'NOT_FOUND');
+      if (on && !row.shown) throw new SettingsError('Show the item on the web shop first. A unit can only be sold online when the item is.', 'INVALID');
+      if (row.was === on) return;
+      await tx.update(productUnits).set({ soldOnWebShop: on, updatedAt: new Date() }).where(eq(productUnits.id, row.id));
+      await this.decisionLog.record({ companyId, subject: { type: 'product', id: productId }, action: 'unit.shop_offer_changed', actor: { type: 'user', id: actor }, from: row.was ? 'offered' : 'not offered', to: on ? 'offered' : 'not offered', inputs: { unit: row.code } }, tx);
     });
     return await this.view(companyId, productId);
   }

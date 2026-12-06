@@ -260,6 +260,16 @@ export function PriceBookClient({ lookups }: { lookups: DiscountLookups }) {
                           <Chip tone="red">Below floor {money(r.floorNet ?? 0)}</Chip>
                         </span>
                       ) : null}
+                      {r.units.length === 0 ? null : (
+                        <ul className="mt-1 space-y-0.5 text-xs text-fg-muted" aria-label={`Other units of ${r.name}`}>
+                          {r.units.map((u) => (
+                            <li key={u.code} data-unit-price={`${r.sku}:${u.code}`}>
+                              One {u.code} of {u.size}: <span className="font-mono text-fg">{u.effectiveUnit === null ? 'no price' : money(u.effectiveUnit)}</span> · {u.source}
+                              {u.discounts.length > 0 ? ` · ${u.discounts.join(', ')}` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </td>
                     <td className="py-2 pr-3 text-right font-mono">
                       {r.listNet == null ? '–' : money(r.listNet)}

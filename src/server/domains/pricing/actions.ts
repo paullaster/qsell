@@ -1,5 +1,8 @@
 'use server';
 
+import { has, required } from '@/lib/values';
+import { readPriceLinesCsv } from '@/lib/price-lines-csv';
+import { priceOfOneTyped } from '@/lib/unit-prices';
 import { roundQty } from '@/lib/decimal';
 import { revalidatePath } from 'next/cache';
 import { eq, inArray } from 'drizzle-orm';
@@ -475,66 +478,22 @@ export async function removePriceLinesAction(
 }
 
 /**
- * Reads a pasted or uploaded file of `sku, price, floor price, breaks` ("50:90;100:85") and sets
- * those prices. Either every row is valid and all are applied, or none are and each bad row is named.
+ * Reads a pasted or uploaded file of `sku, price, floor price, breaks, unit` ("50:90;100:85") and sets those prices. A row with a unit
+ * (its code, like CT) is the price of one of that unit of the item, and its breaks count that unit; a row without one prices the
+ * item's base unit. Either every row is valid and all are applied, or none are and each bad row is named.
  */
 export async function importPriceLinesAction(
   id: string,
   csv: string,
   reason: Reason,
   opts: { validFrom?: string | null; overrideLock?: boolean } = {},
-): Promise<PricingResult<Gated<{ created: number; replaced: number; unchanged: number }>>> {
+): Promise<PricingResult<Gated<{ created: number; replaced: number; unchanged: number; unitPrices: number }>>> {
   return run('pricing:manage', async ({ companyId, actor }) => {
-    const lines = csv
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const first = lines[0]?.split(',')[0]?.trim().toLowerCase();
-    const body = first === 'sku' ? lines.slice(1) : lines;
-    const issues: RuleIssue[] = [];
-    const parsed: {
-      sku: string;
-      price: number;
-      floor: number | null;
-      tiers: Tier[];
-      row: number;
-    }[] = [];
-    body.forEach((line, i) => {
-      const row = i + (first === 'sku' ? 2 : 1);
-      const [sku = '', price = '', floor = '', breaks = ''] = line.split(',').map((c) => c.trim());
-      const p = Number(price);
-      if (!sku)
-        return void issues.push({ path: `row ${row}`, message: `Row ${row}: the SKU is missing.` });
-      if (price === '' || !Number.isFinite(p) || p < 0)
-        return void issues.push({
-          path: `row ${row}`,
-          message: `Row ${row}: "${price}" is not a price.`,
-        });
-      let floorPrice: number | null = null;
-      if (floor !== '') {
-        floorPrice = Number(floor);
-        if (!Number.isFinite(floorPrice) || floorPrice < 0)
-          return void issues.push({
-            path: `row ${row}`,
-            message: `Row ${row}: "${floor}" is not a floor price.`,
-          });
-      }
-      const tiers: Tier[] = [];
-      for (const part of breaks.split(';').filter(Boolean)) {
-        const [q, tp] = part.split(':').map((x) => Number(x));
-        if (!Number.isFinite(q) || !Number.isFinite(tp))
-          return void issues.push({
-            path: `row ${row}`,
-            message: `Row ${row}: a quantity break reads "50:90" (from 50 units, price 90).`,
-          });
-        tiers.push({ fromQty: q!, price: tp! });
-      }
-      parsed.push({ sku, price: p, floor: floorPrice, tiers, row });
-    });
+    const { rows: parsed, issues } = readPriceLinesCsv(csv);
     if (parsed.length === 0 && issues.length === 0)
       throw new PricingConfigError('INVALID', 'The file has no prices in it.');
     const skus = [...new Set(parsed.map((p) => p.sku))];
-    const found = skus.length
+    const found = skus.length > 0
       ? await drizzleDb
           .select({ id: products.id, sku: products.sku })
           .from(products)
@@ -548,28 +507,48 @@ export async function importPriceLinesAction(
           message: `Row ${p.row}: no product has the SKU "${p.sku}".`,
         });
     }
-    if (issues.length) {
+    // A row with a unit must name one of that item's own units (not its base unit, which the row without a unit prices).
+    const idOf = (p: (typeof parsed)[number]): string => required(bySku.get(p.sku.toLowerCase()), `the product ${p.sku}`);
+    const unitRows = parsed.filter((p) => p.unit !== '' && bySku.has(p.sku.toLowerCase()));
+    const unitsOf = unitRows.length === 0 ? [] : await getContainer().units.packagingForProducts([...new Set(unitRows.map(idOf))]);
+    const unitIdOf = (p: (typeof parsed)[number]): string | null => unitsOf.find((u) => u.productId === idOf(p) && u.unitCode.toLowerCase() === p.unit.toLowerCase())?.unitId ?? null;
+    for (const p of unitRows) {
+      if (unitIdOf(p) === null)
+        issues.push({ path: `row ${p.row}`, message: `Row ${p.row}: ${p.sku} has no unit ${p.unit}. Use the code of one of its own units, not its base unit.` });
+    }
+    if (issues.length > 0) {
       throw new PricingConfigError(
         'INVALID',
         `${issues.length} row${issues.length === 1 ? '' : 's'} could not be read. Nothing was changed.`,
         issues.slice(0, 20),
       );
     }
-    const result = await getContainer().pricingConfig.setLinesGated(
-      companyId,
-      id,
-      parsed.map((p) => ({
-        productId: bySku.get(p.sku.toLowerCase())!,
-        price: p.price,
-        floorPrice: p.floor,
-        tiers: p.tiers,
-      })),
-      actor,
-      reason,
-      { validFrom: date(opts.validFrom) ?? undefined, overrideLock: opts.overrideLock },
-    );
+    const config = getContainer().pricingConfig;
+    const baseRows = parsed.filter((p) => p.unit === '');
+    const base =
+      baseRows.length === 0
+        ? ({ pending: false as const, created: 0, replaced: 0, unchanged: 0 })
+        : await config.setLinesGated(
+            companyId,
+            id,
+            baseRows.map((p) => ({ productId: idOf(p), price: p.price, floorPrice: p.floor, tiers: p.tiers })),
+            actor,
+            reason,
+            { validFrom: date(opts.validFrom) ?? undefined, overrideLock: opts.overrideLock },
+          );
+    // The carton prices, one at a time through the same gate; the last row for an item and unit wins.
+    const lastFor = new Map<string, (typeof parsed)[number]>();
+    for (const p of unitRows) lastFor.set(`${idOf(p)}:${unitIdOf(p) ?? ''}`, p);
+    let unitPrices = 0;
+    const waiting: string[] = base.pending ? [base.message] : [];
+    for (const p of lastFor.values()) {
+      const done = await config.setUnitLineGated(companyId, id, { productId: idOf(p), unitId: required(unitIdOf(p), 'the unit'), price: p.price, floorPrice: p.floor, tiers: p.tiers }, actor, reason);
+      if (done.pending) waiting.push(done.message);
+      else if (done.changed) unitPrices += 1;
+    }
     revalidate();
-    return result;
+    if (waiting.length > 0) return { pending: true as const, message: [...new Set(waiting)].join(' ') };
+    return { pending: false as const, created: base.pending ? 0 : base.created, replaced: base.pending ? 0 : base.replaced, unchanged: base.pending ? 0 : base.unchanged, unitPrices };
   });
 }
 
@@ -677,7 +656,10 @@ export async function resetWeightsAction(
 
 export interface PriceCheckInput {
   productId: string;
+  /** In the item's base unit, or in `unitId` when one is given. */
   quantity: number;
+  /** One of the item's own units (a carton): `quantity` then counts it. */
+  unitId?: string | null;
   customerId?: string | null;
   branchId?: string | null;
   salesType?: string | null;
@@ -690,6 +672,8 @@ export interface PriceCheckInput {
 }
 
 export interface PriceCheckResult {
+  /** Set when the check was made in a unit of the item (a carton): `count` of them, each holding `size` of the base unit, and what one comes to. */
+  unit?: { code: string; count: number; size: number; unitPrice: number | null };
   product: { id: string; name: string; sku: string; standardPrice: number | null };
   result: PriceResult;
   /** The winning group of the customer, if any, by name. */
@@ -720,14 +704,21 @@ export async function checkPriceAction(
       currency: input.currency || null,
       at: input.at ? new Date(input.at) : undefined,
     };
+    // In a unit of the item (a carton): the quantity counts that unit, and the engine is asked in the base unit with the unit's price.
+    const count = Number(input.quantity);
+    const unitRow = has(input.unitId) && input.unitId !== p.baseUnitId ? (await getContainer().units.packagingOf(p.id)).find((u) => u.unitId === input.unitId) : undefined;
+    if (has(input.unitId) && input.unitId !== p.baseUnitId && unitRow === undefined)
+      throw new PricingConfigError('INVALID', 'That unit is not one of this item\u2019s units.');
+    const size = unitRow === undefined ? 1 : Number(unitRow.qtyPerBase);
     const [result] = await pricing.priceLines(companyId, sale, [
       {
         productId: p.id,
-        quantity: Number(input.quantity),
+        quantity: count * size,
         standardPrice: p.price == null ? null : Number(p.price),
         taxRate: p.taxRate == null ? 0 : Number(p.taxRate),
         lineTaxInclusive: inclusive,
         standardTaxInclusive: inclusive,
+        ...(unitRow === undefined ? {} : { unit: { id: unitRow.unitId, code: unitRow.unitCode, qtyPerBase: size, price: unitRow.price === null ? null : Number(unitRow.price) } }),
       },
     ]);
     const groupId = result!.trace.inputs.customerGroupId;
@@ -741,6 +732,7 @@ export async function checkPriceAction(
         )[0]?.name ?? null)
       : null;
     return {
+      ...(unitRow === undefined ? {} : { unit: { code: unitRow.unitCode, count, size, unitPrice: result?.lineTotal == null || !(count > 0) ? null : Math.round((result.lineTotal / count) * 1e4) / 1e4 } }),
       product: {
         id: p.id,
         name: p.name,
@@ -785,6 +777,10 @@ export async function previewQuotePricesAction(input: {
     const lines = input.lines
       .filter((l) => byId.has(l.productId) && l.quantity > 0)
       .map((l) => ({ ...l, source: l, quantity: roundQty(l.quantity * (factorOf.get(l) ?? 1)) }));
+    // A line in a unit (a carton) is priced by the unit's own price when there is one, as the save will price it.
+    const inUnits = lines.filter((l) => (factorOf.get(l.source) ?? 1) !== 1 && has(l.unitId));
+    const unitRows = inUnits.length === 0 ? [] : await getContainer().units.packagingForProducts([...new Set(inUnits.map((l) => l.productId))]);
+    const unitFacts = new Map(unitRows.map((r) => [`${r.productId}:${r.unitId}`, { id: r.unitId, code: r.unitCode, qtyPerBase: Number(r.qtyPerBase), price: r.price === null ? null : Number(r.price) }]));
     const results = await pricing.priceLines(
       companyId,
       {
@@ -796,6 +792,7 @@ export async function previewQuotePricesAction(input: {
       lines.map((l) => {
         const p = byId.get(l.productId)!;
         const inclusive = p.isTaxInclusive !== false;
+        const unit = has(l.unitId) ? unitFacts.get(`${l.productId}:${l.unitId}`) : undefined;
         return {
           productId: l.productId,
           quantity: l.quantity,
@@ -803,6 +800,7 @@ export async function previewQuotePricesAction(input: {
           taxRate: p.taxRate == null ? 0 : Number(p.taxRate),
           lineTaxInclusive: inclusive,
           standardTaxInclusive: inclusive,
+          ...(unit === undefined ? {} : { unit }),
         };
       }),
     );
@@ -858,7 +856,7 @@ export async function previewQuotePricesAction(input: {
     return input.lines.map((l) => {
       const r = answered.get(l);
       return r
-        ? { unitPrice: r.unitPrice === null ? null : Math.round(r.unitPrice * (factorOf.get(l) ?? 1) * 1e4) / 1e4, trace: r.trace }
+        ? { unitPrice: r.unitPrice === null ? null : priceOfOneTyped({ unitPrice: r.unitPrice, lineTotal: r.lineTotal, discounted: r.trace.discounts !== undefined }, l.quantity, factorOf.get(l) ?? 1), trace: r.trace }
         : {
             unitPrice: null,
             trace: { ...emptyTrace(l.productId), steps: ['This line cannot be priced.'] },

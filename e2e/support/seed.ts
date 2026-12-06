@@ -122,6 +122,26 @@ async function main(): Promise<void> {
   const boxUnit = (await db.select().from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.code, 'BOX'))).at(0);
   if (boxUnit === undefined) throw new Error('e2e seed: the standard units are missing');
   await db.insert(schema.productUnits).values({ productId: cardItemId, unitId: boxUnit.id, qtyPerBase: '12' });
+  // Tea with a box of 12 on the web shop tests, one for each project (they share this database and each saves its own changes).
+  for (const label of ['Desktop', 'Phone']) {
+    const id = `prod_${randomUUID()}`;
+    await db.insert(schema.products).values({
+      id,
+      sku: `E2E-SHOPTEA-${label.toUpperCase()}`,
+      stockCode: `E2ES-SHOPTEA-${label.toUpperCase()}`,
+      name: `Shop tea ${label}`,
+      slug: `e2e-${randomUUID()}`,
+      itemTypeId,
+      categoryId,
+      categoryName: 'E2E Pantry',
+      price: '250',
+      costPrice: '120',
+      taxRate: '0',
+      isTaxInclusive: true,
+      stockQuantity: 500,
+    });
+    await db.insert(schema.productUnits).values({ productId: id, unitId: boxUnit.id, qtyPerBase: '12' });
+  }
   const cardPlace = await container.stockLocations.ensureDefault(company.id);
   await db.transaction((tx) =>
     container.stockLedger.post(tx, {

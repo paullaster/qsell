@@ -1,6 +1,6 @@
 # Prices for each unit of an item (carton pricing)
 
-Status: design written 2026-12-06; decisions D1 to D5 taken the same day (section 12). UP-1 to UP-3 are built (section 13); UP-4 (the shop) is not wanted for now. Part of the [pricing module](./pricing-module.md) (its section 3.1 lists "unit-of-measure price" as a price source that does not exist yet) and the follow-up to the barcode work in [the item card](./item-card.md) section 13.
+Status: design written 2026-12-06; decisions D1 to D5 taken the same day (section 12). UP-1 to UP-3 are built (section 13); UP-4 (the shop) is designed and built in [unit-pricing-shop.md](./unit-pricing-shop.md). Part of the [pricing module](./pricing-module.md) (its section 3.1 lists "unit-of-measure price" as a price source that does not exist yet) and the follow-up to the barcode work in [the item card](./item-card.md) section 13.
 
 ## 1. The problem
 
@@ -72,7 +72,7 @@ Either way, the chosen price of one unit is divided by `qty_per_base`, **without
 * **Price lists.** A list line has a unit (defaulting to the base unit).
 * **Receipts and invoices.** Lines print in the unit sold ("2 × carton of 12 @ 1,300").
 * **Credit notes and returns** of a carton line use the unit columns they already have.
-* **The web shop** is not in this design (see decision D4).
+* **The web shop** is in [its own design](./unit-pricing-shop.md) (decision D4 first left it out).
 
 ## 8. Security and safety
 
@@ -89,7 +89,7 @@ Each slice ships with unit, database, API and browser tests (phone and desktop),
 | **UP-1 The price of a unit** | `product_units.price`; the engine chooses by section 5 steps 3 and 4 and carries the exact amount; the "Units and prices" box on the item card; the company setting for quantity breaks (D2) with its explanation on screen; decision log | A carton priced below 12 pieces totals exactly the carton price; an item with no unit price prices as before; every existing pricing test passes unchanged |
 | **UP-2 Quotes, sales orders and the till** | `SalesOrderLineInput` gains the unit; the till adds a scanned carton as a carton line at its price; quotes fill the price on choosing a unit; receipts print the unit | Sale, receipt, stock issue (in pieces) and the books agree for a carton sale; a refund of a carton line returns what was paid |
 | **UP-3 Price lists per unit** | `price_list_lines.unit_id`, the unique index, the list editor, resolution steps 1 and 2 | A customer-group list prices the carton on its own; a list with only a piece price still derives the carton |
-| **UP-4 The shop** | Buying by the carton on the product page | Not now (D4) |
+| **UP-4 The shop** | Buying by the carton on the product page | Built: see [unit-pricing-shop.md](./unit-pricing-shop.md) |
 
 ## 10. What this deliberately does not do
 
@@ -116,7 +116,7 @@ Each slice ships with unit, database, API and browser tests (phone and desktop),
 
    Changing the setting affects prices from that moment on; documents already made keep their prices. The change is recorded with who made it, and the old way is kept in the record.
 3. **D3: same as any price below the floor.** A carton price whose per-piece price is under the floor is refused at the till unless the person may override, and is flagged in words on the item card when set. Deliberate loss-leaders stay possible.
-4. **D4: not now.** The web shop keeps selling in base units. Buying by the carton in the shop is a separate design.
+4. **D4: not now, then designed separately.** The web shop first kept selling in base units; buying by the carton in the shop was designed and built afterwards, in [unit-pricing-shop.md](./unit-pricing-shop.md).
 5. **D5: the same permission as the standard price, nothing more.** `products:set_standard_price`. No approval step exists for standard-price changes today, so none is added; one for all price changes would be separate work.
 
 ## 13. As built (2026-12-06)
@@ -125,5 +125,6 @@ Each slice ships with unit, database, API and browser tests (phone and desktop),
 * **How the engine does it.** The unit's price is divided by the pieces it holds and handed to the engine as the standard price of one piece, unrounded. The engine rounds only the line total, which is how 3 cartons at 1,300 are exactly 3,900. A line in a unit carries a `unit` entry on its price trace (`derived`, `set`, `scaled` or `list`) and a first step in words.
 * **UP-2.** The order writer takes `items[].unit = { id, count }` (quantity stays in base units; the writer re-reads the unit's size and price and refuses a quantity that is not the count times the size), prices the line through the engine, works typed prices and discounts per carton, keeps the exact line total, and stores the unit on the order line (`unit_id`, `entered_quantity`, `qty_per_unit`, `entered_unit_price`). Sales orders, credit sales and invoices send `unitId` per line and have a Unit box; the till adds a scanned carton code as a carton line ("BOX of 12", "per BOX"). Quotes route a line in a unit through the same engine, so the price set on the item and the lists apply, and keep the engine's exact total.
 * **UP-3.** `price_list_unit_lines` (migration `0251`), a table of its own: the existing piece-price lines, their editor, import, approval and price book are untouched. A carton price has the same approval gate as a piece price on a list in force (`set_unit_line` and `remove_unit_line` are released by the same approvals), the decision log (`pricing.unit_price_changed`, `pricing.unit_price_removed`) and the same reasons. Breaks count cartons. A list that holds only carton prices can be activated.
-* **Where it differs from the design.** (1) D2 "piece_breaks" scales the item's price by the share the lists give the pieces; with no price set on the item the carton is priced as its pieces in both ways. (2) The price book, the price check screen and the CSV import do not show or take carton prices yet: they price pieces. (3) A discount rule's line rule sees the per-piece price of a carton, so a percentage off a carton is a percentage of the carton price; an amount off each unit is per piece, not per carton.
+* **Where it differs from the design.** (1) D2 "piece_breaks" scales the item's price by the share the lists give the pieces; with no price set on the item the carton is priced as its pieces in both ways.
+* **Added afterwards (2026-12-06).** (a) The price check screen takes a unit and shows the price of one and the total (`checkPriceAction`, `unit` on the result). (b) The price book prices each other unit of an item as a sale of one, with line discounts, and the export has a Units column (`BookRow.units`). (c) The list import has a `unit` column; its reading is a pure function (`readPriceLinesCsv`) and carton rows go through `setUnitLineGated` one at a time (the base rows go first; a carton row that needs approval is held like any other). (d) The quote editor's live price preview prices a line in a unit with the unit's price, so it shows what the save will use (before this it showed the pieces' price). (e) Discount rules were left counting the item's base unit, on purpose: stock, floors, mixes and conditions all count pieces, and rules that counted cartons for amounts alone but pieces for thresholds would disagree with themselves. What a rule does to a carton is said beside the reward on the discount form, and a discount typed on a line is per carton.
 * **Tests.** Pure (`unit-price.test.ts`: exact totals, both ways, lists with breaks counted in cartons, floors), database (`unit-prices.integration.test.ts`, `unit-list-prices.integration.test.ts`, the cash sale and quote tests with cartons), actions, and the browser (`e2e/item-card.spec.ts`: the item card box, a scanned box at the till at its own price, the settings screen, a carton price in a list).

@@ -2,7 +2,8 @@
 
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import type { PublicProduct } from '@/types/index';
+import type { PublicProduct, ShopUnit } from '@/types/index';
+import { unitLabel } from '@/lib/shop-units';
 import { cartQuantityWords } from '@/lib/cart-quantity';
 import { productHref } from '@/lib/product-link';
 import { useCart } from '@/components/store/cart/CartProvider';
@@ -15,16 +16,18 @@ export function useCartActions() {
   const router = useRouter();
 
   const addToCart = useCallback(
-    (product: PublicProduct, quantity = 1): boolean => {
+    (product: PublicProduct, quantity = 1, unit?: ShopUnit): boolean => {
       // A package is built from choices, so it is never added as it stands: the shopper goes to its page to choose.
       if (product.isPackage === true) {
         toast({ type: 'info', title: 'Choose your options', message: `${product.name} is made to order. Pick what you want on its page.` });
         router.push(productHref(product));
         return false;
       }
-      const outcome = cart.add(product, quantity);
+      const outcome = cart.add(product, quantity, unit);
+      const what = unit === undefined ? product.name : `${product.name} (${unitLabel(unit)})`;
+      const most = (n: number): string => (unit === undefined ? cartQuantityWords(n, product) : String(Math.floor(n / unit.qtyPerBase + 1e-9)));
       if (outcome === 'sold_out') {
-        toast({ type: 'error', title: 'Sold out', message: `${product.name} is out of stock right now.` });
+        toast({ type: 'error', title: 'Sold out', message: `${what} is out of stock right now.` });
         return false;
       }
       if (outcome === 'short_of_minimum') {
@@ -32,23 +35,23 @@ export function useCartActions() {
         return false;
       }
       if (outcome === 'at_maximum') {
-        toast({ type: 'warning', title: 'Added, up to the most you can buy', message: `The most you can buy of ${product.name} is ${cartQuantityWords(product.maxOrderQty ?? 1, product)}.` });
+        toast({ type: 'warning', title: 'Added, up to the most you can buy', message: `The most you can buy of ${product.name} is ${most(product.maxOrderQty ?? 1)}.` });
         return true;
       }
       if (outcome === 'capped') {
-        toast({ type: 'warning', title: 'Added, up to what is in stock', message: `Only ${cartQuantityWords(product.stockQuantity - product.reservedQuantity, product)} of ${product.name} available.` });
+        toast({ type: 'warning', title: 'Added, up to what is in stock', message: `Only ${most(product.stockQuantity - product.reservedQuantity)} of ${what} available.` });
         return true;
       }
-      toast({ type: 'success', title: 'Added to your cart', message: `${product.name} is in your cart.` });
+      toast({ type: 'success', title: 'Added to your cart', message: `${what} is in your cart.` });
       return true;
     },
     [cart, toast, router],
   );
 
   const buyNow = useCallback(
-    (product: PublicProduct, quantity = 1) => {
+    (product: PublicProduct, quantity = 1, unit?: ShopUnit) => {
       // Straight to checkout, where the cart is shown in full before anything is paid.
-      if (addToCart(product, quantity)) router.push('/checkout');
+      if (addToCart(product, quantity, unit)) router.push('/checkout');
     },
     [addToCart, router],
   );

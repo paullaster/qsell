@@ -256,3 +256,8 @@ export async function itemUnitPricesAction(id: unknown): Promise<SettingsResult<
 export async function setItemUnitPriceAction(id: unknown, unitId: unknown, price: unknown): Promise<SettingsResult<UnitPricesView>> {
   return await runSetting('products:set_standard_price', async (ctx) => await (await unitPrices()).set(ctx.companyId, itemId(id), unitId, price, ctx.userId));
 }
+
+/** Offers a unit of the item on the web shop, or stops. Needs the permission to change the item. */
+export async function setItemUnitShopOfferAction(id: unknown, unitId: unknown, on: unknown): Promise<SettingsResult<UnitPricesView>> {
+  return await runSetting('products:update', async (ctx) => await (await unitPrices()).setShopOffer(ctx.companyId, itemId(id), unitId, on, ctx.userId));
+}

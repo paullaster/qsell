@@ -16,6 +16,6 @@ export async function pricingSettingsAction(): Promise<SettingsResult<PricingSet
   return await runSetting('pricing:read', async (ctx) => await (await service()).get(ctx.companyId));
 }
 
-export async function savePricingSettingsAction(input: { unitPriceBreaks: unknown; version: unknown }): Promise<SettingsResult<PricingSettingsView>> {
+export async function savePricingSettingsAction(input: { unitPriceBreaks: unknown; cartonWeight?: unknown; version: unknown }): Promise<SettingsResult<PricingSettingsView>> {
   return await runSetting('pricing:manage', async (ctx) => await (await service()).save(ctx.companyId, input, ctx.userId), { paths: ['/admin/pricing/unit-prices'] });
 }

@@ -1,9 +1,10 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { PublicProduct } from '@/types/index';
+import type { PublicProduct, ShopUnit } from '@/types/index';
 import { packagingProductsByIdsAction, productsByIdsAction } from '@/server/domains/catalog/storefront-actions';
-import { addToCart, keepAddedDuringLoad, reconcileCart, savedLines, setCartQuantity, type AddOutcome, type CartLine } from '@/lib/cart-lines';
+import { addToCart, keepAddedDuringLoad, keyOfLine, reconcileCart, savedLines, setCartQuantity, type AddOutcome, type CartLine } from '@/lib/cart-lines';
+import { lineKey } from '@/lib/shop-units';
 import { CART_STORAGE_KEY, LEGACY_CART_STORAGE_KEY, parseSavedCart, serializeCart, type SavedCartLine } from '@/lib/cart-storage';
 import { cartBadgeCount } from '@/lib/cart-quantity';
 import { mergeServerCartAction, saveServerCartAction, serverCartAction } from '@/server/domains/cart/actions';
@@ -20,9 +21,11 @@ interface CartValue {
   count: number;
   /** False until the saved cart has been read and checked against the shop. */
   ready: boolean;
-  add: (product: PublicProduct, quantity?: number) => AddOutcome;
-  setQuantity: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
+  /** Adds the product, or the product in one of its own units (a carton), in which case `quantity` counts that unit. */
+  add: (product: PublicProduct, quantity?: number, unit?: ShopUnit) => AddOutcome;
+  /** `key` identifies the line: `lineKey` of the product and its unit. */
+  setQuantity: (key: string, quantity: number) => void;
+  remove: (key: string) => void;
   clear: () => void;
   /** Checks every line against the shop now (price and stock), and tells the shopper what moved. */
   refresh: () => Promise<void>;
@@ -46,6 +49,9 @@ function readPackages(): PackageCartLine[] {
     return [];
   }
 }
+
+/** What a line is sent as when the cart is asked about or kept on the account: the product, the unit if it has one, and the count. */
+const asked = (line: { productId: string; unitId?: string | undefined; quantity: number }): { productId: string; unitId?: string; quantity: number } => ({ productId: line.productId, ...(line.unitId === undefined ? {} : { unitId: line.unitId }), quantity: line.quantity });
 
 function readSaved(): SavedCartLine[] {
   try {
@@ -87,7 +93,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       saveTimer.current = null;
-      saveServerCartAction(savedLines(next).map((line) => ({ productId: line.productId, quantity: line.quantity }))).catch(() => undefined);
+      saveServerCartAction(savedLines(next).map(asked)).catch(() => undefined);
     }, 400);
   }, []);
 
@@ -120,7 +126,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
     try {
       // The quantity goes with each id so the price shown is the price at that quantity.
-      const lookup = saved.map((line) => ({ id: line.productId, quantity: line.quantity }));
+      const lookup = saved.map((line) => ({ id: line.productId, ...(line.unitId === undefined ? {} : { unitId: line.unitId }), quantity: line.quantity }));
       const [catalog, packaging] = await Promise.all([
         productsByIdsAction(lookup),
         packagingProductsByIdsAction(lookup),
@@ -151,12 +157,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       // Signed in: the browser's cart joins the account's, and from then on the account keeps it.
       try {
         const browser = readSaved();
-        const merged = await mergeServerCartAction(browser.map((line) => ({ productId: line.productId, quantity: line.quantity })));
+        const merged = await mergeServerCartAction(browser.map(asked));
         if (!merged.ok || isCancelled()) return;
         accountBacked.current = true;
-        const priceSeen = new Map(browser.map((line) => [line.productId, line.price]));
-        const joined = merged.data.map((line) => ({ productId: line.productId, quantity: line.quantity, price: priceSeen.get(line.productId) ?? null }));
-        const here = savedLines(linesRef.current).map((line) => ({ productId: line.productId, quantity: line.quantity }));
+        const priceSeen = new Map(browser.map((line) => [lineKey(line.productId, line.unitId), line.price]));
+        const joined = merged.data.map((line) => ({ ...line, price: priceSeen.get(lineKey(line.productId, line.unitId)) ?? null }));
+        const here = savedLines(linesRef.current).map(asked);
         if (sameCartLines(here, merged.data)) {
           // Nothing more from the account; what is here is what the account now keeps.
           saveToAccount(linesRef.current);
@@ -178,7 +184,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       serverCartAction()
         .then((result) => {
           if (!result.ok || result.data === null || saveTimer.current !== null) return;
-          const here = savedLines(linesRef.current).map((line) => ({ productId: line.productId, quantity: line.quantity }));
+          const here = savedLines(linesRef.current).map(asked);
           if (!sameCartLines(here, result.data)) return load(result.data.map((line) => ({ ...line, price: null })));
         })
         .catch(() => undefined);
@@ -200,12 +206,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     repriceTimer.current = window.setTimeout(() => {
       const current = linesRef.current;
       if (current.length === 0) return;
-      const lookup = current.map((line) => ({ id: line.product.id, quantity: line.quantity }));
+      const lookup = current.map((line) => ({ id: line.product.id, ...(line.unit === undefined ? {} : { unitId: line.unit.id }), quantity: line.quantity }));
       Promise.all([productsByIdsAction(lookup), packagingProductsByIdsAction(lookup)])
         .then(([catalog, packaging]) => {
           const fresh = [...catalog, ...packaging];
           const byId = new Map(fresh.map((product) => [product.id, product]));
-          commit(linesRef.current.map((line) => ({ product: byId.get(line.product.id) ?? line.product, quantity: line.quantity })));
+          commit(
+            linesRef.current.map((line): CartLine => {
+              const product = byId.get(line.product.id) ?? line.product;
+              const unit = line.unit === undefined ? undefined : (product.shopUnits?.find((u) => u.id === line.unit?.id) ?? line.unit);
+              return unit === undefined ? { product, quantity: line.quantity } : { product, unit, quantity: line.quantity };
+            }),
+          );
         })
         .catch(() => undefined);
     }, 400);
@@ -303,8 +315,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const add = useCallback(
-    (product: PublicProduct, quantity = 1): AddOutcome => {
-      const result = addToCart(linesRef.current, product, quantity);
+    (product: PublicProduct, quantity = 1, unit?: ShopUnit): AddOutcome => {
+      const result = addToCart(linesRef.current, product, quantity, unit);
       if (result.outcome !== 'sold_out' && result.outcome !== 'short_of_minimum') {
         commit(result.lines);
         reprice();
@@ -314,13 +326,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [commit, reprice],
   );
   const setQuantity = useCallback(
-    (productId: string, quantity: number) => {
-      commit(setCartQuantity(linesRef.current, productId, quantity));
+    (key: string, quantity: number) => {
+      commit(setCartQuantity(linesRef.current, key, quantity));
       reprice();
     },
     [commit, reprice],
   );
-  const remove = useCallback((productId: string) => commit(linesRef.current.filter((line) => line.product.id !== productId)), [commit]);
+  const remove = useCallback((key: string) => commit(linesRef.current.filter((line) => keyOfLine(line) !== key)), [commit]);
   const clear = useCallback(() => {
     commit([]);
     commitPackages([]);
