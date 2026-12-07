@@ -6160,6 +6160,8 @@ export const cashSaleSettings = pgTable(
     tillMode: text('till_mode').notNull().default('admin'),
     /** What a receipt says about discounts: nothing (the price charged), one total near the end, or the discount under each item. */
     receiptDiscount: text('receipt_discount').notNull().default('hidden'),
+    /** The counter sells only pieces (the item's base unit) unless this is on, when it also offers the item's other units (a box, a pack). */
+    sellOtherUnits: boolean('sell_other_units').notNull().default(false),
     updatedBy: text('updated_by').notNull().default(''),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

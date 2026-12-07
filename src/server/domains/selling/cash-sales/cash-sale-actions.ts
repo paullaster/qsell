@@ -123,6 +123,13 @@ export async function cashSalesMoreAction(raw: unknown): Promise<{ ok: true; dat
   }
 }
 
+/** Null when the lines may be sold here; else why not. Pieces only is the default: a line in another unit of an item needs the counter setting turned on. */
+async function unitsRefused(c: ReturnType<typeof getContainer>, companyId: string, lines: { unitId?: string }[]): Promise<string | null> {
+  if (!lines.some((l) => l.unitId !== undefined)) return null;
+  if ((await c.tillSettings.get(companyId)).sellOtherUnits) return null;
+  return 'This counter sells pieces only. Take the box or pack off the sale, or turn on selling other units in Settings, Sales, Cash Sales.';
+}
+
 /** Staff: what the lines would total, priced as the sale will be (nothing is held or saved). */
 export async function priceCashSaleAction(raw: unknown): Promise<{ ok: true; data: { subtotal: number; tax: number; total: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] } } | { ok: false; error: string }> {
   const userId = await requirePermission('cash_sales:create');
@@ -132,6 +139,8 @@ export async function priceCashSaleAction(raw: unknown): Promise<{ ok: true; dat
     const c = getContainer();
     const refused = await checkDiscounts((await c.companySettings.ensureSeeded()).id, userId, read.lines);
     if (refused !== null) return { ok: false, error: refused };
+    const unitsOff = await unitsRefused(c, (await c.companySettings.ensureSeeded()).id, read.lines);
+    if (unitsOff !== null) return { ok: false, error: unitsOff };
     const priced = await c.cashSales.price((await c.companySettings.ensureSeeded()).id, { userId, branchId: await c.salesOrders.branchOf(userId) }, { customerId: read.customerId, lines: await mayPrice(read.lines) });
     return priced.ok ? { ok: true, data: { subtotal: priced.subtotal, tax: priced.tax, total: priced.total, lines: priced.lines } } : { ok: false, error: priced.error };
   } catch (error) {
@@ -150,6 +159,8 @@ export async function completeCashSaleAction(raw: unknown): Promise<{ ok: true; 
     const companyId = (await c.companySettings.ensureSeeded()).id;
     const refused = await checkDiscounts(companyId, userId, read.sale.lines);
     if (refused !== null) return { ok: false, error: refused };
+    const unitsOff = await unitsRefused(c, companyId, read.sale.lines);
+    if (unitsOff !== null) return { ok: false, error: unitsOff };
     const done = await c.cashSales.complete(companyId, { userId, branchId: await c.salesOrders.branchOf(userId) }, { ...read.sale, lines: await mayPrice(read.sale.lines) });
     return done.ok ? { ok: true, data: done.sale } : { ok: false, error: done.error, ...(done.unfinished === undefined ? {} : { unfinished: done.unfinished }) };
   } catch (error) {

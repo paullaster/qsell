@@ -21,7 +21,8 @@ import { Chip, LoadFailed, PageHeader, PageSkeleton, buttonClass, cardClass } fr
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { useMediaQuery } from '@/components/ui/useMediaQuery';
 import { QuotePackageDialog, type PackageDialogSource } from '@/components/admin/quotes/QuotePackageDialog';
-import { addToCart, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
+import { unitListPrice, type TileUnit } from '@/lib/till/units';
+import { addToCart, changeUnit, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
 import { kes } from '@/lib/till/tile-style';
 import type { Choice } from '@/lib/payment-options';
 
@@ -48,7 +49,7 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
   return <Counter initial={first.data} />;
 }
 
-function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
+function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   if (start !== null) return <ProductPane start={start} inCart={inCart} onPick={onPick} searchRef={searchRef} />;
   if (problem !== null) return <p role="alert" className="text-sm text-red-700">{problem}</p>;
   return <p className="py-10 text-center text-sm text-fg-muted" role="status">Loading the products…</p>;
@@ -143,14 +144,15 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     setPaying(false);
     setCartOpen(false);
   };
-  const pick = (tile: CounterTile, quantity = 1, unit?: { id: string; code: string; size: number; price: number | null }) => {
+  const pick = (tile: CounterTile, quantity = 1, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => {
     if (tile.isPackage) {
       setChoosingPackage(tile.id);
       return;
     }
     // A carton is a line of its own, listed at the carton's price when one is set, else as its pieces: the server prices the sale either way.
-    const listPrice = unit === undefined ? tile.price : (unit.price ?? (tile.price === null ? null : Math.round(tile.price * unit.size * 100) / 100));
-    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
+    const listPrice = unit === undefined ? tile.price : unitListPrice(tile.price, unit);
+    const choices = tile.units.length === 0 ? {} : { choices: { basePrice: tile.price, baseCode: tile.baseUnitCode, units: tile.units } };
+    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
     setProblem(null);
   };
   const complete = async (tenders: { methodId: string; amount: number; reference: string }[]) => {
@@ -236,6 +238,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
       heldCount={held.length}
       busy={busy}
       onStep={(key, step) => setCart((c) => stepLine(c, key, step))}
+      onUnit={(key, unitId) => setCart((c) => changeUnit(c, key, unitId))}
       onQuantity={(key, q) => setCart((c) => setQuantity(c, key, q))}
       canPrice={data.canPrice}
       onPrice={(key, price) => setCart((c) => setPrice(c, key, price))}

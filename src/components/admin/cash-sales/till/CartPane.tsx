@@ -5,6 +5,7 @@ import { Check, Minus, PauseCircle, Pencil, Plus, RotateCcw, ShoppingCart, Trash
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import type { Choice } from '@/lib/payment-options';
 import { DiscountEditor } from './DiscountEditor';
+import { unitWords } from '@/lib/till/units';
 import { eachShown, totalShown, unitCount, type Cart, type LineDiscount } from '@/lib/till/cart';
 import { kes } from '@/lib/till/tile-style';
 
@@ -23,6 +24,7 @@ export function CartPane({
   heldCount,
   busy,
   onStep,
+  onUnit,
   onQuantity,
   canPrice,
   onPrice,
@@ -42,6 +44,7 @@ export function CartPane({
   heldCount: number;
   busy: boolean;
   onStep: (key: string, step: 1 | -1) => void;
+  onUnit: (key: string, unitId: string | null) => void;
   onQuantity: (key: string, quantity: number) => void;
   /** The person may change an item's price while selling. */
   canPrice: boolean;
@@ -140,6 +143,15 @@ export function CartPane({
                     {l.price === undefined || editingPrice?.key === l.key ? null : <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover" aria-label={`Back to the list price of ${l.name}`} title="Back to the list price" data-testid="price-reset" onClick={() => onPrice(l.key, null)}><RotateCcw className="size-4" aria-hidden /></button>}
                     <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-red-700" aria-label={`Remove ${l.name}`} onClick={() => onRemove(l.key)}><Trash2 className="size-4" aria-hidden /></button>
                   </div>
+                  {l.choices === undefined ? null : (
+                    <div role="group" aria-label={`Unit of ${l.name}`} className="flex flex-wrap gap-1.5" data-testid="line-units">
+                      {[{ id: null, label: l.choices.baseCode ?? 'Each' }, ...l.choices.units.map((u) => ({ id: u.id, label: unitWords(u) }))].map((u) => (
+                        <button key={u.id ?? 'base'} type="button" aria-pressed={(l.unit?.id ?? null) === u.id} onClick={() => onUnit(l.key, u.id)} className={`min-h-10 cursor-pointer rounded-full border px-3 text-xs font-semibold ${(l.unit?.id ?? null) === u.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-line bg-surface text-fg hover:bg-hover'}`}>
+                          {u.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {canDiscount && l.package === undefined ? <DiscountEditor name={l.name} discount={l.discount} onChange={(next) => onDiscount(l.key, next)} /> : null}
                 </li>
               );

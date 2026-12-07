@@ -7,11 +7,12 @@ import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { tillCodeAction, tillTilesAction, type TillStart } from '@/server/domains/selling/cash-sales/till-actions';
 import type { CounterTile } from '@/server/domains/selling/cash-sales/counter-catalogue-service';
 import { hueOf, initials, kes } from '@/lib/till/tile-style';
+import { unitListPrice, unitWords, type TileUnit } from '@/lib/till/units';
 
 type Cursor = TillStart['next'];
 
 /** The left side of the till: one bar that searches and takes a scanned code, the categories, what this person sells most, and the tiles. */
-export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillStart; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: { id: string; code: string; size: number; price: number | null }) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
+export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillStart; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [tiles, setTiles] = useState<CounterTile[]>(start.tiles);
@@ -61,7 +62,11 @@ export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillS
     if (code === '') return;
     const r = await tillCodeAction(code);
     if (r.ok && r.data !== null) {
-      const { tile, quantity, unitCode, unit } = r.data;
+      const { tile, quantity, unitCode, unit, refusedUnit } = r.data;
+      if (refusedUnit !== undefined) {
+        setNote(`That code is for a ${refusedUnit} of ${tile.name}. This counter sells pieces only; it can be changed in the Cash Sales settings.`);
+        return;
+      }
       onPick(tile, quantity, unit);
       setQuery('');
       if (unit !== undefined) setNote(`Added ${tile.name}, one ${unit.code} of ${String(unit.size)}.`);
@@ -140,7 +145,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-function TileGrid({ tiles, inCart, onPick, compact = false }: { tiles: CounterTile[]; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile) => void; compact?: boolean }) {
+function TileGrid({ tiles, inCart, onPick, compact = false }: { tiles: CounterTile[]; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; compact?: boolean }) {
   return (
     <ul className={`grid gap-3 ${compact ? 'grid-cols-3 sm:grid-cols-4 xl:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6'}`}>
       {tiles.map((t) => (
@@ -152,10 +157,11 @@ function TileGrid({ tiles, inCart, onPick, compact = false }: { tiles: CounterTi
   );
 }
 
-function Tile({ tile, count, onPick }: { tile: CounterTile; count: number; onPick: (tile: CounterTile) => void }) {
+function Tile({ tile, count, onPick }: { tile: CounterTile; count: number; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void }) {
   const out = tile.inStock !== null && tile.inStock <= 0;
   const hue = hueOf(tile.name);
   return (
+    <>
     <button
       type="button"
       data-testid="till-tile"
@@ -178,6 +184,27 @@ function Tile({ tile, count, onPick }: { tile: CounterTile; count: number; onPic
         <span className="text-sm font-bold text-indigo-700">{tile.price === null ? 'No price' : kes(tile.price)}{tile.isPackage ? ' · choose' : ''}</span>
       </span>
     </button>
+    {tile.units.length === 0 ? null : (
+      <div role="group" aria-label={`Sell ${tile.name} by the`} className="mt-1.5 flex flex-wrap gap-1.5" data-testid="tile-units">
+        {tile.units.map((u) => {
+          const price = unitListPrice(tile.price, u);
+          return (
+            <button
+              key={u.id}
+              type="button"
+              data-testid="tile-unit"
+              disabled={out || price === null}
+              onClick={() => onPick(tile, 1, u)}
+              aria-label={`Add one ${unitWords(u)} of ${tile.name}${price === null ? ', no price' : `, ${kes(price)}`}`}
+              className="min-h-10 cursor-pointer rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-fg hover:border-indigo-500 hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              + {u.name} of {String(u.size)}{price === null ? '' : ` · ${kes(price)}`}
+            </button>
+          );
+        })}
+      </div>
+    )}
+    </>
   );
 }
 

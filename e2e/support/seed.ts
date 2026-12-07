@@ -122,6 +122,8 @@ async function main(): Promise<void> {
   const boxUnit = (await db.select().from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.code, 'BOX'))).at(0);
   if (boxUnit === undefined) throw new Error('e2e seed: the standard units are missing');
   await db.insert(schema.productUnits).values({ productId: cardItemId, unitId: boxUnit.id, qtyPerBase: '12' });
+  // Salt, which has stock to sell at the counter, also comes in a box of 12 (the till tests of other units).
+  await db.insert(schema.productUnits).values({ productId: products['Salt 500g'] ?? '', unitId: boxUnit.id, qtyPerBase: '12' });
   // Tea with a box of 12 on the web shop tests, one for each project (they share this database and each saves its own changes).
   for (const label of ['Desktop', 'Phone']) {
     const id = `prod_${randomUUID()}`;

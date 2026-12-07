@@ -1,4 +1,5 @@
 import { kes } from './tile-style';
+import { unitListPrice, type TileUnit } from './units';
 
 /** The sale being rung up, as the till holds it. Pure: every change returns a new cart. Prices shown here are only a guide; the server prices the sale. */
 
@@ -17,6 +18,8 @@ export interface CartLine {
   package?: { picks: unknown[]; note: string };
   /** The line is in a unit of the item (a carton), not in its base unit: `quantity` counts that unit and `listPrice` is the price of one of it. `size` is how many of the base unit it holds. */
   unit?: { id: string; code: string; size: number };
+  /** What the line can be changed to: the item's price in its base unit, the base unit's code and the other units it is sold in. Only an item that has other units carries it. */
+  choices?: { basePrice: number | null; baseCode: string | null; units: TileUnit[] };
 }
 
 export interface LineDiscount {
@@ -40,6 +43,25 @@ export function addToCart(cart: Cart, item: Omit<CartLine, 'key' | 'quantity'> &
   }
   if (cart.length >= MAX_LINES) return cart;
   return [...cart, { ...item, key, quantity: clamp(quantity) }];
+}
+
+/**
+ * Rings the line up in another unit of the item (unitId), or back in its base unit (null). The quantity stays, the list price follows the unit,
+ * and a price or discount typed for the old unit is dropped since it was meant for that unit. When the sale already has the item in the new
+ * unit the two lines become one.
+ */
+export function changeUnit(cart: Cart, key: string, unitId: string | null): Cart {
+  const line = cart.find((l) => l.key === key);
+  if (line?.choices === undefined) return cart;
+  const { basePrice, units } = line.choices;
+  const target = unitId === null ? undefined : units.find((u) => u.id === unitId);
+  if (unitId !== null && target === undefined) return cart;
+  if (line.unit?.id === target?.id) return cart;
+  const { price: _price, discount: _discount, unit: _unit, ...rest } = line;
+  const next: CartLine = { ...rest, listPrice: target === undefined ? basePrice : unitListPrice(basePrice, target), ...(target === undefined ? {} : { unit: { id: target.id, code: target.code, size: target.size } }) };
+  const twin = cart.find((l) => l.key !== key && l.productId === line.productId && l.package === undefined && l.unit?.id === next.unit?.id);
+  if (twin !== undefined) return cart.filter((l) => l.key !== key).map((l) => (l.key === twin.key ? { ...l, quantity: clamp(l.quantity + line.quantity) } : l));
+  return cart.map((l) => (l.key === key ? next : l));
 }
 
 export function setQuantity(cart: Cart, key: string, quantity: number): Cart {

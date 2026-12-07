@@ -33,10 +33,11 @@ export async function tillStartAction(): Promise<Result<TillStart>> {
     const companyId = (await c.companySettings.ensureSeeded()).id;
     // The ways of paying are those of the branch the person's open shift is on.
     const shift = await c.shifts.openForSale(companyId, userId);
+    const { sellOtherUnits } = await c.tillSettings.get(companyId);
     const [categories, recent, first, held, methods] = await Promise.all([
       c.counterCatalogue.categories(),
-      c.counterCatalogue.recent(userId, new Date(Date.now() - SINCE_DAYS * 86_400_000)),
-      c.counterCatalogue.page({ categoryId: null, query: '', after: null }),
+      c.counterCatalogue.recent(userId, new Date(Date.now() - SINCE_DAYS * 86_400_000), sellOtherUnits),
+      c.counterCatalogue.page({ categoryId: null, query: '', after: null, otherUnits: sellOtherUnits }),
       c.heldSales.list(companyId, userId),
       shift.ok ? c.cashSales.tenderMethods(companyId, shift.branchId) : Promise.resolve([]),
     ]);
@@ -55,7 +56,8 @@ export async function tillTilesAction(raw: unknown): Promise<Result<{ tiles: Cou
   const cursor = typeof after.name === 'string' && typeof after.id === 'string' ? { name: after.name.slice(0, 200), id: after.id.slice(0, 80) } : null;
   try {
     const companyId = (await getContainer().companySettings.ensureSeeded()).id;
-    const page = await getContainer().counterCatalogue.page({ categoryId: text(r.categoryId, 80) === '' ? null : text(r.categoryId, 80), query: text(r.query, 80), after: cursor, companyId });
+    const { sellOtherUnits } = await getContainer().tillSettings.get(companyId);
+    const page = await getContainer().counterCatalogue.page({ categoryId: text(r.categoryId, 80) === '' ? null : text(r.categoryId, 80), query: text(r.query, 80), after: cursor, companyId, otherUnits: sellOtherUnits });
     return { ok: true, data: page };
   } catch (error) {
     console.error('[till] tiles', error);
@@ -68,7 +70,8 @@ export async function tillCodeAction(code: unknown): Promise<Result<ScannedTile 
   await requirePermission('cash_sales:create');
   try {
     const companyId = (await getContainer().companySettings.ensureSeeded()).id;
-    return { ok: true, data: await getContainer().counterCatalogue.byCode(companyId, text(code, 80)) };
+    const { sellOtherUnits } = await getContainer().tillSettings.get(companyId);
+    return { ok: true, data: await getContainer().counterCatalogue.byCode(companyId, text(code, 80), sellOtherUnits) };
   } catch (error) {
     console.error('[till] code', error);
     return { ok: false, error: 'That code could not be looked up. Please try again.' };
@@ -108,6 +111,7 @@ export async function discardHeldSaleAction(id: unknown): Promise<Result<true>> 
 export interface TillSettingsView {
   tillMode: TillMode;
   receiptDiscount: ReceiptDiscount;
+  sellOtherUnits: boolean;
   updatedAt: string | null;
 }
 
@@ -116,13 +120,13 @@ const friendly = (error: unknown): string | null => (error instanceof TillSettin
 export async function tillSettingsScreenAction() {
   return await runSetting('selling_settings:manage', async ({ companyId }): Promise<TillSettingsView> => {
     const s = await getContainer().tillSettings.get(companyId);
-    return { tillMode: s.tillMode, receiptDiscount: s.receiptDiscount, updatedAt: s.updatedAt };
+    return { tillMode: s.tillMode, receiptDiscount: s.receiptDiscount, sellOtherUnits: s.sellOtherUnits, updatedAt: s.updatedAt };
   }, { friendly });
 }
 
 export async function saveTillSettingsAction(raw: unknown) {
   return await runSetting('selling_settings:manage', async ({ companyId, userId }): Promise<TillSettingsView> => {
     const saved = await getContainer().tillSettings.save(companyId, userId, raw);
-    return { tillMode: saved.tillMode, receiptDiscount: saved.receiptDiscount, updatedAt: new Date().toISOString() };
+    return { tillMode: saved.tillMode, receiptDiscount: saved.receiptDiscount, sellOtherUnits: saved.sellOtherUnits, updatedAt: new Date().toISOString() };
   }, { paths: ['/admin/settings/sales/cash-sales', '/admin/cash-sales'], friendly });
 }

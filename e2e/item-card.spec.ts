@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
 import { attemptTag, makePriceList, makeRfq, makeVendor } from './support/vendors';
-import { openShiftOnNewTill, openCart } from './support/till-kit';
+import { openShiftOnNewTill, openCart, sellOtherUnits } from './support/till-kit';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('the item card', () => {
@@ -290,6 +290,8 @@ test.describe('the item card', () => {
     await expect(made).toBeVisible({ timeout: 30_000 });
     const code = (await made.getAttribute('data-barcode')) ?? '';
 
+    // The counter sells pieces only unless it is set to sell other units.
+    await sellOtherUnits(page, true);
     // One person has one open shift: the other project's test may have opened it already, and it will do.
     await open(page, '/admin/cash-sales', 'Cash Sales');
     const noShift = page.getByTestId('no-shift');
@@ -308,6 +310,7 @@ test.describe('the item card', () => {
     await expect(page.getByTestId('sale-total')).toContainText('2,500.00', { timeout: 60_000 });
     await expect(line).toContainText('per BOX');
     await noHorizontalScroll(page);
+    await sellOtherUnits(page, false);
 
     // Put it back as it was found.
     await open(page, '/admin/products', 'Product Catalog Master');
