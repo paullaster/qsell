@@ -323,6 +323,8 @@ export class SalesPostingService {
     counter = Math.min(counter, amountCents - gift - points - wallet);
     const bankCents = amountCents - gift - points - wallet - counter;
     const isForeign = order.currency.toUpperCase() !== s.baseCurrency;
+    // The rate of the day, the one the sale itself is posted at, so what is held and what the sale booked agree.
+    const rate = live && isForeign ? await this.fx.requireRate(tx, row.companyId, order.currency, row.eventDate) : '1';
     const carried: TenderCarry[] = [];
     const settled: { accountId: string; cents: number; description: string }[] = [];
     for (const t of counterRows) {
@@ -348,7 +350,7 @@ export class SalesPostingService {
           currency: order.currency.toUpperCase(),
         })
         .returning({ id: bankLedgerEntries.id });
-      const held = await this.holdFor(tx, row, order, isForeign, live, m.bankId, m.gl, entry?.id, cents);
+      const held = await this.holdFor(tx, row, order, rate, live, m.bankId, m.gl, entry?.id, cents);
       settled.push({ accountId: held ?? m.gl, cents, description: `Received for ${label} (${m.name})` });
     }
     if (bankCents > 0) {
@@ -394,7 +396,7 @@ export class SalesPostingService {
           currency: order.currency.toUpperCase(),
         })
         .returning({ id: bankLedgerEntries.id });
-      const held = await this.holdFor(tx, row, order, isForeign, live, m.bankId, m.gl, entry?.id, bankCents);
+      const held = await this.holdFor(tx, row, order, rate, live, m.bankId, m.gl, entry?.id, bankCents);
       settled.push({ accountId: held ?? m.gl, cents: bankCents, description: `Received for ${label}` });
     }
     if (live && gift > 0) {
@@ -416,15 +418,15 @@ export class SalesPostingService {
   }
 
   /**
-   * Money taken into a bank or mobile-money account waits in the bank group's unreconciled receipts account until the statement shows it. Only sales in the
-   * company's own currency do: money in another currency goes straight to the account that holds it.
+   * Money taken into a bank or mobile-money account waits in the bank group's unreconciled receipts account until the statement shows it. A sale in another
+   * currency is held in that currency at the rate it was posted at, and only when the account holds that currency.
    */
-  private async holdFor(tx: Tx, row: FinanceSalesPostingRow, order: typeof orders.$inferSelect, isForeign: boolean, live: boolean, bankAccountId: string, bankGl: string, entryId: number | undefined, cents: number): Promise<string | null> {
-    if (!live || isForeign || entryId === undefined) return null;
+  private async holdFor(tx: Tx, row: FinanceSalesPostingRow, order: typeof orders.$inferSelect, rate: string, live: boolean, bankAccountId: string, bankGl: string, entryId: number | undefined, cents: number): Promise<string | null> {
+    if (!live || entryId === undefined) return null;
     const unreconciled = new UnreconciledReceipts(this.engine);
-    const held = await unreconciled.holdAccount(tx, row.companyId, bankAccountId);
+    const held = await unreconciled.holdAccount(tx, row.companyId, bankAccountId, order.currency);
     if (held === null) return null;
-    await unreconciled.record(tx, { companyId: row.companyId, bankEntryId: entryId, bankAccountId, heldGlAccountId: held, bankGlAccountId: bankGl, amount: fromCents(cents), currency: order.currency.toUpperCase(), rate: '1', sourceType: 'sales_posting', sourceId: order.id, postingDate: row.eventDate });
+    await unreconciled.record(tx, { companyId: row.companyId, bankEntryId: entryId, bankAccountId, heldGlAccountId: held, bankGlAccountId: bankGl, amount: fromCents(cents), currency: order.currency.toUpperCase(), rate, sourceType: 'sales_posting', sourceId: order.id, postingDate: row.eventDate });
     return held;
   }
 

@@ -19,6 +19,7 @@ import {
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { PostingGroupChoice, placeNewInGroup } from './finance/PostingGroupChoice';
 import { PostingGroupField } from './finance/PostingGroupField';
+import { CustomerGroupsField } from './pricing/CustomerGroupsField';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
@@ -481,6 +482,7 @@ function Customers({
           ) : (
             <PostingGroupField kind="customer" entityId={selected.id} />
           )}
+          {selected === null ? null : <CustomerGroupsField key={selected.id} customerId={selected.id} />}
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" disabled={busy} className={primaryClass}>
               {busy ? 'Saving…' : 'Save customer'}

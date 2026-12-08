@@ -19,6 +19,7 @@ import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { ReasonCodes, ReasonInput } from '@/server/kernel/reason-codes/service';
 import { validateScopes, validateTiers, wouldTie, type RuleIssue } from './domain/rules';
+import { chooseGroup } from './domain/resolve';
 import {
   DEFAULT_WEIGHTS,
   type PriceListKind,
@@ -1545,6 +1546,20 @@ export class PricingConfigService {
       return saved!;
     });
     return row;
+  }
+
+  /** The customer groups one customer belongs to, highest priority first, with the one that prices their sales marked. */
+  async groupsOfCustomer(companyId: string, customerId: string) {
+    const rows = await this.db
+      .select({ id: customerGroups.id, code: customerGroups.code, name: customerGroups.name, priority: customerGroups.priority, isActive: customerGroups.isActive })
+      .from(customerGroupMembers)
+      .innerJoin(customerGroups, eq(customerGroups.id, customerGroupMembers.groupId))
+      .innerJoin(customers, eq(customers.id, customerGroupMembers.customerId))
+      .where(and(eq(customerGroupMembers.customerId, customerId), eq(customerGroups.companyId, companyId), eq(customers.companyId, companyId)));
+    const pricing = chooseGroup(rows.filter((r) => r.isActive));
+    return [...rows]
+      .sort((x, y) => y.priority - x.priority || x.code.localeCompare(y.code))
+      .map((r) => ({ ...r, pricesSales: r.id === pricing }));
   }
 
   async groupMembers(companyId: string, groupId: string, search?: string) {

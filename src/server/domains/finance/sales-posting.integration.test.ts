@@ -492,6 +492,35 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
       expect(done.reversedAt).not.toBeNull();
       await expect(db.delete(schema.fxRevaluations).where(eq(schema.fxRevaluations.id, rev.id))).rejects.toThrow();
     });
+
+    it('a dollar sale paid into a dollar account in a group with an unreconciled receipts account waits there, in dollars at the rate it was sold at', async () => {
+      const { getContainer } = await import('@/server/di/container');
+      const [anyMethod] = await db.select({ providerId: schema.paymentMethods.providerId }).from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId)).limit(1);
+      const [bank] = await db.insert(schema.bankAccounts).values({ companyId, code: `UD${run}`, name: `Dollar ${run}`, kind: 'bank', currency: 'USD', createdBy: 'test' }).returning();
+      const [gl] = await db.insert(schema.glAccounts).values({ companyId, no: `19U${run}`, name: `Dollar ${run}`, type: 'posting', category: 'assets', normalBalance: 'debit' }).returning();
+      const [method] = await db.insert(schema.paymentMethods).values({ companyId, providerId: required(anyMethod).providerId, code: `UD${run}`, name: `Dollar ${run}`, kind: 'bank_transfer', balancingBankAccountId: required(bank).id, glAccountId: required(gl).id, usableFor: ['customer_receipt'], createdBy: 'test' }).returning();
+      const made = await getContainer().bankGroups.create(ctx, { code: 'HOLDUSD', name: 'Holds dollars', unreconciledGlAccountId: acct['1120'] });
+      await db.update(schema.bankAccounts).set({ postingGroupId: made.id }).where(eq(schema.bankAccounts.id, required(bank).id));
+      const drift = await reconcile();
+      const c = await customer('cash');
+      const o = await order(c, { total: 50, currency: 'USD' });
+      await master.postInvoice({ customer: c, orderId: o.id, orderNumber: o.number, amount: 50, currency: 'USD' });
+      await db.insert(schema.orderTenders).values({ orderId: o.id, kind: 'payment_method', reference: required(method).id, amount: '50.00', methodKind: 'bank_transfer', externalReference: 'USD1', actor: 'test' });
+      await db.execute(sql`UPDATE orders SET transaction_reference = 'USD-HELD', payment_status = 'paid' WHERE id = ${o.id}`);
+      await master.applyOrderPayment(o.id);
+      await fin.salesPosting.processDue();
+      const sale = required((await rows('cash_sale')).find((r) => r.subjectId === o.id));
+      expect(sale.status).toBe('posted');
+      const no = new Map(Object.entries(acct).map(([n, id]) => [id, n]));
+      const lines = (await db.select().from(schema.glEntries).where(eq(schema.glEntries.registerId, required(sale.registerId)))).filter((l) => l.accountId === acct['1120'] || l.accountId === required(gl).id);
+      // 50 dollars at 129 are in the unreconciled receipts account, and none in the dollar account's own.
+      expect(lines.map((l) => [no.get(l.accountId) ?? 'own', Number(l.baseDebit)])).toEqual([['1120', 6450]]);
+      const [held] = await db.select().from(schema.unreconciledReceipts).where(and(eq(schema.unreconciledReceipts.sourceType, 'sales_posting'), eq(schema.unreconciledReceipts.sourceId, o.id)));
+      expect(held).toMatchObject({ state: 'held', currency: 'USD', amount: '50.0000' });
+      expect(Number(required(held).rate)).toBe(129);
+      // The sale leaves the receivables control account as it was.
+      expect(await reconcile()).toEqual(drift);
+    });
   });
 
   it('every queued event is accounted for: nothing stuck, books balanced, history intact', async () => {

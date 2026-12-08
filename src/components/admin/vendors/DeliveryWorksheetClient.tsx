@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { use, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { postRgnAction, type rgnAction } from '@/server/domains/vendors/rgn-actions';
+import { postDeliveryAction, postRgnAction, type rgnAction } from '@/server/domains/vendors/rgn-actions';
 import type { RgnHeaderForm } from '@/lib/rgn';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -11,7 +11,7 @@ import { RgnEditor, type EditorHandle } from './RgnEditorClient';
 
 type Loaded = Awaited<ReturnType<typeof rgnAction>>;
 
-/** One vendor delivery that carried goods for several orders, on one worksheet: one header, a part for each order, one save and one post. */
+/** One vendor delivery that carried goods for several orders, on one worksheet: one header, a part for each order, one save and one post. The notes go in together or not at all. */
 export function DeliveryWorksheetClient({ viewsPromise }: { viewsPromise: Promise<Loaded[]> }) {
   const results = use(viewsPromise);
   const failed = results.find((r) => !r.ok);
@@ -76,13 +76,26 @@ function Worksheet({ views }: { views: View[] }) {
       return;
     }
     const out: Outcome[] = [];
-    for (const s of saved) {
-      const res = await attempt(postRgnAction(s.id));
+    const root = saved[0];
+    if (saved.length === 1 && root !== undefined) {
+      const res = await attempt(postRgnAction(root.id));
+      if (!res.ok) out.push({ id: root.id, order: root.order, text: res.error, tone: 'red' });
+      else if (res.data.waiting === true) out.push({ id: root.id, order: root.order, text: 'Waiting for a second person.', tone: 'amber' });
+      else out.push({ id: root.id, order: root.order, text: `Posted as ${res.data.number}.`, tone: 'green' });
+    } else if (root !== undefined) {
+      const res = await attempt(postDeliveryAction(root.id));
       if (!res.ok) {
-        out.push({ id: s.id, order: s.order, text: res.error, tone: 'red' });
-        break;
+        setNotice({ kind: 'error', text: res.error });
+        setBusy(false);
+        return;
       }
-      out.push(res.data.waiting === true ? { id: s.id, order: s.order, text: 'Waiting for a second person.', tone: 'amber' } : { id: s.id, order: s.order, text: `Posted as ${res.data.number}.`, tone: 'green' });
+      const { posted, waiting } = res.data;
+      for (const s of saved) {
+        const number = posted.find((p) => p.id === s.id)?.number;
+        if (number !== undefined) out.push({ id: s.id, order: s.order, text: `Posted as ${number}.`, tone: 'green' });
+        else if (waiting?.id === s.id) out.push({ id: s.id, order: s.order, text: `Needs a second person: ${waiting.reasons.join('; ')}`, tone: 'amber' });
+        else out.push({ id: s.id, order: s.order, text: 'Not posted, it goes in with the rest once the delivery is agreed.', tone: 'red' });
+      }
     }
     setBusy(false);
     setDone(out);
@@ -100,7 +113,6 @@ function Worksheet({ views }: { views: View[] }) {
             </li>
           ))}
         </ul>
-        {done.length < views.length ? <p className="text-sm text-fg-muted">The orders after the one that stopped were not posted. Open their notes to finish.</p> : null}
       </div>
     );
   }

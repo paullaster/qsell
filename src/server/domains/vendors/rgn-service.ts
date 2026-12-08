@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categories, rgnAttachments, vendorFiles, currencies, exciseStampRanges, landedCostEvents, landedCosts, rgnCharges, productUnits, products, purchaseOrderEvents, purchaseOrderLines, purchaseOrders, receivingReasons, receivingRules, receivingSettings, rgnLines, rgns, stockBins, stockLocations, unitsOfMeasure, vendorSettings, vendors, type PurchaseOrderStatus, type RgnRow } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
+import { figuresOf } from '@/lib/vendor-performance';
 import { quantityProblem } from '@/lib/unit-rules';
 import { needsApproval, reviewDelivery, reviewLine, type Finding, type OverDeliveryAction } from '@/lib/rgn-review';
 import { DISPOSITION_WORDS, isDisposition, resolveRule, STARTER_REJECT_REASONS, type RefusedDisposition, acceptedOf, baseOfCounted, batchProblem, checkRgnHeader, checkRgnLine, lotInputOf, mostAcceptable, receiptStatus, sameUnit, type RgnHeaderForm, type RgnLineForm } from '@/lib/rgn';
@@ -462,6 +463,41 @@ export class RgnService {
     };
   }
 
+  /**
+   * How each vendor's deliveries went in a period (by the day they arrived): lines refused, notes that came after the date the order
+   * was wanted, and order lines closed with less than was ordered. One query for all vendors, a page at a time by vendor name.
+   */
+  async performance(companyId: string, f: { from: string; to: string; after?: { k: string; id: string } | null; limit?: number }) {
+    const limit = Math.min(Math.max(f.limit ?? 25, 1), 50);
+    const rows = [...(await this.db.execute<{ id: string; name: string; number: string | null; notes: number; lines: number; refused: number; dated: number; late: number; most: number; short: number; closed: number }>(sql`
+      WITH n AS (
+        SELECT r.id, r.vendor_id, (r.received_date - po.expected_date) AS days_late, po.expected_date IS NOT NULL AS dated
+        FROM rgns r JOIN purchase_orders po ON po.id = r.po_id
+        WHERE r.company_id = ${companyId}::uuid AND r.status = 'posted' AND r.received_date BETWEEN ${f.from}::date AND ${f.to}::date
+      ), l AS (
+        SELECT n.vendor_id, count(*)::int AS lines, count(*) FILTER (WHERE rl.rejected > 0)::int AS refused
+        FROM n JOIN rgn_lines rl ON rl.rgn_id = n.id GROUP BY n.vendor_id
+      ), o AS (
+        SELECT n.vendor_id, count(*)::int AS notes, count(*) FILTER (WHERE n.dated)::int AS dated, count(*) FILTER (WHERE n.dated AND n.days_late > 0)::int AS late, COALESCE(max(n.days_late) FILTER (WHERE n.dated AND n.days_late > 0), 0)::int AS most
+        FROM n GROUP BY n.vendor_id
+      ), s AS (
+        SELECT po.vendor_id, count(*) FILTER (WHERE pl.received_quantity < pl.quantity - pl.cancelled_quantity)::int AS short, count(*)::int AS closed
+        FROM purchase_orders po JOIN purchase_order_lines pl ON pl.po_id = po.id
+        WHERE po.company_id = ${companyId}::uuid AND po.status = 'closed' AND po.id IN (SELECT r.po_id FROM rgns r WHERE r.id IN (SELECT id FROM n))
+        GROUP BY po.vendor_id
+      )
+      SELECT v.id, v.legal_name AS name, v.number, o.notes, l.lines, l.refused, o.dated, o.late, o.most, COALESCE(s.short, 0)::int AS short, COALESCE(s.closed, 0)::int AS closed
+      FROM o JOIN l ON l.vendor_id = o.vendor_id JOIN vendors v ON v.id = o.vendor_id LEFT JOIN s ON s.vendor_id = o.vendor_id
+      ${f.after == null ? sql`` : sql`WHERE (v.legal_name, v.id::text) > (${f.after.k}, ${f.after.id})`}
+      ORDER BY v.legal_name, v.id LIMIT ${limit + 1}`))];
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      rows: page.map((r) => ({ vendorId: r.id, vendor: r.name, number: r.number, ...figuresOf({ notes: r.notes, lines: r.lines, refusedLines: r.refused, datedNotes: r.dated, lateNotes: r.late, mostDaysLate: r.most, shortLines: r.short, closedLines: r.closed }) })),
+      next: rows.length > limit && last !== undefined ? { k: last.name, id: last.id } : null,
+    };
+  }
+
   /** Counts stamps off a range: used on bottles, or destroyed with a reason. */
   async recordStamps(ctx: FinanceContext, id: string, input: { used: number; destroyed: number; note: string }): Promise<void> {
     const note = trimToNull(input.note);
@@ -587,6 +623,50 @@ export class RgnService {
     }
   }
 
+  /**
+   * Posts every draft note of one delivery together, or none of them. When one note stops (a rule, a batch missing, an order that no
+   * longer takes goods) nothing is posted and the error names the order. When one needs a second person, nothing is posted either:
+   * that note alone is handed in, with its reasons, and the rest stay drafts, so the delivery goes in whole once it is agreed.
+   */
+  async postDelivery(ctx: FinanceContext, groupId: string, options: { mayApprove?: boolean } = {}, now: Date = new Date()): Promise<{ posted: { id: string; number: string }[]; waiting: { id: string; reasons: string[] } | null }> {
+    const { applyStockDelta } = await import('@/server/domains/inventory/service');
+    const notes = await this.db.select({ id: rgns.id, status: rgns.status, poNumber: purchaseOrders.number }).from(rgns).innerJoin(purchaseOrders, eq(purchaseOrders.id, rgns.poId)).where(and(eq(rgns.companyId, ctx.companyId), eq(rgns.groupId, groupId), sql`${rgns.status} <> 'cancelled'`)).orderBy(asc(rgns.createdAt));
+    if (notes.length === 0) throw new FinanceError('NOT_FOUND', 'That delivery could not be found.');
+    if (notes.some((n) => n.status !== 'draft')) throw new FinanceError('NOT_DRAFT', 'Some notes of this delivery were already posted or handed in. Open them one by one.');
+    class Stop extends Error {
+      constructor(readonly id: string, readonly reasons: string[]) {
+        super('stop');
+      }
+    }
+    const notices: DeliveryNotice[] = [];
+    try {
+      const posted = await this.db.transaction(async (tx) => {
+        const out: { id: string; number: string }[] = [];
+        for (const n of notes) {
+          const order = has(n.poNumber) ? `Order ${n.poNumber}: ` : '';
+          try {
+            const done = await this.postIn(ctx, n.id, now, applyStockDelta, false, options.mayApprove === true, tx);
+            if (done.waiting === true) throw new Stop(n.id, done.reasons);
+            if (done.notice !== null) notices.push(done.notice);
+            out.push({ id: n.id, number: done.number });
+          } catch (error) {
+            if (error instanceof Stop) throw error;
+            if (isUniqueViolation(error)) throw new FinanceError('DUPLICATE_NOTE', `${order}a note with this delivery note number was already posted for this vendor and order. Nothing in this delivery was posted.`);
+            if (error instanceof FinanceError) throw new FinanceError(error.code, `${order}${error.message} Nothing in this delivery was posted.`);
+            throw error;
+          }
+        }
+        return out;
+      });
+      for (const notice of notices) await this.tell(notice);
+      return { posted, waiting: null };
+    } catch (error) {
+      if (!(error instanceof Stop)) throw error;
+      await this.postIn(ctx, error.id, now, applyStockDelta, false, false);
+      return { posted: [], waiting: { id: error.id, reasons: error.reasons } };
+    }
+  }
+
   /** A second person agrees to a note that was handed in, and it is posted. */
   async approve(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
     const { applyStockDelta } = await import('@/server/domains/inventory/service');
@@ -622,8 +702,8 @@ export class RgnService {
     return { of, settings };
   }
 
-  private async postIn(ctx: FinanceContext, id: string, now: Date, applyStockDelta: ApplyStockDelta, approving: boolean, mayApprove: boolean): Promise<{ number: string; notice: DeliveryNotice | null; waiting?: undefined } | { number: null; waiting: true; reasons: string[] }> {
-    return await this.db.transaction(async (tx) => {
+  private async postIn(ctx: FinanceContext, id: string, now: Date, applyStockDelta: ApplyStockDelta, approving: boolean, mayApprove: boolean, outer?: Tx): Promise<{ number: string; notice: DeliveryNotice | null; waiting?: undefined } | { number: null; waiting: true; reasons: string[] }> {
+    return await (outer ?? this.db).transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (approving ? r.status !== 'awaiting_approval' : r.status !== 'draft') throw new FinanceError('NOT_DRAFT', approving ? 'This note is not waiting for a second person.' : 'This note was already posted, cancelled or handed in.');
       const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, r.poId)).for('update');

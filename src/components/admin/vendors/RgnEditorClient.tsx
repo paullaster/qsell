@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
 import { use, useId, useImperativeHandle, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -378,7 +379,7 @@ function FilesSection({ view, draft, act }: { view: View; draft: boolean; act: (
     setBusy(true);
     setProblem(null);
     const body = new FormData();
-    body.set('file', file);
+    body.set('file', await shrinkImage(file));
     body.set('kind', kind);
     try {
       const res = await fetch(`/api/admin/vendors/receipts/${view.id}/files`, { method: 'POST', body });

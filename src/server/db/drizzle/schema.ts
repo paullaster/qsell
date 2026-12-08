@@ -7349,6 +7349,8 @@ export const bankPostingGroups = pgTable(
     clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     /** Where money received through the accounts in the group waits until the bank statement shows it; then it moves to the cash or bank account. */
     unreconciledGlAccountId: uuid('unreconciled_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where the difference goes when money held in another currency is cleared at a different rate from the one it came in at. */
+    exchangeGlAccountId: uuid('exchange_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     isDefault: boolean('is_default').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     createdBy: text('created_by').notNull(),
@@ -7376,6 +7378,7 @@ export const bankPostingGroupChanges = pgTable(
     varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     unreconciledGlAccountId: uuid('unreconciled_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    exchangeGlAccountId: uuid('exchange_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     appliedAt: timestamp('applied_at', { withTimezone: true }),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -7611,6 +7614,10 @@ export const unreconciledReceipts = pgTable(
     state: text('state').$type<'held' | 'cleared' | 'voided'>().notNull().default('held'),
     /** Counts each time it is cleared, so a clearing that was undone and made again has its own posting. */
     cycle: integer('cycle').notNull().default(1),
+    /** The rate the money was cleared at, kept so that undoing the match reverses exactly what was posted. */
+    clearedRate: numeric('cleared_rate', { precision: 20, scale: 10 }),
+    /** The exchange differences account that took the difference then. */
+    clearedExchangeGlAccountId: uuid('cleared_exchange_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     clearedAt: timestamp('cleared_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
