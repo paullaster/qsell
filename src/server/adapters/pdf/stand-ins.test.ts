@@ -6,6 +6,8 @@ import { buildDeliveryNote } from '@/server/domains/delivery/delivery-note';
 import type { DeliveryView } from '@/server/domains/delivery/documents';
 import { renderCustomerStatementPdf } from './pdfkit-customer-statement.adapter';
 import { renderDeliveryNotePdf } from './pdfkit-delivery-note.adapter';
+import { buildGoodsReceivedNote } from '@/server/domains/vendors/rgn-document';
+import { renderGoodsReceivedNotePdf } from './pdfkit-goods-received-note.adapter';
 
 /**
  * Every printed document, given details that were saved as stand-in words, must print without them: a missing detail is left out,
@@ -54,5 +56,21 @@ describe('a customer statement with stand-in words saved on the customer', () =>
     const text = await drawn(() => renderCustomerStatementPdf(statement, { ...company, kraPin: 'Not given', email: 'N/A' }, '2026-09-30T12:00:00.000Z'));
     expect(text.filter((t) => STAND_IN.test(t))).toEqual([]);
     expect(text).toContain('Kenya');
+  });
+});
+
+describe('a goods received note with stand-in words saved on it', () => {
+  it('draws only the real details', async () => {
+    const note = buildGoodsReceivedNote(
+      { number: 'RGN-2026-00007', receivedDate: '2026-12-08', deliveryNoteNo: 'DN-88192', orderNumber: 'N/A', vendorName: 'Highland Distillers Ltd', vehicle: 'Not given', place: '—', notes: 'None', lines: [{ description: 'Gin 750ml', unit: 'bottle', delivered: '120', accepted: '118', rejected: '2', rejectReason: 'damaged', held: '0', lotCode: 'N/A', lotExpiresOn: null }], charges: [] },
+      { ...company, kraPin: 'Not given', email: 'N/A' },
+      (code) => (code === 'damaged' ? 'Damaged' : null),
+    );
+    expect(note.orderNumber).toBeNull();
+    expect(note.vehicle).toBeNull();
+    const text = await drawn(() => renderGoodsReceivedNotePdf(note));
+    expect(text.filter((t) => STAND_IN.test(t))).toEqual([]);
+    expect(text.some((t) => t.includes('Gin 750ml'))).toBe(true);
+    expect(text.some((t) => t.includes('2 refused: Damaged'))).toBe(true);
   });
 });

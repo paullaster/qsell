@@ -583,6 +583,24 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'Write, change, put in force and retire the policies that work out delivery charges',
   },
+  'stock:adjust': {
+    resource: 'stock',
+    action: 'adjust',
+    category: 'Products & Inventory',
+    description: 'Make a stock adjustment (stock found, lost, damaged or corrected) and hand it in',
+  },
+  'stock:adjust_approve': {
+    resource: 'stock',
+    action: 'adjust_approve',
+    category: 'Products & Inventory',
+    description: 'Approve or send back a stock adjustment that needs a second person',
+  },
+  'stock:adjust_manage': {
+    resource: 'stock',
+    action: 'adjust_manage',
+    category: 'Products & Inventory',
+    description: 'Choose the reasons for stock adjustments and the company rules for them',
+  },
   'stock:count_approve': {
     resource: 'stock',
     action: 'count_approve',
@@ -1463,6 +1481,18 @@ export const PERMISSIONS = {
     action: 'post',
     category: 'Vendor Management',
     description: 'Post a received goods note: the accepted goods go into stock',
+  },
+  'rgn:no_order': {
+    resource: 'rgn',
+    action: 'no_order',
+    category: 'Vendor Management',
+    description: 'Receive goods that arrived without a purchase order, where the company allows it',
+  },
+  'rgn:approve': {
+    resource: 'rgn',
+    action: 'approve',
+    category: 'Vendor Management',
+    description: 'Agree to a received goods note that needs a second person, or send it back',
   },
   'rgn:reverse': {
     resource: 'rgn',

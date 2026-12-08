@@ -1830,10 +1830,52 @@
       "breakpoints": true
     },
     {
+      "idx": 261,
+      "version": "7",
+      "when": 1796652229996,
+      "tag": "0261_stock_adjustments",
+      "breakpoints": true
+    },
+    {
       "idx": 262,
       "version": "7",
       "when": 1796671229975,
       "tag": "0262_posting_group_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1796695976552,
+      "tag": "0263_receiving_worksheet",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1796699222951,
+      "tag": "0264_receiving_rules_and_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796700461025,
+      "tag": "0265_receiving_charges_and_bond",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796701029803,
+      "tag": "0266_excise_stamps_and_containers",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1796710833870,
+      "tag": "0267_receiving_evidence_and_notices",
       "breakpoints": true
     },
     {

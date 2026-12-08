@@ -60,6 +60,10 @@ async function main(): Promise<void> {
     const productName = `Fixture stock item ${tag}`;
     await db.insert(schema.products).values({ id: productId, sku: `FX-${tag}`.toUpperCase(), stockCode: `FXS-${tag}`.toUpperCase(), name: productName, slug: `fx-${tag}`, itemTypeId, price: '999', costPrice: '10', stockQuantity: 0 });
     const [p] = await db.select({ unitId: schema.products.baseUnitId }).from(schema.products).where(eq(schema.products.id, productId));
+    // The item also comes in a case of 5, so a delivery can be counted in cases.
+    const caseName = `Case ${tag}`;
+    const [cs] = await db.insert(schema.unitsOfMeasure).values({ code: `CS${tag}`.toUpperCase().slice(0, 20), name: caseName, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id });
+    await db.insert(schema.productUnits).values({ productId, unitId: cs?.id ?? '', qtyPerBase: '5' });
     const [u] = await db.select({ code: schema.unitsOfMeasure.code }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, p?.unitId ?? ''));
     const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: false, noRfqReason: 'Fixture order' };
     const lines = [{ productId, description: productName, specification: '', quantity: '10', unit: u?.code ?? 'each', unitPrice: '100', discountPercent: '0', taxRate: '16', expectedDate: '' }];
@@ -71,6 +75,7 @@ async function main(): Promise<void> {
     out.poId = draft.id;
     out.productId = productId;
     out.productName = productName;
+    out.caseName = caseName;
     if (mode === 'received') {
       const got = await container.purchaseOrders.get(company.id, draft.id);
       const note = await container.rgns.saveDraft(staff('e2e-store'), null, draft.id, { receivedDate: today, deliveryNoteNo: `DN-${tag}`, vehicle: '', notes: '' }, [{ poLineId: got?.lines[0]?.id ?? '', delivered: '4', rejected: '', rejectReason: '' }]);

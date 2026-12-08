@@ -33,9 +33,9 @@ export interface ProductFacts {
 }
 
 /** The document, locked for the rest of the transaction. Refused when it is not this company's or not this kind. */
-export async function lockDocument(tx: Tx, companyId: string, id: string, kind: 'transfer' | 'count'): Promise<StockDocumentRow> {
+export async function lockDocument(tx: Tx, companyId: string, id: string, kind: 'transfer' | 'count' | 'adjustment'): Promise<StockDocumentRow> {
   const [doc] = await tx.select().from(stockDocuments).where(and(eq(stockDocuments.id, id), eq(stockDocuments.companyId, companyId), eq(stockDocuments.kind, kind))).for('update').limit(1);
-  if (doc === undefined) throw new StockError(kind === 'transfer' ? 'That transfer could not be found.' : 'That count could not be found.', 'NOT_FOUND');
+  if (doc === undefined) throw new StockError(kind === 'transfer' ? 'That transfer could not be found.' : kind === 'count' ? 'That count could not be found.' : 'That adjustment could not be found.', 'NOT_FOUND');
   return doc;
 }
 
@@ -66,7 +66,7 @@ export function unitProblem(facts: ProductFacts, quantity: number, what: string)
   return quantityProblem(quantity, facts.decimals, facts.unitName, `${what} of "${facts.name}"`);
 }
 
-export async function nextNumber(deps: DocumentDeps, tx: Tx, kind: 'stock_transfer' | 'stock_count', companyId: string, documentId: string): Promise<string> {
+export async function nextNumber(deps: DocumentDeps, tx: Tx, kind: 'stock_transfer' | 'stock_count' | 'stock_adjustment', companyId: string, documentId: string): Promise<string> {
   const { number } = await deps.numbering.assign(kind, { companyId, date: businessDate(), document: { kind, id: documentId } }, tx);
   return number;
 }
@@ -85,7 +85,7 @@ export async function logStep(
   await deps.decisionLog.record(
     {
       companyId: doc.companyId,
-      subject: { type: doc.kind === 'transfer' ? 'stock_transfer' : 'stock_count', id: doc.id },
+      subject: { type: doc.kind === 'transfer' ? 'stock_transfer' : doc.kind === 'adjustment' ? 'stock_adjustment' : 'stock_count', id: doc.id },
       action: `stock.${doc.kind}.${action}`,
       actor: { type: 'user', id: actor.id },
       from,

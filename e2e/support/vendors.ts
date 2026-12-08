@@ -95,6 +95,8 @@ export interface PoFixture {
   advanceId?: string;
   productId?: string;
   productName?: string;
+  /** The name of the case the item also comes in (5 to a case), on a `stocked` order. */
+  caseName?: string;
   rgnId?: string;
   rgnNumber?: string;
   deliveryNote?: string;

@@ -614,6 +614,16 @@ export const ADMIN_NAV: AdminNavItem[] = [
         icon: 'ClipboardCheck',
         permission: 'stock:read',
       },
+      {
+        id: 'stock-adjustments',
+        title: 'Stock adjustments',
+        name: 'stock-adjustments',
+        href: '/admin/inventory/adjustments',
+        description:
+          'Put stock right when goods are found, lost, damaged, spilled or miscounted, in any unit, with a reason and, when needed, a second person to agree',
+        icon: 'FileCheck',
+        permission: 'stock:read',
+      },
     ],
   },
   {
@@ -1645,6 +1655,34 @@ export const ADMIN_NAV: AdminNavItem[] = [
           'The printer, paper size and number of copies for each invoice, receipt, credit note and delivery note, and who may print one again',
         icon: 'Printer',
         permission: 'company:manage',
+      },
+      {
+        id: 'settings-inventory',
+        title: 'Inventory',
+        name: 'settings-inventory',
+        href: '/admin/settings/inventory',
+        description: 'How stock is put right when it is found, lost or miscounted, and how deliveries are received',
+        icon: 'Package',
+        subLinks: [
+          {
+            id: 'settings-inventory-adjustments',
+            title: 'Adjustment rules',
+            name: 'settings-inventory-adjustments',
+            href: '/admin/settings/inventory/adjustments',
+            description: 'The reasons for adjusting stock, when a second person must agree, and what may be typed',
+            icon: 'Scale',
+            permission: 'stock:adjust_manage',
+          },
+          {
+            id: 'settings-inventory-receiving',
+            title: 'Receiving goods',
+            name: 'settings-inventory-receiving',
+            href: '/admin/settings/inventory/receiving',
+            description: 'Where delivered goods go, counting without the order, and which units may be used',
+            icon: 'Truck',
+            permission: 'vendor_settings:manage',
+          },
+        ],
       },
       {
         id: 'settings-email',

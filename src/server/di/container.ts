@@ -123,6 +123,7 @@ import type { StockSettingsService } from '@/server/domains/stock/settings';
 import { StockShadow } from '@/server/domains/stock/shadow';
 import { TransferService } from '@/server/domains/stock/transfers';
 import { CountService } from '@/server/domains/stock/counts';
+import { AdjustmentService } from '@/server/domains/stock/adjustments';
 import { StockCutover } from '@/server/domains/stock/cutover';
 import { StockReservations } from '@/server/domains/stock/reservations';
 import { OrderSlaNotifier } from '@/server/domains/orders/sla-notifier';
@@ -155,6 +156,7 @@ import { PayablesFxService } from '@/server/domains/vendors/payables-fx-service'
 import { EdiService } from '@/server/domains/vendors/edi-service';
 import { ScorecardService } from '@/server/domains/vendors/scorecard-service';
 import { LandedCostService } from '@/server/domains/vendors/landed-cost-service';
+import { AsnService } from '@/server/domains/vendors/asn-service';
 import { ContractService } from '@/server/domains/vendors/contract-service';
 import { RequisitionService } from '@/server/domains/vendors/requisition-service';
 import { PurchaseReturnService } from '@/server/domains/vendors/purchase-return-service';
@@ -285,6 +287,7 @@ export interface AppContainer {
   stockReservations: StockReservations;
   stockTransfers: TransferService;
   stockCounts: CountService;
+  stockAdjustments: AdjustmentService;
   stockCutover: StockCutover;
   users: UserRepository;
   usersAdmin: UsersAdminRepository;
@@ -327,6 +330,7 @@ export interface AppContainer {
   /** Purchase orders, the vendor's view of them, and the advance payment document. */
   purchaseOrders: PurchaseOrderService;
   poPortal: PurchaseOrderPortalService;
+  asns: AsnService;
   advances: AdvancePaymentService;
   /** Received goods notes: what arrived against an order, stock in, reversal, and received-not-invoiced. */
   rgns: RgnService;
@@ -681,7 +685,7 @@ export function getContainer(): AppContainer {
   const vendorProfileService = new VendorProfileService(drizzleDb, vendorFiles, vendorNotifier);
   const purchaseOrderService = new PurchaseOrderService(drizzleDb, numbering, prequalLifecycle, vendorNotifier);
   const finance = createFinanceServices(drizzleDb, decisionLog, { numbering, reasons: reasonCodes, paymentConfigs, payments });
-  const rgnService = new RgnService(drizzleDb, numbering, finance.fx);
+  const rgnService = new RgnService(drizzleDb, numbering, finance.fx, vendorNotifier, vendorFiles);
   const invoicePortal = new SupplierInvoicePortalService(drizzleDb, numbering, vendorFiles, advancePayments, vendorNotifier);
   const payablesFx = new PayablesFxService(drizzleDb, finance.engine, finance.fx);
   const payablesReports = new PayablesReportService(drizzleDb, finance.vendorLedger, payablesFx);
@@ -877,6 +881,7 @@ export function getContainer(): AppContainer {
     stockReservations,
     stockTransfers,
     stockCounts: new CountService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog }),
+    stockAdjustments: new AdjustmentService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog }),
     stockCutover: new StockCutover(drizzleDb, stockShadow, stockLocations, decisionLog),
     users,
     usersAdmin,
@@ -909,6 +914,7 @@ export function getContainer(): AppContainer {
     rfqEvaluation: new RfqEvaluationService(drizzleDb, rfqService, reasonCodes, vendorNotifier),
     purchaseOrders: purchaseOrderService,
     poPortal: new PurchaseOrderPortalService(drizzleDb, purchaseOrderService, rgnService),
+    asns: new AsnService(drizzleDb),
     advances: advancePayments,
     rgns: rgnService,
     invoicePortal,

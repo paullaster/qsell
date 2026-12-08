@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { landedCostEvents, landedCostLines, landedCosts, products, purchaseOrderLines, rgnLines, rgns, users, vendors } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
-import { checkLandedCost, costAfter, spread, type LandedCostForm } from '@/lib/landed-cost';
+import { checkLandedCost, costAfter, shareWeight, spread, spreadProblem, type LandedCostForm, type LandedMethod } from '@/lib/landed-cost';
 import { fromCents, toCents } from '@/lib/vendor-payment';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -36,14 +36,15 @@ export class LandedCostService {
   /** The stock lines of a note a charge can be spread over, with what each is worth now. */
   async eligibleLines(db: Tx | DrizzleDb, rgnId: string) {
     const rows = await db
-      .select({ l: rgnLines, productId: purchaseOrderLines.productId, description: purchaseOrderLines.description, unit: purchaseOrderLines.unit })
+      .select({ l: rgnLines, productId: purchaseOrderLines.productId, description: purchaseOrderLines.description, unit: purchaseOrderLines.unit, weight: products.weight, volume: products.volumeLitres })
       .from(rgnLines)
       .innerJoin(purchaseOrderLines, eq(purchaseOrderLines.id, rgnLines.poLineId))
+      .leftJoin(products, eq(products.id, purchaseOrderLines.productId))
       .where(eq(rgnLines.rgnId, rgnId))
       .orderBy(asc(purchaseOrderLines.position));
     return rows.flatMap((r) => {
       const qty = Math.round((Number(r.l.accepted) - Number(r.l.returnedQuantity)) * 1000) / 1000;
-      return r.productId === null || r.l.unitCost === null || qty <= 0 ? [] : [{ rgnLineId: r.l.id, productId: r.productId, description: r.description, unit: r.unit, quantity: qty, unitCost: r.l.unitCost }];
+      return r.productId === null || r.l.unitCost === null || qty <= 0 ? [] : [{ rgnLineId: r.l.id, productId: r.productId, description: r.description, unit: r.unit, quantity: qty, unitCost: r.l.unitCost, weightKg: r.weight === null ? null : Number(r.weight), volumeLitres: r.volume === null ? null : Number(r.volume) }];
     });
   }
 
@@ -92,7 +93,9 @@ export class LandedCostService {
       if (r.createdBy !== null && r.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to post this charge: you wrote it.');
       const lines = await this.eligibleLines(tx, r.rgnId);
       if (lines.length === 0) throw new FinanceError('NO_STOCK_LINES', 'This note has no stock lines left to add the charge to.');
-      const weights = lines.map((l) => (r.method === 'quantity' ? l.quantity : l.quantity * Number(l.unitCost)));
+      const weights = lines.map((l) => shareWeight(r.method, { quantity: l.quantity, unitCost: Number(l.unitCost), weightKg: l.weightKg, volumeLitres: l.volumeLitres }));
+      const stuck = spreadProblem(r.method, weights);
+      if (stuck !== null) throw new FinanceError('NO_WEIGHT', stuck);
       const shares = spread(toCents(r.amount), weights);
       const number = (await this.numbering.assign('landed_cost', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'landed_cost', id } }, tx)).number;
       let capitalised = 0;
@@ -117,11 +120,11 @@ export class LandedCostService {
   // ── reading ──────────────────────────────────────────────────────────────
 
   /** A preview for a draft: how the charge would be spread over the note's stock lines. */
-  async preview(companyId: string, rgnId: string, amount: string, method: 'value' | 'quantity') {
+  async preview(companyId: string, rgnId: string, amount: string, method: LandedMethod) {
     const [note] = await this.db.select({ id: rgns.id, number: rgns.number }).from(rgns).where(and(eq(rgns.companyId, companyId), eq(rgns.id, rgnId)));
     if (note === undefined) return null;
     const lines = await this.eligibleLines(this.db, rgnId);
-    const shares = spread(Number.isFinite(Number(amount)) && Number(amount) > 0 ? toCents(amount) : 0, lines.map((l) => (method === 'quantity' ? l.quantity : l.quantity * Number(l.unitCost))));
+    const shares = spread(Number.isFinite(Number(amount)) && Number(amount) > 0 ? toCents(amount) : 0, lines.map((l) => shareWeight(method, { quantity: l.quantity, unitCost: Number(l.unitCost), weightKg: l.weightKg, volumeLitres: l.volumeLitres })));
     return { note, lines: lines.map((l, i) => ({ ...l, share: fromCents(shares[i] ?? 0) })) };
   }
 
