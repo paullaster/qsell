@@ -265,6 +265,32 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     expect(await reconcile()).toEqual([0]);
   });
 
+  it('a sale paid into a bank group with an unreconciled receipts account waits there until the statement shows it', async () => {
+    const { getContainer } = await import('@/server/di/container');
+    const groups = getContainer().bankGroups;
+    const [mpesa] = await db.select({ bank: schema.paymentMethods.balancingBankAccountId }).from(schema.paymentMethods).where(and(eq(schema.paymentMethods.companyId, companyId), eq(schema.paymentMethods.glAccountId, acct['1125'])));
+    const bankId = required(mpesa).bank;
+    const made = await groups.create(ctx, { code: 'HOLDS', name: 'Holds receipts', unreconciledGlAccountId: acct['1120'] });
+    await db.update(schema.bankAccounts).set({ postingGroupId: made.id }).where(eq(schema.bankAccounts.id, bankId));
+    try {
+      const c = await customer('cash');
+      const o = await order(c, { total: 10000, tax: 1379, tendered: 3000 });
+      await invoice(c, o, 10000);
+      await db.insert(schema.orderTenders).values({ orderId: o.id, kind: 'gift_card', reference: 'GC9', amount: '3000.00', actor: 't' });
+      await db.execute(sql`UPDATE orders SET transaction_reference = 'MP9', payment_status = 'paid' WHERE id = ${o.id}`);
+      await master.applyOrderPayment(o.id);
+      await fin.salesPosting.processDue();
+      const row = required((await rows('cash_sale')).find((r) => r.subjectId === o.id));
+      expect(row.status).toBe('posted');
+      // The M-Pesa part is in the unreconciled account, not the M-Pesa account.
+      expect(await glFor(required(row.registerId))).toEqual([['1120', 7000, 0], ['2230', 3000, 0], ['2310', 0, 1379], ['4100', 0, 8621]]);
+      const [held] = await db.select().from(schema.unreconciledReceipts).where(and(eq(schema.unreconciledReceipts.sourceType, 'sales_posting'), eq(schema.unreconciledReceipts.sourceId, o.id)));
+      expect(held).toMatchObject({ state: 'held', amount: '7000.0000' });
+    } finally {
+      await db.update(schema.bankAccounts).set({ postingGroupId: null }).where(eq(schema.bankAccounts.id, bankId));
+    }
+  });
+
   it('a set-up mistake never stops the sale: the posting waits, says why, and succeeds once fixed', async () => {
     const c = await customer('credit');
     const o = await order(c, { total: 2100, shipping: 100 });

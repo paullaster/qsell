@@ -95,6 +95,7 @@ export function ReconcilePanel({ view, onDone }: { view: WorkbenchView; onDone: 
             <div><dt className="text-fg-muted">Bank ledger to that date</dt><dd className="font-semibold tabular-nums">{money(preview.bookBalance)}</dd></div>
             <div><dt className="text-fg-muted">Not on a statement ({preview.outstandingCount})</dt><dd className="font-semibold tabular-nums">{money(preview.outstandingNet)}</dd></div>
             <div><dt className="text-fg-muted">General ledger account</dt><dd className="font-semibold tabular-nums">{money(preview.glBalance)}</dd></div>
+            {Number(preview.heldUnreconciled) === 0 ? null : <div><dt className="text-fg-muted">Held until the statement shows it</dt><dd className="font-semibold tabular-nums">{money(preview.heldUnreconciled)}</dd></div>}
             <div><dt className="text-fg-muted">Books minus not-yet-seen</dt><dd className="font-semibold tabular-nums">{money(booksNotYetSeen(preview))}</dd></div>
           </dl>
         </details>

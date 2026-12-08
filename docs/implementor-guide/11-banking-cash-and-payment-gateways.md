@@ -140,6 +140,8 @@ graph TD
 
 ## 5. Granular Field-by-Field Reference
 
+**Money not yet on the statement.** When a bank account's posting group has an *unreconciled receipts account*, what is received into the account waits in that account until its statement line is matched; matching moves it to the account's G/L cash or bank account and unmatching moves it back. The reconciliation screen shows the held amount. See Guide 10, Action 4, point 10.
+
 ### Bank Account Master Fields (`/admin/finance/bank-accounts/new`)
 
 | Field Label | Purpose | Type & Format | Required? | Validation Rules & Hints |

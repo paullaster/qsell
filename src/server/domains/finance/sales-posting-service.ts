@@ -1,3 +1,4 @@
+import { UnreconciledReceipts } from './receivables/unreconciled-receipts';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -333,18 +334,22 @@ export class SalesPostingService {
         .limit(1);
       if (!m) throw new Error(`The payment method for the counter payment on order ${label} no longer exists. Restore it under Settings → Payments.`);
       const cents = toCents(t.amount);
-      await tx.insert(bankLedgerEntries).values({
-        companyId: row.companyId,
-        bankAccountId: m.bankId,
-        glAccountId: m.gl,
-        postingDate: row.eventDate,
-        documentType,
-        documentNo: label,
-        description: `Sale ${label} — ${m.name}`,
-        amount: fromCents(cents),
-        currency: order.currency.toUpperCase(),
-      });
-      settled.push({ accountId: m.gl, cents, description: `Received for ${label} (${m.name})` });
+      const [entry] = await tx
+        .insert(bankLedgerEntries)
+        .values({
+          companyId: row.companyId,
+          bankAccountId: m.bankId,
+          glAccountId: m.gl,
+          postingDate: row.eventDate,
+          documentType,
+          documentNo: label,
+          description: `Sale ${label} — ${m.name}`,
+          amount: fromCents(cents),
+          currency: order.currency.toUpperCase(),
+        })
+        .returning({ id: bankLedgerEntries.id });
+      const held = await this.holdFor(tx, row, order, isForeign, live, m.bankId, m.gl, entry?.id, cents);
+      settled.push({ accountId: held ?? m.gl, cents, description: `Received for ${label} (${m.name})` });
     }
     if (bankCents > 0) {
       const find = (branchOnly: boolean) =>
@@ -375,18 +380,22 @@ export class SalesPostingService {
             : `No payment method stands for "${order.paymentMethod}" (order ${label}). Add a payment method for it under Settings → Payments.`,
         );
       }
-      await tx.insert(bankLedgerEntries).values({
-        companyId: row.companyId,
-        bankAccountId: m.bankId,
-        glAccountId: m.gl,
-        postingDate: row.eventDate,
-        documentType,
-        documentNo: label,
-        description: `${documentType === 'cash_sale' ? 'Sale' : 'Payment'} ${label} — ${m.name}`,
-        amount: fromCents(bankCents),
-        currency: order.currency.toUpperCase(),
-      });
-      settled.push({ accountId: m.gl, cents: bankCents, description: `Received for ${label}` });
+      const [entry] = await tx
+        .insert(bankLedgerEntries)
+        .values({
+          companyId: row.companyId,
+          bankAccountId: m.bankId,
+          glAccountId: m.gl,
+          postingDate: row.eventDate,
+          documentType,
+          documentNo: label,
+          description: `${documentType === 'cash_sale' ? 'Sale' : 'Payment'} ${label} — ${m.name}`,
+          amount: fromCents(bankCents),
+          currency: order.currency.toUpperCase(),
+        })
+        .returning({ id: bankLedgerEntries.id });
+      const held = await this.holdFor(tx, row, order, isForeign, live, m.bankId, m.gl, entry?.id, bankCents);
+      settled.push({ accountId: held ?? m.gl, cents: bankCents, description: `Received for ${label}` });
     }
     if (live && gift > 0) {
       const accountId = (await this.setup.resolveCustomer(row.companyId, group, 'gift_card_liability')).accountId;
@@ -404,6 +413,19 @@ export class SalesPostingService {
       if (isForeign) carried.push({ accountId, cents: points, base: await this.carriedByPoints(tx, order.id, points) });
     }
     return { lines: settled, carried };
+  }
+
+  /**
+   * Money taken into a bank or mobile-money account waits in the bank group's unreconciled receipts account until the statement shows it. Only sales in the
+   * company's own currency do: money in another currency goes straight to the account that holds it.
+   */
+  private async holdFor(tx: Tx, row: FinanceSalesPostingRow, order: typeof orders.$inferSelect, isForeign: boolean, live: boolean, bankAccountId: string, bankGl: string, entryId: number | undefined, cents: number): Promise<string | null> {
+    if (!live || isForeign || entryId === undefined) return null;
+    const unreconciled = new UnreconciledReceipts(this.engine);
+    const held = await unreconciled.holdAccount(tx, row.companyId, bankAccountId);
+    if (held === null) return null;
+    await unreconciled.record(tx, { companyId: row.companyId, bankEntryId: entryId, bankAccountId, heldGlAccountId: held, bankGlAccountId: bankGl, amount: fromCents(cents), currency: order.currency.toUpperCase(), rate: '1', sourceType: 'sales_posting', sourceId: order.id, postingDate: row.eventDate });
+    return held;
   }
 
   /** What the cards that paid an order were carried at in the books: each card at its own rate, scaled to what counted. */

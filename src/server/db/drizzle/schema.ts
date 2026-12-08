@@ -7347,6 +7347,8 @@ export const bankPostingGroups = pgTable(
     varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     /** The account cheques wait in until the bank clears them. */
     clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where money received through the accounts in the group waits until the bank statement shows it; then it moves to the cash or bank account. */
+    unreconciledGlAccountId: uuid('unreconciled_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     isDefault: boolean('is_default').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     createdBy: text('created_by').notNull(),
@@ -7373,6 +7375,7 @@ export const bankPostingGroupChanges = pgTable(
     feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    unreconciledGlAccountId: uuid('unreconciled_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
     appliedAt: timestamp('applied_at', { withTimezone: true }),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -7582,6 +7585,43 @@ export const bankLedgerEntries = pgTable(
     index('bank_ledger_document_idx').on(t.documentId),
   ],
 );
+
+/**
+ * Money received through a bank or mobile-money account that the bank statement has not shown yet. The receipt is booked to the group's unreconciled
+ * receipts account; when the statement line is matched to it the amount moves to the cash or bank account, and when the match is undone it moves back.
+ * The accounts are kept here as they were when the money came in, so a later change to the group does not strand it.
+ */
+export const unreconciledReceipts = pgTable(
+  'unreconciled_receipts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    bankEntryId: bigint('bank_entry_id', { mode: 'number' }).notNull().references(() => bankLedgerEntries.id, { onDelete: 'restrict' }),
+    bankAccountId: uuid('bank_account_id').notNull().references(() => bankAccounts.id, { onDelete: 'restrict' }),
+    heldGlAccountId: uuid('held_gl_account_id').notNull().references(() => glAccounts.id, { onDelete: 'restrict' }),
+    bankGlAccountId: uuid('bank_gl_account_id').notNull().references(() => glAccounts.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 20, scale: 4 }).notNull(),
+    currency: text('currency').notNull(),
+    rate: numeric('rate', { precision: 20, scale: 10 }).notNull().default('1'),
+    /** The document whose register the money moves are posted under, so reversing that document reverses them too. */
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id').notNull(),
+    postingDate: date('posting_date', { mode: 'string' }).notNull(),
+    /** held: waiting for the statement. cleared: the statement showed it. voided: the receipt was reversed. */
+    state: text('state').$type<'held' | 'cleared' | 'voided'>().notNull().default('held'),
+    /** Counts each time it is cleared, so a clearing that was undone and made again has its own posting. */
+    cycle: integer('cycle').notNull().default(1),
+    clearedAt: timestamp('cleared_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('unreconciled_receipts_entry_uidx').on(t.bankEntryId),
+    index('unreconciled_receipts_held_idx').on(t.companyId, t.bankAccountId).where(sql`${t.state} = 'held'`),
+    index('unreconciled_receipts_source_idx').on(t.sourceType, t.sourceId),
+    check('unreconciled_receipts_state_chk', sql`${t.state} IN ('held','cleared','voided')`),
+  ],
+);
+
 
 export type ReceiptStatus = 'draft' | 'posted' | 'reversed' | 'cancelled';
 export type ChequeStatus = 'received' | 'deposited' | 'cleared' | 'bounced';

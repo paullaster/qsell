@@ -1,3 +1,4 @@
+import { UnreconciledReceipts } from './unreconciled-receipts';
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
@@ -413,6 +414,8 @@ export class BankStatementService {
         });
     }
     await tx.update(bankStatementLines).set({ status: 'matched', matchRule: rule, proposedEntryIds: [] }).where(eq(bankStatementLines.id, lineId));
+    // The bank has shown the money: what was held in the unreconciled receipts account moves to the cash or bank account.
+    await new UnreconciledReceipts(this.engine).clear(tx, ctx, entryIds);
     await this.noteDocuments(tx, ctx, entries, 'bank_matched', line.id);
     await this.decisions.record({ companyId: ctx.companyId, subject: { type: 'bank_statement_line', id: String(lineId) }, action: 'finance.statement_line_matched', actor: ctx.actor, from: line.status, to: 'matched', inputs: { origin: ctx.origin, rule }, outcome: { entries: entryIds, amount: line.amount } }, tx);
   }
@@ -451,6 +454,7 @@ export class BankStatementService {
       await tx.update(bankStatementMatches).set({ undoneAt: new Date(), undoneBy: ctx.actor.id, undoReasonCode: rs.code, undoReasonText: rs.text }).where(and(eq(bankStatementMatches.lineId, lineId), isNull(bankStatementMatches.undoneAt)));
       await tx.update(bankStatementLines).set({ status: 'unmatched', matchRule: null, proposedEntryIds: [] }).where(eq(bankStatementLines.id, lineId));
       const entries = await tx.select().from(bankLedgerEntries).where(inArray(bankLedgerEntries.id, active.map((a) => a.bankEntryId)));
+      await new UnreconciledReceipts(this.engine).undo(tx, ctx, active.map((a) => a.bankEntryId));
       await this.noteDocuments(tx, ctx, entries, 'bank_unmatched', lineId);
       await this.decisions.record({ companyId: ctx.companyId, subject: { type: 'bank_statement_line', id: String(lineId) }, action: 'finance.statement_line_unmatched', actor: ctx.actor, from: 'matched', to: 'unmatched', reason: rs, inputs: { origin: ctx.origin } }, tx);
     });

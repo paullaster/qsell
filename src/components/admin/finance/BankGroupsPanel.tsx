@@ -14,10 +14,11 @@ const ACCOUNTS = [
   { key: 'feeGlAccountId', shown: 'fee', label: 'Charges account', short: 'Charges' },
   { key: 'varianceGlAccountId', shown: 'variance', label: 'Count differences account', short: 'Differences' },
   { key: 'clearingGlAccountId', shown: 'clearing', label: 'Cheques in clearing account', short: 'Cheques in clearing' },
+  { key: 'unreconciledGlAccountId', shown: 'unreconciled', label: 'Unreconciled receipts account', short: 'Unreconciled receipts' },
 ] as const;
 type AccountKey = (typeof ACCOUNTS)[number]['key'];
 type Picks = Record<AccountKey, Choice | null>;
-const none: Picks = { bankGlAccountId: null, feeGlAccountId: null, varianceGlAccountId: null, clearingGlAccountId: null };
+const none: Picks = { bankGlAccountId: null, feeGlAccountId: null, varianceGlAccountId: null, clearingGlAccountId: null, unreconciledGlAccountId: null };
 
 /** The bank groups: their accounts, who is in each, and making one or changing its accounts from a date. */
 export function BankGroupsPanel({ onDone }: { onDone: (text: string) => void }) {
@@ -45,7 +46,7 @@ function Body({ promise, reload, onDone }: { promise: ReturnType<typeof bankGrou
         <h2 className="text-base font-bold text-fg-strong">Groups</h2>
         {data.canManage && editing === null ? <button type="button" className={buttonClass} onClick={() => setEditing('new')}>New group</button> : null}
       </div>
-      <p className="text-sm text-fg-muted">A group names the accounts its bank accounts and payment methods post to. An account left empty changes nothing for them. A payment method with no group follows the group of the bank account it pays into.</p>
+      <p className="text-sm text-fg-muted">A group names the accounts its bank accounts and payment methods post to. An account left empty changes nothing for them. With an unreconciled receipts account, money received into a bank or mobile-money account waits there until its bank statement line is matched. A payment method with no group follows the group of the bank account it pays into.</p>
       <ul className="space-y-2">
         {data.groups.map((g) => (
           <li key={g.id} className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="pg-group">
@@ -84,6 +85,7 @@ function GroupForm({ group, onCancel, onDone }: { group: Group | null; onCancel:
     feeGlAccountId: group.feeGlAccountId === null ? null : { id: group.feeGlAccountId, label: group.accounts.fee ?? '' },
     varianceGlAccountId: group.varianceGlAccountId === null ? null : { id: group.varianceGlAccountId, label: group.accounts.variance ?? '' },
     clearingGlAccountId: group.clearingGlAccountId === null ? null : { id: group.clearingGlAccountId, label: group.accounts.clearing ?? '' },
+    unreconciledGlAccountId: group.unreconciledGlAccountId === null ? null : { id: group.unreconciledGlAccountId, label: group.accounts.unreconciled ?? '' },
   }));
   const [from, setFrom] = useState(today());
   const [busy, setBusy] = useState(false);
@@ -91,7 +93,7 @@ function GroupForm({ group, onCancel, onDone }: { group: Group | null; onCancel:
 
   const save = async () => {
     setBusy(true);
-    const accounts = { bankGlAccountId: picks.bankGlAccountId?.id ?? '', feeGlAccountId: picks.feeGlAccountId?.id ?? '', varianceGlAccountId: picks.varianceGlAccountId?.id ?? '', clearingGlAccountId: picks.clearingGlAccountId?.id ?? '' };
+    const accounts = { bankGlAccountId: picks.bankGlAccountId?.id ?? '', feeGlAccountId: picks.feeGlAccountId?.id ?? '', varianceGlAccountId: picks.varianceGlAccountId?.id ?? '', clearingGlAccountId: picks.clearingGlAccountId?.id ?? '', unreconciledGlAccountId: picks.unreconciledGlAccountId?.id ?? '' };
     const r = group === null ? await attempt(createBankGroupAction({ code, name, ...accounts })) : await attempt(changeBankGroupAccountsAction({ groupId: group.id, effectiveFrom: from, ...accounts }));
     setBusy(false);
     if (!r.ok) { setProblem(r.error); return; }

@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { getContainer } from '@/server/di/container';
 import type { drizzleDb } from '@/server/db/drizzle/client';
 import type * as schemaModule from '@/server/db/drizzle/schema';
@@ -198,5 +198,88 @@ describe.skipIf(url === undefined || url === '')('bank posting groups (database)
     const plain = await account('cash');
     await method(plain.id, required(assets[0]));
     expect(await refused(c.finance.cashCounts.post(ctx(), { bankAccountId: plain.id, countDate: today(), total: '10.00', note: 'Counted' }))).not.toBeNull();
+  });
+
+  describe('unreconciled receipts', () => {
+    let wasLive: string | null = null;
+    beforeAll(async () => {
+      // Receipts reach the books only once sales posting is live; it is put back as it was afterwards.
+      wasLive = (await db.select().from(schema.financeSettings).where(eq(schema.financeSettings.companyId, companyId)))[0]?.salesGlGoLive ?? null;
+      await db.update(schema.financeSettings).set({ salesGlGoLive: '2026-01-01' }).where(eq(schema.financeSettings.companyId, companyId));
+    });
+    afterAll(async () => {
+      await db.update(schema.financeSettings).set({ salesGlGoLive: wasLive }).where(eq(schema.financeSettings.companyId, companyId));
+    });
+    const map = { headerRow: 1, date: 'Date', description: ['Narration'], reference: 'Ref', paidIn: 'In', withdrawn: 'Out', balance: 'Balance' };
+    const dmy = (iso: string) => iso.split('-').reverse().join('/');
+    const net = async (accountId: string, sourceType: string, sourceId: string) =>
+      Number(((await db.execute(sql`SELECT COALESCE(SUM(e.debit - e.credit), 0)::text AS n FROM gl_entries e JOIN ledger_registers r ON r.id = e.register_id WHERE r.source_type = ${sourceType} AND r.source_id = ${sourceId} AND e.account_id = ${accountId}::uuid`)) as unknown as { n: string }[])[0]?.n ?? '0');
+    const received = async (amount: string, groupAccounts: Record<string, string | null>, kind: 'bank' | 'cash' = 'bank') => {
+      const g = await group(groupAccounts);
+      const bank = await account(kind);
+      const m = await method(bank.id, required(assets[0]));
+      await c.postingGroups.assign(ctx(), { kind: 'bank_account', entityId: bank.id, groupKey: g, effectiveFrom: today() });
+      seq += 1;
+      const [customer] = await db.insert(schema.customers).values({ companyId, number: `UR${stamp}${String(seq)}`, name: `Payer ${String(seq)}`, accountType: 'cash', creditLimit: '0' }).returning();
+      const r = await c.finance.receipts.create(ctx(), { customerId: required(customer).id, paymentMethodId: m.id, amount, paymentDate: today(), postingDate: today(), externalReference: `UR${stamp}${String(seq)}` });
+      await c.finance.receipts.post(ctx(), r.id, { allocate: 'none' });
+      const [entry] = await db.select().from(schema.bankLedgerEntries).where(eq(schema.bankLedgerEntries.documentId, r.id));
+      return { r, bank, entry: required(entry) };
+    };
+    const lineFor = async (bankAccountId: string, amount: string) => {
+      await c.finance.bankStatements.import(ctx(), { bankAccountId, fileName: `s${randomUUID()}.csv`, format: 'csv', mapping: map, text: `Date,Narration,Ref,In,Out,Balance\n${dmy(today())},Deposit,X${stamp}${String(++seq)},${amount},,${amount}`, saveFormat: true });
+      return required((await db.select().from(schema.bankStatementLines).where(eq(schema.bankStatementLines.bankAccountId, bankAccountId)))[0]);
+    };
+
+    it('holds a receipt in the unreconciled account, moves it to the bank account when the statement shows it, and back when the match is undone', async () => {
+      const x = await received('500.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]) });
+      expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe(500);
+      expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(0);
+      const line = await lineFor(x.bank.id, '500.00');
+      await c.finance.bankStatements.matchLine(ctx(), line.id, [x.entry.id]);
+      expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe(0);
+      expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(500);
+      await c.finance.bankStatements.unmatchLine(ctx(), line.id, { code: 'DATA_ENTRY_ERROR' });
+      expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe(500);
+      expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(0);
+      // Matched again: moved again, once.
+      await c.finance.bankStatements.matchLine(ctx(), line.id, [x.entry.id]);
+      expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(500);
+      const [row] = await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, x.entry.id));
+      expect(row).toMatchObject({ state: 'cleared', cycle: 2 });
+    });
+
+    it('shows the held money on the reconciliation and takes it off when the statement shows it', async () => {
+      const x = await received('320.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]) });
+      expect(Number((await c.finance.bankReconciliation.preview(companyId, x.bank.id, today())).heldUnreconciled)).toBe(320);
+      await c.finance.bankStatements.matchLine(ctx(), (await lineFor(x.bank.id, '320.00')).id, [x.entry.id]);
+      expect(Number((await c.finance.bankReconciliation.preview(companyId, x.bank.id, today())).heldUnreconciled)).toBe(0);
+    });
+
+    it('books straight to the bank account when the group has no unreconciled account, and for cash accounts', async () => {
+      const none = await received('90.00', { bankGlAccountId: required(assets[1]) });
+      expect(await net(required(assets[1]), 'customer_receipt', none.r.id)).toBe(90);
+      expect(await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, none.entry.id))).toHaveLength(0);
+      const drawer = await received('60.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]) }, 'cash');
+      expect(await net(required(assets[1]), 'customer_receipt', drawer.r.id)).toBe(60);
+      expect(await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, drawer.entry.id))).toHaveLength(0);
+    });
+
+    it('a receipt reversed while it is held leaves nothing waiting, and one reversed after it cleared is taken back out of the bank account', async () => {
+      const held = await received('200.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]) });
+      await c.finance.receipts.reverse(ctx(), held.r.id, { code: 'DATA_ENTRY_ERROR' });
+      expect(await net(required(assets[4]), 'customer_receipt', held.r.id)).toBe(0);
+      expect((await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, held.entry.id)))[0]?.state).toBe('voided');
+      const cleared = await received('150.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]) });
+      await c.finance.bankStatements.matchLine(ctx(), (await lineFor(cleared.bank.id, '150.00')).id, [cleared.entry.id]);
+      await c.finance.receipts.reverse(ctx(), cleared.r.id, { code: 'DATA_ENTRY_ERROR' });
+      expect(await net(required(assets[1]), 'customer_receipt', cleared.r.id)).toBe(0);
+      expect(await net(required(assets[4]), 'customer_receipt', cleared.r.id)).toBe(0);
+    });
+
+    it('refuses an unreconciled receipts account that is a heading or not an asset', async () => {
+      expect(await refused(c.bankGroups.create(ctx(), { code: `UH${stamp}`, name: 'Heading', unreconciledGlAccountId: heading }))).toContain('heading');
+      expect(await refused(c.bankGroups.create(ctx(), { code: `UE${stamp}`, name: 'Expense', unreconciledGlAccountId: expenses[0] }))).toContain('not an asset');
+    });
   });
 });

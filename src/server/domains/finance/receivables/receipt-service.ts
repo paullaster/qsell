@@ -25,6 +25,7 @@ import { OrderPaymentSync } from './order-payment-sync';
 import { TransactionLedgerService } from '@/server/domains/transactions/ledger-service';
 import { checkReceiptAgainstMethod, fromCents, toCents, type PlannedApplication } from '../domain/receivables';
 import type { PostingRequest } from '../domain/types';
+import { UnreconciledReceipts } from './unreconciled-receipts';
 import { NO_SPECIAL_PERMISSIONS, type PostingEngine, type PostingPermissions, type Tx } from '../engine';
 import { FinanceError, type FinanceContext } from '../errors';
 import type { PostingSetupService } from '../posting-setup-service';
@@ -395,6 +396,8 @@ export class ReceiptService {
 
       // GL first: if the setup is incomplete the whole receipt fails before anything else is written.
       let registerId: string | null = null;
+      // Money into a bank or mobile-money account waits in the group's unreconciled receipts account until the statement shows it.
+      const held = live ? await this.unreconciled().holdAccount(tx, ctx.companyId, bank.id) : null;
       if (live) {
         const group = await this.customerGroup(settings.defaultCustomerGroup, customer.postingGroupCode);
         const receivables = await this.setup.resolveCustomer(ctx.companyId, group, 'receivables').catch((e: unknown) => {
@@ -412,7 +415,7 @@ export class ReceiptService {
           rate: r.rate,
           rateSource: r.currency === settings.baseCurrency ? 'base' : 'manual',
           lines: [
-            { accountId: method.glAccountId, debit: r.amount, credit: '0', description: `${method.name} ${r.externalReference ?? ''}`.trim(), sourceLedger: 'bank', sourceEntryId: bank.id },
+            { accountId: held ?? method.glAccountId, debit: r.amount, credit: '0', description: `${method.name} ${r.externalReference ?? ''}`.trim(), sourceLedger: 'bank', sourceEntryId: bank.id },
             { accountId: receivables.accountId, debit: '0', credit: r.amount, description: `Receipt ${r.number}`, sourceLedger: 'customer', sourceEntryId: customer.id },
           ],
           chainKey: this.chain(r.branchId),
@@ -439,20 +442,26 @@ export class ReceiptService {
         registerId,
         createdBy: actorId,
       });
-      await tx.insert(bankLedgerEntries).values({
-        companyId: ctx.companyId,
-        bankAccountId: bank.id,
-        postingDate: r.postingDate,
-        documentType: 'customer_receipt',
-        documentNo: r.number,
-        documentId: id,
-        glAccountId: method.glAccountId,
-        description: `${customer.name} — ${method.name}`,
-        amount: fromCents(cents),
-        currency: r.currency,
-        registerId,
-        createdBy: actorId,
-      });
+      const [bankEntry] = await tx
+        .insert(bankLedgerEntries)
+        .values({
+          companyId: ctx.companyId,
+          bankAccountId: bank.id,
+          postingDate: r.postingDate,
+          documentType: 'customer_receipt',
+          documentNo: r.number,
+          documentId: id,
+          glAccountId: method.glAccountId,
+          description: `${customer.name} — ${method.name}`,
+          amount: fromCents(cents),
+          currency: r.currency,
+          registerId,
+          createdBy: actorId,
+        })
+        .returning({ id: bankLedgerEntries.id });
+      if (held !== null && bankEntry !== undefined) {
+        await this.unreconciled().record(tx, { companyId: ctx.companyId, bankEntryId: bankEntry.id, bankAccountId: bank.id, heldGlAccountId: held, bankGlAccountId: method.glAccountId, amount: r.amount, currency: r.currency, rate: r.rate, sourceType: 'customer_receipt', sourceId: id, postingDate: r.postingDate });
+      }
       // The older transaction ledger is still read by reconciliation; keep it in step (idempotent).
       await this.legacyLedger.post(
         {
@@ -587,6 +596,10 @@ export class ReceiptService {
 
   // ── reverse / cheque ─────────────────────────────────────────────────────
 
+  private unreconciled(): UnreconciledReceipts {
+    return new UnreconciledReceipts(this.engine);
+  }
+
   private async reverseIn(
     tx: Tx,
     ctx: FinanceContext,
@@ -672,6 +685,7 @@ export class ReceiptService {
         tx,
       });
     }
+    await this.unreconciled().void(tx, 'customer_receipt', r.id);
     await tx
       .update(customerReceipts)
       .set({ status: 'reversed', chequeStatus: opts.chequeStatus ?? r.chequeStatus, updatedAt: new Date() })
