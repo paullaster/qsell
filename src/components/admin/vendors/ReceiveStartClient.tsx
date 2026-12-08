@@ -45,6 +45,7 @@ function StartView({ first, itemId, group }: { first: FirstPage; itemId: string;
         actions={
           <span className="flex flex-wrap gap-2">
             <Link href="/admin/vendors/receipts/registers" className={buttonClass}>Stamps and containers</Link>
+            <Link href="/admin/vendors/receipts/performance" className={buttonClass}>How vendors delivered</Link>
             {first.data.noOrder ? <Link href="/admin/vendors/receipts/no-order" className={buttonClass}>Goods with no order</Link> : null}
             <Link href="/admin/vendors/receipts" className={buttonClass}>
               Received goods notes

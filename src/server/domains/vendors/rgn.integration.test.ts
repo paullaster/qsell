@@ -688,6 +688,30 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       expect(await codeOf(c.rgns.post(staff('storeman'), again.id))).toBe('DUPLICATE_NOTE');
     });
 
+    it('posts the whole delivery together, and posts none of it when one order stops', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const b = await product(0, '10');
+      const first = await sentOrder(v, [stockLine(a)]);
+      const second = await sentOrder(v, [stockLine(b)]);
+      const shared = dn();
+      const one = await c.rgns.saveDraft(staff('storeman'), null, first.id, header(shared), [rl(required(first.lines[0]), '4')]);
+      const two = await c.rgns.saveDraft(staff('storeman'), null, second.id, header(shared), [rl(required(second.lines[0]), '9999')], one.id);
+      // The second order cannot take that much: the first is not posted either.
+      expect(await codeOf(c.rgns.postDelivery(staff('storeman'), one.id))).toMatch(/REFUSED_BY_RULE|OVER_RECEIPT/);
+      expect((await stockOf(a)).stockQuantity).toBe(0);
+      const kept = await db.select({ status: schema.rgns.status }).from(schema.rgns).where(inArray(schema.rgns.id, [one.id, two.id]));
+      expect(kept.map((n) => n.status)).toEqual(['draft', 'draft']);
+      // Put right, the delivery goes in whole.
+      await c.rgns.saveDraft(staff('storeman'), two.id, second.id, header(shared), [rl(required(second.lines[0]), '6')], one.id);
+      const done = await c.rgns.postDelivery(staff('storeman'), one.id);
+      expect(done.posted).toHaveLength(2);
+      expect(done.waiting).toBeNull();
+      expect((await stockOf(a)).stockQuantity).toBe(4);
+      expect((await stockOf(b)).stockQuantity).toBe(6);
+      expect(await codeOf(c.rgns.postDelivery(staff('storeman'), one.id))).toBe('NOT_DRAFT');
+    });
+
     it('refuses to put an order of another vendor into a delivery', async () => {
       const v = await approvedVendor();
       const other = await approvedVendor();
@@ -698,6 +722,28 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, foreign.id, header(dn()), [rl(required(foreign.lines[0]), '1')], one.id))).toBe('INVALID');
     });
   });
+  describe('how a vendor delivered', () => {
+    it('counts refused lines, late deliveries and orders closed short, for the period asked', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const b = await product(0, '10');
+      const first = await sentOrder(v, [stockLine(a)]);
+      const second = await sentOrder(v, [stockLine(b)]);
+      await db.update(schema.purchaseOrders).set({ expectedDate: '2000-01-01' }).where(eq(schema.purchaseOrders.id, first.id));
+      await receive(first.id, [rl(required(first.lines[0]), '10', '2', 'damaged')]);
+      await receive(second.id, [rl(required(second.lines[0]), '5')]);
+      const mine = async (from: string, to: string) => (await c.rgns.performance(companyId, { from, to, limit: 50 })).rows.find((r) => r.vendorId === v.vendorId);
+      const row = await mine('2000-01-01', '2100-01-01');
+      expect(row).toMatchObject({ notes: 2, lines: 2, refusedLines: 1, refusedPercent: 50, datedNotes: 1, lateNotes: 1, latePercent: 100, shortPercent: null });
+      expect(row?.mostDaysLate).toBeGreaterThan(1000);
+      // Closing the second order with part of it still missing counts as short.
+      await db.update(schema.purchaseOrders).set({ status: 'closed' }).where(eq(schema.purchaseOrders.id, second.id));
+      expect(await mine('2000-01-01', '2100-01-01')).toMatchObject({ shortLines: 1, closedLines: 1, shortPercent: 100 });
+      // A period before any delivery has no row for the vendor.
+      expect(await mine('1990-01-01', '1990-12-31')).toBeUndefined();
+    });
+  });
+
   describe('charges listed on a delivery', () => {
     const charge = (over: Partial<{ kind: string; description: string; reference: string; amount: string; method: 'value' | 'quantity' }> = {}) => ({ kind: 'freight', description: 'Truck from the port', reference: `INV-${run}-${String(++seq)}`, amount: '1200', method: 'value' as const, ...over });
 

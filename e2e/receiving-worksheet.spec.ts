@@ -267,6 +267,24 @@ test.describe('the receiving worksheet', () => {
     await expect(result.getByText(/Posted as RGN-/)).toHaveCount(2);
   });
 
+  test('how vendors delivered opens from the receiving screen, lists a vendor that delivered, and refuses a period the wrong way round', async ({ page }, testInfo) => {
+    test.slow();
+    const tag = attemptTag(testInfo.project.name, testInfo.retry);
+    const vendor = makeVendor(tag, 'approved');
+    const po = makePo(tag, vendor.vendorId, 'stocked');
+    await open(page, `/admin/vendors/receipts/new?po=${po.poId ?? ''}`, 'New received goods note');
+    await page.getByLabel('Vendor’s delivery note number').fill(`DN-${tag}`);
+    await page.getByLabel('Arrived', { exact: true }).fill('3');
+    await page.getByRole('button', { name: 'Post the note' }).click();
+    await expect(page.getByText('Posted. The accepted goods are in stock.')).toBeVisible({ timeout: 60_000 });
+    await open(page, '/admin/vendors/receipts/performance', 'How vendors delivered');
+    await noHorizontalScroll(page);
+    await noNativeSelect(page);
+    await expect(page.getByRole('list', { name: 'Vendors' })).toContainText(vendor.legalName, { timeout: 60_000 });
+    await page.getByLabel('First day').fill('2999-01-01');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('first day comes after the last day');
+  });
+
   test('a photograph is kept with the note, opens from it, and goods cannot be refused without one when the company asks', async ({ page }, testInfo) => {
     test.slow();
     const tag = attemptTag(testInfo.project.name, testInfo.retry);

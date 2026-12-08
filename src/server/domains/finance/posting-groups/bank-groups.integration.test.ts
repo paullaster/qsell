@@ -38,9 +38,9 @@ describe.skipIf(url === undefined || url === '')('bank posting groups (database)
     seq += 1;
     return (await c.bankGroups.create(ctx(), { code: `BG${stamp}${String(seq)}`, name: `Group ${String(seq)}`, ...accounts })).id;
   };
-  const account = async (kind: 'bank' | 'cash' | 'clearing' = 'bank', fee?: string) => {
+  const account = async (kind: 'bank' | 'cash' | 'clearing' = 'bank', fee?: string, currency = 'KES') => {
     seq += 1;
-    return await c.finance.bankAccounts.create(ctx(), { code: `BA${stamp}${String(seq)}`, name: `Account ${String(seq)}`, kind, currency: 'KES', feeGlAccountId: fee ?? null });
+    return await c.finance.bankAccounts.create(ctx(), { code: `BA${stamp}${String(seq)}`, name: `Account ${String(seq)}`, kind, currency, feeGlAccountId: fee ?? null });
   };
   const method = async (bankAccountId: string, glAccountId: string) => {
     seq += 1;
@@ -213,15 +213,15 @@ describe.skipIf(url === undefined || url === '')('bank posting groups (database)
     const map = { headerRow: 1, date: 'Date', description: ['Narration'], reference: 'Ref', paidIn: 'In', withdrawn: 'Out', balance: 'Balance' };
     const dmy = (iso: string) => iso.split('-').reverse().join('/');
     const net = async (accountId: string, sourceType: string, sourceId: string) =>
-      Number(((await db.execute(sql`SELECT COALESCE(SUM(e.debit - e.credit), 0)::text AS n FROM gl_entries e JOIN ledger_registers r ON r.id = e.register_id WHERE r.source_type = ${sourceType} AND r.source_id = ${sourceId} AND e.account_id = ${accountId}::uuid`)) as unknown as { n: string }[])[0]?.n ?? '0');
-    const received = async (amount: string, groupAccounts: Record<string, string | null>, kind: 'bank' | 'cash' = 'bank') => {
+      Number(((await db.execute(sql`SELECT COALESCE(SUM(e.base_debit - e.base_credit), 0)::text AS n FROM gl_entries e JOIN ledger_registers r ON r.id = e.register_id WHERE r.source_type = ${sourceType} AND r.source_id = ${sourceId} AND e.account_id = ${accountId}::uuid`)) as unknown as { n: string }[])[0]?.n ?? '0');
+    const received = async (amount: string, groupAccounts: Record<string, string | null>, kind: 'bank' | 'cash' = 'bank', foreign?: { currency: string; rate: string }) => {
       const g = await group(groupAccounts);
-      const bank = await account(kind);
+      const bank = await account(kind, undefined, foreign?.currency ?? 'KES');
       const m = await method(bank.id, required(assets[0]));
       await c.postingGroups.assign(ctx(), { kind: 'bank_account', entityId: bank.id, groupKey: g, effectiveFrom: today() });
       seq += 1;
       const [customer] = await db.insert(schema.customers).values({ companyId, number: `UR${stamp}${String(seq)}`, name: `Payer ${String(seq)}`, accountType: 'cash', creditLimit: '0' }).returning();
-      const r = await c.finance.receipts.create(ctx(), { customerId: required(customer).id, paymentMethodId: m.id, amount, paymentDate: today(), postingDate: today(), externalReference: `UR${stamp}${String(seq)}` });
+      const r = await c.finance.receipts.create(ctx(), { customerId: required(customer).id, paymentMethodId: m.id, amount, paymentDate: today(), postingDate: today(), externalReference: `UR${stamp}${String(seq)}`, ...(foreign ?? {}) });
       await c.finance.receipts.post(ctx(), r.id, { allocate: 'none' });
       const [entry] = await db.select().from(schema.bankLedgerEntries).where(eq(schema.bankLedgerEntries.documentId, r.id));
       return { r, bank, entry: required(entry) };
@@ -275,6 +275,68 @@ describe.skipIf(url === undefined || url === '')('bank posting groups (database)
       await c.finance.receipts.reverse(ctx(), cleared.r.id, { code: 'DATA_ENTRY_ERROR' });
       expect(await net(required(assets[1]), 'customer_receipt', cleared.r.id)).toBe(0);
       expect(await net(required(assets[4]), 'customer_receipt', cleared.r.id)).toBe(0);
+    });
+
+    describe('money in another currency', () => {
+      // The rate of the day the statement shows the money; the receipts below came in 5 below it or 5 above it.
+      let day = 0;
+      let dollars = { currency: 'USD', rate: '0' };
+      beforeAll(async () => {
+        await db.insert(schema.currencies).values({ code: 'USD', name: 'US dollar', symbol: '$' }).onConflictDoNothing();
+        const found = await c.finance.fx.rateOn(db, companyId, 'USD', today());
+        if (found === null) await c.finance.fx.setRate(ctx(), { currency: 'USD', effectiveOn: today(), rate: '135' });
+        day = Number(found ?? '135');
+        dollars = { currency: 'USD', rate: String(day - 5) };
+      });
+
+      it('is held in the currency it came in, and clears at the rate it came in at when the group has no exchange differences account', async () => {
+        const x = await received('100.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]) }, 'bank', dollars);
+        expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe((day - 5) * 100);
+        const line = await lineFor(x.bank.id, '100.00');
+        await c.finance.bankStatements.matchLine(ctx(), line.id, [x.entry.id]);
+        expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe(0);
+        expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe((day - 5) * 100);
+        await c.finance.bankStatements.unmatchLine(ctx(), line.id, { code: 'DATA_ENTRY_ERROR' });
+        expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe((day - 5) * 100);
+        expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(0);
+      });
+
+      it('with an exchange differences account, clears at the rate of the day and books the difference there; undoing the match gives it back', async () => {
+        const gain = required(expenses[0]);
+        const x = await received('100.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]), exchangeGlAccountId: gain }, 'bank', dollars);
+        const line = await lineFor(x.bank.id, '100.00');
+        await c.finance.bankStatements.matchLine(ctx(), line.id, [x.entry.id]);
+        // 100 dollars at the day's rate reach the bank, 100 at 5 less left the held account: 500 gained.
+        expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(day * 100);
+        expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe(0);
+        expect(await net(gain, 'customer_receipt', x.r.id)).toBe(-500);
+        const [row] = await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, x.entry.id));
+        expect(Number(row?.clearedRate)).toBe(day);
+        await c.finance.bankStatements.unmatchLine(ctx(), line.id, { code: 'DATA_ENTRY_ERROR' });
+        expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(0);
+        expect(await net(required(assets[4]), 'customer_receipt', x.r.id)).toBe((day - 5) * 100);
+        expect(await net(gain, 'customer_receipt', x.r.id)).toBe(0);
+        // Matched again: the difference is booked again, once.
+        await c.finance.bankStatements.matchLine(ctx(), line.id, [x.entry.id]);
+        expect(await net(gain, 'customer_receipt', x.r.id)).toBe(-500);
+        expect(await net(required(assets[1]), 'customer_receipt', x.r.id)).toBe(day * 100);
+      });
+
+      it('a rate lower than the one it came in at is a loss, and a receipt in the books\' own currency never has a difference', async () => {
+        const loss = required(expenses[1]);
+        const low = await received('100.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]), exchangeGlAccountId: loss }, 'bank', { currency: 'USD', rate: String(day + 5) });
+        await c.finance.bankStatements.matchLine(ctx(), (await lineFor(low.bank.id, '100.00')).id, [low.entry.id]);
+        expect(await net(required(assets[1]), 'customer_receipt', low.r.id)).toBe(day * 100);
+        expect(await net(loss, 'customer_receipt', low.r.id)).toBe(500);
+        const home = await received('100.00', { bankGlAccountId: required(assets[1]), unreconciledGlAccountId: required(assets[4]), exchangeGlAccountId: loss });
+        await c.finance.bankStatements.matchLine(ctx(), (await lineFor(home.bank.id, '100.00')).id, [home.entry.id]);
+        expect(await net(required(assets[1]), 'customer_receipt', home.r.id)).toBe(100);
+        expect(await net(loss, 'customer_receipt', home.r.id)).toBe(0);
+      });
+
+      it('refuses an exchange differences account that is a heading', async () => {
+        expect(await refused(c.bankGroups.create(ctx(), { code: `XH${stamp}`, name: 'Heading', exchangeGlAccountId: heading }))).toContain('heading');
+      });
     });
 
     it('refuses an unreconciled receipts account that is a heading or not an asset', async () => {

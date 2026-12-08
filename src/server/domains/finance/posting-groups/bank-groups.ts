@@ -16,6 +16,7 @@ export interface BankGroupAccounts {
   varianceGlAccountId: string | null;
   clearingGlAccountId: string | null;
   unreconciledGlAccountId: string | null;
+  exchangeGlAccountId: string | null;
 }
 
 export interface BankGroupView extends BankGroupAccounts {
@@ -23,7 +24,7 @@ export interface BankGroupView extends BankGroupAccounts {
   code: string;
   name: string;
   isDefault: boolean;
-  accounts: { bank: string | null; fee: string | null; variance: string | null; clearing: string | null; unreconciled: string | null };
+  accounts: { bank: string | null; fee: string | null; variance: string | null; clearing: string | null; unreconciled: string | null; exchange: string | null };
   /** Bank and cash accounts in it by choice, and payment methods in it by choice. */
   bankAccounts: number;
   methods: number;
@@ -31,13 +32,14 @@ export interface BankGroupView extends BankGroupAccounts {
   planned: { id: string; effectiveFrom: string; waiting: boolean }[];
 }
 
-const FIELDS = ['bankGlAccountId', 'feeGlAccountId', 'varianceGlAccountId', 'clearingGlAccountId', 'unreconciledGlAccountId'] as const;
+const FIELDS = ['bankGlAccountId', 'feeGlAccountId', 'varianceGlAccountId', 'clearingGlAccountId', 'unreconciledGlAccountId', 'exchangeGlAccountId'] as const;
 const WORDS: Record<(typeof FIELDS)[number], string> = {
   bankGlAccountId: 'The cash or bank account',
   feeGlAccountId: 'The charges account',
   varianceGlAccountId: 'The differences account',
   clearingGlAccountId: 'The cheques-in-clearing account',
   unreconciledGlAccountId: 'The unreconciled receipts account',
+  exchangeGlAccountId: 'The exchange differences account',
 };
 
 /**
@@ -85,7 +87,8 @@ export class BankGroupService {
       varianceGlAccountId: g.varianceGlAccountId,
       clearingGlAccountId: g.clearingGlAccountId,
       unreconciledGlAccountId: g.unreconciledGlAccountId,
-      accounts: { bank: label(g.bankGlAccountId), fee: label(g.feeGlAccountId), variance: label(g.varianceGlAccountId), clearing: label(g.clearingGlAccountId), unreconciled: label(g.unreconciledGlAccountId) },
+      exchangeGlAccountId: g.exchangeGlAccountId,
+      accounts: { bank: label(g.bankGlAccountId), fee: label(g.feeGlAccountId), variance: label(g.varianceGlAccountId), clearing: label(g.clearingGlAccountId), unreconciled: label(g.unreconciledGlAccountId), exchange: label(g.exchangeGlAccountId) },
       bankAccounts: Number(accountsInUse.find((r) => r.id === g.id)?.n ?? 0),
       methods: Number(methodsInUse.find((r) => r.id === g.id)?.n ?? 0),
       planned: planned.filter((p) => p.groupId === g.id).map((p) => ({ id: p.id, effectiveFrom: p.effectiveFrom, waiting: p.effectiveFrom <= today })),
@@ -110,7 +113,7 @@ export class BankGroupService {
 
   private accountsOf(input: Record<string, unknown>): BankGroupAccounts {
     const pick = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
-    return { bankGlAccountId: pick(input.bankGlAccountId), feeGlAccountId: pick(input.feeGlAccountId), varianceGlAccountId: pick(input.varianceGlAccountId), clearingGlAccountId: pick(input.clearingGlAccountId), unreconciledGlAccountId: pick(input.unreconciledGlAccountId) };
+    return { bankGlAccountId: pick(input.bankGlAccountId), feeGlAccountId: pick(input.feeGlAccountId), varianceGlAccountId: pick(input.varianceGlAccountId), clearingGlAccountId: pick(input.clearingGlAccountId), unreconciledGlAccountId: pick(input.unreconciledGlAccountId), exchangeGlAccountId: pick(input.exchangeGlAccountId) };
   }
 
   async create(ctx: FinanceContext, input: Record<string, unknown>): Promise<{ id: string }> {
@@ -171,7 +174,7 @@ export class BankGroupService {
     for (const row of due) {
       try {
         await this.db.transaction(async (tx) => {
-          await tx.update(bankPostingGroups).set({ bankGlAccountId: row.bankGlAccountId, feeGlAccountId: row.feeGlAccountId, varianceGlAccountId: row.varianceGlAccountId, clearingGlAccountId: row.clearingGlAccountId, unreconciledGlAccountId: row.unreconciledGlAccountId }).where(eq(bankPostingGroups.id, row.groupId));
+          await tx.update(bankPostingGroups).set({ bankGlAccountId: row.bankGlAccountId, feeGlAccountId: row.feeGlAccountId, varianceGlAccountId: row.varianceGlAccountId, clearingGlAccountId: row.clearingGlAccountId, unreconciledGlAccountId: row.unreconciledGlAccountId, exchangeGlAccountId: row.exchangeGlAccountId }).where(eq(bankPostingGroups.id, row.groupId));
           await tx.update(bankPostingGroupChanges).set({ appliedAt: new Date() }).where(and(eq(bankPostingGroupChanges.id, row.id), isNull(bankPostingGroupChanges.appliedAt)));
           await this.sync(tx, row.companyId);
         });

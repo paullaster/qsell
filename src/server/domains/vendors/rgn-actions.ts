@@ -8,6 +8,7 @@ import { businessDate } from '@/server/kernel/numbering/business-date';
 import { isLandedMethod, type LandedMethod } from '@/lib/landed-cost';
 import { countedOfBase, type RgnHeaderForm, type RgnLineForm } from '@/lib/rgn';
 import { has } from '@/lib/values';
+import { periodProblem } from '@/lib/vendor-performance';
 import { eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { categories, products, stockBins, stockLocations } from '@/server/db/drizzle/schema';
@@ -129,6 +130,11 @@ export async function postRgnAction(rgnId: string) {
   return await run('rgn:post', { surface: 'rgn/edit', action: 'post' }, async (ctx) => await getContainer().rgns.post(ctx, id(rgnId), { mayApprove: await canPermission('rgn:approve') }), ['/admin/vendors/receipts', '/admin/vendors/orders']);
 }
 
+/** Every note of one delivery is posted together, or none is. */
+export async function postDeliveryAction(groupId: string) {
+  return await run('rgn:post', { surface: 'rgn/edit', action: 'post_delivery' }, async (ctx) => await getContainer().rgns.postDelivery(ctx, id(groupId), { mayApprove: await canPermission('rgn:approve') }), ['/admin/vendors/receipts', '/admin/vendors/orders']);
+}
+
 /** A second person agrees to a note that was handed in, and it is posted. */
 export async function approveRgnAction(rgnId: string) {
   return await run('rgn:approve', { surface: 'rgn/edit', action: 'approve' }, async (ctx) => await getContainer().rgns.approve(ctx, id(rgnId)), ['/admin/vendors/receipts', '/admin/vendors/orders']);
@@ -233,6 +239,20 @@ export async function receiveWithoutOrderAction(input: unknown) {
     const c = getContainer();
     return await c.rgns.receiveWithoutOrder(ctx, c.purchaseOrders, { vendorId: id(i.vendorId), categoryId: str(i.categoryId, 80), header, items });
   }, ['/admin/vendors/receipts', '/admin/vendors/orders']);
+}
+
+/** How vendors' deliveries went in a period, a page at a time. */
+export async function vendorPerformanceAction(input: unknown) {
+  return await run('rgn:read', { surface: 'rgn/performance', action: 'view' }, async (ctx) => {
+    const i = obj(input);
+    const from = str(i.from, 10);
+    const to = str(i.to, 10);
+    const problem = periodProblem(from, to);
+    if (problem !== null) throw new FinanceError('INVALID', problem);
+    const cursor = typeof i.cursor === 'string' && i.cursor !== '' ? decodeCursor(i.cursor) : null;
+    const page = await getContainer().rgns.performance(ctx.companyId, { from, to, after: cursor });
+    return { rows: page.rows, nextCursor: page.next === null ? null : encodeCursor(page.next) };
+  });
 }
 
 /** The excise stamp register, a page at a time. */

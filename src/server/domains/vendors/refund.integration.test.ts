@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -258,6 +258,62 @@ describe.skipIf(!has(url))('vendor refunds (database)', () => {
     const [invoice] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.vendorId, b.v.vendorId));
     expect(await codeOf(c.vendorRefunds.request(staff('clerk'), form(required(invoice).ledgerEntryId)))).toBe('NOT_FOUND');
     expect(await codeOf(c.vendorRefunds.request(staff('clerk'), form(randomUUID())))).toBe('NOT_FOUND');
+  });
+
+  it('a refund paid into a bank account in a group with an unreconciled receipts account waits there until the statement shows it, and reversing takes it all back', async () => {
+    const [pick] = await db
+      .select({ method: schema.paymentMethods.id, bank: schema.paymentMethods.balancingBankAccountId, gl: schema.paymentMethods.glAccountId })
+      .from(schema.paymentMethods)
+      .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.paymentMethods.balancingBankAccountId))
+      .where(and(eq(schema.paymentMethods.companyId, companyId), inArray(schema.bankAccounts.kind, ['bank', 'mobile_money'])))
+      .limit(1);
+    const via = required(pick);
+    const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
+    const held = required(accounts.find((a) => a.no === '1120' && a.id !== via.gl) ?? accounts.find((a) => a.category === 'assets' && a.type === 'posting' && a.id !== via.gl)).id;
+    const made = await c.bankGroups.create(staff('boss'), { code: `RFH${run}`.toUpperCase(), name: 'Holds refunds', unreconciledGlAccountId: held });
+    await db.update(schema.bankAccounts).set({ postingGroupId: made.id }).where(eq(schema.bankAccounts.id, via.bank));
+    const net = async (accountId: string, sourceId: string) =>
+      Number(((await db.execute(sql`SELECT COALESCE(SUM(e.base_debit - e.base_credit), 0)::text AS n FROM gl_entries e JOIN ledger_registers r ON r.id = e.register_id WHERE r.source_type = 'vendor_refund' AND r.source_id = ${sourceId} AND e.account_id = ${accountId}::uuid`)) as unknown as { n: string }[])[0]?.n ?? '0');
+    const refundOf = async (amount: string) => {
+      const b = await booked();
+      await onAccount(b.v.vendorId, amount);
+      const credit = await creditOf(b.v.vendorId);
+      const asked = await c.vendorRefunds.request(staff('clerk'), form(credit.entryId, { methodId: via.method }));
+      await c.vendorRefunds.post(staff('boss'), asked.id, { reference: `HELD-${String(++seq)}`, receivedOn: today });
+      const [entry] = await db.select().from(schema.bankLedgerEntries).where(eq(schema.bankLedgerEntries.documentId, asked.id));
+      return { id: asked.id, entry: required(entry) };
+    };
+    const map = { headerRow: 1, date: 'Date', description: ['Narration'], reference: 'Ref', paidIn: 'In', withdrawn: 'Out', balance: 'Balance' };
+    const lineFor = async (amount: string) => {
+      const dmy = today.split('-').reverse().join('/');
+      await c.finance.bankStatements.import(staff('boss'), { bankAccountId: via.bank, fileName: `rf${randomUUID()}.csv`, format: 'csv', mapping: map, text: `Date,Narration,Ref,In,Out,Balance\n${dmy},Refund,R${run}${String(++seq)},${amount},,${amount}`, saveFormat: true });
+      const rows = await db.select().from(schema.bankStatementLines).where(eq(schema.bankStatementLines.bankAccountId, via.bank));
+      return required(rows.find((l) => Number(l.amount) === Number(amount) && l.status !== 'matched'));
+    };
+
+    try {
+      // Held: in the unreconciled account, not the bank's.
+      const one = await refundOf('150');
+      expect(await net(held, one.id)).toBe(150);
+      expect(await net(via.gl, one.id)).toBe(0);
+      expect((await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, one.entry.id)))[0]).toMatchObject({ state: 'held', sourceType: 'vendor_refund' });
+      // The statement shows it: it moves to the bank's account.
+      await c.finance.bankStatements.matchLine(staff('boss'), (await lineFor('150')).id, [one.entry.id]);
+      expect(await net(held, one.id)).toBe(0);
+      expect(await net(via.gl, one.id)).toBe(150);
+      // Reversed after that: both are taken back.
+      await c.vendorRefunds.reverse(staff('boss'), one.id, 'The transfer bounced');
+      expect(await net(held, one.id)).toBe(0);
+      expect(await net(via.gl, one.id)).toBe(0);
+      // Reversed while still held: nothing is left waiting.
+      const two = await refundOf('75');
+      await c.vendorRefunds.reverse(staff('boss'), two.id, 'Asked in error');
+      expect(await net(held, two.id)).toBe(0);
+      expect((await db.select().from(schema.unreconciledReceipts).where(eq(schema.unreconciledReceipts.bankEntryId, two.entry.id)))[0]?.state).toBe('voided');
+      expect((await c.payablesReports.reconcile(companyId)).ok).toBe(true);
+    } finally {
+      await db.update(schema.bankAccounts).set({ postingGroupId: null }).where(eq(schema.bankAccounts.id, via.bank));
+    }
   });
 
   it('can be reversed with a reason: the credit is open again and the money is out of the bank’s ledger', async () => {
