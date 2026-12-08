@@ -78,7 +78,7 @@ describe.skipIf(url === undefined || url === '')('counter sales (database)', () 
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Cash Sales Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     // A way of paying for each kind the counter takes, each into its own account.
-    const [existing] = await db.select({ id: schema.paymentProviderConfigs.id }).from(schema.paymentProviderConfigs).limit(1);
+    const [existing] = await db.select({ id: schema.paymentProviderConfigs.id }).from(schema.paymentProviderConfigs).where(eq(schema.paymentProviderConfigs.providerCode, 'manual')).limit(1);
     const provider = existing ?? (await db.insert(schema.paymentProviderConfigs).values({ companyId, providerCode: 'manual', displayName: 'Manual', isSystem: true, isEnabled: true, apiBaseUrl: 'https://manual.invalid', environment: 'sandbox' } as never).returning({ id: schema.paymentProviderConfigs.id }))[0];
     for (const kind of ['cash', 'mobile_money', 'card'] as const) {
       const run = randomUUID().slice(0, 6).toUpperCase();
@@ -277,5 +277,58 @@ describe.skipIf(url === undefined || url === '')('counter sales (database)', () 
     await expect(db.update(schema.orders).set({ shiftId }).where(eq(schema.orders.id, sold.sale.orderId))).resolves.toBeDefined();
     await expect(db.insert(schema.orderTenders).values({ orderId: sold.sale.orderId, kind: 'payment_method', reference: methods.cash, amount: '1.00', methodKind: 'cash', actor: 'x' })).rejects.toThrow();
     expect(await sell(person, product, 1, [{ kind: 'cash', amount: 200 }])).toEqual({ ok: false, error: 'Open a shift on a till before selling at the counter.' });
+  });
+
+  describe('a carton sold as a carton', () => {
+    let carton: string;
+    const cartonOf = async (productId: string, price: string | null) => {
+      carton ??= (await db.insert(schema.unitsOfMeasure).values({ code: `CT${randomUUID().slice(0, 4)}`.toUpperCase(), name: `Counter carton ${randomUUID().slice(0, 6)}`, kind: 'count', symbol: 'ctn' } as never).returning({ id: schema.unitsOfMeasure.id }))[0]?.id ?? '';
+      await db.insert(schema.productUnits).values({ productId, unitId: carton, qtyPerBase: '12', ...(price === null ? {} : { price }) });
+    };
+    const sellCartons = async (person: { id: string }, productId: string, count: number, amount: number, unitId = carton) =>
+      await c.cashSales.complete(companyId, { userId: person.id, branchId: null }, { customerId: null, lines: [{ productId, quantity: count, unitId }], tenders: [{ methodId: methods.cash, amount, reference: '' }], saleKey: randomUUID() });
+
+    it('is charged the carton\'s own price exactly, keeps the carton on the order line and the receipt, and takes the pieces out of stock', async () => {
+      const person = await user('carton');
+      await shiftFor(person);
+      const product = await tea(100);
+      // A piece is 100; twelve would be 1,200. The carton is 1,100, which is 91.6666 a piece.
+      await cartonOf(product, '1100');
+      const priced = await c.cashSales.price(companyId, { userId: person.id, branchId: null }, { customerId: null, lines: [{ productId: product, quantity: 3, unitId: carton }] });
+      if (!priced.ok) throw new Error(priced.error);
+      expect(priced.total).toBe(3300);
+      expect(priced.lines[0]).toMatchObject({ quantity: 36, lineTotal: 3300, unit: { count: 3, unitPrice: 1100 } });
+      const sold = await sellCartons(person, product, 3, 3300);
+      if (!sold.ok) throw new Error(sold.error);
+      const [line] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, sold.sale.orderId));
+      expect(line).toMatchObject({ quantity: 36, unitId: carton, enteredQuantity: 3, qtyPerUnit: '12.0000000000' });
+      expect(Number(line?.totalPrice)).toBe(3300);
+      expect(Number(line?.enteredUnitPrice)).toBe(1100);
+      expect(line?.priceTrace?.unit).toMatchObject({ how: 'set', price: 1100 });
+      expect((await stockOf(product)).stock).toBe(100 - 36);
+    });
+
+    it('is charged the pieces\' price when the carton has none, and says so in the trace', async () => {
+      const person = await user('carton2');
+      await shiftFor(person);
+      const product = await tea(100);
+      await cartonOf(product, null);
+      const sold = await sellCartons(person, product, 2, 2400);
+      if (!sold.ok) throw new Error(sold.error);
+      const [line] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, sold.sale.orderId));
+      expect(Number(line?.totalPrice)).toBe(2400);
+      expect(line?.priceTrace?.unit).toMatchObject({ how: 'derived' });
+    });
+
+    it('refuses a unit the item is not sold in, and a payment that does not cover the carton price', async () => {
+      const person = await user('carton3');
+      await shiftFor(person);
+      const product = await tea(100);
+      await cartonOf(product, '1100');
+      const other = await tea(100);
+      expect(await sellCartons(person, other, 1, 1200)).toMatchObject({ ok: false, error: expect.stringMatching(/not sold in that unit|unit that the item is not sold in/) as unknown });
+      expect(await sellCartons(person, product, 1, 1000)).toMatchObject({ ok: false });
+      expect((await stockOf(product)).stock).toBe(100);
+    });
   });
 });

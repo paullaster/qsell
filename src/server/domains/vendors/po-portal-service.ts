@@ -1,3 +1,4 @@
+import { AsnService } from './asn-service';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { purchaseOrderLines, purchaseOrderVersions, purchaseOrders, vendorAdvancePayments, type PurchaseOrderStatus } from '@/server/db/drizzle/schema';
@@ -64,6 +65,9 @@ export class PurchaseOrderPortalService {
       advance: advances[0] === undefined ? null : { amount: advances[0].amount, status: advances[0].status, dueDate: advances[0].dueDate },
       confirmedAt: po.confirmedAt?.toISOString() ?? null,
       canConfirm: po.status === 'sent' && (actor.portalRole === 'owner' || actor.portalRole === 'sales'),
+      canShip: ['sent', 'confirmed', 'partially_received'].includes(po.status) && (actor.portalRole === 'owner' || actor.portalRole === 'sales'),
+      shipments: await new AsnService(this.db).openForVendor(actor.vendorId, id),
+      shippable: lines.map((l) => ({ id: l.id, description: l.description, unit: l.unit, toCome: String(Math.max(0, Math.round((Number(l.quantity) - Number(l.cancelledQuantity) - Number(l.receivedQuantity)) * 1000) / 1000)) })).filter((l) => Number(l.toCome) > 0),
       lines: lines.map((l) => ({ id: l.id, description: l.description, specification: l.specification, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxRate: l.taxRate, lineTotal: l.lineTotal, expectedDate: l.expectedDate, received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
       versions: changes,
       deliveries: (await this.receipts?.deliveries(id)) ?? [],

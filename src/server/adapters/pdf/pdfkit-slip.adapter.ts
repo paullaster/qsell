@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { has } from '@/lib/values';
+import { usable } from '@/lib/values';
 import { mmToPt, paperSize, type PaperChoice } from '@/lib/print-profiles';
 
 /** A document reduced to what a narrow roll can carry: one column, no colour, nothing that needs width. */
@@ -89,12 +89,12 @@ function drawSlip(doc: Doc, model: SlipModel, mark: string, m: Metrics): number 
     rule();
     for (const [label, value, strong] of model.totals) pair(label, value, strong ? m.body + 1.5 : m.body, strong);
   }
-  for (const note of model.notes.filter(has)) {
+  for (const note of model.notes.filter(usable)) {
     y += 2;
     doc.font('Helvetica').fontSize(m.small).fillColor(INK).text(note, m.margin, y, { width: w });
     y = doc.y;
   }
-  if (has(model.footer)) {
+  if (usable(model.footer)) {
     rule();
     centred(model.footer, m.small, false);
   }

@@ -1530,6 +1530,209 @@ export const deliveryDoorPrompts = pgTable(
 );
 
 /**
+ * An M-Pesa prompt sent from the till for a counter sale that is still unpaid. The sale exists first; the prompt is for one part (or all) of
+ * it. `consumed_at` is set when the sale is finished with this payment, so one payment can settle one sale only.
+ */
+export const counterPrompts = pgTable(
+  'counter_prompts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'restrict' }),
+    attemptId: uuid('attempt_id')
+      .notNull()
+      .references(() => paymentAttempts.id, { onDelete: 'restrict' }),
+    methodId: uuid('method_id')
+      .notNull()
+      .references(() => paymentMethods.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    /** The last three digits of the number the prompt went to; the whole number is on the payment attempt. */
+    phoneEnding: text('phone_ending').notNull(),
+    /** The M-Pesa receipt number, written when the platform confirms the payment. */
+    receipt: text('receipt'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('counter_prompts_attempt_uidx').on(t.attemptId), index('counter_prompts_order_idx').on(t.orderId, t.createdAt), check('counter_prompts_amount_chk', sql`${t.amount} > 0`)],
+);
+
+/**
+ * What a staff member owes the business, grouped as Business Central groups customers: a posting group names the one control account
+ * their debts post to, and each staff member belongs to a group. The ledger below keeps who owes what; the general ledger sees only the
+ * control account's total.
+ */
+export type PostingGroupKind = 'customer' | 'vendor' | 'item' | 'staff' | 'bank_account' | 'payment_method';
+
+/**
+ * Who is in which posting group, with the date it takes effect. A change is a new row, never an edit; the row takes effect on its date (at once when
+ * the date is today) and the group the person, vendor, customer or item posts to is changed then. What was posted before keeps the accounts it posted to.
+ * The key is the group's code for a customer (customers name their group by code) and its id for the other kinds.
+ */
+export const postingGroupAssignments = pgTable(
+  'posting_group_assignments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<PostingGroupKind>().notNull(),
+    entityId: text('entity_id').notNull(),
+    /** Empty: back to the kind's default group. */
+    groupKey: text('group_key'),
+    effectiveFrom: date('effective_from', { mode: 'string' }).notNull(),
+    /** When the change was carried into the group the postings read. Empty while it waits for its date. */
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    reason: text('reason'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('posting_group_assignments_date_uidx').on(t.companyId, t.kind, t.entityId, t.effectiveFrom),
+    index('posting_group_assignments_due_idx').on(t.companyId, t.effectiveFrom).where(sql`${t.appliedAt} IS NULL`),
+    index('posting_group_assignments_entity_idx').on(t.companyId, t.kind, t.entityId, t.effectiveFrom),
+    check('posting_group_assignments_kind_chk', sql`${t.kind} IN ('customer','vendor','item','staff','bank_account','payment_method')`),
+  ],
+);
+
+export const staffPostingGroups = pgTable(
+  'staff_posting_groups',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    /** The control account staff debts post to. Only the staff ledger may post to it. */
+    debtorsAccountId: uuid('debtors_account_id')
+      .notNull()
+      .references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** The group a staff member is in when none was chosen for them. One per company. */
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('staff_posting_groups_code_uidx').on(t.companyId, t.code),
+    uniqueIndex('staff_posting_groups_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+  ],
+);
+
+/** The group a staff member belongs to. A person with no row is in the company's default group. */
+export const staffAccounts = pgTable(
+  'staff_accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    postingGroupId: uuid('posting_group_id')
+      .notNull()
+      .references(() => staffPostingGroups.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('staff_accounts_user_uidx').on(t.companyId, t.userId)],
+);
+
+export type StaffEntryKind = 'unverified_mpesa' | 'repayment' | 'adjustment';
+
+/** What a staff member owes: debts are positive and repayments negative. Kept for good; a mistake is answered by another entry. */
+export const staffLedgerEntries = pgTable(
+  'staff_ledger_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** The group they were in when this was posted, kept so a later move between groups does not change what was posted. */
+    postingGroupId: uuid('posting_group_id')
+      .notNull()
+      .references(() => staffPostingGroups.id, { onDelete: 'restrict' }),
+    kind: text('kind').$type<StaffEntryKind>().notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    description: text('description').notNull(),
+    postingDate: date('posting_date', { mode: 'string' }).notNull(),
+    sourceType: text('source_type'),
+    sourceId: text('source_id'),
+    registerId: uuid('register_id'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('staff_ledger_user_idx').on(t.companyId, t.userId, t.createdAt),
+    uniqueIndex('staff_ledger_source_uidx').on(t.kind, t.sourceType, t.sourceId),
+    check('staff_ledger_amount_check', sql`${t.amount} <> 0`),
+  ],
+);
+
+export type UnverifiedMpesaState = 'open' | 'verified' | 'debited';
+export type UnverifiedMpesaRow = typeof unverifiedMpesaPayments.$inferSelect;
+
+/**
+ * An M-Pesa payment a cashier closed a sale with, on a code nothing could confirm. The sale stands; the shift cannot close while any of
+ * these is open. It is settled by the till's bank statement: found there and confirmed against the till's payments received or Safaricom,
+ * it is verified; otherwise its value is charged to the cashier through their staff posting group.
+ */
+export const unverifiedMpesaPayments = pgTable(
+  'unverified_mpesa_payments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** The sale the payment was taken for; empty for money collected against a customer's account. */
+    orderId: text('order_id').references(() => orders.id, { onDelete: 'restrict' }),
+    /** The customer receipt a collection made; empty for a sale. */
+    receiptId: uuid('receipt_id').references(() => customerReceipts.id, { onDelete: 'restrict' }),
+    /** The till shift it was taken in, when it was taken at a till; a collection in M-Pesa has none. */
+    shiftId: uuid('shift_id').references(() => shifts.id, { onDelete: 'restrict' }),
+    /** The van day it was taken on, which cannot be closed while this is open. */
+    dayId: uuid('day_id').references(() => vanDays.id, { onDelete: 'restrict' }),
+    /** How it came to be unverified: closed on the cashier's say-so with the permission, or written with no signal and not confirmable when it was brought in. */
+    origin: text('origin').$type<'override' | 'offline'>().notNull().default('override'),
+    methodId: uuid('method_id')
+      .notNull()
+      .references(() => paymentMethods.id, { onDelete: 'restrict' }),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => paymentProviderConfigs.id, { onDelete: 'restrict' }),
+    /** The bank account the till's M-Pesa payments land in: the statement to look in. */
+    bankAccountId: uuid('bank_account_id')
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: 'restrict' }),
+    shortcode: text('shortcode').notNull(),
+    code: text('code').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    closedBy: uuid('closed_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }).notNull().defaultNow(),
+    state: text('state').$type<UnverifiedMpesaState>().notNull().default('open'),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** What settled it: the statement line, the payment received or Safaricom's answer, or why it was charged. */
+    evidence: jsonb('evidence').$type<Record<string, unknown>>().notNull().default({}),
+    staffEntryId: uuid('staff_entry_id'),
+  },
+  (t) => [
+    // Not unique: two sales may claim one code (one written with no signal), and the statement gives it to the earlier; the other is charged.
+    index('unverified_mpesa_code_idx').on(t.companyId, t.code),
+    index('unverified_mpesa_shift_idx').on(t.shiftId, t.state),
+    index('unverified_mpesa_day_idx').on(t.dayId, t.state),
+    check('unverified_mpesa_target_check', sql`${t.orderId} IS NOT NULL OR ${t.receiptId} IS NOT NULL`),
+    index('unverified_mpesa_open_idx').on(t.bankAccountId, t.state),
+    check('unverified_mpesa_amount_check', sql`${t.amount} > 0`),
+  ],
+);
+
+/**
  * A rider handing in the cash they hold: counted by one person in front of a witness, against what the rider is expected to hold.
  * A difference within the company's limit posts at once; a bigger one waits for a second person, and nothing is posted or taken out of
  * custody until then. Posted, it moves the cash from the account riders' cash is held in to the till or bank, and writes any difference
@@ -2302,6 +2505,7 @@ export const creditNoteLines = pgTable(
   },
   (t) => [
     index('credit_note_lines_cn_idx').on(t.creditNoteId),
+    index('credit_note_lines_product_idx').on(t.productId),
     index('credit_note_lines_unit_idx').on(t.unitId),
   ],
 );
@@ -3499,6 +3703,7 @@ export const orderItems = pgTable(
   (t) => [
     index('order_items_order_idx').on(t.orderId),
     index('order_items_unit_idx').on(t.unitId),
+    index('order_items_product_idx').on(t.productId),
     // A place on an order is used once, and is a real place.
     uniqueIndex('order_items_order_line_uidx').on(t.orderId, t.lineNo).where(sql`${t.lineNo} IS NOT NULL`),
     check('order_items_line_no_chk', sql`${t.lineNo} IS NULL OR ${t.lineNo} > 0`),
@@ -3658,11 +3863,14 @@ export const categories = pgTable(
     parentId: text('parent_id').references((): AnyPgColumn => categories.id, {
       onDelete: 'restrict',
     }),
+    /** Customs (HS) code, digits only. Items in the category use it unless they have their own. */
+    hsCode: text('hs_code'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('categories_slug_uidx').on(t.slug),
+    check('categories_hs_code_chk', sql`${t.hsCode} IS NULL OR ${t.hsCode} ~ '^[0-9]{4,10}$'`),
     index('categories_parent_idx').on(t.parentId),
     index('categories_display_order_idx').on(t.displayOrder),
   ],
@@ -3806,6 +4014,10 @@ export const productUnits = pgTable(
     isSalesDefault: boolean('is_sales_default').notNull().default(false),
     /** The unit offered first when buying this product. At most one per product. */
     isPurchaseDefault: boolean('is_purchase_default').notNull().default(false),
+    /** The standard price of one of this unit, in the item's own tax basis (as `products.price` is). Null: the unit is priced as the base price times `qty_per_base`. Design: docs/architecture/unit-pricing.md. */
+    price: numeric('price', { precision: 14, scale: 2 }),
+    /** The unit is offered to shoppers on the web shop (the base unit always is). Design: docs/architecture/unit-pricing-shop.md. */
+    soldOnWebShop: boolean('sold_on_web_shop').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -3820,6 +4032,138 @@ export const productUnits = pgTable(
     index('product_units_unit_idx').on(t.unitId),
     check('product_units_qty_chk', sql`${t.qtyPerBase} > 0`),
     check('product_units_weight_chk', sql`${t.weightKg} IS NULL OR ${t.weightKg} >= 0`),
+    check('product_units_price_chk', sql`${t.price} IS NULL OR ${t.price} >= 0`),
+  ],
+);
+
+/** How a company prices units of an item that have a price of their own. One row for each company; no row means the defaults. */
+export const pricingSettings = pgTable(
+  'pricing_settings',
+  {
+    companyId: uuid('company_id')
+      .primaryKey()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** 'none': a price set on the item for a unit is that unit's price. 'piece_breaks': the lists' piece prices and breaks reach it by share. */
+    unitPriceBreaks: text('unit_price_breaks').notNull().default('none'),
+    /** How a carton's weight is worked out for a delivery charge: 'own' (the unit's own weight when it has one, else its pieces) or 'pieces' (always the pieces inside). */
+    cartonWeight: text('carton_weight').notNull().default('own'),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('pricing_settings_breaks_chk', sql`${t.unitPriceBreaks} IN ('none', 'piece_breaks')`), check('pricing_settings_weight_chk', sql`${t.cartonWeight} IN ('own', 'pieces')`)],
+);
+
+/**
+ * The barcodes of an item. One code belongs to one item in a company, whatever unit it stands for: a carton of twelve has a code of
+ * its own and names the carton unit, so a scan of it sells or counts a carton. At most one barcode of an item is its main one (the one
+ * printed on its label). A code is text, kept with its leading zeros, in capitals, without spaces. The kind is worked out from the
+ * code by the server. Design: docs/architecture/item-card.md §4.
+ */
+export const itemBarcodes = pgTable(
+  'item_barcodes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    /** The unit this code stands for: the item's base unit or one of its other units. Null means the base unit. */
+    unitId: uuid('unit_id').references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    code: text('code').notNull(),
+    kind: text('kind').notNull().default('other'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    note: text('note').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('item_barcodes_company_code_uidx').on(t.companyId, t.code),
+    uniqueIndex('item_barcodes_primary_uidx')
+      .on(t.productId)
+      .where(sql`${t.isPrimary}`),
+    index('item_barcodes_product_idx').on(t.productId),
+    check('item_barcodes_code_chk', sql`${t.code} ~ '^[A-Z0-9._/-]{1,48}$'`),
+    check('item_barcodes_kind_chk', sql`${t.kind} IN ('ean13', 'ean8', 'upca', 'gtin14', 'other')`),
+    check('item_barcodes_note_chk', sql`char_length(${t.note}) <= 200`),
+  ],
+);
+
+/**
+ * When an item should be ordered, and how much: the reorder point, the most to hold, the safety stock and the lead time. One row
+ * with no location is the item's own numbers; a row with a location overrides them for that place. A blank number is not set.
+ */
+export const itemReplenishment = pgTable(
+  'item_replenishment',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id').references(() => stockLocations.id, { onDelete: 'cascade' }),
+    reorderPoint: quantity('reorder_point'),
+    reorderMax: quantity('reorder_max'),
+    safetyStock: quantity('safety_stock'),
+    leadTimeDays: integer('lead_time_days'),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('item_replenishment_item_uidx')
+      .on(t.productId)
+      .where(sql`${t.locationId} IS NULL`),
+    uniqueIndex('item_replenishment_place_uidx')
+      .on(t.productId, t.locationId)
+      .where(sql`${t.locationId} IS NOT NULL`),
+    index('item_replenishment_company_idx').on(t.companyId),
+    check('item_replenishment_numbers_chk', sql`(${t.reorderPoint} IS NULL OR ${t.reorderPoint} >= 0) AND (${t.reorderMax} IS NULL OR ${t.reorderMax} >= 0) AND (${t.safetyStock} IS NULL OR ${t.safetyStock} >= 0)`),
+    check('item_replenishment_max_chk', sql`${t.reorderMax} IS NULL OR ${t.reorderMax} = 0 OR ${t.reorderPoint} IS NULL OR ${t.reorderMax} >= ${t.reorderPoint}`),
+    check('item_replenishment_lead_chk', sql`${t.leadTimeDays} IS NULL OR (${t.leadTimeDays} >= 0 AND ${t.leadTimeDays} <= 365)`),
+  ],
+);
+
+/** The vendors an item is bought from, with the vendor's own code for it. At most one is the preferred vendor. */
+export const itemVendors = pgTable(
+  'item_vendors',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    vendorItemCode: text('vendor_item_code').notNull().default(''),
+    vendorBarcode: text('vendor_barcode').notNull().default(''),
+    lastCost: numeric('last_cost', { precision: 18, scale: 4 }),
+    leadTimeDays: integer('lead_time_days'),
+    minOrderQuantity: quantity('min_order_quantity'),
+    isPreferred: boolean('is_preferred').notNull().default(false),
+    note: text('note').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('item_vendors_item_vendor_uidx').on(t.productId, t.vendorId),
+    uniqueIndex('item_vendors_preferred_uidx')
+      .on(t.productId)
+      .where(sql`${t.isPreferred}`),
+    uniqueIndex('item_vendors_code_uidx')
+      .on(t.vendorId, t.vendorItemCode)
+      .where(sql`${t.vendorItemCode} <> ''`),
+    index('item_vendors_company_idx').on(t.companyId, t.vendorId),
+    check('item_vendors_cost_chk', sql`${t.lastCost} IS NULL OR ${t.lastCost} >= 0`),
+    check('item_vendors_lead_chk', sql`${t.leadTimeDays} IS NULL OR (${t.leadTimeDays} >= 0 AND ${t.leadTimeDays} <= 365)`),
+    check('item_vendors_min_chk', sql`${t.minOrderQuantity} IS NULL OR ${t.minOrderQuantity} >= 0`),
+    check('item_vendors_text_chk', sql`char_length(${t.vendorItemCode}) <= 60 AND char_length(${t.vendorBarcode}) <= 48 AND char_length(${t.note}) <= 200`),
   ],
 );
 
@@ -3859,6 +4203,8 @@ export const products = pgTable(
     /** Kept for display when the category row is missing or renamed. */
     categoryName: text('category_name').notNull().default(''),
     brand: text('brand'),
+    /** Customs (HS) code of the item, digits only. Null follows its category. */
+    hsCode: text('hs_code'),
     itemTypeId: text('item_type_id')
       .notNull()
       .references(() => itemTypes.id, { onDelete: 'restrict' }),
@@ -3920,6 +4266,8 @@ export const products = pgTable(
     stockQuantity: quantity('stock_quantity').notNull().default(0),
     reservedQuantity: quantity('reserved_quantity').notNull().default(0),
     lowStockThreshold: quantity('low_stock_threshold').notNull().default(0),
+    /** The finance group whose accounts this item posts to (sales, stock, cost of sales and the rest). Null: the company-wide default group. Set from the item card. */
+    productPostingGroupId: uuid('product_posting_group_id').references((): AnyPgColumn => productPostingGroups.id, { onDelete: 'restrict' }),
     isActive: boolean('is_active').notNull().default(true),
     /** Checkout-only packaging item: inventory-bearing, but excluded from ordinary catalogue browsing. */
     isCheckoutPackaging: boolean('is_checkout_packaging').notNull().default(false),
@@ -3956,6 +4304,7 @@ export const products = pgTable(
       .where(sql`${t.deletedAt} is null`),
     check('products_package_only_hidden_chk', sql`NOT ${t.soldOnlyInPackages} OR NOT ${t.showOnWebShop}`),
     check('products_package_only_not_packaging_chk', sql`NOT ${t.soldOnlyInPackages} OR NOT ${t.isCheckoutPackaging}`),
+    check('products_hs_code_chk', sql`${t.hsCode} IS NULL OR ${t.hsCode} ~ '^[0-9]{4,10}$'`),
     check('products_volume_chk', sql`${t.volumeLitres} IS NULL OR (${t.volumeLitres} > 0 AND ${t.volumeLitres} <= 1000000)`),
     check('products_min_order_qty_chk', sql`${t.minOrderQty} IS NULL OR ${t.minOrderQty} > 0`),
     check('products_storage_class_chk', sql`${t.storageClass} IS NULL OR ${t.storageClass} IN ('ambient','chilled','frozen','secure','hazard')`),
@@ -3977,6 +4326,7 @@ export const products = pgTable(
       sql`${t.inventoryKind} IN ('inventory','non_inventory','service') AND (${t.inventoryKind} = 'inventory' OR (${t.stockQuantity} = 0 AND ${t.reservedQuantity} = 0 AND ${t.lowStockThreshold} = 0))`,
     ),
     index('products_category_idx').on(t.categoryId),
+    index('products_posting_group_idx').on(t.productPostingGroupId).where(sql`${t.productPostingGroupId} IS NOT NULL`),
     index('products_item_type_idx').on(t.itemTypeId),
     index('products_inventory_kind_idx').on(t.inventoryKind, t.id),
     index('products_active_idx').on(t.isActive),
@@ -4635,7 +4985,7 @@ export const stockDocuments = pgTable(
     index('stock_documents_open_transit_idx')
       .on(t.transitLocationId)
       .where(sql`${t.transitLocationId} IS NOT NULL`),
-    check('stock_documents_kind_chk', sql`${t.kind} IN ('transfer','count')`),
+    check('stock_documents_kind_chk', sql`${t.kind} IN ('transfer','count','adjustment')`),
     check(
       'stock_documents_state_chk',
       sql`${t.state} IN ('draft','requested','approved','shipped','partly_received','received','closed','cancelled','counting','counted','posted')`,
@@ -4679,8 +5029,18 @@ export const stockDocumentLines = pgTable(
     lotCode: text('lot_code'),
     lotExpiresOn: date('lot_expires_on'),
     note: text('note').notNull().default(''),
+    /** An adjustment line: more (in), less (out) or set to what is really there (set). `quantity` is the amount in the item's base unit (for set, `counted_quantity` is the figure). */
+    adjustMode: text('adjust_mode'),
+    /** An adjustment line: what was typed and in which unit, kept as typed beside the base quantity. */
+    enteredQuantity: quantity('entered_quantity'),
+    enteredUnitId: uuid('entered_unit_id').references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    /** An adjustment line: the reason code from the company's list. */
+    reasonCode: text('reason_code'),
+    /** An adjustment line: the cost per base unit typed for stock added. Null means the item's cost was used. */
+    costGiven: numeric('cost_given', { precision: 14, scale: 4 }),
   },
   (t) => [
+    check('stock_document_lines_adjust_mode_chk', sql`${t.adjustMode} IS NULL OR ${t.adjustMode} IN ('in','out','set')`),
     uniqueIndex('stock_document_lines_product_uidx').on(
       t.documentId,
       t.productId,
@@ -4732,6 +5092,144 @@ export const stockIntegrityRuns = pgTable(
 );
 
 /** Whether the old stock counters are mirrored into the new ledger (the shadow of the migration), and how far the backfill has got. */
+/** The reasons a stock adjustment can give, one list per company. Used ones are stopped, never deleted. Design: docs/architecture/stock-adjustments.md. */
+export const stockAdjustmentReasons = pgTable(
+  'stock_adjustment_reasons',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    /** gain, loss or either. */
+    direction: text('direction').notNull().default('either'),
+    requiresNote: boolean('requires_note').notNull().default(false),
+    /** Whatever its size, an adjustment with this reason needs a second person. */
+    requiresApproval: boolean('requires_approval').notNull().default(false),
+    /** A loss up to this share of what is on hand is expected and does not count toward the approval limit. */
+    allowancePercent: numeric('allowance_percent', { precision: 5, scale: 2 }).notNull().default('0'),
+    /** A loss with this reason is recorded as a write-off. */
+    asWriteOff: boolean('as_write_off').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_adjustment_reasons_code_uidx').on(t.companyId, t.code),
+    check('stock_adjustment_reasons_direction_chk', sql`${t.direction} IN ('gain','loss','either')`),
+    check('stock_adjustment_reasons_allowance_chk', sql`${t.allowancePercent} >= 0 AND ${t.allowancePercent} <= 100`),
+  ],
+);
+
+/** How a company runs stock adjustments: who must agree, what may be typed, how stock added is valued. */
+export const stockAdjustmentSettings = pgTable(
+  'stock_adjustment_settings',
+  {
+    companyId: uuid('company_id')
+      .primaryKey()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    alwaysApprove: boolean('always_approve').notNull().default(false),
+    /** Stock added worth more than this needs a second person. 0 means no limit. */
+    approvalGainValue: numeric('approval_gain_value', { precision: 14, scale: 2 }).notNull().default('0'),
+    approvalLossValue: numeric('approval_loss_value', { precision: 14, scale: 2 }).notNull().default('0'),
+    approverMustDiffer: boolean('approver_must_differ').notNull().default(true),
+    otherUnits: boolean('other_units').notNull().default(true),
+    allowSetMode: boolean('allow_set_mode').notNull().default(true),
+    gainCostRule: text('gain_cost_rule').notNull().default('item_cost'),
+    requireNote: boolean('require_note').notNull().default(false),
+    allowBelowReserved: boolean('allow_below_reserved').notNull().default(false),
+    postWhenReady: boolean('post_when_ready').notNull().default(true),
+    updatedBy: text('updated_by').notNull().default(''),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('stock_adjustment_settings_cost_rule_chk', sql`${t.gainCostRule} IN ('item_cost','entered','entered_or_item')`),
+    check('stock_adjustment_settings_limits_chk', sql`${t.approvalGainValue} >= 0 AND ${t.approvalLossValue} >= 0`),
+  ],
+);
+
+/** How a company receives goods from vendors: where they go, whether the receiver sees the ordered quantity, which units may be used at the dock. */
+export const receivingSettings = pgTable('receiving_settings', {
+  companyId: uuid('company_id')
+    .primaryKey()
+    .references(() => companySettings.id, { onDelete: 'cascade' }),
+  /** Where received goods go when the note does not say. Empty means the default location. */
+  locationId: uuid('location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
+  /** The receiver counts without seeing what was ordered or what is still to come. */
+  blindReceiving: boolean('blind_receiving').notNull().default(false),
+  /** Where goods held for inspection are put. Empty means holding is not offered. */
+  quarantineLocationId: uuid('quarantine_location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
+  /** Goods with fewer days of life left than this are not taken without a second person. 0 means no minimum. */
+  minShelfLifeDays: integer('min_shelf_life_days').notNull().default(0),
+  /** What happens when more arrives than the order and its tolerance allow: `refuse`, or `approval` (a second person may accept it). */
+  overDeliveryAction: text('over_delivery_action').notNull().default('refuse'),
+  /** A note worth more than this needs a second person. 0 means no limit. */
+  approvalValue: numeric('approval_value', { precision: 14, scale: 2 }).notNull().default('0'),
+  approverMustDiffer: boolean('approver_must_differ').notNull().default(true),
+  /** Goods may be received with no order, by people allowed to, up to a value. */
+  allowNoOrder: boolean('allow_no_order').notNull().default(false),
+  noOrderMaxValue: numeric('no_order_max_value', { precision: 14, scale: 2 }).notNull().default('0'),
+  /** Where goods received under duty suspension are put: a place that does not sell, until duty is paid and they are moved out. */
+  bondedLocationId: uuid('bonded_location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
+  /** Goods may not be refused without a photograph or paper attached to the note. */
+  photoForRefusals: boolean('photo_for_refusals').notNull().default(false),
+  /** Goods that arrive warmer than this (degrees C) need a second person. Empty means no limit. */
+  temperatureLimitC: numeric('temperature_limit_c', { precision: 5, scale: 1 }),
+  /** The vendor is told by email when a delivery was refused in part, came short, or came over the order. */
+  notifyVendor: boolean('notify_vendor').notNull().default(true),
+  /** Items of this category are returnable containers (crates, kegs, bottles with a deposit): the vendor is owed them back. */
+  containerCategoryId: text('container_category_id').references(() => categories.id, { onDelete: 'set null' }),
+  /** Goods may be counted in a case, pack or other unit of the item, not only in its own unit. */
+  otherUnits: boolean('other_units').notNull().default(true),
+  updatedBy: text('updated_by').notNull().default(''),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('receiving_settings_action_chk', sql`${t.overDeliveryAction} IN ('refuse','approval')`),
+  check('receiving_settings_limits_chk', sql`${t.minShelfLifeDays} >= 0 AND ${t.approvalValue} >= 0 AND ${t.noOrderMaxValue} >= 0`),
+]);
+
+/** Why goods are refused at the dock, and what happens to them. A company starts with a list and may change it. */
+export const receivingReasons = pgTable(
+  'receiving_reasons',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    disposition: text('disposition').notNull().default('return'),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('receiving_reasons_code_uidx').on(t.companyId, t.code),
+    check('receiving_reasons_disposition_chk', sql`${t.disposition} IN ('return','dispose')`),
+  ],
+);
+
+/** Rules that differ from the company's for one vendor, one item category, or the two together. A blank figure means the company's own. */
+export const receivingRules = pgTable(
+  'receiving_rules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    vendorId: uuid('vendor_id').references(() => vendors.id, { onDelete: 'cascade' }),
+    categoryId: text('category_id').references(() => categories.id, { onDelete: 'cascade' }),
+    overPercent: numeric('over_percent', { precision: 5, scale: 2 }),
+    minShelfLifeDays: integer('min_shelf_life_days'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('receiving_rules_scope_uidx').on(t.companyId, sql`coalesce(${t.vendorId}::text, '')`, sql`coalesce(${t.categoryId}, '')`),
+    check('receiving_rules_scope_chk', sql`${t.vendorId} IS NOT NULL OR ${t.categoryId} IS NOT NULL`),
+    check('receiving_rules_figures_chk', sql`(${t.overPercent} IS NULL OR (${t.overPercent} >= 0 AND ${t.overPercent} <= 100)) AND (${t.minShelfLifeDays} IS NULL OR ${t.minShelfLifeDays} >= 0)`),
+  ],
+);
+
 export const stockSettings = pgTable('stock_settings', {
   companyId: uuid('company_id')
     .primaryKey()
@@ -5369,6 +5867,10 @@ export const vanSalesSettings = pgTable(
     shortageApprovalAbove: numeric('shortage_approval_above', { precision: 14, scale: 2 }).notNull().default('1000'),
     position: text('position').notNull().default('record'),
     nearMetres: integer('near_metres').notNull().default(200),
+    /** A customer who pays a rep more than they owe: the extra is taken and held on their account, flagged for the office. Off: it is refused while the rep is online. */
+    acceptExtraPayment: boolean('accept_extra_payment').notNull().default(true),
+    /** A van holding more cash than its limit: `warn` tells the rep and the office and lets selling go on; `stop` refuses a cash sale or collection until cash is taken off the van. */
+    cashLimitRule: text('cash_limit_rule').notNull().default('warn'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -5379,6 +5881,7 @@ export const vanSalesSettings = pgTable(
     check('van_sales_settings_position_chk', sql`${t.position} IN ('record','require')`),
     check('van_sales_settings_limit_chk', sql`${t.shortageApprovalAbove} >= 0`),
     check('van_sales_settings_near_chk', sql`${t.nearMetres} BETWEEN 20 AND 5000`),
+    check('van_sales_settings_cash_rule_chk', sql`${t.cashLimitRule} IN ('warn','stop')`),
   ],
 );
 
@@ -6013,6 +6516,8 @@ export const cashSaleSettings = pgTable(
     tillMode: text('till_mode').notNull().default('admin'),
     /** What a receipt says about discounts: nothing (the price charged), one total near the end, or the discount under each item. */
     receiptDiscount: text('receipt_discount').notNull().default('hidden'),
+    /** The counter sells only pieces (the item's base unit) unless this is on, when it also offers the item's other units (a box, a pack). */
+    sellOtherUnits: boolean('sell_other_units').notNull().default(false),
     updatedBy: text('updated_by').notNull().default(''),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -6522,6 +7027,7 @@ export const salesQuoteLines = pgTable(
   (t) => [
     uniqueIndex('sales_quote_lines_number_uidx').on(t.quoteId, t.lineNumber),
     index('sales_quote_lines_unit_idx').on(t.unitId),
+    index('sales_quote_lines_product_idx').on(t.productId),
   ],
 );
 
@@ -6821,6 +7327,65 @@ export type ApprovalParkedActionRow = typeof approvalParkedActions.$inferSelect;
 
 // ─── Finance F-1: money containers, payment methods, receipts, receivables detail ────────
 
+/**
+ * Which ledger accounts a bank or cash account and the payment methods that pay into it post to. A bank account and a payment method can each be put in
+ * a group (dated, in posting_group_assignments); the group's accounts then replace the ones on the record, and a method with no group of its own follows
+ * the group of the bank account it pays into. An account left empty in the group changes nothing for the records in it.
+ */
+export const bankPostingGroups = pgTable(
+  'bank_posting_groups',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    /** Where the money of the methods in the group posts (the cash or bank account). */
+    bankGlAccountId: uuid('bank_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where charges taken on the bank accounts in the group post. */
+    feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where a count difference on the accounts in the group posts. */
+    varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** The account cheques wait in until the bank clears them. */
+    clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where money received through the accounts in the group waits until the bank statement shows it; then it moves to the cash or bank account. */
+    unreconciledGlAccountId: uuid('unreconciled_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bank_posting_groups_code_uidx').on(t.companyId, t.code),
+    uniqueIndex('bank_posting_groups_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('bank_posting_groups_code_chk', sql`${t.code} ~ '^[A-Z0-9][A-Z0-9._-]{0,19}$'`),
+  ],
+);
+
+export type BankPostingGroupRow = typeof bankPostingGroups.$inferSelect;
+
+/** A change to the accounts of a bank group, from a date. Kept as made: only the moment it was carried out is filled in. */
+export const bankPostingGroupChanges = pgTable(
+  'bank_posting_group_changes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    groupId: uuid('group_id').notNull().references(() => bankPostingGroups.id, { onDelete: 'restrict' }),
+    effectiveFrom: date('effective_from', { mode: 'string' }).notNull(),
+    bankGlAccountId: uuid('bank_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    unreconciledGlAccountId: uuid('unreconciled_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bank_posting_group_changes_date_uidx').on(t.groupId, t.effectiveFrom),
+    index('bank_posting_group_changes_due_idx').on(t.companyId, t.effectiveFrom).where(sql`${t.appliedAt} IS NULL`),
+  ],
+);
+
 /** Where money sits: a bank account, a cash drawer, a mobile-money settlement account, a clearing account. */
 export const bankAccounts = pgTable(
   'bank_accounts',
@@ -6837,6 +7402,8 @@ export const bankAccounts = pgTable(
     feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, {
       onDelete: 'restrict',
     }),
+    /** The bank group it is in; empty is the default group. The group's fee and variance accounts replace this one's. */
+    postingGroupId: uuid('posting_group_id').references((): AnyPgColumn => bankPostingGroups.id, { onDelete: 'restrict' }),
     /** The provider account that fills this one (e.g. the Daraja paybill settling here). */
     providerConfigId: uuid('provider_config_id').references(() => paymentProviderConfigs.id, {
       onDelete: 'set null',
@@ -6940,6 +7507,8 @@ export const paymentMethods = pgTable(
       .references(() => paymentProviderConfigs.id, { onDelete: 'restrict' }),
     /** The branch this method belongs to. Empty = every branch. */
     branchId: uuid('branch_id').references(() => branches.id, { onDelete: 'set null' }),
+    /** The bank group it is in; empty follows the group of the bank account it pays into. */
+    postingGroupId: uuid('posting_group_id').references((): AnyPgColumn => bankPostingGroups.id, { onDelete: 'restrict' }),
     /** The G/L account its money posts to. */
     glAccountId: uuid('gl_account_id')
       .notNull()
@@ -6949,6 +7518,11 @@ export const paymentMethods = pgTable(
     channelNumber: text('channel_number'),
     /** customer_receipt | customer_refund | vendor_payment | vendor_receipt */
     usableFor: jsonb('usable_for').$type<string[]>().notNull().default(['customer_receipt']),
+    /** Where it may be offered: cash_sale | web_shop | van_sales | delivery_door | back_office (src/lib/payment-channels.ts). */
+    channels: jsonb('channels')
+      .$type<string[]>()
+      .notNull()
+      .default(['cash_sale', 'web_shop', 'van_sales', 'delivery_door', 'back_office']),
     settlementMode: text('settlement_mode')
       .$type<'immediate' | 'delayed' | 'on_statement'>()
       .notNull()
@@ -7011,6 +7585,43 @@ export const bankLedgerEntries = pgTable(
     index('bank_ledger_document_idx').on(t.documentId),
   ],
 );
+
+/**
+ * Money received through a bank or mobile-money account that the bank statement has not shown yet. The receipt is booked to the group's unreconciled
+ * receipts account; when the statement line is matched to it the amount moves to the cash or bank account, and when the match is undone it moves back.
+ * The accounts are kept here as they were when the money came in, so a later change to the group does not strand it.
+ */
+export const unreconciledReceipts = pgTable(
+  'unreconciled_receipts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    bankEntryId: bigint('bank_entry_id', { mode: 'number' }).notNull().references(() => bankLedgerEntries.id, { onDelete: 'restrict' }),
+    bankAccountId: uuid('bank_account_id').notNull().references(() => bankAccounts.id, { onDelete: 'restrict' }),
+    heldGlAccountId: uuid('held_gl_account_id').notNull().references(() => glAccounts.id, { onDelete: 'restrict' }),
+    bankGlAccountId: uuid('bank_gl_account_id').notNull().references(() => glAccounts.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 20, scale: 4 }).notNull(),
+    currency: text('currency').notNull(),
+    rate: numeric('rate', { precision: 20, scale: 10 }).notNull().default('1'),
+    /** The document whose register the money moves are posted under, so reversing that document reverses them too. */
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id').notNull(),
+    postingDate: date('posting_date', { mode: 'string' }).notNull(),
+    /** held: waiting for the statement. cleared: the statement showed it. voided: the receipt was reversed. */
+    state: text('state').$type<'held' | 'cleared' | 'voided'>().notNull().default('held'),
+    /** Counts each time it is cleared, so a clearing that was undone and made again has its own posting. */
+    cycle: integer('cycle').notNull().default(1),
+    clearedAt: timestamp('cleared_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('unreconciled_receipts_entry_uidx').on(t.bankEntryId),
+    index('unreconciled_receipts_held_idx').on(t.companyId, t.bankAccountId).where(sql`${t.state} = 'held'`),
+    index('unreconciled_receipts_source_idx').on(t.sourceType, t.sourceId),
+    check('unreconciled_receipts_state_chk', sql`${t.state} IN ('held','cleared','voided')`),
+  ],
+);
+
 
 export type ReceiptStatus = 'draft' | 'posted' | 'reversed' | 'cancelled';
 export type ChequeStatus = 'received' | 'deposited' | 'cleared' | 'bounced';
@@ -8507,6 +9118,45 @@ export const priceListLines = pgTable(
 );
 
 /**
+ * The price of one carton (or any other unit of an item that is not its base unit) in a price list. Kept apart from `price_list_lines`,
+ * which price the base unit, so everything that reads or changes those is untouched. `price` is for one of the unit; `tiers` count the
+ * unit too (a break at 5 is at 5 cartons). Changing a price closes the open row and adds a new one, as for base lines.
+ * Design: docs/architecture/unit-pricing.md.
+ */
+export const priceListUnitLines = pgTable(
+  'price_list_unit_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    priceListId: uuid('price_list_id')
+      .notNull()
+      .references(() => priceLists.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    unitId: uuid('unit_id')
+      .notNull()
+      .references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    price: numeric('price', { precision: 14, scale: 4 }).notNull(),
+    tiers: jsonb('tiers').$type<Tier[]>().notNull().default([]),
+    /** A soft floor for one of the unit, as for a base line. */
+    floorPrice: numeric('floor_price', { precision: 14, scale: 4 }),
+    validFrom: timestamp('valid_from', { withTimezone: true }).notNull().defaultNow(),
+    validTo: timestamp('valid_to', { withTimezone: true }),
+    reasonCode: text('reason_code'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('price_list_unit_lines_product_idx').on(t.productId, t.unitId, t.priceListId),
+    index('price_list_unit_lines_list_idx').on(t.priceListId, t.productId),
+    uniqueIndex('price_list_unit_lines_open_uidx')
+      .on(t.priceListId, t.productId, t.unitId)
+      .where(sql`${t.validTo} is null`),
+    check('price_list_unit_lines_price_chk', sql`${t.price} >= 0 AND (${t.floorPrice} IS NULL OR ${t.floorPrice} >= 0)`),
+  ],
+);
+
+/**
  * A rebate programme: money given back after the fact on what a customer buys over a period, at a
  * rate that steps up with the total. Editing a programme in force is not allowed; pause it first.
  */
@@ -9714,6 +10364,8 @@ export const providerTransactions = pgTable(
     currency: text('currency').notNull().default('KES'),
     payerMasked: text('payer_masked'),
     payerHash: text('payer_hash'),
+    /** The name Safaricom gave for the payer, shown to a cashier choosing which payment is the customer's. Never a phone number. */
+    payerName: text('payer_name'),
     shortcode: text('shortcode'),
     accountReference: text('account_reference'),
     occurredAt: timestamp('occurred_at', { withTimezone: true }),
@@ -11314,6 +11966,7 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     index('purchase_order_lines_po_idx').on(t.poId, t.position),
+    index('purchase_order_lines_product_idx').on(t.productId),
     check('purchase_order_lines_qty_chk', sql`${t.quantity} > 0 AND ${t.unitPrice} >= 0`),
     check('purchase_order_lines_discount_chk', sql`${t.discountPercent} BETWEEN 0 AND 100`),
   ],
@@ -11446,7 +12099,7 @@ export type VendorAdvancePaymentRow = typeof vendorAdvancePayments.$inferSelect;
 
 // ── Received goods notes (V-5, docs/architecture/vendor-management-module.md §10) ──
 
-export type RgnStatus = 'draft' | 'posted' | 'reversed' | 'cancelled';
+export type RgnStatus = 'draft' | 'awaiting_approval' | 'posted' | 'reversed' | 'cancelled';
 
 /** What arrived against one purchase order. A posted note never changes; a mistake is reversed. */
 export const rgns = pgTable(
@@ -11470,6 +12123,20 @@ export const rgns = pgTable(
     deliveryNoteNo: text('delivery_note_no').notNull(),
     vehicle: text('vehicle'),
     notes: text('notes'),
+    /** Where the accepted goods went. Empty means the company's default receiving place. */
+    locationId: uuid('location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
+    /** Notes of one vendor delivery that carried goods for several orders share a group. */
+    groupId: uuid('group_id'),
+    /** `walk_in`: goods that came without an order; the order was made at the dock and is marked so. */
+    source: text('source').notNull().default('order'),
+    /** Who handed the note in for approval, who agreed, and what made it need a second person. */
+    submittedBy: text('submitted_by'),
+    approvedBy: text('approved_by'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    approvalReasons: text('approval_reasons'),
+    /** Chilled or frozen goods: the temperature measured on arrival, and the number on the seal of the vehicle or container. */
+    temperatureC: numeric('temperature_c', { precision: 5, scale: 1 }),
+    sealNo: text('seal_no'),
     receivedBy: text('received_by'),
     createdBy: text('created_by'),
     postedAt: timestamp('posted_at', { withTimezone: true }),
@@ -11485,12 +12152,15 @@ export const rgns = pgTable(
       .on(t.companyId, t.number)
       .where(sql`${t.number} IS NOT NULL`),
     // A vendor's delivery note is received once: the same note number cannot be posted twice.
+    // One delivery note may carry goods for several orders, so it is received once for each order.
     uniqueIndex('rgns_delivery_note_uidx')
-      .on(t.vendorId, sql`lower(${t.deliveryNoteNo})`)
+      .on(t.vendorId, sql`lower(${t.deliveryNoteNo})`, t.poId)
       .where(sql`${t.status} = 'posted'`),
+    index('rgns_group_idx').on(t.groupId),
+    check('rgns_source_chk', sql`${t.source} IN ('order','walk_in')`),
     index('rgns_po_idx').on(t.poId),
     index('rgns_company_status_idx').on(t.companyId, t.status, t.createdAt),
-    check('rgns_status_chk', sql`${t.status} IN ('draft','posted','reversed','cancelled')`),
+    check('rgns_status_chk', sql`${t.status} IN ('draft','awaiting_approval','posted','reversed','cancelled')`),
   ],
 );
 
@@ -11516,6 +12186,19 @@ export const rgnLines = pgTable(
     lotExpiresOn: date('lot_expires_on'),
     /** The vendor's own batch number, when it differs from the one we use. */
     supplierLot: text('supplier_lot'),
+    /** The unit the goods were counted in at the dock, and how many of the item's own unit it holds. Empty means the item's own unit. */
+    unitId: uuid('unit_id').references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    unitSize: numeric('unit_size', { precision: 24, scale: 10 }),
+    /** The bin the accepted goods were put into, for a place that uses bins. */
+    binId: uuid('bin_id').references(() => stockBins.id, { onDelete: 'restrict' }),
+    /** What happens to refused goods, copied from the reason when the note was written: `return` (the vendor takes them back) or `dispose` (we destroy them and claim). */
+    disposition: text('disposition'),
+    /** Part of the accepted goods held for inspection: put into the quarantine place, owned but not for sale. */
+    heldQuantity: numeric('held_quantity', { precision: 16, scale: 3 }).notNull().default('0'),
+    heldLocationId: uuid('held_location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
+    /** Received under duty suspension: the shelf part went to the bonded place, not the usual one. */
+    inBond: boolean('in_bond').notNull().default(false),
+    bondedLocationId: uuid('bonded_location_id').references(() => stockLocations.id, { onDelete: 'restrict' }),
     // Kept by supplier invoices (V-6): how much of the accepted quantity has been invoiced.
     invoicedQuantity: numeric('invoiced_quantity', { precision: 16, scale: 3 })
       .notNull()
@@ -11538,7 +12221,107 @@ export const rgnLines = pgTable(
       sql`${t.delivered} > 0 AND ${t.accepted} >= 0 AND ${t.rejected} >= 0 AND ${t.accepted} + ${t.rejected} = ${t.delivered}`,
     ),
     check('rgn_lines_reason_chk', sql`${t.rejected} = 0 OR ${t.rejectReason} IS NOT NULL`),
+    check('rgn_lines_bond_chk', sql`NOT ${t.inBond} OR ${t.bondedLocationId} IS NOT NULL`),
+    check('rgn_lines_held_chk', sql`${t.heldQuantity} >= 0 AND ${t.heldQuantity} <= ${t.accepted}`),
+    check('rgn_lines_disposition_chk', sql`${t.disposition} IS NULL OR ${t.disposition} IN ('return','dispose')`),
+    check('rgn_lines_unit_chk', sql`(${t.unitId} IS NULL) = (${t.unitSize} IS NULL) AND (${t.unitSize} IS NULL OR ${t.unitSize} > 0)`),
   ],
+);
+
+/** Charges listed on a note while goods are received (freight, duty, excise). They become landed cost drafts when the note is posted. */
+export const rgnCharges = pgTable(
+  'rgn_charges',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    rgnId: uuid('rgn_id').notNull().references(() => rgns.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    description: text('description').notNull(),
+    reference: text('reference').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    method: text('method').notNull().default('value'),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    index('rgn_charges_rgn_idx').on(t.rgnId),
+    check('rgn_charges_amount_chk', sql`${t.amount} > 0`),
+    check('rgn_charges_method_chk', sql`${t.method} IN ('value','quantity','weight','volume')`),
+  ],
+);
+
+/** Excise or duty stamps received on a delivery, as a range of serial numbers. Used and destroyed stamps are counted off the range. */
+export const exciseStampRanges = pgTable(
+  'excise_stamp_ranges',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    rgnLineId: uuid('rgn_line_id').notNull().references(() => rgnLines.id, { onDelete: 'cascade' }),
+    prefix: text('prefix').notNull().default(''),
+    fromSerial: bigint('from_serial', { mode: 'number' }).notNull(),
+    toSerial: bigint('to_serial', { mode: 'number' }).notNull(),
+    usedCount: integer('used_count').notNull().default(0),
+    destroyedCount: integer('destroyed_count').notNull().default(0),
+    lastNote: text('last_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('excise_stamp_ranges_serial_idx').on(t.companyId, t.prefix, t.fromSerial),
+    index('excise_stamp_ranges_line_idx').on(t.rgnLineId),
+    check('excise_stamp_ranges_order_chk', sql`${t.fromSerial} >= 0 AND ${t.toSerial} >= ${t.fromSerial}`),
+    check('excise_stamp_ranges_counts_chk', sql`${t.usedCount} >= 0 AND ${t.destroyedCount} >= 0 AND ${t.usedCount} + ${t.destroyedCount} <= ${t.toSerial} - ${t.fromSerial} + 1`),
+  ],
+);
+
+/** Photographs and papers kept with a note: the vendor's delivery note, damaged goods, the temperature reading. */
+export const rgnAttachments = pgTable(
+  'rgn_attachments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    rgnId: uuid('rgn_id').notNull().references(() => rgns.id, { onDelete: 'cascade' }),
+    fileId: uuid('file_id').notNull().references(() => vendorFiles.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull().default('other'),
+    note: text('note'),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('rgn_attachments_rgn_idx').on(t.rgnId), check('rgn_attachments_kind_chk', sql`${t.kind} IN ('delivery_note','damage','temperature','other')`)],
+);
+
+/** What a vendor says is on its way against an order, before it arrives: the delivery note number, the vehicle, and how much of each line. */
+export const poAsns = pgTable(
+  'po_asns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    poId: uuid('po_id').notNull().references(() => purchaseOrders.id, { onDelete: 'restrict' }),
+    vendorId: uuid('vendor_id').notNull().references(() => vendors.id, { onDelete: 'restrict' }),
+    status: text('status').notNull().default('open'),
+    deliveryNoteNo: text('delivery_note_no').notNull(),
+    shipsOn: date('ships_on', { mode: 'string' }),
+    expectedOn: date('expected_on', { mode: 'string' }),
+    vehicle: text('vehicle'),
+    notes: text('notes'),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('po_asns_po_idx').on(t.poId, t.status),
+    uniqueIndex('po_asns_open_uidx').on(t.vendorId, sql`lower(${t.deliveryNoteNo})`, t.poId).where(sql`${t.status} = 'open'`),
+    check('po_asns_status_chk', sql`${t.status} IN ('open','received','cancelled')`),
+  ],
+);
+
+export const poAsnLines = pgTable(
+  'po_asn_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    asnId: uuid('asn_id').notNull().references(() => poAsns.id, { onDelete: 'cascade' }),
+    poLineId: uuid('po_line_id').notNull().references(() => purchaseOrderLines.id, { onDelete: 'restrict' }),
+    quantity: numeric('quantity', { precision: 16, scale: 3 }).notNull(),
+    lotCode: text('lot_code'),
+    expiresOn: date('expires_on', { mode: 'string' }),
+  },
+  (t) => [index('po_asn_lines_asn_idx').on(t.asnId), uniqueIndex('po_asn_lines_uidx').on(t.asnId, t.poLineId), check('po_asn_lines_qty_chk', sql`${t.quantity} > 0`)],
 );
 
 export type RgnRow = typeof rgns.$inferSelect;
@@ -13055,7 +13838,7 @@ export const landedCosts = pgTable(
     /** In the books' own currency. */
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     /** How it is spread: by the value of the goods, or by their quantity. */
-    method: text('method').$type<'value' | 'quantity'>().notNull().default('value'),
+    method: text('method').$type<'value' | 'quantity' | 'weight' | 'volume'>().notNull().default('value'),
     createdBy: text('created_by'),
     postedBy: text('posted_by'),
     postedAt: timestamp('posted_at', { withTimezone: true }),
@@ -13073,7 +13856,7 @@ export const landedCosts = pgTable(
       .where(sql`${t.status} <> 'cancelled'`),
     index('landed_costs_rgn_idx').on(t.rgnId),
     check('landed_costs_status_chk', sql`${t.status} IN ('draft','posted','cancelled')`),
-    check('landed_costs_method_chk', sql`${t.method} IN ('value','quantity')`),
+    check('landed_costs_method_chk', sql`${t.method} IN ('value','quantity','weight','volume')`),
     check('landed_costs_amount_chk', sql`${t.amount} > 0`),
     check(
       'landed_costs_poster_chk',

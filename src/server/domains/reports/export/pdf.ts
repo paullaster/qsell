@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { usable } from '@/lib/values';
 import { stripControls } from './sanitize';
 import { displayText, type ColumnKind, type ExportFacts, type ExportTable } from './table';
 
@@ -22,6 +23,12 @@ type Doc = InstanceType<typeof PDFDocument>;
 
 const isNumeric = (kind: ColumnKind): boolean =>
   kind === 'money' || kind === 'count' || kind === 'percent';
+
+/** A cell as printed. A stand-in word where a value was missing ("N/A", "Not given", a lone dash) is left blank. */
+const shown = (cell: Parameters<typeof displayText>[0], kind: ColumnKind): string => {
+  const text = displayText(cell, kind);
+  return typeof cell === 'string' && !usable(text) ? '' : text;
+};
 
 const clip = (text: string): string => {
   const clean = stripControls(text);
@@ -62,8 +69,8 @@ export function buildPdf(table: ExportTable, facts: ExportFacts): Promise<Buffer
     const bottom = pageH - MARGIN - FOOTER_H;
 
     const kinds = table.columns.map((c) => c.kind);
-    const body = table.rows.map((row) => row.map((cell, i) => clip(displayText(cell, kinds[i] ?? 'text'))));
-    const totals = table.totals?.map((cell, i) => clip(displayText(cell, kinds[i] ?? 'text')));
+    const body = table.rows.map((row) => row.map((cell, i) => clip(shown(cell, kinds[i] ?? 'text'))));
+    const totals = table.totals?.map((cell, i) => clip(shown(cell, kinds[i] ?? 'text')));
     const labels = table.columns.map((c) => clip(c.label));
 
     const widths = columnWidths(doc, kinds, labels, body, totals, width);

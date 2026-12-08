@@ -29,6 +29,12 @@ describe('when money can be collected', () => {
     expect(collectProblem({ ...ok, owed: 0 })).toContain('owes nothing');
     expect(collectProblem({ ...ok, amount: 1000.01 })).toContain('cannot collect more');
   });
+  it('takes more than is owed when the company allows it, and still needs the day out and the visit under way', () => {
+    expect(collectProblem({ ...ok, owed: 0, acceptExtra: true })).toBeNull();
+    expect(collectProblem({ ...ok, amount: 5000, acceptExtra: true })).toBeNull();
+    expect(collectProblem({ ...ok, amount: 5000, acceptExtra: false })).toContain('cannot collect more');
+    expect(collectProblem({ ...ok, acceptExtra: true, dayStatus: 'loading' })).toContain('while the day is out');
+  });
   it('puts only cash into the till', () => {
     expect(goesIntoTill('cash')).toBe(true);
     expect(goesIntoTill('mobile_money')).toBe(false);

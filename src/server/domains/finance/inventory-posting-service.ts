@@ -9,6 +9,7 @@ import type { PostingRequest } from './domain/types';
 import type { PostingEngine, Tx } from './engine';
 import { FinanceError, type FinanceContext } from './errors';
 import type { PostingSetupService } from './posting-setup-service';
+import { groupCodesInUse, groupCodesOf } from './item-posting-groups';
 
 import { has, required } from '@/lib/values';
 
@@ -92,7 +93,9 @@ export class InventoryPostingService {
     if (s.inventoryGlGoLive === null || row.eventDate < s.inventoryGlGoLive) return { kind: 'skipped', registerId: null, reason: 'The change happened before stock went into the books.' };
     const plan = planChange({ kind: row.kind, changeType: row.changeType, valueCents: toCents(row.value) });
     if (plan === null) return { kind: 'skipped', registerId: null, reason: 'The goods had no cost, so there is nothing to post.' };
-    const accounts = await this.accountsFor(row.companyId, s, row.eventDate, [plan.debit, plan.credit]);
+    // The item's own posting group when it has one; otherwise the company's default group.
+    const group = (await groupCodesOf(tx, row.companyId, [row.productId])).get(row.productId) ?? s.defaultProductGroup;
+    const accounts = await this.accountsFor(row.companyId, s, row.eventDate, [plan.debit, plan.credit], group);
     const [product] = await tx.select({ name: products.name, sku: products.sku }).from(products).where(eq(products.id, row.productId));
     const what = product === undefined ? row.productId : `${product.sku} ${product.name}`;
     const req: PostingRequest = {
@@ -118,12 +121,12 @@ export class InventoryPostingService {
     return { kind: 'posted', registerId };
   }
 
-  /** The account for each side, from the general posting setup of the company's default groups on the day. */
-  private async accountsFor(companyId: string, s: Awaited<ReturnType<InventoryPostingService['settings']>>, date: string, sides: Side[]): Promise<Map<Side, string>> {
+  /** The account for each side, from the general posting setup of the company's default business group and the given product group (the company's default unless the item has its own) on the day. */
+  private async accountsFor(companyId: string, s: Awaited<ReturnType<InventoryPostingService['settings']>>, date: string, sides: Side[], group: string = s.defaultProductGroup): Promise<Map<Side, string>> {
     const out = new Map<Side, string>();
     for (const side of new Set(sides)) {
       try {
-        out.set(side, (await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, side, date)).accountId);
+        out.set(side, (await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, group, side, date)).accountId);
       } catch (error) {
         throw new FinanceError('POSTING_SETUP_MISSING', error instanceof Error ? error.message : 'Posting setup is incomplete.');
       }
@@ -138,15 +141,29 @@ export class InventoryPostingService {
     if (!s) return readinessChecks({ financeSetUp: false, missing: [], live: false, failed: 0 });
     const missing: string[] = [];
     const today = businessDate();
-    for (const purpose of PURPOSES) {
-      try {
-        await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, purpose, today);
-      } catch {
-        missing.push(purpose);
+    // The default group, and every group an item was given: stock of an item whose group is half set up would fail to post.
+    const groups = [s.defaultProductGroup, ...(await groupCodesInUse(this.db, companyId)).filter((g) => g !== s.defaultProductGroup)];
+    for (const group of groups) {
+      for (const purpose of PURPOSES) {
+        try {
+          await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, group, purpose, today);
+        } catch {
+          missing.push(group === s.defaultProductGroup ? purpose : `${purpose} (${group})`);
+        }
       }
     }
     const [failed] = await this.db.select({ n: sql<number>`count(*)::int` }).from(financeInventoryEvents).where(and(eq(financeInventoryEvents.companyId, companyId), eq(financeInventoryEvents.status, 'failed')));
     return readinessChecks({ financeSetUp: true, missing, live: s.inventoryGlGoLive !== null, failed: failed?.n ?? 0 });
+  }
+
+  /** The stock on hand at cost, in cents, for each product posting group (null: items with no group of their own). */
+  async stockValueByGroup(companyId: string, w: DrizzleDb | Tx = this.db): Promise<{ group: string | null; cents: number }[]> {
+    const rows = await w.execute<{ code: string | null; cents: string }>(sql`
+      SELECT g.code AS code, COALESCE(SUM(ROUND(p.stock_quantity::numeric * p.cost_price * 100)), 0)::numeric(30,0)::text AS cents
+      FROM products p LEFT JOIN product_posting_groups g ON g.id = p.product_posting_group_id AND g.company_id = ${companyId}::uuid
+      WHERE p.stock_quantity <> 0
+      GROUP BY g.code`);
+    return [...rows].map((r) => ({ group: r.code, cents: Number(r.cents) })).filter((r) => r.cents !== 0);
   }
 
   /** What the goods on the shelves are worth at cost, in cents: units on hand × cost per unit, product by product. */
@@ -173,10 +190,18 @@ export class InventoryPostingService {
       if (offset?.type !== 'posting' || offset.blocked) throw new FinanceError('OFFSET_INVALID', 'Choose a postable equity account for the opening balance.');
       if (offset.category !== 'equity') throw new FinanceError('OFFSET_INVALID', `${offset.no} ${offset.name} is not an equity account.`);
       const today = businessDate();
-      const openingCents = await this.stockValueCents(tx);
-      if (openingCents !== 0) {
-        const inventory = (await this.accountsFor(ctx.companyId, s, today, ['inventory'])).get('inventory');
-        const debit = openingCents > 0;
+      const byGroup = await this.stockValueByGroup(ctx.companyId, tx);
+      const openingCents = byGroup.reduce((n, g) => n + g.cents, 0);
+      if (byGroup.length > 0) {
+        // One line per group the stock belongs to (items with no group of their own are in the default group), against one offset.
+        const merged = new Map<string, number>();
+        for (const g of byGroup) merged.set(g.group ?? s.defaultProductGroup, (merged.get(g.group ?? s.defaultProductGroup) ?? 0) + g.cents);
+        const lines: { accountId: string; debit: string; credit: string; description: string }[] = [];
+        for (const [group, cents] of merged) {
+          const inventory = (await this.accountsFor(ctx.companyId, s, today, ['inventory'], group)).get('inventory');
+          lines.push({ accountId: required(inventory), debit: cents > 0 ? fromCents(cents) : '0', credit: cents > 0 ? '0' : fromCents(-cents), description: merged.size === 1 ? 'Opening stock at cost' : `Opening stock at cost (${group})` });
+        }
+        if (openingCents !== 0) lines.push({ accountId: offset.id, debit: openingCents > 0 ? '0' : fromCents(-openingCents), credit: openingCents > 0 ? fromCents(openingCents) : '0', description: 'Opening stock offset' });
         await this.engine.post(
           {
             companyId: ctx.companyId,
@@ -188,10 +213,7 @@ export class InventoryPostingService {
             currency: s.baseCurrency,
             rate: '1',
             rateSource: 'base',
-            lines: [
-              { accountId: required(inventory), debit: debit ? fromCents(openingCents) : '0', credit: debit ? '0' : fromCents(-openingCents), description: 'Opening stock at cost' },
-              { accountId: offset.id, debit: debit ? '0' : fromCents(-openingCents), credit: debit ? fromCents(openingCents) : '0', description: 'Opening stock offset' },
-            ],
+            lines,
             chainKey: 'general',
             origin: ctx.origin,
             source: { type: 'inventory_go_live', id: ctx.companyId },
@@ -225,11 +247,18 @@ export class InventoryPostingService {
   async reconciliation(companyId: string) {
     const s = await this.settings(this.db, companyId);
     const live = s.inventoryGlGoLive !== null;
-    const inventory = live ? (await this.accountsFor(companyId, s, businessDate(), ['inventory'])).get('inventory') : undefined;
+    // The default group's inventory account and that of every group an item was given (several groups may share one account).
+    const accounts = new Set<string>();
+    if (live) {
+      for (const group of [s.defaultProductGroup, ...(await groupCodesInUse(this.db, companyId))]) {
+        const account = (await this.accountsFor(companyId, s, businessDate(), ['inventory'], group)).get('inventory');
+        if (account !== undefined) accounts.add(account);
+      }
+    }
     const [gl, shelves, waiting] = await Promise.all([
-      inventory === undefined
+      accounts.size === 0
         ? Promise.resolve(0)
-        : this.db.execute<{ net: string }>(sql`SELECT COALESCE(SUM(base_debit - base_credit), 0)::text AS net FROM gl_account_balances WHERE company_id = ${companyId}::uuid AND account_id = ${inventory}::uuid`).then((r) => toCents(Number(r[0]?.net ?? 0).toFixed(2))),
+        : this.db.execute<{ net: string }>(sql`SELECT COALESCE(SUM(base_debit - base_credit), 0)::text AS net FROM gl_account_balances WHERE company_id = ${companyId}::uuid AND account_id IN (${sql.join([...accounts].map((a) => sql`${a}::uuid`), sql`, `)})`).then((r) => toCents(Number(r[0]?.net ?? 0).toFixed(2))),
       this.stockValueCents(),
       this.db
         .select({ n: sql<string>`COALESCE(SUM(${financeInventoryEvents.value}), 0)::text`, count: sql<number>`count(*)::int` })

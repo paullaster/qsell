@@ -1709,6 +1709,188 @@
       "when": 1796392542941,
       "tag": "0243_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1796448159186,
+      "tag": "0244_item_card_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1796452339407,
+      "tag": "0245_item_barcodes",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1796490820348,
+      "tag": "0246_item_replenishment",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1796494456861,
+      "tag": "0247_item_document_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1796497150888,
+      "tag": "0248_item_posting_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1796502617043,
+      "tag": "0249_credit_note_line_product_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1796533339077,
+      "tag": "0250_unit_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1796535131417,
+      "tag": "0251_price_list_unit_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1796547537205,
+      "tag": "0252_shop_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1796591412996,
+      "tag": "0253_hs_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1796592312630,
+      "tag": "0254_payment_method_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1796592651606,
+      "tag": "0255_counter_prompts",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1796615865255,
+      "tag": "0256_till_other_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1796617257989,
+      "tag": "0257_received_payment_payer_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1796619004061,
+      "tag": "0258_staff_debtors_and_unverified_mpesa",
+      "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1796647122881,
+      "tag": "0259_unverified_for_collections_and_offline",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1796647340659,
+      "tag": "0260_van_cash_and_payment_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1796652229996,
+      "tag": "0261_stock_adjustments",
+      "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1796671229975,
+      "tag": "0262_posting_group_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1796695976552,
+      "tag": "0263_receiving_worksheet",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1796699222951,
+      "tag": "0264_receiving_rules_and_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796700461025,
+      "tag": "0265_receiving_charges_and_bond",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796701029803,
+      "tag": "0266_excise_stamps_and_containers",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1796710833870,
+      "tag": "0267_receiving_evidence_and_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1796711314067,
+      "tag": "0268_bank_posting_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1796714091266,
+      "tag": "0269_unreconciled_receipts",
+      "breakpoints": true
     }
   ]
 }

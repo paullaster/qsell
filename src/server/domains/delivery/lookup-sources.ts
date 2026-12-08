@@ -301,7 +301,7 @@ const doorCashMethods = tableSource({
   select: { code: paymentMethods.code },
   scope: ({ filters, companyId }) => {
     acceptFilters(filters, {});
-    return [and(eq(paymentMethods.companyId, companyId), eq(paymentMethods.kind, 'cash'), eq(paymentMethods.enabled, true)) ?? sql`false`];
+    return [and(eq(paymentMethods.companyId, companyId), eq(paymentMethods.kind, 'cash'), eq(paymentMethods.enabled, true), sql`${paymentMethods.channels} @> '["delivery_door"]'::jsonb`) ?? sql`false`];
   },
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
 });

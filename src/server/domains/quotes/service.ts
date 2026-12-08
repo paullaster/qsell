@@ -1112,7 +1112,9 @@ export class SalesQuoteService {
     const itemFor = (i: number) => {
       const line = input.lines[i]!;
       const product = products.get(line.productId)!;
-      return priceItemFor(product, line.quantity);
+      // A line in a unit (a carton) is priced by the unit's own price when the item has one, as every sale is.
+      const unit = lineUnits[i]?.unit;
+      return priceItemFor(product, line.quantity, unit);
     };
     const priced = await getContainer().pricing.priceLines(
       companyId,
@@ -1263,10 +1265,14 @@ export class SalesQuoteService {
       // A price typed per crate is worth exactly that per crate: it is not rounded through the price per kg.
       const lineUnit = required(lineUnits[index], 'the unit of a line');
       const typedPrice = afterRules === undefined && result === undefined ? lineUnit.enteredUnitPrice : null;
+      // A unit priced by the engine keeps the engine's exact total (a carton at 1,300 times 100 is 130,000, not 129,999.96).
+      const exactFromEngine = lineUnit.unit !== undefined && afterRules === undefined && result?.lineTotal != null ? result.lineTotal : null;
       const beforeDiscount =
-        typedPrice !== null && lineUnit.enteredQuantity !== null
-          ? typedPrice * lineUnit.enteredQuantity
-          : unitPrice * line.quantity;
+        exactFromEngine !== null
+          ? exactFromEngine
+          : typedPrice !== null && lineUnit.enteredQuantity !== null
+            ? typedPrice * lineUnit.enteredQuantity
+            : unitPrice * line.quantity;
       const orderPct = orderBasket.lines[index]?.orderPercent ?? 0;
       const discountedGross =
         beforeDiscount *

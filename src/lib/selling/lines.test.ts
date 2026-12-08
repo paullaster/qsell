@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineShown, listEstimate, payloadLine, pricedFor, quantityOf, readTypedPrice, readyToPlace, type DocLine } from './lines';
+import { changeLineUnit, lineShown, listEstimate, payloadLine, pricedFor, quantityOf, readTypedPrice, readyToPlace, type DocLine } from './lines';
 
 const line = (over: Partial<DocLine> = {}): DocLine => ({ key: 'a', productId: 'p1', name: 'Solar panel', quantity: '2', listPrice: 1000, ...over });
 
@@ -65,5 +65,38 @@ describe('readTypedPrice', () => {
     expect(readTypedPrice('1,200')).toBeNull();
     expect(readTypedPrice('1200.456')).toBe(1200.46);
     for (const t of ['', '0', '-5', 'x']) expect(readTypedPrice(t)).toBeNull();
+  });
+});
+
+describe('a line in a unit of the item', () => {
+  const base = { key: 'k1', productId: 'p1', name: 'Tea', quantity: '2', listPrice: 100, basePrice: 100, baseUnit: 'PC' };
+  const carton = { id: 'u-ct', code: 'CT', size: 12, price: null };
+
+  it('moves to the unit with the pieces\' price times its size as the guide, and sends the unit', () => {
+    const moved = changeLineUnit(base, carton);
+    expect(moved.unit).toEqual({ id: 'u-ct', code: 'CT', size: 12 });
+    expect(moved.listPrice).toBe(1200);
+    expect(payloadLine(moved)).toMatchObject({ productId: 'p1', quantity: 2, unitId: 'u-ct' });
+  });
+  it('uses the price set for the unit as the guide when there is one', () => {
+    expect(changeLineUnit(base, { ...carton, price: 1100 }).listPrice).toBe(1100);
+  });
+  it('drops a price or discount typed for the old unit, because it was for one of that unit', () => {
+    const moved = changeLineUnit({ ...base, price: 90, discount: { kind: 'percent', value: 5 } }, carton);
+    expect(moved.price).toBeUndefined();
+    expect(moved.discount).toBeUndefined();
+  });
+  it('goes back to the base unit, with no unit sent and the base price as the guide', () => {
+    const back = changeLineUnit(changeLineUnit(base, carton), null);
+    expect(back.unit).toBeUndefined();
+    expect(back.listPrice).toBe(100);
+    expect(payloadLine(back)).not.toHaveProperty('unitId');
+  });
+  it('finds its priced answer by the quantity in base units, and shows what one unit came to', () => {
+    const line = changeLineUnit({ ...base, quantity: '3' }, { ...carton, price: 1300 });
+    const priced = { subtotal: 3900, tax: 0, total: 3900, lines: [{ productId: 'p1', quantity: 36, unitPrice: 108.3333, lineTotal: 3900, unit: { code: 'CT', count: 3, unitPrice: 1300 } }] };
+    const [answer] = pricedFor(priced, [line]);
+    expect(answer?.lineTotal).toBe(3900);
+    expect(lineShown(line, answer ?? null)).toMatchObject({ unit: 1300, total: 3900 });
   });
 });

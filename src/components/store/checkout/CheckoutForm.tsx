@@ -151,7 +151,7 @@ export function CheckoutForm({ lines, packages = [], defaultCountry, submitting,
   };
 
   const items: BasketItem[] = [
-    ...lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),
+    ...lines.map((l) => ({ productId: l.product.id, ...(l.unit === undefined ? {} : { unitId: l.unit.id }), quantity: l.quantity })),
     ...packages.map((p) => ({ productId: p.productId, quantity: p.servings, package: { picks: p.picks, ...(p.note === undefined || p.note === '' ? {} : { note: p.note }) } })),
   ];
   const delivery = useShopDelivery({ items, county: countyOrState, town: city, area, country, couponCodes, onPin: followPin });

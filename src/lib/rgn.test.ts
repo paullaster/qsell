@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptedOf, batchProblem, checkRgnHeader, checkRgnLine, lotInputOf, mostAcceptable, receiptStatus, sameUnit } from './rgn';
+import { acceptedOf, resolveRule, baseOfCounted, batchProblem, countedInWords, countedOfBase, checkRgnHeader, checkRgnLine, lotInputOf, mostAcceptable, receiptStatus, sameUnit } from './rgn';
 
 describe('rgn rules', () => {
   it('needs a date and the vendor’s delivery note number', () => {
@@ -53,5 +53,45 @@ describe('rgn rules', () => {
     expect(sameUnit('KG', { code: 'kg', name: 'Kilogram', symbol: 'kg' })).toBe(true);
     expect(sameUnit('Kilogram', { code: 'kg', name: 'Kilogram', symbol: null })).toBe(true);
     expect(sameUnit('box', { code: 'kg', name: 'Kilogram', symbol: 'kg' })).toBe(false);
+  });
+  it('counts a case into the item’s own unit and back', () => {
+    expect(baseOfCounted('12', 24)).toBe('288');
+    expect(baseOfCounted('2.5', 12)).toBe('30');
+    expect(baseOfCounted('0.333', 3)).toBe('0.999');
+    expect(countedOfBase('288', 24)).toBe('12');
+    expect(countedOfBase('30', 12)).toBe('2.5');
+  });
+  it('says what a count in another unit comes to, and nothing for the item’s own unit', () => {
+    expect(countedInWords('12', 24, 'case', 'bottle')).toBe('12 case = 288 bottle');
+    expect(countedInWords('12', 1, 'bottle', 'bottle')).toBeNull();
+    expect(countedInWords('', 24, 'case', 'bottle')).toBeNull();
+    expect(countedInWords('abc', 24, 'case', 'bottle')).toBeNull();
+  });
+  it('works out the rule for a vendor and a category, most specific first, blank figures falling through', () => {
+    const company = { overPercent: 2, minShelfLifeDays: 0 };
+    const rules = [
+      { vendorId: 'v1', categoryId: 'beer', overPercent: 10, minShelfLifeDays: null },
+      { vendorId: 'v1', categoryId: null, overPercent: 5, minShelfLifeDays: 30 },
+      { vendorId: null, categoryId: 'beer', overPercent: 1, minShelfLifeDays: 90 },
+    ];
+    expect(resolveRule(rules, 'v1', 'beer', company)).toEqual({ overPercent: 10, minShelfLifeDays: 30 });
+    expect(resolveRule(rules, 'v1', 'wine', company)).toEqual({ overPercent: 5, minShelfLifeDays: 30 });
+    expect(resolveRule(rules, 'v2', 'beer', company)).toEqual({ overPercent: 1, minShelfLifeDays: 90 });
+    expect(resolveRule(rules, 'v2', 'wine', company)).toEqual(company);
+    expect(resolveRule(rules, 'v2', null, company)).toEqual(company);
+  });
+  it('checks a held quantity', () => {
+    const l = { poLineId: 'x', delivered: '10', rejected: '2', rejectReason: 'damaged' };
+    expect(checkRgnLine({ ...l, held: '8' })).toEqual({});
+    expect(checkRgnLine({ ...l, held: '9' }).held).toContain('cannot hold more');
+    expect(checkRgnLine({ ...l, held: 'x' }).held).toContain('quantity held');
+  });
+  it('checks the temperature and seal on a delivery header', () => {
+    const h = { receivedDate: '2026-12-08', deliveryNoteNo: 'DN-1', vehicle: '', notes: '' };
+    expect(checkRgnHeader({ ...h, temperatureC: '4', sealNo: 'S-77' })).toEqual({});
+    expect(checkRgnHeader({ ...h, temperatureC: '-18.5' })).toEqual({});
+    expect(checkRgnHeader({ ...h, temperatureC: 'warm' }).temperatureC).toContain('degrees');
+    expect(checkRgnHeader({ ...h, temperatureC: '99' }).temperatureC).toContain('degrees');
+    expect(checkRgnHeader({ ...h, sealNo: 'x'.repeat(41) }).sealNo).toContain('40');
   });
 });

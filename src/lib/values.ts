@@ -7,6 +7,15 @@
 /** True for a text that has something in it. It also tells the compiler the value is a string from then on. */
 export const has = (value: string | null | undefined): value is string => value !== null && value !== undefined && value !== '';
 
+/**
+ * Words people (or old forms) put where a value was missing. A printout or a screen never shows them: a missing value is left out.
+ * "N" and "-" alone are placeholders; so are "N/A", "none" and "not given".
+ */
+const PLACEHOLDER_TEXT = /^(?:n\/?a|n|none|nil|null|undefined|unknown|tbd|not\s+(?:given|provided|specified|available|applicable)|[-\u2013\u2014.?]+)$/i;
+
+/** True for a text that says something real: it has something in it and is not a stand-in such as "Not given" or "N/A". */
+export const usable = (value: string | null | undefined): value is string => value !== null && value !== undefined && value.trim() !== '' && !PLACEHOLDER_TEXT.test(value.trim());
+
 /** The text, or null when there is none. */
 export const emptyToNull = (value: string | null | undefined): string | null => (has(value) ? value : null);
 
@@ -78,5 +87,5 @@ export function filledStrings(record: Record<string, unknown> | null | undefined
 /** "Label: value" for a printed page, or null when there is no value (blank or only spaces), so a label is never printed alone. */
 export function labelled(label: string, value: string | null | undefined): string | null {
   const text = value?.trim() ?? '';
-  return text === '' ? null : `${label}${text}`;
+  return usable(text) ? `${label}${text}` : null;
 }

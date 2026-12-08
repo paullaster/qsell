@@ -1,5 +1,6 @@
 'use server';
 
+import { lineKey, readUnitId } from '@/lib/shop-units';
 import type { PublicProduct } from '@/types/index';
 import { parseStorefrontQuery, type StorefrontCategory, type StorefrontPage, type SearchParamsInput } from '@/lib/storefront-search';
 import { MAX_CART_LOOKUP, StorefrontCatalog } from './storefront-service';
@@ -25,12 +26,12 @@ export async function storefrontCategoriesAction(): Promise<StorefrontCategory[]
 }
 
 /** One entry of a cart check: an id, or an id with the quantity wanted. Anything else is skipped. */
-function readCartEntry(entry: unknown): { id: string | null; quantity: number | null } {
+function readCartEntry(entry: unknown): { id: string | null; quantity: number | null; unitId: string | undefined } {
   const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : null;
   const id = typeof entry === 'string' ? entry : record?.id;
-  if (typeof id !== 'string' || id.length === 0 || id.length > 100) return { id: null, quantity: null };
+  if (typeof id !== 'string' || id.length === 0 || id.length > 100) return { id: null, quantity: null, unitId: undefined };
   const quantity = Number(record?.quantity);
-  return { id, quantity: Number.isFinite(quantity) && quantity > 0 && quantity < 1_000_000 ? quantity : null };
+  return { id, quantity: Number.isFinite(quantity) && quantity > 0 && quantity < 1_000_000 ? quantity : null, unitId: readUnitId(record?.unitId) };
 }
 
 /**
@@ -42,10 +43,11 @@ export async function productsByIdsAction(raw: unknown): Promise<PublicProduct[]
   const ids: string[] = [];
   const quantities = new Map<string, number>();
   for (const entry of raw.slice(0, MAX_CART_LOOKUP)) {
-    const { id, quantity } = readCartEntry(entry);
+    const { id, quantity, unitId } = readCartEntry(entry);
     if (id === null) continue;
     ids.push(id);
-    if (quantity !== null) quantities.set(id, quantity);
+    // A line in a unit (a carton) is priced at its own count, apart from the same product's pieces.
+    if (quantity !== null) quantities.set(lineKey(id, unitId), quantity);
   }
   return await StorefrontCatalog.productsByIds(ids, quantities);
 }
@@ -63,8 +65,8 @@ export async function packagingProductsByIdsAction(raw: unknown): Promise<Public
   const ids: string[] = [];
   const quantities = new Map<string, number>();
   for (const entry of raw.slice(0, MAX_CART_LOOKUP)) {
-    const { id, quantity } = readCartEntry(entry);
-    if (id === null) continue;
+    const { id, quantity, unitId } = readCartEntry(entry);
+    if (id === null || unitId !== undefined) continue;
     ids.push(id);
     if (quantity !== null) quantities.set(id, quantity);
   }

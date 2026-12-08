@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { confirmOrderAction, type vendorOrderAction } from '@/server/domains/vendors/po-portal-actions';
+import { cancelShipmentAction, confirmOrderAction, declareShipmentAction, type vendorOrderAction } from '@/server/domains/vendors/po-portal-actions';
 import { ADVANCE_STATUS, PO_STATUS } from '@/lib/purchase-order';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type View = Extract<Awaited<ReturnType<typeof vendorOrderAction>>, { ok: true }>['data'];
 
@@ -60,6 +60,7 @@ function Detail({ view }: { view: View }) {
         </ol>
         <p className="text-sm text-fg">Total: <span className="font-semibold">{view.total} {view.currency}</span> <span className="text-xs text-fg-muted">({view.subtotal} plus {view.taxTotal} tax)</span></p>
       </section>
+      {view.canShip ? <Shipment view={view} /> : null}
       {view.deliveries.length === 0 ? null : (
         <section className={cardClass} aria-label="Deliveries">
           <h2 className="text-sm font-bold text-fg-strong">What we received</h2>
@@ -80,5 +81,70 @@ function Detail({ view }: { view: View }) {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** The vendor says what is on its way, so the buyer's receiving clerk can start from it. It is a notice, not a delivery. */
+function Shipment({ view }: { view: View }) {
+  const uid = useId();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [expected, setExpected] = useState('');
+  const [vehicle, setVehicle] = useState('');
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const send = async () => {
+    setBusy(true);
+    setNotice(null);
+    const res = await attempt(declareShipmentAction(view.id, { deliveryNoteNo: note, expectedOn: expected, vehicle, lines: view.shippable.map((l) => ({ poLineId: l.id, quantity: qty[l.id] ?? '', lotCode: '', expiresOn: '' })) }));
+    setBusy(false);
+    if (!res.ok) {
+      setNotice({ kind: 'error', text: res.error });
+      return;
+    }
+    setOpen(false);
+    setNote('');
+    setQty({});
+    router.refresh();
+  };
+  const cancel = async (id: string) => {
+    setBusy(true);
+    const res = await attempt(cancelShipmentAction(id));
+    setBusy(false);
+    if (!res.ok) setNotice({ kind: 'error', text: res.error });
+    else router.refresh();
+  };
+  return (
+    <section className={`${cardClass} space-y-3`} aria-label="Goods on their way">
+      <h2 className="text-sm font-bold text-fg-strong">Goods on their way</h2>
+      <Message notice={notice} />
+      {view.shipments.length === 0 ? null : (
+        <ul className="space-y-1 text-sm text-fg">
+          {view.shipments.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>Delivery note {s.deliveryNoteNo}{s.expectedOn === null ? '' : `, expected ${s.expectedOn}`}</span>
+              <button type="button" className={buttonClass} disabled={busy} onClick={() => void cancel(s.id)}>Cancel the notice for {s.deliveryNoteNo}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open ? (
+        <form className="space-y-3" aria-label="Tell us what is on its way" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field id={`${uid}-dn`} label="Your delivery note number"><input id={`${uid}-dn`} value={note} onChange={(e) => setNote(e.target.value)} className={fieldClass} required maxLength={60} autoComplete="off" /></Field>
+            <Field id={`${uid}-ex`} label="Expected on"><input id={`${uid}-ex`} type="date" value={expected} onChange={(e) => setExpected(e.target.value)} className={fieldClass} /></Field>
+            <Field id={`${uid}-vh`} label="Vehicle or driver (optional)"><input id={`${uid}-vh`} value={vehicle} onChange={(e) => setVehicle(e.target.value)} className={fieldClass} maxLength={80} autoComplete="off" /></Field>
+          </div>
+          <div className="space-y-2">
+            {view.shippable.map((l) => (
+              <Field key={l.id} id={`${uid}-q-${l.id}`} label={`${l.description} (${l.toCome} ${l.unit} still to come)`}><input id={`${uid}-q-${l.id}`} inputMode="decimal" value={qty[l.id] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} placeholder="How much is on its way" /></Field>
+            ))}
+          </div>
+          <div className="flex gap-2"><button type="submit" className={primaryClass} disabled={busy}>Send the notice</button><button type="button" className={buttonClass} onClick={() => setOpen(false)}>Back</button></div>
+        </form>
+      ) : <button type="button" className={buttonClass} onClick={() => setOpen(true)}>Tell us what is on its way</button>}
+    </section>
   );
 }

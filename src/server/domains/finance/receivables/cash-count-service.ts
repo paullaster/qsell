@@ -1,3 +1,4 @@
+import { BankGroupService } from '../posting-groups/bank-groups';
 import { and, desc, eq, lte, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -219,7 +220,9 @@ export class CashCountService {
       const expected = await this.bookBalanceCents(tx, account.id, input.countDate);
       const diff = counted.cents - expected;
       const note = (input.note ?? '').trim();
-      const problem = countProblem(diff, note, has(input.varianceGlAccountId));
+      // The account's bank group decides where its differences go; what was chosen on the form is used only when the group has none.
+      const varianceChoice = (await new BankGroupService(this.db).groupOfBankAccount(tx, ctx.companyId, account.id)).varianceGlAccountId ?? input.varianceGlAccountId;
+      const problem = countProblem(diff, note, has(varianceChoice));
       if (problem !== null) throw new FinanceError('COUNT_INCOMPLETE', problem);
 
       let variance: { id: string } | null = null;
@@ -230,7 +233,7 @@ export class CashCountService {
           .where(
             and(
               eq(glAccounts.companyId, ctx.companyId),
-              eq(glAccounts.id, required(input.varianceGlAccountId)),
+              eq(glAccounts.id, required(varianceChoice)),
             ),
           );
         if (gl?.type !== 'posting' || gl.blocked)

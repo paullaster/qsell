@@ -66,6 +66,28 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))('stock at cost in the books
     return await events(productId);
   };
 
+  /**
+   * A product posting group whose accounts are all different from the default group's, so a posting to the wrong one shows at once,
+   * and an item given to it.
+   */
+  let foodCache: { id: string; code: string } | null = null;
+  async function foodGroup() {
+    const business = required((await k.fin.postingSetup.overview(k.companyId)).business.find((b) => b.code === 'DOMESTIC'));
+    const code = `FOOD${run}`.toUpperCase();
+    if (foodCache === null) {
+      await k.fin.postingSetup.addGroup(k.ctx, 'product', code, 'Food');
+      foodCache = required((await k.fin.postingSetup.overview(k.companyId)).product.find((g) => g.code === code));
+    }
+    // Saved every time: another test resets the stock account of every group in the company.
+    await k.fin.postingSetup.saveGeneral(k.ctx, {
+      businessGroupId: business.id,
+      productGroupId: foodCache.id,
+      effectiveFrom: '2000-01-01',
+      accounts: { sales: k.acct['4400'], sales_returns: k.acct['4300'], sales_discount: k.acct['4300'], cogs: k.acct['4200'], inventory_adjustment: k.acct['4100'], inventory: k.acct['6100'], inventory_clearing: k.acct['6200'] },
+    });
+    return foodCache;
+  }
+
   describe('what the database writes down', () => {
     it('writes a fraction of a unit exactly, and rounds only the money to cents', async () => {
       const id = await product(10, '33.33');
@@ -144,6 +166,51 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))('stock at cost in the books
       ]);
     });
 
+    it('an item given a posting group posts to that group\'s accounts, and one with none posts to the default group as before', async () => {
+      const food = await foodGroup();
+      const grouped = await product(0, '100.00');
+      const plain = await product(0, '100.00');
+      await k.db.update(k.schema.products).set({ productPostingGroupId: food.id }).where(eq(k.schema.products.id, grouped));
+      for (const id of [grouped, plain]) {
+        await move(id, 5, 'purchase_order_receipt');
+        await move(id, -2, 'order_fulfillment');
+        await move(id, -1, 'physical_audit');
+      }
+      await post();
+      const shape = async (id: string) => await Promise.all((await events(id)).map(async (r) => await linesOf(required(r.registerId))));
+      expect(await shape(grouped)).toEqual([
+        [['6100', 500, 0], ['6200', 0, 500]],
+        [['4200', 200, 0], ['6100', 0, 200]],
+        [['4100', 100, 0], ['6100', 0, 100]],
+      ]);
+      expect(await shape(plain)).toEqual([
+        [['1310', 500, 0], ['2130', 0, 500]],
+        [['1310', 0, 200], ['5100', 200, 0]],
+        [['1310', 0, 100], ['5200', 100, 0]],
+      ]);
+    });
+
+    it('a group whose accounts are not all set stops the item\'s stock from posting, says which, and posts once fixed', async () => {
+      const code = `PART${run}`.toUpperCase();
+      const business = required((await k.fin.postingSetup.overview(k.companyId)).business.find((b) => b.code === 'DOMESTIC'));
+      await k.fin.postingSetup.addGroup(k.ctx, 'product', code, 'Partly set up');
+      const group = required((await k.fin.postingSetup.overview(k.companyId)).product.find((g) => g.code === code));
+      await k.fin.postingSetup.saveGeneral(k.ctx, { businessGroupId: business.id, productGroupId: group.id, effectiveFrom: '2000-01-01', accounts: { inventory: k.acct['6100'] } });
+      const id = await product(0, '10.00');
+      await k.db.update(k.schema.products).set({ productPostingGroupId: group.id }).where(eq(k.schema.products.id, id));
+      await move(id, 3, 'purchase_order_receipt');
+      await post();
+      const [waiting] = await events(id);
+      expect(waiting).toMatchObject({ status: 'failed' });
+      expect(waiting.lastError).toMatch(/inventory_clearing/);
+      // The readiness check names the group and the purpose.
+      const checks = await k.fin.inventoryPosting.readiness(k.companyId);
+      expect(JSON.stringify(checks)).toContain(`for the group ${code}`);
+      await k.fin.postingSetup.saveGeneral(k.ctx, { businessGroupId: business.id, productGroupId: group.id, effectiveFrom: '2000-01-01', accounts: { sales: k.acct['4400'], sales_returns: k.acct['4300'], cogs: k.acct['4200'], inventory_adjustment: k.acct['4100'], inventory: k.acct['6100'], inventory_clearing: k.acct['6200'] } });
+      expect(await k.fin.inventoryPosting.retry(k.ctx, waiting.id)).toBe(true);
+      expect(await linesOf(required((await events(id))[0]?.registerId ?? null))).toEqual([['6100', 30, 0], ['6200', 0, 30]]);
+    });
+
     it('a change of cost revalues the stock through the adjustment account, from the day it was made', async () => {
       await k.db.update(k.schema.financeSettings).set({ inventoryGlGoLive: '2000-01-01' }).where(eq(k.schema.financeSettings.companyId, k.companyId));
       const id = await product(5, '100.00');
@@ -211,11 +278,27 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))('stock at cost in the books
     it('brings the stock on hand in at cost against equity, once, and then posts what happens next', async () => {
       const before = await k.fin.inventoryPosting.stockValueCents();
       const mineId = await product(10, '300.00');
+      // An item in a posting group of its own comes in against that group's stock account.
+      const food = await foodGroup();
+      const foodId = await product(10, '100.00');
+      await k.db.update(k.schema.products).set({ productPostingGroupId: food.id }).where(eq(k.schema.products.id, foodId));
+      const byGroup = await k.fin.inventoryPosting.stockValueByGroup(k.companyId);
+      expect(byGroup.reduce((n, g) => n + g.cents, 0)).toBe(await k.fin.inventoryPosting.stockValueCents());
+      // This item's 1,000 and what the earlier test left of its own grouped item.
+      const foodCents = byGroup.find((g) => g.group === food.code)?.cents ?? 0;
+      expect(foodCents).toBeGreaterThanOrEqual(100000);
       const out = await k.fin.inventoryPosting.goLive(k.ctx, { offsetAccountId: k.acct['3100'] });
       // everything on the shelves at that moment, whoever's it is: at least what this test put there
-      expect(out.openingCents).toBeGreaterThanOrEqual(before + 300000);
+      expect(out.openingCents).toBeGreaterThanOrEqual(before + 300000 + 100000);
+      const foodAmount = foodCents / 100;
       const [opening] = await k.db.select().from(k.schema.ledgerRegisters).where(and(eq(k.schema.ledgerRegisters.companyId, k.companyId), eq(k.schema.ledgerRegisters.documentType, 'opening_balance'), eq(k.schema.ledgerRegisters.documentNo, 'OPEN-STOCK')));
-      expect(await linesOf(opening.id)).toEqual([['1310', out.openingCents / 100, 0], ['3100', 0, out.openingCents / 100]]);
+      const total = out.openingCents / 100;
+      // One line for each group the stock is in, against one offset; groups that share an account add up there.
+      const debitsOf = async (no: string) => (await linesOf(opening.id)).filter((l) => l[0] === no).reduce((n, l) => n + Number(l[1]), 0);
+      const lines = await linesOf(opening.id);
+      expect(Math.round((await debitsOf('6100')) * 100)).toBeGreaterThanOrEqual(Math.round(foodAmount * 100));
+      expect(lines.filter((l) => l[0] === '3100')).toEqual([['3100', 0, total]]);
+      expect(Math.round(lines.reduce((n, l) => n + Number(l[1]), 0) * 100)).toBe(Math.round(lines.reduce((n, l) => n + Number(l[2]), 0) * 100));
       const [s] = await k.db.select().from(k.schema.financeSettings).where(eq(k.schema.financeSettings.companyId, k.companyId));
       expect(s.inventoryGlGoLive).toBe(out.date);
       expect(await k.codeOf(k.fin.inventoryPosting.goLive(k.ctx, { offsetAccountId: k.acct['3100'] }))).toBe('ALREADY_LIVE');

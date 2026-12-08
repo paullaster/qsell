@@ -19,6 +19,7 @@ import {
   ArrowUpDown,
   Copy,
   Upload,
+  ClipboardList,
 } from 'lucide-react';
 import { type Product, type Category } from '@/types/index';
 import { AppImage, PRODUCT_IMAGE_FALLBACK } from '@/components/ui/AppImage';
@@ -27,6 +28,7 @@ import { inventoryKindOf, isInventoryManaged } from '@/lib/inventory-kind';
 import { downloadCsv } from '@/lib/downloadPdf';
 import Link from 'next/link';
 import { ProductImportDialog } from '@/components/admin/ProductImportDialog';
+import { useScannedProduct } from '@/components/admin/item-card/useScannedProduct';
 import { setProductsActiveAction } from '@/server/domains/catalog/actions';
 import { ProductDeleteDialog } from '@/components/admin/ProductDeleteDialog';
 import {
@@ -73,6 +75,8 @@ export function AdminProducts({
   const categories = use(categoriesPromise);
 
   const [search, setSearch] = useState('');
+  // A barcode typed or scanned into the search box also finds the item it stands for.
+  const scannedId = useScannedProduct(search);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft'>('all');
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>(
@@ -122,7 +126,8 @@ export function AdminProducts({
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.sku.toLowerCase().includes(search.toLowerCase()) ||
       p.stockCode.toLowerCase().includes(search.toLowerCase()) ||
-      p.category.toLowerCase().includes(search.toLowerCase());
+      p.category.toLowerCase().includes(search.toLowerCase()) ||
+      p.id === scannedId;
 
     const matchesCategory = categoryNames === null || categoryNames.has(p.category.toLowerCase());
     const matchesStatus =
@@ -333,7 +338,7 @@ export function AdminProducts({
             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
             <input
               type="text"
-              placeholder="Search by SKU, title..."
+              placeholder="Search by SKU, title or barcode..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full rounded-lg border border-line bg-surface py-1.5 pr-4 pl-9 text-fg-strong placeholder-fg-subtle focus:border-indigo-500 focus:outline-none"
@@ -640,6 +645,14 @@ export function AdminProducts({
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
+                          <Link
+                            href={`/admin/products/${encodeURIComponent(p.id)}/card`}
+                            className="cursor-pointer rounded-lg bg-surface-sunken p-1.5 text-fg transition-colors hover:bg-hover hover:text-fg-strong"
+                            title="Item card: stock, cost and prices"
+                            aria-label={`Open the item card of ${p.name}`}
+                          >
+                            <ClipboardList className="h-3.5 w-3.5" />
+                          </Link>
                           <button
                             type="button"
                             onClick={() => onDuplicateProduct(p)}

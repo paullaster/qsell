@@ -1,6 +1,7 @@
 'use client';
 
-import { quantityRangeProblem, quantityStep, stockValueProblem, unitCostProblem } from '@/lib/unit-rules';
+import Link from 'next/link';
+import { quantityStep } from '@/lib/unit-rules';
 import { isInventoryManaged } from '@/lib/inventory-kind';
 import React, { use, useState } from 'react';
 import {
@@ -24,8 +25,6 @@ import {
 } from 'lucide-react';
 import { type Product, type InventoryLedgerEntry, InventoryChangeType } from '@/types/index';
 import {
-  updateProductStockAction,
-  receiveStockAction,
   writeOffStockAction,
   auditStockCountAction,
 } from '@/server/actions';
@@ -43,24 +42,18 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
   const ledger = use(ledgerPromise);
 
   const [activeTab, setActiveTab] = useState<
-    'stock_levels' | 'receive_po' | 'write_off' | 'audit_count' | 'ledger' | 'reorder_plan'
+    'stock_levels' | 'write_off' | 'audit_count' | 'ledger' | 'reorder_plan'
   >('stock_levels');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
   // Modal / Action States
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [modalType, setModalType] = useState<'receive' | 'writeoff' | 'audit' | null>(null);
+  const [modalType, setModalType] = useState<'writeoff' | 'audit' | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  // Form states for Receive PO
-  const [receiveQty, setReceiveQty] = useState<number>(10);
-  const [supplierName, setSupplierName] = useState('East Africa Electronics Distributors');
-  const [poNumber, setPoNumber] = useState(`PO-2026-${Math.floor(100 + Math.random() * 900)}`);
-  const [unitCost, setUnitCost] = useState<number>(0);
-  const [receiveNotes, setReceiveNotes] = useState('Standard warehouse replenishment');
 
   // Form states for Write-off
   const [writeOffQty, setWriteOffQty] = useState<number>(1);
@@ -92,36 +85,7 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
     (p) => p.stockQuantity - p.reservedQuantity <= p.lowStockThreshold,
   );
 
-  // Quick Delta Adjust
-  const handleQuickAdjust = async (product: Product, delta: number) => {
-    const newQty = Math.max(0, product.stockQuantity + delta);
-    try {
-      const res = await updateProductStockAction(
-        product.id,
-        newQty,
-        `Quick adjustment by ${delta > 0 ? '+' : ''}${delta}`,
-      );
-      // A workflow may want this approved first: nothing has changed yet, so say so.
-      if ('pendingApproval' in res) alert(res.message);
-      onRefresh();
-    } catch (err: any) {
-      alert(`Adjustment error: ${err.message}`);
-    }
-  };
-
   // Open Modals
-  const openReceiveModal = (product: Product) => {
-    setSelectedProduct(product);
-    setReceiveQty(10);
-    setUnitCost(
-      product.costPrice ?? (product.price != null ? Math.round(product.price * 0.75) : 0),
-    );
-    setPoNumber(`PO-2026-${Math.floor(100 + Math.random() * 900)}`);
-    setActionError(null);
-    setActionSuccess(null);
-    setModalType('receive');
-  };
-
   const openWriteOffModal = (product: Product) => {
     setSelectedProduct(product);
     setWriteOffQty(1);
@@ -138,42 +102,6 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
     setActionError(null);
     setActionSuccess(null);
     setModalType('audit');
-  };
-
-  // Submit Receive PO
-  const handleReceiveSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedProduct || receiveQty <= 0) return;
-    // The browser says it in words first; the server checks again and is the one that counts.
-    const tooBig =
-      quantityRangeProblem(Number(receiveQty), 'The received quantity') ??
-      unitCostProblem(Number(unitCost)) ??
-      (Number(unitCost) > 0 ? stockValueProblem(selectedProduct.stockQuantity + Number(receiveQty), Number(unitCost), 'The stock after this receipt') : null);
-    if (tooBig !== null) {
-      setActionError(tooBig);
-      return;
-    }
-    try {
-      setIsSubmitting(true);
-      setActionError(null);
-      await receiveStockAction({
-        productId: selectedProduct.id,
-        quantity: Number(receiveQty),
-        supplier: supplierName.trim(),
-        poNumber: poNumber.trim(),
-        unitCost: Number(unitCost),
-        notes: receiveNotes.trim(),
-      });
-      setActionSuccess(`Successfully received ${receiveQty} units for ${selectedProduct.sku}`);
-      setTimeout(() => {
-        setModalType(null);
-        onRefresh();
-      }, 900);
-    } catch (err: any) {
-      setActionError(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   // Submit Write-Off
@@ -340,7 +268,7 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
                     <th className="px-4 py-3 text-center">On-Hand Total</th>
                     <th className="px-4 py-3 text-center">Reserved</th>
                     <th className="px-4 py-3 text-center">Available</th>
-                    <th className="px-4 py-3 text-center">Quick Adjust</th>
+                    <th className="px-4 py-3 text-center">Adjust</th>
                     <th className="px-4 py-3 text-right">Warehouse Operations</th>
                   </tr>
                 </thead>
@@ -381,47 +309,24 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-center">
-                          <div className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface p-1">
-                            <button
-                              onClick={() => handleQuickAdjust(p, -5)}
-                              className="cursor-pointer rounded bg-surface-sunken px-2 py-0.5 font-mono text-[10px] text-fg hover:bg-hover"
-                              title="Decrease 5"
-                            >
-                              -5
-                            </button>
-                            <button
-                              onClick={() => handleQuickAdjust(p, -1)}
-                              className="cursor-pointer rounded bg-surface-sunken px-2 py-0.5 font-mono text-[10px] text-fg hover:bg-hover"
-                              title="Decrease 1"
-                            >
-                              -1
-                            </button>
-                            <button
-                              onClick={() => handleQuickAdjust(p, 1)}
-                              className="cursor-pointer rounded bg-surface-sunken px-2 py-0.5 font-mono text-[10px] text-fg hover:bg-hover"
-                              title="Increase 1"
-                            >
-                              +1
-                            </button>
-                            <button
-                              onClick={() => handleQuickAdjust(p, 5)}
-                              className="cursor-pointer rounded bg-surface-sunken px-2 py-0.5 font-mono text-[10px] text-fg hover:bg-hover"
-                              title="Increase 5"
-                            >
-                              +5
-                            </button>
-                          </div>
+                          <Link
+                            href={`/admin/inventory/adjustments/new?item=${encodeURIComponent(p.id)}`}
+                            className="inline-flex min-h-8 items-center rounded-lg border border-line bg-surface px-3 text-[11px] font-medium text-fg hover:bg-hover"
+                            aria-label={`Adjust the stock of ${p.name}`}
+                          >
+                            Adjust
+                          </Link>
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => openReceiveModal(p)}
-                              className="flex cursor-pointer items-center gap-1 rounded-lg border border-emerald-800/80 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
-                              title="Receive Goods from Purchase Order"
+                            <Link
+                              href={`/admin/vendors/receipts/new?item=${encodeURIComponent(p.id)}`}
+                              className="flex min-h-8 items-center gap-1 rounded-lg border border-emerald-800/80 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+                              aria-label={`Receive goods of ${p.name} against a purchase order`}
                             >
                               <Truck className="h-3 w-3" />
-                              Receive PO
-                            </button>
+                              Receive goods
+                            </Link>
                             <button
                               onClick={() => openWriteOffModal(p)}
                               className="flex cursor-pointer items-center gap-1 rounded-lg border border-red-800/80 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 transition-colors hover:bg-red-100"
@@ -523,12 +428,12 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
                             KES {totalCostEst.toLocaleString()}
                           </td>
                           <td className="px-4 py-3.5 text-right">
-                            <button
-                              onClick={() => openReceiveModal(p)}
-                              className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
+                            <Link
+                              href="/admin/inventory/reorder"
+                              className="inline-flex min-h-8 items-center rounded-lg bg-indigo-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-indigo-500"
                             >
                               Draft PO
-                            </button>
+                            </Link>
                           </td>
                         </tr>
                       );
@@ -612,127 +517,6 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 1: Receive Stock from PO */}
-      {modalType === 'receive' && selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-backdrop/80 p-4 backdrop-blur-sm">
-          <div className="relative my-8 w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
-            <div className="flex items-center justify-between border-b border-line bg-surface p-5">
-              <div className="flex items-center gap-2">
-                <Truck className="h-5 w-5 text-emerald-600" />
-                <h3 className="text-base font-bold text-fg-strong">
-                  Receive Goods (Purchase Order Inward)
-                </h3>
-              </div>
-              <button
-                onClick={() => setModalType(null)}
-                className="p-1 text-fg-muted hover:text-fg-strong"
-              >
-                &times;
-              </button>
-            </div>
-
-            <form onSubmit={handleReceiveSubmit} className="space-y-4 p-6 text-xs">
-              {actionError && (
-                <div className="rounded-lg border border-red-800 bg-red-50 p-3 text-red-800">
-                  {actionError}
-                </div>
-              )}
-              {actionSuccess && (
-                <div className="rounded-lg border border-emerald-800 bg-emerald-50 p-3 text-emerald-800">
-                  {actionSuccess}
-                </div>
-              )}
-
-              <div className="rounded-lg border border-line bg-surface p-3">
-                <span className="block text-[10px] text-fg-subtle uppercase">
-                  Product Receiving Into
-                </span>
-                <span className="text-sm font-bold text-fg-strong">{selectedProduct.name}</span>
-                <div className="mt-0.5 font-mono text-fg-muted">
-                  SKU: {selectedProduct.sku} | Current On-Hand: {selectedProduct.stockQuantity}{' '}
-                  units
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1 block font-semibold text-fg">Quantity Received *</label>
-                  <input
-                    type="number"
-                    min={quantityStep(selectedProduct.baseUnitDecimals)}
-                    step={quantityStep(selectedProduct.baseUnitDecimals)}
-                    value={receiveQty}
-                    onChange={(e) => setReceiveQty(Number(e.target.value))}
-                    required
-                    className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 font-mono font-bold text-fg-strong focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block font-semibold text-fg">Unit Cost (KES)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={unitCost}
-                    onChange={(e) => setUnitCost(Number(e.target.value))}
-                    className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 font-mono text-fg-strong focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-fg">Supplier / Distributor</label>
-                <input
-                  type="text"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 text-fg-strong focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-fg">
-                  PO / Delivery Note Reference #
-                </label>
-                <input
-                  type="text"
-                  value={poNumber}
-                  onChange={(e) => setPoNumber(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 font-mono text-fg-strong focus:border-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-fg">Internal Notes</label>
-                <input
-                  type="text"
-                  value={receiveNotes}
-                  onChange={(e) => setReceiveNotes(e.target.value)}
-                  className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 text-fg-strong focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
-                <button
-                  type="button"
-                  onClick={() => setModalType(null)}
-                  className="rounded-lg bg-surface-sunken px-4 py-2 text-fg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="rounded-lg bg-emerald-600 px-5 py-2 font-bold text-white hover:bg-emerald-500"
-                >
-                  {isSubmitting ? 'Processing...' : 'Confirm Stock Receipt'}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

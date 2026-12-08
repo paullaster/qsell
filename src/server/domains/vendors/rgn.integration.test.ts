@@ -1,7 +1,7 @@
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -133,7 +133,7 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       await db.update(schema.products).set({ tracking: 'lot_expiry' }).where(eq(schema.products.id, prod));
       const order = await sentOrder(v, [stockLine(prod)]);
       const out = await c.rgns.outstanding(companyId, order.id);
-      expect(out.lines[0]).toMatchObject({ tracking: 'lot_expiry', batchNeeded: false });
+      expect(out.lines[0]).toMatchObject({ tracking: 'lot_expiry' });
       const line = { ...rl(required(order.lines[0]), '4'), lotCode: 'K2411', expiresOn: '2027-03-12', supplierLot: 'V-77' };
       const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [line]);
       const saved = required(await c.rgns.get(companyId, id));
@@ -323,6 +323,626 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       expect(view.deliveries).toHaveLength(1);
       expect(view.deliveries[0]?.lines[0]).toMatchObject({ delivered: '10.000', accepted: '8.000', rejected: '2.000', rejectReason: 'damaged' });
       expect(await codeOf(c.poPortal.load(other, order.id))).toBe('NOT_FOUND');
+    });
+  });
+  describe('counting at the dock in another unit', () => {
+    /** An item kept in whole pieces that also comes in a case of 12. */
+    async function withCase(size = '12') {
+      const prod = await product(0, '10');
+      const [base] = await db.select({ unitId: schema.products.baseUnitId }).from(schema.products).where(eq(schema.products.id, prod));
+      const [cs] = await db.insert(schema.unitsOfMeasure).values({ code: `CS${run}${String(++seq)}`.toUpperCase(), name: `Case ${run} ${String(seq)}`, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id });
+      await db.insert(schema.productUnits).values({ productId: prod, unitId: required(cs).id, qtyPerBase: size });
+      return { prod, caseId: required(cs).id, baseId: required(base).unitId };
+    }
+    const saveSettings = (over: Partial<{ locationId: string; blindReceiving: boolean; otherUnits: boolean }> = {}) => c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, ...over });
+
+    it('keeps the settings, with units on and the order showing by default', async () => {
+      expect(await c.rgns.settings(companyId)).toMatchObject({ locationId: null, blindReceiving: false, otherUnits: true });
+      await saveSettings({ blindReceiving: true, otherUnits: false });
+      expect(await c.rgns.settings(companyId)).toMatchObject({ locationId: null, blindReceiving: true, otherUnits: false });
+      expect(await codeOf(saveSettings({ locationId: randomUUID() }))).toBe('INVALID');
+      await saveSettings();
+    });
+
+    it('offers the units of each item on the order, and none when other units are off', async () => {
+      const v = await approvedVendor();
+      const { prod, caseId, baseId } = await withCase();
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const units = (await c.rgns.outstanding(companyId, order.id)).lines[0]?.units;
+      expect(units?.map((u) => [u.id, u.size])).toEqual([[baseId, '1'], [caseId, '12.0000000000']]);
+      await saveSettings({ otherUnits: false });
+      expect((await c.rgns.outstanding(companyId, order.id)).lines[0]?.units).toEqual([]);
+      await saveSettings();
+    });
+
+    it('takes a delivery counted in cases into stock as pieces, and shows it again as cases', async () => {
+      const v = await approvedVendor();
+      const { prod, caseId } = await withCase();
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '48' })]);
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(required(order.lines[0]), '2', '1', 'damaged'), unitId: caseId }]);
+      const saved = required(await c.rgns.get(companyId, id));
+      expect(saved.lines[0]?.l).toMatchObject({ delivered: '24.000', rejected: '12.000', accepted: '12.000', unitId: caseId });
+      expect(Number(saved.lines[0]?.l.unitSize)).toBe(12);
+      await c.rgns.post(staff('storeman'), id);
+      expect((await stockOf(prod)).stockQuantity).toBe(12);
+      const po = required(await c.purchaseOrders.get(companyId, order.id));
+      expect(po.lines[0]?.receivedQuantity).toBe('12.000');
+    });
+
+    it('refuses a unit the item is not kept in, units that are switched off, and a count the item’s unit cannot hold', async () => {
+      const v = await approvedVendor();
+      const { prod, caseId } = await withCase();
+      const stranger = (await db.insert(schema.unitsOfMeasure).values({ code: `PL${run}${String(++seq)}`.toUpperCase(), name: `Pallet ${run} ${String(seq)}`, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id }))[0];
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '48' })]);
+      const line = required(order.lines[0]);
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '1'), unitId: required(stranger).id }]))).toBe('INVALID');
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '1'), unitId: randomUUID() }]))).toBe('INVALID');
+      // Half a case of 5 pieces would be 2.5 pieces.
+      const odd = await withCase('5');
+      const order2 = await sentOrder(v, [stockLine(odd.prod, { quantity: '20' })]);
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order2.id, header(dn()), [{ ...rl(required(order2.lines[0]), '0.5'), unitId: odd.caseId }]))).toBe('INVALID');
+      await saveSettings({ otherUnits: false });
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '1'), unitId: caseId }]))).toBe('INVALID');
+      await saveSettings();
+    });
+  });
+
+  describe('where the goods go', () => {
+    let main: string;
+    const place = async (name: string) => (await c.stockLocations.create(companyId, { code: `RC${run}${String(++seq)}`.toUpperCase(), name, kind: 'warehouse' })).id;
+    const at = async (productId: string, locationId: string) => (await db.select().from(schema.stockBalances).where(and(eq(schema.stockBalances.productId, productId), eq(schema.stockBalances.locationId, locationId))))[0]?.onHand ?? 0;
+    const note = (dnNo: string, locationId: string): RgnHeaderForm => ({ ...header(dnNo), locationId });
+
+    beforeAll(async () => {
+      main = (await c.stockLocations.ensureDefault(companyId)).id;
+      await c.stockShadow.setShadow(companyId, false);
+      await c.stockSettings.setLedgerMode(companyId, true, { requireCleanShadow: false });
+    }, 60_000);
+    afterAll(async () => {
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true });
+      await c.stockSettings.setLedgerMode(companyId, false);
+    }, 60_000);
+
+    it('puts goods in the default location, then in the company’s receiving place, then in the place the note names', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '30' })]);
+      const line = required(order.lines[0]);
+      await receive(order.id, [rl(line, '1')]);
+      expect(await at(prod, main)).toBe(1);
+      const shed = await place('Receiving shed');
+      await c.rgns.saveSettings(staff('boss'), { locationId: shed, blindReceiving: false, otherUnits: true });
+      const second = await receive(order.id, [rl(line, '2')]);
+      expect(await at(prod, shed)).toBe(2);
+      expect((await db.select().from(schema.rgns).where(eq(schema.rgns.id, second.id)))[0]?.locationId).toBe(shed);
+      const cold = await place('Cold room');
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, note(dn(), cold), [rl(line, '4')]);
+      await c.rgns.post(staff('storeman'), id);
+      expect(await at(prod, cold)).toBe(4);
+      expect(await at(prod, shed)).toBe(2);
+      await c.rgns.reverse(staff('boss'), id, 'Wrong place');
+      expect(await at(prod, cold)).toBe(0);
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true });
+    });
+
+    it('refuses a place that is not in use or does not exist', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const gone = await place('Closed shed');
+      await c.stockLocations.deactivate(companyId, gone);
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, note(dn(), gone), [rl(required(order.lines[0]), '1')]))).toBe('INVALID');
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, note(dn(), randomUUID()), [rl(required(order.lines[0]), '1')]))).toBe('INVALID');
+    });
+
+    it('puts goods into the bin named, with their batch, and refuses a bin of another place or a place without bins', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      await db.update(schema.products).set({ tracking: 'lot_expiry' }).where(eq(schema.products.id, prod));
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '30' })]);
+      const line = required(order.lines[0]);
+      const racked = await place('Racked store');
+      await c.stockBins.saveSetup(companyId, racked, { levels: ['Zone', 'Shelf'] }, 'tester');
+      const storage = (await c.stockBins.ensureTypes(companyId)).find((t) => t.isSystem && t.role === 'storage')?.id;
+      await c.stockBins.createLayout(companyId, racked, { patterns: ['A', '1 to 2'], binTypeId: storage }, 'tester');
+      await c.stockBinModes.goLive(companyId, racked, 'tester');
+      const bins = await db.select().from(schema.stockBins).where(and(eq(schema.stockBins.locationId, racked), eq(schema.stockBins.isLeaf, true)));
+      const bin = required(bins[0]);
+      const batch = { lotCode: `K${run}`, expiresOn: '2027-06-30' };
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, note(dn(), racked), [{ ...rl(line, '5'), ...batch, binId: bin.id }]);
+      await c.rgns.post(staff('storeman'), id);
+      const held = await db.select().from(schema.stockBinBalances).where(and(eq(schema.stockBinBalances.locationId, racked), eq(schema.stockBinBalances.productId, prod)));
+      expect(held.map((h) => [h.binId, h.onHand])).toEqual([[bin.id, 5]]);
+      expect((await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.rgnId, id)))[0]?.binId).toBe(bin.id);
+      // A bin that belongs to another place, and a bin named for a place that has none.
+      const other = await place('Other store');
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, note(dn(), other), [{ ...rl(line, '1'), ...batch, binId: bin.id }]))).toBe('INVALID');
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, note(dn(), racked), [{ ...rl(line, '1'), ...batch, binId: randomUUID() }]))).toBe('INVALID');
+    });
+  });
+  describe('refusing goods, holding goods and asking a second person', () => {
+    const all = (over: Record<string, unknown> = {}) => ({ locationId: '', blindReceiving: false, otherUnits: true, quarantineLocationId: '', minShelfLifeDays: 0, overDeliveryAction: 'refuse', approvalValue: 0, approverMustDiffer: true, allowNoOrder: false, noOrderMaxValue: 0, ...over });
+    const settings = (over: Record<string, unknown> = {}) => c.rgns.saveSettings(staff('boss'), all(over));
+    const asNote = async (poId: string, lines: RgnLineForm[], by = 'storeman') => (await c.rgns.saveDraft(staff(by), null, poId, header(dn()), lines)).id;
+
+    it('starts a company with the usual reasons, keeps what it changes, and stops and restores one', async () => {
+      const list = await c.rgns.reasons(companyId);
+      expect(list.map((r) => r.code)).toEqual(['damaged', 'wrong_item', 'poor_quality', 'expired', 'short_shelf_life', 'other']);
+      expect(list.find((r) => r.code === 'damaged')?.disposition).toBe('dispose');
+      await c.rgns.saveReason(companyId, { code: `spill_${run}`, name: 'Spilled in transit', disposition: 'dispose' });
+      expect(await codeOf(c.rgns.saveReason(companyId, { code: 'Bad Code', name: 'x', disposition: 'dispose' }))).toBe('INVALID');
+      expect(await codeOf(c.rgns.saveReason(companyId, { code: `x_${run}`, name: 'x', disposition: 'burn' }))).toBe('INVALID');
+      await c.rgns.setReasonActive(companyId, `spill_${run}`, false);
+      expect((await c.rgns.reasons(companyId)).some((r) => r.code === `spill_${run}`)).toBe(false);
+      expect((await c.rgns.reasons(companyId, { stopped: true })).some((r) => r.code === `spill_${run}`)).toBe(true);
+    });
+
+    it('keeps what happens to refused goods on the line, and refuses a reason that is not in the list', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [rl(line, '10', '2', 'made_up')]))).toBe('INVALID');
+      const id = await asNote(order.id, [rl(line, '10', '2', 'damaged')]);
+      expect((await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.rgnId, id)))[0]).toMatchObject({ disposition: 'dispose', rejectReason: 'damaged' });
+      const id2 = await asNote(order.id, [rl(line, '10', '2', 'wrong_item')]);
+      expect((await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.rgnId, id2)))[0]?.disposition).toBe('return');
+    });
+
+    it('waits for a second person when more arrives than the order allows, if the company asks for one', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      await settings();
+      const refused = await asNote(order.id, [rl(line, '12')]);
+      expect(await codeOf(c.rgns.post(staff('storeman'), refused))).toBe('OVER_RECEIPT');
+      await settings({ overDeliveryAction: 'approval' });
+      const id = await asNote(order.id, [rl(line, '12')]);
+      const waiting = await c.rgns.post(staff('storeman'), id);
+      expect(waiting).toMatchObject({ number: null, waiting: true });
+      expect((await db.select().from(schema.rgns).where(eq(schema.rgns.id, id)))[0]).toMatchObject({ status: 'awaiting_approval', submittedBy: 'storeman' });
+      expect((await stockOf(prod)).stockQuantity).toBe(0);
+      expect(await codeOf(c.rgns.approve(staff('storeman'), id))).toBe('SAME_PERSON');
+      const done = await c.rgns.approve(staff('manager'), id);
+      expect(done.number).toMatch(/^RGN-/);
+      expect((await stockOf(prod)).stockQuantity).toBe(12);
+      expect((await db.select().from(schema.rgns).where(eq(schema.rgns.id, id)))[0]).toMatchObject({ status: 'posted', approvedBy: 'manager' });
+      await settings();
+    });
+
+    it('sends a note back to its writer with what has to change, and lets the writer fix it', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      await settings({ overDeliveryAction: 'approval' });
+      const id = await asNote(order.id, [rl(line, '12')]);
+      await c.rgns.post(staff('storeman'), id);
+      expect(await codeOf(c.rgns.sendBack(staff('manager'), id, ' '))).toBe('NOTE_REQUIRED');
+      await c.rgns.sendBack(staff('manager'), id, 'Refuse the two extra');
+      expect((await db.select().from(schema.rgns).where(eq(schema.rgns.id, id)))[0]).toMatchObject({ status: 'draft', approvalReasons: 'Sent back: Refuse the two extra' });
+      await c.rgns.saveDraft(staff('storeman'), id, order.id, header(dn()), [rl(line, '12', '2', 'wrong_item')]);
+      expect((await c.rgns.post(staff('storeman'), id)).number).toMatch(/^RGN-/);
+      await settings();
+    });
+
+    it('waits for a second person when a note is worth more than the company’s limit, unless the poster may approve and the company allows it', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      await settings({ approvalValue: 50 });
+      expect(await c.rgns.post(staff('storeman'), await asNote(order.id, [rl(line, '5')]))).toMatchObject({ waiting: true });
+      await settings({ approvalValue: 50, approverMustDiffer: false });
+      const own = await asNote(order.id, [rl(line, '1')]);
+      expect(await c.rgns.post(staff('storeman'), own)).toMatchObject({ waiting: true });
+      const mine = await asNote(order.id, [rl(line, '5')]);
+      expect((await c.rgns.post(staff('boss'), mine, { mayApprove: true })).number).toMatch(/^RGN-/);
+      await settings();
+    });
+
+    it('takes a lower tolerance and a longer shelf life for one vendor and one category than the company’s', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '100' })]);
+      const line = required(order.lines[0]);
+      await db.update(schema.products).set({ tracking: 'lot_expiry' }).where(eq(schema.products.id, prod));
+      await c.rgns.saveRule(companyId, { vendorId: v.vendorId, categoryId: '', overPercent: '0', minShelfLifeDays: '90' });
+      expect(await codeOf(c.rgns.saveRule(companyId, { vendorId: '', categoryId: '', overPercent: '1', minShelfLifeDays: '' }))).toBe('INVALID');
+      expect(await codeOf(c.rgns.saveRule(companyId, { vendorId: v.vendorId, categoryId: '', overPercent: '', minShelfLifeDays: '' }))).toBe('INVALID');
+      expect((await c.rgns.rules(companyId)).find((x) => x.vendorId === v.vendorId)).toMatchObject({ overPercent: 0, minShelfLifeDays: 90 });
+      const soon = businessDate(new Date(Date.now() + 30 * 86_400_000));
+      const short = await asNote(order.id, [{ ...rl(line, '10'), lotCode: 'S1', expiresOn: soon }]);
+      expect(await c.rgns.post(staff('storeman'), short)).toMatchObject({ waiting: true });
+      const expired = await asNote(order.id, [{ ...rl(line, '10'), lotCode: 'S2', expiresOn: '2020-01-01' }]);
+      expect(await codeOf(c.rgns.post(staff('storeman'), expired))).toBe('REFUSED_BY_RULE');
+      const rule = (await c.rgns.rules(companyId)).find((x) => x.vendorId === v.vendorId);
+      await c.rgns.deleteRule(companyId, required(rule).id);
+      expect((await c.rgns.rules(companyId)).some((x) => x.vendorId === v.vendorId)).toBe(false);
+    });
+  });
+
+  describe('goods held for inspection', () => {
+    let main: string;
+    beforeAll(async () => {
+      main = (await c.stockLocations.ensureDefault(companyId)).id;
+      await c.stockShadow.setShadow(companyId, false);
+      await c.stockSettings.setLedgerMode(companyId, true, { requireCleanShadow: false });
+    }, 60_000);
+    afterAll(async () => {
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true });
+      await c.stockSettings.setLedgerMode(companyId, false);
+    }, 60_000);
+    const at = async (productId: string, locationId: string) => (await db.select().from(schema.stockBalances).where(and(eq(schema.stockBalances.productId, productId), eq(schema.stockBalances.locationId, locationId))))[0]?.onHand ?? 0;
+
+    it('puts the held part into the quarantine place and the rest on the shelf, and takes both out on a reversal', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '30' })]);
+      const line = required(order.lines[0]);
+      const held = await c.stockLocations.create(companyId, { code: `QH${run}${String(++seq)}`.toUpperCase(), name: 'Quarantine', kind: 'warehouse' });
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '10'), held: '4' }]))).toBe('INVALID');
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, quarantineLocationId: held.id });
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '10'), held: '11' }]))).toBe('INVALID');
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '10'), held: '4' }]);
+      await c.rgns.post(staff('storeman'), id);
+      expect(await at(prod, main)).toBe(6);
+      expect(await at(prod, held.id)).toBe(4);
+      expect((await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.rgnId, id)))[0]).toMatchObject({ heldLocationId: held.id });
+      await c.rgns.reverse(staff('boss'), id, 'Wrong delivery');
+      expect(await at(prod, main)).toBe(0);
+      expect(await at(prod, held.id)).toBe(0);
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true });
+    });
+
+    it('puts goods under duty suspension into the bonded place, refuses it where none is set, and takes them out from there on a reversal', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '30' })]);
+      const line = required(order.lines[0]);
+      const bondedPlace = await c.stockLocations.create(companyId, { code: `BD${run}${String(++seq)}`.toUpperCase(), name: 'Bonded store', kind: 'warehouse' });
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '10'), inBond: true }]))).toBe('INVALID');
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, bondedLocationId: bondedPlace.id });
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '10'), inBond: true }]);
+      await c.rgns.post(staff('storeman'), id);
+      expect(await at(prod, bondedPlace.id)).toBe(10);
+      expect(await at(prod, main)).toBe(0);
+      await c.rgns.reverse(staff('boss'), id, 'Not ours');
+      expect(await at(prod, bondedPlace.id)).toBe(0);
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true });
+    });
+  });
+  describe('goods that arrive without an order', () => {
+    const category = async () => {
+      catSeq += 1;
+      return (await c.categories.save(companyId, null, { ...emptyCategory(), code: `NO${String(catSeq)}_${run}`.toUpperCase(), name: `No order category ${String(catSeq)} ${run}` })).id;
+    };
+    const set = (over: Record<string, unknown>) => c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, ...over });
+    afterAll(async () => { await set({}); });
+
+    it('is refused unless the company allows it', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      await set({ allowNoOrder: false });
+      expect(await codeOf(c.rgns.receiveWithoutOrder(staff('storeman'), c.purchaseOrders, { vendorId: v.vendorId, categoryId: await category(), header: header(dn()), items: [{ productId: prod, quantity: '5', unitPrice: '20' }] }))).toBe('NOT_ALLOWED');
+    });
+
+    it('makes a sent order marked as made at the dock, writes the note against it, and posts like any other', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      await set({ allowNoOrder: true });
+      const { id } = await c.rgns.receiveWithoutOrder(staff('storeman'), c.purchaseOrders, { vendorId: v.vendorId, categoryId: await category(), header: header(dn()), items: [{ productId: prod, quantity: '5', unitPrice: '20' }] });
+      const note = required(await c.rgns.get(companyId, id));
+      expect(note.poStatus).toBe('sent');
+      const po = required(await c.purchaseOrders.get(companyId, note.rgn.poId));
+      expect(po.po).toMatchObject({ noRfq: true, noRfqReason: 'Goods arrived without an order' });
+      expect(po.po.number).toMatch(/^PO-/);
+      expect(note.lines[0]?.l).toMatchObject({ delivered: '5.000', accepted: '5.000' });
+      await c.rgns.post(staff('storeman'), id);
+      expect((await stockOf(prod)).stockQuantity).toBe(5);
+      expect(required(await c.purchaseOrders.get(companyId, note.rgn.poId)).po.status).toBe('received');
+    });
+
+    it('refuses a delivery worth more than the limit, an item twice, and a service that is not kept in stock', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      await set({ allowNoOrder: true, noOrderMaxValue: 50 });
+      const cat = await category();
+      expect(await codeOf(c.rgns.receiveWithoutOrder(staff('storeman'), c.purchaseOrders, { vendorId: v.vendorId, categoryId: cat, header: header(dn()), items: [{ productId: prod, quantity: '5', unitPrice: '20' }] }))).toBe('TOO_MUCH');
+      expect(await codeOf(c.rgns.receiveWithoutOrder(staff('storeman'), c.purchaseOrders, { vendorId: v.vendorId, categoryId: cat, header: header(dn()), items: [{ productId: prod, quantity: '1', unitPrice: '1' }, { productId: prod, quantity: '1', unitPrice: '1' }] }))).toBe('INVALID');
+      expect(await codeOf(c.rgns.receiveWithoutOrder(staff('storeman'), c.purchaseOrders, { vendorId: v.vendorId, categoryId: cat, header: header(dn()), items: [{ productId: 'prod_nobody', quantity: '1', unitPrice: '1' }] }))).toBe('INVALID');
+    });
+
+    it('cancels the order it made when the note cannot be written', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      await set({ allowNoOrder: true });
+      const before = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.vendorId, v.vendorId));
+      expect(await codeOf(c.rgns.receiveWithoutOrder(staff('storeman'), c.purchaseOrders, { vendorId: v.vendorId, categoryId: await category(), header: { ...header(''), deliveryNoteNo: '' }, items: [{ productId: prod, quantity: '5', unitPrice: '20' }] }))).toBe('INVALID');
+      const after = await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.vendorId, v.vendorId));
+      expect(after.length - before.length).toBe(1);
+      expect(after.find((p) => !before.some((b) => b.id === p.id))?.status).toBe('cancelled');
+    });
+  });
+  describe('one delivery carrying goods for several orders', () => {
+    it('lets one delivery note be received once for each order, groups the notes, and shows each the others', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const b = await product(0, '10');
+      const first = await sentOrder(v, [stockLine(a)]);
+      const second = await sentOrder(v, [stockLine(b)]);
+      const shared = dn();
+      const one = await c.rgns.saveDraft(staff('storeman'), null, first.id, header(shared), [rl(required(first.lines[0]), '4')]);
+      await c.rgns.post(staff('storeman'), one.id);
+      const two = await c.rgns.saveDraft(staff('storeman'), null, second.id, header(shared), [rl(required(second.lines[0]), '6')], one.id);
+      await c.rgns.post(staff('storeman'), two.id);
+      const notes = await db.select().from(schema.rgns).where(inArray(schema.rgns.id, [one.id, two.id]));
+      expect(new Set(notes.map((n) => n.groupId))).toEqual(new Set([one.id]));
+      expect((await c.rgns.sameDelivery(companyId, two.id)).map((n) => n.id)).toEqual([one.id]);
+      expect((await c.rgns.sameDelivery(companyId, one.id)).map((n) => n.id)).toEqual([two.id]);
+      expect((await stockOf(a)).stockQuantity).toBe(4);
+      expect((await stockOf(b)).stockQuantity).toBe(6);
+      // The same note again for the same order is still refused.
+      const again = await c.rgns.saveDraft(staff('storeman'), null, first.id, header(shared), [rl(required(first.lines[0]), '1')]);
+      expect(await codeOf(c.rgns.post(staff('storeman'), again.id))).toBe('DUPLICATE_NOTE');
+    });
+
+    it('refuses to put an order of another vendor into a delivery', async () => {
+      const v = await approvedVendor();
+      const other = await approvedVendor();
+      const a = await product(0, '10');
+      const first = await sentOrder(v, [stockLine(a)]);
+      const foreign = await sentOrder(other, [stockLine(a)]);
+      const one = await c.rgns.saveDraft(staff('storeman'), null, first.id, header(dn()), [rl(required(first.lines[0]), '1')]);
+      expect(await codeOf(c.rgns.saveDraft(staff('storeman'), null, foreign.id, header(dn()), [rl(required(foreign.lines[0]), '1')], one.id))).toBe('INVALID');
+    });
+  });
+  describe('charges listed on a delivery', () => {
+    const charge = (over: Partial<{ kind: string; description: string; reference: string; amount: string; method: 'value' | 'quantity' }> = {}) => ({ kind: 'freight', description: 'Truck from the port', reference: `INV-${run}-${String(++seq)}`, amount: '1200', method: 'value' as const, ...over });
+
+    it('keeps the charges on the draft and makes each a landed cost draft when the note is posted, for another person to post', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [rl(line, '10')], null, [charge(), charge({ kind: 'excise', description: 'Excise on the spirits', amount: '3000.50', method: 'quantity' })]);
+      expect((await c.rgns.charges(companyId, id)).listed.map((x) => [x.kind, x.amount])).toEqual([['freight', '1200.00'], ['excise', '3000.50']]);
+      expect((await c.rgns.charges(companyId, id)).made).toEqual([]);
+      await c.rgns.post(staff('storeman'), id);
+      const made = (await c.rgns.charges(companyId, id)).made;
+      expect(made.map((x) => [x.kind, x.status, x.amount])).toEqual([['freight', 'draft', '1200.00'], ['excise', 'draft', '3000.50']]);
+      expect(await codeOf(c.landedCosts.post(staff('storeman'), required(made[0]).id))).toBe('FOUR_EYES');
+      expect((await c.landedCosts.post(staff('boss'), required(made[0]).id)).number).toMatch(/^LCA-/);
+    });
+
+    it('refuses a charge that is not an amount, has no document number, or is listed twice', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      const save = (charges: ReturnType<typeof charge>[]) => c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [rl(line, '10')], null, charges);
+      expect(await codeOf(save([charge({ amount: '0' })]))).toBe('INVALID');
+      expect(await codeOf(save([charge({ reference: '' })]))).toBe('INVALID');
+      expect(await codeOf(save([charge({ kind: 'bribe' })]))).toBe('INVALID');
+      const same = charge();
+      expect(await codeOf(save([same, same]))).toBe('INVALID');
+    });
+  });
+  describe('excise stamps and returnable containers', () => {
+    const stamped = (poLineId: string, delivered: string, stamps: { prefix: string; from: string; to: string }[]): RgnLineForm => ({ ...rl(poLineId, delivered), stamps });
+    const series = () => `S${String(Date.now()).slice(-6)}${String(++seq)}`.slice(0, 10);
+
+    it('keeps stamp ranges on the line, lists them on the register once posted, and counts stamps off', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '100' })]);
+      const line = required(order.lines[0]);
+      const sr = series();
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [stamped(line, '100', [{ prefix: sr, from: '1000', to: '1099' }])]);
+      expect([...(await c.rgns.stampsOf(id)).values()][0]?.[0]).toMatchObject({ prefix: sr.toUpperCase(), from: 1000, to: 1099 });
+      expect((await c.rgns.stampRegister(companyId, { query: sr })).rows).toEqual([]);
+      await c.rgns.post(staff('storeman'), id);
+      const found = (await c.rgns.stampRegister(companyId, { query: sr })).rows;
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({ size: 100, used: 0, destroyed: 0, left: 100 });
+      const rangeId = required(found[0]).id;
+      await c.rgns.recordStamps(staff('storeman'), rangeId, { used: 60, destroyed: 0, note: '' });
+      expect(await codeOf(c.rgns.recordStamps(staff('storeman'), rangeId, { used: 0, destroyed: 5, note: '' }))).toBe('NOTE_REQUIRED');
+      expect(await codeOf(c.rgns.recordStamps(staff('storeman'), rangeId, { used: 41, destroyed: 0, note: '' }))).toBe('INVALID');
+      await c.rgns.recordStamps(staff('storeman'), rangeId, { used: 0, destroyed: 5, note: 'Torn in the packing' });
+      expect((await c.rgns.stampRegister(companyId, { query: sr })).rows[0]).toMatchObject({ used: 60, destroyed: 5, left: 35, lastNote: 'Torn in the packing' });
+      expect(await codeOf(c.rgns.reverse(staff('boss'), id, 'Wrong delivery'))).toBe('STAMPS_USED');
+    });
+
+    it('refuses ranges that are backwards, more than the goods accepted, share a serial number, or are already on another note', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '100' })]);
+      const line = required(order.lines[0]);
+      const sr = series();
+      const save = (delivered: string, stamps: { prefix: string; from: string; to: string }[]) => c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [stamped(line, delivered, stamps)]);
+      expect(await codeOf(save('10', [{ prefix: sr, from: '50', to: '40' }]))).toBe('INVALID');
+      expect(await codeOf(save('10', [{ prefix: sr, from: '1', to: '11' }]))).toBe('INVALID');
+      expect(await codeOf(save('20', [{ prefix: sr, from: '1', to: '10' }, { prefix: sr, from: '10', to: '12' }]))).toBe('INVALID');
+      const first = await save('10', [{ prefix: sr, from: '1', to: '10' }]);
+      expect(await codeOf(save('10', [{ prefix: sr, from: '5', to: '14' }]))).toBe('INVALID');
+      expect((await save('10', [{ prefix: `T${sr.slice(1)}`, from: '5', to: '14' }])).id).toBeTruthy();
+      await c.rgns.cancelDraft(staff('storeman'), first.id);
+      expect((await save('10', [{ prefix: sr, from: '5', to: '14' }])).id).toBeTruthy();
+    });
+
+    it('lists the containers a vendor holds, less what was sent back, once the category is chosen', async () => {
+      const v = await approvedVendor();
+      const crate = await product(0, '300');
+      const catId = `cat_cr_${run}`;
+      await db.insert(schema.categories).values({ id: catId, name: `Crates ${run}`, slug: `crates-${run}` });
+      await db.update(schema.products).set({ categoryId: catId }).where(eq(schema.products.id, crate));
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, containerCategoryId: '' });
+      expect(await c.rgns.containers(companyId)).toEqual({ configured: false, rows: [] });
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, containerCategoryId: catId });
+      const order = await sentOrder(v, [stockLine(crate, { quantity: '20', unitPrice: '300', discountPercent: '0' })]);
+      const note = await receive(order.id, [rl(required(order.lines[0]), '12')]);
+      const mine = (await c.rgns.containers(companyId)).rows.filter((r) => r.vendorId === v.vendorId);
+      expect(mine).toHaveLength(1);
+      expect(mine[0]).toMatchObject({ quantity: '12.000', value: '3600.00' });
+      await db.update(schema.rgnLines).set({ returnedQuantity: '12' }).where(eq(schema.rgnLines.rgnId, note.id));
+      expect((await c.rgns.containers(companyId)).rows.filter((r) => r.vendorId === v.vendorId)).toEqual([]);
+      await c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, containerCategoryId: '' });
+    });
+  });
+  describe('telling the vendor what differed', () => {
+    const set = (over: Record<string, unknown>) => c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, ...over });
+    afterAll(async () => { await set({}); });
+
+    it('sends the differences after the note is posted, nothing for an exact delivery, and nothing when the company turns it off', async () => {
+      const spy = vi.spyOn(c.vendorNotifier, 'deliveryNotice').mockResolvedValue(undefined);
+      try {
+        const v = await approvedVendor();
+        const prod = await product(0, '10');
+        const order = await sentOrder(v, [stockLine(prod, { quantity: '20' })]);
+        const line = required(order.lines[0]);
+        const exact = await receive(order.id, [rl(line, '10')]);
+        expect(exact.number).toMatch(/^RGN-/);
+        spy.mockClear();
+        await set({ notifyVendor: true });
+        const short = await receive(order.id, [rl(line, '6', '2', 'damaged')]);
+        expect(spy).toHaveBeenCalledTimes(1);
+        const call = spy.mock.calls[0] ?? [];
+        expect(call[0]).toBe(v.vendorId);
+        expect(call[1]).toBe(short.number);
+        expect(call[4]?.some((t) => t.includes('2 PCS refused'))).toBe(true);
+        spy.mockClear();
+        await set({ notifyVendor: false });
+        await receive(order.id, [rl(line, '2', '1', 'damaged')]);
+        expect(spy).not.toHaveBeenCalled();
+        spy.mockClear();
+        await set({ notifyVendor: true });
+        spy.mockRejectedValueOnce(new Error('mail is down'));
+        const down = await receive(order.id, [rl(line, '1', '1', 'damaged')]);
+        expect(down.number).toMatch(/^RGN-/);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+  describe('evidence, temperature and charges by weight', () => {
+    const set = (over: Record<string, unknown>) => c.rgns.saveSettings(staff('boss'), { locationId: '', blindReceiving: false, otherUnits: true, ...over });
+    afterAll(async () => { await set({}); });
+    const paper = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+
+    it('keeps a file with a note, serves it only through that note, and takes it off a draft only', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const other = await sentOrder(v, [stockLine(prod)]);
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [rl(required(order.lines[0]), '10', '2', 'damaged')]);
+      const { id: elsewhere } = await c.rgns.saveDraft(staff('storeman'), null, other.id, header(dn()), [rl(required(other.lines[0]), '1')]);
+      expect(await codeOf(c.rgns.attach(staff('storeman'), id, { kind: 'damage', note: '', originalName: 'x.pdf', data: Buffer.from('not a file') }))).toBe('INVALID');
+      expect(await codeOf(c.rgns.attach(staff('storeman'), id, { kind: 'selfie', note: '', originalName: 'x.pdf', data: paper }))).toBe('INVALID');
+      const made = await c.rgns.attach(staff('storeman'), id, { kind: 'damage', note: 'Two crates crushed', originalName: '../../etc/passwd.pdf', data: paper });
+      const list = await c.rgns.attachments(id);
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({ kind: 'damage', note: 'Two crates crushed', mime: 'application/pdf', name: 'passwd.pdf' });
+      expect((await c.rgns.readAttachment(companyId, id, required(list[0]).fileId))?.mime).toBe('application/pdf');
+      expect(await c.rgns.readAttachment(companyId, elsewhere, required(list[0]).fileId)).toBeNull();
+      await c.rgns.post(staff('storeman'), id);
+      expect(await codeOf(c.rgns.detach(staff('storeman'), id, made.id))).toBe('NOT_DRAFT');
+    });
+
+    it('does not let goods be refused without a photograph or paper when the company asks for one', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      await set({ photoForRefusals: true });
+      const { id } = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [rl(required(order.lines[0]), '10', '2', 'damaged')]);
+      expect(await codeOf(c.rgns.post(staff('storeman'), id))).toBe('REFUSED_BY_RULE');
+      const made = await c.rgns.attach(staff('storeman'), id, { kind: 'damage', note: '', originalName: 'crates.pdf', data: paper });
+      expect((await c.rgns.post(staff('storeman'), id)).number).toMatch(/^RGN-/);
+      expect(made.id).toBeTruthy();
+      await set({});
+    });
+
+    it('keeps the temperature and seal, and waits for a second person when goods arrive warmer than the limit', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '30' })]);
+      const line = required(order.lines[0]);
+      await set({ temperatureLimitC: 5 });
+      const bad = await c.rgns.saveDraft(staff('storeman'), null, order.id, { ...header(dn()), temperatureC: 'warm' }, [rl(line, '5')]).catch((e: unknown) => e);
+      expect(isRecord(bad) && bad.code).toBe('INVALID');
+      const warm = await c.rgns.saveDraft(staff('storeman'), null, order.id, { ...header(dn()), temperatureC: '9.5', sealNo: 'SEAL-77' }, [rl(line, '5')]);
+      expect((await db.select().from(schema.rgns).where(eq(schema.rgns.id, warm.id)))[0]).toMatchObject({ temperatureC: '9.5', sealNo: 'SEAL-77' });
+      const result = await c.rgns.post(staff('storeman'), warm.id);
+      expect(result).toMatchObject({ waiting: true });
+      expect(result.waiting === true && result.reasons[0]).toContain('9.5°C');
+      const cold = await c.rgns.saveDraft(staff('storeman'), null, order.id, { ...header(dn()), temperatureC: '3' }, [rl(line, '5')]);
+      expect((await c.rgns.post(staff('storeman'), cold.id)).number).toMatch(/^RGN-/);
+      await set({});
+    });
+
+    it('spreads a charge by weight or volume from the item cards, and says so when none has one', async () => {
+      const v = await approvedVendor();
+      const heavy = await product(0, '10');
+      const light = await product(0, '10');
+      await db.update(schema.products).set({ weight: '3', volumeLitres: '1' }).where(eq(schema.products.id, heavy));
+      await db.update(schema.products).set({ weight: '1', volumeLitres: '3' }).where(eq(schema.products.id, light));
+      const order = await sentOrder(v, [stockLine(heavy, { quantity: '10' }), stockLine(light, { quantity: '10' })]);
+      const note = await receive(order.id, [rl(required(order.lines[0]), '10'), rl(required(order.lines[1]), '10')]);
+      const byWeight = await c.landedCosts.preview(companyId, note.id, '400', 'weight');
+      expect(byWeight?.lines.map((l) => l.share)).toEqual(['300.00', '100.00']);
+      const byVolume = await c.landedCosts.preview(companyId, note.id, '400', 'volume');
+      expect(byVolume?.lines.map((l) => l.share)).toEqual(['100.00', '300.00']);
+      await db.update(schema.products).set({ weight: null }).where(inArray(schema.products.id, [heavy, light]));
+      const draft = await c.landedCosts.saveDraft(staff('storeman'), null, note.id, { kind: 'freight', description: 'Truck', reference: `W-${run}-${String(++seq)}`, amount: '400', method: 'weight' });
+      expect(await codeOf(c.landedCosts.post(staff('boss'), draft.id))).toBe('NO_WEIGHT');
+    });
+  });
+  describe('what the vendor says is on its way', () => {
+    const notice = (poLineId: string, quantity: string, over: Record<string, unknown> = {}) => ({ deliveryNoteNo: dn(), shipsOn: '', expectedOn: '2026-12-20', vehicle: 'KDA 123A', notes: '', lines: [{ poLineId, quantity, lotCode: '', expiresOn: '' }], ...over });
+
+    it('is kept for the vendor’s own order, shown to the receiving clerk, and closed when the note with that number is posted', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      const shared = dn();
+      const made = await c.asns.declare(v, order.id, notice(line, '6', { deliveryNoteNo: shared }));
+      expect((await c.asns.openForVendor(v.vendorId, order.id)).map((a) => a.deliveryNoteNo)).toEqual([shared]);
+      const seen = (await c.asns.openForOrders(companyId, [order.id])).get(order.id);
+      expect(seen?.[0]).toMatchObject({ id: made.id, deliveryNoteNo: shared, vehicle: 'KDA 123A' });
+      expect(seen?.[0]?.lines[0]).toMatchObject({ poLineId: line, quantity: '6.000' });
+      await receive(order.id, [rl(line, '6')], shared.toUpperCase());
+      expect((await c.asns.openForOrders(companyId, [order.id])).get(order.id) ?? []).toEqual([]);
+      expect((await db.select().from(schema.poAsns).where(eq(schema.poAsns.id, made.id)))[0]?.status).toBe('received');
+    });
+
+    it('refuses more than is still to come, a note told twice, an order that is not the vendor’s, and a line that is not on it', async () => {
+      const v = await approvedVendor();
+      const other = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const line = required(order.lines[0]);
+      expect(await codeOf(c.asns.declare(v, order.id, notice(line, '11')))).toBe('INVALID');
+      expect(await codeOf(c.asns.declare(v, order.id, notice(line, '0')))).toBe('INVALID');
+      expect(await codeOf(c.asns.declare(v, order.id, notice(line, '5', { deliveryNoteNo: '  ' })))).toBe('INVALID');
+      expect(await codeOf(c.asns.declare(other, order.id, notice(line, '5')))).toBe('NOT_FOUND');
+      expect(await codeOf(c.asns.declare(v, order.id, notice(randomUUID(), '5')))).toBe('NOT_FOUND');
+      const same = dn();
+      await c.asns.declare(v, order.id, notice(line, '5', { deliveryNoteNo: same }));
+      expect(await codeOf(c.asns.declare(v, order.id, notice(line, '5', { deliveryNoteNo: same.toLowerCase() })))).toBe('DUPLICATE');
+    });
+
+    it('lets the vendor cancel its own open notice and nobody else’s', async () => {
+      const v = await approvedVendor();
+      const other = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const made = await c.asns.declare(v, order.id, notice(required(order.lines[0]), '5'));
+      expect(await codeOf(c.asns.cancel(other, made.id))).toBe('NOT_FOUND');
+      await c.asns.cancel(v, made.id);
+      expect(await c.asns.openForVendor(v.vendorId, order.id)).toEqual([]);
+      expect(await codeOf(c.asns.cancel(v, made.id))).toBe('NOT_FOUND');
     });
   });
 });

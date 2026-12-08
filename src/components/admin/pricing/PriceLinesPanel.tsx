@@ -168,7 +168,7 @@ export function PriceLinesPanel({
       await finish(
         r.data.pending
           ? r.data.message
-          : `${r.data.created} added, ${r.data.replaced} changed, ${r.data.unchanged} already as given.`,
+          : `${r.data.created} added, ${r.data.replaced} changed, ${r.data.unchanged} already as given${r.data.unitPrices > 0 ? `, ${String(r.data.unitPrices)} carton ${r.data.unitPrices === 1 ? 'price' : 'prices'} set` : ''}.`,
       );
     else fail(r);
   };
@@ -393,9 +393,11 @@ export function PriceLinesPanel({
             Paste prices, one product per line
           </label>
           <p className="text-xs text-fg-muted">
-            Columns: <code>sku, price, floor price, breaks</code>. Floor price and breaks are
-            optional; breaks read like <code>50:90;100:85</code> (from 50 units, 90 each). If any
-            row has a problem, nothing is changed.
+            Columns: <code>sku, price, floor price, breaks, unit</code>. Floor price, breaks and
+            unit are optional; breaks read like <code>50:90;100:85</code> (from 50 units, 90 each).
+            Give the code of one of the item&rsquo;s own units, like <code>CT</code>, to price a
+            carton: the price is for one carton and its breaks count cartons. If any row has a
+            problem, nothing is changed.
           </p>
           <textarea
             id={`${uid}-csv`}
@@ -403,7 +405,7 @@ export function PriceLinesPanel({
             className={`${fieldClass} font-mono`}
             value={csv}
             onChange={(e) => setCsv(e.target.value)}
-            placeholder={'SKU-001,1200,1000,50:1100;100:1050\nSKU-002,350'}
+            placeholder={'SKU-001,1200,1000,50:1100;100:1050\nSKU-002,350\nSKU-002,3900,,5:3800,CT'}
             required
           />
         </form>

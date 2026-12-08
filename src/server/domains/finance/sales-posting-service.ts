@@ -1,3 +1,4 @@
+import { UnreconciledReceipts } from './receivables/unreconciled-receipts';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/server/db/drizzle/schema';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import { businessDate } from '@/server/kernel/numbering/business-date';
+import { accountsByGroup, groupCodesInUse, orderGroupWeights } from './item-posting-groups';
 import { fromCents, toCents } from './domain/receivables';
 import { formatAmount, parseAmount } from './domain/amount';
 import { baseValue, toCentsRounded } from './domain/fx';
@@ -174,19 +176,23 @@ export class SalesPostingService {
   }
 
   private async saleAccounts(
+    w: Writer,
     companyId: string,
     s: Awaited<ReturnType<SalesPostingService['settings']>>,
     group: string,
     date: string,
     figures: { taxCents: number; shippingCents: number },
+    orderId: string,
   ): Promise<SaleAccounts> {
     const sales = await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, 'sales', date);
+    // Items with a posting group of their own earn into that group's income account; the sale's income is shared out by line value.
+    const salesParts = await accountsByGroup(this.setup, companyId, s, await orderGroupWeights(w, companyId, orderId), 'sales', date);
     const serviceCharge =
       figures.shippingCents > 0 ? (await this.setup.resolveCustomer(companyId, group, 'service_charge')).accountId : null;
     if (figures.taxCents > 0 && !has(s.outputTaxAccountId)) {
       throw new Error('Tax was charged, but the account for tax owed on sales is not set (Finance → Sales posting).');
     }
-    return { sales: sales.accountId, outputTax: s.outputTaxAccountId, serviceCharge };
+    return { sales: sales.accountId, ...(salesParts === undefined ? {} : { salesParts }), outputTax: s.outputTaxAccountId, serviceCharge };
   }
 
   private async submit(
@@ -252,7 +258,7 @@ export class SalesPostingService {
 
     if (row.kind === 'invoice') {
       if (!live) return null;
-      const accounts = await this.saleAccounts(row.companyId, s, group, row.eventDate, figures);
+      const accounts = await this.saleAccounts(tx, row.companyId, s, group, row.eventDate, figures, order.id);
       const receivables = (await this.setup.resolveCustomer(row.companyId, group, 'receivables')).accountId;
       return await this.submit(tx, row, s, {
         documentType: 'sales_invoice',
@@ -268,7 +274,7 @@ export class SalesPostingService {
     // Cash sale: settled at payment, by the payment method's account and/or gift card / points.
     const { lines: settled, carried } = await this.settle(tx, row, s, order, figures.totalCents, group, 'cash_sale', live);
     if (!live) return null;
-    const accounts = await this.saleAccounts(row.companyId, s, group, row.eventDate, figures);
+    const accounts = await this.saleAccounts(tx, row.companyId, s, group, row.eventDate, figures, order.id);
     const registerId = await this.submit(tx, row, s, {
       documentType: 'cash_sale',
       documentNo: label,
@@ -328,18 +334,22 @@ export class SalesPostingService {
         .limit(1);
       if (!m) throw new Error(`The payment method for the counter payment on order ${label} no longer exists. Restore it under Settings → Payments.`);
       const cents = toCents(t.amount);
-      await tx.insert(bankLedgerEntries).values({
-        companyId: row.companyId,
-        bankAccountId: m.bankId,
-        glAccountId: m.gl,
-        postingDate: row.eventDate,
-        documentType,
-        documentNo: label,
-        description: `Sale ${label} — ${m.name}`,
-        amount: fromCents(cents),
-        currency: order.currency.toUpperCase(),
-      });
-      settled.push({ accountId: m.gl, cents, description: `Received for ${label} (${m.name})` });
+      const [entry] = await tx
+        .insert(bankLedgerEntries)
+        .values({
+          companyId: row.companyId,
+          bankAccountId: m.bankId,
+          glAccountId: m.gl,
+          postingDate: row.eventDate,
+          documentType,
+          documentNo: label,
+          description: `Sale ${label} — ${m.name}`,
+          amount: fromCents(cents),
+          currency: order.currency.toUpperCase(),
+        })
+        .returning({ id: bankLedgerEntries.id });
+      const held = await this.holdFor(tx, row, order, isForeign, live, m.bankId, m.gl, entry?.id, cents);
+      settled.push({ accountId: held ?? m.gl, cents, description: `Received for ${label} (${m.name})` });
     }
     if (bankCents > 0) {
       const find = (branchOnly: boolean) =>
@@ -370,18 +380,22 @@ export class SalesPostingService {
             : `No payment method stands for "${order.paymentMethod}" (order ${label}). Add a payment method for it under Settings → Payments.`,
         );
       }
-      await tx.insert(bankLedgerEntries).values({
-        companyId: row.companyId,
-        bankAccountId: m.bankId,
-        glAccountId: m.gl,
-        postingDate: row.eventDate,
-        documentType,
-        documentNo: label,
-        description: `${documentType === 'cash_sale' ? 'Sale' : 'Payment'} ${label} — ${m.name}`,
-        amount: fromCents(bankCents),
-        currency: order.currency.toUpperCase(),
-      });
-      settled.push({ accountId: m.gl, cents: bankCents, description: `Received for ${label}` });
+      const [entry] = await tx
+        .insert(bankLedgerEntries)
+        .values({
+          companyId: row.companyId,
+          bankAccountId: m.bankId,
+          glAccountId: m.gl,
+          postingDate: row.eventDate,
+          documentType,
+          documentNo: label,
+          description: `${documentType === 'cash_sale' ? 'Sale' : 'Payment'} ${label} — ${m.name}`,
+          amount: fromCents(bankCents),
+          currency: order.currency.toUpperCase(),
+        })
+        .returning({ id: bankLedgerEntries.id });
+      const held = await this.holdFor(tx, row, order, isForeign, live, m.bankId, m.gl, entry?.id, bankCents);
+      settled.push({ accountId: held ?? m.gl, cents: bankCents, description: `Received for ${label}` });
     }
     if (live && gift > 0) {
       const accountId = (await this.setup.resolveCustomer(row.companyId, group, 'gift_card_liability')).accountId;
@@ -399,6 +413,19 @@ export class SalesPostingService {
       if (isForeign) carried.push({ accountId, cents: points, base: await this.carriedByPoints(tx, order.id, points) });
     }
     return { lines: settled, carried };
+  }
+
+  /**
+   * Money taken into a bank or mobile-money account waits in the bank group's unreconciled receipts account until the statement shows it. Only sales in the
+   * company's own currency do: money in another currency goes straight to the account that holds it.
+   */
+  private async holdFor(tx: Tx, row: FinanceSalesPostingRow, order: typeof orders.$inferSelect, isForeign: boolean, live: boolean, bankAccountId: string, bankGl: string, entryId: number | undefined, cents: number): Promise<string | null> {
+    if (!live || isForeign || entryId === undefined) return null;
+    const unreconciled = new UnreconciledReceipts(this.engine);
+    const held = await unreconciled.holdAccount(tx, row.companyId, bankAccountId);
+    if (held === null) return null;
+    await unreconciled.record(tx, { companyId: row.companyId, bankEntryId: entryId, bankAccountId, heldGlAccountId: held, bankGlAccountId: bankGl, amount: fromCents(cents), currency: order.currency.toUpperCase(), rate: '1', sourceType: 'sales_posting', sourceId: order.id, postingDate: row.eventDate });
+    return held;
   }
 
   /** What the cards that paid an order were carried at in the books: each card at its own rate, scaled to what counted. */
@@ -769,20 +796,28 @@ export class SalesPostingService {
     }
     let salesOk = true;
     let salesDetail = `${s.defaultBusinessGroup} × ${s.defaultProductGroup}.`;
-    try {
-      await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, 'sales', today);
-    } catch (e) {
-      salesOk = false;
-      salesDetail = e instanceof Error ? e.message : 'Missing.';
+    // The default group, and every group an item was given: a sale of such an item posts to that group's income account.
+    const groups = [s.defaultProductGroup, ...(await groupCodesInUse(this.db, companyId)).filter((g) => g !== s.defaultProductGroup)];
+    for (const g of groups) {
+      try {
+        await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, g, 'sales', today);
+      } catch (e) {
+        salesOk = false;
+        salesDetail = e instanceof Error ? e.message : 'Missing.';
+        break;
+      }
     }
     add('sales', 'Sales have an income account', salesOk, salesDetail);
     let returnsOk = true;
     let returnsDetail = 'Credit notes post to it.';
-    try {
-      await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, s.defaultProductGroup, 'sales_returns', today);
-    } catch (e) {
-      returnsOk = false;
-      returnsDetail = e instanceof Error ? e.message : 'Missing.';
+    for (const g of groups) {
+      try {
+        await this.setup.resolveGeneral(companyId, s.defaultBusinessGroup, g, 'sales_returns', today);
+      } catch (e) {
+        returnsOk = false;
+        returnsDetail = e instanceof Error ? e.message : 'Missing.';
+        break;
+      }
     }
     add('returns', 'Credit notes have a sales-returns account (a credit note cannot be issued without it once live)', returnsOk, returnsDetail);
     const [{ n }] = (await this.db

@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Package, RotateCcw, Trash2 } from 'lucide-react';
 import { DiscountEditor } from '@/components/admin/cash-sales/till/DiscountEditor';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import type { Choice } from '@/lib/payment-options';
 import { fieldClass } from '@/components/ui/screen-kit';
 import { lineShown, pricedFor, readTypedPrice, type DocLine, type LineShown, type Priced } from '@/lib/selling/lines';
 import type { LineDiscount } from '@/lib/till/cart';
@@ -75,12 +77,14 @@ function UnitCell({ line, shown, canPrice, onPrice }: { line: DocLine; shown: Li
  * it (the payment, the totals, Place order) never moves. Below a wide desktop each line is a card with the same names. The prices come from
  * the server (`priced`); a person who may change a price types it in the unit price box, and a discount has its own small form.
  */
-export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity, onPrice, onDiscount, onRemove }: {
+export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity, onUnit, onPrice, onDiscount, onRemove }: {
   lines: readonly DocLine[];
   priced: Priced | null;
   canPrice: boolean;
   canDiscount: boolean;
   onQuantity: (key: string, quantity: string) => void;
+  /** Moves a line to another unit of its item. */
+  onUnit: (key: string, choice: Choice | null) => void;
   onPrice: (key: string, price: number | null) => void;
   onDiscount: (key: string, discount: LineDiscount | null) => void;
   onRemove: (key: string) => void;
@@ -108,7 +112,12 @@ export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity,
               <tr key={l.key} className="grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-line p-3 last:border-b-0 xl:table-row xl:p-0" data-testid="order-line">
                 <td className="col-span-2 min-w-0 xl:table-cell xl:px-3 xl:py-2 xl:align-middle">
                   <p className="font-semibold break-words text-fg-strong">{isPackage ? <Package className="mr-1 inline h-4 w-4" aria-hidden="true" /> : null}{l.name}</p>
-                  {isPackage || l.listPrice === null ? null : <p className={`text-xs ${shown.changed === 'price' ? 'font-semibold text-amber-700' : 'text-fg-muted'}`}>List price {money(l.listPrice)}{shown.changed === 'price' ? ' · price changed' : ''}</p>}
+                  {isPackage ? null : (
+                    <div className="mt-1 max-w-48" data-testid="line-unit-picker">
+                      <ChoicePicker label={`Unit of ${l.name}`} hideLabel source="product-units" filters={{ product: l.productId }} choice={{ id: l.unit?.id ?? 'base', label: l.unit?.code ?? l.baseUnit ?? 'Unit' }} onChoice={(c) => onUnit(l.key, c)} clearable={false} placeholder="Unit" />
+                    </div>
+                  )}
+                  {isPackage || l.listPrice === null ? null : <p className={`text-xs ${shown.changed === 'price' ? 'font-semibold text-amber-700' : 'text-fg-muted'}`}>List price {money(l.listPrice)}{l.unit === undefined ? '' : ` per ${l.unit.code}`}{shown.changed === 'price' ? ' · price changed' : ''}</p>}
                 </td>
                 <td className="min-w-0 xl:table-cell xl:px-3 xl:py-2 xl:align-middle">
                   <label className="flex min-w-0 flex-col gap-1">

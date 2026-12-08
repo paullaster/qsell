@@ -1,6 +1,7 @@
+import { BankGroupService } from '@/server/domains/finance/posting-groups/bank-groups';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { bankAccounts, branches, counterReturns, heldSales, offlineSales, orders, glAccounts, orderTenders, registers, vans, shiftCloseRequests, shiftMovements, shiftSettings, shiftVariancePostings, shifts, users } from '@/server/db/drizzle/schema';
+import { bankAccounts, branches, counterReturns, heldSales, offlineSales, orders, glAccounts, orderTenders, registers, vans, shiftCloseRequests, shiftMovements, shiftSettings, shiftVariancePostings, shifts, unverifiedMpesaPayments, users } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { ReasonCodes, ReasonInput } from '@/server/kernel/reason-codes/service';
@@ -318,6 +319,8 @@ export class ShiftService {
         const [parked] = await tx.select({ n: sql<string>`COUNT(*)::text` }).from(offlineSales).where(and(eq(offlineSales.shiftId, shift.id), eq(offlineSales.status, 'parked')));
         if (Number(parked?.n ?? 0) > 0) return { ok: false as const, error: `${parked?.n ?? '0'} offline sale(s) from this shift could not be made yet (see Cash sales, Offline sales to look at). Put the stock right and try them again, or give them up with a reason, before closing.` };
         const [unfinished] = await tx.select({ n: sql<string>`COUNT(*)::text` }).from(orders).where(and(eq(orders.shiftId, shift.id), eq(orders.salesModule, 'pos_cash_sale'), sql`${orders.paymentStatus} NOT IN ('paid', 'reconciled', 'refunded', 'partially_refunded')`, sql`${orders.status} NOT IN ('cancelled', 'failed')`));
+        const [unverified] = await tx.select({ n: sql<string>`COUNT(*)::text` }).from(unverifiedMpesaPayments).where(and(eq(unverifiedMpesaPayments.shiftId, shift.id), eq(unverifiedMpesaPayments.state, 'open')));
+        if (Number(unverified?.n ?? 0) > 0) return { ok: false as const, error: `${unverified?.n ?? '0'} M-Pesa payment(s) in this shift were closed on a code that could not be confirmed. The shift can be closed once the till's bank statement has settled them.` };
         if (Number(unfinished?.n ?? 0) > 0) return { ok: false as const, error: `${unfinished?.n ?? '0'} sale(s) rung up in this shift are still waiting for their payment to be recorded. Finish or cancel them on the Cash Sales screen before closing.` };
         const f = await this.figures(shift.id, Number(shift.openingFloat));
         const variance = varianceOf(input.declared.total, f.expected);
@@ -432,12 +435,14 @@ export class ShiftService {
       return false;
     };
     if (register?.cash === null || register === undefined) return await waiting(`The till ${register?.name ?? ''} has no cash account yet: choose one in Settings, Registers.`);
-    if (settings.varianceGlAccountId === null) return await waiting('No account is chosen for till differences yet: choose one in Settings, Registers.');
+    // The till's bank group decides where its differences go; the company's till setting is the fallback.
+    const varianceGlAccountId = (await new BankGroupService(this.db).groupOfBankAccount(this.db, shift.companyId, register.cash)).varianceGlAccountId ?? settings.varianceGlAccountId;
+    if (varianceGlAccountId === null) return await waiting('No account is chosen for till differences yet: choose one in Settings, Registers.');
     try {
       const { cashCounts } = await this.finance();
       const done = await cashCounts.postShiftDifference(
         { companyId: shift.companyId, actor: { type: 'system', id: null }, origin: { surface: 'sales/shifts', action: 'post_difference' } },
-        { shiftId, zNumber: shift.zNumber, bankAccountId: register.cash, differenceCents: Math.round(Number(row.amount) * 100), varianceGlAccountId: settings.varianceGlAccountId, date: businessDate(shift.closedAt ?? new Date()) },
+        { shiftId, zNumber: shift.zNumber, bankAccountId: register.cash, differenceCents: Math.round(Number(row.amount) * 100), varianceGlAccountId, date: businessDate(shift.closedAt ?? new Date()) },
       );
       await this.db.update(shiftVariancePostings).set({ status: 'posted', note: null, registerId: done.registerId, bankEntryId: done.bankEntryId, postedAt: new Date(), attempts: row.attempts + 1, updatedAt: new Date() }).where(eq(shiftVariancePostings.shiftId, shiftId));
       return true;

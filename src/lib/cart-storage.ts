@@ -1,4 +1,5 @@
 import { isRecord } from '@/lib/values';
+import { lineKey, readUnitId } from '@/lib/shop-units';
 
 /** Where the cart is kept in the browser. Version 2 holds ids and quantities only; prices and stock are read fresh. */
 export const CART_STORAGE_KEY = 'qsell_cart_v2';
@@ -8,6 +9,8 @@ export const LEGACY_CART_STORAGE_KEY = 'omnicommerce_cart';
 /** A cart line as saved: which product, how many, and the price the shopper last saw (to tell them if it moved). */
 export interface SavedCartLine {
   productId: string;
+  /** The unit the line is in (a carton), when it is not the base unit; `quantity` then counts that unit. */
+  unitId?: string;
   quantity: number;
   price: number | null;
 }
@@ -52,8 +55,12 @@ function lineOf(value: unknown): SavedCartLine | null {
   const quantity = value.quantity;
   if (typeof id !== 'string' || id === '' || id.length > 100) return null;
   if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0) return null;
+  const unitId = readUnitId(value.unitId);
+  // A unit that is not a unit id is a line nobody can have meant: dropped, never turned into pieces.
+  if (value.unitId !== undefined && value.unitId !== null && unitId === undefined) return null;
   return {
     productId: id,
+    ...(unitId === undefined ? {} : { unitId }),
     quantity,
     price: typeof price === 'number' && Number.isFinite(price) ? price : null,
   };
@@ -69,8 +76,8 @@ export function parseSavedCart(raw: string | null | undefined): SavedCartLine[] 
     const lines: SavedCartLine[] = [];
     for (const entry of value.slice(0, MAX_LINES)) {
       const line = lineOf(entry);
-      if (line === null || seen.has(line.productId)) continue;
-      seen.add(line.productId);
+      if (line === null || seen.has(lineKey(line.productId, line.unitId))) continue;
+      seen.add(lineKey(line.productId, line.unitId));
       lines.push(line);
     }
     return lines;
@@ -81,6 +88,6 @@ export function parseSavedCart(raw: string | null | undefined): SavedCartLine[] 
 
 export function serializeCart(lines: readonly SavedCartLine[]): string {
   return JSON.stringify(
-    lines.map(({ productId, quantity, price }) => ({ productId, quantity, price })),
+    lines.map(({ productId, unitId, quantity, price }) => ({ productId, ...(unitId === undefined ? {} : { unitId }), quantity, price })),
   );
 }

@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { fiscalYears, glAccounts, paymentMethods } from '@/server/db/drizzle/schema';
+import { bankLedgerEntries, fiscalYears, glAccounts, paymentMethods } from '@/server/db/drizzle/schema';
 import { compareAccountNo } from '@/server/domains/finance/domain/chart';
 import { parseAmount } from '@/server/domains/finance/domain/amount';
 import { rows } from '../queries';
@@ -108,7 +108,9 @@ export async function cashAccountIds(
     .selectDistinct({ id: paymentMethods.glAccountId })
     .from(paymentMethods)
     .where(eq(paymentMethods.companyId, companyId));
-  const ids = new Set(methods.map((m) => m.id));
+  // A method's account can be moved by its posting group; what was posted to the old account is still cash.
+  const posted = await db.selectDistinct({ id: bankLedgerEntries.glAccountId }).from(bankLedgerEntries).where(eq(bankLedgerEntries.companyId, companyId));
+  const ids = new Set([...methods, ...posted].map((m) => m.id));
   for (const a of chart) {
     if (a.category === 'assets' && /^cash( and|$| &)/i.test(a.group)) ids.add(a.id);
   }

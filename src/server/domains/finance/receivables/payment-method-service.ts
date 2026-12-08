@@ -1,3 +1,4 @@
+import { BankGroupService } from '../posting-groups/bank-groups';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -19,6 +20,7 @@ import { ensureManualProvider } from '@/server/domains/payments/manual-provider'
 import { FinanceError, type FinanceContext } from '../errors';
 
 import { has, trimToNull } from '@/lib/values';
+import { cleanChannels, isPaymentChannel, PAYMENT_CHANNELS } from '@/lib/payment-channels';
 
 export const METHOD_KINDS: PaymentMethodKind[] = [
   'cash', 'bank_transfer', 'bank_deposit', 'cheque', 'mobile_money', 'card', 'gateway', 'wallet', 'gift_card', 'offset', 'other',
@@ -44,6 +46,8 @@ export interface PaymentMethodInput {
   requiresEvidence?: boolean;
   requiresCounterparty?: boolean;
   usableFor?: string[];
+  /** Where it may be offered (src/lib/payment-channels.ts). Every channel when left out. */
+  channels?: string[];
   settlementMode?: 'immediate' | 'delayed' | 'on_statement';
   settlementDays?: number;
   limits?: { min?: string; max?: string };
@@ -102,6 +106,10 @@ export class PaymentMethodService {
     for (const u of input.usableFor ?? []) {
       if (!(USABLE_FOR as readonly string[]).includes(u)) throw new FinanceError('INVALID', `"${u}" is not something a method can be used for.`);
     }
+    for (const c of input.channels ?? []) {
+      if (!isPaymentChannel(c)) throw new FinanceError('INVALID', `"${c}" is not a place a method can be used.`);
+    }
+    if (input.channels?.length === 0) throw new FinanceError('CHANNELS_REQUIRED', 'Choose at least one place where this method can be used.');
     for (const k of ['min', 'max'] as const) {
       const v = input.limits?.[k];
       if (v !== undefined && v !== '') {
@@ -166,6 +174,7 @@ export class PaymentMethodService {
           channelKind: trimToNull(input.channelKind),
           channelNumber: trimToNull(input.channelNumber),
           usableFor: input.usableFor ?? ['customer_receipt'],
+          channels: cleanChannels(input.channels ?? PAYMENT_CHANNELS),
           settlementMode: input.settlementMode ?? 'immediate',
           settlementDays: input.settlementDays ?? 0,
           limits: input.limits ?? {},
@@ -187,7 +196,8 @@ export class PaymentMethodService {
         },
         tx,
       );
-      return row;
+      await new BankGroupService(this.db).sync(tx, ctx.companyId);
+      return (await tx.select().from(paymentMethods).where(eq(paymentMethods.id, row.id)).limit(1))[0] ?? row;
     });
   }
 
@@ -216,6 +226,7 @@ export class PaymentMethodService {
         channelKind: patch.channelKind === undefined ? current.channelKind : patch.channelKind,
         channelNumber: patch.channelNumber === undefined ? current.channelNumber : patch.channelNumber,
         usableFor: patch.usableFor ?? current.usableFor,
+        channels: patch.channels ?? current.channels,
         settlementMode: patch.settlementMode ?? current.settlementMode,
         settlementDays: patch.settlementDays ?? current.settlementDays,
         limits: patch.limits ?? current.limits,
@@ -226,6 +237,8 @@ export class PaymentMethodService {
       };
       await this.check(tx, ctx.companyId, merged);
       if (has(patch.glAccountId) && patch.glAccountId !== current.glAccountId) {
+        const decided = await new BankGroupService(this.db).decides(tx, ctx.companyId, 'method', id);
+        if (decided !== null) throw new FinanceError('GROUP_ACCOUNT', `This method takes its account from the posting group ${decided.group}. Change the group's accounts, or put the method in another group, in Finance › Posting groups.`);
         const [moved] = await tx.select({ id: bankLedgerEntries.id }).from(bankLedgerEntries).where(eq(bankLedgerEntries.glAccountId, current.glAccountId)).limit(1);
         const [used] = await tx.select({ id: customerReceipts.id }).from(customerReceipts).where(eq(customerReceipts.paymentMethodId, id)).limit(1);
         if (used && moved) throw new FinanceError('METHOD_IN_USE', 'Receipts were posted through this method, so its G/L account cannot change. Switch it off and add a new method.');
@@ -245,6 +258,7 @@ export class PaymentMethodService {
           channelKind: trimToNull(merged.channelKind),
           channelNumber: trimToNull(merged.channelNumber),
           usableFor: merged.usableFor,
+          channels: cleanChannels(merged.channels ?? PAYMENT_CHANNELS),
           settlementMode: merged.settlementMode,
           settlementDays: merged.settlementDays,
           limits: merged.limits,
@@ -266,7 +280,8 @@ export class PaymentMethodService {
         },
         tx,
       );
-      return row;
+      await new BankGroupService(this.db).sync(tx, ctx.companyId);
+      return (await tx.select().from(paymentMethods).where(eq(paymentMethods.id, id)).limit(1))[0] ?? row;
     });
   }
 

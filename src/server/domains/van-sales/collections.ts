@@ -1,6 +1,8 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { customerReceipts, customers, vanDayCollections, vanVisits } from '@/server/db/drizzle/schema';
+import { customerReceipts, customers, unverifiedMpesaPayments, vanDayCollections, vanVisits } from '@/server/db/drizzle/schema';
+import { cleanMpesaCode } from '@/lib/till-mpesa';
+import { codeInUse, mpesaSetups, paidAmount, receivedPayment, whyNotThisPayment, type MpesaSetup } from '@/server/domains/selling/cash-sales/mpesa-payments';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { CashSaleService } from '@/server/domains/selling/cash-sales/cash-sale-service';
@@ -12,6 +14,8 @@ import { isId } from '@/lib/van-sales/people';
 import { recordDayEvent } from './day-events';
 import { VanSalesError } from './errors';
 import { ownDay } from './own-day';
+import type { VanSalesSettingsService } from './settings-service';
+import type { VanCashService } from './cash';
 
 export interface OwingItem {
   documentNo: string;
@@ -50,6 +54,8 @@ export class VanCollectionService {
     private readonly finance: Pick<FinanceServices, 'receipts' | 'customerLedger'>,
     private readonly shifts: ShiftService,
     private readonly cashSales: CashSaleService,
+    private readonly settings: VanSalesSettingsService,
+    private readonly cash: VanCashService,
   ) {}
 
   /** What the customers at visits the rep has arrived at owe: the open invoices, oldest first. */
@@ -83,32 +89,78 @@ export class VanCollectionService {
    * Takes money from the customer the rep is at. A payment written with no signal (`offline`) is taken in even when the customer owes less by now: the
    * money is already in the rep's hand, so the receipt is made and the extra is held on the customer's account, and the answer says how much.
    */
-  async collect(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean, offline = false): Promise<{ receiptNumber: string; surplus: number }> {
+  async collect(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean, offline = false, mayCloseUnverified = false): Promise<{ receiptNumber: string; surplus: number }> {
     const own = await ownDay(this.db, companyId, actor, dayId, maySell);
     const read = readCollect(raw);
     if (!read.ok) throw new VanSalesError(read.error);
     const c = read.collect;
     const [visit] = await this.db.select({ id: vanVisits.id, status: vanVisits.status, customerId: customers.id, name: customers.name }).from(vanVisits).innerJoin(customers, eq(customers.id, vanVisits.customerId)).where(and(eq(vanVisits.id, c.visitId), eq(vanVisits.dayId, dayId))).limit(1);
     if (visit === undefined) throw new VanSalesError('That visit could not be found on this day.');
-    const method = (await this.cashSales.tenderMethods(companyId, own.d.branchId)).find((m) => m.id === c.methodId);
+    const method = (await this.cashSales.tenderMethods(companyId, own.d.branchId, 'van_sales')).find((m) => m.id === c.methodId);
     if (method === undefined) throw new VanSalesError('That way of paying is not available here. Choose cash, M-Pesa or card.');
-    if (method.requiresReference && c.reference === '') throw new VanSalesError(`${method.name} needs its reference (the M-Pesa code or the slip number).`);
+    if (method.requiresReference && c.reference === '' && c.paymentId === undefined) throw new VanSalesError(`${method.name} needs its reference (the M-Pesa code or the slip number).`);
 
     const [existing] = await this.db.select({ id: customerReceipts.id }).from(customerReceipts).where(and(eq(customerReceipts.companyId, companyId), eq(customerReceipts.idempotencyKey, `van-collect:${c.key}`)));
     const [done] = existing === undefined ? [] : await this.db.select({ id: vanDayCollections.id }).from(vanDayCollections).where(eq(vanDayCollections.receiptId, existing.id));
     const owed = (await this.finance.customerLedger.netOwedCents(companyId, visit.customerId)) / 100;
     if (done !== undefined) return { receiptNumber: await this.numberOf(done.id), surplus: 0 };
 
-    const problem = collectProblem({ dayStatus: own.d.status, visitStatus: visit.status, customerName: visit.name, owed, amount: c.amount, offline });
+    // Money that is already received (M-Pesa, card) is never refused for being more than is owed: it is applied to what is owed and the rest follows the
+    // company's overpayment policy. Only cash still in the customer's hand can be refused, so the rep gives change.
+    const acceptExtra = (await this.settings.current(companyId)).acceptExtraPayment || method.kind !== 'cash';
+    const problem = collectProblem({ dayStatus: own.d.status, visitStatus: visit.status, customerName: visit.name, owed, amount: c.amount, offline, acceptExtra });
     if (problem !== null) throw new VanSalesError(problem);
     const shiftId = own.d.shiftId;
+    if (!offline && goesIntoTill(method.kind)) {
+      const full = await this.cash.limitProblem(companyId, dayId, c.amount);
+      if (full !== null) throw new VanSalesError(full);
+    }
     if (goesIntoTill(method.kind) && shiftId === null) throw new VanSalesError('The van\'s till is not open, so cash cannot be collected. Send the day out again, counting the float.');
+
+    // An M-Pesa payment is never taken on the rep's word. Online it is a payment Safaricom confirmed, or (with permission) a code closed unconfirmed;
+    // written with no signal it is checked now, as it is brought in, and what cannot be confirmed is unverified and settled from the statement.
+    const setup = method.kind === 'mobile_money' ? (await mpesaSetups(this.db, companyId, [method.id])).get(method.id) : undefined;
+    let reference = c.reference;
+    let paid = c.amount;
+    let paymentId: string | null = null;
+    let unverified: 'override' | 'offline' | null = null;
+    if (setup !== undefined) {
+      const code = cleanMpesaCode(c.reference);
+      if (offline) {
+        if (code === '') throw new VanSalesError('An M-Pesa payment needs its code.');
+        const proven = this.cashSales.proof === null ? null : await this.cashSales.proof(companyId, actor.id ?? '', setup, c.amount, code, false, 'atLeast');
+        reference = code;
+        if (proven?.state === 'ready') {
+          paymentId = proven.paymentId;
+          paid = Math.max(paid, proven.amount);
+        } else {
+          unverified = 'offline';
+        }
+      } else if (c.paymentId !== undefined) {
+        const tx = await receivedPayment(this.db, companyId, c.paymentId);
+        const why = tx === null ? 'That M-Pesa payment could not be found.' : whyNotThisPayment(tx, setup, c.amount, 'atLeast');
+        if (tx === null || why !== null) throw new VanSalesError(why ?? 'That M-Pesa payment could not be found.');
+        reference = tx.platformReference;
+        paymentId = tx.id;
+        paid = Math.max(paid, paidAmount(tx));
+      } else if (c.unverified === true) {
+        if (!mayCloseUnverified || this.cashSales.unverified === null) throw new VanSalesError('You may not take an M-Pesa payment on a code that could not be confirmed.');
+        const refused = await this.cashSales.unverified.refusal(code, setup, c.amount);
+        if (refused !== null) throw new VanSalesError(refused);
+        reference = code;
+        unverified = 'override';
+      } else {
+        throw new VanSalesError('Choose the M-Pesa payment the customer made, or give its code, so it can be checked.');
+      }
+    } else if (!offline && method.kind === 'mobile_money' && c.reference !== '' && (await codeInUse(this.db, cleanMpesaCode(c.reference)))) {
+      throw new VanSalesError('That M-Pesa code was already used.');
+    }
 
     const ctx = { companyId, actor: { type: 'user' as const, id: actor.id ?? null }, origin: { surface: 'van_sales', action: 'collect' } };
     let receiptId: string;
     let receiptNumber: string;
     try {
-      const made = await this.finance.receipts.create(ctx, { customerId: visit.customerId, paymentMethodId: method.id, amount: c.amount.toFixed(2), externalReference: c.reference === '' ? null : c.reference, payerName: visit.name, branchId: own.d.branchId, source: 'pos', narration: `Collected at a van visit (${visit.name})`, idempotencyKey: `van-collect:${c.key}` });
+      const made = await this.finance.receipts.create(ctx, { customerId: visit.customerId, paymentMethodId: method.id, amount: paid.toFixed(2), externalReference: reference === '' ? null : reference, payerName: visit.name, branchId: own.d.branchId, source: 'pos', narration: `Collected at a van visit (${visit.name})`, idempotencyKey: `van-collect:${c.key}` });
       receiptId = made.id;
       receiptNumber = made.number;
       const [state] = await this.db.select({ status: customerReceipts.status }).from(customerReceipts).where(eq(customerReceipts.id, receiptId));
@@ -119,17 +171,28 @@ export class VanCollectionService {
     }
 
     const link = async (tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0], movementId: string | null) => {
-      const made = await tx.insert(vanDayCollections).values({ companyId, dayId, visitId: visit.id, receiptId, amount: c.amount.toFixed(2), methodKind: method.kind, movementId, createdBy: actor.id ?? 'system' }).onConflictDoNothing().returning({ id: vanDayCollections.id });
+      const made = await tx.insert(vanDayCollections).values({ companyId, dayId, visitId: visit.id, receiptId, amount: paid.toFixed(2), methodKind: method.kind, movementId, createdBy: actor.id ?? 'system' }).onConflictDoNothing().returning({ id: vanDayCollections.id });
       if (made.length === 0) return;
-      await recordDayEvent(tx, this.decisions, companyId, dayId, actor, 'day.collected', { detail: { receipt: receiptNumber, amount: c.amount, customer: visit.name, method: method.kind } });
+      await recordDayEvent(tx, this.decisions, companyId, dayId, actor, 'day.collected', { detail: { receipt: receiptNumber, amount: paid, customer: visit.name, method: method.kind, ...(surplusOf(owed, paid) > 0 ? { moreThanOwed: surplusOf(owed, paid) } : {}) } });
     };
     if (goesIntoTill(method.kind) && shiftId !== null) {
-      const moved = await this.shifts.moveLinked(companyId, { userId: actor.id ?? '', supervisor: false }, shiftId, { kind: 'paid_in', amount: c.amount, reason: `Collected from ${visit.name} (${receiptNumber})`.slice(0, 200) }, async (tx, movementId) => await link(tx, movementId));
+      const moved = await this.shifts.moveLinked(companyId, { userId: actor.id ?? '', supervisor: false }, shiftId, { kind: 'paid_in', amount: paid, reason: `Collected from ${visit.name} (${receiptNumber})`.slice(0, 200) }, async (tx, movementId) => await link(tx, movementId));
       if (!moved.ok) throw new VanSalesError(moved.error);
     } else {
       await this.db.transaction(async (tx) => await link(tx, null));
     }
-    return { receiptNumber, surplus: offline ? surplusOf(owed, c.amount) : 0 };
+    if (setup !== undefined) await this.settleCode({ companyId, actor, dayId, receiptId, setup, methodId: method.id, code: cleanMpesaCode(reference), amount: c.amount, shiftId: null, paymentId, unverified });
+    return { receiptNumber, surplus: surplusOf(owed, paid) };
+  }
+
+  /** Counts a confirmed payment against the receipt, once; a payment someone used in between, or a code that could not be confirmed, is kept as unverified and settled from the statement. */
+  private async settleCode(i: { companyId: string; actor: Actor; dayId: string; receiptId: string; setup: MpesaSetup; methodId: string; code: string; amount: number; shiftId: string | null; paymentId: string | null; unverified: 'override' | 'offline' | null }): Promise<void> {
+    let origin = i.unverified;
+    if (i.paymentId !== null && !(await this.cashSales.consumePayment(i.paymentId, 'customer_receipt', i.receiptId))) origin = origin ?? 'offline';
+    if (origin === null) return;
+    const [kept] = await this.db.select({ id: unverifiedMpesaPayments.id }).from(unverifiedMpesaPayments).where(eq(unverifiedMpesaPayments.receiptId, i.receiptId)).limit(1);
+    if (kept !== undefined) return;
+    await this.db.insert(unverifiedMpesaPayments).values({ companyId: i.companyId, receiptId: i.receiptId, dayId: i.dayId, shiftId: i.shiftId, origin, methodId: i.methodId, providerId: i.setup.providerId, bankAccountId: i.setup.bankAccountId, shortcode: i.setup.shortcode ?? '', code: i.code, amount: i.amount.toFixed(2), closedBy: i.actor.id ?? '' });
   }
 
   private async numberOf(collectionId: string): Promise<string> {

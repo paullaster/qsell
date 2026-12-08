@@ -1,9 +1,13 @@
 import { isRecord } from '@/lib/values';
+import { readUnitId } from '@/lib/shop-units';
 
 /** What the browser says it wants to buy: ids and counts only. A package line also carries the choices made (`quantity` is its servings). */
 export interface BasketItem {
   productId: string;
+  /** In the base unit; or, when `unitId` is set, the count of that unit (3 cartons). The server works out the base quantity itself. */
   quantity: number;
+  /** One of the item's own units offered on the web shop (a carton). */
+  unitId?: string;
   package?: { picks: { slotId: string; optionId: string; count: number }[]; /** What the customer wrote on the serving. */ note?: string; /** The group order the line came from; the server ties the order to it only if the buyer organised it. */ groupId?: string };
 }
 
@@ -13,7 +17,13 @@ const MAX_PICKS = 1000;
 export function readBasketItem(raw: unknown, maxQuantity = 1_000_000): BasketItem | null {
   if (!isRecord(raw) || typeof raw.productId !== 'string' || raw.productId === '' || raw.productId.length > 100) return null;
   if (typeof raw.quantity !== 'number' || !Number.isFinite(raw.quantity) || raw.quantity <= 0 || raw.quantity > maxQuantity) return null;
-  if (raw.package === undefined || raw.package === null) return { productId: raw.productId, quantity: raw.quantity };
+  if (raw.package === undefined || raw.package === null) {
+    if (raw.unitId === undefined || raw.unitId === null) return { productId: raw.productId, quantity: raw.quantity };
+    // A line in a unit is a whole number of that unit, and the unit must be a unit id: anything else is not a line anyone meant.
+    const unitId = readUnitId(raw.unitId);
+    return unitId === undefined || !Number.isInteger(raw.quantity) ? null : { productId: raw.productId, unitId, quantity: raw.quantity };
+  }
+  if (raw.unitId !== undefined && raw.unitId !== null) return null;
   if (!isRecord(raw.package) || !Array.isArray(raw.package.picks) || !Number.isInteger(raw.quantity)) return null;
   const picks: NonNullable<BasketItem['package']>['picks'] = [];
   for (const pick of raw.package.picks.slice(0, MAX_PICKS)) {

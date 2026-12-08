@@ -3,7 +3,7 @@
 import { use, useId, useState, type ReactNode } from 'react';
 import { saveVanSalesSettingsAction, type vanSalesSettingsScreenAction } from '@/server/domains/van-sales/settings-actions';
 import type { VanSalesScreen } from '@/server/domains/van-sales/settings-service';
-import { OFF_ROUTE_RULES, OFF_ROUTE_WORDS, POSITION_RULES, POSITION_WORDS, SHORTAGE_RULES, SHORTAGE_WORDS, readSettings, type VanSalesSettings } from '@/lib/van-sales/settings';
+import { OFF_ROUTE_RULES, OFF_ROUTE_WORDS, POSITION_RULES, POSITION_WORDS, CASH_LIMIT_RULES, CASH_LIMIT_WORDS, SHORTAGE_RULES, SHORTAGE_WORDS, readSettings, type VanSalesSettings } from '@/lib/van-sales/settings';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { ReasonField, type ReasonValue } from '../numbering/ReasonField';
 
@@ -103,6 +103,10 @@ function Body({ initial }: { initial: VanSalesScreen }) {
         </div>
 
         <Switch label="Stock may stay on the van overnight" help="Off: every van is unloaded and counted at the end of each day. On: the rest stays on the van, signed for by the rep, and is counted when the day closes." checked={draft.overnightStock} onChange={(v) => set('overnightStock', v)} />
+
+        <Switch label="Take cash of more than the customer owes" help="On: the rep takes all the cash, the extra is held on the customer's account and flagged for the office. Off: a rep who is online cannot collect more cash than is owed, and gives change. Money already received (M-Pesa, card) is never refused for being too much: it pays what is owed and the rest follows the company's overpayment policy under Finance." checked={draft.acceptExtraPayment} onChange={(v) => set('acceptExtraPayment', v)} />
+
+        <Choice legend="When a van holds more cash than its limit" name={`${uid}-cash`} value={draft.cashLimitRule} options={CASH_LIMIT_RULES} words={CASH_LIMIT_WORDS} onChange={(v) => set('cashLimitRule', v)} />
 
         <div className="space-y-3">
           <Choice legend="Where the rep is when visiting" name={`${uid}-pos`} value={draft.position} options={POSITION_RULES} words={POSITION_WORDS} onChange={(v) => set('position', v)} />

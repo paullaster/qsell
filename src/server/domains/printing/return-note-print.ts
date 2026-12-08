@@ -1,4 +1,4 @@
-import { has, labelled, orElse } from '@/lib/values';
+import { labelled, orElse, usable } from '@/lib/values';
 import { resolveLocalLogoPath } from '@/server/adapters/pdf/pdfkit-invoice.adapter';
 import type { SlipModel } from '@/server/adapters/pdf/pdfkit-slip.adapter';
 import { CREDIT_NOTE_REASON_LABEL } from '@/lib/credit-note-form';
@@ -14,10 +14,10 @@ export function returnNoteModel(input: { r: ReturnReceiptRow; lines: ReturnRecei
   return {
     heading: [
       orElse(company.tradingName, company.legalName),
-      [company.streetAddress, company.city].filter(has).join(', '),
+      [company.streetAddress, company.city].filter(usable).join(', '),
       labelled('Tel ', orElse(company.tel, company.phone)) ?? '',
       labelled('PIN ', company.kraPin) ?? '',
-    ].filter(has),
+    ].filter(usable),
     title: 'Return note',
     facts: [
       ['Return', r.number],
@@ -31,6 +31,6 @@ export function returnNoteModel(input: { r: ReturnReceiptRow; lines: ReturnRecei
     notes: [],
     footer: '',
     columns: { detail: 'Expected', amount: 'Received' },
-    look: { primary: has(company.primaryColor) ? company.primaryColor : '#111827', accent: has(company.accentColor) ? company.accentColor : '#4F46E5', logoPath: resolveLocalLogoPath(company.logoUrl) },
+    look: { primary: usable(company.primaryColor) ? company.primaryColor : '#111827', accent: usable(company.accentColor) ? company.accentColor : '#4F46E5', logoPath: resolveLocalLogoPath(company.logoUrl) },
   };
 }

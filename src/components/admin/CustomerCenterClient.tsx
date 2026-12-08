@@ -1,5 +1,6 @@
 'use client';
 
+import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, use } from 'react';
@@ -127,6 +128,10 @@ export function CustomerCenterClient({
           <Info label="KRA invoices" value={customer.transmitInvoicesToKra ? 'Transmit' : 'Skip'} />
           <Info label="Notes" value={customer.notes} />
         </dl>
+      </section>
+
+      <section aria-label="Posting group" className={cardClass}>
+        <PostingGroupField kind="customer" entityId={customer.id} />
       </section>
 
       <section aria-label="Customer summary" className="grid grid-cols-1 gap-3 sm:grid-cols-3">

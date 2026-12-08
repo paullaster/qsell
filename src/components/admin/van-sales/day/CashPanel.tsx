@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { cashDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
+import { cashDropAction, witnessCashDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import { useWhen } from '@/components/business-time';
 import { Chip, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
 import { kes } from '@/lib/till/tile-style';
@@ -70,6 +70,8 @@ export function CashPanel({ screen, run }: { screen: DayScreen; run: DayCall }) 
             <li key={d.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm">
               <span className="min-w-0 flex-1 basis-40"><span className="font-semibold text-fg-strong">{d.destinationWords}</span> <span className="text-fg-muted">{when(d.at)}{d.note === null ? '' : ` · ${d.note}`}</span></span>
               <span className="font-mono font-semibold">{kes(d.amount)}</span>
+              {d.witnessed ? <Chip tone="green">Counted in</Chip> : <Chip tone="amber">Not counted in yet</Chip>}
+              {d.witnessed || !screen.mayWitnessCash ? null : <button type="button" className={buttonClass} onClick={() => void run(witnessCashDropAction({ dayId: screen.detail.day.id, id: d.id }), `${kes(d.amount)} was counted in.`)}>Count it in</button>}
             </li>
           ))}
         </ul>

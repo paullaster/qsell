@@ -101,7 +101,7 @@ export class DoorMpesa {
       .select({ id: paymentMethods.id })
       .from(paymentMethods)
       .innerJoin(paymentProviderConfigs, eq(paymentProviderConfigs.id, paymentMethods.providerId))
-      .where(and(eq(paymentMethods.companyId, self.companyId), eq(paymentMethods.enabled, true), sql`(${paymentMethods.legacyCodes} ? 'mpesa_daraja' OR ${paymentProviderConfigs.providerCode} = 'mpesa_daraja')`))
+      .where(and(eq(paymentMethods.companyId, self.companyId), eq(paymentMethods.enabled, true), sql`(${paymentMethods.legacyCodes} ? 'mpesa_daraja' OR ${paymentProviderConfigs.providerCode} = 'mpesa_daraja')`, sql`${paymentMethods.channels} @> '["delivery_door"]'::jsonb`))
       .orderBy(asc(paymentMethods.sortOrder))
       .limit(1);
     if (mpesa !== undefined) await this.db.update(orders).set({ paymentMethodId: mpesa.id, updatedAt: new Date() }).where(eq(orders.id, order.id));

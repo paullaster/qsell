@@ -19,6 +19,7 @@ import { isLedgerModeIn } from '@/server/domains/stock/settings';
 import type { Queryable } from '@/server/domains/stock/ledger';
 import { movementTypeOfJournal } from '@/lib/stock';
 import type { LotInput } from '@/lib/lots';
+import type { GivenBin } from '@/server/domains/stock/bin-ledger';
 import { toLedgerEntry, toProduct } from '@/server/domains/catalog/mappers';
 import type { ProductJoined } from '@/server/domains/catalog/repository';
 
@@ -62,6 +63,8 @@ interface StockDelta {
   lot?: LotInput;
   /** Take the stock out of this batch only (by its number), for a reversal of a receipt. */
   fromLot?: string;
+  /** The bins a receipt goes into, for a location that uses bins. Left out, the put-away rules choose. */
+  bins?: GivenBin[];
 }
 
 /**
@@ -145,6 +148,7 @@ export async function applyStockDelta(tx: Tx, params: StockDelta): Promise<numbe
         note: params.note,
         ...(params.lot === undefined ? {} : { lot: params.lot }),
         ...(params.fromLot === undefined ? {} : { fromLot: params.fromLot }),
+        ...(params.bins === undefined ? {} : { bins: params.bins }),
       });
     }
   }

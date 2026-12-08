@@ -1,13 +1,13 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { RETURN_REASONS } from '@/lib/purchase-return';
-import { LANDED_KINDS } from '@/lib/landed-cost';
+import { LANDED_KINDS, LANDED_METHODS } from '@/lib/landed-cost';
 import { SOURCE_WORDS } from '@/lib/vendor-scorecard';
-import { bankAccounts, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, users, procurementCategories, products, reasonCodes, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
+import { bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
 import { VENDOR_STATUS, VENDOR_TYPES } from '@/lib/vendor-forms';
 import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
 import { PO_STATUS } from '@/lib/purchase-order';
-import { REJECT_REASONS, RGN_STATUS } from '@/lib/rgn';
+import { DISPOSITION_WORDS, RGN_STATUS, type RefusedDisposition } from '@/lib/rgn';
 import { INVOICE_REASONS, INVOICE_STATE } from '@/lib/supplier-invoice';
 import { VOUCHER_STATUS } from '@/lib/vendor-payment';
 import { CREDIT_STATE } from '@/lib/vendor-credit-memo';
@@ -167,6 +167,21 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null, meta: { requiresComment: row.requiresComment === true ? '1' : '' } }),
   }),
+  /** Stock items that can be received with no order. */
+  tableSource({
+    key: 'receiving-products',
+    permission: 'rgn:no_order',
+    table: products,
+    id: products.id,
+    label: products.name,
+    searchColumns: [products.name, products.sku, products.stockCode],
+    select: { sku: products.sku },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [isNull(products.deletedAt), eq(products.inventoryKind, 'inventory')];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
+  }),
   /** Stock items an order line can be for, so receiving it puts the goods into stock. */
   tableSource({
     key: 'po-products',
@@ -182,13 +197,34 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
   }),
-  staticSource({
+  tableSource({
     key: 'rgn-reject-reasons',
     permission: 'rgn:create',
-    items: ({ filters }) => {
+    table: receivingReasons,
+    id: receivingReasons.code,
+    label: receivingReasons.name,
+    searchColumns: [receivingReasons.name, receivingReasons.code],
+    select: { disposition: receivingReasons.disposition },
+    scope: ({ companyId, filters }) => {
       acceptFilters(filters, {});
-      return REJECT_REASONS.map((r) => ({ id: r.id, label: r.label, description: null }));
+      return [eq(receivingReasons.companyId, companyId), eq(receivingReasons.isActive, true)];
     },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: DISPOSITION_WORDS[row.disposition === 'dispose' ? 'dispose' : 'return' satisfies RefusedDisposition].label, badge: null }),
+  }),
+  /** The item categories a receiving rule can be for. */
+  tableSource({
+    key: 'receiving-categories',
+    permission: 'vendor_settings:manage',
+    table: categories,
+    id: categories.id,
+    label: categories.name,
+    searchColumns: [categories.name],
+    select: {},
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(categories.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
   }),
   staticSource({
     key: 'rgn-statuses',
@@ -546,6 +582,14 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     },
   }),
   staticSource({
+    key: 'receiving-charge-kinds',
+    permission: 'rgn:create',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return LANDED_KINDS.map((k) => ({ id: k.id, label: k.label }));
+    },
+  }),
+  staticSource({
     key: 'landed-cost-kinds',
     permission: 'landed_costs:create',
     items: ({ filters }) => {
@@ -558,7 +602,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     permission: 'landed_costs:create',
     items: ({ filters }) => {
       acceptFilters(filters, {});
-      return [{ id: 'value', label: 'By the value of the goods' }, { id: 'quantity', label: 'By the quantity of the goods' }];
+      return LANDED_METHODS.map((m) => ({ id: m.id, label: m.label }));
     },
   }),
   staticSource({

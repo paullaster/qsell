@@ -1,3 +1,4 @@
+import { BankGroupService } from '../posting-groups/bank-groups';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -128,7 +129,8 @@ export class BankAccountService {
         },
         tx,
       );
-      return row;
+      await new BankGroupService(this.db).sync(tx, ctx.companyId);
+      return (await tx.select().from(bankAccounts).where(eq(bankAccounts.id, row.id)).limit(1))[0] ?? row;
     });
   }
 
@@ -154,6 +156,10 @@ export class BankAccountService {
       const next = { ...current, ...stripUndefined(input) };
       this.validate({ ...next, details: next.details });
       if (has(input.feeGlAccountId)) await this.checkGl(tx, ctx.companyId, input.feeGlAccountId, 'fee');
+      if (has(input.feeGlAccountId) && input.feeGlAccountId !== current.feeGlAccountId) {
+        const decided = await new BankGroupService(this.db).decides(tx, ctx.companyId, 'fee', id);
+        if (decided !== null) throw new FinanceError('GROUP_ACCOUNT', `The charges account comes from the posting group ${decided.group}. Change the group's accounts, or put this account in another group, in Finance › Posting groups.`);
+      }
       if (has(input.providerConfigId)) await this.checkProvider(tx, ctx.companyId, input.providerConfigId);
       if (has(input.code) && input.code !== current.code) {
         throw new FinanceError('CODE_FIXED', 'The code of a bank account does not change; block it and add a new one.');
@@ -182,7 +188,8 @@ export class BankAccountService {
         },
         tx,
       );
-      return row;
+      await new BankGroupService(this.db).sync(tx, ctx.companyId);
+      return (await tx.select().from(bankAccounts).where(eq(bankAccounts.id, row.id)).limit(1))[0] ?? row;
     });
   }
 

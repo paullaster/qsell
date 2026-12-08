@@ -277,6 +277,24 @@ export const PERMISSIONS = {
     category: 'Products & Inventory',
     description: 'View products and categories',
   },
+  'product_costs:read': {
+    resource: 'product_costs',
+    action: 'read',
+    category: 'Products & Inventory',
+    description: 'See what an item costs: the average cost, the last receipt cost, the vendor it came from and the value of the stock',
+  },
+  'item_barcodes:manage': {
+    resource: 'item_barcodes',
+    action: 'manage',
+    category: 'Products & Inventory',
+    description: 'Add, change and remove the barcodes of an item',
+  },
+  'item_replenishment:manage': {
+    resource: 'item_replenishment',
+    action: 'manage',
+    category: 'Products & Inventory',
+    description: 'Set when an item is reordered and how much, and which vendors it is bought from',
+  },
   'products:create': {
     resource: 'products',
     action: 'create',
@@ -565,6 +583,24 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'Write, change, put in force and retire the policies that work out delivery charges',
   },
+  'stock:adjust': {
+    resource: 'stock',
+    action: 'adjust',
+    category: 'Products & Inventory',
+    description: 'Make a stock adjustment (stock found, lost, damaged or corrected) and hand it in',
+  },
+  'stock:adjust_approve': {
+    resource: 'stock',
+    action: 'adjust_approve',
+    category: 'Products & Inventory',
+    description: 'Approve or send back a stock adjustment that needs a second person',
+  },
+  'stock:adjust_manage': {
+    resource: 'stock',
+    action: 'adjust_manage',
+    category: 'Products & Inventory',
+    description: 'Choose the reasons for stock adjustments and the company rules for them',
+  },
   'stock:count_approve': {
     resource: 'stock',
     action: 'count_approve',
@@ -744,6 +780,12 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'Switch van selling and pre-selling on or off for the company and set the rules every van day follows',
   },
+  'van_sales:cash_drops': {
+    resource: 'van_sales',
+    action: 'cash_drops',
+    category: 'Orders & Sales',
+    description: 'Count a cash drop in at the other end (the safe, the bank run or the office) and see every van\'s cash drops: never for a drop you took off the van yourself',
+  },
   'van_sales:report': {
     resource: 'van_sales',
     action: 'report',
@@ -803,6 +845,42 @@ export const PERMISSIONS = {
     action: 'discount',
     category: 'Orders & Sales',
     description: 'Offer a discount of their own on an item while ringing up a counter sale, where the company allows it for the branch, within the price floors and the person\'s own limit below list price',
+  },
+  'cash_sales:close_unverified': {
+    resource: 'cash_sales',
+    action: 'close_unverified',
+    category: 'Orders & Sales',
+    description: 'Close a counter sale on an M-Pesa code that could not be confirmed. The payment stays unverified, the shift cannot close until the till\'s bank statement settles it, and if it cannot be verified its value is charged to this person',
+  },
+  'staff_debtors:read': {
+    resource: 'staff_debtors',
+    action: 'read',
+    category: 'Finance & Payments',
+    description: 'See what staff owe the business, the unverified M-Pesa payments behind it, and the staff posting groups',
+  },
+  'posting_groups:read': {
+    resource: 'posting_groups',
+    action: 'read',
+    category: 'Finance & Payments',
+    description: 'See which posting group each customer, vendor, item and staff member is in, and the changes planned',
+  },
+  'posting_groups:assign': {
+    resource: 'posting_groups',
+    action: 'assign',
+    category: 'Finance & Payments',
+    description: 'Put a customer, vendor, item or staff member in a posting group from a date: it decides the ledger accounts they post to, so it is its own permission',
+  },
+  'posting_groups:assign_bank': {
+    resource: 'posting_groups',
+    action: 'assign_bank',
+    category: 'Finance & Payments',
+    description: 'Put a bank or cash account or a payment method in a posting group from a date, and make bank groups and change their accounts: it moves where cash, bank charges and cheques are booked',
+  },
+  'staff_debtors:manage': {
+    resource: 'staff_debtors',
+    action: 'manage',
+    category: 'Finance & Payments',
+    description: 'Settle unverified M-Pesa payments against the till statements, take a repayment from a staff member and put staff in posting groups',
   },
   'shifts:open': {
     resource: 'shifts',
@@ -1403,6 +1481,18 @@ export const PERMISSIONS = {
     action: 'post',
     category: 'Vendor Management',
     description: 'Post a received goods note: the accepted goods go into stock',
+  },
+  'rgn:no_order': {
+    resource: 'rgn',
+    action: 'no_order',
+    category: 'Vendor Management',
+    description: 'Receive goods that arrived without a purchase order, where the company allows it',
+  },
+  'rgn:approve': {
+    resource: 'rgn',
+    action: 'approve',
+    category: 'Vendor Management',
+    description: 'Agree to a received goods note that needs a second person, or send it back',
   },
   'rgn:reverse': {
     resource: 'rgn',

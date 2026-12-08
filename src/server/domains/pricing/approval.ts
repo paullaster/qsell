@@ -104,6 +104,18 @@ export function priceChangeExecutors(): Record<string, ParkedExecutor> {
         return { ...result };
       },
     },
+    set_unit_line: {
+      async execute(tx, row) {
+        const p = row.payload as { listId: string; row: { productId: string; unitId: string; price: number; tiers: { fromQty: number; price: number }[]; floorPrice?: number | null }; reason: { code: string; text: string | null } };
+        return { ...(await (await config()).setUnitLine(row.companyId, p.listId, p.row, who(row.requestedBy), p.reason, { writer: tx })) };
+      },
+    },
+    remove_unit_line: {
+      async execute(tx, row) {
+        const p = row.payload as { listId: string; productId: string; unitId: string; reason: { code: string; text: string | null } };
+        return { ...(await (await config()).removeUnitLine(row.companyId, p.listId, p.productId, p.unitId, who(row.requestedBy), p.reason, { writer: tx })) };
+      },
+    },
     remove_lines: {
       async execute(tx, row) {
         const p = row.payload as {

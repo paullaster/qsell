@@ -8,6 +8,12 @@ export const SHORTAGE_RULES = ['charge_rep', 'write_off'] as const;
 export type ShortageRule = (typeof SHORTAGE_RULES)[number];
 export const OFF_ROUTE_RULES = ['allow', 'refuse'] as const;
 export type OffRouteRule = (typeof OFF_ROUTE_RULES)[number];
+export const CASH_LIMIT_RULES = ['warn', 'stop'] as const;
+export type CashLimitRule = (typeof CASH_LIMIT_RULES)[number];
+export const CASH_LIMIT_WORDS: Record<CashLimitRule, string> = {
+  warn: 'Warn the rep and the office, and let selling go on',
+  stop: 'Stop cash sales and collections until cash is taken off the van',
+};
 export const POSITION_RULES = ['record', 'require'] as const;
 export type PositionRule = (typeof POSITION_RULES)[number];
 
@@ -38,6 +44,10 @@ export interface VanSalesSettings {
   position: PositionRule;
   /** How near (metres) counts as at the customer, when the position is required. */
   nearMetres: number;
+  /** A customer pays the rep more than they owe: take it, hold the extra on their account and flag it (default), or refuse it while the rep is online. */
+  acceptExtraPayment: boolean;
+  /** What happens when a van holds more cash than its limit. */
+  cashLimitRule: CashLimitRule;
 }
 
 export const VAN_SALES_DEFAULTS: VanSalesSettings = {
@@ -49,6 +59,8 @@ export const VAN_SALES_DEFAULTS: VanSalesSettings = {
   shortageApprovalAbove: 1000,
   position: 'record',
   nearMetres: 200,
+  acceptExtraPayment: true,
+  cashLimitRule: 'warn',
 };
 
 export const NEAR_METRES = { min: 20, max: 5000 } as const;
@@ -68,11 +80,13 @@ export function readSettings(raw: unknown): SettingsRead {
   const limit = raw.shortageApprovalAbove;
   if (typeof limit !== 'number' || !Number.isFinite(limit) || limit < 0 || limit > MAX_APPROVAL_LIMIT) return { ok: false, error: 'Give the shortage a second person must decide as an amount from 0 up (0 means every shortage).' };
   if (!oneOf(POSITION_RULES, raw.position)) return { ok: false, error: 'Choose what is done about how far a rep is from the customer.' };
+  if (typeof raw.acceptExtraPayment !== 'boolean') return { ok: false, error: 'Say whether a payment of more than the customer owes is taken or refused.' };
+  if (!oneOf(CASH_LIMIT_RULES, raw.cashLimitRule)) return { ok: false, error: 'Choose what happens when a van holds more cash than its limit.' };
   const near = raw.nearMetres;
   if (typeof near !== 'number' || !Number.isInteger(near) || near < NEAR_METRES.min || near > NEAR_METRES.max) return { ok: false, error: `Give how near counts as at the customer, in whole metres from ${String(NEAR_METRES.min)} to ${String(NEAR_METRES.max)}.` };
   return {
     ok: true,
-    settings: { vanSell: raw.vanSell, preSell: raw.preSell, offRoute: raw.offRoute, overnightStock: raw.overnightStock, shortage: raw.shortage, shortageApprovalAbove: Math.round(limit * 100) / 100, position: raw.position, nearMetres: near },
+    settings: { vanSell: raw.vanSell, preSell: raw.preSell, offRoute: raw.offRoute, overnightStock: raw.overnightStock, shortage: raw.shortage, shortageApprovalAbove: Math.round(limit * 100) / 100, position: raw.position, nearMetres: near, acceptExtraPayment: raw.acceptExtraPayment, cashLimitRule: raw.cashLimitRule },
   };
 }
 

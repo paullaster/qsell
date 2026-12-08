@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
+import { scannedBarcodeInShop } from '@/server/domains/lookups/barcode-search';
 import { afterCursor, matching, pageOf, PAGE_SIZE, searchText, type PageInput } from '@/server/domains/settings/paging';
 import { required } from '@/lib/values';
 import { decodeCursor, escapeLike } from '@/server/domains/lookups/request';
@@ -497,6 +498,8 @@ export class CatalogRepository {
           ilike(products.sku, pattern),
           ilike(products.brand, pattern),
           ilike(products.categoryName, pattern),
+          // A barcode, as a person types it or a phone scans it: the item it stands for, exactly.
+          scannedBarcodeInShop(products.id, word),
           // Description and tags: the word, or a word that starts with it ("ric" finds "rice").
           lexeme === '' ? undefined : sql`products.search_vector @@ to_tsquery('simple', ${`${lexeme}:*`})`,
         ),

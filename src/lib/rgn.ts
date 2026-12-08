@@ -1,28 +1,71 @@
+import type { StampRangeForm } from '@/lib/excise-stamps';
 import { checkLot, type LotInput, type TrackingKind } from '@/lib/lots';
 
 /** Rules for received goods notes (design doc §10). Pure: shared by the form and the server. */
 
 export const RGN_STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'sky' | 'gray' }> = {
   draft: { label: 'Draft', tone: 'gray' },
+  awaiting_approval: { label: 'Waiting for a second person', tone: 'amber' },
   posted: { label: 'Posted', tone: 'green' },
   reversed: { label: 'Reversed', tone: 'red' },
   cancelled: { label: 'Cancelled', tone: 'gray' },
 };
 
-export const REJECT_REASONS = [
-  { id: 'damaged', label: 'Damaged' },
-  { id: 'wrong_item', label: 'Not what was ordered' },
-  { id: 'poor_quality', label: 'Poor quality' },
-  { id: 'expired', label: 'Expired or too near expiry' },
-  { id: 'short_shelf_life', label: 'Not to specification' },
-  { id: 'other', label: 'Another reason' },
-] as const;
+export type RefusedDisposition = 'return' | 'dispose';
+
+export const DISPOSITION_WORDS: Record<RefusedDisposition, { label: string; goes: string }> = {
+  return: { label: 'The vendor takes them back', goes: 'go back to the vendor' },
+  dispose: { label: 'We destroy them and claim', goes: 'are destroyed here, and the vendor is claimed from' },
+};
+
+/** The reasons a company starts with. It can change the names and what happens, stop any, and add its own. */
+export const STARTER_REJECT_REASONS: readonly { code: string; name: string; disposition: RefusedDisposition }[] = [
+  { code: 'damaged', name: 'Damaged', disposition: 'dispose' },
+  { code: 'wrong_item', name: 'Not what was ordered', disposition: 'return' },
+  { code: 'poor_quality', name: 'Poor quality', disposition: 'return' },
+  { code: 'expired', name: 'Expired or too near expiry', disposition: 'return' },
+  { code: 'short_shelf_life', name: 'Not to specification', disposition: 'return' },
+  { code: 'other', name: 'Another reason', disposition: 'return' },
+];
+
+/** The same list in the shape the old screens read. */
+export const REJECT_REASONS = STARTER_REJECT_REASONS.map((r) => ({ id: r.code, label: r.name }));
+
+export const isDisposition = (v: unknown): v is RefusedDisposition => v === 'return' || v === 'dispose';
+
+export interface ReceivingRuleRow {
+  vendorId: string | null;
+  categoryId: string | null;
+  overPercent: number | null;
+  minShelfLifeDays: number | null;
+}
+
+/**
+ * The figures that apply to one delivery line: the rule for this vendor and this category together, else the vendor's, else the
+ * category's, else the company's. A rule that leaves a figure blank leaves it to the next one down.
+ */
+export function resolveRule(rules: readonly ReceivingRuleRow[], vendorId: string, categoryId: string | null, company: { overPercent: number; minShelfLifeDays: number }): { overPercent: number; minShelfLifeDays: number } {
+  const order = [
+    rules.find((r) => r.vendorId === vendorId && r.categoryId !== null && r.categoryId === categoryId),
+    rules.find((r) => r.vendorId === vendorId && r.categoryId === null),
+    rules.find((r) => r.vendorId === null && r.categoryId !== null && r.categoryId === categoryId),
+  ];
+  return {
+    overPercent: order.find((r) => r?.overPercent != null)?.overPercent ?? company.overPercent,
+    minShelfLifeDays: order.find((r) => r?.minShelfLifeDays != null)?.minShelfLifeDays ?? company.minShelfLifeDays,
+  };
+}
 
 export interface RgnHeaderForm {
   receivedDate: string;
   deliveryNoteNo: string;
   vehicle: string;
   notes: string;
+  /** Chilled goods: the temperature on arrival (degrees C) and the seal number. */
+  temperatureC?: string;
+  sealNo?: string;
+  /** Where the accepted goods go. Empty means the company's usual receiving place. */
+  locationId?: string;
 }
 
 export interface RgnLineForm {
@@ -30,11 +73,21 @@ export interface RgnLineForm {
   delivered: string;
   rejected: string;
   rejectReason: string;
+  /** Part of what is accepted that is held for inspection instead of going on the shelf, in the unit counted. */
+  held?: string;
   /** The batch, for a product followed by batch that goes into a location with bins. Empty for anything else. */
   lotCode?: string;
   madeOn?: string;
   expiresOn?: string;
   supplierLot?: string;
+  /** The unit the goods were counted in. Empty means the item's own unit; then every quantity above is in that unit. */
+  unitId?: string;
+  /** The bin the accepted goods go into, for a place that uses bins. */
+  binId?: string;
+  /** Received under duty suspension: the goods go into the bonded place. */
+  inBond?: boolean;
+  /** Excise or duty stamps that came with the goods, as ranges of serial numbers. */
+  stamps?: StampRangeForm[];
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -43,6 +96,9 @@ const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 export function checkRgnHeader(h: RgnHeaderForm): Record<string, string> {
   const p: Record<string, string> = {};
   if (!DATE.test(h.receivedDate)) p.receivedDate = 'Use the date the goods arrived, like 2026-12-31.';
+  const temp = (h.temperatureC ?? '').trim();
+  if (temp !== '' && (!/^-?\d{1,2}(\.\d)?$/.test(temp) || Number(temp) < -60 || Number(temp) > 60)) p.temperatureC = 'Write the temperature in degrees, like 4 or -18.5.';
+  if ((h.sealNo ?? '').trim().length > 40) p.sealNo = 'The seal number is up to 40 characters.';
   if (h.deliveryNoteNo.trim().length < 1 || h.deliveryNoteNo.trim().length > 60) p.deliveryNoteNo = 'Write the number printed on the vendor’s delivery note.';
   return p;
 }
@@ -55,7 +111,10 @@ export function checkRgnLine(l: RgnLineForm): Record<string, string> {
   if (!QTY.test(rejected)) p.rejected = 'Give the quantity you refused, or leave it empty.';
   if (p.delivered === undefined && p.rejected === undefined) {
     if (Number(rejected) > Number(l.delivered)) p.rejected = 'You cannot refuse more than arrived.';
-    else if (Number(rejected) > 0 && !REJECT_REASONS.some((r) => r.id === l.rejectReason)) p.rejectReason = 'Say why the goods were refused.';
+    else if (Number(rejected) > 0 && l.rejectReason.trim() === '') p.rejectReason = 'Say why the goods were refused.';
+    const held = (l.held ?? '').trim();
+    if (held !== '' && !QTY.test(held)) p.held = 'Give the quantity held for inspection, or leave it empty.';
+    else if (held !== '' && Number(held) > Number(l.delivered) - Number(rejected)) p.held = 'You cannot hold more than you accept.';
   }
   const batch = batchShape(l);
   if (batch !== null) p.lotCode = batch;
@@ -109,3 +168,16 @@ export const sameUnit = (orderUnit: string, product: { code: string; name: strin
   const u = orderUnit.trim().toLowerCase();
   return [product.code, product.name, product.symbol ?? ''].some((x) => x.trim().toLowerCase() === u && x.trim() !== '');
 };
+
+/** What a count in a case, pack or other unit comes to in the item's own unit, to three decimals. */
+export const baseOfCounted = (counted: string, size: number): string => String(Math.round(Number(counted) * size * 1000) / 1000);
+
+/** The other way: what was stored in the item's own unit, shown in the unit it was counted in. */
+export const countedOfBase = (base: string, size: number): string => String(Math.round((Number(base) / size) * 1000) / 1000);
+
+/** What a count in another unit comes to, in words: "12 case = 144 bottle". Null when the unit is the item's own. */
+export function countedInWords(counted: string, size: number, unitName: string, baseName: string): string | null {
+  const n = Number(counted);
+  if (size === 1 || counted.trim() === '' || !Number.isFinite(n) || n <= 0) return null;
+  return `${counted.trim()} ${unitName} = ${baseOfCounted(counted, size)} ${baseName}`;
+}

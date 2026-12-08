@@ -1,4 +1,4 @@
-import type { CurrencyConfig, PublicProduct } from '@/types/index';
+import type { CurrencyConfig, PublicProduct, ShopUnit } from '@/types/index';
 import { formatPriceWithCurrency } from '@/lib/currency';
 import { computeCheckoutTotals, type PricedLine } from '@/lib/checkoutPricing';
 
@@ -10,18 +10,18 @@ function taxLabel(name: string | undefined, rate: number): string {
   return rate > 0 ? `Tax (${rate}%)` : 'Tax';
 }
 
-export function cartLine(product: PublicProduct, quantity: number): PricedLine {
+export function cartLine(product: PublicProduct, quantity: number, unit?: ShopUnit): PricedLine {
   return {
     productId: product.id,
     quantity,
-    unitPrice: product.price ?? 0,
+    unitPrice: (unit === undefined ? product.price : unit.price) ?? 0,
     taxRate: Math.max(0, product.taxRate ?? 0),
     isTaxInclusive: product.isTaxInclusive !== false,
   };
 }
 
-export function cartTotals(items: { product: PublicProduct; quantity: number }[]) {
-  return computeCheckoutTotals(items.map((item) => cartLine(item.product, item.quantity)));
+export function cartTotals(items: { product: PublicProduct; quantity: number; unit?: ShopUnit | undefined }[]) {
+  return computeCheckoutTotals(items.map((item) => cartLine(item.product, item.quantity, item.unit)));
 }
 
 function rawLineTax(line: PricedLine): number {
@@ -36,12 +36,12 @@ function rawLineTax(line: PricedLine): number {
 export interface CartTaxRow { key: string; label: string; amount: number }
 
 /** Tax rows labeled from each product's tax category. Amounts sum to the order tax. */
-export function cartTaxRows(items: { product: PublicProduct; quantity: number }[]): CartTaxRow[] {
+export function cartTaxRows(items: { product: PublicProduct; quantity: number; unit?: ShopUnit | undefined }[]): CartTaxRow[] {
   const totals = cartTotals(items);
   const groups = new Map<string, { label: string; amount: number }>();
 
   for (const item of items) {
-    const line = cartLine(item.product, item.quantity);
+    const line = cartLine(item.product, item.quantity, item.unit);
     const name = item.product.taxCategoryName?.trim();
     const key = `${name ?? ''}|${line.taxRate}|${line.isTaxInclusive ? 'in' : 'ex'}`;
     const label = taxLabel(name, line.taxRate);

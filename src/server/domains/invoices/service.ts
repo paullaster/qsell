@@ -20,7 +20,7 @@ import { shownPaymentReference } from '@/lib/paymentReference';
 import { getContainer } from '@/server/di/container';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { resolveDocumentLayouts } from '@/lib/document-layouts';
-import { has, trimToNull } from '@/lib/values';
+import { has, trimToNull, usable } from '@/lib/values';
 
 /** `delivery_invoice` is the delivery service's own tax invoice, for a company that bills delivery apart from the goods. */
 export type InvoiceDocumentType = 'tax_invoice' | 'proforma' | 'delivery_invoice';
@@ -127,7 +127,7 @@ function buildInvoiceEmailHtml(args: {
   greeting: string;
   body: string;
 }): string {
-  const { documentType, labels, company, order, invoiceNumber, buyerTaxPin, figures } = args;
+  const { documentType, company, order, buyerTaxPin, figures } = args;
   const ship = order.shippingAddress;
   const deliveryRow =
     figures.deliveryLine === null
@@ -231,9 +231,7 @@ function buildInvoiceEmailHtml(args: {
       <p style="margin:0;color:#374151;font-size:13px;">
         ${escapeHtml(order.customerName)}<br/>
         ${has(buyerTaxPin) ? `Tax PIN: ${escapeHtml(buyerTaxPin)}<br/>` : ''}
-        ${escapeHtml(ship.street)}<br/>
-        ${escapeHtml([ship.city, ship.countyOrState, ship.postalCode].filter(Boolean).join(', '))}<br/>
-        ${escapeHtml(ship.country)}<br/>
+        ${[ship.street, [ship.city, ship.countyOrState, ship.postalCode].filter(usable).join(', '), ship.country].filter(usable).map((line) => `${escapeHtml(line)}<br/>`).join('')}
         ${escapeHtml([order.customerPhone, order.customerEmail].filter((v) => v.trim() !== '').join(' · '))}
       </p>
 

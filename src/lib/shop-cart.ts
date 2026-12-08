@@ -1,6 +1,7 @@
 /** The shopper's cart as the server keeps it, and the reminder about a cart that was left. Pure: the rules and the words. */
 
 import type { EmailParts } from './email-templates/render';
+import { lineKey, readUnitId } from './shop-units';
 
 export const SERVER_CART_MAX_LINES = 100;
 /** A cart is left behind once it has not changed for this long. */
@@ -12,6 +13,8 @@ export const REMINDER_GAP_DAYS = 7;
 
 export interface ServerCartLine {
   productId: string;
+  /** The unit the line is in (a carton) when it is not the base unit; `quantity` then counts that unit. */
+  unitId?: string;
   quantity: number;
 }
 
@@ -23,11 +26,15 @@ export function cleanCartLines(raw: unknown): ServerCartLine[] {
   for (const entry of raw) {
     if (lines.length >= SERVER_CART_MAX_LINES) break;
     if (typeof entry !== 'object' || entry === null) continue;
-    const { productId, quantity } = entry as { productId?: unknown; quantity?: unknown };
-    if (typeof productId !== 'string' || productId === '' || productId.length > 100 || seen.has(productId)) continue;
+    const { productId, quantity, unitId } = entry as { productId?: unknown; quantity?: unknown; unitId?: unknown };
+    if (typeof productId !== 'string' || productId === '' || productId.length > 100) continue;
+    const unit = readUnitId(unitId);
+    // A unit that is not a unit id is a line nobody can have meant: drop it rather than turn it into pieces.
+    if (unitId !== undefined && unitId !== null && unit === undefined) continue;
+    if (seen.has(lineKey(productId, unit))) continue;
     if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0 || quantity >= 1_000_000) continue;
-    seen.add(productId);
-    lines.push({ productId, quantity });
+    seen.add(lineKey(productId, unit));
+    lines.push({ productId, ...(unit === undefined ? {} : { unitId: unit }), quantity });
   }
   return lines;
 }
@@ -37,16 +44,19 @@ export function cleanCartLines(raw: unknown): ServerCartLine[] {
  * quantity (not the sum), so joining the same cart twice never doubles it. Account lines keep their place; new ones follow.
  */
 export function mergeCartLines(account: readonly ServerCartLine[], browser: readonly ServerCartLine[]): ServerCartLine[] {
-  const merged = new Map<string, number>();
-  for (const line of cleanCartLines([...account])) merged.set(line.productId, line.quantity);
-  for (const line of cleanCartLines([...browser])) merged.set(line.productId, Math.max(merged.get(line.productId) ?? 0, line.quantity));
-  return cleanCartLines([...merged].map(([productId, quantity]) => ({ productId, quantity })));
+  const merged = new Map<string, ServerCartLine>();
+  for (const line of cleanCartLines([...account])) merged.set(lineKey(line.productId, line.unitId), line);
+  for (const line of cleanCartLines([...browser])) {
+    const key = lineKey(line.productId, line.unitId);
+    merged.set(key, { ...line, quantity: Math.max(merged.get(key)?.quantity ?? 0, line.quantity) });
+  }
+  return cleanCartLines([...merged.values()]);
 }
 
 export const sameCartLines = (a: readonly ServerCartLine[], b: readonly ServerCartLine[]): boolean => {
   if (a.length !== b.length) return false;
-  const left = new Map(a.map((line) => [line.productId, line.quantity]));
-  return b.every((line) => left.get(line.productId) === line.quantity);
+  const left = new Map(a.map((line) => [lineKey(line.productId, line.unitId), line.quantity]));
+  return b.every((line) => left.get(lineKey(line.productId, line.unitId)) === line.quantity);
 };
 
 export const isReminderToken = (raw: unknown): raw is string => typeof raw === 'string' && /^[A-Za-z0-9_-]{43}$/.test(raw);

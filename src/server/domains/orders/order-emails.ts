@@ -1,3 +1,4 @@
+import { orderLineQuantity } from '@/lib/shop-units';
 import { getContainer } from '@/server/di/container';
 import { composeEmail } from '@/server/domains/email-templates/compose';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
@@ -44,7 +45,7 @@ export async function sendOrderEmail(orderId: string, kind: string, audience: 'c
     tradingName: orElse(settings.tradingName, 'our shop'),
     customerName: order.customerName,
     orderNumber: order.orderNumber,
-    lines: order.items.filter((i) => i.isGift !== true).map((i) => ({ name: i.productName, quantity: String(i.quantity), amount: money(i.totalPrice) })),
+    lines: order.items.filter((i) => i.isGift !== true).map((i) => ({ name: i.productName, quantity: orderLineQuantity(i), amount: money(i.totalPrice) })),
     subtotal: money(order.subtotal),
     tax: money(order.tax),
     shipping: order.shippingFee > 0 ? money(order.shippingFee) : null,

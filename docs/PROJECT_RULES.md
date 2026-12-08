@@ -145,7 +145,8 @@ Everything on this project, screens, words, documents, tests and commit messages
 4. **Honest states, not decoration.** A check that passed is a small, calm mark; only a failure is loud. No success banners for ordinary results, no congratulations, no empty-state pep talks. Say what is wrong and what to do about it, in one sentence.
 5. **No machine habits in text or code.** Do not produce symmetrical lists of three, stock openings and closings, summary paragraphs that repeat the above, hedging phrases, or comments that narrate the obvious. Comments say only why. Commit messages and pull requests describe the change in plain words, as a person on the team would.
 6. **Real data, never placeholder showpieces.** No invented names, figures, quotes, testimonials or demo content on a screen a customer can reach. Demonstration data lives only in the style guide, and says so.
-7. **Review against this rule.** A change is not finished until its screens have been read for anything a person would find pointless, odd or robotic, and that has been removed. If you find existing work that breaks this rule, fix it in the same change.
+7. **A missing detail is left out, never written as a stand-in.** No printout, PDF, email or document ever shows "Not given", "N/A", "N", "None", "Unknown" or a lone dash where a value is missing, and no label stands without its value. Leave the line out. Use `usable`, `labelled` and `has` from `src/lib/values.ts`, and never save a stand-in word into a record in place of a blank. `src/server/adapters/pdf/stand-ins.test.ts` and `blank-values.test.ts` check each printed document. Customer-facing screens follow the same rule: a section with nothing to offer (for example packaging nobody has set up) is not shown at all.
+8. **Review against this rule.** A change is not finished until its screens have been read for anything a person would find pointless, odd or robotic, and that has been removed. If you find existing work that breaks this rule, fix it in the same change.
 
 ## 15. Every email is an editable template (permanent, no exception)
 
@@ -165,3 +166,13 @@ Any module or sub module, at any depth, that has nested sub modules **reveals th
 2. A parent never redirects to a child and never shares an address with a child. The test in `src/config/admin-nav/nav.test.ts` fails when it does.
 3. The sidebar opens the nested items when a parent is clicked and takes the person to the hub.
 4. A new module with nested modules is not finished until its hub exists and the test passes.
+
+## 17. No input is trusted until it has been checked (permanent, nothing supersedes this)
+
+No value that comes from a person, a phone, a browser, a device, a file or another system is believed on its own. Not one. This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Everything typed or sent is a claim.** A reference, a code, an amount, a price, a quantity, an id, a flag, a time, a total, a signature: the server checks it against something it can verify (its own records, the provider, a statement, a rule) before the value changes any record, any stock or any money. A check on the screen is for convenience only.
+2. **A payment is real only when it is confirmed.** An M-Pesa code, a card slip number or a bank reference typed by anyone is not proof of payment. It is confirmed against the received payments or the provider, must match the exact amount and the exact till or shortcode, and must never have been used anywhere else in the system.
+3. **Offline work is a claim too.** A sale, collection or return written with no signal may be recorded, but every part of it is checked again when it is brought in, including the parts that have no order and no shift. What cannot be confirmed is marked unverified, blocks the closing of the shift or the day, and is settled from evidence (a bank statement, the provider) or charged to the person who took it.
+4. **No channel is exempt.** A new channel, screen, device or import is not finished until its money and stock inputs go through the same checks as the till. A rule that says "except offline" or "except this channel" is a hole, and is fixed, not copied.
+5. **Tests.** Every input path has a test that sends a false, reused, altered or mismatched value and shows it is refused or marked unverified.

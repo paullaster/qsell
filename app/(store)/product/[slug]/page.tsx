@@ -32,9 +32,11 @@ import { storefrontHref } from '@/lib/storefront-search';
 import { productHref } from '@/lib/product-link';
 import { policyAddress } from '@/config/company-ui';
 import { has } from '@/lib/values';
+import { readUnitId } from '@/lib/shop-units';
 
 interface Props {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -64,8 +66,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ProductPage({ params }: Props) {
+export default async function ProductPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  // A link can open the page on one of the product's own units (?unit=<id>); anything that is not a unit id is ignored.
+  const unitParam = (await searchParams)?.unit;
+  const initialUnitId = readUnitId(Array.isArray(unitParam) ? unitParam[0] : unitParam);
   // Decided before anything is drawn: a product that is not for sale is a 404, not an empty page.
   const [product, categories] = await Promise.all([publicProduct(slug), StorefrontCatalog.categories().catch(() => [])]);
   if (product === null) notFound();
@@ -124,7 +129,7 @@ export default async function ProductPage({ params }: Props) {
             </div>
           )}
 
-          <div id="buy-panel"><PackageBuyPanel product={product} builder={packageBuilderFor(product.id)} /></div>
+          <div id="buy-panel"><PackageBuyPanel product={product} builder={packageBuilderFor(product.id)} {...(initialUnitId === undefined ? {} : { initialUnitId })} /></div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm text-fg-muted">
             <span>SKU: <span className="font-mono text-fg">{product.sku}</span></span>

@@ -17,6 +17,10 @@ The permanent, non-negotiable rules for this project (pinned versions, architect
 - **Every email is an editable template** with its current content as the default, found under Settings and Configuration > Email > Templates, grouped by domain. A new email without a registered template is not finished. See section 15 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 - **A module with nested modules opens on the list of them**, at any depth, never on its first nested module. See section 16 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
+## No input is trusted until it has been checked (permanent, strict)
+
+No value from a person, a phone, a browser, a device, a file or another system is believed on its own, not even one, offline work included. A typed M-Pesa code, an amount, a price, an id or a flag is a claim until the server has checked it against something it can verify. See section 17 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
 ## Nothing machine-made (read before writing any screen text, document or message)
 
 Everything built here must read as written by a careful person for another person: no filler, no internal jargon on screens, no repeated information, no marketing tone, no banners for ordinary results. The full rule is section 14 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md) and is permanent.

@@ -1,5 +1,6 @@
 import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
-import { products, stockBins, stockBinTypes, stockLocations } from '@/server/db/drizzle/schema';
+import { products, productUnits, stockAdjustmentReasons, stockBins, stockBinTypes, stockLocations, unitsOfMeasure } from '@/server/db/drizzle/schema';
+import { ADJUSTMENT_STATES, ADJUSTMENT_STATE_WORDS } from '@/lib/stock-adjustments';
 import { TRACKING_KINDS, TRACKING_WORDS } from '@/lib/lots';
 import { PUTAWAY_METHODS, PUTAWAY_METHOD_WORDS } from '@/lib/bins-putaway';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
@@ -381,6 +382,86 @@ const bins = binSource('stock-bins', 'stock:bins_view');
 /** The same list for people who count: they may not have the layout permission. `countPlaces` also offers containers, to limit a count to an aisle. */
 const countBins = binSource('stock-count-bins', 'stock:count');
 const countPlaces = binSource('stock-count-places', 'stock:count', true);
+/** The same list for people who adjust stock. */
+const adjustBins = binSource('stock-adjust-bins', 'stock:adjust');
+
+const adjustmentStates = staticSource({
+  key: 'stock-adjustment-states',
+  permission: 'stock:read',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return ADJUSTMENT_STATES.map((s) => ({ id: s, label: ADJUSTMENT_STATE_WORDS[s].label, description: null }));
+  },
+});
+
+/** The reasons a company gives for adjusting stock. The filter `direction` (gain or loss) keeps the reasons that fit that way round; stopped reasons are left out. */
+const adjustmentReasons = tableSource({
+  key: 'stock-adjust-reasons',
+  permission: 'stock:read',
+  table: stockAdjustmentReasons,
+  id: stockAdjustmentReasons.code,
+  label: stockAdjustmentReasons.name,
+  searchColumns: [stockAdjustmentReasons.name, stockAdjustmentReasons.code],
+  select: { direction: stockAdjustmentReasons.direction, requiresNote: stockAdjustmentReasons.requiresNote },
+  scope: ({ filters }) => {
+    const { direction, ...rest } = filters;
+    if (Object.keys(rest).length > 0) throw new LookupFilterError('Unsupported filter.');
+    const conditions: SQL[] = [eq(stockAdjustmentReasons.isActive, true), sql`${stockAdjustmentReasons.companyId} = stock_current_company()`];
+    if (direction !== undefined) {
+      if (direction !== 'gain' && direction !== 'loss') throw new LookupFilterError('That is not a valid choice.');
+      conditions.push(sql`${stockAdjustmentReasons.direction} IN ('either', ${direction})`);
+    }
+    return [and(...conditions) ?? eq(stockAdjustmentReasons.isActive, true)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null, meta: { direction: text(row.direction), requiresNote: row.requiresNote === true ? 'yes' : 'no' } }),
+});
+
+/** The units one item can be counted in: its base unit and the others it is kept in. The filter `product` is required. */
+const unitsOfItem = (key: string, permission: PermissionKey) =>
+  tableSource({
+    key,
+    permission,
+    table: unitsOfMeasure,
+    id: unitsOfMeasure.id,
+    label: unitsOfMeasure.name,
+    searchColumns: [unitsOfMeasure.name, unitsOfMeasure.code],
+    select: { code: unitsOfMeasure.code },
+    scope: ({ filters }) => {
+      const { product, ...rest } = filters;
+      if (Object.keys(rest).length > 0 || product === undefined || product.length > 80) throw new LookupFilterError('Unsupported filter.');
+      return [
+        sql`(${unitsOfMeasure.id} = (SELECT base_unit_id FROM products WHERE id = ${product}) OR ${unitsOfMeasure.id} IN (SELECT ${productUnits.unitId} FROM ${productUnits} WHERE ${productUnits.productId} = ${product}))`,
+      ];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  });
+const adjustmentUnits = unitsOfItem('stock-adjust-units', 'stock:read');
+/** The same list for people who receive goods. */
+const receivingUnits = unitsOfItem('receiving-units', 'rgn:create');
+/** The same list of bins for people who receive goods. */
+const receivingBins = binSource('receiving-bins', 'rgn:create');
+
+/** Where received goods may go: active places, never the transit places. Each says whether it uses bins, so the form can ask for a bin. */
+const receivingLocations = tableSource({
+  key: 'receiving-locations',
+  permission: 'rgn:create',
+  table: stockLocations,
+  id: stockLocations.id,
+  label: stockLocations.code,
+  searchColumns: [stockLocations.code, stockLocations.name],
+  select: { name: stockLocations.name, binMode: stockLocations.binMode, isDefault: stockLocations.isDefault },
+  scope: ({ filters }) => {
+    if (Object.keys(filters).length > 0) throw new LookupFilterError('Unsupported filter.');
+    return [eq(stockLocations.isActive, true), ne(stockLocations.kind, 'transit'), sql`${stockLocations.companyId} = stock_current_company()`];
+  },
+  toOption: (row) => ({
+    id: text(row.id),
+    label: `${text(row.label)} · ${text(row.name)}`,
+    description: null,
+    badge: row.isDefault === true ? 'Default' : null,
+    meta: { binMode: text(row.binMode) },
+  }),
+});
 
 const assignmentRoles = staticSource({
   key: 'stock-assignment-roles',
@@ -434,4 +515,11 @@ export const STOCK_LOOKUP_SOURCES: LookupSource[] = [
   countBins,
   countPlaces,
   putawayMethods,
+  adjustBins,
+  adjustmentStates,
+  adjustmentReasons,
+  adjustmentUnits,
+  receivingUnits,
+  receivingBins,
+  receivingLocations,
 ];

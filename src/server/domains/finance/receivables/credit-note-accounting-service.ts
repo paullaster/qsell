@@ -16,6 +16,7 @@ import { creditNoteLines, planCredit, splitCredit } from '../domain/credit-note-
 import { fromCents, toCents, type PlannedApplication } from '../domain/receivables';
 import type { PostingRequest } from '../domain/types';
 import type { PostingEngine, Tx } from '../engine';
+import { accountsByGroup, creditNoteGroupWeights } from '../item-posting-groups';
 import { FinanceError, type FinanceContext } from '../errors';
 import type { PostingSetupService } from '../posting-setup-service';
 import type { CreditPolicyService } from './credit-policy-service';
@@ -105,7 +106,11 @@ export class CreditNoteAccountingService {
       ]).catch((e: unknown) => {
         throw new FinanceError('POSTING_SETUP_MISSING', `The credit note cannot be posted: ${e instanceof Error ? e.message : 'posting setup is incomplete.'}`);
       });
-      const lines = creditNoteLines(split, { salesReturns: returns.accountId, outputTax: s.outputTaxAccountId, receivables: receivables.accountId }, cn.creditNoteNo);
+      // Returns go back against the income of the groups of the goods credited, shared by the value of each line.
+      const returnsParts = await accountsByGroup(this.setup, cn.companyId, s, await creditNoteGroupWeights(tx, cn.companyId, cn.id), 'sales_returns', date).catch((e: unknown) => {
+        throw new FinanceError('POSTING_SETUP_MISSING', `The credit note cannot be posted: ${e instanceof Error ? e.message : 'posting setup is incomplete.'}`);
+      });
+      const lines = creditNoteLines(split, { salesReturns: returns.accountId, ...(returnsParts === undefined ? {} : { salesReturnsParts: returnsParts }), outputTax: s.outputTaxAccountId, receivables: receivables.accountId }, cn.creditNoteNo);
       const req: PostingRequest = {
         companyId: cn.companyId,
         idempotencyKey: `credit-note:${cn.id}`,

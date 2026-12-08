@@ -1,5 +1,6 @@
 'use client';
 
+import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import Link from 'next/link';
 import { use, type ReactNode } from 'react';
 import type { vendorDetailAction } from '@/server/domains/vendors/actions';
@@ -47,12 +48,15 @@ function VendorDetailView({ view, reviewSlot, termsSlot }: { view: View; reviewS
           ['Country', dash(v.country)],
           ['Payment terms', `${String(v.paymentTermDays)} days`],
           ['Currency', dash(v.currency)],
-          ['Posting group', dash(view.postingGroup)],
           ['Invoice without an order', v.approvedExpenseVendor ? 'Allowed (approved expense vendor)' : 'Not allowed'],
         ] as [string, string][]).map(([label, value]) => (
           <div key={label}><dt className="text-xs text-fg-muted">{label}</dt><dd className="font-medium text-fg-strong">{value}</dd></div>
         ))}
         {v.notes === null ? null : <div className="sm:col-span-2"><dt className="text-xs text-fg-muted">Notes</dt><dd className="whitespace-pre-line">{v.notes}</dd></div>}
+      </section>
+
+      <section aria-label="Posting group" className={cardClass}>
+        <PostingGroupField kind="vendor" entityId={v.id} />
       </section>
 
       {reviewSlot}

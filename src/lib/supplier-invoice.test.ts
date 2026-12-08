@@ -107,10 +107,28 @@ describe('links, separation, recall, posting plan', () => {
   it('groups the debits and balances against the vendor', () => {
     const plan = postingPlan([{ kind: 'stock', accountId: null, netCents: 1000 }, { kind: 'stock', accountId: null, netCents: 500 }, { kind: 'account', accountId: 'a1', netCents: 200 }, { kind: 'account', accountId: 'a1', netCents: 100 }, { kind: 'account', accountId: 'a2', netCents: 0 }], 288);
     expect(plan.debits).toEqual([
-      { key: 'stock', accountId: null, purpose: 'inventory_clearing', cents: 1500 },
-      { key: 'account:a1', accountId: 'a1', purpose: 'account', cents: 300 },
+      { key: 'stock', accountId: null, purpose: 'inventory_clearing', cents: 1500, group: null },
+      { key: 'account:a1', accountId: 'a1', purpose: 'account', cents: 300, group: null },
     ]);
     expect(plan.payableCents).toBe(1500 + 300 + 288);
+  });
+
+  it('clears stock group by group, because each group\'s receipts went in against its own clearing account', () => {
+    const plan = postingPlan(
+      [
+        { kind: 'stock', accountId: null, netCents: 1000, group: null },
+        { kind: 'stock', accountId: null, netCents: 400, group: 'FOOD' },
+        { kind: 'stock', accountId: null, netCents: 600, group: 'FOOD' },
+        { kind: 'stock', accountId: null, netCents: 50, group: 'FUEL' },
+      ],
+      0,
+    );
+    expect(plan.debits.map((d) => [d.key, d.group, d.cents])).toEqual([
+      ['stock', null, 1000],
+      ['stock:FOOD', 'FOOD', 1000],
+      ['stock:FUEL', 'FUEL', 50],
+    ]);
+    expect(plan.payableCents).toBe(2050);
   });
 });
 

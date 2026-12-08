@@ -1,4 +1,5 @@
 import { fromCents } from './receivables';
+import { allocateCents } from './item-groups';
 
 import { has } from '@/lib/values';
 
@@ -32,6 +33,8 @@ export interface PlannedLine {
 
 export interface SaleAccounts {
   sales: string;
+  /** When the items sold belong to several posting groups: the income account of each and its weight. The sale's income is shared out to the cent. Absent: all of it goes to `sales`. */
+  salesParts?: { accountId: string; weight: number }[];
   /** Needed only when tax was charged. */
   outputTax: string | null;
   /** Needed only when shipping was charged. */
@@ -42,7 +45,18 @@ export interface SaleAccounts {
 export function saleCredits(f: SaleFigures, a: SaleAccounts, label: string): PlannedLine[] {
   const { salesCents, taxCents, shippingCents } = splitSale(f);
   const lines: PlannedLine[] = [];
-  if (salesCents > 0) lines.push({ accountId: a.sales, debitCents: 0, creditCents: salesCents, description: `Sales ${label}` });
+  if (salesCents > 0) {
+    const parts = a.salesParts !== undefined && a.salesParts.length > 0 ? a.salesParts : null;
+    if (parts === null) {
+      lines.push({ accountId: a.sales, debitCents: 0, creditCents: salesCents, description: `Sales ${label}` });
+    } else {
+      const shares = allocateCents(salesCents, parts.map((x) => x.weight));
+      parts.forEach((x, i) => {
+        const cents = shares[i] ?? 0;
+        if (cents > 0) lines.push({ accountId: x.accountId, debitCents: 0, creditCents: cents, description: `Sales ${label}` });
+      });
+    }
+  }
   if (taxCents > 0) {
     if (!has(a.outputTax)) throw new SaleShapeError('Tax was charged but no account is set for tax owed on sales.');
     lines.push({ accountId: a.outputTax, debitCents: 0, creditCents: taxCents, description: `Tax on ${label}` });

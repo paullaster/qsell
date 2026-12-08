@@ -53,6 +53,8 @@ describe('the admin orders screen', () => {
       addressLine({ street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'Kenya' }),
     ).toBe('1 Rd, Nairobi, Nairobi, Kenya');
     expect(addressLine(null)).toBe('No shipping address on file');
+    expect(addressLine({ street: 'Not given', city: 'Not given', countyOrState: 'N/A', country: 'Kenya' })).toBe('Kenya');
+    expect(addressLine({ street: 'Not given', city: '', countyOrState: 'N', country: 'N/A' })).toBe('No shipping address on file');
   });
 
   it('turns a counter-wait choice into days, and a made-up one into nothing', () => {

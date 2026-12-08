@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { FolderTree, X } from 'lucide-react';
 import { createCategoryAction, listCategoriesAction } from '@/server/actions';
 import type { Category } from '@/types/index';
+import { normalizeHsCode } from '@/lib/hs-code';
 import { publishCatalogShortcut } from '@/components/admin/catalog-shortcuts';
 
 export function CategoryCreateModal({ presentation }: { presentation: 'intercepted' | 'page' }) {
@@ -12,6 +13,7 @@ export function CategoryCreateModal({ presentation }: { presentation: 'intercept
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
+  const [hsCode, setHsCode] = useState('');
   const [displayOrder, setDisplayOrder] = useState('1');
   const [isActive, setIsActive] = useState(true);
   const [parentId, setParentId] = useState('');
@@ -43,6 +45,12 @@ export function CategoryCreateModal({ presentation }: { presentation: 'intercept
       return;
     }
 
+    const hs = normalizeHsCode(hsCode);
+    if (!hs.ok) {
+      setFormError(hs.error);
+      return;
+    }
+
     const parsedOrder = Number(displayOrder);
     if (!Number.isFinite(parsedOrder) || parsedOrder < 1) {
       setFormError('Display order must be 1 or greater.');
@@ -56,6 +64,7 @@ export function CategoryCreateModal({ presentation }: { presentation: 'intercept
         name: name.trim(),
         slug: slug.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         description: description.trim(),
+        hsCode: hs.value,
         displayOrder: parsedOrder,
         isActive,
         parentId: parentId || null,
@@ -164,6 +173,20 @@ export function CategoryCreateModal({ presentation }: { presentation: 'intercept
               className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 text-xs text-fg-strong placeholder-fg-subtle focus:border-indigo-500 focus:outline-none"
             />
           </div>
+
+            <div>
+              <label htmlFor="category-create-hs-code" className="mb-1 block text-xs font-semibold text-fg">HS code</label>
+              <input
+                type="text"
+                id="category-create-hs-code"
+                inputMode="numeric"
+                value={hsCode}
+                onChange={(e) => setHsCode(e.target.value)}
+                placeholder="e.g. 0902.30"
+                className="w-full rounded-lg border border-line bg-surface px-3.5 py-2 font-mono text-xs text-fg-strong placeholder-fg-subtle focus:border-indigo-500 focus:outline-none"
+              />
+              <p className="mt-1 text-xs text-fg-muted">Items in this category use it unless they have their own.</p>
+            </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>

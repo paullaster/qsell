@@ -46,6 +46,13 @@ describe('a printout with details missing', () => {
     expect(text.filter((t) => PLACEHOLDERS.test(t))).toEqual([]);
   });
 
+  it('leaves out a stand-in that an older order saved where an address was missing', async () => {
+    const old = { ...bare, customer: { ...bare.customer, shippingAddress: { street: 'Not given', city: 'Not given', countyOrState: 'Not given', postalCode: 'N', country: 'Kenya' } } };
+    const text = await drawn(() => new PdfKitInvoiceAdapter().generate(old));
+    expect(text.filter((t) => PLACEHOLDERS.test(t) || /(^|, )N(,|$)/.test(t))).toEqual([]);
+    expect(text).toContain('Kenya');
+  });
+
   it('does the same on a slip', () => {
     const slip = invoiceSlip(bare);
     const lines = [...slip.heading, ...slip.facts.map(([, value]) => value), ...slip.notes];

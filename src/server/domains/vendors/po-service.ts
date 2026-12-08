@@ -233,6 +233,29 @@ export class PurchaseOrderService {
   }
 
   /**
+   * An order made at the dock for goods that arrived without one: sent at once and marked, so the books and the matching of the
+   * vendor's invoice work as for any other order. Who may do this, and up to what value, is decided by the caller.
+   */
+  async createWalkIn(ctx: FinanceContext, input: { vendorId: string; categoryId: string; orderDate: string; currency: string; lines: PoLineForm[] }): Promise<{ id: string; number: string; lineIds: string[] }> {
+    this.checkLines(input.lines);
+    const totals = orderTotals(input.lines);
+    return await this.db.transaction(async (tx) => {
+      const v = await this.vendorOf(tx, ctx.companyId, input.vendorId);
+      if (v.status !== 'active' || v.block === 'all') throw new FinanceError('VENDOR_NOT_ACTIVE', 'This vendor is not active or is blocked, so goods cannot be received from it.');
+      const [cat] = await tx.select({ id: procurementCategories.id }).from(procurementCategories).where(and(eq(procurementCategories.companyId, ctx.companyId), eq(procurementCategories.id, input.categoryId)));
+      if (cat === undefined) throw new FinanceError('NOT_FOUND', 'That category does not exist.');
+      const now = new Date();
+      const [made] = await tx.insert(purchaseOrders).values({ companyId: ctx.companyId, vendorId: input.vendorId, categoryId: input.categoryId, orderDate: input.orderDate, currency: input.currency.trim().toUpperCase(), noRfq: true, noRfqReason: 'Goods arrived without an order', internalNotes: 'Made at the dock: the goods arrived without an order.', subtotal: toMoney(totals.subtotal), taxTotal: toMoney(totals.tax), total: toMoney(totals.total), buyerId: ctx.actor.id, createdBy: ctx.actor.id }).returning({ id: purchaseOrders.id });
+      if (made === undefined) throw new FinanceError('NOT_SAVED', 'The order could not be saved.');
+      const { number } = await this.numbering.assign('purchase_order', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'purchase_order', id: made.id } }, tx);
+      const lines = await tx.insert(purchaseOrderLines).values(this.lineRows(made.id, input.lines)).returning({ id: purchaseOrderLines.id, position: purchaseOrderLines.position });
+      await tx.update(purchaseOrders).set({ number, status: 'sent', sentAt: now }).where(eq(purchaseOrders.id, made.id));
+      await this.event(tx, ctx.actor, made.id, 'created', null, 'sent', { reason: 'Goods arrived without an order', data: { walkIn: true, number } });
+      return { id: made.id, number, lineIds: lines.sort((x, y) => x.position - y.position).map((l) => l.id) };
+    });
+  }
+
+  /**
    * An order called off a contract: priced from the contract, never from the browser, and refused when it would take more than the
    * contract allows (per line, or overall), or when the contract is not in force on the order date. The contract row is locked, so
    * two call-offs cannot both take the last of it.

@@ -1,4 +1,4 @@
-import { has, labelled, orElse } from '@/lib/values';
+import { labelled, orElse, usable } from '@/lib/values';
 import { resolveLocalLogoPath } from '@/server/adapters/pdf/pdfkit-invoice.adapter';
 import type { SlipModel } from '@/server/adapters/pdf/pdfkit-slip.adapter';
 import { CREDIT_NOTE_REASON_LABEL } from '@/lib/credit-note-form';
@@ -15,10 +15,10 @@ export function creditNoteModel(input: { note: CreditNoteRow; lines: CreditNoteL
   return {
     heading: [
       orElse(company.tradingName, company.legalName),
-      [company.streetAddress, company.city].filter(has).join(', '),
+      [company.streetAddress, company.city].filter(usable).join(', '),
       labelled('Tel ', orElse(company.tel, company.phone)) ?? '',
       labelled('PIN ', company.kraPin) ?? '',
-    ].filter(has),
+    ].filter(usable),
     title: 'Credit note',
     facts: [
       ['Credit note', note.creditNoteNo],
@@ -30,8 +30,8 @@ export function creditNoteModel(input: { note: CreditNoteRow; lines: CreditNoteL
     ],
     items: lines.map((l) => ({ description: l.description, quantity: `${trimmed(l.quantity)} × ${figure(Number(l.unitPrice))}`, amount: figure(Number(l.amount)) })),
     totals: [['Total credited', `${note.currency} ${figure(Number(note.totalAmount))}`, true]],
-    notes: [note.reasonNote ?? ''].filter(has),
+    notes: [note.reasonNote ?? ''].filter(usable),
     footer: '',
-    look: { primary: has(company.primaryColor) ? company.primaryColor : '#111827', accent: has(company.accentColor) ? company.accentColor : '#4F46E5', logoPath: resolveLocalLogoPath(company.logoUrl) },
+    look: { primary: usable(company.primaryColor) ? company.primaryColor : '#111827', accent: usable(company.accentColor) ? company.accentColor : '#4F46E5', logoPath: resolveLocalLogoPath(company.logoUrl) },
   };
 }

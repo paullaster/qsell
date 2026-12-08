@@ -15,6 +15,7 @@ import {
   type stockCountAction,
   type CountDetail,
 } from '@/server/domains/stock/count-actions';
+import type { BarcodeHit } from '@/lib/barcodes';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import {
   Field,
@@ -30,6 +31,9 @@ import {
   type Notice,
 } from '@/components/ui/screen-kit';
 import { COUNT_STATE_WORDS, isCountState } from '@/lib/stock-documents';
+import { addScanned, scanTarget } from '@/lib/scan-lines';
+import { ScanBox } from '@/components/admin/item-card/ScanBox';
+import { figure } from '@/lib/item-card';
 import type { Choice } from '@/lib/payment-options';
 
 const MODE_WORDS: Record<string, string> = {
@@ -101,6 +105,22 @@ function Detail({ c }: { c: CountDetail }) {
           },
         ];
   });
+
+  // A scan adds what the code stands for to the one line of that item: a carton code adds a whole carton in the base unit. An item
+  // that is not on the sheet is offered as "another product", which the person confirms; an item on several lines (a bin each) is left
+  // for the person to count on the line they mean.
+  const scanned = (hit: BarcodeHit): string | null => {
+    const target = scanTarget(c.lines, hit.productId);
+    if (target.kind === 'one') {
+      setTyped((t) => ({ ...t, [target.id]: addScanned(t[target.id] ?? '', hit.qtyPerBase) }));
+      return `Counted ${figure(hit.qtyPerBase)} more of ${hit.name}${hit.unitCode === null ? '' : ` (one ${hit.unitCode})`}. Save the figures when you are done.`;
+    }
+    if (target.kind === 'many') return `${hit.name} is on ${String(target.count)} lines of this count, one for each bin. Count it on the line you mean.`;
+    if (byBin) return `${hit.name} is not on this count. Add it below, with its bin.`;
+    setExtra({ id: hit.productId, label: hit.name });
+    setExtraQuantity(String(hit.qtyPerBase));
+    return `${hit.name} is not on this count. It is filled in below: check the figure and add it.`;
+  };
 
   return (
     <div className="max-w-5xl space-y-5">
@@ -200,6 +220,7 @@ function Detail({ c }: { c: CountDetail }) {
 
       {counting && c.may.count ? (
         <section className={`${cardClass} space-y-3`} aria-label="Enter the count">
+          <ScanBox label="Scan an item to count it" disabled={busy} onHit={scanned} />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

@@ -3,6 +3,8 @@
 import { useId, useState } from 'react';
 import { createVendorAction } from '@/server/domains/vendors/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import { PostingGroupChoice, placeNewInGroup } from '@/components/admin/finance/PostingGroupChoice';
+import type { Choice } from '@/lib/payment-options';
 import { attempt, buttonClass, Field, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { checkVendorCreation, emptyVendorCreation, VENDOR_TYPES, type VendorCreation } from '@/lib/vendor-forms';
 import { submitWords } from '@/lib/form-words';
@@ -22,10 +24,16 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
   const [activate, setActivate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [group, setGroup] = useState<Choice | null>(null);
+  const [made, setMade] = useState<string | null>(null);
   const set = <K extends keyof VendorCreation>(key: K, value: VendorCreation[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const submit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
+    if (made !== null) {
+      onSaved({ id: made, label: form.legalName.trim() });
+      return;
+    }
     const first = Object.values(checkVendorCreation(form))[0];
     if (has(first)) {
       setError(first);
@@ -34,9 +42,16 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
     setBusy(true);
     setError(null);
     const res = await attempt(createVendorAction(form, activate));
-    setBusy(false);
     if (!res.ok) {
+      setBusy(false);
       setError(res.error);
+      return;
+    }
+    const why = await placeNewInGroup('vendor', res.data.id, group);
+    setBusy(false);
+    if (why !== null) {
+      setMade(res.data.id);
+      setError(`The vendor was saved, but the posting group was not set: ${why} Set it from the vendor's page. Press the button again to carry on.`);
       return;
     }
     onSaved({ id: res.data.id, label: form.legalName.trim() });
@@ -88,6 +103,7 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
           Make this vendor active now, without the vendor review
         </label>
       ) : null}
+      <PostingGroupChoice kind="vendor" choice={group} onChoice={setGroup} />
       <Field id={`${uid}-notes`} label="Notes">
         <textarea id={`${uid}-notes`} value={form.notes} onChange={(e) => set('notes', e.target.value)} className={fieldClass} rows={2} />
       </Field>
