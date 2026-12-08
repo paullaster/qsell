@@ -607,6 +607,23 @@ export async function customerGroupMembersAction(
   );
 }
 
+export interface CustomerGroupOfCustomer {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  pricesSales: boolean;
+}
+
+/** The groups one customer is in, for the customer card. */
+export async function customerGroupsOfAction(customerId: string): Promise<PricingResult<CustomerGroupOfCustomer[]>> {
+  return run('pricing:read', async ({ companyId }) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customerId)) return [];
+    const rows = await getContainer().pricingConfig.groupsOfCustomer(companyId, customerId);
+    return rows.map((g) => ({ id: g.id, code: g.code, name: g.name, isActive: g.isActive, pricesSales: g.pricesSales }));
+  });
+}
+
 export async function changeGroupMembersAction(
   groupId: string,
   change: { add?: string[]; remove?: string[] },
