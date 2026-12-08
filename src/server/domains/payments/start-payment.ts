@@ -4,6 +4,7 @@ import { amountDue } from '@/server/domains/orders/amount-due';
 import { paymentUsesPhone } from '@/lib/payment-phone';
 import { toKenyanMsisdn } from '@/lib/phone';
 import { has, orElse } from '@/lib/values';
+import type { PaymentChannel } from '@/lib/payment-channels';
 import type { PaymentProviderCode } from './types';
 
 export interface StartedPayment {
@@ -21,13 +22,16 @@ export interface StartedPayment {
  *
  * The number used is written on the payment attempt, and on the order when the method works through a phone.
  */
-export async function startOrderPayment(input: { orderId: string; providerCode: PaymentProviderCode; payerPhone?: string | null; source?: StageSource }): Promise<StartedPayment> {
-  const { companySettings, organizations, payments, orders } = getContainer();
+export async function startOrderPayment(input: { orderId: string; providerCode: PaymentProviderCode; payerPhone?: string | null; source?: StageSource; /** Ask for this much, not the whole of what is due (a part of a sale paid by M-Pesa at the till). */ amount?: number; /** The branch whose payment set-up is used; the default branch when left out. */ branchId?: string; channel?: PaymentChannel }): Promise<StartedPayment> {
+  const { companySettings, organizations, payments, orders, branches } = getContainer();
   const company = await companySettings.ensureSeeded();
-  const { branch } = await organizations.ensureDefaultOrgAndBranch(company.id, orElse(company.tradingName, company.legalName));
+  const branch = has(input.branchId) ? await branches.getById(input.branchId) : (await organizations.ensureDefaultOrgAndBranch(company.id, orElse(company.tradingName, company.legalName))).branch;
+  if (branch?.companyId !== company.id) throw new Error('Branch not found');
   const order = await orders.getById(input.orderId);
   if (!order) throw new Error('Order not found');
-  if (amountDue(order) <= 0) throw new Error('Nothing is left to pay on this order.');
+  const due = amountDue(order);
+  if (due <= 0) throw new Error('Nothing is left to pay on this order.');
+  if (input.amount !== undefined && !(input.amount > 0 && Math.round(input.amount * 100) <= Math.round(due * 100))) throw new Error('That is more than what is left to pay on this order.');
 
   const usesPhone = paymentUsesPhone(input.providerCode);
   const chosen = has(input.payerPhone) ? input.payerPhone : null;
@@ -38,13 +42,14 @@ export async function startOrderPayment(input: { orderId: string; providerCode: 
     providerCode: input.providerCode,
     orderId: order.id,
     orderNumber: order.orderNumber,
-    amount: amountDue(order),
+    amount: input.amount ?? due,
     currency: order.currency,
     customerName: order.customerName,
     customerEmail: order.customerEmail,
     customerPhone: phone,
     recordPhone: usesPhone || chosen !== null ? toKenyanMsisdn(phone) : null,
     ...(input.source === undefined ? {} : { stageSource: input.source }),
+    ...(input.channel === undefined ? {} : { channel: input.channel }),
     description: `Order ${order.orderNumber}`,
   });
   return {

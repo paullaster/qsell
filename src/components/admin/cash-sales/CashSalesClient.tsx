@@ -3,7 +3,7 @@
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, Receipt as ReceiptIcon } from 'lucide-react';
-import { finishReturnAction, cashSaleReceiptAction, cashSalesMoreAction, cashSalePackageBuilderAction, cashSalesScreenAction, completeCashSaleAction, priceCashSaleAction, type CashSalesScreen, type SaleRow } from '@/server/domains/selling/cash-sales/cash-sale-actions';
+import { finishReturnAction, cashSaleReceiptAction, cashSalesMoreAction, cashSalePackageBuilderAction, cashSalesScreenAction, completeCashSaleAction, priceCashSaleAction, sendTillPromptAction, tillPromptStatusAction, receivedMpesaAction, checkMpesaCodeAction, type CashSalesScreen, type SaleRow } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import { discardHeldSaleAction, holdSaleAction, recallHeldSaleAction, tillStartAction, type TillStart } from '@/server/domains/selling/cash-sales/till-actions';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import type { CounterTile } from '@/server/domains/selling/cash-sales/counter-catalogue-service';
@@ -155,7 +155,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
     setProblem(null);
   };
-  const complete = async (tenders: { methodId: string; amount: number; reference: string }[]) => {
+  const complete = async (tenders: { methodId: string; amount: number; reference: string; promptId?: string }[]) => {
     setBusy(true);
     setProblem(null);
     const r = await completeCashSaleAction({ ...payload, saleKey, tenders });
@@ -284,7 +284,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
         ) : null}
         {fullscreen ? null : salesBlock}
         {canSell && !desktop && cartOpen ? <Modal title="The sale" onClose={() => setCartOpen(false)}><div className="flex max-h-[70dvh] flex-col overflow-hidden rounded-xl border border-line">{cartPane}</div></Modal> : null}
-        {canSell && paying && priced !== null && start !== null ? <PayDialog total={priced.total} methods={start.methods} busy={busy} problem={problem} unfinished={unfinished} onPay={(t) => void complete(t)} onClose={() => { if (!busy) setPaying(false); }} /> : null}
+        {canSell && paying && priced !== null && start !== null ? <PayDialog total={priced.total} methods={start.methods} busy={busy} problem={problem} unfinished={unfinished} prompts={{ customerPhone: customer?.meta?.phone ?? '', send: (p) => sendTillPromptAction({ ...payload, saleKey, ...p }), poll: () => tillPromptStatusAction(saleKey) }} received={{ received: receivedMpesaAction, check: checkMpesaCodeAction }} canCloseUnverified={start.canCloseUnverified} onPay={(t) => void complete(t)} onClose={() => { if (!busy) setPaying(false); }} /> : null}
         {holding ? <HeldDialog rows={held} busy={busy} problem={heldProblem} onRecall={(id) => void recall(id)} onDiscard={(id) => void giveUp(id)} onClose={() => setHolding(false)} /> : null}
         {receipt === null ? null : <SaleDone sale={receipt} brand={data.receiptBrand} receiptDiscount={data.receiptDiscount} printAfterSale={data.printAfterSale} onClose={() => { setReceipt(null); searchRef.current?.focus(); }} />}
         {reprint === null ? null : <ReceiptPrinter sale={reprint} brand={data.receiptBrand} receiptDiscount={data.receiptDiscount} onDone={reprinted} />}

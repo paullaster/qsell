@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   bankAccounts,
@@ -11,6 +11,7 @@ import {
   financeAttachments,
   financeSettings,
   paymentMethods,
+  providerTransactions,
   receiptEvents,
   users,
   type CustomerReceiptRow,
@@ -75,6 +76,9 @@ export interface ReceiptListFilter {
  */
 export class ReceiptService {
   private readonly legacyLedger: TransactionLedgerService;
+
+  /** Checks an M-Pesa code a person typed: set by the container (it needs the till's M-Pesa checks). */
+  typedCode: ((companyId: string, userId: string, methodId: string, amount: number, reference: string | null) => Promise<{ ok: true; paymentId: string | null; amount: number | null } | { ok: false; error: string }>) | null = null;
 
   constructor(
     private readonly db: DrizzleDb,
@@ -164,8 +168,28 @@ export class ReceiptService {
 
   // ── create / cancel ──────────────────────────────────────────────────────
 
-  async create(ctx: FinanceContext, input: ReceiptInput): Promise<{ id: string; number: string }> {
+  async create(ctx: FinanceContext, given: ReceiptInput): Promise<{ id: string; number: string }> {
     const id = randomUUID();
+    // A receipt a person records by hand for M-Pesa is checked first (this asks Safaricom, so it is done before the transaction opens).
+    let confirmed: { paymentId: string | null; amount: number | null } = { paymentId: null, amount: null };
+    if ((given.source ?? 'manual') === 'manual' && this.typedCode !== null) {
+      const known = has(given.idempotencyKey) ? await this.db.select({ id: customerReceipts.id }).from(customerReceipts).where(and(eq(customerReceipts.companyId, ctx.companyId), eq(customerReceipts.idempotencyKey, given.idempotencyKey))).limit(1) : [];
+      const amount = ((): number => {
+        try {
+          return Number(fromCents(toCents(given.amount)));
+        } catch {
+          return Number.NaN;
+        }
+      })();
+      if (known.length === 0 && Number.isFinite(amount)) {
+        const gate = await this.typedCode(ctx.companyId, ctx.actor.id ?? '', given.paymentMethodId, amount, trimToNull(given.externalReference));
+        if (!gate.ok) throw new FinanceError('CODE_NOT_CONFIRMED', gate.error);
+        confirmed = gate;
+      }
+    }
+    // The receipt is for what was really paid: a payment that covers the amount typed is received in full, and what is beyond what is owed follows the
+    // company's overpayment policy when the receipt is posted (an overpayment is never refused, because the money is already in the account).
+    const input: ReceiptInput = confirmed.amount !== null && confirmed.amount > Number(given.amount) ? { ...given, amount: confirmed.amount.toFixed(2) } : given;
     return await this.db.transaction(async (tx) => {
       if (has(input.idempotencyKey)) {
         const [dup] = await tx
@@ -200,6 +224,8 @@ export class ReceiptService {
       } catch {
         throw new FinanceError('AMOUNT_INVALID', 'The amount must be a number with at most 2 decimal places.');
       }
+      // Receipts made by the till and the van come through their own channels; a person recording one by hand needs the method marked for it.
+      if ((input.source ?? 'manual') !== 'pos' && !method.channels.includes('back_office')) throw new FinanceError('METHOD_NOT_FOR_STAFF', `${method.name} is not set up for receipts recorded by staff.`);
       const reference = trimToNull(input.externalReference);
       const counterparty = filledStrings(input.counterparty);
       const issues = checkReceiptAgainstMethod(
@@ -259,6 +285,11 @@ export class ReceiptService {
         },
         tx,
       );
+      if (confirmed.paymentId !== null) {
+        // The payment Safaricom confirmed is counted against this receipt, once, in the same step that makes it.
+        const counted = await tx.update(providerTransactions).set({ state: 'consumed', consumedType: 'customer_receipt', consumedId: id, consumedAt: new Date(), updatedAt: new Date() }).where(and(eq(providerTransactions.id, confirmed.paymentId), isNull(providerTransactions.consumedAt), inArray(providerTransactions.state, ['verified', 'review']))).returning({ id: providerTransactions.id });
+        if (counted.length === 0) throw new FinanceError('CODE_USED', 'That M-Pesa payment was used for something else a moment ago.');
+      }
       await tx.insert(customerReceipts).values({
         id,
         companyId: ctx.companyId,

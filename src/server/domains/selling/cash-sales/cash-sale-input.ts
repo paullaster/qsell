@@ -4,7 +4,7 @@ import { MAX_TENDERS } from './tender-rules';
 export interface ParsedCashSale {
   customerId: string | null;
   lines: SalesOrderLineInput[];
-  tenders: { methodId: string; amount: number; reference: string }[];
+  tenders: { methodId: string; amount: number; reference: string; promptId?: string; paymentId?: string; unverified?: boolean }[];
   saleKey: string;
 }
 
@@ -39,9 +39,36 @@ export function parseCashSale(raw: unknown): { ok: true; sale: ParsedCashSale } 
     const amount = entry.amount;
     if (!UUID.test(methodId)) return { ok: false, error: `Payment ${String(n + 1)}: choose how it is paid.` };
     if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) return { ok: false, error: `Payment ${String(n + 1)}: give an amount of more than nothing.` };
-    tenders.push({ methodId, amount, reference: text(entry.reference, 60) });
+    const promptId = text(entry.promptId, 40);
+    if (promptId !== '' && !UUID.test(promptId)) return { ok: false, error: `Payment ${String(n + 1)}: that M-Pesa prompt could not be read.` };
+    const paymentId = text(entry.paymentId, 40);
+    if (paymentId !== '' && !UUID.test(paymentId)) return { ok: false, error: `Payment ${String(n + 1)}: that M-Pesa payment could not be read.` };
+    tenders.push({ methodId, amount, reference: text(entry.reference, 60), ...(promptId === '' ? {} : { promptId }), ...(paymentId === '' ? {} : { paymentId }), ...(entry.unverified === true ? { unverified: true } : {}) });
   }
   return { ok: true, sale: { customerId: read.customerId, lines: read.lines, tenders, saleKey } };
+}
+
+export interface ParsedTillPrompt {
+  customerId: string | null;
+  lines: SalesOrderLineInput[];
+  saleKey: string;
+  methodId: string;
+  amount: number;
+  phone: string;
+}
+
+/** Reads what the till screen sent to ask for an M-Pesa prompt (untrusted): the sale as it stands, which method, how much, and the number. */
+export function parseTillPrompt(raw: unknown): { ok: true; prompt: ParsedTillPrompt } | { ok: false; error: string } {
+  const lines = parseCashSaleLines(raw);
+  if (!lines.ok) return lines;
+  if (!isRecord(raw)) return { ok: false, error: 'The sale could not be read.' };
+  const saleKey = text(raw.saleKey, 40);
+  if (!UUID.test(saleKey)) return { ok: false, error: 'This sale could not be told apart from another. Start the sale again.' };
+  const methodId = text(raw.methodId, 40);
+  if (!UUID.test(methodId)) return { ok: false, error: 'Choose M-Pesa.' };
+  const amount = raw.amount;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) return { ok: false, error: 'Give an amount of more than nothing.' };
+  return { ok: true, prompt: { customerId: lines.customerId, lines: lines.lines, saleKey, methodId, amount, phone: text(raw.phone, 20) } };
 }
 
 export interface ParsedCounterReturn {
@@ -76,4 +103,20 @@ export function parseCounterReturn(raw: unknown): { ok: true; input: ParsedCount
   const methodId = text(refund.methodId, 40);
   if (!UUID.test(methodId)) return { ok: false, error: 'Choose how the customer is paid back.' };
   return { ok: true, input: { orderId, lines, reason: { code: text(reason.code, 60), text: text(reason.text, 200) }, restock: raw.restock === true, refund: { methodId, phone: text(refund.phone, 20), recipient: text(refund.recipient, 80) }, key } };
+}
+
+export interface ParsedMpesaLookup {
+  methodId: string;
+  amount: number;
+  code: string;
+}
+
+/** Reads what the till screen sent to look up M-Pesa payments (untrusted): the method, the amount being taken, and the code if the cashier typed one. */
+export function parseMpesaLookup(raw: unknown): { ok: true; lookup: ParsedMpesaLookup } | { ok: false; error: string } {
+  if (!isRecord(raw)) return { ok: false, error: 'The payment could not be read.' };
+  const methodId = text(raw.methodId, 40);
+  if (!UUID.test(methodId)) return { ok: false, error: 'Choose M-Pesa.' };
+  const amount = raw.amount;
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) return { ok: false, error: 'Give an amount of more than nothing.' };
+  return { ok: true, lookup: { methodId, amount, code: text(raw.code, 30) } };
 }

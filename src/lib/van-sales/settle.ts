@@ -58,12 +58,13 @@ export function tillProblem(f: { dayStatus: string; shift: TillStatus }): string
 }
 
 /** Why the day cannot be closed yet, or null: its stock is back and counted, every shortage decided and its till closed. */
-export function closeDayProblem(f: { dayStatus: string; hasVan: boolean; unload: UnloadState; productsOnVan: number; undecided: number; shift: TillStatus; needsAttention?: number }): string | null {
+export function closeDayProblem(f: { dayStatus: string; hasVan: boolean; unload: UnloadState; productsOnVan: number; undecided: number; shift: TillStatus; needsAttention?: number; /** M-Pesa payments of the day taken on a code that could not be confirmed, not yet settled from the bank statement. */ unverified?: number }): string | null {
   if (f.dayStatus !== 'reconciling') return 'Only a day that is being counted can be closed.';
   if (f.hasVan && f.unload !== 'received' && f.productsOnVan > 0) return 'The van still has stock on it. Unload it and receive it at the warehouse first.';
   const waiting = attentionProblem(f.needsAttention ?? 0);
   if (waiting !== null) return waiting;
   if (f.undecided > 0) return `${String(f.undecided)} ${f.undecided === 1 ? 'shortage is' : 'shortages are'} still to be decided.`;
+  if ((f.unverified ?? 0) > 0) return `${String(f.unverified)} M-Pesa ${f.unverified === 1 ? 'payment' : 'payments'} of this day could not be confirmed. The day can be closed once the till's bank statement has settled ${f.unverified === 1 ? 'it' : 'them'}.`;
   if (f.shift === 'open') return 'The till has not been counted and closed yet.';
   if (f.shift === 'closing') return 'The till\'s close is waiting for approval.';
   return null;

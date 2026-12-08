@@ -51,6 +51,10 @@ import { VanDropService } from '@/server/domains/van-sales/drops';
 import { VanSaleService } from '@/server/domains/van-sales/sales';
 import { PartialBillingService } from '@/server/domains/selling/partial-billing-service';
 import { CashSaleService } from '@/server/domains/selling/cash-sales/cash-sale-service';
+import { TillPrompts } from '@/server/domains/selling/cash-sales/till-prompts';
+import { TillMpesa } from '@/server/domains/selling/cash-sales/till-mpesa';
+import { UnverifiedMpesa } from '@/server/domains/selling/cash-sales/unverified-mpesa';
+import { StaffDebtorService } from '@/server/domains/finance/receivables/staff-debtor-service';
 import { ShiftService } from '@/server/domains/selling/shifts/shift-service';
 import { SalesOrderService } from '@/server/domains/selling/sales-order-service';
 import { SellingSettingsService } from '@/server/domains/selling/selling-settings-service';
@@ -66,8 +70,10 @@ import {
   ConsoleEmailAdapter,
   NodemailerSmtpAdapter,
 } from '@/server/adapters/email/nodemailer.adapter';
+import { PostingGroupService } from '@/server/domains/finance/posting-groups/service';
+import { ItemPostingGroupService } from '@/server/domains/item-card/posting-group';
 import { eq, sql } from 'drizzle-orm';
-import { customers, salesQuoteSettings } from '@/server/db/drizzle/schema';
+import { customerReceipts, customers, salesQuoteSettings } from '@/server/db/drizzle/schema';
 import { ReportsService } from '@/server/domains/reports/service';
 import { ReportRunner, registerExecutor } from '@/server/domains/reports/engine/run';
 import { ReportAuditService } from '@/server/domains/reports/audit/report-audit-service';
@@ -458,6 +464,11 @@ export interface AppContainer {
   salesOrders: SalesOrderService;
   shifts: ShiftService;
   cashSales: CashSaleService;
+  counterPrompts: TillPrompts;
+  tillMpesa: TillMpesa;
+  unverifiedMpesa: UnverifiedMpesa;
+  staffDebtors: StaffDebtorService;
+  postingGroups: PostingGroupService;
   partialBilling: PartialBillingService;
   offlineSales: OfflineSaleService;
   vanSalesSettings: VanSalesSettingsService;
@@ -754,6 +765,54 @@ export function getContainer(): AppContainer {
   const tillSettings = new TillSettingsService(drizzleDb);
   const heldSales = new HeldSaleService(drizzleDb, shifts);
   const counterCatalogue = new CounterCatalogueService(drizzleDb);
+  const counterPrompts = new TillPrompts(drizzleDb, shifts, cashSales, salesOrders, {
+    // Loaded when used: starting a payment reads the container, so it is not imported while the container is being made.
+    start: async (input) => await (await import('@/server/domains/payments/start-payment')).startOrderPayment(input),
+    limit: async (rule, subject) => {
+      const verdict = await rateLimits.hit(rule, subject);
+      return verdict.allowed ? null : waitMessage(verdict.retryAfterSeconds);
+    },
+  });
+  const tillMpesa = new TillMpesa(drizzleDb, shifts, cashSales, () => paymentEngine, {
+    limit: async (rule, subject) => {
+      const verdict = await rateLimits.hit(rule, subject);
+      return verdict.allowed ? null : waitMessage(verdict.retryAfterSeconds);
+    },
+  });
+  const staffDebtors = new StaffDebtorService(drizzleDb, finance.engine);
+  const postingGroups = new PostingGroupService(drizzleDb, { staff: staffDebtors, items: new ItemPostingGroupService(drizzleDb, decisionLog, finance.postingSetup, finance.engine) });
+  // A posting group change planned for a date is carried out when the date comes, even if nobody opens a screen: checked every ten minutes while the server runs.
+  const timers = globalThis as { __postingGroupTimer?: ReturnType<typeof setInterval> };
+  if (process.env.VITEST === undefined && process.env.NODE_ENV !== 'test' && timers.__postingGroupTimer === undefined) {
+    let warned = false;
+    timers.__postingGroupTimer = setInterval(
+      () =>
+        void postingGroups.applyDue().catch((error: unknown) => {
+          const missing = (error as { cause?: { code?: string } }).cause?.code === '42P01';
+          if (missing && warned) return;
+          warned = missing;
+          console.error(missing ? '[posting groups] the database has not been migrated yet (run pnpm db:migrate); planned changes wait' : '[posting groups] due changes', missing ? '' : error);
+        }),
+      10 * 60_000,
+    );
+    timers.__postingGroupTimer.unref();
+  }
+  const unverifiedMpesa = new UnverifiedMpesa(drizzleDb, () => paymentEngine, staffDebtors);
+  cashSales.unverified = unverifiedMpesa;
+  tillMpesa.unverified = unverifiedMpesa;
+  unverifiedMpesa.proof = async (companyId, userId, setup, amount, code, limited, rule) => await tillMpesa.proof(companyId, userId, setup, amount, code, limited, rule);
+  unverifiedMpesa.topUp = async (ctx, item, extra, statementLineId) => {
+    const [first] = await drizzleDb.select({ customerId: customerReceipts.customerId, branchId: customerReceipts.branchId, payerName: customerReceipts.payerName }).from(customerReceipts).where(eq(customerReceipts.id, item.receiptId ?? '')).limit(1);
+    if (first === undefined) throw new Error('The receipt this payment was collected on could not be found.');
+    const made = await finance.receipts.create(ctx, { customerId: first.customerId, paymentMethodId: item.methodId, amount: extra.toFixed(2), externalReference: `${item.code}+`, payerName: first.payerName, branchId: first.branchId, source: 'bank_statement', sourceRef: `statement_line:${statementLineId}`, narration: `More than was collected on ${item.code}, found on the bank statement`, idempotencyKey: `unverified-extra:${item.id}` });
+    await finance.receipts.post(ctx, made.id, { allocate: 'oldest_first' });
+  };
+  finance.receipts.typedCode = async (companyId, userId, methodId, amount, reference) => await unverifiedMpesa.gate(companyId, userId, methodId, amount, reference);
+  cashSales.proof = async (companyId, userId, setup, amount, code, limited, rule) => await tillMpesa.proof(companyId, userId, setup, amount, code, limited, rule);
+  // A statement of the till's account settles what waits on it.
+  finance.bankStatements.afterImport = async (ctx, bankAccountId) => {
+    await unverifiedMpesa.settle(ctx, bankAccountId);
+  };
   const offlineSales = new OfflineSaleService(drizzleDb, decisionLog, reasonCodes, shifts, cashSales);
   const vanSalesSettings = new VanSalesSettingsService(drizzleDb, decisionLog, reasonCodes);
   const vans = new VanService(drizzleDb, decisionLog);
@@ -764,12 +823,12 @@ export function getContainer(): AppContainer {
   const vanDrops = new VanDropService(drizzleDb, decisionLog, deliveryServices.orderDeliveries, stockReservations, deliveryServices.deliveryDocuments);
   const vanLoads = new VanLoadService(drizzleDb, decisionLog, stockTransfers, vanDrops, vanSalesSettings);
   const vanSettle = new VanSettleService(drizzleDb, decisionLog, stockTransfers, shifts, vanSalesSettings, vanLoads);
-  const vanCash = new VanCashService(drizzleDb, decisionLog, shifts);
+  const vanCash = new VanCashService(drizzleDb, decisionLog, shifts, vanSalesSettings);
   const vanReturns = new VanReturnService(drizzleDb, decisionLog, counterReturns);
   const repApp = new RepAppService(drizzleDb);
-  const vanCollections = new VanCollectionService(drizzleDb, decisionLog, finance, shifts, cashSales);
+  const vanCollections = new VanCollectionService(drizzleDb, decisionLog, finance, shifts, cashSales, vanSalesSettings, vanCash);
   const vanRun = new VanRunService(drizzleDb, decisionLog, shifts, vanDays, vanSalesSettings);
-  const vanSales = new VanSaleService(drizzleDb, decisionLog, cashSales, salesOrders, vanSalesSettings);
+  const vanSales = new VanSaleService(drizzleDb, decisionLog, cashSales, salesOrders, vanSalesSettings, counterPrompts, vanCash);
   const vanReport = new VanReportService(drizzleDb);
   const vanCommission = new VanCommissionService(drizzleDb, decisionLog, reasonCodes, vanReport);
   const salesReturns = new SalesReturnsRegister(drizzleDb);
@@ -967,6 +1026,11 @@ export function getContainer(): AppContainer {
     salesOrders,
     shifts,
     cashSales,
+    counterPrompts,
+    tillMpesa,
+    unverifiedMpesa,
+    staffDebtors,
+    postingGroups,
     partialBilling,
     offlineSales,
     vanSalesSettings,

@@ -42,6 +42,8 @@ export class VanSalesSettingsService {
         shortageApprovalAbove: Number(row.shortageApprovalAbove),
         position: row.position as VanSalesSettings['position'],
         nearMetres: row.nearMetres,
+        acceptExtraPayment: row.acceptExtraPayment,
+        cashLimitRule: row.cashLimitRule as VanSalesSettings['cashLimitRule'],
       },
       version: row.version,
       updatedBy: row.updatedBy,
@@ -79,12 +81,14 @@ export class VanSalesSettingsService {
         shortageApprovalAbove: next.shortageApprovalAbove.toFixed(2),
         position: next.position,
         nearMetres: next.nearMetres,
+        acceptExtraPayment: next.acceptExtraPayment,
+        cashLimitRule: next.cashLimitRule,
         updatedBy: actor.id ?? 'system',
         updatedAt: new Date(),
       };
       if (before === undefined) await tx.insert(vanSalesSettings).values({ companyId, ...values });
       else await tx.update(vanSalesSettings).set({ ...values, version: before.version + 1 }).where(eq(vanSalesSettings.companyId, companyId));
-      const was: VanSalesSettings = before === undefined ? VAN_SALES_DEFAULTS : { vanSell: before.vanSell, preSell: before.preSell, offRoute: before.offRoute as VanSalesSettings['offRoute'], overnightStock: before.overnightStock, shortage: before.shortage as VanSalesSettings['shortage'], shortageApprovalAbove: Number(before.shortageApprovalAbove), position: before.position as VanSalesSettings['position'], nearMetres: before.nearMetres };
+      const was: VanSalesSettings = before === undefined ? VAN_SALES_DEFAULTS : { vanSell: before.vanSell, preSell: before.preSell, offRoute: before.offRoute as VanSalesSettings['offRoute'], overnightStock: before.overnightStock, shortage: before.shortage as VanSalesSettings['shortage'], shortageApprovalAbove: Number(before.shortageApprovalAbove), position: before.position as VanSalesSettings['position'], nearMetres: before.nearMetres, acceptExtraPayment: before.acceptExtraPayment, cashLimitRule: before.cashLimitRule as VanSalesSettings['cashLimitRule'] };
       await this.decisions.record({ companyId, actor, subject: { type: 'van_sales_settings', id: companyId }, action: 'van_sales_settings.changed', reason: why, inputs: { ...was }, outcome: { ...next } }, tx);
     });
     return await this.screen(companyId);

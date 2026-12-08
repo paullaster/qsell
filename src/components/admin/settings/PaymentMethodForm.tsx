@@ -5,6 +5,7 @@ import { createPaymentMethodAction, updatePaymentMethodAction } from '@/server/d
 import type { paymentSetupAction } from '@/server/domains/finance/payment-setup-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { CHANNEL_KINDS, MANUAL_OR_AUTOMATIC_REFUND, METHOD_KINDS, labelOf, refundDestination, suggestGlAccount, type Choice } from '@/lib/payment-options';
+import { PAYMENT_CHANNELS, PAYMENT_CHANNEL_LABELS, cleanChannels, type PaymentChannel } from '@/lib/payment-channels';
 import { Field, Message, buttonClass, fieldClass, primaryClass, type Notice, attempt } from '../finance/ui';
 
 type Setup = Extract<Awaited<ReturnType<typeof paymentSetupAction>>, { ok: true }>['data'];
@@ -28,6 +29,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
   const [reqCp, setReqCp] = useState(method?.requiresCounterparty ?? false);
   const [refundable, setRefundable] = useState(method ? method.usableFor.includes('customer_refund') : false);
   const [refundDest, setRefundDest] = useState<Choice | null>({ id: method?.refundDestination === 'automatic' ? 'automatic' : 'manual', label: labelOf(MANUAL_OR_AUTOMATIC_REFUND, method?.refundDestination === 'automatic' ? 'automatic' : 'manual') ?? '' });
+  const [channels, setChannels] = useState<PaymentChannel[]>(cleanChannels(method?.channels ?? PAYMENT_CHANNELS));
   const [min, setMin] = useState(method?.limits.min ?? '');
   const [max, setMax] = useState(method?.limits.max ?? '');
   const [busy, setBusy] = useState(false);
@@ -60,6 +62,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
       requiresCounterparty: reqCp,
       usableFor: refundable ? ['customer_receipt', 'customer_refund'] : ['customer_receipt'],
       refundDestination: refundDestination(refundable, refundDest?.id),
+      channels,
       limits,
     };
     const res = method ? await attempt(updatePaymentMethodAction(method.id, body)) : await attempt(createPaymentMethodAction({ code: code.trim() === '' ? slug(name) : code.trim(), ...body }));
@@ -95,6 +98,15 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={reqCp} onChange={(e) => setReqCp(e.target.checked)} /> The payer&apos;s details (cheque number, bank, drawer)</label>
       </fieldset>
       <fieldset className="space-y-1">
+        <legend className="text-xs font-bold uppercase text-fg-muted">Where it can be used</legend>
+        {PAYMENT_CHANNELS.map((c) => (
+          <label key={c} className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" checked={channels.includes(c)} onChange={(e) => setChannels(cleanChannels(e.target.checked ? [...channels, c] : channels.filter((x) => x !== c)))} /> {PAYMENT_CHANNEL_LABELS[c]}
+          </label>
+        ))}
+        {channels.length === 0 ? <p role="alert" className="text-xs text-red-700">Choose at least one place.</p> : null}
+      </fieldset>
+      <fieldset className="space-y-1">
         <legend className="text-xs font-bold uppercase text-fg-muted">Refunds</legend>
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={refundable} onChange={(e) => setRefundable(e.target.checked)} /> Customers can be refunded through this method</label>
         {refundable ? (
@@ -106,7 +118,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
         <Field id={`${uid}-mx`} label="Largest payment (optional)"><input id={`${uid}-mx`} inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} className={fieldClass} /></Field>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryClass} disabled={busy}>{method ? 'Save' : 'Add method'}</button>
+        <button type="submit" className={primaryClass} disabled={busy || channels.length === 0}>{method ? 'Save' : 'Add method'}</button>
         <button type="button" className={buttonClass} onClick={onCancel}>Cancel</button>
       </div>
     </form>

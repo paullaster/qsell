@@ -102,6 +102,14 @@ graph TD
   - Displays Expected Balance vs. Counted Balance, calculating exact **Shortage or Overage**.
   - Posts variance adjustment entries with mandatory supervisor approval.
 
+### 3a. Staff Debtors (`/admin/finance/staff-debtors`)
+- **What it is for**: what staff owe the business, kept the way customers' balances are kept in Business Central. A **staff posting group** names the one **control account** that its members' debts post to; each staff member is in a group (the company's default group, *STAFF*, when none was chosen; it is made with the control account *1250 Staff debtors (control)* the first time it is needed). The general ledger sees only the control account's total; who owes what is in the staff ledger, one entry for each debt and each repayment, kept for good.
+- **M-Pesa not yet verified**: every payment a cashier closed a till sale with on a code that could not be confirmed, with the code, the amount, the sale, the cashier and what it is waiting for. **Check against the statements** (needs the permission *Staff debtors: settle…*) looks at the bank statements imported so far; it also runs by itself each time a statement of the till's account is imported. A payment is **verified** when the statement has the code and the amount and the payment is then found among the till's unused payments received or confirmed by Safaricom. It is **charged to the cashier** when a statement that covers the day of the sale and the day after does not have it, or the payment cannot be found, is already used for something else or does not agree. Until a statement covers the day it only waits. If no way to ask Safaricom is set up (the API operator, or Pull Transactions), a payment found on the statement waits and says so, and is never charged for that reason.
+- **What a charge does**: the till's M-Pesa account is credited and the staff control account is debited, in the same posting (and the till account's own ledger moves by the same amount), and the cashier's ledger gets the debt. Repeating the check never charges twice.
+- **What staff owe**: each person with a balance, their group and the balance. **Entries** lists each debt and repayment. **Record a repayment** takes an amount (at most what is owed), the way of paying it back through and an optional reference; the money goes to that method's account and the debt falls by the same amount.
+- **Staff posting groups**: the groups, and **Put in this group**, which moves a staff member to another group (or back to the default). A debt keeps the group the person was in when it was charged.
+- **Permissions**: *Staff debtors: read* shows the screen; *Staff debtors: manage* settles, takes repayments and moves staff between groups. Neither is held by cashiers by default, so the person who sold cannot verify their own payment.
+
 ### 4. Currencies & FX (`/admin/currencies`)
 - Multi-currency management: Base currency (KES) and foreign currencies (USD, EUR, GBP, UGX, TZS).
 - Maintain daily spot exchange rates and view monthly FX revaluation logs.
@@ -143,6 +151,24 @@ graph TD
 | **Account Number** | Official account number. | Text (Max 40 chars) | Required for Bank | Account number at the bank. |
 | **Currency** | Monetary denomination. | Dropdown | **Required** | e.g. `KES`, `USD`. Locked after transactions occur. |
 | **Linked G/L Account** | General Ledger posting account. | Lookup Autocomplete | **Required** | Maps to Asset account in Chart of Accounts (e.g. `1110 Bank`). |
+
+### Payment Method: Where It Can Be Used (`Settings > Payments`, a provider's card, *Add a payment method* or *Edit*)
+
+Each payment method is marked for the places it may be offered. The list is on the method's form under **Where it can be used**:
+
+| Place | What it controls |
+|---|---|
+| Cash sales at the till | The ways of paying shown on the till's payment screen, and the methods an M-Pesa prompt can be sent for. |
+| Web shop checkout | The ways of paying offered to shoppers. A method also needs its provider switched on. |
+| Van sales | The ways of paying a rep sees on a van, for sales and for money collected at a visit. |
+| Payment at the door on delivery | The cash method a rider's collections go into, and the M-Pesa method a door prompt is recorded against. |
+| Receipts recorded by staff | The methods offered when a person records a customer receipt by hand (Finance, receipts, and turning a statement line into a receipt). |
+
+- **Default**: a new method, and every method that existed before this setting, is marked for all five places, so nothing changes until someone narrows it.
+- **At least one place** must stay ticked; the form will not save with none.
+- Narrowing a method does not touch what it already paid. Receipts and sales made through it stay as they were.
+- A method marked for the till still has to be switched on, be of kind cash, M-Pesa or card, pay into a cash or bank account and be usable for customer receipts, as before.
+- Typical use: a paybill that only the web shop should use is marked for **Web shop checkout** alone, and a drawer's cash method for **Cash sales at the till** and **Van sales** alone.
 
 ### Cash Drawer Count Fields (`/admin/finance/cash-counts/new`)
 

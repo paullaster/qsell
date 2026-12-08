@@ -201,7 +201,10 @@ describe.skipIf(url === undefined || url === '')('collections from the van (data
       expect((await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.customerId, x.s.a.id)))).toHaveLength(1);
     });
 
-    it('is refused for more than is owed, a customer who owes nothing, before arriving, by another person, for a way of paying that is not there, and a bad amount', async () => {
+    it('is refused for more than is owed (when the company does not take it), a customer who owes nothing, before arriving, by another person, for a way of paying that is not there, and a bad amount', async () => {
+      const was = await c.vanSalesSettings.screen(companyId);
+      const off = await c.vanSalesSettings.save(companyId, actor, { ...was.settings, acceptExtraPayment: false }, was.version, reason);
+      try {
       const x = await outAtCustomer({ owes: 500 });
       await expect(collect(x, { amount: 500.01 })).rejects.toThrow('cannot collect more');
       await expect(collect(x, { amount: 0 })).rejects.toThrow('how much the customer paid');
@@ -216,6 +219,9 @@ describe.skipIf(url === undefined || url === '')('collections from the van (data
       await expect(collect(early, { amount: 10 })).rejects.toThrow('Arrive at');
       expect(await c.vanCollections.forDay(companyId, x.s.day.id)).toEqual([]);
       expect((await openOf(x.s.a.id)).map((e) => Number(e.remainingAmount))).toEqual([500]);
+      } finally {
+        await c.vanSalesSettings.save(companyId, actor, { ...off.settings, acceptExtraPayment: true }, off.version, reason);
+      }
     });
   });
 
@@ -241,6 +247,376 @@ describe.skipIf(url === undefined || url === '')('collections from the van (data
       expect(await bad('movement_id = NULL')).toContain('van_day_collections_cash_chk');
       expect(await bad("method_kind = 'card'")).toContain('van_day_collections_cash_chk');
       expect(await refusedBy(db.insert(schema.vanDayCollections).values({ companyId, dayId: x.s.day.id, visitId: row?.visitId ?? '', receiptId: row?.receiptId ?? '', amount: '1', methodKind: 'mobile_money', createdBy: 'x' }))).toContain('van_day_collections_receipt_uidx');
+    });
+  });
+
+  describe("M-Pesa taken at a visit is never believed on the rep's word", () => {
+    const SHORTCODE = '600777';
+    let darajaMethod = '';
+    let darajaBank = '';
+    let darajaProvider = '';
+    const stamp = randomUUID().slice(0, 5).toUpperCase();
+    let n = 0;
+    const code = () => `V${stamp}${String(++n).padStart(4, '0')}`;
+    const payment = async (over: Record<string, unknown> = {}) => {
+      const [row] = await db
+        .insert(schema.providerTransactions)
+        .values({
+          companyId,
+          providerId: darajaProvider,
+          methodId: darajaMethod,
+          kind: 'c2b',
+          platformReference: code(),
+          amount: '500.0000',
+          shortcode: SHORTCODE,
+          state: 'verified',
+          payerName: 'Jane Wanjiru',
+          occurredAt: new Date(),
+          ...over,
+        } as never)
+        .returning();
+      if (row === undefined) throw new Error('no payment');
+      return row;
+    };
+    const unverifiedOf = async (ref: string) =>
+      (
+        await db
+          .select()
+          .from(schema.unverifiedMpesaPayments)
+          .where(eq(schema.unverifiedMpesaPayments.code, ref))
+      )[0];
+    const take = async (
+      x: Awaited<ReturnType<typeof outAtCustomer>>,
+      over: Record<string, unknown>,
+      o: { offline?: boolean; may?: boolean } = {},
+    ) =>
+      await c.vanCollections.collect(
+        companyId,
+        as(x.s.user),
+        x.s.day.id,
+        {
+          visitId: x.visit?.id,
+          methodId: darajaMethod,
+          amount: 500,
+          reference: '',
+          key: randomUUID(),
+          ...over,
+        },
+        true,
+        o.offline === true,
+        o.may === true,
+      );
+
+    beforeAll(async () => {
+      const run = randomUUID().slice(0, 6).toUpperCase();
+      const [provider] = await db
+        .insert(schema.paymentProviderConfigs)
+        .values({
+          companyId,
+          providerCode: 'mpesa_daraja',
+          displayName: `Van M-Pesa ${run}`,
+          isEnabled: true,
+          apiBaseUrl: 'https://daraja.invalid',
+          environment: 'sandbox',
+        } as never)
+        .returning();
+      darajaProvider = provider?.id ?? '';
+      const [bank] = await db
+        .insert(schema.bankAccounts)
+        .values({
+          companyId,
+          code: `VM${run}`,
+          name: `Van M-Pesa ${run}`,
+          kind: 'bank',
+          currency: 'KES',
+          createdBy: 'test',
+        } as never)
+        .returning();
+      const [gl] = await db
+        .insert(schema.glAccounts)
+        .values({
+          companyId,
+          no: `19${run}`,
+          name: `Van M-Pesa ${run}`,
+          type: 'posting',
+          category: 'assets',
+          normalBalance: 'debit',
+        } as never)
+        .returning();
+      darajaBank = bank?.id ?? '';
+      const [method] = await db
+        .insert(schema.paymentMethods)
+        .values({
+          companyId,
+          providerId: darajaProvider,
+          channelNumber: SHORTCODE,
+          code: `VM${run}`,
+          name: `Van M-Pesa ${run}`,
+          kind: 'mobile_money',
+          requiresReference: true,
+          balancingBankAccountId: darajaBank,
+          glAccountId: gl?.id ?? '',
+          usableFor: ['customer_receipt'],
+          createdBy: 'test',
+        } as never)
+        .returning();
+      darajaMethod = method?.id ?? '';
+    });
+
+    it('refuses a typed code on its own, online', async () => {
+      const x = await outAtCustomer({ owes: 2000 });
+      const ref = code();
+      expect(await refusedBy(take(x, { reference: ref }))).toContain('Choose the M-Pesa payment');
+      expect(await openOf(x.s.a.id)).toHaveLength(1);
+      expect(Number((await openOf(x.s.a.id))[0]?.remainingAmount)).toBe(2000);
+    });
+
+    it('takes a payment Safaricom confirmed, once, for exactly its amount', async () => {
+      const x = await outAtCustomer({ owes: 2000 });
+      const paid = await payment();
+      await take(x, { paymentId: paid.id });
+      const [after] = await db
+        .select()
+        .from(schema.providerTransactions)
+        .where(eq(schema.providerTransactions.id, paid.id));
+      expect(after).toMatchObject({ state: 'consumed', consumedType: 'customer_receipt' });
+      const [receipt] = await db
+        .select()
+        .from(schema.customerReceipts)
+        .where(eq(schema.customerReceipts.externalReference, paid.platformReference));
+      expect(receipt).toMatchObject({ status: 'posted', amount: '500.00' });
+      expect(await unverifiedOf(paid.platformReference)).toBeUndefined();
+      // The same payment cannot take a second receipt, and a payment for another amount cannot stand for this one.
+      expect(await refusedBy(take(x, { paymentId: paid.id }))).toContain('already used');
+      const wrong = await payment({ amount: '450.0000' });
+      expect(await refusedBy(take(x, { paymentId: wrong.id }))).toContain('less than the amount');
+      const elsewhere = await payment({ shortcode: '999999' });
+      expect(await refusedBy(take(x, { paymentId: elsewhere.id }))).toContain(
+        'not made to this till',
+      );
+    });
+
+    it('takes a payment of more than the amount, in full, and applies it to what the customer owes', async () => {
+      const x = await outAtCustomer({ owes: 2000 });
+      const big = await payment({ amount: '700.0000' });
+      const answer = await take(x, { paymentId: big.id });
+      expect(answer.surplus).toBe(0);
+      const [receipt] = await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, big.platformReference));
+      expect(receipt).toMatchObject({ status: 'posted', amount: '700.00' });
+      expect((await openOf(x.s.a.id)).map((e) => Number(e.remainingAmount))).toEqual([1300]);
+      // More than is owed is never refused once it is received: the invoices are paid and the rest stays with the customer.
+      const y = await outAtCustomer({ owes: 300 });
+      const more = await payment({ amount: '900.0000' });
+      const answer2 = await c.vanCollections.collect(companyId, as(y.s.user), y.s.day.id, { visitId: y.visit?.id, methodId: darajaMethod, amount: 300, reference: '', paymentId: more.id, key: randomUUID() }, true);
+      expect(answer2.surplus).toBe(600);
+      expect(await openOf(y.s.a.id)).toHaveLength(0);
+    });
+
+    it('closes on an unconfirmed code only with the permission, and the day then waits for the statement', async () => {
+      const x = await outAtCustomer({ owes: 2000 });
+      const ref = code();
+      expect(await refusedBy(take(x, { reference: ref, unverified: true }))).toContain(
+        'may not take',
+      );
+      await take(x, { reference: ref, unverified: true }, { may: true });
+      const row = await unverifiedOf(ref);
+      expect(row).toMatchObject({
+        state: 'open',
+        origin: 'override',
+        shiftId: null,
+        dayId: x.s.day.id,
+        amount: '500.00',
+        closedBy: x.s.user.id,
+        bankAccountId: darajaBank,
+      });
+      expect(row?.receiptId).not.toBeNull();
+      expect(row?.orderId).toBeNull();
+      // Used once: the same code cannot take another receipt.
+      expect(
+        await refusedBy(take(x, { reference: ref, unverified: true }, { may: true })),
+      ).toContain('already used');
+    });
+
+    it("is charged to the rep when the till's statement covers the day and the code is not on it", async () => {
+      const x = await outAtCustomer({ owes: 2000 });
+      const ref = code();
+      await take(x, { reference: ref, unverified: true }, { may: true });
+      const today = businessDate(new Date());
+      const day = (offset: number) => {
+        const d = new Date(`${today}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + offset);
+        return d.toISOString().slice(0, 10);
+      };
+      await db
+        .insert(schema.bankStatementImports)
+        .values({
+          companyId,
+          bankAccountId: darajaBank,
+          fileName: `vm-${randomUUID()}.csv`,
+          fileHash: randomUUID(),
+          format: 'csv',
+          lineCount: 0,
+          totalIn: '0',
+          totalOut: '0',
+          dateFrom: day(-1),
+          dateTo: day(2),
+          importedBy: 'test',
+        } as never);
+      const result = await c.unverifiedMpesa.settle(
+        { companyId, actor, origin: { surface: 'test', action: 'settle' } },
+        darajaBank,
+      );
+      expect(result.debited).toBeGreaterThanOrEqual(1);
+      const row = await unverifiedOf(ref);
+      expect(row).toMatchObject({ state: 'debited' });
+      expect(row?.staffEntryId).not.toBeNull();
+    });
+
+    it('is verified from the statement for what was really paid, and the difference is receipted too', async () => {
+      const x = await outAtCustomer({ owes: 2000 });
+      const ref = code();
+      await take(x, { reference: ref, unverified: true }, { may: true });
+      // The payment arrives later, for more than the rep wrote down, and the statement shows it.
+      await payment({ platformReference: ref, amount: '700.0000' });
+      const today = businessDate(new Date());
+      const day = (offset: number) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
+      const [imp] = await db.insert(schema.bankStatementImports).values({ companyId, bankAccountId: darajaBank, fileName: `vx-${randomUUID()}.csv`, fileHash: randomUUID(), format: 'csv', lineCount: 1, totalIn: '700', totalOut: '0', dateFrom: day(-1), dateTo: day(2), importedBy: 'test' } as never).returning();
+      await db.insert(schema.bankStatementLines).values({ companyId, importId: imp?.id ?? '', bankAccountId: darajaBank, lineNo: 1, lineDate: today, description: `MPESA ${ref} from someone`, reference: ref, amount: '700.0000', lineHash: randomUUID() } as never);
+      const result = await c.unverifiedMpesa.settle({ companyId, actor, origin: { surface: 'test', action: 'settle' } }, darajaBank);
+      expect(result.verified).toBeGreaterThanOrEqual(1);
+      const row = await unverifiedOf(ref);
+      expect(row).toMatchObject({ state: 'verified' });
+      expect(row?.evidence).toMatchObject({ moreThanCollected: 200 });
+      const receipts = await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.customerId, x.s.a.id));
+      expect(receipts.map((r) => Number(r.amount)).sort((p, q) => p - q)).toEqual([200, 500]);
+      expect(receipts.every((r) => r.status === 'posted')).toBe(true);
+      expect((await openOf(x.s.a.id)).map((e) => Number(e.remainingAmount))).toEqual([1300]);
+    });
+
+    it('is recorded when it was written with no signal, and checked as it is brought in', async () => {
+      const x = await outAtCustomer({ owes: 3000 });
+      const known = await payment();
+      await take(x, { reference: known.platformReference }, { offline: true });
+      const [counted] = await db
+        .select()
+        .from(schema.providerTransactions)
+        .where(eq(schema.providerTransactions.id, known.id));
+      expect(counted).toMatchObject({ state: 'consumed', consumedType: 'customer_receipt' });
+      expect(await unverifiedOf(known.platformReference)).toBeUndefined();
+
+      const ref = code();
+      await take(x, { reference: ref }, { offline: true });
+      expect(await unverifiedOf(ref)).toMatchObject({
+        state: 'open',
+        origin: 'offline',
+        dayId: x.s.day.id,
+        receiptId: expect.any(String) as string,
+      });
+      // A code that was already counted for another receipt is also kept, to be charged when the statement is read.
+      // (The receipts refuse a code already on a receipt, so that document is kept for the office instead of making a second receipt.)
+      expect(
+        await refusedBy(take(x, { reference: known.platformReference }, { offline: true })),
+      ).toContain('already recorded');
+    });
+
+    it('takes more than the customer owes when the company allows it, and refuses it when the company does not', async () => {
+      const x = await outAtCustomer({ owes: 100 });
+      const settings = await c.vanSalesSettings.screen(companyId);
+      expect(settings.settings.acceptExtraPayment).toBe(true);
+      const answer = await collect(x, { amount: 400 });
+      expect(answer.surplus).toBe(300);
+      const off = await c.vanSalesSettings.save(
+        companyId,
+        actor,
+        { ...settings.settings, acceptExtraPayment: false },
+        settings.version,
+        reason,
+      );
+      try {
+        const y = await outAtCustomer({ owes: 100 });
+        expect(await refusedBy(collect(y, { amount: 400 }))).toContain('cannot collect more');
+      } finally {
+        await c.vanSalesSettings.save(
+          companyId,
+          actor,
+          { ...off.settings, acceptExtraPayment: true },
+          off.version,
+          reason,
+        );
+      }
+    });
+
+    it("stops cash over the van's limit only when the company says so, and a drop is counted in by someone else", async () => {
+      const x = await outAtCustomer({ owes: 5000 });
+      // The van has no limit in this fixture's route, so it takes any cash; give it one by planning a day on a limited van.
+      const limited = await plannedDay({ maxCash: 1200 });
+      const load1 = await load(limited, [{ productId: limited.p, quantity: 2 }]);
+      await c.vanLoads.ship(companyId, actor, load1?.id ?? '');
+      await c.vanLoads.sign(
+        companyId,
+        as(limited.user),
+        load1?.id ?? '',
+        {},
+        { maySell: true, mayPlan: false },
+      );
+      await c.vanRun.sendOut(
+        companyId,
+        as(limited.user),
+        limited.day.id,
+        {
+          float: 1000,
+          expectedVersion: (await c.vanDays.find(companyId, limited.day.id))?.day.version,
+        },
+        true,
+      );
+      const visit = (await c.vanDays.find(companyId, limited.day.id))?.visits.find(
+        (v) => v.customerName === limited.a.name,
+      );
+      await c.vanRun.arrive(companyId, as(limited.user), limited.day.id, visit?.id ?? '', {}, true);
+      await invoice(limited.a.id, 5000, '2026-11-20');
+      const at = { s: limited, visit };
+      const settings = await c.vanSalesSettings.screen(companyId);
+      // Warn (the default): it goes in over the limit.
+      await collect(at, { amount: 500 });
+      expect((await c.vanCash.forDay(companyId, limited.day.id))?.state).toBe('over');
+      const stop = await c.vanSalesSettings.save(
+        companyId,
+        actor,
+        { ...settings.settings, cashLimitRule: 'stop' },
+        settings.version,
+        reason,
+      );
+      try {
+        expect(await refusedBy(collect(at, { amount: 100 }))).toContain('over its limit');
+        await c.vanCash.drop(
+          companyId,
+          as(limited.user),
+          limited.day.id,
+          { amount: 600, destination: 'safe', note: '' },
+          true,
+        );
+        await collect(at, { amount: 100 });
+        const [drop] = (await c.vanCash.forDay(companyId, limited.day.id))?.drops ?? [];
+        expect(drop?.witnessed).toBe(false);
+        // The rep who took the cash off the van cannot count it in; someone else can, once.
+        expect(await refusedBy(c.vanCash.witness(companyId, as(limited.user), drop?.id))).toContain(
+          'Someone other than the rep',
+        );
+        const other = await person();
+        await c.vanCash.witness(companyId, as(other), drop?.id);
+        expect(await refusedBy(c.vanCash.witness(companyId, as(other), drop?.id))).toContain(
+          'already counted in',
+        );
+        expect(x.s.day.id).not.toBe(limited.day.id);
+      } finally {
+        await c.vanSalesSettings.save(
+          companyId,
+          actor,
+          { ...stop.settings, cashLimitRule: 'warn' },
+          stop.version,
+          reason,
+        );
+      }
     });
   });
 });

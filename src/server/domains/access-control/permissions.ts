@@ -762,6 +762,12 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'Switch van selling and pre-selling on or off for the company and set the rules every van day follows',
   },
+  'van_sales:cash_drops': {
+    resource: 'van_sales',
+    action: 'cash_drops',
+    category: 'Orders & Sales',
+    description: 'Count a cash drop in at the other end (the safe, the bank run or the office) and see every van\'s cash drops: never for a drop you took off the van yourself',
+  },
   'van_sales:report': {
     resource: 'van_sales',
     action: 'report',
@@ -821,6 +827,36 @@ export const PERMISSIONS = {
     action: 'discount',
     category: 'Orders & Sales',
     description: 'Offer a discount of their own on an item while ringing up a counter sale, where the company allows it for the branch, within the price floors and the person\'s own limit below list price',
+  },
+  'cash_sales:close_unverified': {
+    resource: 'cash_sales',
+    action: 'close_unverified',
+    category: 'Orders & Sales',
+    description: 'Close a counter sale on an M-Pesa code that could not be confirmed. The payment stays unverified, the shift cannot close until the till\'s bank statement settles it, and if it cannot be verified its value is charged to this person',
+  },
+  'staff_debtors:read': {
+    resource: 'staff_debtors',
+    action: 'read',
+    category: 'Finance & Payments',
+    description: 'See what staff owe the business, the unverified M-Pesa payments behind it, and the staff posting groups',
+  },
+  'posting_groups:read': {
+    resource: 'posting_groups',
+    action: 'read',
+    category: 'Finance & Payments',
+    description: 'See which posting group each customer, vendor, item and staff member is in, and the changes planned',
+  },
+  'posting_groups:assign': {
+    resource: 'posting_groups',
+    action: 'assign',
+    category: 'Finance & Payments',
+    description: 'Put a customer, vendor, item or staff member in a posting group from a date: it decides the ledger accounts they post to, so it is its own permission',
+  },
+  'staff_debtors:manage': {
+    resource: 'staff_debtors',
+    action: 'manage',
+    category: 'Finance & Payments',
+    description: 'Settle unverified M-Pesa payments against the till statements, take a repayment from a staff member and put staff in posting groups',
   },
   'shifts:open': {
     resource: 'shifts',

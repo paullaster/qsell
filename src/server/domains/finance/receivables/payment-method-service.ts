@@ -19,6 +19,7 @@ import { ensureManualProvider } from '@/server/domains/payments/manual-provider'
 import { FinanceError, type FinanceContext } from '../errors';
 
 import { has, trimToNull } from '@/lib/values';
+import { cleanChannels, isPaymentChannel, PAYMENT_CHANNELS } from '@/lib/payment-channels';
 
 export const METHOD_KINDS: PaymentMethodKind[] = [
   'cash', 'bank_transfer', 'bank_deposit', 'cheque', 'mobile_money', 'card', 'gateway', 'wallet', 'gift_card', 'offset', 'other',
@@ -44,6 +45,8 @@ export interface PaymentMethodInput {
   requiresEvidence?: boolean;
   requiresCounterparty?: boolean;
   usableFor?: string[];
+  /** Where it may be offered (src/lib/payment-channels.ts). Every channel when left out. */
+  channels?: string[];
   settlementMode?: 'immediate' | 'delayed' | 'on_statement';
   settlementDays?: number;
   limits?: { min?: string; max?: string };
@@ -102,6 +105,10 @@ export class PaymentMethodService {
     for (const u of input.usableFor ?? []) {
       if (!(USABLE_FOR as readonly string[]).includes(u)) throw new FinanceError('INVALID', `"${u}" is not something a method can be used for.`);
     }
+    for (const c of input.channels ?? []) {
+      if (!isPaymentChannel(c)) throw new FinanceError('INVALID', `"${c}" is not a place a method can be used.`);
+    }
+    if (input.channels?.length === 0) throw new FinanceError('CHANNELS_REQUIRED', 'Choose at least one place where this method can be used.');
     for (const k of ['min', 'max'] as const) {
       const v = input.limits?.[k];
       if (v !== undefined && v !== '') {
@@ -166,6 +173,7 @@ export class PaymentMethodService {
           channelKind: trimToNull(input.channelKind),
           channelNumber: trimToNull(input.channelNumber),
           usableFor: input.usableFor ?? ['customer_receipt'],
+          channels: cleanChannels(input.channels ?? PAYMENT_CHANNELS),
           settlementMode: input.settlementMode ?? 'immediate',
           settlementDays: input.settlementDays ?? 0,
           limits: input.limits ?? {},
@@ -216,6 +224,7 @@ export class PaymentMethodService {
         channelKind: patch.channelKind === undefined ? current.channelKind : patch.channelKind,
         channelNumber: patch.channelNumber === undefined ? current.channelNumber : patch.channelNumber,
         usableFor: patch.usableFor ?? current.usableFor,
+        channels: patch.channels ?? current.channels,
         settlementMode: patch.settlementMode ?? current.settlementMode,
         settlementDays: patch.settlementDays ?? current.settlementDays,
         limits: patch.limits ?? current.limits,
@@ -245,6 +254,7 @@ export class PaymentMethodService {
           channelKind: trimToNull(merged.channelKind),
           channelNumber: trimToNull(merged.channelNumber),
           usableFor: merged.usableFor,
+          channels: cleanChannels(merged.channels ?? PAYMENT_CHANNELS),
           settlementMode: merged.settlementMode,
           settlementDays: merged.settlementDays,
           limits: merged.limits,

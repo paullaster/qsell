@@ -78,7 +78,7 @@ describe.skipIf(url === undefined || url === '')('counter sales (database)', () 
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Cash Sales Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     // A way of paying for each kind the counter takes, each into its own account.
-    const [existing] = await db.select({ id: schema.paymentProviderConfigs.id }).from(schema.paymentProviderConfigs).limit(1);
+    const [existing] = await db.select({ id: schema.paymentProviderConfigs.id }).from(schema.paymentProviderConfigs).where(eq(schema.paymentProviderConfigs.providerCode, 'manual')).limit(1);
     const provider = existing ?? (await db.insert(schema.paymentProviderConfigs).values({ companyId, providerCode: 'manual', displayName: 'Manual', isSystem: true, isEnabled: true, apiBaseUrl: 'https://manual.invalid', environment: 'sandbox' } as never).returning({ id: schema.paymentProviderConfigs.id }))[0];
     for (const kind of ['cash', 'mobile_money', 'card'] as const) {
       const run = randomUUID().slice(0, 6).toUpperCase();

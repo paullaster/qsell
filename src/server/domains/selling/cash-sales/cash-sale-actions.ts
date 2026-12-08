@@ -8,7 +8,9 @@ import { issuePrintouts, PrintRefused } from '@/server/domains/printing/issue';
 import { brandBlock, resolveRecordPrint, type BrandBlock } from '@/lib/print-branding';
 import { toCompanyProfile } from '@/server/domains/company/repository';
 import type { ShiftReport } from '../shifts/shift-service';
-import { parseCashSale, parseCashSaleLines, parseCounterReturn } from './cash-sale-input';
+import { parseCashSale, parseCashSaleLines, parseCounterReturn, parseMpesaLookup, parseTillPrompt } from './cash-sale-input';
+import type { CodeCheck, ReceivedView } from '@/lib/till-mpesa';
+import type { TillPromptStatus } from './till-prompts';
 import type { ReturnSummary } from './counter-return-service';
 import type { SaleSummary } from './cash-sale-service';
 import type { ReceiptDiscount, TillMode } from './till-rules';
@@ -161,11 +163,73 @@ export async function completeCashSaleAction(raw: unknown): Promise<{ ok: true; 
     if (refused !== null) return { ok: false, error: refused };
     const unitsOff = await unitsRefused(c, companyId, read.sale.lines);
     if (unitsOff !== null) return { ok: false, error: unitsOff };
-    const done = await c.cashSales.complete(companyId, { userId, branchId: await c.salesOrders.branchOf(userId) }, { ...read.sale, lines: await mayPrice(read.sale.lines) });
+    const mayCloseUnverified = read.sale.tenders.some((t) => t.unverified === true) && (await canPermission('cash_sales:close_unverified'));
+    const done = await c.cashSales.complete(companyId, { userId, branchId: await c.salesOrders.branchOf(userId) }, { ...read.sale, lines: await mayPrice(read.sale.lines), mayCloseUnverified });
     return done.ok ? { ok: true, data: done.sale } : { ok: false, error: done.error, ...(done.unfinished === undefined ? {} : { unfinished: done.unfinished }) };
   } catch (error) {
     console.error('[cash sales] complete', error);
     return { ok: false, error: 'The sale could not be completed just now. If you pressed Complete before, check the sales list before trying again.' };
+  }
+}
+
+/** Staff: rings the sale up unpaid (if it is not yet) and sends an M-Pesa prompt to the customer's phone for this much. */
+export async function sendTillPromptAction(raw: unknown): Promise<{ ok: true; data: { status: TillPromptStatus; message: string } } | { ok: false; error: string }> {
+  const userId = await requirePermission('cash_sales:create');
+  const read = parseTillPrompt(raw);
+  if (!read.ok) return { ok: false, error: read.error };
+  try {
+    const c = getContainer();
+    const companyId = (await c.companySettings.ensureSeeded()).id;
+    const refused = await checkDiscounts(companyId, userId, read.prompt.lines);
+    if (refused !== null) return { ok: false, error: refused };
+    const unitsOff = await unitsRefused(c, companyId, read.prompt.lines);
+    if (unitsOff !== null) return { ok: false, error: unitsOff };
+    const sent = await c.counterPrompts.send(companyId, { userId, branchId: await c.salesOrders.branchOf(userId) }, { ...read.prompt, lines: await mayPrice(read.prompt.lines) });
+    return sent.ok ? { ok: true, data: { status: sent.status, message: sent.message } } : { ok: false, error: sent.error };
+  } catch (error) {
+    console.error('[cash sales] prompt', error);
+    return { ok: false, error: 'The prompt could not be sent just now. Please try again.' };
+  }
+}
+
+/** Staff: where the M-Pesa prompts of a sale stand, and whether the sale has been paid. */
+export async function tillPromptStatusAction(saleKey: unknown): Promise<{ ok: true; data: TillPromptStatus } | { ok: false; error: string }> {
+  const userId = await requirePermission('cash_sales:create');
+  try {
+    const c = getContainer();
+    return { ok: true, data: await c.counterPrompts.status((await c.companySettings.ensureSeeded()).id, userId, saleKey) };
+  } catch (error) {
+    console.error('[cash sales] prompt status', error);
+    return { ok: false, error: 'The payment could not be checked just now.' };
+  }
+}
+
+/** Staff: M-Pesa payments that came in straight to the till for exactly this amount and are not used yet, to pick from. */
+export async function receivedMpesaAction(raw: unknown): Promise<{ ok: true; data: ReceivedView[] } | { ok: false; error: string }> {
+  const userId = await requirePermission('cash_sales:create');
+  const read = parseMpesaLookup(raw);
+  if (!read.ok) return { ok: false, error: read.error };
+  try {
+    const c = getContainer();
+    const found = await c.tillMpesa.received((await c.companySettings.ensureSeeded()).id, { userId, branchId: await c.salesOrders.branchOf(userId) }, read.lookup);
+    return found.ok ? { ok: true, data: found.payments } : { ok: false, error: found.error };
+  } catch (error) {
+    console.error('[cash sales] received payments', error);
+    return { ok: false, error: 'The payments received could not be loaded just now.' };
+  }
+}
+
+/** Staff: checks an M-Pesa code from the customer's message: it must be unused, and Safaricom must confirm it for this till and this amount. */
+export async function checkMpesaCodeAction(raw: unknown): Promise<{ ok: true; data: CodeCheck } | { ok: false; error: string }> {
+  const userId = await requirePermission('cash_sales:create');
+  const read = parseMpesaLookup(raw);
+  if (!read.ok) return { ok: false, error: read.error };
+  try {
+    const c = getContainer();
+    return { ok: true, data: await c.tillMpesa.check((await c.companySettings.ensureSeeded()).id, { userId, branchId: await c.salesOrders.branchOf(userId) }, read.lookup, await canPermission('cash_sales:close_unverified')) };
+  } catch (error) {
+    console.error('[cash sales] check code', error);
+    return { ok: false, error: 'The code could not be checked just now. Please try again.' };
   }
 }
 

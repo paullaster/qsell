@@ -1,4 +1,5 @@
 import { and, asc, eq, desc, ne, sql } from 'drizzle-orm';
+import type { PaymentChannel } from '@/lib/payment-channels';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   paymentProviderConfigs,
@@ -66,12 +67,12 @@ export class PaymentConfigRepository {
    * What the storefront may offer a branch: payment methods of that branch (or of every branch) that
    * go through a service which is switched on. First the branch's own methods, then by sort order.
    */
-  async checkoutCandidates(companyId: string, branchId: string | null) {
+  async checkoutCandidates(companyId: string, branchId: string | null, channel: PaymentChannel = 'web_shop') {
     const res = await this.db.execute<{ method_id: string; provider_id: string; provider_code: string }>(sql`
       SELECT m.id AS method_id, p.id AS provider_id, p.provider_code
       FROM payment_methods m
       JOIN payment_provider_configs p ON p.id = m.provider_id
-      WHERE m.company_id = ${companyId}::uuid AND m.enabled = true AND m.usable_for ? 'customer_receipt'
+      WHERE m.company_id = ${companyId}::uuid AND m.enabled = true AND m.usable_for ? 'customer_receipt' AND m.channels @> ${JSON.stringify([channel])}::jsonb
         AND p.provider_code <> 'manual' AND p.is_enabled = true
         AND (m.branch_id IS NULL OR m.branch_id = ${branchId}::uuid)
       ORDER BY (m.branch_id IS NULL) ASC, m.sort_order ASC, m.code ASC`);

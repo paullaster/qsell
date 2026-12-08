@@ -217,6 +217,7 @@ graph TD
 3. Enter **Amount Received**: `KES 150,000.00`.
 4. In the **Payment Method** dropdown, select _"Bank Transfer - KCB"_.
 5. In the **Reference** box, enter the bank deposit slip number: `DEP-99412`.
+   - **M-Pesa is checked, not believed.** For an M-Pesa way of paying, the reference must be the ten-letter code from the customer's message. If the method goes through Safaricom, the code must be a payment Safaricom confirmed to the method's till or paybill number, for the amount entered or more, and never used before; the receipt is refused with the reason otherwise, and the payment is counted against the receipt once. A customer who paid more than the amount entered is received in full: the receipt is for what was paid, it pays the invoices oldest first, and what is beyond what is owed follows the company's overpayment policy (Finance › Wallet policy: into the customer's wallet or held unapplied on the account). Money already received is never refused for being too much. For an M-Pesa way that does not go through Safaricom, the code must be on the imported bank statement of the method's account for that amount or more, and never used before; import the statement first, or record the receipt from the statement line. A receipt made from a statement line needs no further check, because the line is the evidence.
 6. The screen displays the customer's unpaid invoices:
    - Invoice #`INV-1002`: Balance KES 80,000.00.
    - Invoice #`INV-1008`: Balance KES 50,000.00.
@@ -255,6 +256,18 @@ graph TD
 ---
 
 ## 7. Conditions, Business Rules & Edge Cases
+
+### Action 4: Putting a customer, vendor, item or staff member in a posting group (Finance › Posting groups, `/admin/finance/posting-groups`)
+A posting group decides which ledger accounts a customer, vendor, item or staff member posts to, so the general ledger sees only the control account totals while each person's balance sits in the sub-ledger. Anyone not given a group is in the kind's default group.
+1. Open **Finance › Posting groups**. It has a tab for **Customers**, **Vendors**, **Items** and **Staff**. Each tab lists the kind's groups with how many were put in each by choice, then **Put a ... in a group**, then the **Changes** made and planned.
+2. Choose who, choose the group (leave it empty for the default group) and the date it starts, then **Save**. The same choice is on the customer's page, the vendor's page, the item card's posting box and the user editor (for a staff member), where the field shows the group now, what is planned and a **Change** button.
+3. **Dates.** A change starts today or on a later date; a date in the past is refused, because what was posted before keeps the accounts it was posted to. A change for today is carried out at once. A later one is kept and carried out on its date (the server checks every ten minutes, and again whenever a posting groups screen is opened). Two changes cannot start on the same day for the same person.
+4. **Money open under the old group holds the change.** A customer or vendor with unsettled items, or a staff member who owes money, cannot be moved: the control account would no longer match what is owed. Settle first. A planned change that reaches its date while money is open waits, says so in the Changes list, and is carried out once it is settled. An item follows its own rules (the group must have all its accounts, and stock in the books holds the change) and its stock is reclassified when it moves.
+5. **A vendor always has a group.** Choosing "the default group" for a vendor is refused; choose one.
+6. **Staff groups.** On the Staff tab **Add a staff group** makes a group with a code, a name and, optionally, the control account its members' debts post to. The account must be closed to manual posting, so only the staff ledger can write to it; with none chosen the standard staff debtors account is used. The accounts of customer and item groups are set under Posting setup; vendor groups are set up with the vendors.
+7. **Who may.** Seeing the screens needs *Posting groups: read*. Changing a group needs *Posting groups: assign*, held by no role until it is given, because it decides where money is posted. Adding a staff group needs *Staff debtors: manage*.
+8. Every change is kept as it was made: it cannot be edited or removed, only a new one made.
+9. **On the forms.** The same field appears on the customer page, the vendor page, the user editor (for staff) and the item card, where it replaces the item card's old posting box that changed the group at once. On the forms that make a new customer or vendor, a *posting group* choice appears for anyone who may assign groups; leaving it blank puts the new record in the default group. The group is applied from today, right after the record is saved. If it cannot be applied, the record is still saved and the message says so; set it later from the record's page. Someone with *Posting groups: read* but not *assign* sees the group on these pages and cannot change it.
 
 ### Direct Posting Lock on Control Accounts
 

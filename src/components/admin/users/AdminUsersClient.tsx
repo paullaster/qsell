@@ -1,5 +1,6 @@
 'use client';
 
+import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import React, { use, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import {
   ChevronLeft,
@@ -463,6 +464,12 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
+
+          {editingId === null ? null : (
+            <div className="rounded-lg border border-line p-3">
+              <PostingGroupField kind="staff" entityId={editingId} />
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={labelClass}>

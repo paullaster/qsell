@@ -17,6 +17,8 @@ import {
   saveCustomerAction,
 } from '@/server/domains/customers/manage-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import { PostingGroupChoice, placeNewInGroup } from './finance/PostingGroupChoice';
+import { PostingGroupField } from './finance/PostingGroupField';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
@@ -48,6 +50,7 @@ import {
   type CustomerShortcutDetail,
 } from '@/components/admin/customer-shortcuts';
 import { has } from '@/lib/values';
+import type { Choice } from '@/lib/payment-options';
 import { DimensionFields } from './customers/DimensionFields';
 import { ProfilesPanel } from './customers/ProfilesPanel';
 
@@ -134,6 +137,7 @@ function Customers({
   const [form, setForm] = useState<CardForm | null>(
     initialCard ? cardFrom(initialCard.customer, initialCard.profileLabel, initialFields) : null,
   );
+  const [group, setGroup] = useState<Choice | null>(null);
   const [selected, setSelected] = useState<CustomerRow | null>(initialCard?.customer ?? null);
   const [ledger, setLedger] = useState<CustomerLedgerEntryRow[]>(initialCard?.ledger ?? []);
   const [paymentAmount, setPaymentAmount] = useState('');
@@ -238,7 +242,9 @@ function Customers({
       setNotice({ kind: 'error', text: res.error });
       return;
     }
-    setNotice({ kind: 'ok', text: `${res.data.name} saved.` });
+    const why = selected === null ? await placeNewInGroup('customer', res.data.id, group) : null;
+    setGroup(null);
+    setNotice(why === null ? { kind: 'ok', text: `${res.data.name} saved.` } : { kind: 'error', text: `${res.data.name} was saved, but the posting group was not set: ${why} Set it from the customer's page.` });
     if (editOnly) {
       router.push(`/admin/customers/${res.data.id}`);
       router.refresh();
@@ -470,6 +476,11 @@ function Customers({
               )
             }
           />
+          {selected === null ? (
+            <PostingGroupChoice kind="customer" choice={group} onChoice={setGroup} />
+          ) : (
+            <PostingGroupField kind="customer" entityId={selected.id} />
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" disabled={busy} className={primaryClass}>
               {busy ? 'Saving…' : 'Save customer'}

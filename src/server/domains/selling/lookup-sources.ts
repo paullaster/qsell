@@ -143,7 +143,7 @@ const counterMethods = tableSource({
   select: { kind: paymentMethods.kind, requiresReference: paymentMethods.requiresReference },
   scope: ({ companyId, filters }) => {
     acceptFilters(filters, {});
-    return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`${paymentMethods.kind} IN ('cash', 'mobile_money', 'card')`, sql`${paymentMethods.balancingBankAccountId} IS NOT NULL`, sql`${paymentMethods.usableFor} @> '["customer_receipt"]'::jsonb`];
+    return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`${paymentMethods.kind} IN ('cash', 'mobile_money', 'card')`, sql`${paymentMethods.balancingBankAccountId} IS NOT NULL`, sql`${paymentMethods.usableFor} @> '["customer_receipt"]'::jsonb`, sql`${paymentMethods.channels} @> '["cash_sale"]'::jsonb`];
   },
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: COUNTER_KIND_WORDS[String(row.kind)] ?? null, badge: null, meta: { kind: String(row.kind), requiresReference: row.requiresReference === true ? 'yes' : 'no' } }),
 });

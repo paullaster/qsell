@@ -1,6 +1,6 @@
 'use server';
 
-import { requirePermission } from '@/server/domains/access-control/guard';
+import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { runSetting } from '@/server/domains/settings/action-runner';
 import { HeldSaleError, type HeldSaleRow, type RecalledSale } from './held-sale-service';
@@ -20,7 +20,9 @@ export interface TillStart {
   next: { name: string; id: string } | null;
   held: HeldSaleRow[];
   /** The ways of paying at this person's till (cash, M-Pesa, card), as buttons. */
-  methods: { id: string; name: string; kind: 'cash' | 'mobile_money' | 'card'; requiresReference: boolean }[];
+  /** This person may close a sale on an M-Pesa code that could not be confirmed. */
+  canCloseUnverified: boolean;
+  methods: { id: string; name: string; kind: 'cash' | 'mobile_money' | 'card'; requiresReference: boolean; /** An M-Pesa prompt can be sent to the customer's phone for this method. */ canPrompt?: boolean; /** Payments to this method are picked from what Safaricom confirmed, never typed in. */ verifiedPayments?: boolean }[];
 }
 
 const SINCE_DAYS = 30;
@@ -41,7 +43,11 @@ export async function tillStartAction(): Promise<Result<TillStart>> {
       c.heldSales.list(companyId, userId),
       shift.ok ? c.cashSales.tenderMethods(companyId, shift.branchId) : Promise.resolve([]),
     ]);
-    return { ok: true, data: { categories, recent, tiles: first.tiles, next: first.next, held, methods } };
+    // A prompt can be sent when the branch's M-Pesa (Daraja) is set up and the person may take payments at the till.
+    const branch = shift.ok ? await c.branches.getById(shift.branchId) : null;
+    const prompts = branch !== null && methods.some((m) => m.kind === 'mobile_money') && (await c.payments.resolveCheckout(branch, 'mpesa_daraja', 'cash_sale')) !== null;
+    const checked = await c.cashSales.checkedMethods(companyId, methods.map((m) => m.id));
+    return { ok: true, data: { categories, recent, tiles: first.tiles, next: first.next, held, canCloseUnverified: await canPermission('cash_sales:close_unverified'), methods: methods.map((m) => ({ ...m, ...(prompts && m.kind === 'mobile_money' ? { canPrompt: true } : {}), ...(checked.has(m.id) ? { verifiedPayments: true } : {}) })) } };
   } catch (error) {
     console.error('[till] start', error);
     return { ok: false, error: 'The products could not be loaded. Please try again.' };

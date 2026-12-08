@@ -160,6 +160,9 @@ export class BankStatementService {
 
   // ── import ───────────────────────────────────────────────────────────────
 
+  /** Told when a statement of an account has been imported and matched. */
+  afterImport: ((ctx: FinanceContext, bankAccountId: string) => Promise<void>) | null = null;
+
   async import(ctx: FinanceContext, input: ImportInput) {
     const account = await this.statementAccount(ctx.companyId, input.bankAccountId);
     if (account.blocked) throw new FinanceError('BANK_BLOCKED', `${account.code} is blocked.`);
@@ -257,6 +260,8 @@ export class BankStatementService {
       return { importId: imp.id, lines: fresh.length, duplicates: hashed.length - fresh.length, balanceBreaks: parsed.balanceBreaks.length };
     });
     const matched = await this.autoMatch(ctx, account.id);
+    // What waits on a statement of this account (a till's unverified M-Pesa payments) is looked at now. A problem there never undoes the import.
+    await this.afterImport?.(ctx, account.id).catch((error: unknown) => console.error('[statement] the follow-up after the import failed', error));
     return { ...result, ...matched };
   }
 

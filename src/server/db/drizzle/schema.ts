@@ -1530,6 +1530,209 @@ export const deliveryDoorPrompts = pgTable(
 );
 
 /**
+ * An M-Pesa prompt sent from the till for a counter sale that is still unpaid. The sale exists first; the prompt is for one part (or all) of
+ * it. `consumed_at` is set when the sale is finished with this payment, so one payment can settle one sale only.
+ */
+export const counterPrompts = pgTable(
+  'counter_prompts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'restrict' }),
+    attemptId: uuid('attempt_id')
+      .notNull()
+      .references(() => paymentAttempts.id, { onDelete: 'restrict' }),
+    methodId: uuid('method_id')
+      .notNull()
+      .references(() => paymentMethods.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    /** The last three digits of the number the prompt went to; the whole number is on the payment attempt. */
+    phoneEnding: text('phone_ending').notNull(),
+    /** The M-Pesa receipt number, written when the platform confirms the payment. */
+    receipt: text('receipt'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('counter_prompts_attempt_uidx').on(t.attemptId), index('counter_prompts_order_idx').on(t.orderId, t.createdAt), check('counter_prompts_amount_chk', sql`${t.amount} > 0`)],
+);
+
+/**
+ * What a staff member owes the business, grouped as Business Central groups customers: a posting group names the one control account
+ * their debts post to, and each staff member belongs to a group. The ledger below keeps who owes what; the general ledger sees only the
+ * control account's total.
+ */
+export type PostingGroupKind = 'customer' | 'vendor' | 'item' | 'staff';
+
+/**
+ * Who is in which posting group, with the date it takes effect. A change is a new row, never an edit; the row takes effect on its date (at once when
+ * the date is today) and the group the person, vendor, customer or item posts to is changed then. What was posted before keeps the accounts it posted to.
+ * The key is the group's code for a customer (customers name their group by code) and its id for the other kinds.
+ */
+export const postingGroupAssignments = pgTable(
+  'posting_group_assignments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<PostingGroupKind>().notNull(),
+    entityId: text('entity_id').notNull(),
+    /** Empty: back to the kind's default group. */
+    groupKey: text('group_key'),
+    effectiveFrom: date('effective_from', { mode: 'string' }).notNull(),
+    /** When the change was carried into the group the postings read. Empty while it waits for its date. */
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    reason: text('reason'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('posting_group_assignments_date_uidx').on(t.companyId, t.kind, t.entityId, t.effectiveFrom),
+    index('posting_group_assignments_due_idx').on(t.companyId, t.effectiveFrom).where(sql`${t.appliedAt} IS NULL`),
+    index('posting_group_assignments_entity_idx').on(t.companyId, t.kind, t.entityId, t.effectiveFrom),
+    check('posting_group_assignments_kind_chk', sql`${t.kind} IN ('customer','vendor','item','staff')`),
+  ],
+);
+
+export const staffPostingGroups = pgTable(
+  'staff_posting_groups',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    /** The control account staff debts post to. Only the staff ledger may post to it. */
+    debtorsAccountId: uuid('debtors_account_id')
+      .notNull()
+      .references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** The group a staff member is in when none was chosen for them. One per company. */
+    isDefault: boolean('is_default').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('staff_posting_groups_code_uidx').on(t.companyId, t.code),
+    uniqueIndex('staff_posting_groups_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+  ],
+);
+
+/** The group a staff member belongs to. A person with no row is in the company's default group. */
+export const staffAccounts = pgTable(
+  'staff_accounts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    postingGroupId: uuid('posting_group_id')
+      .notNull()
+      .references(() => staffPostingGroups.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('staff_accounts_user_uidx').on(t.companyId, t.userId)],
+);
+
+export type StaffEntryKind = 'unverified_mpesa' | 'repayment' | 'adjustment';
+
+/** What a staff member owes: debts are positive and repayments negative. Kept for good; a mistake is answered by another entry. */
+export const staffLedgerEntries = pgTable(
+  'staff_ledger_entries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** The group they were in when this was posted, kept so a later move between groups does not change what was posted. */
+    postingGroupId: uuid('posting_group_id')
+      .notNull()
+      .references(() => staffPostingGroups.id, { onDelete: 'restrict' }),
+    kind: text('kind').$type<StaffEntryKind>().notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    description: text('description').notNull(),
+    postingDate: date('posting_date', { mode: 'string' }).notNull(),
+    sourceType: text('source_type'),
+    sourceId: text('source_id'),
+    registerId: uuid('register_id'),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('staff_ledger_user_idx').on(t.companyId, t.userId, t.createdAt),
+    uniqueIndex('staff_ledger_source_uidx').on(t.kind, t.sourceType, t.sourceId),
+    check('staff_ledger_amount_check', sql`${t.amount} <> 0`),
+  ],
+);
+
+export type UnverifiedMpesaState = 'open' | 'verified' | 'debited';
+export type UnverifiedMpesaRow = typeof unverifiedMpesaPayments.$inferSelect;
+
+/**
+ * An M-Pesa payment a cashier closed a sale with, on a code nothing could confirm. The sale stands; the shift cannot close while any of
+ * these is open. It is settled by the till's bank statement: found there and confirmed against the till's payments received or Safaricom,
+ * it is verified; otherwise its value is charged to the cashier through their staff posting group.
+ */
+export const unverifiedMpesaPayments = pgTable(
+  'unverified_mpesa_payments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** The sale the payment was taken for; empty for money collected against a customer's account. */
+    orderId: text('order_id').references(() => orders.id, { onDelete: 'restrict' }),
+    /** The customer receipt a collection made; empty for a sale. */
+    receiptId: uuid('receipt_id').references(() => customerReceipts.id, { onDelete: 'restrict' }),
+    /** The till shift it was taken in, when it was taken at a till; a collection in M-Pesa has none. */
+    shiftId: uuid('shift_id').references(() => shifts.id, { onDelete: 'restrict' }),
+    /** The van day it was taken on, which cannot be closed while this is open. */
+    dayId: uuid('day_id').references(() => vanDays.id, { onDelete: 'restrict' }),
+    /** How it came to be unverified: closed on the cashier's say-so with the permission, or written with no signal and not confirmable when it was brought in. */
+    origin: text('origin').$type<'override' | 'offline'>().notNull().default('override'),
+    methodId: uuid('method_id')
+      .notNull()
+      .references(() => paymentMethods.id, { onDelete: 'restrict' }),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => paymentProviderConfigs.id, { onDelete: 'restrict' }),
+    /** The bank account the till's M-Pesa payments land in: the statement to look in. */
+    bankAccountId: uuid('bank_account_id')
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: 'restrict' }),
+    shortcode: text('shortcode').notNull(),
+    code: text('code').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    closedBy: uuid('closed_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }).notNull().defaultNow(),
+    state: text('state').$type<UnverifiedMpesaState>().notNull().default('open'),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** What settled it: the statement line, the payment received or Safaricom's answer, or why it was charged. */
+    evidence: jsonb('evidence').$type<Record<string, unknown>>().notNull().default({}),
+    staffEntryId: uuid('staff_entry_id'),
+  },
+  (t) => [
+    // Not unique: two sales may claim one code (one written with no signal), and the statement gives it to the earlier; the other is charged.
+    index('unverified_mpesa_code_idx').on(t.companyId, t.code),
+    index('unverified_mpesa_shift_idx').on(t.shiftId, t.state),
+    index('unverified_mpesa_day_idx').on(t.dayId, t.state),
+    check('unverified_mpesa_target_check', sql`${t.orderId} IS NOT NULL OR ${t.receiptId} IS NOT NULL`),
+    index('unverified_mpesa_open_idx').on(t.bankAccountId, t.state),
+    check('unverified_mpesa_amount_check', sql`${t.amount} > 0`),
+  ],
+);
+
+/**
  * A rider handing in the cash they hold: counted by one person in front of a witness, against what the rider is expected to hold.
  * A difference within the company's limit posts at once; a bigger one waits for a second person, and nothing is posted or taken out of
  * custody until then. Posted, it moves the cash from the account riders' cash is held in to the till or bank, and writes any difference
@@ -5516,6 +5719,10 @@ export const vanSalesSettings = pgTable(
     shortageApprovalAbove: numeric('shortage_approval_above', { precision: 14, scale: 2 }).notNull().default('1000'),
     position: text('position').notNull().default('record'),
     nearMetres: integer('near_metres').notNull().default(200),
+    /** A customer who pays a rep more than they owe: the extra is taken and held on their account, flagged for the office. Off: it is refused while the rep is online. */
+    acceptExtraPayment: boolean('accept_extra_payment').notNull().default(true),
+    /** A van holding more cash than its limit: `warn` tells the rep and the office and lets selling go on; `stop` refuses a cash sale or collection until cash is taken off the van. */
+    cashLimitRule: text('cash_limit_rule').notNull().default('warn'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -5526,6 +5733,7 @@ export const vanSalesSettings = pgTable(
     check('van_sales_settings_position_chk', sql`${t.position} IN ('record','require')`),
     check('van_sales_settings_limit_chk', sql`${t.shortageApprovalAbove} >= 0`),
     check('van_sales_settings_near_chk', sql`${t.nearMetres} BETWEEN 20 AND 5000`),
+    check('van_sales_settings_cash_rule_chk', sql`${t.cashLimitRule} IN ('warn','stop')`),
   ],
 );
 
@@ -7099,6 +7307,11 @@ export const paymentMethods = pgTable(
     channelNumber: text('channel_number'),
     /** customer_receipt | customer_refund | vendor_payment | vendor_receipt */
     usableFor: jsonb('usable_for').$type<string[]>().notNull().default(['customer_receipt']),
+    /** Where it may be offered: cash_sale | web_shop | van_sales | delivery_door | back_office (src/lib/payment-channels.ts). */
+    channels: jsonb('channels')
+      .$type<string[]>()
+      .notNull()
+      .default(['cash_sale', 'web_shop', 'van_sales', 'delivery_door', 'back_office']),
     settlementMode: text('settlement_mode')
       .$type<'immediate' | 'delayed' | 'on_statement'>()
       .notNull()
@@ -9903,6 +10116,8 @@ export const providerTransactions = pgTable(
     currency: text('currency').notNull().default('KES'),
     payerMasked: text('payer_masked'),
     payerHash: text('payer_hash'),
+    /** The name Safaricom gave for the payer, shown to a cashier choosing which payment is the customer's. Never a phone number. */
+    payerName: text('payer_name'),
     shortcode: text('shortcode'),
     accountReference: text('account_reference'),
     occurredAt: timestamp('occurred_at', { withTimezone: true }),
