@@ -71,6 +71,7 @@ import {
   NodemailerSmtpAdapter,
 } from '@/server/adapters/email/nodemailer.adapter';
 import { PostingGroupService } from '@/server/domains/finance/posting-groups/service';
+import { BankGroupService } from '@/server/domains/finance/posting-groups/bank-groups';
 import { ItemPostingGroupService } from '@/server/domains/item-card/posting-group';
 import { eq, sql } from 'drizzle-orm';
 import { customerReceipts, customers, salesQuoteSettings } from '@/server/db/drizzle/schema';
@@ -469,6 +470,7 @@ export interface AppContainer {
   unverifiedMpesa: UnverifiedMpesa;
   staffDebtors: StaffDebtorService;
   postingGroups: PostingGroupService;
+  bankGroups: BankGroupService;
   partialBilling: PartialBillingService;
   offlineSales: OfflineSaleService;
   vanSalesSettings: VanSalesSettingsService;
@@ -780,7 +782,8 @@ export function getContainer(): AppContainer {
     },
   });
   const staffDebtors = new StaffDebtorService(drizzleDb, finance.engine);
-  const postingGroups = new PostingGroupService(drizzleDb, { staff: staffDebtors, items: new ItemPostingGroupService(drizzleDb, decisionLog, finance.postingSetup, finance.engine) });
+  const bankGroups = new BankGroupService(drizzleDb);
+  const postingGroups = new PostingGroupService(drizzleDb, { bank: bankGroups, staff: staffDebtors, items: new ItemPostingGroupService(drizzleDb, decisionLog, finance.postingSetup, finance.engine) });
   // A posting group change planned for a date is carried out when the date comes, even if nobody opens a screen: checked every ten minutes while the server runs.
   const timers = globalThis as { __postingGroupTimer?: ReturnType<typeof setInterval> };
   if (process.env.VITEST === undefined && process.env.NODE_ENV !== 'test' && timers.__postingGroupTimer === undefined) {
@@ -1031,6 +1034,7 @@ export function getContainer(): AppContainer {
     unverifiedMpesa,
     staffDebtors,
     postingGroups,
+    bankGroups,
     partialBilling,
     offlineSales,
     vanSalesSettings,

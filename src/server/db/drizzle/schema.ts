@@ -1566,7 +1566,7 @@ export const counterPrompts = pgTable(
  * their debts post to, and each staff member belongs to a group. The ledger below keeps who owes what; the general ledger sees only the
  * control account's total.
  */
-export type PostingGroupKind = 'customer' | 'vendor' | 'item' | 'staff';
+export type PostingGroupKind = 'customer' | 'vendor' | 'item' | 'staff' | 'bank_account' | 'payment_method';
 
 /**
  * Who is in which posting group, with the date it takes effect. A change is a new row, never an edit; the row takes effect on its date (at once when
@@ -1593,7 +1593,7 @@ export const postingGroupAssignments = pgTable(
     uniqueIndex('posting_group_assignments_date_uidx').on(t.companyId, t.kind, t.entityId, t.effectiveFrom),
     index('posting_group_assignments_due_idx').on(t.companyId, t.effectiveFrom).where(sql`${t.appliedAt} IS NULL`),
     index('posting_group_assignments_entity_idx').on(t.companyId, t.kind, t.entityId, t.effectiveFrom),
-    check('posting_group_assignments_kind_chk', sql`${t.kind} IN ('customer','vendor','item','staff')`),
+    check('posting_group_assignments_kind_chk', sql`${t.kind} IN ('customer','vendor','item','staff','bank_account','payment_method')`),
   ],
 );
 
@@ -7179,6 +7179,62 @@ export type ApprovalParkedActionRow = typeof approvalParkedActions.$inferSelect;
 
 // ─── Finance F-1: money containers, payment methods, receipts, receivables detail ────────
 
+/**
+ * Which ledger accounts a bank or cash account and the payment methods that pay into it post to. A bank account and a payment method can each be put in
+ * a group (dated, in posting_group_assignments); the group's accounts then replace the ones on the record, and a method with no group of its own follows
+ * the group of the bank account it pays into. An account left empty in the group changes nothing for the records in it.
+ */
+export const bankPostingGroups = pgTable(
+  'bank_posting_groups',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    /** Where the money of the methods in the group posts (the cash or bank account). */
+    bankGlAccountId: uuid('bank_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where charges taken on the bank accounts in the group post. */
+    feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** Where a count difference on the accounts in the group posts. */
+    varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** The account cheques wait in until the bank clears them. */
+    clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bank_posting_groups_code_uidx').on(t.companyId, t.code),
+    uniqueIndex('bank_posting_groups_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('bank_posting_groups_code_chk', sql`${t.code} ~ '^[A-Z0-9][A-Z0-9._-]{0,19}$'`),
+  ],
+);
+
+export type BankPostingGroupRow = typeof bankPostingGroups.$inferSelect;
+
+/** A change to the accounts of a bank group, from a date. Kept as made: only the moment it was carried out is filled in. */
+export const bankPostingGroupChanges = pgTable(
+  'bank_posting_group_changes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    groupId: uuid('group_id').notNull().references(() => bankPostingGroups.id, { onDelete: 'restrict' }),
+    effectiveFrom: date('effective_from', { mode: 'string' }).notNull(),
+    bankGlAccountId: uuid('bank_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    varianceGlAccountId: uuid('variance_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    clearingGlAccountId: uuid('clearing_gl_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('bank_posting_group_changes_date_uidx').on(t.groupId, t.effectiveFrom),
+    index('bank_posting_group_changes_due_idx').on(t.companyId, t.effectiveFrom).where(sql`${t.appliedAt} IS NULL`),
+  ],
+);
+
 /** Where money sits: a bank account, a cash drawer, a mobile-money settlement account, a clearing account. */
 export const bankAccounts = pgTable(
   'bank_accounts',
@@ -7195,6 +7251,8 @@ export const bankAccounts = pgTable(
     feeGlAccountId: uuid('fee_gl_account_id').references(() => glAccounts.id, {
       onDelete: 'restrict',
     }),
+    /** The bank group it is in; empty is the default group. The group's fee and variance accounts replace this one's. */
+    postingGroupId: uuid('posting_group_id').references((): AnyPgColumn => bankPostingGroups.id, { onDelete: 'restrict' }),
     /** The provider account that fills this one (e.g. the Daraja paybill settling here). */
     providerConfigId: uuid('provider_config_id').references(() => paymentProviderConfigs.id, {
       onDelete: 'set null',
@@ -7298,6 +7356,8 @@ export const paymentMethods = pgTable(
       .references(() => paymentProviderConfigs.id, { onDelete: 'restrict' }),
     /** The branch this method belongs to. Empty = every branch. */
     branchId: uuid('branch_id').references(() => branches.id, { onDelete: 'set null' }),
+    /** The bank group it is in; empty follows the group of the bank account it pays into. */
+    postingGroupId: uuid('posting_group_id').references((): AnyPgColumn => bankPostingGroups.id, { onDelete: 'restrict' }),
     /** The G/L account its money posts to. */
     glAccountId: uuid('gl_account_id')
       .notNull()

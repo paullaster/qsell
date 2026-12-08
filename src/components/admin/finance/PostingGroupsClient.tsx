@@ -4,18 +4,21 @@ import { Suspense, use, useId, useState } from 'react';
 import { assignPostingGroupAction, createStaffGroupAction, postingGroupsOverviewAction } from '@/server/domains/finance/posting-group-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { POSTING_GROUP_KINDS, POSTING_GROUP_WORDS, type PostingGroupKindName } from '@/lib/posting-groups';
+import { BankGroupsPanel } from './BankGroupsPanel';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, today, type Notice } from './ui';
 
 type Overview = Extract<Awaited<ReturnType<typeof postingGroupsOverviewAction>>, { ok: true }>['data'];
 
-const ENTITY_SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customers', vendor: 'pg-vendors', item: 'pg-items', staff: 'pg-staff' };
-const GROUP_SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-groups', vendor: 'pg-vendor-groups', item: 'pg-item-groups', staff: 'pg-staff-groups' };
+const ENTITY_SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customers', vendor: 'pg-vendors', item: 'pg-items', staff: 'pg-staff', bank_account: 'pg-bank-accounts', payment_method: 'pg-payment-methods' };
+const GROUP_SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-groups', vendor: 'pg-vendor-groups', item: 'pg-item-groups', staff: 'pg-staff-groups', bank_account: 'pg-bank-groups', payment_method: 'pg-bank-groups' };
 const SETUP: Record<PostingGroupKindName, { href: string; words: string } | null> = {
   customer: { href: '/admin/finance/posting-setup', words: 'Set the accounts of customer groups under Posting setup.' },
   vendor: null,
   item: { href: '/admin/finance/posting-setup', words: 'Set the accounts of item groups under Posting setup.' },
   staff: null,
+  bank_account: null,
+  payment_method: null,
 };
 
 export function PostingGroupsClient({ viewPromise }: { viewPromise: ReturnType<typeof postingGroupsOverviewAction> }) {
@@ -29,7 +32,7 @@ export function PostingGroupsClient({ viewPromise }: { viewPromise: ReturnType<t
   const current = promises[kind];
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title="Posting groups" intro="A posting group decides which ledger accounts a customer, vendor, item or staff member posts to. Anyone not given a group is in the default one." />
+      <PageHeader title="Posting groups" intro="A posting group decides which ledger accounts a customer, vendor, item, staff member, bank account or payment method posts to. Anyone not given a group is in the default one." />
       <div role="tablist" aria-label="What the group is for" className="flex flex-wrap gap-2">
         {POSTING_GROUP_KINDS.map((k) => (
           <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={kind === k} aria-controls="pg-panel" className={kind === k ? primaryClass : buttonClass} onClick={() => open(k)}>{POSTING_GROUP_WORDS[k].tab}</button>
@@ -74,6 +77,7 @@ function KindPanel({ kind, view, reload }: { kind: PostingGroupKindName; view: O
   return (
     <div className="space-y-6">
       <Message notice={notice} />
+      {kind === 'bank_account' || kind === 'payment_method' ? <BankGroupsPanel onDone={(text) => { setNotice({ kind: 'ok', text }); reload(); }} /> : (
       <section className={`${cardClass} space-y-3`} aria-label={`${words.tab} groups`}>
         <h2 className="text-base font-bold text-fg-strong">Groups</h2>
         <p className="text-sm text-fg-muted">A group sets {words.maps}.</p>
@@ -90,6 +94,7 @@ function KindPanel({ kind, view, reload }: { kind: PostingGroupKindName; view: O
         {setup === null ? null : <p className="text-sm"><a className="font-semibold text-indigo-700 underline" href={setup.href}>{setup.words}</a></p>}
         {kind === 'staff' && view.canAssign ? <NewStaffGroup reload={reload} setNotice={setNotice} /> : null}
       </section>
+      )}
 
       {view.canAssign ? (
         <section className={`${cardClass} space-y-3`} aria-label="Put in a group">
@@ -100,7 +105,7 @@ function KindPanel({ kind, view, reload }: { kind: PostingGroupKindName; view: O
             <label className="block text-xs font-medium text-fg-muted" htmlFor={`${uid}-from`}>From
               <input id={`${uid}-from`} type="date" min={today()} className={`${fieldClass} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
             </label>
-            <p className="text-xs text-fg-muted">What was posted before keeps the accounts it was posted to. Money open under the old group must be settled first.</p>
+            <p className="text-xs text-fg-muted">{kind === 'bank_account' || kind === 'payment_method' ? 'What was posted before keeps the accounts it was posted to.' : 'What was posted before keeps the accounts it was posted to. Money open under the old group must be settled first.'}</p>
             <button type="submit" className={primaryClass} disabled={busy || who === null || from === ''}>{busy ? 'Saving…' : 'Save'}</button>
           </form>
         </section>

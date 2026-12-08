@@ -1,7 +1,7 @@
 import { eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { APPLIES_ANYWHERE } from '@/server/kernel/reason-codes/lookup-sources';
 import { LIMIT_MODES } from '@/lib/refund-limits-form';
-import { bankAccounts, customerPostingGroups, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, products, reasonCodes, staffPostingGroups, users, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
+import { bankAccounts, bankPostingGroups, customerPostingGroups, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, products, reasonCodes, staffPostingGroups, users, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
 import { ADJUSTMENT_STATUS, CHEQUE_STATUS, RECEIPT_STATUS, REFUND_FILE_STATUS, REFUND_STATUS, statusChoices } from '@/lib/finance-statuses';
 import { METHOD_KINDS, labelOf } from '@/lib/payment-options';
 import { AUTO_APPLY_MODES, CREDIT_NOTE_MODES, OVERPAYMENT_MODES } from '@/lib/wallet-policy';
@@ -415,6 +415,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   fixedChoices('gl-dimension-rules', 'gl_accounts:read', DIMENSION_RULES),
   fixedChoices('fiscal-calendar-shapes', 'fiscal_calendar:edit', CALENDAR_SHAPES),
   glPostingAccounts('gl-accounts', 'gl_entries:read', () => []),
+  glPostingAccounts('pg-gl-accounts', 'posting_groups:assign_bank', () => []),
   glPostingAccounts('journal-accounts', 'journals:edit_draft', () => [eq(glAccounts.blocked, false)]),
   glPostingAccounts('setup-gl-accounts', 'posting_setup:edit', () => [eq(glAccounts.blocked, false)]),
   glPostingAccounts('liability-gl-accounts', 'finance_settings:edit', () => [eq(glAccounts.blocked, false), eq(glAccounts.category, 'liabilities')]),
@@ -590,6 +591,48 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
     scope: ({ companyId, filters }) => {
       acceptFilters(filters, {});
       return [eq(staffPostingGroups.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-bank-accounts',
+    permission: 'posting_groups:assign_bank',
+    table: bankAccounts,
+    id: bankAccounts.id,
+    label: bankAccounts.name,
+    searchColumns: [bankAccounts.name, bankAccounts.code],
+    select: { code: bankAccounts.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(bankAccounts.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-payment-methods',
+    permission: 'posting_groups:assign_bank',
+    table: paymentMethods,
+    id: paymentMethods.id,
+    label: paymentMethods.name,
+    searchColumns: [paymentMethods.name, paymentMethods.code],
+    select: { code: paymentMethods.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(paymentMethods.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-bank-groups',
+    permission: 'posting_groups:assign_bank',
+    table: bankPostingGroups,
+    id: bankPostingGroups.id,
+    label: bankPostingGroups.name,
+    searchColumns: [bankPostingGroups.name, bankPostingGroups.code],
+    select: { code: bankPostingGroups.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(bankPostingGroups.companyId, companyId), eq(bankPostingGroups.isActive, true)];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
   }),

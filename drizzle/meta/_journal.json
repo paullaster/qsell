@@ -1835,6 +1835,13 @@
       "when": 1796671229975,
       "tag": "0262_posting_group_assignments",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1796711314067,
+      "tag": "0268_bank_posting_groups",
+      "breakpoints": true
     }
   ]
 }

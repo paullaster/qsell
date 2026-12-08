@@ -852,6 +852,12 @@ export const PERMISSIONS = {
     category: 'Finance & Payments',
     description: 'Put a customer, vendor, item or staff member in a posting group from a date: it decides the ledger accounts they post to, so it is its own permission',
   },
+  'posting_groups:assign_bank': {
+    resource: 'posting_groups',
+    action: 'assign_bank',
+    category: 'Finance & Payments',
+    description: 'Put a bank or cash account or a payment method in a posting group from a date, and make bank groups and change their accounts: it moves where cash, bank charges and cheques are booked',
+  },
   'staff_debtors:manage': {
     resource: 'staff_debtors',
     action: 'manage',

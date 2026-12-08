@@ -7,7 +7,7 @@ import { POSTING_GROUP_WORDS, type PostingGroupKindName } from '@/lib/posting-gr
 import type { Choice } from '@/lib/payment-options';
 import { attempt, today } from './ui';
 
-const SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-groups', vendor: 'pg-vendor-groups', item: 'pg-item-groups', staff: 'pg-staff-groups' };
+const SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-groups', vendor: 'pg-vendor-groups', item: 'pg-item-groups', staff: 'pg-staff-groups', bank_account: 'pg-bank-groups', payment_method: 'pg-bank-groups' };
 
 /** The posting group on a form that makes someone new. Blank means the kind's default group. Shown only to people who may assign groups. */
 export function PostingGroupChoice({ kind, choice, onChoice }: { kind: PostingGroupKindName; choice: Choice | null; onChoice: (c: Choice | null) => void }) {
@@ -30,4 +30,9 @@ export async function placeNewInGroup(kind: PostingGroupKindName, entityId: stri
   if (choice === null) return null;
   const res = await attempt(assignPostingGroupAction({ kind, entityId, groupKey: choice.id, effectiveFrom: today() }));
   return res.ok ? null : res.error;
+}
+
+/** The id a create action gave back, when it gave one. */
+export function createdId(data: unknown): string | null {
+  return typeof data === 'object' && data !== null && 'id' in data && typeof data.id === 'string' ? data.id : null;
 }

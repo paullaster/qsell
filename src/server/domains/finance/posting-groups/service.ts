@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
+  bankAccounts,
   customerLedgerEntries,
   customerPostingGroups,
   customers,
   financeSettings,
+  paymentMethods,
   postingGroupAssignments,
   productPostingGroups,
   products,
@@ -22,6 +24,7 @@ import { FinanceError, type FinanceContext } from '../errors';
 import { SettingsError } from '@/server/domains/settings/errors';
 import type { StaffDebtorService } from '../receivables/staff-debtor-service';
 import type { ItemPostingGroupService } from '@/server/domains/item-card/posting-group';
+import type { BankGroupService } from './bank-groups';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,11 +82,17 @@ const sum = (rows: { n: string }[]): number => Number(rows[0]?.n ?? 0);
  */
 export class PostingGroupService {
   private readonly adapters: Record<PostingGroupKind, Adapter>;
+  private readonly bank: BankGroupService;
 
   constructor(
     private readonly db: DrizzleDb,
-    deps: { staff: StaffDebtorService; items: ItemPostingGroupService },
+    deps: { staff: StaffDebtorService; items: ItemPostingGroupService; bank: BankGroupService },
   ) {
+    this.bank = deps.bank;
+    const bankOptions = async (companyId: string, by: 'bank' | 'method'): Promise<GroupOption[]> => {
+      const rows = await deps.bank.list(companyId);
+      return rows.map((g) => ({ key: g.id, code: g.code, name: g.name, isDefault: g.isDefault, members: by === 'bank' ? g.bankAccounts : g.methods }));
+    };
     this.adapters = {
       customer: {
         groups: async (companyId) => {
@@ -134,6 +143,27 @@ export class PostingGroupService {
           await deps.items.set(ctx.companyId, id, key, ctx.actor.id ?? 'system').catch((error: unknown) => {
             throw error instanceof SettingsError ? new FinanceError('ITEM_GROUP', error.message) : error;
           });
+        },
+      },
+      bank_account: {
+        groups: async (companyId) => await bankOptions(companyId, 'bank'),
+        currentKey: async (companyId, id) => (await db.select({ g: bankAccounts.postingGroupId }).from(bankAccounts).where(and(eq(bankAccounts.id, id), eq(bankAccounts.companyId, companyId))).limit(1))[0]?.g,
+        names: async (companyId, ids) => new Map((await db.select({ id: bankAccounts.id, code: bankAccounts.code, name: bankAccounts.name }).from(bankAccounts).where(and(eq(bankAccounts.companyId, companyId), inArray(bankAccounts.id, ids)))).map((r) => [r.id, `${r.code} ${r.name}`])),
+        // Entries already posted keep the account they were posted to, so nothing holds a bank account back.
+        held: () => Promise.resolve(null),
+        apply: async (ctx, id, key) => {
+          await db.update(bankAccounts).set({ postingGroupId: key, updatedAt: new Date() }).where(and(eq(bankAccounts.id, id), eq(bankAccounts.companyId, ctx.companyId)));
+          await deps.bank.sync(db, ctx.companyId);
+        },
+      },
+      payment_method: {
+        groups: async (companyId) => await bankOptions(companyId, 'method'),
+        currentKey: async (companyId, id) => (await db.select({ g: paymentMethods.postingGroupId }).from(paymentMethods).where(and(eq(paymentMethods.id, id), eq(paymentMethods.companyId, companyId))).limit(1))[0]?.g,
+        names: async (companyId, ids) => new Map((await db.select({ id: paymentMethods.id, name: paymentMethods.name }).from(paymentMethods).where(and(eq(paymentMethods.companyId, companyId), inArray(paymentMethods.id, ids)))).map((r) => [r.id, r.name])),
+        held: () => Promise.resolve(null),
+        apply: async (ctx, id, key) => {
+          await db.update(paymentMethods).set({ postingGroupId: key }).where(and(eq(paymentMethods.id, id), eq(paymentMethods.companyId, ctx.companyId)));
+          await deps.bank.sync(db, ctx.companyId);
         },
       },
       staff: {
@@ -247,13 +277,14 @@ export class PostingGroupService {
    */
   async applyDue(companyId?: string): Promise<number> {
     const today = businessDate();
+    const bankChanges = await this.bank.applyDue(companyId);
     const due = await this.db
       .select()
       .from(postingGroupAssignments)
       .where(and(isNull(postingGroupAssignments.appliedAt), lte(postingGroupAssignments.effectiveFrom, today), companyId === undefined ? undefined : eq(postingGroupAssignments.companyId, companyId)))
       .orderBy(asc(postingGroupAssignments.effectiveFrom), asc(postingGroupAssignments.createdAt))
       .limit(500);
-    let done = 0;
+    let done = bankChanges;
     for (const row of due) {
       const adapter = this.adapters[row.kind];
       const ctx: FinanceContext = { companyId: row.companyId, actor: { type: 'user', id: row.createdBy }, origin: { surface: 'posting_groups', action: 'apply_due' } };

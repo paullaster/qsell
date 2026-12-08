@@ -1,6 +1,8 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { PostingGroupChoice, createdId, placeNewInGroup } from '@/components/admin/finance/PostingGroupChoice';
+import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import { createPaymentMethodAction, updatePaymentMethodAction } from '@/server/domains/finance/receivables/actions';
 import type { paymentSetupAction } from '@/server/domains/finance/payment-setup-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -32,6 +34,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
   const [channels, setChannels] = useState<PaymentChannel[]>(cleanChannels(method?.channels ?? PAYMENT_CHANNELS));
   const [min, setMin] = useState(method?.limits.min ?? '');
   const [max, setMax] = useState(method?.limits.max ?? '');
+  const [group, setGroup] = useState<Choice | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
@@ -68,6 +71,8 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
     const res = method ? await attempt(updatePaymentMethodAction(method.id, body)) : await attempt(createPaymentMethodAction({ code: code.trim() === '' ? slug(name) : code.trim(), ...body }));
     setBusy(false);
     if (!res.ok) { setNotice({ kind: 'error', text: res.error }); return; }
+    const why = method ? null : await placeNewInGroup('payment_method', createdId(res.data) ?? '', group);
+    if (why !== null) { setNotice({ kind: 'error', text: `${name} was added, but its posting group was not set: ${why} Set it from the method's group field.` }); }
     onDone(method ? `${name} saved.` : `${name} added under ${providerName}.`);
   };
 
@@ -91,6 +96,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
           <input id={`${uid}-cn`} value={channelNumber} onChange={(e) => setChannelNumber(e.target.value)} className={fieldClass} maxLength={40} inputMode="numeric" autoComplete="off" />
         </Field>
       </div>
+      {method ? <PostingGroupField kind="payment_method" entityId={method.id} /> : <PostingGroupChoice kind="payment_method" choice={group} onChoice={setGroup} />}
       <fieldset className="space-y-1">
         <legend className="text-xs font-bold uppercase text-fg-muted">What must be recorded</legend>
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={reqRef} onChange={(e) => setReqRef(e.target.checked)} /> A transaction reference (M-Pesa code, bank reference)</label>

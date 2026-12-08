@@ -151,6 +151,11 @@ graph TD
 | **Account Number** | Official account number. | Text (Max 40 chars) | Required for Bank | Account number at the bank. |
 | **Currency** | Monetary denomination. | Dropdown | **Required** | e.g. `KES`, `USD`. Locked after transactions occur. |
 | **Linked G/L Account** | General Ledger posting account. | Lookup Autocomplete | **Required** | Maps to Asset account in Chart of Accounts (e.g. `1110 Bank`). |
+| **Bank posting group** | Which bank group the account is in. Its charges account replaces the one on the account, and its differences account is where a cash count or a till difference is written. | Dated field, shown to people who may assign bank groups | Optional | Empty is the default group, which has no accounts and changes nothing. A new account takes its group from today, once saved. A charges account cannot be changed by hand while the group decides it. See Guide 10, Action 4, point 10. |
+
+### Payment Method: Bank Posting Group
+
+On the method's form, **Bank posting group** names the group that decides the G/L account the method posts to. Empty means the method follows the group of the bank account it pays into. When the group has a cash or bank account (or, for a clearing account, a cheques in clearing account), that account replaces the method's own G/L account, and the G/L account cannot be changed by hand while the group decides it. Entries already posted keep the account they were posted to. See Guide 10, Action 4, point 10.
 
 ### Payment Method: Where It Can Be Used (`Settings > Payments`, a provider's card, *Add a payment method* or *Edit*)
 

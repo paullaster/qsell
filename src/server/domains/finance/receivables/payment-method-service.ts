@@ -1,3 +1,4 @@
+import { BankGroupService } from '../posting-groups/bank-groups';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -195,7 +196,8 @@ export class PaymentMethodService {
         },
         tx,
       );
-      return row;
+      await new BankGroupService(this.db).sync(tx, ctx.companyId);
+      return (await tx.select().from(paymentMethods).where(eq(paymentMethods.id, row.id)).limit(1))[0] ?? row;
     });
   }
 
@@ -235,6 +237,8 @@ export class PaymentMethodService {
       };
       await this.check(tx, ctx.companyId, merged);
       if (has(patch.glAccountId) && patch.glAccountId !== current.glAccountId) {
+        const decided = await new BankGroupService(this.db).decides(tx, ctx.companyId, 'method', id);
+        if (decided !== null) throw new FinanceError('GROUP_ACCOUNT', `This method takes its account from the posting group ${decided.group}. Change the group's accounts, or put the method in another group, in Finance › Posting groups.`);
         const [moved] = await tx.select({ id: bankLedgerEntries.id }).from(bankLedgerEntries).where(eq(bankLedgerEntries.glAccountId, current.glAccountId)).limit(1);
         const [used] = await tx.select({ id: customerReceipts.id }).from(customerReceipts).where(eq(customerReceipts.paymentMethodId, id)).limit(1);
         if (used && moved) throw new FinanceError('METHOD_IN_USE', 'Receipts were posted through this method, so its G/L account cannot change. Switch it off and add a new method.');
@@ -276,7 +280,8 @@ export class PaymentMethodService {
         },
         tx,
       );
-      return row;
+      await new BankGroupService(this.db).sync(tx, ctx.companyId);
+      return (await tx.select().from(paymentMethods).where(eq(paymentMethods.id, id)).limit(1))[0] ?? row;
     });
   }
 

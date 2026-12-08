@@ -9,7 +9,7 @@ import { Chip, attempt, buttonClass, fieldClass, primaryClass, today } from './u
 
 type Loaded = Extract<Awaited<ReturnType<typeof postingGroupOfAction>>, { ok: true }>['data'];
 
-const SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-groups', vendor: 'pg-vendor-groups', item: 'pg-item-groups', staff: 'pg-staff-groups' };
+const SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-groups', vendor: 'pg-vendor-groups', item: 'pg-item-groups', staff: 'pg-staff-groups', bank_account: 'pg-bank-groups', payment_method: 'pg-bank-groups' };
 
 /**
  * The posting group of one customer, vendor, item or staff member, where their own form shows it: the group now, what is planned, and (for someone allowed)

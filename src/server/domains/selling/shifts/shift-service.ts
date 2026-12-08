@@ -1,3 +1,4 @@
+import { BankGroupService } from '@/server/domains/finance/posting-groups/bank-groups';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { bankAccounts, branches, counterReturns, heldSales, offlineSales, orders, glAccounts, orderTenders, registers, vans, shiftCloseRequests, shiftMovements, shiftSettings, shiftVariancePostings, shifts, unverifiedMpesaPayments, users } from '@/server/db/drizzle/schema';
@@ -434,12 +435,14 @@ export class ShiftService {
       return false;
     };
     if (register?.cash === null || register === undefined) return await waiting(`The till ${register?.name ?? ''} has no cash account yet: choose one in Settings, Registers.`);
-    if (settings.varianceGlAccountId === null) return await waiting('No account is chosen for till differences yet: choose one in Settings, Registers.');
+    // The till's bank group decides where its differences go; the company's till setting is the fallback.
+    const varianceGlAccountId = (await new BankGroupService(this.db).groupOfBankAccount(this.db, shift.companyId, register.cash)).varianceGlAccountId ?? settings.varianceGlAccountId;
+    if (varianceGlAccountId === null) return await waiting('No account is chosen for till differences yet: choose one in Settings, Registers.');
     try {
       const { cashCounts } = await this.finance();
       const done = await cashCounts.postShiftDifference(
         { companyId: shift.companyId, actor: { type: 'system', id: null }, origin: { surface: 'sales/shifts', action: 'post_difference' } },
-        { shiftId, zNumber: shift.zNumber, bankAccountId: register.cash, differenceCents: Math.round(Number(row.amount) * 100), varianceGlAccountId: settings.varianceGlAccountId, date: businessDate(shift.closedAt ?? new Date()) },
+        { shiftId, zNumber: shift.zNumber, bankAccountId: register.cash, differenceCents: Math.round(Number(row.amount) * 100), varianceGlAccountId, date: businessDate(shift.closedAt ?? new Date()) },
       );
       await this.db.update(shiftVariancePostings).set({ status: 'posted', note: null, registerId: done.registerId, bankEntryId: done.bankEntryId, postedAt: new Date(), attempts: row.attempts + 1, updatedAt: new Date() }).where(eq(shiftVariancePostings.shiftId, shiftId));
       return true;

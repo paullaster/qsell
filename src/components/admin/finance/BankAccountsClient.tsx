@@ -11,6 +11,8 @@ import {
   type listBankAccountsAction,
 } from '@/server/domains/finance/receivables/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import { PostingGroupChoice, createdId, placeNewInGroup } from './PostingGroupChoice';
+import { PostingGroupField } from './PostingGroupField';
 import { accountInput, accountNumberLine, blankAccountForm, editAccountForm, kindLabel, type AccountForm, type BankKind } from '@/lib/bank-account-form';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, buttonClass, cardClass, dangerClass, fieldClass, money, primaryClass, type Notice, attempt } from './ui';
@@ -28,6 +30,7 @@ function BankAccountsView({ view }: { view: View }) {
   const [form, setForm] = useState<AccountForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [group, setGroup] = useState<Choice | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [movements, setMovements] = useState<{ account: { code: string; name: string; currency: string }; entries: { id: string; postingDate: string; documentType: string; documentNo: string; description: string | null; amount: string; running: string }[] } | null>(null);
 
@@ -47,7 +50,9 @@ function BankAccountsView({ view }: { view: View }) {
       setNotice({ kind: 'error', text: res.error });
       return;
     }
-    setNotice({ kind: 'ok', text: form.id === null ? 'Bank account added.' : 'Bank account saved.' });
+    const why = form.id === null ? await placeNewInGroup('bank_account', createdId(res.data) ?? '', group) : null;
+    setGroup(null);
+    setNotice(why === null ? { kind: 'ok', text: form.id === null ? 'Bank account added.' : 'Bank account saved.' } : { kind: 'error', text: `The account was added, but its posting group was not set: ${why} Set it from the account's group field.` });
     setForm(null);
     router.refresh();
   };
@@ -120,6 +125,7 @@ function BankAccountsView({ view }: { view: View }) {
               <Field id={`${uid}-pb`} label="Paybill or till number"><input id={`${uid}-pb`} value={form.paybill} onChange={(e) => set('paybill', e.target.value)} className={fieldClass} maxLength={20} inputMode="numeric" autoComplete="off" /></Field>
             ) : null}
           </div>
+          {form.id === null ? <PostingGroupChoice kind="bank_account" choice={group} onChoice={setGroup} /> : <PostingGroupField kind="bank_account" entityId={form.id} />}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>{form.id === null ? 'Add account' : 'Save changes'}</button>
             <button type="button" className={buttonClass} onClick={() => setForm(null)}>Cancel</button>
