@@ -1100,6 +1100,7 @@ export const OrderWriteService = {
         orderNumber: order.orderNumber,
         amount: totalAmount,
         currency: order.currency,
+        paidLater: params.salesModule === 'sales_order' || params.salesModule === 'sales_invoice',
         ...(params.selling === undefined ? {} : { dueInDays: creditDaysFor(params.selling, tradeCustomer.paymentTermDays) }),
       });
     } catch (err) {
