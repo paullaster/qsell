@@ -195,3 +195,14 @@ This binds every person, agent, session and tool that works here, whichever mode
 3. **Check it before it is called done.** Look at the screen at 1280 by 720 and at 390 wide, in both themes, and say in the hand-over what was seen. A form that needs scrolling at 1280 by 720 is not finished, and a test checks it where it can (the whole form and its save button inside the window).
 4. **An experience people do not forget.** Beyond not being broken, every screen is built to be remembered: the next step is obvious, defaults are right so the common case needs no typing, a choice is made from the company's own lists and never typed, what a number means is shown beside it, the work in progress is never lost, and nothing makes a person wonder what to do. A screen that is merely correct is not finished. Section 13 sets the bar; this section says it is never traded away for speed.
 5. **Old screens too.** When a screen that breaks this rule is touched for any reason, it is brought up to it in the same change. Never copy a narrow or scrolling layout because the screen next to it has one.
+
+## 20. Screens use 95% of the width; nothing is squeezed or scrolled (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. Following it is mandatory, not a preference.
+
+1. **A screen that is not a modal takes 95% of the available dynamic viewport width** (the space beside the sidebar, whatever the window is). No fixed maximum width, no narrow column in the middle of an empty page. The admin shell sets this once for every admin page; a page never narrows itself again with its own `max-w-*`, unless the content is one short sentence or a single field.
+2. **A modal is wide enough for what is in it.** It is sized from its content (a form in columns gets a wide modal), never so small that its content is squeezed or has to scroll.
+3. **No scrolling and no squeezing.** No horizontal scrolling of the page or of an inner box, and no vertical scrolling to do what the screen is for. Content is never squeezed until words break in the middle ("Purchas e"), headers collide or numbers are cut. When a table has more columns than the width holds comfortably, it becomes labelled cards at that width; it never shrinks its columns to fit.
+4. **Easy on the eye.** Enough spacing and a readable size, aligned columns, nothing crowded. Check the screen at 1280 by 720 and at 390 wide before calling it done, and say what was seen. This works together with section 19.
+5. **Old screens too.** A screen found breaking this rule is fixed in the change that touches it.
+

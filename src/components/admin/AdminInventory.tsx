@@ -12,7 +12,6 @@ import {
   AlertTriangle,
   Plus,
   Minus,
-  History,
   FileText,
   CheckCircle2,
   Truck,
@@ -23,26 +22,22 @@ import {
   RefreshCw,
   DollarSign,
 } from 'lucide-react';
-import { type Product, type InventoryLedgerEntry, InventoryChangeType } from '@/types/index';
+import { type Product } from '@/types/index';
 import {
   writeOffStockAction,
   auditStockCountAction,
 } from '@/server/actions';
-import { useWhen } from '@/components/business-time';
 
 interface AdminInventoryProps {
   productsPromise: Promise<Product[]>;
-  ledgerPromise: Promise<InventoryLedgerEntry[]>;
   onRefresh: () => void;
 }
 
-export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: AdminInventoryProps) {
-  const when = useWhen();
+export function AdminInventory({ productsPromise, onRefresh }: AdminInventoryProps) {
   const products = use(productsPromise).filter(isInventoryManaged);
-  const ledger = use(ledgerPromise);
 
   const [activeTab, setActiveTab] = useState<
-    'stock_levels' | 'write_off' | 'audit_count' | 'ledger' | 'reorder_plan'
+    'stock_levels' | 'write_off' | 'audit_count' | 'reorder_plan'
   >('stock_levels');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -172,7 +167,7 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
           </h2>
           <p className="mt-0.5 text-xs text-fg-muted">
             Receive supplier goods (PO), record damaged stock write-offs, conduct physical stock
-            audits, and view stock movement history.
+            audits. Every change to the stock is on Stock moves.
           </p>
         </div>
 
@@ -210,19 +205,6 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
                 {lowStockItems.length}
               </span>
             )}
-          </button>
-          <button
-            type="button"
-            aria-pressed={activeTab === 'ledger'}
-            onClick={() => setActiveTab('ledger')}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:outline-none ${
-              activeTab === 'ledger'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-fg-muted hover:bg-hover hover:text-fg-strong'
-            }`}
-          >
-            <History className="h-3.5 w-3.5" />
-            Stock Movement History ({ledger.length})
           </button>
         </div>
       </div>
@@ -442,81 +424,6 @@ export function AdminInventory({ productsPromise, ledgerPromise, onRefresh }: Ad
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: Immutable Audit Ledger */}
-      {activeTab === 'ledger' && (
-        <div className="overflow-hidden rounded-xl border border-line bg-surface-raised shadow-xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-line bg-surface font-semibold text-fg-muted">
-                <tr>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">SKU / Item</th>
-                  <th className="px-4 py-3">Change Type</th>
-                  <th className="px-4 py-3 text-center">Delta</th>
-                  <th className="px-4 py-3 text-center">Prior &rarr; New</th>
-                  <th className="px-4 py-3">Actor</th>
-                  <th className="px-4 py-3">Reason / Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line text-fg">
-                {ledger.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-8 text-center text-fg-subtle">
-                      No ledger entries recorded yet.
-                    </td>
-                  </tr>
-                ) : (
-                  ledger.map((entry) => {
-                    const isPositive = entry.changeAmount > 0;
-                    return (
-                      <tr key={entry.id} className="font-mono hover:bg-hover">
-                        <td className="px-4 py-3 text-[11px] text-fg-muted">
-                          {when(entry.timestamp)}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-fg-strong">
-                          {entry.productName}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`rounded px-2 py-0.5 font-sans text-[10px] font-bold tracking-wider uppercase ${
-                              entry.changeType === 'purchase_order_receipt'
-                                ? 'border border-emerald-800 bg-emerald-50 text-emerald-700'
-                                : entry.changeType === 'damage_writeoff'
-                                  ? 'border border-red-800 bg-red-50 text-red-700'
-                                  : entry.changeType === 'order_fulfillment'
-                                    ? 'border border-blue-800 bg-blue-50 text-blue-700'
-                                    : 'bg-surface-sunken text-fg'
-                            }`}
-                          >
-                            {entry.changeType.replace(/_/g, ' ')}
-                          </span>
-                        </td>
-                        <td
-                          className={`px-4 py-3 text-center font-bold ${isPositive ? 'text-emerald-600' : 'text-red-600'}`}
-                        >
-                          {isPositive ? `+${entry.changeAmount}` : entry.changeAmount}
-                        </td>
-                        <td className="px-4 py-3 text-center text-fg-muted">
-                          {entry.previousStock} &rarr;{' '}
-                          <strong className="text-fg-strong">{entry.newStock}</strong>
-                        </td>
-                        <td className="px-4 py-3 text-fg">{entry.actor}</td>
-                        <td
-                          className="max-w-xs truncate px-4 py-3 font-sans text-fg-muted"
-                          title={entry.note}
-                        >
-                          {entry.note}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
           </div>
         </div>
       )}

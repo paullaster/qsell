@@ -48,7 +48,7 @@ function MatrixView({ first }: { first: First }) {
   const note = SOURCE_NOTE[source];
 
   return (
-    <div className="max-w-7xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock by location"
         intro="How much of each product is held where. On hand is what is physically there; promised is what is held for customers' orders. The total counts every location."

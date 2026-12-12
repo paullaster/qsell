@@ -17,7 +17,7 @@ export function ReportFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-5">
+    <div className="w-full space-y-5 p-3 sm:p-5">
       <BackButton />
       <header className="space-y-1">
         <div className="flex flex-wrap items-start justify-between gap-3">

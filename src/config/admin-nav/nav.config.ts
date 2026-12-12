@@ -578,6 +578,16 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'inventory:read',
       },
       {
+        id: 'stock-moves',
+        title: 'Stock moves',
+        name: 'stock-moves',
+        href: '/admin/inventory/moves',
+        description:
+          'Every change to the stock, newest first: the document, the quantity, what was left after it, the customer, the place, the vehicle and the project',
+        icon: 'History',
+        permission: 'inventory:read',
+      },
+      {
         id: 'stock-by-location',
         title: 'Stock by location',
         name: 'stock-by-location',

@@ -60,7 +60,7 @@ export function ItemCardClient({
   ];
 
   return (
-    <div className="max-w-7xl space-y-4" data-screen="item-card">
+    <div className="w-full space-y-4" data-screen="item-card">
       <HeaderBox answer={answers.header} canEdit={access.edit} />
       <div role="tablist" aria-label="Item card sections" className="flex gap-1 overflow-x-auto border-b border-line">
         {tabs.map((t) => (

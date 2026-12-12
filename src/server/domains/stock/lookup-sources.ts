@@ -21,6 +21,7 @@ import {
   type StorageClass,
 } from '@/lib/bins';
 import { LOCATION_KINDS, isSalesChannel } from '@/lib/stock';
+import { MOVE_KINDS, MOVE_WORDS } from '@/lib/stock-moves';
 import {
   COUNT_STATES,
   COUNT_STATE_WORDS,
@@ -496,7 +497,18 @@ const trackingKinds = staticSource({
   },
 });
 
+/** The kinds of stock movement, for narrowing the Stock moves list. */
+const moveKinds = staticSource({
+  key: 'stock-move-kinds',
+  permission: 'inventory:read',
+  items: ({ filters }) => {
+    if (Object.keys(filters).length > 0) throw new LookupFilterError('Unsupported filter.');
+    return MOVE_KINDS.map((k) => ({ id: k, label: MOVE_WORDS[k], description: null }));
+  },
+});
+
 export const STOCK_LOOKUP_SOURCES: LookupSource[] = [
+  moveKinds,
   locations,
   kinds,
   stockProducts,
