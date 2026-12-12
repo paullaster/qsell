@@ -222,9 +222,14 @@ graph TD
    - Invoice #`INV-1002`: Balance KES 80,000.00.
    - Invoice #`INV-1008`: Balance KES 50,000.00.
    - Invoice #`INV-1014`: Balance KES 40,000.00.
-7. Click **Auto-Allocate (Oldest First)**.
+7. Under **Where the money goes**, choose one of four ways to settle:
+   - **Oldest invoices first** (the default): the receipt settles the customer's unpaid invoices in the order they fall due, then by the date they were made.
+   - **I choose the invoices**: name the invoices and type the amount for each. A box, ticked by default, says *Put what is left of the receipt on the customer's other unpaid invoices, oldest first*. The invoices you did not name then show *Settled from the rest* with the amount, and the totals under the list show what you chose, what went to the oldest invoices and what stays on the account. Untick it to settle only the invoices you named and keep the rest on the account.
+   - **Keep it on the account**: nothing is settled now; apply it later from the receipt.
+   - **Advance deposit** (only where customer wallets are on and you may take deposits): the whole amount is kept in the customer's wallet.
+   Invoices are settled when you choose **Save and post**. A draft is applied from its own page.
 8. The system allocates KES 80,000 to INV-1002 (paid in full), KES 50,000 to INV-1008 (paid in full), and the remaining KES 20,000 to INV-1014 (partial payment, KES 20,000 remaining).
-9. Click **Post Receipt**.
+9. Click **Save and post**.
 10. The receipt is posted. General ledger entries are generated instantly (`Dr KCB Bank / Cr Accounts Receivable`), and official payment receipts are generated. Any order whose invoice is settled in full also shows the selected payment method code and payment reference, so staff can see how the order was paid.
 
 ### Action 2: Posting a General Journal with Posting Preview

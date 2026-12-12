@@ -46,6 +46,28 @@ export function fillOldest(open: readonly OpenInvoice[], unapplied: string): Rec
   return out;
 }
 
+/**
+ * What a receipt does when the person names some invoices: each named invoice gets what was typed, and whatever is left of the
+ * receipt goes to the other open invoices, oldest first (the list order), when `spreadRest` is on. `auto` is only the part that was
+ * spread, so the screen can show it apart from what was typed. `left` is what stays unapplied, in cents.
+ */
+export function planWithRest(
+  open: readonly OpenInvoice[],
+  typed: Readonly<Record<string, string>>,
+  receiptAmount: string,
+  spreadRest: boolean,
+): { merged: Record<string, string>; auto: Record<string, string>; typedCents: number; autoCents: number; left: number } {
+  const known = new Set(open.map((i) => i.entryId));
+  const named: Record<string, string> = {};
+  for (const [id, v] of Object.entries(typed)) if (known.has(id) && Number.isFinite(Number(v)) && Number(v) > 0) named[id] = v;
+  const typedCents = chosenCents(named);
+  const room = Math.max(toCents(receiptAmount) - typedCents, 0);
+  const others = open.filter((i) => named[i.entryId] === undefined);
+  const auto = spreadRest && room > 0 ? fillOldest(others, fromCents(room)) : {};
+  const autoCents = chosenCents(auto);
+  return { merged: { ...named, ...auto }, auto, typedCents, autoCents, left: Math.max(toCents(receiptAmount) - typedCents - autoCents, 0) };
+}
+
 /** The total of what was typed, in cents; anything that is not a number counts as nothing. */
 export function chosenCents(amounts: Readonly<Record<string, string>>): number {
   return Object.values(amounts).reduce((n, v) => n + (Number.isFinite(Number(v)) && Number(v) > 0 ? toCents(v) : 0), 0);
