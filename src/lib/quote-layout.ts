@@ -183,6 +183,8 @@ export interface CatalogueEntry {
   /** A price the person typed. Null leaves the price to the price lists. */
   unitPrice: number | null;
   discountPercent: number;
+  /** The unit the item is added in, when it is not its base unit. `perUnit` is how many base units it holds. */
+  unit?: { id: string; code: string; perUnit: number } | null;
 }
 
 /** A line that can take more of the same item. */
@@ -190,7 +192,7 @@ type Stackable = Placed & {
   productId: string;
   quantity: number;
   discountPercent: number;
-  /** A line typed in another unit of the product is never added to: items are added in the base unit. */
+  /** A line only takes more of an item added in the same unit. */
   unitId?: string | null;
 };
 
@@ -198,7 +200,7 @@ type Stackable = Placed & {
 const addQuantities = (a: number, b: number) => Math.round((a + b) * 1000) / 1000;
 
 /**
- * Adds an item to the lines. When the same product already sits in that place with the same
+ * Adds an item to the lines. When the same product already sits in that place in the same unit with the same
  * discount and the same price (both left to the price lists, or both typed and equal), its quantity
  * goes up instead of a second row appearing; otherwise the new line goes last. Returns the new
  * list and the index of the line that took the item.
@@ -214,7 +216,7 @@ export function addCatalogueEntry<L extends Stackable & { unitPrice?: number | n
   const hit = lines.findIndex(
     (l) =>
       l.productId === entry.productId &&
-      (l.unitId === undefined || l.unitId === null) &&
+      (l.unitId ?? null) === (entry.unit?.id ?? null) &&
       slotOf(l) === entry.sectionId &&
       l.discountPercent === entry.discountPercent &&
       (entry.unitPrice === null

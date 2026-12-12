@@ -116,7 +116,7 @@ export function buildStockValuation(input: {
       title,
       columns,
       rows: tableRows,
-      totals: ['Total', null, round2(units), null, listed, 100],
+      totals: ['Total', null, round2(units), null, null, listed, 100],
     },
     rowLinks: rows.map((r) => linkFor('product', r.id)),
     reconciliation: [
@@ -357,6 +357,7 @@ export function buildSlowStock(input: {
         null,
         round2(rows.reduce((a, r) => a + r.onHand, 0)),
         null,
+        null,
         round2(total),
         null,
         null,
@@ -461,6 +462,7 @@ export function buildStockMovement(input: {
       rows: tableRows,
       totals: [
         'Total',
+        null,
         round2(received),
         round2(sold),
         round2(rows.reduce((a, r) => a + r.returnedByCustomers, 0)),

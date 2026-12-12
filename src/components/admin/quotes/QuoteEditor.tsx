@@ -171,9 +171,14 @@ export function QuoteEditor({
             productId: e.productId,
             quantity: e.quantity,
             // The catalogue price shows at once, then the price lists' answer replaces it.
-            unitPrice: e.unitPrice ?? product.price,
+            unitPrice:
+              e.unitPrice ??
+              (product.price == null
+                ? undefined
+                : Math.round(product.price * (e.unit?.perUnit ?? 1) * 1e4) / 1e4),
             priceMode: e.unitPrice === null ? 'catalog' : 'manual',
             discountPercent: e.discountPercent,
+            ...(e.unit == null ? {} : { unitId: e.unit.id, unitCode: e.unit.code }),
           }),
           (line) => line.priceMode === 'manual',
         ).lines;
@@ -935,6 +940,7 @@ export function QuoteEditor({
       {catalogOpen && (
         <CataloguePicker
           title="Product catalogue"
+          withUnits
           index={catalogueIndex}
           currency={input.currency}
           destination={placeName(catalogSectionId)}

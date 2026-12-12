@@ -52,7 +52,8 @@ test.describe('a package with a category slot, a note and order again', () => {
     await expect(again).toBeVisible({ timeout: 60_000 });
     const option = again.getByTestId('order-again-option');
     await expect(option).toHaveCount(1);
-    await expect(option).toContainText(`2 × ${made.fish}, ${made.cabbage} and ${made.sukuma}`);
+    await expect(option).toContainText(`${made.fish}, ${made.cabbage} and ${made.sukuma}`);
+    await expect(option).toContainText('2 servings');
     await expect(option).toContainText('Note: no pepper');
     await option.getByRole('button', { name: 'Add again' }).click();
     await expect(page.getByText('Added to your cart').first()).toBeVisible({ timeout: 30_000 });

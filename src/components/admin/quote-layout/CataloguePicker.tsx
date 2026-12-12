@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Plus, Search, ShoppingCart, X } from 'lucide-react';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { QuantityInput } from './QuantityInput';
 import { useModalKeys } from './useModalKeys';
 import type { CatalogueEntry } from '@/lib/quote-layout';
@@ -38,6 +39,7 @@ export function CataloguePicker({
   destination,
   title,
   showCost = false,
+  withUnits = false,
   priceHint,
   quantityHere,
   onAdd,
@@ -51,6 +53,8 @@ export function CataloguePicker({
   title: string;
   /** Templates are internal, so they show what an item costs. */
   showCost?: boolean;
+  /** The destination's lines can be in a unit other than the base unit, so each item offers its units. */
+  withUnits?: boolean;
   /** What an empty price field means. */
   priceHint: string;
   /** How much of the item the destination already holds, or null. */
@@ -66,7 +70,7 @@ export function CataloguePicker({
   const [shown, setShown] = useState(PAGE);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [added, setAdded] = useState<{ name: string; quantity: number }[]>([]);
+  const [added, setAdded] = useState<{ name: string; quantity: number; unit: string }[]>([]);
   const [said, setSaid] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const deferred = useDeferredValue(search);
@@ -108,8 +112,9 @@ export function CataloguePicker({
       return next;
     });
     setDrafts(({ [product.id]: _used, ...rest }) => rest);
-    setAdded((current) => [{ name: product.name, quantity: result.entry.quantity }, ...current]);
-    setSaid(`${result.entry.quantity} × ${product.name} added to ${destination}.`);
+    const unit = result.entry.unit?.code ?? product.baseUnitCode;
+    setAdded((current) => [{ name: product.name, quantity: result.entry.quantity, unit }, ...current]);
+    setSaid(`${product.name}, ${result.entry.quantity} ${unit}, added to ${destination}.`.replace(/ ,/g, ','));
     // Straight back to the search, ready for the next item.
     searchRef.current?.focus();
     searchRef.current?.select();
@@ -153,11 +158,13 @@ export function CataloguePicker({
       Object.fromEntries(Object.entries(current).filter(([id]) => !done.includes(id))),
     );
     setAdded((current) => [
-      ...done
-        .map((id) => ({
-          name: byId.get(id)!.name,
-          quantity: entries[done.indexOf(id)]!.quantity,
-        }))
+      ...entries
+        .flatMap((entry) => {
+          const product = byId.get(entry.productId);
+          return product === undefined
+            ? []
+            : [{ name: product.name, quantity: entry.quantity, unit: entry.unit?.code ?? product.baseUnitCode }];
+        })
         .reverse(),
       ...current,
     ]);
@@ -331,7 +338,9 @@ export function CataloguePicker({
                           )}
                         </div>
                       </div>
-                      <div className="grid grid-cols-[8rem_3.5rem_1fr_1fr] gap-2 md:w-[35rem] md:grid-cols-[8.5rem_3.5rem_1fr_5.5rem_auto]">
+                      <div
+                        className={`grid gap-2 ${withUnits ? 'grid-cols-2 md:w-[43rem] md:grid-cols-[8.5rem_9rem_1fr_5.5rem_auto]' : 'grid-cols-[8rem_3.5rem_1fr_1fr] md:w-[35rem] md:grid-cols-[8.5rem_3.5rem_1fr_5.5rem_auto]'}`}
+                      >
                         <div className="text-xs font-medium text-fg">
                           Quantity
                           <div className="mt-1">
@@ -348,7 +357,38 @@ export function CataloguePicker({
                         </div>
                         <div className="text-xs font-medium text-fg">
                           Unit
-                          <p className="mt-1 flex min-h-10 items-center text-sm text-fg-muted">{product.baseUnitCode}</p>
+                          {withUnits && product.baseUnitId !== '' ? (
+                            <div className="mt-1">
+                              <ChoicePicker
+                                label={`Unit of ${product.name}`}
+                                hideLabel
+                                source="product-units"
+                                filters={{ product: product.id }}
+                                choice={{
+                                  id: draft.unit?.id ?? product.baseUnitId,
+                                  label: draft.unit?.code ?? product.baseUnitCode,
+                                }}
+                                onChoice={(choice) =>
+                                  patch(product.id, {
+                                    unit:
+                                      choice === null || choice.id === product.baseUnitId
+                                        ? null
+                                        : {
+                                            id: choice.id,
+                                            code: choice.meta?.code ?? choice.label.split(' · ')[0] ?? '',
+                                            perUnit: Number(choice.meta?.qtyPerUnit ?? 1),
+                                          },
+                                  })
+                                }
+                                clearable={false}
+                                placeholder="Unit"
+                              />
+                            </div>
+                          ) : (
+                            <p className="mt-1 flex min-h-10 items-center text-sm text-fg-muted">
+                              {product.baseUnitCode}
+                            </p>
+                          )}
                         </div>
                         <label className="text-xs font-medium text-fg">
                           Price
@@ -358,7 +398,11 @@ export function CataloguePicker({
                             min="0"
                             step="0.01"
                             value={draft.price}
-                            placeholder={product.price == null ? 'Required' : String(product.price)}
+                            placeholder={
+                              product.price == null
+                                ? 'Required'
+                                : String(Math.round(product.price * (draft.unit?.perUnit ?? 1) * 1e4) / 1e4)
+                            }
                             onChange={(e) => patch(product.id, { price: e.target.value })}
                             onKeyDown={onEnter}
                             aria-describedby={`${uid}-price-hint`}
@@ -384,7 +428,7 @@ export function CataloguePicker({
                           type="button"
                           onClick={() => add(product)}
                           aria-label={`Add ${product.name}`}
-                          className="col-span-3 inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 md:col-span-1 md:mt-5"
+                          className={`${withUnits ? 'col-span-2' : 'col-span-3'} inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 md:col-span-1 md:mt-5`}
                         >
                           <Plus className="h-4 w-4" aria-hidden /> Add
                         </button>
@@ -431,7 +475,7 @@ export function CataloguePicker({
                   Latest:{' '}
                   {added
                     .slice(0, 3)
-                    .map((a) => `${a.quantity} × ${a.name}`)
+                    .map((a) => `${a.name} ${a.quantity} ${a.unit}`.trim())
                     .join(', ')}
                 </span>
               </>
