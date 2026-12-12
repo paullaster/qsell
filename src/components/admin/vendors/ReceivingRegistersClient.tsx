@@ -28,7 +28,7 @@ export function ReceivingRegistersClient({ stamps, containers }: { stamps: Retur
             {held.data.rows.map((r) => (
               <li key={`${r.vendorId}|${r.item}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-fg">
                 <span><span className="font-medium">{r.vendor}</span> · {r.item}</span>
-                <span>{r.quantity} {r.unit} · deposit {r.value}</span>
+                <span className="flex items-baseline gap-2"><span className="tabular-nums">{r.quantity}</span><span className="text-fg-muted">{r.unit}</span><span>· deposit {r.value}</span></span>
               </li>
             ))}
           </ul>

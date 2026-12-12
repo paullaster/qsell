@@ -30,9 +30,12 @@ export function TaxCategoryForm({ tax, onSaved, onCancel }: Props) {
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof TaxForm>(key: K, value: TaxForm[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
+  // The code is never typed: it is the chosen country's, and changes only when another country is chosen.
+  const chooseCountry = (c: Choice | null) => setForm((prev) => ({ ...prev, countryCode: c?.id ?? '', countryName: c?.label ?? '' }));
+
   const submit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
-    const checked = taxPayload(form);
+    const checked = taxPayload(form, tax === null);
     if (!checked.ok) {
       setError(checked.error);
       return;
@@ -55,35 +58,41 @@ export function TaxCategoryForm({ tax, onSaved, onCancel }: Props) {
           {error}
         </p>
       )}
-      <Field id={`${uid}-name`} label="Tax schedule / category name">
-        <input id={`${uid}-name`} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Standard VAT" className={fieldClass} required autoFocus />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field id={`${uid}-code`} label="Tax code">
-          <input id={`${uid}-code`} value={form.code} onChange={(e) => set('code', e.target.value)} placeholder="e.g. VAT16" className={`${fieldClass} font-mono`} />
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="lg:col-span-2">
+          <ChoicePicker label="Country" source="countries" choice={form.countryCode === '' ? null : { id: form.countryCode, label: form.countryName }} onChoice={chooseCountry} placeholder="Choose the country…" required={tax === null} clearable={tax !== null} />
+        </div>
+        <Field id={`${uid}-cc`} label="Country code" hint="Follows the country.">
+          <input id={`${uid}-cc`} value={form.countryCode} readOnly className={`${fieldClass} bg-surface-sunken uppercase`} aria-readonly="true" tabIndex={-1} />
         </Field>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <ChoicePicker label="Fiscal tax type" source="tax-types" choice={{ id: form.type, label: labelOfTaxType(form.type) }} onChoice={(c) => set('type', isTaxType(c?.id) ? c.id : form.type)} clearable={false} />
+        </div>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <Field id={`${uid}-name`} label="Tax schedule / category name">
+            <input id={`${uid}-name`} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Standard VAT" className={fieldClass} required autoFocus />
+          </Field>
+        </div>
+        <div className="lg:col-span-2">
+          <Field id={`${uid}-code`} label="Tax code">
+            <input id={`${uid}-code`} value={form.code} onChange={(e) => set('code', e.target.value)} placeholder="e.g. VAT16" className={`${fieldClass} font-mono`} />
+          </Field>
+        </div>
         <Field id={`${uid}-rate`} label="Rate (%)">
           <input id={`${uid}-rate`} type="number" min={0} step="0.01" inputMode="decimal" value={form.rate} onChange={(e) => set('rate', e.target.value)} className={fieldClass} required />
         </Field>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <ChoicePicker label="KRA TIMS code" source="kra-tims-codes" choice={codeChoice(TIMS_TAX_CODES, form.timsCode)} onChoice={(c) => set('timsCode', c?.id ?? '')} placeholder="Not mapped" />
-        <ChoicePicker label="KRA eTIMS code" source="kra-etims-codes" choice={codeChoice(ETIMS_TAX_CODES, form.etimsCode)} onChoice={(c) => set('etimsCode', c?.id ?? '')} placeholder="Not mapped" />
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <ChoicePicker label="Fiscal tax type" source="tax-types" choice={{ id: form.type, label: labelOfTaxType(form.type) }} onChoice={(c) => set('type', isTaxType(c?.id) ? c.id : form.type)} clearable={false} />
-        <div className="grid grid-cols-2 gap-3">
-          <Field id={`${uid}-cc`} label="Country code">
-            <input id={`${uid}-cc`} value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} placeholder="KE" maxLength={3} className={`${fieldClass} uppercase`} />
-          </Field>
-          <Field id={`${uid}-cn`} label="Country">
-            <input id={`${uid}-cn`} value={form.countryName} onChange={(e) => set('countryName', e.target.value)} placeholder="Kenya" className={fieldClass} />
+        <div className="lg:col-span-3">
+          <ChoicePicker label="KRA TIMS code" source="kra-tims-codes" choice={codeChoice(TIMS_TAX_CODES, form.timsCode)} onChoice={(c) => set('timsCode', c?.id ?? '')} placeholder="Not mapped" />
+        </div>
+        <div className="lg:col-span-3">
+          <ChoicePicker label="KRA eTIMS code" source="kra-etims-codes" choice={codeChoice(ETIMS_TAX_CODES, form.etimsCode)} onChoice={(c) => set('etimsCode', c?.id ?? '')} placeholder="Not mapped" />
+        </div>
+        <div className="sm:col-span-2 lg:col-span-6">
+          <Field id={`${uid}-desc`} label="Description">
+            <input id={`${uid}-desc`} value={form.description} onChange={(e) => set('description', e.target.value)} className={fieldClass} />
           </Field>
         </div>
       </div>
-      <Field id={`${uid}-desc`} label="Description">
-        <input id={`${uid}-desc`} value={form.description} onChange={(e) => set('description', e.target.value)} className={fieldClass} />
-      </Field>
       <fieldset className="flex flex-wrap gap-x-5">
         <legend className="sr-only">How the rule is used</legend>
         {(

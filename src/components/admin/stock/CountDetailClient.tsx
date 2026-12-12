@@ -171,6 +171,7 @@ function Detail({ c }: { c: CountDetail }) {
                 )}
                 <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
                   {l.expected === null ? null : <span>Should hold {l.expected}</span>}
+                  <span>Unit <span className="font-semibold text-fg">{l.unit}</span></span>
                   {l.movedSince === null || l.movedSince === 0 ? null : (
                     <span>Moved meanwhile {signed(l.movedSince)}</span>
                   )}
@@ -200,7 +201,7 @@ function Detail({ c }: { c: CountDetail }) {
               ) : (
                 <div className="text-right text-sm">
                   <p className="font-semibold text-fg-strong">
-                    {l.counted === null ? 'Not counted' : `Counted ${String(l.counted)}`}
+                    {l.counted === null ? 'Not counted' : <>Counted <span className="tabular-nums">{String(l.counted)}</span> <span className="font-normal text-fg-muted">{l.unit}</span></>}
                   </p>
                   {l.variance === null ? null : (
                     <p

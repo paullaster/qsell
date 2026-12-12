@@ -1898,6 +1898,41 @@
       "when": 1796721514459,
       "tag": "0270_bank_group_exchange_difference",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1796724873027,
+      "tag": "0271_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1796732999380,
+      "tag": "0272_proforma_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1796733801202,
+      "tag": "0273_po_line_tax_and_discount",
+      "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1796759630072,
+      "tag": "0274_proforma_document_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1796787008017,
+      "tag": "0275_po_line_unit_size",
+      "breakpoints": true
     }
   ]
 }

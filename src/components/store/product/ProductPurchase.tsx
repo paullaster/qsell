@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ShoppingCart, Zap } from 'lucide-react';
 import type { PublicProduct, ShopUnit } from '@/types/index';
 import { availableOf, clampCartQuantity, perUnitSuffix } from '@/lib/cart-quantity';
@@ -10,6 +10,7 @@ import { unitLabel } from '@/lib/shop-units';
 import { QuantityStepper } from '@/components/store/QuantityStepper';
 import { useCartActions } from '@/components/store/cart/useCartActions';
 import { useStore } from '@/components/store/StoreContext';
+import { chooseShopUnit } from './chosen-unit';
 
 /** What may be bought on this page in the chosen unit, and the number the stepper starts at (the least that may be bought, else one). */
 function roomAndStart(product: PublicProduct, unit: ShopUnit | undefined) {
@@ -28,6 +29,12 @@ export function ProductPurchase({ product, initialUnitId }: { product: PublicPro
   const { room, start } = roomAndStart(product, unit);
   const [quantity, setQuantity] = useState(start);
   const { addToCart, buyNow } = useCartActions();
+  // The price at the top of the page follows the unit chosen here, and goes back to the item's own price when this panel goes.
+  const productId = product.id;
+  useEffect(() => {
+    chooseShopUnit(productId, unit);
+    return () => chooseShopUnit(productId, undefined);
+  }, [productId, unit]);
   if (available <= 0) {
     return <p className="rounded-xl border border-line bg-surface p-4 text-sm font-medium text-fg-muted">This product is sold out right now. Please check back soon.</p>;
   }
@@ -61,7 +68,7 @@ export function ProductPurchase({ product, initialUnitId }: { product: PublicPro
       )}
       {unit === undefined || unit.price === null ? null : (
         <p className="text-sm text-fg-muted" data-testid="unit-words">
-          {money(unit.price / unit.qtyPerBase)} each{unit.looseTotal === null ? '' : `. Saves ${money(unit.looseTotal - unit.price)} compared with buying ${String(unit.qtyPerBase)} separately.`}
+          {money(unit.price / unit.qtyPerBase)} per {product.baseUnitName.toLowerCase()}{unit.looseTotal === null ? '' : `. Saves ${money(unit.looseTotal - unit.price)} compared with buying ${String(unit.qtyPerBase)} separately.`}
         </p>
       )}
       <div className="flex items-center justify-between gap-3">

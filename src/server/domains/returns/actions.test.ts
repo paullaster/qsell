@@ -16,6 +16,7 @@ vi.mock('@/server/domains/access-control/guard', () => ({
 vi.mock('@/server/domains/finance/action-runner', () => ({
   injectedDelay: () => Promise.resolve(),
 }));
+vi.mock('@/server/domains/units/product-units', () => ({ baseUnitCodes: (_db: unknown, ids: string[]) => Promise.resolve(new Map(ids.map((id) => [id, 'PCS']))) }));
 vi.mock('@/server/di/container', () => ({
   getContainer: () => ({
     companySettings: { ensureSeeded: () => Promise.resolve({ id: 'company-1' }) },
@@ -90,6 +91,9 @@ describe('a return in the unit the goods were sold in', () => {
       perUnit: 20,
       expectedWords: '1 CRATE',
       receivedWords: '0.5 CRATE',
+      expectedIn: '1',
+      receivedIn: '0.5',
+      unitCode: 'CRATE',
     });
     expect(res.data.confirmations[0]).toMatchObject({ quantity: 10, words: '0.5 CRATE' });
   });
@@ -103,6 +107,9 @@ describe('a return in the unit the goods were sold in', () => {
       perUnit: 1,
       expectedWords: '20',
       receivedWords: '10',
+      expectedIn: '20',
+      receivedIn: '10',
+      unitCode: 'PCS',
     });
   });
 

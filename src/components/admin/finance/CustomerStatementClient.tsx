@@ -92,10 +92,6 @@ function taxInvoiceLabel(invoiceNo: string | null): string {
     : `Tax invoice ${invoiceNo}`;
 }
 
-function quantityText(line: InvoiceLine): string {
-  return line.unit !== null && line.unit !== '' ? `${line.quantity} ${line.unit}` : line.quantity;
-}
-
 function discountText(line: InvoiceLine): { amount: string; label: string } | null {
   if (line.savedAmount === null || line.savedAmount === undefined || Number(line.savedAmount) === 0)
     return null;
@@ -837,7 +833,8 @@ function TransactionDetail({
                         {l.gift ? <Chip tone="sky">Free gift</Chip> : null}
                       </div>
                       <dl className="grid grid-cols-2 gap-2 text-xs">
-                        <MobileField label="Qty">{quantityText(l)}</MobileField>
+                        <MobileField label="Quantity">{l.quantity}</MobileField>
+                        {l.unit !== null && l.unit !== '' ? <MobileField label="Unit">{l.unit}</MobileField> : null}
                         <MobileField label="Unit price">{money(l.unitPrice)}</MobileField>
                         <MobileField label="Discount">
                           {discount === null ? (
@@ -865,7 +862,10 @@ function TransactionDetail({
                       Item
                     </th>
                     <th scope="col" className={modalThClass}>
-                      Qty
+                      Quantity
+                    </th>
+                    <th scope="col" className={modalThClass}>
+                      Unit
                     </th>
                     <th scope="col" className={`${modalThClass} text-right`}>
                       Unit price
@@ -894,7 +894,8 @@ function TransactionDetail({
                             </div>
                           ) : null}
                         </td>
-                        <td className={`${modalTdClass} whitespace-nowrap`}>{quantityText(l)}</td>
+                        <td className={`${modalTdClass} whitespace-nowrap`}>{l.quantity}</td>
+                        <td className={`${modalTdClass} whitespace-nowrap`}>{l.unit}</td>
                         <td className={`${modalTdClass} text-right tabular-nums`}>
                           {money(l.unitPrice)}
                         </td>

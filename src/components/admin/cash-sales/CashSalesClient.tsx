@@ -152,7 +152,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     // A carton is a line of its own, listed at the carton's price when one is set, else as its pieces: the server prices the sale either way.
     const listPrice = unit === undefined ? tile.price : unitListPrice(tile.price, unit);
     const choices = tile.units.length === 0 ? {} : { choices: { basePrice: tile.price, baseCode: tile.baseUnitCode, units: tile.units } };
-    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
+    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(tile.baseUnitCode === null ? {} : { unitCode: tile.baseUnitCode }), ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
     setProblem(null);
   };
   const complete = async (tenders: { methodId: string; amount: number; reference: string; promptId?: string }[]) => {
@@ -194,7 +194,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
       return;
     }
     setHeld((h) => h.filter((x) => x.id !== id));
-    setCart(r.data.lines.reduce<Cart>((acc, l) => addToCart(acc, { productId: l.productId, name: l.name, listPrice: null, imageUrl: '', ...(l.unitPrice === undefined ? {} : { price: l.unitPrice }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }), quantity: l.quantity }, nextKey()), []));
+    setCart(r.data.lines.reduce<Cart>((acc, l) => addToCart(acc, { productId: l.productId, name: l.name, listPrice: null, imageUrl: '', ...(l.unitPrice === undefined ? {} : { price: l.unitPrice }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }), ...(l.unitCode === undefined ? {} : { unitCode: l.unitCode }), ...(l.unit === undefined ? {} : { unit: l.unit }), quantity: l.quantity }, nextKey()), []));
     setSaleKey(crypto.randomUUID());
     setHolding(false);
   };

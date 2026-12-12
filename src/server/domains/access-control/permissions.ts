@@ -1098,6 +1098,18 @@ export const PERMISSIONS = {
     category: 'Finance & Payments',
     description: 'View journal batches and their draft lines',
   },
+  'places:read': {
+    resource: 'places',
+    action: 'read',
+    category: 'Company & Settings',
+    description: 'Pick countries, counties, cities and towns when filling in an address',
+  },
+  'places:manage': {
+    resource: 'places',
+    action: 'manage',
+    category: 'Company & Settings',
+    description: 'Add and switch off countries, counties, states, cities and towns',
+  },
   'currencies:manage': {
     resource: 'currencies',
     action: 'manage',

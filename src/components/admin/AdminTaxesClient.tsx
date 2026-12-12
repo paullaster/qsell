@@ -88,7 +88,7 @@ function Taxes({ first, initialSummary }: { first: FirstPage; initialSummary: Su
       </section>
 
       {editing === null ? null : (
-        <div className={`${cardClass} max-w-xl`}>
+        <div className={cardClass}>
           <h3 className="mb-3 text-base font-bold text-fg-strong">{editing === 'new' ? 'Create tax schedule & category' : 'Edit tax schedule'}</h3>
           <TaxCategoryForm
             key={editing === 'new' ? 'new' : editing.id}

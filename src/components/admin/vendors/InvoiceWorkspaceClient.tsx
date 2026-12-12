@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -143,7 +144,7 @@ function Workspace({ view }: { view: View }) {
                   <p className="text-sm font-semibold text-fg-strong">{l.position}. {l.description}</p>
                   {m === null ? null : <Chip tone={m.status === 'ok' ? 'green' : 'red'}>{m.status === 'ok' ? 'No difference' : 'Difference'}</Chip>}
                 </div>
-                <p className="text-xs text-fg-muted">Invoice: {l.quantity} {l.unit} at {l.unitPrice} · order price {l.orderPrice} · tax {l.taxRate}%</p>
+                <DocumentLines label={`Invoice line ${String(l.position)}`} numbered={false} money={(n) => n.toFixed(2)} extraColumns={['Order price']} lines={[{ name: l.description, quantity: String(l.quantity), unit: l.unit, unitPrice: Number(l.unitPrice), taxRate: Number(l.taxRate), extras: [String(l.orderPrice)] }]} />
                 {m === null || m.problems.length === 0 ? null : <ul className="mt-1 list-disc pl-5 text-xs text-red-700" aria-label={`Differences on line ${String(l.position)}`}>{m.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
                 {inv.advanceBasis ? <p className="mt-2 text-xs text-fg-muted">No goods to link: this invoice is for the advance.</p> : null}
                 {!inv.advanceBasis && goods.length === 0 ? <p className="mt-2 text-xs text-amber-700">Nothing has been received for this line yet. Receive the goods first, or return the invoice.</p> : null}

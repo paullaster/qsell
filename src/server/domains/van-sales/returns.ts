@@ -18,6 +18,8 @@ export interface ReturnableLine {
   description: string;
   unitPrice: number;
   remainingQuantity: number;
+  /** The unit of measure of the item, for its own place beside the quantity. */
+  unit: string;
 }
 
 export interface ReturnableSale {
@@ -86,7 +88,7 @@ export class VanReturnService {
         .limit(10);
       for (const sale of sales) {
         const open = await this.counter.returnable(companyId, sale.orderId);
-        if (open.ok) out.push({ visitId: v.id, orderId: sale.orderId, orderNumber: sale.number, at: sale.at.toISOString(), lines: open.lines.map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, remainingQuantity: l.remainingQuantity })) });
+        if (open.ok) out.push({ visitId: v.id, orderId: sale.orderId, orderNumber: sale.number, at: sale.at.toISOString(), lines: open.lines.map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, remainingQuantity: l.remainingQuantity, unit: l.unit })) });
       }
     }
     return out;
@@ -119,7 +121,7 @@ export class VanReturnService {
     const out: { customerId: string; orderId: string; orderNumber: string; at: string; lines: ReturnableLine[] }[] = [];
     for (const sale of chosen) {
       const open = await this.counter.returnable(companyId, sale.orderId);
-      if (open.ok) out.push({ customerId: sale.customerId, orderId: sale.orderId, orderNumber: sale.number, at: sale.at.toISOString(), lines: open.lines.map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, remainingQuantity: l.remainingQuantity })) });
+      if (open.ok) out.push({ customerId: sale.customerId, orderId: sale.orderId, orderNumber: sale.number, at: sale.at.toISOString(), lines: open.lines.map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, remainingQuantity: l.remainingQuantity, unit: l.unit })) });
     }
     return out;
   }

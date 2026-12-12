@@ -51,7 +51,10 @@ export function DocumentsTab({ productId }: { productId: string }) {
                   {[when(d.occurredAt), d.party, statusWords(d.status)].filter((x) => x !== '').join(' · ')}
                 </p>
               </div>
-              <p className="text-right font-semibold tabular-nums">{figure(d.quantity)}</p>
+              <p className="flex items-baseline gap-2 text-right">
+                <span className="font-semibold tabular-nums">{figure(d.quantity)}</span>
+                <span className="min-w-8 text-left text-xs text-fg-muted">{d.unit}</span>
+              </p>
             </li>
           );
         })}

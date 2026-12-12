@@ -13,7 +13,7 @@ The **Company Setup** module establishes the legal, fiscal, operational, and vis
 
 ### Target Client Profiles
 - **Branded Consumer Retailers & E-Commerce Merchants**: Businesses requiring an online storefront that mirrors their physical store branding and corporate identity.
-- **B2B Suppliers & Corporate Wholesalers**: Organizations issuing proforma quotations and credit invoices requiring legal terms, VAT registration numbers, and wire transfer bank details.
+- **B2B Suppliers & Corporate Wholesalers**: Organizations issuing quotations, proforma invoices and credit invoices requiring legal terms, VAT registration numbers, and wire transfer bank details.
 
 ### Commercial Sales Pitch & Talk Track
 > *"With QSell, you can launch a fully branded, legally compliant online store and ERP in minutes. You don't need a web developer to change your brand colors, update your customer service hotline, or customize your invoice footer notes. Enter your details once in the Company Setup module, and every quote, invoice, receipt, and web page instantly updates with your brand, your KRA PIN, and your direct bank details."*

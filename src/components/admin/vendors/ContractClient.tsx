@@ -97,7 +97,7 @@ function View({ data }: { data: Data }) {
       <form className={`${cardClass} space-y-4`} aria-label="Contract" onSubmit={(e) => e.preventDefault()}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field id={`${uid}-t`} label="Title"><input id={`${uid}-t`} value={title} maxLength={150} disabled={!editing} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-          <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={setVendor} disabled={!editing} required clearable={false} placeholder="Search by name or number" />
+          <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={setVendor} disabled={!editing} required clearable={false} placeholder="Search by name or number" />
           <ChoicePicker label="Category" source="procurement-categories" choice={category} onChoice={setCategory} disabled={!editing} required clearable={false} placeholder="Choose the category…" />
           <ChoicePicker label="Currency" source="rfq-currencies" choice={currency} onChoice={setCurrency} disabled={!editing} required clearable={false} placeholder="Choose the currency…" />
           <Field id={`${uid}-f`} label="First day"><input id={`${uid}-f`} type="date" value={validFrom} disabled={!editing} onChange={(e) => setValidFrom(e.target.value)} className={fieldClass} /></Field>
@@ -148,7 +148,7 @@ function View({ data }: { data: Data }) {
           <ul className="divide-y divide-line text-sm" aria-label="Contract lines">
             {found.lines.map((l) => (
               <li key={l.id} className="flex flex-wrap items-end justify-between gap-2 py-2">
-                <span className="min-w-0">{l.description}<span className="block text-xs text-fg-muted">{l.unitPrice} each · ordered {String(l.usedQuantity)}{l.remaining === null ? ', no limit' : `, ${String(l.remaining)} left`}</span></span>
+                <span className="min-w-0">{l.description}<span className="block text-xs text-fg-muted">Unit <span className="font-semibold text-fg">{l.unit}</span> · {l.unitPrice} each · ordered {String(l.usedQuantity)}{l.remaining === null ? ', no limit' : `, ${String(l.remaining)} left`}</span></span>
                 {data.can.callOff ? <Field id={`${uid}-take-${l.id}`} label={`Order of ${l.description}`}><input id={`${uid}-take-${l.id}`} inputMode="decimal" value={take[l.id] ?? ''} onChange={(e) => setTake((p) => ({ ...p, [l.id]: e.target.value }))} className={`${fieldClass} w-28`} autoComplete="off" /></Field> : null}
               </li>
             ))}

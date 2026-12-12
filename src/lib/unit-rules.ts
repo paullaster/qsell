@@ -428,6 +428,12 @@ export function quantityWords(line: LineForDisplay): string {
   return shown.unit === null ? String(shown.quantity) : `${String(shown.quantity)} ${shown.unit}`;
 }
 
+/** The quantity and its unit of measure apart, for a column each: "3" and "crate", "12" and "", never "3 crate" in one cell. */
+export function quantityParts(line: LineForDisplay): { quantity: string; unit: string } {
+  const shown = lineDisplay(line);
+  return { quantity: String(shown.quantity), unit: shown.unit ?? '' };
+}
+
 /** A saved line (quote or order, numbers possibly as text) in the shape the display helpers take. */
 export function lineFromRow(row: {
   quantity: string | number;

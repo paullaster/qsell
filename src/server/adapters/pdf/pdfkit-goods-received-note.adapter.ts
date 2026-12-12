@@ -54,7 +54,7 @@ export function renderGoodsReceivedNotePdf(note: GoodsReceivedNoteDocument): Pro
     }
     y += Math.ceil(shown.length / 2) * 30 + 10;
 
-    const cols = [{ at: 0, w: 0.4, label: 'Item', align: 'left' as const }, { at: 0.4, w: 0.12, label: 'Arrived', align: 'right' as const }, { at: 0.52, w: 0.12, label: 'Accepted', align: 'right' as const }, { at: 0.64, w: 0.36, label: 'Refused and held', align: 'left' as const }];
+    const cols = [{ at: 0, w: 0.36, label: 'Item', align: 'left' as const }, { at: 0.36, w: 0.11, label: 'Arrived', align: 'right' as const }, { at: 0.47, w: 0.11, label: 'Accepted', align: 'right' as const }, { at: 0.58, w: 0.1, label: 'Unit', align: 'left' as const }, { at: 0.68, w: 0.32, label: 'Refused and held', align: 'left' as const }];
     const head = () => {
       doc.rect(M, y, CW, 18).fill(primary);
       doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
@@ -64,16 +64,17 @@ export function renderGoodsReceivedNotePdf(note: GoodsReceivedNoteDocument): Pro
     head();
     for (const l of note.lines) {
       const aside = [l.rejected === null ? null : `${l.rejected} refused${l.reason === null ? '' : `: ${l.reason}`}`, l.held === null ? null : `${l.held} held for inspection`, l.batch].filter(usable).join('\n');
-      const h = Math.max(doc.font('Helvetica').fontSize(9).heightOfString(l.description, { width: CW * 0.4 - 12 }), aside === '' ? 0 : doc.fontSize(8).heightOfString(aside, { width: CW * 0.36 - 12 })) + 10;
+      const h = Math.max(doc.font('Helvetica').fontSize(9).heightOfString(l.description, { width: CW * 0.36 - 12 }), aside === '' ? 0 : doc.fontSize(8).heightOfString(aside, { width: CW * 0.32 - 12 })) + 10;
       if (y + h > doc.page.height - 120) {
         doc.addPage({ size: 'A4', margin: 0 });
         y = 42;
         head();
       }
-      doc.fillColor(INK).font('Helvetica').fontSize(9).text(l.description, M + 6, y + 4, { width: CW * 0.4 - 12 });
-      doc.text(`${l.delivered} ${l.unit}`, M + CW * 0.4 + 6, y + 4, { width: CW * 0.12 - 12, align: 'right' });
-      doc.font('Helvetica-Bold').text(l.accepted, M + CW * 0.52 + 6, y + 4, { width: CW * 0.12 - 12, align: 'right' });
-      if (aside !== '') doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(aside, M + CW * 0.64 + 6, y + 4, { width: CW * 0.36 - 12 });
+      doc.fillColor(INK).font('Helvetica').fontSize(9).text(l.description, M + 6, y + 4, { width: CW * 0.36 - 12 });
+      doc.text(l.delivered, M + CW * 0.36 + 6, y + 4, { width: CW * 0.11 - 12, align: 'right' });
+      doc.font('Helvetica-Bold').text(l.accepted, M + CW * 0.47 + 6, y + 4, { width: CW * 0.11 - 12, align: 'right' });
+      doc.font('Helvetica').text(l.unit, M + CW * 0.58 + 6, y + 4, { width: CW * 0.1 - 12 });
+      if (aside !== '') doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(aside, M + CW * 0.68 + 6, y + 4, { width: CW * 0.32 - 12 });
       y += h;
       doc.moveTo(M, y).lineTo(M + CW, y).strokeColor(LINE).lineWidth(0.5).stroke();
     }

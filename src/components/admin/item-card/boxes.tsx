@@ -129,7 +129,8 @@ export function LocationsBox({ answer }: { answer: Answer<LocationStockRow[]> })
               <th scope="col" className="border-b border-line p-1.5 text-right">On hand</th>
               <th scope="col" className="border-b border-line p-1.5 text-right">Promised</th>
               <th scope="col" className="border-b border-line p-1.5 text-right">Cannot be sold</th>
-              <th scope="col" className="border-b border-line py-1.5 pl-1.5 text-right">Available</th>
+              <th scope="col" className="border-b border-line p-1.5 text-right">Available</th>
+              <th scope="col" className="border-b border-line py-1.5 pl-1.5 text-left">Unit</th>
             </tr>
           </thead>
           <tbody>
@@ -144,7 +145,8 @@ export function LocationsBox({ answer }: { answer: Answer<LocationStockRow[]> })
                 <td className="border-b border-line p-1.5 text-right tabular-nums">{figure(r.onHand)}</td>
                 <td className="border-b border-line p-1.5 text-right tabular-nums">{figure(r.reserved)}</td>
                 <td className="border-b border-line p-1.5 text-right tabular-nums">{figure(r.unavailable)}</td>
-                <td className="border-b border-line py-1.5 pl-1.5 text-right font-semibold tabular-nums">{figure(r.available)}</td>
+                <td className="border-b border-line p-1.5 text-right font-semibold tabular-nums">{figure(r.available)}</td>
+                <td className="border-b border-line py-1.5 pl-1.5 text-left">{r.unit}</td>
               </tr>
             ))}
           </tbody>
@@ -165,6 +167,8 @@ export function LocationsBox({ answer }: { answer: Answer<LocationStockRow[]> })
               <dd className="text-right tabular-nums">{figure(r.unavailable)}</dd>
               <dt className="font-semibold text-fg">Available</dt>
               <dd className="text-right font-semibold tabular-nums">{figure(r.available)}</dd>
+              <dt className="text-fg-muted">Unit</dt>
+              <dd className="text-right">{r.unit}</dd>
             </dl>
           </li>
         ))}
@@ -242,6 +246,7 @@ export function BinsBox({ answer }: { answer: Answer<BinStockRow[]> }) {
           </div>
           <p className="tabular-nums">
             <span className="font-semibold">{figure(b.onHand)}</span>
+            <span className="ml-1.5 text-fg-muted">{b.unit}</span>
             {b.allocated > 0 ? <span className="ml-2 text-xs text-amber-700">{figure(b.allocated)} promised</span> : null}
             {b.unavailable ? <span className="ml-2"><Chip tone="amber">Cannot be sold</Chip></span> : null}
           </p>

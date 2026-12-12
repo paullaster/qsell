@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import type { TimeWindow } from '../period';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { SALE, num, rows, ts } from '../queries';
 
 /**
@@ -15,6 +16,8 @@ export interface StockRow {
   id: string;
   name: string;
   category: string;
+  /** The unit the product is counted in, empty when none is recorded. */
+  unit: string;
   onHand: number;
   reserved: number;
   available: number;
@@ -42,10 +45,11 @@ interface Raw {
   last_sold_at: string | null;
 }
 
-const toRow = (r: Raw): StockRow => ({
+const toRow = (r: Raw, unit: string): StockRow => ({
   id: r.id,
   name: r.name,
   category: r.category,
+  unit,
   onHand: num(r.on_hand),
   reserved: num(r.reserved),
   available: num(r.on_hand) - num(r.reserved),
@@ -116,7 +120,8 @@ export async function stockPosition(
       limit ${limit}
     `,
   );
-  return { rows: r.map(toRow), total: r.length };
+  const units = await baseUnitCodes(db, r.map((x) => x.id));
+  return { rows: r.map((x) => toRow(x, units.get(x.id) ?? '')), total: r.length };
 }
 
 /** Stock value (at cost) by location, from the per-location balances. */
@@ -157,6 +162,7 @@ export async function valueByLocation(db: DrizzleDb): Promise<LocationValue[]> {
 export interface MovementRow {
   id: string;
   name: string;
+  unit: string;
   received: number;
   returnedToSupplier: number;
   sold: number;
@@ -202,9 +208,11 @@ export async function stockMovements(
       limit ${limit}
     `,
   );
+  const units = await baseUnitCodes(db, r.map((x) => x.id));
   return r.map((x) => ({
     id: x.id,
     name: x.name,
+    unit: units.get(x.id) ?? '',
     received: num(x.received),
     returnedToSupplier: num(x.returned_supplier),
     sold: num(x.sold),

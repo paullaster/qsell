@@ -62,7 +62,8 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   const setPlace = group === undefined ? setOwnPlace : group.setPlace;
   const placeId = place?.id ?? view.place?.id ?? '';
   const binsOn = view.ledgerOn && (place === null ? view.place?.binMode : place.meta?.binMode) !== undefined && (place === null ? view.place?.binMode : place.meta?.binMode) !== 'off';
-  const unitOf = (l: (typeof rows)[number]) => l.units.find((u) => u.id === l.unitId) ?? l.units[0];
+  // With no unit chosen, goods are counted in the unit the order line is in (the item's own unit unless the line is in a case or pack).
+  const unitOf = (l: (typeof rows)[number]) => l.units.find((u) => u.id === l.unitId) ?? l.units.find((u) => Number(u.size) === Number(l.unitSize)) ?? l.units[0];
   const sizeOf = (l: (typeof rows)[number]): number => Number(unitOf(l)?.size ?? '1');
   const [busy, setBusy] = useState(false);
   const posted = useSearchParams().get('posted') === '1';
@@ -243,7 +244,21 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
         {rows.map((l, i) => (
           <fieldset key={l.id} className="grid grid-cols-2 gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" disabled={!draft}>
             <legend className="px-1 text-sm font-semibold text-fg-strong">{i + 1}. {l.description}</legend>
-            {view.blind ? <p className="col-span-2 text-xs text-fg-muted sm:col-span-4">{l.unit}{l.productId === null ? ' · not a stock item' : ''}</p> : <p className="col-span-2 text-xs text-fg-muted sm:col-span-4">Ordered {l.ordered} {l.unit} · received so far {l.received} · still to come {l.toCome}{l.productId === null ? ' · not a stock item' : ''}</p>}
+            {view.blind ? (
+              <p className="col-span-2 text-xs text-fg-muted sm:col-span-4">Unit <span className="font-semibold text-fg">{l.unit}</span>{l.productId === null ? ' · not a stock item' : ''}</p>
+            ) : (
+              <div role="table" aria-label={`${l.description}: ordered and received`} className="col-span-2 grid grid-cols-4 gap-x-3 gap-y-0.5 text-xs sm:col-span-4">
+                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Ordered</span>
+                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Unit</span>
+                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Received so far</span>
+                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Still to come</span>
+                <span role="cell" className="tabular-nums text-fg">{l.ordered}</span>
+                <span role="cell" className="text-fg">{l.unit}</span>
+                <span role="cell" className="tabular-nums text-fg">{l.received}</span>
+                <span role="cell" className="tabular-nums text-fg">{l.toCome}</span>
+                {l.productId === null ? <span className="col-span-4 text-fg-muted">Not a stock item</span> : null}
+              </div>
+            )}
             <Field id={`${uid}-d${String(i)}`} label="Arrived"><input id={`${uid}-d${String(i)}`} inputMode="decimal" value={l.delivered} onChange={(e) => patch(l.id, { delivered: e.target.value })} className={fieldClass} /></Field>
             <Field id={`${uid}-x${String(i)}`} label="Refused"><input id={`${uid}-x${String(i)}`} inputMode="decimal" value={l.rejected} onChange={(e) => patch(l.id, { rejected: e.target.value })} className={fieldClass} /></Field>
             {l.units.length > 1 ? (

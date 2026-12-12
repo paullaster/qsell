@@ -59,9 +59,10 @@ export function taxFormFrom(tax: TaxCategory | null): TaxForm {
 }
 
 /** The tax form as it is sent, or what is wrong with it. */
-export function taxPayload(form: TaxForm):
+export function taxPayload(form: TaxForm, requireCountry = false):
   | { ok: true; payload: Omit<TaxCategory, 'id' | 'createdAt' | 'updatedAt' | 'productCount'> }
   | { ok: false; error: string } {
+  if (requireCountry && !has(form.countryCode.trim())) return { ok: false, error: 'Choose the country this tax belongs to.' };
   if (!has(form.name.trim())) return { ok: false, error: 'Tax category name is required.' };
   if (!has(form.code.trim())) return { ok: false, error: 'Give the rule a code; each rule has its own.' };
   const rate = form.rate.trim() === '' ? Number.NaN : Number(form.rate);

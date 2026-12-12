@@ -155,7 +155,8 @@ test.describe('customers screen', () => {
       await expect(dialog.getByRole('link', { name: /Open source sales order/ })).toBeVisible();
       if (!isMobile) {
         await expect(dialog.getByRole('columnheader', { name: 'Item' })).toBeVisible();
-        await expect(dialog.getByRole('columnheader', { name: 'Qty' })).toBeVisible();
+        await expect(dialog.getByRole('columnheader', { name: 'Quantity' })).toBeVisible();
+        await expect(dialog.getByRole('columnheader', { name: 'Unit', exact: true })).toBeVisible();
         await expect(dialog.getByRole('columnheader', { name: 'Unit price' })).toBeVisible();
         await expect(dialog.getByRole('columnheader', { name: 'Discount' })).toBeVisible();
         await expect(dialog.getByRole('columnheader', { name: 'Line total' })).toBeVisible();

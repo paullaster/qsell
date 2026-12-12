@@ -14,6 +14,13 @@ export const unitLabel = (unit: Pick<ShopUnit, 'name' | 'qtyPerBase'>): string =
 /** How many of the base unit a cart line holds. */
 export const piecesIn = (line: { quantity: number; unit?: Pick<ShopUnit, 'qtyPerBase'> | undefined }): number => line.quantity * (line.unit?.qtyPerBase ?? 1);
 
+/** The same line in two parts for two columns: "3" and "BOX of 12", or "12" and the unit it was bought in. */
+export function orderLineParts(item: { quantity: number; enteredQuantity?: number | null | undefined; unitCode?: string | null | undefined; qtyPerUnit?: string | null | undefined }): { quantity: string; unit: string } {
+  const size = item.qtyPerUnit == null ? null : Number(item.qtyPerUnit);
+  if (item.enteredQuantity == null || size === null || !Number.isFinite(size) || size <= 0) return { quantity: String(item.quantity), unit: item.unitCode ?? '' };
+  return { quantity: String(item.enteredQuantity), unit: `${item.unitCode ?? 'unit'} of ${String(size)}` };
+}
+
 /** How many an order line holds, for a person to read: "12" for pieces, "3 × BOX of 12" for a line that was bought in a unit. */
 export function orderLineQuantity(item: { quantity: number; enteredQuantity?: number | null | undefined; unitCode?: string | null | undefined; qtyPerUnit?: string | null | undefined }): string {
   const size = item.qtyPerUnit == null ? null : Number(item.qtyPerUnit);

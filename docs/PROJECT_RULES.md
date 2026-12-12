@@ -176,3 +176,22 @@ No value that comes from a person, a phone, a browser, a device, a file or anoth
 3. **Offline work is a claim too.** A sale, collection or return written with no signal may be recorded, but every part of it is checked again when it is brought in, including the parts that have no order and no shift. What cannot be confirmed is marked unverified, blocks the closing of the shift or the day, and is settled from evidence (a bank statement, the provider) or charged to the person who took it.
 4. **No channel is exempt.** A new channel, screen, device or import is not finished until its money and stock inputs go through the same checks as the till. A rule that says "except offline" or "except this channel" is a hole, and is fixed, not copied.
 5. **Tests.** Every input path has a test that sends a false, reused, altered or mismatched value and shows it is refused or marked unverified.
+
+## 18. The unit of measure is a column of its own (permanent, nothing supersedes this)
+
+Wherever an item is shown with a quantity, on a screen, in an email, in a PDF or on a print, the unit of measure the item was bought or sold in (or, when none is recorded, the item's own base unit) is **its own column**, never joined to the quantity as "3 crate". This binds every person, agent and tool that works here.
+
+1. **Place.** Quantity, then Unit, then Unit price (where there is one), then Amount. A document with no price (a delivery note, a goods received note, a count sheet) puts Unit straight after its quantity columns.
+2. **Blank when unknown.** A line with no recorded unit leaves its Unit cell empty. Never write "N/A", a dash or a guessed unit.
+3. **One design.** Screens use the shared `DocumentLines` (`src/components/ui/DocumentLines.tsx`) or a table with the same columns; PDFs draw the same order. Use `quantityParts` (`src/lib/unit-rules.ts`) or `orderLineParts` (`src/lib/shop-units.ts`) to get the two parts.
+4. **New screens and documents** are not finished until their lines follow this rule and a test or a look at the rendered page confirms it.
+
+## 19. No scrolling where space allows, and an experience people remember (permanent, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. It has no exceptions, no shortcuts and no "later". Nothing in this file or outside it ranks above it, not a deadline, not a smaller change, not "it works".
+
+1. **A person does not scroll to do what a screen is for.** A form, a dialog, a settings card or a worksheet is laid out so that what a person fills in, and the button that saves it, are seen together. Fields that belong side by side sit in columns (four on a wide screen, two on a tablet, one on a phone); a long field takes the width it needs and no more. Scrolling is for lists that really are long, and those are paged. A phone is the only place a form may run past one screen, and even there it is kept as short as it can be.
+2. **Use the space that is there.** A card, form or section is as wide as the sections above and below it on the same page, not narrower. A dialog is sized to what is in it: a form laid out in columns gets a wide dialog, a one-question dialog a small one. No narrow column in the middle of an empty page, no gaps that hold nothing, no wide screen shown as a phone screen.
+3. **Check it before it is called done.** Look at the screen at 1280 by 720 and at 390 wide, in both themes, and say in the hand-over what was seen. A form that needs scrolling at 1280 by 720 is not finished, and a test checks it where it can (the whole form and its save button inside the window).
+4. **An experience people do not forget.** Beyond not being broken, every screen is built to be remembered: the next step is obvious, defaults are right so the common case needs no typing, a choice is made from the company's own lists and never typed, what a number means is shown beside it, the work in progress is never lost, and nothing makes a person wonder what to do. A screen that is merely correct is not finished. Section 13 sets the bar; this section says it is never traded away for speed.
+5. **Old screens too.** When a screen that breaks this rule is touched for any reason, it is brought up to it in the same change. Never copy a narrow or scrolling layout because the screen next to it has one.

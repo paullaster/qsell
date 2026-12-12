@@ -18,6 +18,8 @@ export interface CartLine {
   package?: { picks: unknown[]; note: string };
   /** The line is in a unit of the item (a carton), not in its base unit: `quantity` counts that unit and `listPrice` is the price of one of it. `size` is how many of the base unit it holds. */
   unit?: { id: string; code: string; size: number };
+  /** The unit of measure the item is counted in, shown beside the quantity when the line is not in another unit. */
+  unitCode?: string;
   /** What the line can be changed to: the item's price in its base unit, the base unit's code and the other units it is sold in. Only an item that has other units carries it. */
   choices?: { basePrice: number | null; baseCode: string | null; units: TileUnit[] };
 }

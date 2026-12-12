@@ -110,7 +110,7 @@ export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; 
       <ul className="space-y-2">
         {sale.lines.map((l) => (
           <li key={l.productId} className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-2" data-testid="return-line">
-            <span className="min-w-0 flex-1 break-words text-fg-strong">{l.description}<span className="block text-xs text-fg-muted">{l.remainingQuantity} of {l.soldQuantity} can still be returned · {money(l.unitPrice)} each</span></span>
+            <span className="min-w-0 flex-1 break-words text-fg-strong">{l.description}<span className="block text-xs text-fg-muted">{l.remainingQuantity} of {l.soldQuantity} <span data-testid="return-line-unit">{l.unit}</span> can still be returned · {money(l.unitPrice)} each</span></span>
             <input aria-label={`Quantity of ${l.description} returned`} type="number" inputMode="decimal" min={0} max={l.remainingQuantity} step="any" className={`${fieldClass} w-24`} value={counts[l.productId] ?? ''} onChange={(e) => setCounts((c) => ({ ...c, [l.productId]: e.target.value }))} />
           </li>
         ))}

@@ -168,7 +168,7 @@ function VendorForm({ editing, canManage, onDone, productId, setRows }: { editin
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-3 rounded-lg bg-surface-sunken p-3" aria-label={editing === null ? 'Add a vendor' : 'Change the vendor line'}>
       {editing === null ? (
-        <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createLabel="Add a vendor" choice={vendor} onChoice={setVendor} placeholder="Search by name or number" required clearable={false} />
+        <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" choice={vendor} onChoice={setVendor} placeholder="Search by name or number" required clearable={false} />
       ) : (
         <p className="text-sm font-semibold text-fg-strong">{editing.vendorName}</p>
       )}

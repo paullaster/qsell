@@ -1,4 +1,5 @@
 import type { VendorNotifier } from './notifier';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { products, users, vendorStockReturnLines, vendorStockReturns, vendors } from '@/server/db/drizzle/schema';
@@ -120,6 +121,7 @@ export class StockReturnService {
       .from(vendorStockReturnLines)
       .innerJoin(products, eq(products.id, vendorStockReturnLines.productId))
       .where(eq(vendorStockReturnLines.returnId, id));
+    const unitOf = await baseUnitCodes(this.db, lines.map((x) => x.l.productId));
     const ids = [head.r.createdBy, head.r.postedBy].filter((x): x is string => x !== null && /^[0-9a-f-]{36}$/i.test(x));
     const names = new Map((ids.length === 0 ? [] : await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids))).map((u) => [u.id, u.name]));
     const who = (x: string | null): string | null => (x === null ? null : (names.get(x) ?? 'Someone'));
@@ -127,7 +129,7 @@ export class StockReturnService {
     return {
       ret: { id: r.id, number: r.number, status: r.status, vendorId: r.vendorId, returnDate: r.returnDate, reason: r.reason, vendorReference: r.vendorReference, notes: r.notes, cancelReason: r.cancelReason, createdBy: r.createdBy },
       vendor: head.vendor,
-      lines: lines.map((x) => ({ id: x.l.id, productId: x.l.productId, name: x.name, sku: x.sku, quantity: x.l.quantity, unitCost: x.l.unitCost })),
+      lines: lines.map((x) => ({ id: x.l.id, productId: x.l.productId, name: x.name, sku: x.sku, quantity: x.l.quantity, unit: unitOf.get(x.l.productId) ?? '', unitCost: x.l.unitCost })),
       createdName: who(r.createdBy),
       postedName: who(r.postedBy),
     };

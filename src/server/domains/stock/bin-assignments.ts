@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   products,
@@ -41,6 +42,8 @@ export interface AssignmentView {
   productId: string;
   productName: string;
   sku: string;
+  /** The unit the product is counted in; the refill levels are in it. */
+  unit: string;
   binId: string;
   binCode: string;
   binTypeName: string;
@@ -96,12 +99,14 @@ export class BinAssignmentService {
       .orderBy(asc(products.name), asc(stockBinAssignments.id))
       .limit(PAGE_SIZE + 1);
     const page = pageOf(rows, PAGE_SIZE, (r) => ({ k: r.productName, id: r.a.id }));
+    const unitOf = await baseUnitCodes(this.db, page.rows.map((r) => r.a.productId));
     return {
       rows: page.rows.map(({ a, productName, sku, binCode, binActive, typeName }) => ({
         id: a.id,
         productId: a.productId,
         productName,
         sku,
+        unit: unitOf.get(a.productId) ?? '',
         binId: a.binId,
         binCode,
         binTypeName: typeName ?? 'Bin',

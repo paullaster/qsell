@@ -1,5 +1,6 @@
 'use client';
 
+import { UnitReadout } from '@/components/ui/UnitReadout';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -52,12 +53,13 @@ export function NoOrderReceiptClient({ today }: { today: string }) {
         <div className="space-y-3">
           <h2 className="text-sm font-bold text-fg-strong">What arrived</h2>
           {rows.map((r, i) => (
-            <fieldset key={r.key} className="grid grid-cols-2 gap-3 rounded-lg border border-line p-3 sm:grid-cols-4">
+            <fieldset key={r.key} className="grid grid-cols-2 gap-3 rounded-lg border border-line p-3 sm:grid-cols-5">
               <legend className="px-1 text-sm font-semibold text-fg-strong">{i + 1}</legend>
               <div className="col-span-2"><ChoicePicker label="Item" source="receiving-products" choice={r.item} onChoice={(c) => patch(r.key, { item: c })} placeholder="Name, SKU or stock code" /></div>
               <Field id={`${uid}-q${String(r.key)}`} label="Quantity"><input id={`${uid}-q${String(r.key)}`} inputMode="decimal" value={r.quantity} onChange={(e) => patch(r.key, { quantity: e.target.value })} className={fieldClass} /></Field>
+              <UnitReadout id={`${uid}-u${String(r.key)}`} choice={r.item} />
               <Field id={`${uid}-p${String(r.key)}`} label="Cost each"><input id={`${uid}-p${String(r.key)}`} inputMode="decimal" value={r.unitPrice} onChange={(e) => patch(r.key, { unitPrice: e.target.value })} className={fieldClass} /></Field>
-              {rows.length > 1 ? <div className="col-span-2 sm:col-span-4"><button type="button" className={buttonClass} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}>Remove line {i + 1}</button></div> : null}
+              {rows.length > 1 ? <div className="col-span-2 sm:col-span-5"><button type="button" className={buttonClass} onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}>Remove line {i + 1}</button></div> : null}
             </fieldset>
           ))}
           <button type="button" className={buttonClass} onClick={() => { setRows((all) => [...all, { key: next, item: null, quantity: '', unitPrice: '' }]); setNext((n) => n + 1); }}>Add another item</button>

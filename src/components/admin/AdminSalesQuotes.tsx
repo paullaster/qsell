@@ -31,6 +31,7 @@ import type {
   SalesQuote,
 } from '@/server/domains/quotes/service';
 import { QuotesTable } from './quotes/QuotesTable';
+import { proformaEmailAction, proformaPdfAction } from '@/server/domains/quotes/proforma-actions';
 import { AdminSalesQuoteTemplates } from './AdminSalesQuoteTemplates';
 import { AdminSectionTemplates } from './AdminSectionTemplates';
 
@@ -216,6 +217,32 @@ export function AdminSalesQuotes({
       setNotice(`${quote.quoteNumber} downloaded.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not generate this quotation.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** The quote's proforma invoice: made and numbered the first time, the same document afterwards. The quote is read again so its screen shows the number. */
+  const handleProforma = async (quote: SalesQuote, how: 'download' | 'email') => {
+    try {
+      setBusyId(quote.id);
+      setError(null);
+      setNotice(null);
+      if (how === 'download') {
+        const result = await proformaPdfAction(quote.id);
+        if (!result.ok) throw new Error(result.error);
+        downloadPdfBase64(result.data.pdfBase64, result.data.filename);
+        setNotice(`Proforma invoice ${result.data.proformaNumber} downloaded.`);
+      } else {
+        const result = await proformaEmailAction(quote.id);
+        if (!result.ok) throw new Error(result.error);
+        setNotice(`Proforma invoice ${result.data.proformaNumber} emailed to ${result.data.sentTo}.`);
+      }
+      // Only the open window is refreshed: someone who has already closed it is not shown it again.
+      const fresh = await getSalesQuoteAction(quote.id);
+      setDetails((open) => (open?.id === quote.id ? fresh : open));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The proforma invoice could not be prepared.');
     } finally {
       setBusyId(null);
     }
@@ -512,6 +539,9 @@ export function AdminSalesQuotes({
           }
           onConvert={() => setConverting({ id: details.id, number: details.quoteNumber })}
           onPreview={() => void handlePreview(details.id)}
+          canProforma={capabilities.canUpdate}
+          onProformaPdf={() => void handleProforma(details, 'download')}
+          onProformaEmail={() => void handleProforma(details, 'email')}
         />
       )}
 

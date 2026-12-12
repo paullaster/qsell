@@ -6,6 +6,7 @@ import { QuoteDetails } from './QuoteDetails';
 
 const quote = {
   id: 'q1',
+  proforma: null,
   quoteNumber: 'QT-0001',
   status: 'draft',
   customerName: 'Buyer',

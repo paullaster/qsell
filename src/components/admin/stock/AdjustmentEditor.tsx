@@ -413,7 +413,6 @@ export function AdjustmentEditor({ form, initial, startWith = null }: { form: Ad
 function LineCard({ line: l, index, form, binMode, place, result, current, onChange, onRemove, documentReason }: { line: EditLine; index: number; form: AdjustmentFormView; binMode: string; place: Choice | null; result: AdjustLineResult | undefined; current: boolean; onChange: (over: Partial<EditLine>) => void; onRemove: () => void; documentReason: Choice | null }) {
   const modes = form.policy.allowSetMode ? MODES : MODES.filter((m) => m.value !== 'set');
   const hasUnits = form.policy.otherUnits && l.item.units.length > 0;
-  const unitName = l.unit === null ? l.item.baseUnit.name : l.unit.label;
   const direction = ({ in: 'gain', out: 'loss', set: null } as const)[l.mode];
   const showCost = (l.mode === 'in' || l.mode === 'set') && form.policy.gainCostRule !== 'item_cost';
   const usesBins = binMode !== 'off';
@@ -435,20 +434,25 @@ function LineCard({ line: l, index, form, binMode, place, result, current, onCha
         <SegmentedChoice label={`How ${l.item.name} changes`} hideLabel value={l.mode} options={modes} onChange={(mode) => onChange({ mode, reason: null })} />
         <label className="block text-sm font-medium text-fg">
           <span className="sr-only">{`Quantity of ${l.item.name}`}</span>
-          <span aria-hidden>{l.mode === 'set' ? 'Really there' : 'Quantity'} ({unitName})</span>
+          <span aria-hidden>{l.mode === 'set' ? 'Really there' : 'Quantity'}</span>
           <input type="number" inputMode="decimal" min={0} step="any" className={`${fieldClass} mt-1`} value={l.quantity} onChange={(e) => onChange({ quantity: e.target.value })} aria-label={`Quantity of ${l.item.name}`} data-testid="adjust-quantity" />
         </label>
         {hasUnits ? (
           <ChoicePicker
             key={l.item.id}
-            label="In"
+            label="Unit"
             source="stock-adjust-units"
             filters={{ product: l.item.id }}
             choice={l.unit ?? { id: l.item.baseUnit.id, label: l.item.baseUnit.name }}
             onChoice={(c) => onChange({ unit: c === null || c.id === l.item.baseUnit.id ? null : c })}
             placeholder={l.item.baseUnit.name}
           />
-        ) : null}
+        ) : (
+          <div className="block text-sm font-medium text-fg">
+            Unit
+            <output className={`${fieldClass} mt-1 block min-h-[2.5rem] bg-surface-raised text-fg-muted`}>{l.item.baseUnit.name}</output>
+          </div>
+        )}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <ChoicePicker

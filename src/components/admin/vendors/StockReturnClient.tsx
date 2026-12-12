@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -49,9 +50,12 @@ function View({ data }: { data: Data }) {
         {r.notes === null ? null : <p className="text-sm text-fg">{r.notes}</p>}
         {r.cancelReason === null ? null : <p className="text-sm text-fg">Cancelled: {r.cancelReason}</p>}
         {data.postedName === null ? null : <p className="text-sm text-fg">Posted by {data.postedName}.</p>}
-        <ul className="divide-y divide-line text-sm" aria-label="Stock going back">
-          {data.lines.map((l) => <li key={l.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{l.name} <span className="text-xs text-fg-muted">{l.sku}</span></span><span className="tabular-nums">{l.quantity} at {l.unitCost}</span></li>)}
-        </ul>
+        <DocumentLines
+          label="Stock going back"
+          numbered={false}
+          money={(n) => n.toFixed(2)}
+          lines={data.lines.map((l) => ({ name: l.name, sku: l.sku, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitCost) }))}
+        />
         {r.status === 'posted' ? <p className="text-xs text-fg-muted">The vendor’s credit note settles the money: record it under Credit memos from vendors.</p> : null}
       </section>
       {r.status === 'draft' && data.can.post ? (

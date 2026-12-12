@@ -43,8 +43,10 @@ export interface ReceiptDocument {
 
 export interface ReceiptItem {
   description: string;
-  /** "35 PCS", or empty for a line that has no quantity (a payment on a sale whose lines are not known). */
+  /** "35", or empty for a line that has no quantity (a payment on a sale whose lines are not known). The unit of measure is its own column. */
   quantity: string;
+  /** "PCS", "KG": the unit the item was sold in; empty when none is recorded. */
+  unit: string;
   unitPrice: string | null;
   amount: string;
 }
@@ -104,7 +106,7 @@ function itemsOf(live: Live[]): Pick<ReceiptDocument, 'items' | 'moreItems' | 'i
     const lines = a.ref?.lines ?? [];
     if (lines.length === 0) {
       // The sale's lines are not known: say what was paid, not which document it was.
-      items.push({ description: 'Goods and services sold', quantity: '', unitPrice: null, amount: a.amount });
+      items.push({ description: 'Goods and services sold', quantity: '', unit: '', unitPrice: null, amount: a.amount });
       totalCents += toCents(a.amount);
       continue;
     }
@@ -114,7 +116,8 @@ function itemsOf(live: Live[]): Pick<ReceiptDocument, 'items' | 'moreItems' | 'i
     for (const l of shown) {
       items.push({
         description: `${l.name}${l.gift ? ' (free gift)' : ''}`,
-        quantity: has(l.unit ?? undefined) ? `${trimQuantity(l.quantity)} ${l.unit ?? ''}` : trimQuantity(l.quantity),
+        quantity: trimQuantity(l.quantity),
+        unit: has(l.unit ?? undefined) ? (l.unit ?? '') : '',
         unitPrice: l.unitPrice,
         amount: l.total,
       });

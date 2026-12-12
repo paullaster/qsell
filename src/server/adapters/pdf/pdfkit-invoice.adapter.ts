@@ -50,14 +50,15 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
     }
     return new Promise((resolve, reject) => {
       const isProforma = payload.documentType !== 'tax_invoice';
-      const isQuote = payload.documentType === 'sales_quote';
+      const isQuotation = payload.documentType === 'sales_quote';
+      const isQuote = isQuotation || payload.quoteLayout === true;
       const layout = resolveDocumentLayouts(
         payload.company.documentLayouts,
         payload.company.invoiceFooterNote ?? '',
       )[isQuote ? 'quote' : 'invoice'];
       let title = usable(payload.documentTitle) ? payload.documentTitle.toUpperCase() : 'TAX INVOICE';
       let docLabel = 'Invoice No.';
-      if (isQuote) {
+      if (isQuotation) {
         title = 'SALES QUOTATION';
         docLabel = 'Quote No.';
       } else if (isProforma) {
@@ -316,10 +317,12 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
 
         // Column widths follow the width of the paper, so the same table fits A4, A5 and anything wider than a slip.
         const colScale = CONTENT_W / 511;
+        // Quantity, unit of measure and unit price are three columns of their own, in that order.
         const cols = {
-          desc: { x: M, w: 282 * colScale },
-          qty: { x: M + 282 * colScale, w: 36 * colScale },
-          unit: { x: M + 318 * colScale, w: 90 * colScale },
+          desc: { x: M, w: 234 * colScale },
+          qty: { x: M + 234 * colScale, w: 42 * colScale },
+          uom: { x: M + 276 * colScale, w: 48 * colScale },
+          unit: { x: M + 324 * colScale, w: 84 * colScale },
           amount: { x: M + 408 * colScale, w: CONTENT_W - 408 * colScale },
         };
 
@@ -333,6 +336,11 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           doc.text('QTY', cols.qty.x, atY + 7, {
             width: cols.qty.w,
             align: 'right',
+            lineBreak: false,
+          });
+          doc.text('UNIT', cols.uom.x + 8, atY + 7, {
+            width: cols.uom.w - 8,
+            align: 'left',
             lineBreak: false,
           });
           doc.text('UNIT PRICE', cols.unit.x, atY + 7, {
@@ -388,16 +396,17 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           doc.text(row.name, cols.desc.x + 6 + indent, textY, {
             width: cols.desc.w - 8 - indent,
           });
-          doc.text(
-            usable(row.unit) ? `${String(row.quantity)} ${row.unit}` : String(row.quantity),
-            cols.qty.x,
-            textY,
-            {
-              width: cols.qty.w,
-              align: 'right',
+          doc.text(String(row.quantity), cols.qty.x, textY, {
+            width: cols.qty.w,
+            align: 'right',
+            lineBreak: false,
+          });
+          if (usable(row.unit))
+            doc.text(row.unit, cols.uom.x + 8, textY, {
+              width: cols.uom.w - 8,
+              align: 'left',
               lineBreak: false,
-            },
-          );
+            });
           doc.text(money(row.unitPrice, payload.currency), cols.unit.x, textY, {
             width: cols.unit.w,
             align: 'right',
@@ -546,7 +555,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             .text(payload.paymentDetails, M, y, { width: CONTENT_W });
           y = doc.y + 10;
         }
-        if (isProforma && !isQuote) {
+        if (isProforma && !isQuotation) {
           if (y > PAGE_H - 160) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -630,12 +639,12 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
 
         let footerNote =
           'This is a computer-generated tax invoice. Keep for your records and KRA compliance.';
-        if (isQuote) {
+        if (isQuotation) {
           footerNote =
             'This quotation is subject to the stated validity and terms. It is not a tax invoice or confirmation of payment.';
         } else if (isProforma) {
           footerNote =
-            'This proforma invoice is a quotation for payment. It is not a tax invoice and does not confirm receipt of funds.';
+            'This proforma invoice is a request for payment. It is not a tax invoice and does not confirm receipt of funds. The tax invoice is issued once the sale is confirmed.';
         }
         if (customFooter === '') {
           doc.fillColor(muted).font('Helvetica').fontSize(8);

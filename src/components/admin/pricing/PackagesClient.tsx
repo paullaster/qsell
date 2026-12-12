@@ -1,5 +1,6 @@
 'use client';
 
+import { UnitReadout } from '@/components/ui/UnitReadout';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { packagesScreenAction, removePackageAction, savePackageAction } from '@/server/domains/pricing/package-actions';
@@ -98,7 +99,7 @@ const draftOf = (pkg: PackageView): Draft => ({
     categoryDifference: String(slot.categoryDifference),
     categoryOwnPrice: slot.categoryOwnPrice === null ? '' : String(slot.categoryOwnPrice),
     categoryQuantity: String(slot.categoryQuantity),
-    options: slot.source === 'category' ? [] : slot.options.map((o) => ({ key: o.id, choice: { id: o.productId, label: o.name }, quantity: String(o.quantity), difference: String(o.difference), ownPrice: o.ownPrice === null ? '' : String(o.ownPrice), isDefault: o.isDefault, weight: o.weight === null ? '' : String(o.weight) })),
+    options: slot.source === 'category' ? [] : slot.options.map((o) => ({ key: o.id, choice: { id: o.productId, label: o.name, meta: { unit: o.unit } }, quantity: String(o.quantity), difference: String(o.difference), ownPrice: o.ownPrice === null ? '' : String(o.ownPrice), isDefault: o.isDefault, weight: o.weight === null ? '' : String(o.weight) })),
   })),
 });
 
@@ -367,11 +368,12 @@ function Editor({ initial, onCancel, onSaved }: { initial: Draft; onCancel: () =
             <>
             <ul className="space-y-2">
               {slot.options.map((option, oi) => (
-                <li key={option.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line bg-surface-sunken p-3 sm:grid-cols-6">
+                <li key={option.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line bg-surface-sunken p-3 sm:grid-cols-7">
                   <div className="sm:col-span-2">
                     <ChoicePicker label={`Product, slot ${String(si + 1)} option ${String(oi + 1)}`} source="package-option-products" choice={option.choice} onChoice={(c) => setOption(slot.key, option.key, { choice: c })} placeholder="Search products…" required />
                   </div>
                   <Field id={`${uid}-q-${option.key}`} label={`Quantity, slot ${String(si + 1)} option ${String(oi + 1)}`}><input id={`${uid}-q-${option.key}`} className={fieldClass} inputMode="decimal" value={option.quantity} onChange={(e) => setOption(slot.key, option.key, { quantity: e.target.value })} /></Field>
+                  <UnitReadout id={`${uid}-u-${option.key}`} label={`Unit, slot ${String(si + 1)} option ${String(oi + 1)}`} choice={option.choice} />
                   {summed ? (
                     <Field id={`${uid}-p-${option.key}`} label={`Fixed price, slot ${String(si + 1)} option ${String(oi + 1)}`} hint="Empty: the product's selling price."><input id={`${uid}-p-${option.key}`} className={fieldClass} inputMode="decimal" value={option.ownPrice} onChange={(e) => setOption(slot.key, option.key, { ownPrice: e.target.value })} /></Field>
                   ) : (

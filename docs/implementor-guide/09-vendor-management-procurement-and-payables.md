@@ -101,6 +101,7 @@ graph TD
 ### 4. Received Goods / RGN (`/admin/vendors/receipts`)
 - Goods Receipt Note (RGN):
   - **Where a delivery starts.** *New received goods note* (and the *Receive goods* button on an item in Stock levels) opens the orders still waiting for goods, soonest due first, late ones marked, with a search by order or vendor and paging. From an item, only the orders that still expect that item are listed, with how much of it is still to come; *Show every order* lifts that. Choosing an order opens the receiving form. A note is always made against an order.
+  - **Adding a vendor from a form.** *Add a vendor* in a vendor picker (an order, a payment, a contract, a requisition) opens the new-vendor window over the form. When the vendor is saved the window closes and the form carries on with the new vendor already chosen; nothing typed on the form is lost. *Country* and *Currency* are chosen from lists, not typed: the countries come from Setup, Places, the currencies from those the company has switched on, and choosing a country offers its usual currency when the company has it. A country that is not on the list, or a currency that is not switched on, is refused.
   - **Counting in a case, pack or other unit.** An item that is also kept in other units shows *Counted in* on its line. Choose the unit the delivery was counted in and type what arrived and what was refused in that unit; the line says what it comes to ("1 Case = 5 Piece"), and the stock goes in as the item's own unit. The unit is looked up on the server from the item's own units, never taken from the screen. A count the item's own unit cannot hold (half a case of 5 pieces) is refused, saying why. Switched off in *Settings and Configuration, Inventory, Receiving goods*.
   - **Where the goods go.** When stock is kept by location, *Goods go into* names the place; left empty, the place set in *Receiving goods* is used, else the default location. The place is kept on the note, and a reversal takes the stock out of the same place. A place that is not in use, or not the company's, is refused.
   - **Which bin.** When that place uses bins, each line asks *Put into bin* (a bin of that place; left empty, the put-away rules choose) and, for a product followed by batch, the batch and expiry date. A bin of another place is refused.
@@ -179,17 +180,25 @@ graph TD
 
 ### Purchase Order Form Fields (`/admin/vendors/orders/new`)
 
+Write the order top to bottom, then press *Save the draft* under the lines. Sending it for approval comes after it is saved, from the order's own page.
+
 | Field Label | Purpose | Type & Format | Required? | Validation Rules & Hints |
 |---|---|---|---|---|
-| **Vendor** | Selected supplier. | Lookup Autocomplete | **Required** | Must be an active, approved vendor. |
-| **PO Number** | Sequence code. | Text (Auto-generated) | System | e.g. `PO-2026-0038`. |
-| **Delivery Location** | Destination warehouse. | Dropdown | **Required** | Warehouse receiving the physical shipment. |
-| **Promised Date** | Expected arrival date. | Date (YYYY-MM-DD) | **Required** | Used for vendor scorecard on-time tracking. |
-| **Payment Terms** | Credit agreement. | Dropdown | **Required** | e.g. *Advance Payment*, *Cash on Delivery*, *Net 30*. |
-| **Product Line: SKU** | Item to purchase. | Lookup Autocomplete | **Required** | Must be an active product or raw material. |
-| **Product Line: Qty** | Ordered quantity. | Decimal / Integer | **Required** | Must be $> 0$. |
-| **Product Line: Unit Cost** | Purchase price per unit. | Currency (KES) | **Required** | Pre-populated from vendor contract or last price. |
-| **Product Line: Tax** | VAT rate on purchase. | Dropdown | **Required** | 16% Input VAT, Zero-Rated, or Exempt. |
+| **Vendor** | The supplier. | List (searched as you type), with *Add a vendor* and *View all vendors* | **Required** | A vendor added from here closes its window and is chosen on the order at once. Choosing a vendor fills *Currency* and *Payment terms* if they are still empty. |
+| **Category** | What is being bought, for qualification and spend. | List | **Required** | The vendor must be qualified in it, or the order is sent with a reason by someone allowed to. |
+| **Currency** | The currency of the order. | List of the currencies switched on | **Required** | Starts as the vendor's currency, or the company's when the vendor has none. Can be changed. |
+| **Order date** | The date of the order. | Date | **Required** | Today to begin with. |
+| **Expected delivery** | When the goods are wanted. | Date | Optional | Used to tell whether a delivery came late, in *How vendors delivered*. |
+| **Payment terms** | The credit agreement. | Text | Optional | Starts as the vendor's days of credit (for example *30 days*), or *Payment on delivery* for none. |
+| **Delivery terms**, **Notes for the vendor** | What the vendor is told. | Text | Optional | Printed on the order the vendor sees. |
+| **Why this order is not from a request for quotation** | The reason, when no quotation round was held. | Text | When the order is above the company's limit | Shown only on an order not made from a request. |
+| **Requires an advance payment** | Marks an order paid in part before delivery. | Tick box | Optional | Only people allowed to flag it can change it; it is approved with the order. |
+| **Line: Stock item** | Ties the line to an item so receiving puts the goods into stock. | List | Optional | Choosing an item fills the description, the **unit the item is usually bought in** (its own unit when none is set), a **price for one of that unit** (the last price paid to this vendor, else the item's cost), and the item's tax. *Unit* then offers only that item's own units: its own unit and its cases and packs. **Choosing another unit restates the price** by the two sizes (a case of 12 costs twelve times a piece); the buyer can still change the price. |
+| **Line: Description** | What is ordered. | Text, 2 to 300 characters | **Required** | |
+| **Line: Quantity**, **Unit**, **Unit price** | How much, in what, at what price. | Number above zero (three decimals); list; amount | **Required** | *Unit* of a stock item is one of the item's own units; any other line chooses from the units of measure (Settings, Inventory, Units), starting with the piece. The server fixes how many of the item's own unit one of the line's unit holds when the line is saved, and the unit of a line cannot be changed once goods were received or invoiced on it. *Unit price* is for one unit, before discount and tax. |
+| **Line: Discount** | The vendor's reduction on this line. | A figure, read as a percentage or as an amount (choose **%** or the order's currency beside it) | Optional | Switching between the two carries the figure across, and the other reading is shown under it ("Takes 500.00 off", "That is 5% of the line"). It comes off quantity × unit price before tax. A discount in money cannot be more than the line, and the order keeps both the amount and its percentage, so the total agrees to the cent. |
+| **Line: Tax** | The tax added to the line. | List of the company's own taxes (Taxes) that are added to a price, with *Add a tax* | **Required** | Starts as the stock item's tax, else the company's usual one. The rate is read from the tax on the server, never from the screen; a tax that is included in the price is not offered, because an order is written at the price before tax. Zero-rated and exempt goods have a tax of their own to choose. An order written before taxes were chosen shows its old rate as *as first written* and keeps it until another tax is chosen. |
+| **Line total** | What the line comes to. | Worked out under the line as you type | System | Quantity × price, less the discount, plus tax. |
 
 ### Supplier Invoice Matching Fields (`/admin/vendors/invoices/[id]`)
 
@@ -268,3 +277,7 @@ graph TD
 | 3 | Enter a Supplier Invoice with mismatched quantities. | System flags quantity discrepancy and blocks posting until reconciled. | [ ] |
 | 4 | Test Anti-Fraud Bank Change Workflow. | Change triggers telephone call-back requirement and 72-hour cool-off. | [ ] |
 | 5 | Post a Payment Voucher with Withholding Tax (WHT). | 2% VAT or 5% WHT deducted; KRA certificate generated. | [ ] |
+
+### An order in a case or pack, from order to books
+
+An order line in a case or pack runs through the whole purchase in that unit: the order, the quantity still to come, the received goods note, the supplier invoice, the credit note and the amount posted are all in cases, so quantity times price is the money on the order. Only stock is kept in the item's own unit. When the note is posted, stock goes up by the cases times their size (3 cases of 5 add 15 pieces), the item's cost is the price of a case divided by its size, a reversal or a return to the vendor takes the pieces back out, a charge on the note is spread over the pieces, and *On order* on the item card and in reorder planning counts pieces. At the dock a line in cases is counted in cases to begin with; the goods can be counted in pieces instead and the note converts them.

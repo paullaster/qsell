@@ -251,7 +251,8 @@ export function DiscountSimulator({
               <thead className="border-b border-line text-fg-muted">
                 <tr>
                   <th className="py-2 pr-3">Product</th>
-                  <th className="py-2 pr-3 text-right">Qty</th>
+                  <th className="py-2 pr-3 text-right">Quantity</th>
+                  <th className="py-2 pr-3">Unit</th>
                   <th className="py-2 pr-3 text-right">Before</th>
                   <th className="py-2 pr-3 text-right">After</th>
                   <th className="py-2">What happened</th>
@@ -262,6 +263,7 @@ export function DiscountSimulator({
                   <tr key={l.productId} className="align-top">
                     <td className="py-2 pr-3 font-semibold text-fg-strong">{l.name}</td>
                     <td className="py-2 pr-3 text-right font-mono">{l.quantity}</td>
+                    <td className="py-2 pr-3 text-fg-muted">{l.unit}</td>
                     <td className="py-2 pr-3 text-right font-mono">{money(l.lineTotalBefore)}</td>
                     <td className="py-2 pr-3 text-right font-mono font-semibold">
                       {money(l.lineTotalAfter)}
@@ -317,7 +319,7 @@ export function DiscountSimulator({
             <ul className="text-sm text-emerald-700">
               {result.gifts.map((g, i) => (
                 <li key={i}>
-                  Free gift: {g.quantity} × {g.productName} (worth {money(g.value)}) from {g.code}
+                  Free gift: {[g.productName, String(g.quantity), g.unit].filter((x) => x !== '').join('  ')} (worth {money(g.value)}) from {g.code}
                 </li>
               ))}
             </ul>

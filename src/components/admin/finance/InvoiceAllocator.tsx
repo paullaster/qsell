@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { receiptApplyOptionsAction } from '@/server/domains/finance/receivables/actions';
 import { chosenCents, fillOldest, fromCents, toCents, type OpenInvoiceView } from '@/lib/receipt-detail';
 import { buttonClass, fieldClass, money, attempt } from './ui';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 /**
  * Lets a person say exactly which of a customer's unpaid invoices a payment goes to, and how much of it to each. Each invoice shows
@@ -86,17 +87,6 @@ export function InvoiceAllocator({
               <div className="min-w-0">
                 <p className="text-sm font-bold text-fg-strong break-words">{inv.documentNo}</p>
                 {inv.order !== null ? <p className="text-xs text-fg-muted">{inv.order}</p> : null}
-                {inv.lines.length > 0 ? (
-                  <details className="mt-1 text-xs text-fg">
-                    <summary className="min-h-10 cursor-pointer py-2 text-indigo-600">{inv.lines.length + inv.moreLines} {inv.lines.length + inv.moreLines === 1 ? 'item' : 'items'}</summary>
-                    <ul className="space-y-0.5">
-                      {inv.lines.map((l, i) => (
-                        <li key={`${l.text}-${String(i)}`} className="flex justify-between gap-3"><span className="min-w-0 break-words">{l.text}</span><span className="tabular-nums">{money(l.total)}</span></li>
-                      ))}
-                      {inv.moreLines > 0 ? <li className="text-fg-muted">and {inv.moreLines} more</li> : null}
-                    </ul>
-                  </details>
-                ) : null}
               </div>
               <div className="mt-2 text-xs text-fg md:mt-0 md:text-right">
                 <p>Due {inv.dueDate ?? '—'}</p>
@@ -114,6 +104,19 @@ export function InvoiceAllocator({
                   autoComplete="off"
                 />
               </div>
+              {inv.lines.length > 0 ? (
+                <details className="mt-1 text-xs text-fg md:col-span-3">
+                  <summary className="min-h-10 cursor-pointer py-2 text-indigo-600">{inv.lines.length + inv.moreLines} {inv.lines.length + inv.moreLines === 1 ? 'item' : 'items'}</summary>
+                  <div className="my-2">
+                    <DocumentLines
+                      label={`Lines of ${inv.documentNo}`}
+                      money={(n) => money(n.toFixed(2))}
+                      moreLines={inv.moreLines}
+                      lines={inv.lines.map((l) => ({ name: l.name, sku: l.sku, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitPrice), total: Number(l.total), gift: l.gift }))}
+                    />
+                  </div>
+                </details>
+              ) : null}
             </li>
           );
         })}

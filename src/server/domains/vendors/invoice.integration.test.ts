@@ -412,6 +412,24 @@ describe.skipIf(!has(url))('supplier invoices (database)', () => {
       expect(entries.map((e) => [no(e.accountId), Number(e.debit), Number(e.credit)]).sort()).toEqual([['1410', 160, 0], ['2110', 0, 1160], ['6200', 1000, 0]].sort());
     });
 
+    it('books goods bought in a case for the money on the order, while the stock stays in pieces', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const [cs] = await db.insert(schema.unitsOfMeasure).values({ code: `CS${run}${String(++seq)}`.toUpperCase(), name: `Case ${run} ${String(seq)}`, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id, code: schema.unitsOfMeasure.code });
+      await db.insert(schema.productUnits).values({ productId: prod, unitId: required(cs).id, qtyPerBase: '6' });
+      // 5 cases at 60 a case, with 16% tax: 348.00.
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '5', unit: required(cs).code, unitPrice: '60', discountPercent: '0' })], { confirm: true });
+      const line = required(order.lines[0]);
+      const note = dn();
+      await receive(order.id, [rl(line, '5')], note);
+      expect((await db.select().from(schema.products).where(eq(schema.products.id, prod)))[0]?.stockQuantity).toBe(30);
+      const inv = await approved({ v, prod, order, line, note }, '60');
+      expect(await codeOf(c.invoicePosting.post(staff('finance'), inv.id))).toBe('OK');
+      expect(required((await db.select().from(schema.supplierInvoices).where(eq(schema.supplierInvoices.id, inv.id)))[0])).toMatchObject({ state: 'posted', total: '348.00' });
+      const [goods] = await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.poLineId, line));
+      expect(goods?.invoicedQuantity).toBe('5.000');
+    });
+
     it('posts the invoice, the vendor’s ledger entry and the journal together, counts the goods as invoiced, and never changes again', async () => {
       const s = await setup({ discount: '0' });
       const inv = await approved(s);

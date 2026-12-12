@@ -445,7 +445,10 @@ test.describe('the item card', () => {
     await choice.locator('[data-unit="BOX"]').click();
     await expect(choice.locator('[data-unit="BOX"]')).toHaveAttribute('aria-checked', 'true');
     await expect(choice.locator('[data-unit="BOX"]')).toContainText('1,300');
-    await expect(page.getByTestId('unit-words')).toContainText('108.33 each');
+    // The price at the top follows the unit chosen, and the line under it names what one piece costs.
+    await expect(page.getByTestId('unit-price')).toContainText('1,300');
+    await expect(page.getByTestId('unit-words')).toContainText(/108\.33 per \w+/);
+    await expect(page.getByTestId('unit-words')).not.toContainText('each');
     await expect(page.getByTestId('unit-words')).toContainText('Saves');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
@@ -467,8 +470,7 @@ test.describe('the item card', () => {
     await page.goto('/checkout');
     await expect(page.getByRole('heading', { name: 'Checkout', level: 1 })).toBeVisible({ timeout: 30_000 });
     const summary = page.getByRole('list', { name: 'Items in your order' });
-    await expect(summary).toContainText('2 × ', { timeout: 30_000 });
-    await expect(summary).toContainText('of 12 at', { timeout: 30_000 });
+    await expect(summary).toContainText(/\b2\b.*of 12/, { timeout: 30_000 });
     await expect(summary).toContainText('2,600');
     await noHorizontalScroll(page);
 

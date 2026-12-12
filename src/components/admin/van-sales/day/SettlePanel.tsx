@@ -42,7 +42,7 @@ function ShortageRow({ shortage: s, screen, run }: { shortage: ShortageView; scr
   return (
     <li className="space-y-2 rounded-lg border border-line p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 basis-40 text-sm"><span className="font-semibold text-fg-strong">{s.productName}</span> <span className="text-fg-muted">{s.quantity} missing · {kes(s.value)} at cost</span></span>
+        <span className="min-w-0 flex-1 basis-40 text-sm"><span className="font-semibold text-fg-strong">{s.productName}</span> <span className="text-fg-muted">missing <span className="tabular-nums text-fg">{s.quantity}</span> <span className="font-semibold text-fg">{s.unit}</span> · {kes(s.value)} at cost</span></span>
         {s.decided ? <Chip tone="gray">{s.decision === 'charge_rep' ? 'Written off, charged to the rep' : 'Written off'}</Chip> : <Chip tone="amber">To decide</Chip>}
       </div>
       {s.decided ? <p className="text-xs text-fg-muted">{s.reason}{s.decidedByName === null ? '' : ` · ${s.decidedByName}`}{s.chargedAmount === null ? '' : ` · ${kes(s.chargedAmount)} charged`}</p> : null}

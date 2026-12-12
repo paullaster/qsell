@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categories, customerGroups, packageAudiences, packageOptions, packageSlots, productKitComponents, productKits, productPackages, products } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
@@ -20,6 +21,8 @@ export interface PackageOptionView {
   name: string;
   sku: string;
   quantity: number;
+  /** The unit the quantity is counted in: the product's own. */
+  unit: string;
   difference: number;
   /** A fixed price per pick for this package; null means the product's own selling price. */
   ownPrice: number | null;
@@ -290,6 +293,7 @@ export class PackageConfigService {
       categoryIds.length === 0 ? Promise.resolve([]) : this.db.select({ id: categories.id, name: categories.name }).from(categories).where(inArray(categories.id, [...new Set(categoryIds)])),
     ]);
     const categoryName = new Map(categoryNames.map((c) => [c.id, c.name]));
+    const unitOf = await baseUnitCodes(this.db, [...options.map((o) => o.productId), ...[...byCategory.values()].flatMap((ps) => ps.map((p) => p.id))]);
     return packages.map((pkg) => {
       const mySlots = slots.filter((s) => s.packageId === pkg.id).map((slot): PackageSlotView => ({
         id: slot.id,
@@ -312,6 +316,7 @@ export class PackageConfigService {
               name: p.name,
               sku: p.sku,
               quantity: Number(slot.categoryQuantity),
+              unit: unitOf.get(p.id) ?? '',
               difference: Number(slot.categoryDifference),
               ownPrice: slot.categoryOwnPrice === null ? null : Number(slot.categoryOwnPrice),
               isDefault: false,
@@ -330,6 +335,7 @@ export class PackageConfigService {
             name: o.name,
             sku: o.sku,
             quantity: o.quantity,
+            unit: unitOf.get(o.productId) ?? '',
             difference: Number(o.difference),
             ownPrice: o.ownPrice === null ? null : Number(o.ownPrice),
             isDefault: o.isDefault,

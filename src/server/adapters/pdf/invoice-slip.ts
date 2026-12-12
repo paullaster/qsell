@@ -4,7 +4,6 @@ import type { SlipModel } from './pdfkit-slip.adapter';
 
 const figure = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (n: number, currency: string): string => `${currency} ${figure(n)}`;
-const qty = (n: number, unit?: string | null): string => `${String(Math.round(n * 1000) / 1000)}${usable(unit) ? ` ${unit}` : ''}`;
 
 const TITLES: Record<InvoicePayload['documentType'], string> = {
   tax_invoice: 'Tax invoice',
@@ -19,7 +18,7 @@ export function invoiceSlip(payload: InvoicePayload): SlipModel {
   const taxRows = payload.taxRows ?? (payload.tax > 0 ? [{ label: orElse(payload.taxLabel, 'Tax'), amount: payload.tax }] : []);
   const items = payload.items
     .filter((i) => i.kind !== 'section')
-    .map((i) => ({ description: i.name, quantity: `${qty(i.quantity, i.unit)} × ${figure(i.unitPrice)}`, amount: figure(i.totalPrice) }));
+    .map((i) => ({ description: i.name, quantity: String(Math.round(i.quantity * 1000) / 1000), unit: usable(i.unit) ? i.unit : '', price: figure(i.unitPrice), amount: figure(i.totalPrice) }));
   const totals: [string, string, boolean][] = [['Subtotal', money(payload.subtotal, currency), false]];
   for (const row of taxRows) totals.push([row.label, money(row.amount, currency), false]);
   if (payload.shippingFee > 0) totals.push(['Delivery', money(payload.shippingFee, currency), false]);
@@ -35,7 +34,7 @@ export function invoiceSlip(payload: InvoicePayload): SlipModel {
     facts: [
       ['No.', payload.invoiceNumber],
       ['Date', payload.issuedAt.slice(0, 10)],
-      ['Order', payload.orderNumber],
+      [payload.quoteLayout === true ? 'Quote' : 'Order', payload.orderNumber],
       ['Customer', payload.customer.name],
       ...(usable(payload.customer.kraPin) ? [['Customer PIN', payload.customer.kraPin] as [string, string]] : []),
       ...(payload.documentType === 'tax_invoice' ? [['Payment', payload.paymentStatus] as [string, string]] : []),

@@ -92,7 +92,7 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
     await settleFinanceBacklog(c.finance);
   }, 60_000);
 
-  const order = async (productId: string, quantity: number, over: { received?: number; cancelled?: number; status?: string } = {}) => {
+  const order = async (productId: string, quantity: number, over: { received?: number; cancelled?: number; status?: string; unitSize?: string } = {}) => {
     const [po] = await db
       .insert(schema.purchaseOrders)
       .values({
@@ -116,6 +116,7 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
       unitPrice: '10',
       receivedQuantity: String(over.received ?? 0),
       cancelledQuantity: String(over.cancelled ?? 0),
+      unitSize: over.unitSize ?? '1',
     } as never);
     // Released orders are guarded in the database: they cannot be deleted, so these rows stay (each is for an item of its own).
     if ((over.status ?? 'sent') !== 'draft') await db.update(schema.purchaseOrders).set({ status: (over.status ?? 'sent') as never }).where(eq(schema.purchaseOrders.id, id));
@@ -183,6 +184,15 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ ordered: 20, received: 5, cancelled: 3, open: 12, expectedDate: '2026-12-20' });
     expect((await facts.header(companyId, p))?.onOrder).toBe(12);
+  });
+
+  it('counts what is still to come in the item’s own unit when the order is in a case', async () => {
+    const p = await newProduct();
+    // 10 cases of 6, 4 received: 36 pieces still to come.
+    await order(p, 10, { received: 4, unitSize: '6' });
+    const rows = await facts.onOrder(companyId, p);
+    expect(rows[0]).toMatchObject({ ordered: 60, received: 24, open: 36 });
+    expect((await facts.header(companyId, p))?.onOrder).toBe(36);
   });
 
   it('gives the average cost, the last receipt and what the stock is worth', async () => {

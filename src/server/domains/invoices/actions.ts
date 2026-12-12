@@ -12,8 +12,10 @@ import type {
   InvoiceDocumentType,
 } from '@/server/domains/invoices/service';
 
+/** A proforma invoice is made from a quote, never from an order; asking for one here is refused rather than answered with a tax invoice. */
 function parseDocumentType(documentType?: InvoiceDocumentType): InvoiceDocumentType {
-  if (documentType === 'proforma' || documentType === 'delivery_invoice') return documentType;
+  if (documentType === 'proforma') throw new Error('A proforma invoice is made from a quote, never from an order. Use the tax invoice.');
+  if (documentType === 'delivery_invoice') return documentType;
   return 'tax_invoice';
 }
 
@@ -21,8 +23,7 @@ function parseDocumentType(documentType?: InvoiceDocumentType): InvoiceDocumentT
  * Staff may issue a tax invoice whenever their rules allow. Anyone else (the shopper, who holds only the order's id) may only for an
  * order that was paid, or one whose payment is not due now (on account, pay on delivery), and never for one cancelled or failed.
  */
-async function assertMayIssue(orderId: string, documentType: InvoiceDocumentType): Promise<void> {
-  if (documentType === 'proforma') return;
+async function assertMayIssue(orderId: string): Promise<void> {
   if ((await auth())?.user.isStaff === true) return;
   const order = await getContainer().orders.getById(orderId);
   if (order === null) throw new Error('Order not found');
@@ -42,7 +43,7 @@ export async function generateInvoicePdfAction(
 ): Promise<GeneratedInvoice> {
   if (orderId === '') throw new Error('orderId is required');
   const { invoices } = getContainer();
-  await assertMayIssue(orderId, parseDocumentType(documentType));
+  await assertMayIssue(orderId);
   const type = parseDocumentType(documentType);
   const result = await invoices.generatePdf(orderId, type, await printingFor(orderId, type, 'download'));
   revalidatePath('/admin/orders');
@@ -55,7 +56,7 @@ export async function emailInvoiceAction(
 ): Promise<GeneratedInvoice> {
   if (orderId === '') throw new Error('orderId is required');
   const { invoices } = getContainer();
-  await assertMayIssue(orderId, parseDocumentType(documentType));
+  await assertMayIssue(orderId);
   const type = parseDocumentType(documentType);
   const result = await invoices.generateAndEmail(orderId, type, await printingFor(orderId, type, 'email'));
   revalidatePath('/admin/orders');

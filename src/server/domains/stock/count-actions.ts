@@ -1,5 +1,6 @@
 'use server';
 
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { decisionLog, stockBins, stockDocuments, stockLocations, users } from '@/server/db/drizzle/schema';
@@ -41,6 +42,8 @@ export interface CountLineView {
   countedByName: string | null;
   countedAt: string | null;
   variance: number | null;
+  /** The unit of measure the quantities are counted in, for its own column. */
+  unit: string;
 }
 
 export interface CountStep {
@@ -139,6 +142,7 @@ export async function stockCountAction(id: unknown) {
     const names = await namesOf([...log.map((l) => l.actorId), ...view.lines.map((l) => l.line.countedBy)]);
     const binIds = [...new Set([...view.lines.flatMap((l) => (l.line.binId === null ? [] : [l.line.binId])), ...(doc.scopeBinId === null ? [] : [doc.scopeBinId])])];
     const binRows = binIds.length === 0 ? [] : await drizzleDb.select({ id: stockBins.id, code: stockBins.fullCode }).from(stockBins).where(inArray(stockBins.id, binIds));
+    const units = await baseUnitCodes(drizzleDb, view.lines.map((l) => l.line.productId));
     const binCode = (binId: string | null): string | null => (binId === null ? null : (binRows.find((b) => b.id === binId)?.code ?? null));
     return {
       id: doc.id,
@@ -164,6 +168,7 @@ export async function stockCountAction(id: unknown) {
         countedByName: l.line.countedBy === null ? null : (names.get(l.line.countedBy) ?? l.line.countedBy),
         countedAt: l.line.countedAt?.toISOString() ?? null,
         variance: l.variance,
+        unit: units.get(l.line.productId) ?? '',
       })),
       steps: log.map((l) => ({ at: l.occurredAt.toISOString(), what: WORDS[l.action.replace('stock.count.', '')] ?? l.action, from: l.fromState, to: l.toState, reason: l.reasonText, by: names.get(l.actorId ?? '') ?? l.actorId ?? 'The system' })),
       varianceValue: view.varianceValue,

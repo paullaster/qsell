@@ -33,7 +33,7 @@ const view = (): DeliveryView => ({
   id: 'd1', number: 'DLV-1', orderId: 'o1', orderNumber: 'ORD-77', customerName: 'Wanjiru Buyer', method: 'own_fleet', status: 'ready', statusWords: 'Ready', branch: { id: 'b1', name: 'Westlands Branch' },
   destination: { pin: null, address: { area: 'Not given', town: 'N/A', county: 'Nairobi' }, positionFrom: 'address', approximate: true },
   street: null, recipientName: null, recipientPhone: '—', notes: null, courierName: null, trackingNumber: null, receivedBy: null, failedAttempts: 0, version: 1, createdAt: '2026-11-03T09:00:00Z', releasedAt: null, dispatchedAt: null, deliveredAt: null,
-  lines: [{ id: 'l1', productId: 'p1', productName: 'Salt 500g', sku: 'SALT-500', quantity: 5, picked: 4, delivered: 0, issued: 0, back: null }],
+  lines: [{ id: 'l1', productId: 'p1', productName: 'Salt 500g', sku: 'SALT-500', unit: 'PCS', quantity: 5, picked: 4, delivered: 0, issued: 0, back: null }],
   events: [], attempts: [], hasCode: false, scheduledFor: null, door: null, actions: [],
 });
 

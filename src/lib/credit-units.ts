@@ -118,6 +118,13 @@ export function creditInBase(sold: SoldProduct, ask: CreditAsk): Checked<CreditQ
   return { ok: true, value: { base: base.value, unit, entered: ask.quantity } };
 }
 
+/** A quantity of base units as a number in the unit it was sold in (2, not "2 crate"): the unit itself has a column of its own. */
+export function creditNumber(base: number, unit: Pick<SoldUnit, 'qtyPerUnit'> | null): number {
+  if (unit === null) return base;
+  const per = Number(unit.qtyPerUnit);
+  return per > 0 ? roundQty(base / per) : base;
+}
+
 /** A quantity of base units written in the unit it was sold in ("2 crate"), or plainly when it has no unit. */
 export function creditWords(
   base: number,

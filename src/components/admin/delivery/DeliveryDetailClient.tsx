@@ -342,7 +342,7 @@ function DeliveryScreen({ initial, canFulfil, initialExtras }: { initial: Delive
         <h2 className="text-sm font-bold text-fg-strong">What it carries</h2>
         <ul className="divide-y divide-line">
           {view.lines.map((line) => (
-            <li key={line.id} className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-center sm:gap-4">
+            <li key={line.id} className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-[1fr_auto_4rem_auto_auto] sm:items-center sm:gap-4">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-fg-strong">{line.productName}</p>
                 <p className="font-mono text-xs text-fg-muted">{line.sku}</p>
@@ -352,6 +352,7 @@ function DeliveryScreen({ initial, canFulfil, initialExtras }: { initial: Delive
                 <span className="text-xs text-fg-muted">Planned </span>
                 {qty(line.quantity)}
               </p>
+              <p className="text-sm text-fg"><span className="text-xs text-fg-muted sm:sr-only">Unit </span>{line.unit}</p>
               {picking ? (
                 <div>
                   <label htmlFor={`${uid}-p-${line.id}`} className="block text-xs text-fg-muted">

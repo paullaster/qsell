@@ -36,6 +36,8 @@ export interface SalesInvoiceDetail extends SalesInvoiceRow {
   lines: InvoiceLine[];
   /** The figures under the lines, for a whole-order invoice (a part invoice has only its lines and total). */
   figures: { subtotal: number; tax: number; delivery: number; discount: number } | null;
+  /** The proforma invoice this one settles, when the sale started as a quote that had one. */
+  settlesProforma: string | null;
   /** What has been paid against it, and what is still owed; null for a part invoice, whose payments are not tracked per part. */
   paid: number | null;
   balance: number | null;
@@ -103,7 +105,7 @@ export class SalesInvoiceService {
     const kind = isListKind(input.kind) ? input.kind : null;
     const found = await this.db.execute<RawRow>(sql`
       ${baseSelect}
-      WHERE TRUE
+      WHERE d.document_type <> 'proforma'
         ${kind === null ? sql`` : sql`AND d.document_type = ${kind}`}
         ${query === '' ? sql`` : sql`AND (d.invoice_number ILIKE ${pattern} OR d.order_number ILIKE ${pattern} OR d.customer_name ILIKE ${pattern})`}
         ${after === null ? sql`` : sql`AND (d.created_at, d.id) < (${after.k}::timestamptz, ${after.id}::uuid)`}
@@ -117,7 +119,7 @@ export class SalesInvoiceService {
   async detail(invoiceNumber: string): Promise<SalesInvoiceDetail | null> {
     const [raw] = await this.db.execute<RawRow & { customer_email: string; emailed_at: string | null; order_status: string | null; approval_status: string | null }>(sql`
       SELECT x.*, d2.customer_email, d2.emailed_at::text AS emailed_at, o2.status AS order_status, o2.approval_status
-        FROM (${baseSelect} WHERE d.invoice_number = ${invoiceNumber}) x
+        FROM (${baseSelect} WHERE d.invoice_number = ${invoiceNumber} AND d.document_type <> 'proforma') x
         JOIN invoice_documents d2 ON d2.invoice_number = x.invoice_number
         LEFT JOIN orders o2 ON o2.id = x.order_id`);
     if (raw === undefined) return null;
@@ -125,7 +127,7 @@ export class SalesInvoiceService {
     const whole = raw.document_type !== 'tax_invoice_part';
     // Only a tax invoice is something to be paid; a proforma or a delivery invoice shows its lines and no balance.
     const owed = raw.document_type === 'tax_invoice';
-    const [notes, log, items, partLines, totals, settled] = await Promise.all([
+    const [notes, log, items, partLines, totals, settled, proforma] = await Promise.all([
       this.db.execute<{ credit_note_no: string; total_amount: string; currency: string; kra_status: string; created_at: string }>(sql`SELECT credit_note_no, total_amount::text, currency, kra_status, created_at::text FROM credit_notes WHERE original_document_key = ${key} ORDER BY created_at`),
       this.db.execute<{ event_type: string; outcome: string; reason: string; created_at: string }>(sql`SELECT event_type, outcome, reason, created_at::text FROM kra_signing_events WHERE document_key = ${key} ORDER BY created_at DESC LIMIT 20`),
       whole
@@ -146,6 +148,7 @@ export class SalesInvoiceService {
               LEFT JOIN customer_ledger_entries c ON c.id = d.applied_to_entry_id
              WHERE inv.document_type = 'invoice' AND inv.order_id = ${raw.order_id}`)
         : Promise.resolve([]),
+      this.db.execute<{ proforma_number: string }>(sql`SELECT p.proforma_number FROM proforma_invoices p JOIN sales_quotes q ON q.id = p.quote_id WHERE q.converted_order_id = ${raw.order_id} LIMIT 1`),
     ]);
     const row = rowOf(raw);
     const lines = whole
@@ -167,6 +170,7 @@ export class SalesInvoiceService {
       signingLog: log.map((e) => ({ eventType: e.event_type, outcome: e.outcome, reason: e.reason, createdAt: e.created_at })),
       lines,
       figures,
+      settlesProforma: proforma[0]?.proforma_number ?? null,
       paid,
       balance: paid === null ? null : balanceOf(row.total, credited, paid),
     };

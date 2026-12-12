@@ -30,7 +30,7 @@ describe('receipt document', () => {
 
   it('lists only applications that still stand, and names who received it', () => {
     const doc = buildReceiptDocument(detail({}, [{ document_no: 'INV-1', amount: '1000.00', undone: false }, { document_no: 'INV-2', amount: '500.00', undone: true }]), company);
-    expect(doc.items).toEqual([{ description: 'Goods and services sold', quantity: '', unitPrice: null, amount: '1000.00' }]);
+    expect(doc.items).toEqual([{ description: 'Goods and services sold', quantity: '', unit: '', unitPrice: null, amount: '1000.00' }]);
     expect(doc.applied).toBe('1000.00');
     expect(doc.receivedBy).toBe('Wanjiru');
     expect(doc.rate).toBeNull();
@@ -49,10 +49,10 @@ describe('receipt document', () => {
       company,
     );
     expect(doc.items).toEqual([
-      { description: 'Blue shirt', quantity: '2', unitPrice: '500.00', amount: '1000.00' },
-      { description: 'Cap', quantity: '1', unitPrice: '500.00', amount: '500.00' },
-      { description: 'Socks', quantity: '3 PCS', unitPrice: '100.00', amount: '300.00' },
-      { description: 'Free bag (free gift)', quantity: '1', unitPrice: '0.00', amount: '0.00' },
+      { description: 'Blue shirt', quantity: '2', unit: '', unitPrice: '500.00', amount: '1000.00' },
+      { description: 'Cap', quantity: '1', unit: '', unitPrice: '500.00', amount: '500.00' },
+      { description: 'Socks', quantity: '3', unit: 'PCS', unitPrice: '100.00', amount: '300.00' },
+      { description: 'Free bag (free gift)', quantity: '1', unit: '', unitPrice: '0.00', amount: '0.00' },
     ]);
     // The items are worth 1,800 and this receipt paid 1,700 of it.
     expect(doc.itemsTotal).toBe('1800.00');

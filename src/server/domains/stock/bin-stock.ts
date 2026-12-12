@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, type SQL } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { products, stockBinBalances, stockBins, stockLocations } from '@/server/db/drizzle/schema';
 import { afterCursor, matching, pageOf, PAGE_SIZE } from '@/server/domains/settings/paging';
@@ -10,6 +11,7 @@ export interface BinStockView {
   productId: string;
   productName: string;
   sku: string;
+  unit: string;
   binId: string;
   binCode: string;
   labelCode: string;
@@ -57,12 +59,14 @@ export class BinStockService {
       .orderBy(asc(stockBins.fullCode), asc(stockBinBalances.id))
       .limit(PAGE_SIZE + 1);
     const page = pageOf(rows, PAGE_SIZE, (r) => ({ k: r.binCode, id: r.b.id }));
+    const unitOf = await baseUnitCodes(this.db, page.rows.map((r) => r.b.productId));
     return {
       rows: page.rows.map(({ b, name, sku, binCode, labelCode }) => ({
         id: b.id,
         productId: b.productId,
         productName: name,
         sku,
+        unit: unitOf.get(b.productId) ?? '',
         binId: b.binId,
         binCode,
         labelCode,

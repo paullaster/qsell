@@ -2,6 +2,18 @@
  * The arithmetic and grouping behind the receipt page. Pure. Money is handled in whole cents so
  * nothing drifts: the server still checks every amount again.
  */
+/** One line of an invoice, in the parts a document draws: name, quantity in its unit, price and amount. `text` is the same line as a sentence. */
+export interface InvoiceLineParts {
+  text: string;
+  total: string;
+  name: string;
+  sku: string;
+  quantity: string;
+  unit: string | null;
+  unitPrice: string;
+  gift: boolean;
+}
+
 export interface OpenInvoice {
   entryId: string;
   remaining: string;
@@ -12,7 +24,7 @@ export interface OpenInvoiceView extends OpenInvoice {
   /** "Invoice INV-1", or "Order ORD-1" when no invoice number was issued. */
   documentNo: string;
   order: string | null;
-  lines: { text: string; total: string }[];
+  lines: InvoiceLineParts[];
   moreLines: number;
   dueDate: string | null;
   currency: string | null;
@@ -59,7 +71,7 @@ export interface ApplicationRow {
   orderId?: string | null;
   /** A tax invoice was issued for that order; if not, the title names the order itself. */
   invoiceIssued?: boolean;
-  lines?: { text: string; total: string }[];
+  lines?: InvoiceLineParts[];
   moreLines?: number;
 }
 
@@ -68,7 +80,7 @@ export interface ApplicationGroup {
   at: string;
   undone: boolean;
   totalCents: number;
-  rows: { invoiceNo: string; amount: string; order: string | null; orderId: string | null; invoiceIssued: boolean; lines: { text: string; total: string }[]; moreLines: number }[];
+  rows: { invoiceNo: string; amount: string; order: string | null; orderId: string | null; invoiceIssued: boolean; lines: InvoiceLineParts[]; moreLines: number }[];
 }
 
 /** One application can cover several invoices; it is shown, and undone, as a whole. */

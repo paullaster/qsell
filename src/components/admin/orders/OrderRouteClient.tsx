@@ -67,12 +67,12 @@ export function OrderRouteClient({
     setOrder(next);
     announceOrdersChanged();
   };
-  const invoice = async (action: 'download' | 'email', type: 'tax_invoice' | 'proforma' | 'delivery_invoice') => {
+  const invoice = async (action: 'download' | 'email', type: 'tax_invoice' | 'delivery_invoice') => {
     setInvoiceBusy(true);
     setNotice(null);
     setError(null);
     try {
-      const kind = { proforma: 'Proforma invoice', delivery_invoice: 'Delivery invoice', tax_invoice: 'Posted tax invoice' }[type];
+      const kind = { delivery_invoice: 'Delivery invoice', tax_invoice: 'Posted tax invoice' }[type];
       const result = await takeInvoiceAction(order.id, type, action);
       if (!result.ok) {
         setError(result.error);

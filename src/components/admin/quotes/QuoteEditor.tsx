@@ -52,6 +52,11 @@ import { useQuoteTotals } from './useQuoteTotals';
 
 type QuoteLineInput = QuoteInput['lines'][number];
 
+function editorTitle(quoteNumber: string | undefined, kind: 'quote' | 'proforma'): string {
+  if (quoteNumber !== undefined) return `Edit ${quoteNumber}`;
+  return kind === 'proforma' ? 'New proforma invoice' : 'Create sales quote';
+}
+
 /** The line figures shown before the server has answered. */
 const NO_TOTALS = {
   net: 0,
@@ -67,6 +72,7 @@ export function QuoteEditor({
   products,
   initial,
   quoteNumber,
+  kind = 'quote',
   notices = [],
   canEditProducts = false,
   onProductRefreshed,
@@ -80,6 +86,8 @@ export function QuoteEditor({
   onProductRefreshed?: (product: CatalogueProduct) => void;
   initial: QuoteInput;
   quoteNumber?: string;
+  /** A proforma invoice raised on its own is written in this same editor; only the words change. */
+  kind?: 'quote' | 'proforma';
   /** Things changed or worth knowing when the saved quote was opened (a unit its product no longer has). */
   notices?: { line: number; message: string }[];
   onClose: () => void;
@@ -330,7 +338,7 @@ export function QuoteEditor({
 
   return (
     <Modal
-      title={quoteNumber === undefined ? 'Create sales quote' : `Edit ${quoteNumber}`}
+      title={editorTitle(quoteNumber, kind)}
       onClose={onClose}
       extraWide
     >
@@ -420,7 +428,7 @@ export function QuoteEditor({
           <label className="text-sm font-medium text-fg">
             Customer name
             <input
-              required
+              required={kind !== 'proforma'}
               value={input.customerName}
               onChange={(event) => setField('customerName', event.target.value)}
               className="mt-1 block w-full rounded-lg border border-line bg-surface px-3 py-2 text-fg-strong"
@@ -506,7 +514,7 @@ export function QuoteEditor({
 
         <section className="space-y-3 rounded-xl border border-line bg-surface-raised p-3 sm:p-4">
           <header>
-            <h3 className="font-semibold text-fg-strong">Quote items</h3>
+            <h3 className="font-semibold text-fg-strong">{kind === 'proforma' ? 'Items' : 'Quote items'}</h3>
             <p className="text-xs text-fg-muted">
               Individual items print one by one. A section prints as its title with its total, or
               with its items listed under it when you keep it expanded.
@@ -554,12 +562,13 @@ export function QuoteEditor({
             }}
             lineName={(line) => productById.get(line.productId)?.name ?? 'item'}
             sectionTotal={(sectionId) => money(sectionTotal(sectionId), input.currency)}
-            minWidth={1040}
-            columns={9}
+            minWidth={1140}
+            columns={10}
             head={
               <>
                 <th className="p-3">Item</th>
                 <th className="p-3">Qty</th>
+                <th className="p-3">Unit</th>
                 <th className="p-3">Unit price</th>
                 <th className="p-3">Disc %</th>
                 <th className="p-3 text-right">Cost</th>
@@ -600,8 +609,10 @@ export function QuoteEditor({
                       value={line.quantity}
                       onChange={(value) => patchLine(index, { quantity: Number(value) })}
                     />
+                  </td>
+                  <td className="p-3">
                     {line.package !== undefined || entry.product === undefined || entry.product.baseUnitId === '' ? null : (
-                      <div className="mt-1">
+                      <div>
                         <ChoicePicker
                           label={`Unit of ${entry.product.name}`}
                           hideLabel
@@ -764,7 +775,7 @@ export function QuoteEditor({
                   (field) => (
                     <input
                       key={field}
-                      required={field !== 'postalCode'}
+                      required={field !== 'postalCode' && kind !== 'proforma'}
                       placeholder={
                         field === 'countyOrState'
                           ? 'County / State'
@@ -895,7 +906,7 @@ export function QuoteEditor({
               'Saving…'
             ) : (
               <>
-                <FilePlus2 className="h-4 w-4" /> Save quote
+                <FilePlus2 className="h-4 w-4" /> {kind === 'proforma' ? 'Make proforma invoice' : 'Save quote'}
               </>
             )}
           </button>

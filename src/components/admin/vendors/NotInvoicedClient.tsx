@@ -22,14 +22,14 @@ function View({ report }: { report: Report }) {
       {report.rows.length === 0 ? <p className={`${cardClass} text-sm text-fg-muted`}>Everything received has been invoiced.</p> : (
         <>
           <ul className="space-y-2 md:hidden" aria-label="Received, not invoiced">
-            {report.rows.map((r) => <li key={`${r.rgn}-${r.description}`} className={cardClass}><p className="text-sm font-bold text-fg-strong">{r.description}</p><p className="text-xs text-fg-muted">{r.vendor} · {r.rgn} · {r.po ?? ''}</p><p className="mt-1 text-sm text-fg">{r.openQuantity} {r.unit} · {money(Number(r.value))} · {r.ageDays} days</p></li>)}
+            {report.rows.map((r) => <li key={`${r.rgn}-${r.description}`} className={cardClass}><p className="text-sm font-bold text-fg-strong">{r.description}</p><p className="text-xs text-fg-muted">{r.vendor} · {r.rgn} · {r.po ?? ''}</p><p className="mt-1 flex flex-wrap gap-x-2 text-sm text-fg"><span className="tabular-nums">{r.openQuantity}</span><span className="text-fg-muted">{r.unit}</span><span>· {money(Number(r.value))} · {r.ageDays} days</span></p></li>)}
           </ul>
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-xs">
               <caption className="sr-only">Goods received and not yet invoiced</caption>
-              <thead className="text-fg-muted"><tr><th scope="col" className="py-2 pr-3">Vendor</th><th scope="col" className="pr-3">Note</th><th scope="col" className="pr-3">Order</th><th scope="col" className="pr-3">Item</th><th scope="col" className="pr-3 text-right">Quantity</th><th scope="col" className="pr-3 text-right">Value</th><th scope="col" className="text-right">Days</th></tr></thead>
+              <thead className="text-fg-muted"><tr><th scope="col" className="py-2 pr-3">Vendor</th><th scope="col" className="pr-3">Note</th><th scope="col" className="pr-3">Order</th><th scope="col" className="pr-3">Item</th><th scope="col" className="pr-3 text-right">Quantity</th><th scope="col" className="pr-3">Unit</th><th scope="col" className="pr-3 text-right">Value</th><th scope="col" className="text-right">Days</th></tr></thead>
               <tbody>
-                {report.rows.map((r) => <tr key={`${r.rgn}-${r.description}`} className="border-t border-line"><td className="py-2 pr-3">{r.vendor}</td><td className="pr-3">{r.rgn}</td><td className="pr-3">{r.po ?? ''}</td><td className="pr-3">{r.description}</td><td className="pr-3 text-right tabular-nums">{r.openQuantity} {r.unit}</td><td className="pr-3 text-right tabular-nums">{money(Number(r.value))}</td><td className="text-right tabular-nums">{r.ageDays}</td></tr>)}
+                {report.rows.map((r) => <tr key={`${r.rgn}-${r.description}`} className="border-t border-line"><td className="py-2 pr-3">{r.vendor}</td><td className="pr-3">{r.rgn}</td><td className="pr-3">{r.po ?? ''}</td><td className="pr-3">{r.description}</td><td className="pr-3 text-right tabular-nums">{r.openQuantity}</td><td className="pr-3">{r.unit}</td><td className="pr-3 text-right tabular-nums">{money(Number(r.value))}</td><td className="text-right tabular-nums">{r.ageDays}</td></tr>)}
               </tbody>
             </table>
           </div>

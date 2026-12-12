@@ -82,7 +82,7 @@ function ParEditor({ screen, run }: { screen: RouteScreen; run: RouteCall }) {
               <label className="flex items-center gap-2 text-sm">
                 <span className="sr-only">Quantity of {l.name}</span>
                 <input className={`${fieldClass} w-28`} inputMode="decimal" value={l.quantity} disabled={!may} onChange={(e) => setLines((cur) => cur.map((x) => (x.productId === l.productId ? { ...x, quantity: e.target.value } : x)))} autoComplete="off" />
-                <span className="text-fg-muted">{l.unitName ?? 'unit'}</span>
+                <span className="text-fg-muted">{l.unitName ?? ''}</span>
               </label>
               {may ? <button type="button" className={buttonClass} onClick={() => setLines((cur) => cur.filter((x) => x.productId !== l.productId))} aria-label={`Take ${l.name} off the list`}>Take off</button> : null}
             </li>

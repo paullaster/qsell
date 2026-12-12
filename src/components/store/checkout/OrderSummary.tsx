@@ -2,7 +2,7 @@
 
 import { keyOfLine, priceOfLine, type CartLine } from '@/lib/cart-lines';
 import { unitLabel } from '@/lib/shop-units';
-import { cartQuantityWords, perUnitSuffix } from '@/lib/cart-quantity';
+import { roundQty } from '@/lib/decimal';
 import { cartTaxRows, cartTotals } from '@/lib/cartMoney';
 import { AppImage } from '@/components/ui/AppImage';
 import { useStore } from '@/components/store/StoreContext';
@@ -41,7 +41,7 @@ export function OrderSummary({ lines, packages = [], basket = null, delivery = n
               <div className="min-w-0">
                 <div className="truncate font-medium text-fg-strong" title={product.name}>{product.name}</div>
                 <div className="text-xs text-fg-muted">
-                  {unit === undefined ? `${cartQuantityWords(quantity, product)} × ${money(price)}${perUnitSuffix(product)}` : `${String(quantity)} × ${unitLabel(unit)} at ${money(price)}`}
+                  {[String(roundQty(quantity)), unit === undefined ? product.baseUnitCode : unitLabel(unit), money(price)].filter((part) => part !== '').join('  ')}
                 </div>
               </div>
             </div>
@@ -64,7 +64,7 @@ export function OrderSummary({ lines, packages = [], basket = null, delivery = n
         {promotions === null || promotions.gifts.length === 0 ? null : (
           <div className="text-emerald-700 dark:text-emerald-400">
             <dt className="sr-only">Free gifts</dt>
-            <dd>{promotions.gifts.map((g) => `${String(g.quantity)} × ${g.name} free`).join(', ')}</dd>
+            <dd>{promotions.gifts.map((g) => `${[g.name, String(g.quantity), g.unit].filter((x) => x !== '').join(' ')} free`).join(', ')}</dd>
           </div>
         )}
         {taxRows.map((row) => (

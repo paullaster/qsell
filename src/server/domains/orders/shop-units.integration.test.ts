@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { has } from '@/lib/values';
+import { has, required } from '@/lib/values';
 import type * as mod_server_di_container from '@/server/di/container';
 import type * as mod_server_db_drizzle_client from '@/server/db/drizzle/client';
 import type * as mod_server_db_drizzle_schema from '@/server/db/drizzle/schema';
@@ -157,6 +157,24 @@ describe.skipIf(!has(url))('buying by the carton in the web shop (database)', ()
       expect(res.order?.items[0]?.unitId).toBe(carton);
       const [row] = await db.select().from(schema.products).where(eq(schema.products.id, id));
       expect(row?.reservedQuantity).toBe(36);
+    });
+
+    it('takes the pieces out of stock when the order is fulfilled, and puts the cartons back by the same pieces when it is released', async () => {
+      const { InventoryReservationService } = await import('@/server/domains/inventory/reservation-service');
+      const id = await newItem();
+      const kept = await place(id, 3);
+      expect(kept.success).toBe(true);
+      await InventoryReservationService.fulfilOrder(required(kept.order).id);
+      const [sold] = await db.select().from(schema.products).where(eq(schema.products.id, id));
+      expect(sold?.stockQuantity).toBe(64);
+      expect(sold?.reservedQuantity).toBe(0);
+      // A second order of 2 cartons that is not paid: its 24 pieces are held, then given back.
+      const lapsed = await place(id, 2);
+      const [held] = await db.select().from(schema.products).where(eq(schema.products.id, id));
+      expect(held?.reservedQuantity).toBe(24);
+      await InventoryReservationService.releaseOrder(required(lapsed.order).id, 'Not paid in time');
+      const [back] = await db.select().from(schema.products).where(eq(schema.products.id, id));
+      expect(back).toMatchObject({ stockQuantity: 64, reservedQuantity: 0 });
     });
 
     it('refuses more cartons than the stock can fill, and leaves the stock as it was', async () => {

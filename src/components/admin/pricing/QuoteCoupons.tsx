@@ -98,7 +98,7 @@ export function QuoteCoupons({
         ))}
         {preview?.gifts.map((g) => (
           <p key={g.code + g.name} className="text-emerald-700">
-            Free gift: {g.quantity} × {g.name} (worth {money(g.value)}), added when the quote is
+            Free gift: {[g.name, String(g.quantity), g.unit].filter((x) => x !== '').join('  ')} (worth {money(g.value)}), added when the quote is
             saved.
           </p>
         ))}

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { heldSales, products } from '@/server/db/drizzle/schema';
+import { heldSales, productUnits, products, unitsOfMeasure } from '@/server/db/drizzle/schema';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { SalesOrderLineInput } from '../domain/sales-order-input';
 import { parseCashSaleLines } from './cash-sale-input';
 import type { ShiftService } from '../shifts/shift-service';
@@ -21,7 +22,8 @@ export interface HeldSaleRow {
 
 export interface RecalledSale {
   customerId: string | null;
-  lines: (SalesOrderLineInput & { name: string })[];
+  /** Each line with the unit it was in: `unit` when it was a carton or another unit of the item, `unitCode` the item's own unit. */
+  lines: (SalesOrderLineInput & { name: string; unitCode?: string; unit?: { id: string; code: string; size: number } })[];
 }
 
 interface Stored {
@@ -88,7 +90,25 @@ export class HeldSaleService {
     const names = new Map<string, string>();
     const ids = [...new Set(stored.lines.map((l) => l.productId))];
     if (ids.length > 0) for (const p of await this.db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, ids))) names.set(p.id, p.name);
-    return { customerId: stored.customerId, lines: stored.lines.map((l) => ({ ...l, name: names.get(l.productId) ?? 'Item' })) };
+    const baseOf = await baseUnitCodes(this.db, ids);
+    const other = stored.lines.filter((l) => l.unitId !== undefined);
+    const sizes = new Map<string, { code: string; size: number }>();
+    if (other.length > 0) {
+      const found = await this.db
+        .select({ productId: productUnits.productId, id: productUnits.unitId, code: unitsOfMeasure.code, size: productUnits.qtyPerBase })
+        .from(productUnits)
+        .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+        .where(inArray(productUnits.productId, ids));
+      for (const u of found) sizes.set(`${u.productId}:${u.id}`, { code: u.code, size: Number(u.size) });
+    }
+    return {
+      customerId: stored.customerId,
+      lines: stored.lines.map((l) => {
+        const own = l.unitId === undefined ? undefined : sizes.get(`${l.productId}:${l.unitId}`);
+        const base = baseOf.get(l.productId);
+        return { ...l, name: names.get(l.productId) ?? 'Item', ...(base === undefined ? {} : { unitCode: base }), ...(own === undefined || l.unitId === undefined ? {} : { unit: { id: l.unitId, code: own.code, size: own.size } }) };
+      }),
+    };
   }
 
   async discard(companyId: string, userId: string, id: string): Promise<void> {

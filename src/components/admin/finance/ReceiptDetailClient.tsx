@@ -24,7 +24,8 @@ import { invoiceHref, orderHref } from '@/lib/order-links';
 import { allocationFor, applications, canApply, fromCents, groupApplications, needsComment, postedMessage } from '@/lib/receipt-detail';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, buttonClass, cardClass, dangerClass, fieldClass, money, primaryClass, today, type Notice, attempt } from './ui';
-import { useWhen } from '@/components/business-time';
+import { useDate, useWhen } from '@/components/business-time';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type View = Extract<Awaited<ReturnType<typeof receiptDetailAction>>, { ok: true }>['data'];
 
@@ -57,6 +58,7 @@ export function ReceiptDetailClient({ viewPromise, postingFailedPromise }: { vie
 
 function ReceiptDetailView({ view, postingFailed }: { view: View; postingFailed?: string }) {
   const when = useWhen();
+  const date = useDate();
   const uid = useId();
   const router = useRouter();
   const r = view.receipt;
@@ -203,7 +205,7 @@ function ReceiptDetailView({ view, postingFailed }: { view: View; postingFailed?
           <button type="button" className={buttonClass} disabled={busy} onClick={async () => { setBusy(true); finish(await attempt(clearChequeAction(r.id)), 'Cheque marked as cleared.'); }}>Mark cleared</button>
         ) : null}
         {r.status === 'posted' && isCheque && r.chequeStatus !== 'bounced' && view.can.bounce ? <button type="button" className={dangerClass} disabled={busy} onClick={() => setPanel('bounce')}>Cheque bounced</button> : null}
-        {r.status === 'posted' && view.can.reverse ? <button type="button" className={dangerClass} disabled={busy} onClick={() => setPanel('reverse')}>Reverse receipt</button> : null}
+        {r.status === 'posted' && view.can.reverse ? <button type="button" className={`${dangerClass} sm:ml-auto`} disabled={busy} onClick={() => setPanel('reverse')}>Reverse receipt</button> : null}
       </div>
       {r.status === 'draft' && view.method.requiresEvidence && view.attachments.length === 0 ? (
         <p className="text-sm text-amber-700">This method needs evidence. Attach it below, then post.</p>
@@ -252,59 +254,70 @@ function ReceiptDetailView({ view, postingFailed }: { view: View; postingFailed?
 
       {view.applications.length > 0 ? (
         <section className="space-y-3" aria-labelledby={`${uid}-apps`}>
-          <h3 id={`${uid}-apps`} className="text-sm font-bold text-fg-strong">Applied to invoices</h3>
+          <h3 id={`${uid}-apps`} className="text-base font-bold text-fg-strong">Applied to invoices</h3>
           {groups.map((g) => (
-            <div key={g.applicationId} className="rounded-xl border border-line bg-surface-raised p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-fg">
-                  {g.at.slice(0, 10)} · {g.rows.length} {g.rows.length === 1 ? 'invoice' : 'invoices'} · <span className="font-semibold tabular-nums">{r.currency} {money(fromCents(g.totalCents))}</span>{' '}
-                  {g.undone ? <Chip tone="gray">Undone</Chip> : <Chip tone="green">In force</Chip>}
-                </p>
+            <article key={g.applicationId} className={`${cardClass} space-y-4`} aria-label={`Application of ${date(g.at)}`}>
+              <header className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+                    <span>{date(g.at)}</span>
+                    {g.undone ? <Chip tone="gray">Undone</Chip> : <Chip tone="green">In force</Chip>}
+                  </p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums text-fg-strong">{r.currency} {money(fromCents(g.totalCents))}</p>
+                  <p className="text-xs text-fg-muted">across {g.rows.length} {g.rows.length === 1 ? 'invoice' : 'invoices'}</p>
+                </div>
                 {!g.undone && r.status === 'posted' && view.can.unapply ? (
                   <button type="button" className={buttonClass} disabled={busy} onClick={() => setPanel({ unapply: g.applicationId })} aria-label={`Undo the application of ${g.at.slice(0, 10)} to ${g.rows.map((x) => x.invoiceNo).join(', ')}`}>
                     Undo this application
                   </button>
                 ) : null}
-              </div>
-              <div className="mt-2">
-                <table className="w-full text-left text-xs">
-                  <caption className="sr-only">Invoices in the application of {g.at.slice(0, 10)}</caption>
-                  <thead className="text-fg-muted"><tr><th scope="col" className="py-1 pr-3">Invoice</th><th scope="col" className="text-right">Amount</th></tr></thead>
-                  <tbody>
-                    {g.rows.map((x) => (
-                      <tr key={x.invoiceNo} className="border-t border-line align-top">
-                        <td className="py-1.5 pr-3">
-                          {x.orderId === null ? (
-                            <>
-                              <span className="font-semibold">{x.invoiceNo}</span>{x.order !== null ? <span className="ml-2 text-fg-muted">{x.order}</span> : null}
-                            </>
-                          ) : (
-                            <>
-                              {/* The invoice opens that invoice, the order opens that order; an order with no invoice yet is named as the order. */}
-                              <Link href={x.invoiceIssued ? invoiceHref(x.orderId) : orderHref(x.orderId)} className="font-semibold text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500" aria-label={`Open ${x.invoiceNo}`}>{x.invoiceNo}</Link>
-                              {x.order !== null ? <Link href={orderHref(x.orderId)} className="ml-2 text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500" aria-label={`Open ${x.order}`}>{x.order}</Link> : null}
-                            </>
-                          )}
-                          {x.lines.length > 0 ? (
-                            <ul className="mt-1 space-y-0.5 text-fg">
-                              {x.lines.map((l, i) => <li key={`${l.text}-${String(i)}`} className="flex justify-between gap-3"><span className="min-w-0 break-words">{l.text}</span><span className="tabular-nums">{money(l.total)}</span></li>)}
-                              {x.moreLines > 0 ? <li className="text-fg-muted">and {x.moreLines} more</li> : null}
-                            </ul>
-                          ) : null}
-                        </td>
-                        <td className="text-right tabular-nums">{money(x.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+              </header>
+              <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+                {g.rows.map((x) => (
+                  <li key={x.invoiceNo} className="p-3 sm:p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <p className="min-w-0 text-sm">
+                        {x.orderId === null ? (
+                          <>
+                            <span className="font-semibold text-fg-strong">{x.invoiceNo}</span>
+                            {x.order !== null ? <span className="ml-2 text-fg-muted">{x.order}</span> : null}
+                          </>
+                        ) : (
+                          <>
+                            {/* The invoice opens that invoice, the order opens that order; an order with no invoice yet is named as the order. */}
+                            <Link href={x.invoiceIssued ? invoiceHref(x.orderId) : orderHref(x.orderId)} className="font-semibold text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500" aria-label={`Open ${x.invoiceNo}`}>{x.invoiceNo}</Link>
+                            {x.order !== null ? <Link href={orderHref(x.orderId)} className="ml-3 text-fg-muted underline-offset-2 hover:text-indigo-600 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500" aria-label={`Open ${x.order}`}>{x.order}</Link> : null}
+                          </>
+                        )}
+                      </p>
+                      <p className="font-semibold tabular-nums text-fg-strong">{r.currency} {money(x.amount)}</p>
+                    </div>
+                    {x.lines.length > 0 ? (
+                      <details className="group mt-3" open>
+                        <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-indigo-500 [&::-webkit-details-marker]:hidden">
+                          <span aria-hidden className="transition-transform group-open:rotate-90">›</span>
+                          What it covers ({x.lines.length + x.moreLines} {x.lines.length + x.moreLines === 1 ? 'line' : 'lines'})
+                        </summary>
+                        <div className="mt-3">
+                          <DocumentLines
+                            label={`Lines of ${x.invoiceNo}`}
+                            money={(n) => `${r.currency} ${money(n.toFixed(2))}`}
+                            moreLines={x.moreLines}
+                            lines={x.lines.map((l) => ({ name: l.name, sku: l.sku, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitPrice), total: Number(l.total), gift: l.gift }))}
+                          />
+                        </div>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </article>
           ))}
         </section>
       ) : null}
 
-      <section className="space-y-2" aria-labelledby={`${uid}-ev`}>
-        <h3 id={`${uid}-ev`} className="text-sm font-bold text-fg-strong">Evidence</h3>
+      <section className={`${cardClass} space-y-3`} aria-labelledby={`${uid}-ev`}>
+        <h3 id={`${uid}-ev`} className="text-base font-bold text-fg-strong">Evidence</h3>
         {view.attachments.length === 0 ? <p className="text-sm text-fg-muted">Nothing attached.</p> : (
           <ul className="space-y-1">
             {view.attachments.map((a) => (

@@ -101,12 +101,17 @@ test.describe('KRA and tax settings', () => {
     const form = page.getByRole('form', { name: 'New tax rule' });
     // The first rule ever made becomes the default, and the default cannot be deleted; so make sure another one exists first.
     await clickUntilVisible(page.getByRole('button', { name: 'Add tax rule' }), form);
+    // The country comes first; its code follows it and cannot be typed.
+    await expect(form.getByLabel('Country code')).toHaveAttribute('readonly', '');
+    await pick(page, form.getByRole('combobox', { name: 'Country' }), 'Kenya', /^Kenya/);
+    await expect(form.getByLabel('Country code')).toHaveValue('KE', { timeout: 30_000 });
     await form.getByLabel('Tax schedule / category name').fill(`Base rule ${String(Date.now())}`);
     await form.getByLabel('Tax code').fill(`B${String(Date.now()).slice(-8)}`);
     await form.getByLabel('Rate (%)').fill('1');
     await form.getByRole('button', { name: 'Create tax rule' }).click();
     await expect(page.getByText(/^Base rule \d+ saved\.$/)).toBeVisible({ timeout: 30_000 });
     await clickUntilVisible(page.getByRole('button', { name: 'Add tax rule' }), form);
+    await pick(page, form.getByRole('combobox', { name: 'Country' }), 'Kenya', /^Kenya/);
     await form.getByLabel('Tax schedule / category name').fill(name);
     await form.getByLabel('Tax code').fill(`T${String(Date.now()).slice(-8)}`);
     await form.getByLabel('Rate (%)').fill('12.5');

@@ -139,6 +139,7 @@ export function CartPane({
                       <input aria-label={`Quantity of ${l.name}`} type="number" inputMode="decimal" min={0} step="any" className="h-10 w-14 border-x border-line bg-surface text-center text-sm font-bold text-fg-strong focus:outline-none" value={l.quantity} onChange={(e) => onQuantity(l.key, Number(e.target.value))} />
                       <button type="button" aria-label={`One more ${l.name}`} className="inline-flex size-10 items-center justify-center rounded-r-lg hover:bg-hover" onClick={() => onStep(l.key, 1)}><Plus className="size-4" aria-hidden /></button>
                     </div>
+                    <span className="shrink-0 text-xs font-semibold text-fg-muted" data-testid="line-unit-code">{l.unit?.code ?? l.unitCode ?? ''}</span>
                     {priceCell(l, p?.unit ?? null)}
                     {l.price === undefined || editingPrice?.key === l.key ? null : <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover" aria-label={`Back to the list price of ${l.name}`} title="Back to the list price" data-testid="price-reset" onClick={() => onPrice(l.key, null)}><RotateCcw className="size-4" aria-hidden /></button>}
                     <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-red-700" aria-label={`Remove ${l.name}`} onClick={() => onRemove(l.key)}><Trash2 className="size-4" aria-hidden /></button>

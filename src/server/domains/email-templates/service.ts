@@ -3,7 +3,7 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { emailTemplateRevisions, emailTemplates, users } from '@/server/db/drizzle/schema';
 import { problemWith, renderTemplate } from '@/lib/email-templates/engine';
 import { EMAIL_TEMPLATES, defaultContent, sampleValues, templateOf, variablesOf } from '@/lib/email-templates/registry';
-import { renderContent } from '@/lib/email-templates/render';
+import { renderContent, type EmailTable } from '@/lib/email-templates/render';
 import { FIELD_KEYS, FIELD_LABELS, type FieldKey, type TemplateContent, type TemplateDefinition } from '@/lib/email-templates/types';
 import { drawMessage, type ComposedEmail } from './message';
 
@@ -211,10 +211,10 @@ export class EmailTemplateService {
   }
 
   /** The message to send: the company's words, or the original wording when none were chosen. */
-  async compose(companyId: string, input: { key: string; vars: Record<string, string>; actionUrl?: string; details?: readonly (readonly [string, string])[] }): Promise<ComposedEmail> {
+  async compose(companyId: string, input: { key: string; vars: Record<string, string>; actionUrl?: string; details?: readonly (readonly [string, string])[]; table?: EmailTable }): Promise<ComposedEmail> {
     const def = templateOf(input.key);
     if (def === null) throw new TemplateError(`There is no email template called ${input.key}.`);
     const parts = renderContent(def, await this.contentOf(companyId, input.key), input.vars);
-    return drawMessage(parts, { actionUrl: input.actionUrl ?? '', details: input.details });
+    return drawMessage(parts, { actionUrl: input.actionUrl ?? '', details: input.details, ...(input.table === undefined ? {} : { table: input.table }) });
   }
 }

@@ -1,5 +1,6 @@
 'use server';
 
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, asc, eq } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { orderItems, stockLocations, stockReservations } from '@/server/db/drizzle/schema';
@@ -29,6 +30,10 @@ export interface OrderStockLine {
   productId: string;
   productName: string;
   ordered: number;
+  /** The unit the line was ordered in. */
+  unit: string;
+  /** The unit the holds are counted in: the item's own. */
+  holdUnit: string;
   holds: OrderStockHold[];
 }
 
@@ -60,7 +65,8 @@ export async function orderStockAction(orderId: unknown) {
   return await runStock('stock:read', async (ctx): Promise<OrderStockView> => {
     if (typeof orderId !== 'string' || orderId === '' || orderId.length > 100) throw new StockError('That order could not be found.', 'NOT_FOUND');
     const ledgerOn = (await getContainer().stockSettings.get()).ledgerMode;
-    const items = await drizzleDb.select({ productId: orderItems.productId, name: orderItems.productName, quantity: orderItems.quantity }).from(orderItems).where(eq(orderItems.orderId, orderId));
+    const items = await drizzleDb.select({ productId: orderItems.productId, name: orderItems.productName, quantity: orderItems.quantity, unitCode: orderItems.unitCode }).from(orderItems).where(eq(orderItems.orderId, orderId));
+    const baseOf = await baseUnitCodes(drizzleDb, items.map((i) => i.productId));
     const holds = await drizzleDb
       .select({ h: stockReservations, code: stockLocations.code, name: stockLocations.name })
       .from(stockReservations)
@@ -72,6 +78,8 @@ export async function orderStockAction(orderId: unknown) {
       productId: i.productId,
       productName: i.name,
       ordered: i.quantity,
+      unit: i.unitCode ?? baseOf.get(i.productId) ?? '',
+      holdUnit: baseOf.get(i.productId) ?? '',
       holds: holds
         .filter((x) => x.h.productId === i.productId)
         .map((x) => ({

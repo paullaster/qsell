@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, asc, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -97,6 +98,7 @@ export interface SimulationResult {
     productId: string;
     name: string;
     quantity: number;
+    unit: string;
     unitPriceBefore: number | null;
     unitPriceAfter: number | null;
     lineTotalBefore: number | null;
@@ -122,6 +124,7 @@ export interface SimulationResult {
     ruleName: string;
     productName: string;
     quantity: number;
+    unit: string;
     value: number;
   }>;
 }
@@ -1081,6 +1084,7 @@ export class DiscountConfigService {
       asIfActive: tryRow ? [{ ...tryRow, status: 'active' }] : undefined,
     });
 
+    const unitOf = await baseUnitCodes(this.db, [...input.lines.map((l) => l.productId), ...basket.gifts.map((g) => g.productId)]);
     let totalBefore = 0;
     let totalAfter = 0;
     const lines = input.lines.map((l) => {
@@ -1093,6 +1097,7 @@ export class DiscountConfigService {
           productId: l.productId,
           name: p?.name ?? l.productId,
           quantity: l.quantity,
+          unit: unitOf.get(l.productId) ?? '',
           unitPriceBefore: null,
           unitPriceAfter: null,
           lineTotalBefore: null,
@@ -1111,6 +1116,7 @@ export class DiscountConfigService {
         productId: l.productId,
         name: p.name,
         quantity: l.quantity,
+        unit: unitOf.get(l.productId) ?? '',
         unitPriceBefore: b.unitPriceBefore,
         unitPriceAfter: b.unitPriceAfter,
         lineTotalBefore: b.lineTotalBefore,
@@ -1154,6 +1160,7 @@ export class DiscountConfigService {
         ruleName: g.ruleName,
         productName: g.productName,
         quantity: g.quantity,
+        unit: unitOf.get(g.productId) ?? '',
         value: g.value,
       })),
     };

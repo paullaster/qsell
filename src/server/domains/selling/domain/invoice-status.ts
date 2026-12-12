@@ -40,8 +40,9 @@ export const PAYMENT_WORDS: Record<PaymentState, { label: string; tone: 'green' 
 };
 
 export const INVOICE_KIND_WORDS: Record<string, string> = { tax_invoice: 'Tax invoice', tax_invoice_part: 'Part invoice', proforma: 'Proforma invoice', delivery_invoice: 'Delivery invoice' };
-export const INVOICE_KINDS = ['tax_invoice', 'proforma', 'delivery_invoice'] as const;
+/** What can be taken for an order: a proforma is made from a quote, never from an order, so it is not one of these. */
+export const INVOICE_KINDS = ['tax_invoice', 'delivery_invoice'] as const;
 /** The kinds the invoice list can be narrowed to: the documents that can be made for an order, and the part invoices of an order invoiced in parts. */
-export const LIST_KINDS = ['tax_invoice', 'tax_invoice_part', 'proforma', 'delivery_invoice'] as const;
+export const LIST_KINDS = ['tax_invoice', 'tax_invoice_part', 'delivery_invoice'] as const;
 export const isListKind = (value: unknown): value is (typeof LIST_KINDS)[number] => typeof value === 'string' && (LIST_KINDS as readonly string[]).includes(value);
 export const isInvoiceKind = (value: unknown): value is (typeof INVOICE_KINDS)[number] => typeof value === 'string' && (INVOICE_KINDS as readonly string[]).includes(value);

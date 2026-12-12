@@ -33,14 +33,14 @@ export function TaxCategoryCreateModal({ presentation }: { presentation: 'interc
 
   if (presentation === 'intercepted') {
     return (
-      <RouteModal title="Create tax schedule & category" onClose={close}>
+      <RouteModal title="Create tax schedule & category" onClose={close} wide>
         <p className="mb-3 text-xs text-fg-muted">Add a tax category, then return to the product form.</p>
         {form}
       </RouteModal>
     );
   }
   return (
-    <div className={`${cardClass} max-w-xl space-y-3`}>
+    <div className={`${cardClass} space-y-3`}>
       <h2 className="text-base font-bold text-fg-strong">Create tax schedule & category</h2>
       {form}
     </div>

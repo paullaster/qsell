@@ -242,6 +242,7 @@ export function PriceBookClient({ lookups }: { lookups: DiscountLookups }) {
               <thead>
                 <tr className="border-b border-line text-left text-xs text-fg-muted">
                   <th className="py-2 pr-3 font-semibold">Product</th>
+                  <th className="py-2 pr-3 font-semibold">Unit</th>
                   <th className="py-2 pr-3 text-right font-semibold">List (net)</th>
                   <th className="py-2 pr-3 text-right font-semibold">After discounts (net)</th>
                   <th className="py-2 pr-3 text-right font-semibold">As sold</th>
@@ -271,17 +272,18 @@ export function PriceBookClient({ lookups }: { lookups: DiscountLookups }) {
                         </ul>
                       )}
                     </td>
+                    <td className="py-2 pr-3 text-fg-muted">{r.unit}</td>
                     <td className="py-2 pr-3 text-right font-mono">
-                      {r.listNet == null ? '–' : money(r.listNet)}
+                      {r.listNet == null ? '' : money(r.listNet)}
                     </td>
                     <td className="py-2 pr-3 text-right font-mono">
-                      {r.effectiveNet == null ? '–' : money(r.effectiveNet)}
+                      {r.effectiveNet == null ? '' : money(r.effectiveNet)}
                     </td>
                     <td className="py-2 pr-3 text-right font-mono">
-                      {r.effectiveUnit == null ? '–' : money(r.effectiveUnit)}
+                      {r.effectiveUnit == null ? '' : money(r.effectiveUnit)}
                     </td>
                     <td className="py-2 pr-3 text-right font-mono">
-                      {r.marginPercent == null ? '–' : `${r.marginPercent}%`}
+                      {r.marginPercent == null ? '' : `${r.marginPercent}%`}
                     </td>
                     <td className="py-2 text-xs text-fg-muted">
                       {r.problem ?? r.source}

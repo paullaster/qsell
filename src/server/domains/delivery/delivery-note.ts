@@ -15,7 +15,7 @@ export interface DeliveryNoteDocument {
   from: { branch: string };
   deliverTo: { name: string; phone: string | null; address: string[]; instructions: string | null };
   courier: { name: string; tracking: string | null } | null;
-  lines: { sku: string; name: string; quantity: number }[];
+  lines: { sku: string; name: string; quantity: number; unit: string }[];
   receivedBy: string | null;
   deliveredOn: string | null;
   printedOn: string;
@@ -43,7 +43,7 @@ export function buildDeliveryNote(view: DeliveryView, order: { customerPhone: st
     from: { branch: view.branch.name },
     deliverTo: { name: view.recipientName ?? view.customerName, phone: view.recipientPhone ?? order.customerPhone, address: words(view, order.street), instructions: view.notes },
     courier: usable(view.courierName) ? { name: view.courierName, tracking: view.trackingNumber } : null,
-    lines: view.lines.filter((l) => (l.picked ?? l.quantity) > 0).map((l) => ({ sku: l.sku, name: l.productName, quantity: l.picked ?? l.quantity })),
+    lines: view.lines.filter((l) => (l.picked ?? l.quantity) > 0).map((l) => ({ sku: l.sku, name: l.productName, quantity: l.picked ?? l.quantity, unit: l.unit })),
     receivedBy: view.receivedBy,
     deliveredOn: view.deliveredAt === null ? null : view.deliveredAt.slice(0, 10),
     printedOn,

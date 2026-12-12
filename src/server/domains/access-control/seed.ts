@@ -139,6 +139,7 @@ const SEED_ROLES: SeedRole[] = [
       'approvals:request',
       'pricing:manage',
       'currencies:manage',
+      'places:manage',
       'branches:manage',
       'dimensions:manage',
       'units:manage',

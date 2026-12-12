@@ -10,7 +10,7 @@ const receipt: ReceiptDocument = {
   },
   number: 'PAY-0001', status: 'posted', currency: 'KES', amount: '1500.00', rate: null, paymentDate: '2026-10-20', postingDate: '2026-10-20',
   customer: { name: 'Alice Cash', number: 'C0001' }, method: 'Cash', reference: null, payer: null, narration: null, cheque: null,
-  items: [{ description: 'Sugar 2 kg', quantity: '3 PCS', unitPrice: '500.00', amount: '1500.00' }], moreItems: 0, itemsTotal: '1500.00', applied: '1500.00',
+  items: [{ description: 'Sugar 2 kg', quantity: '3', unit: 'PCS', unitPrice: '500.00', amount: '1500.00' }], moreItems: 0, itemsTotal: '1500.00', applied: '1500.00',
   unapplied: '0.00', isDeposit: false, receivedBy: 'Wanjiru', reversedOn: null,
 };
 

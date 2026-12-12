@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useId, useState } from 'react';
+import { use, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  amendPoAction, approveAdvanceAction, approvePoAction, cancelAdvanceAction, cancelPoAction, closePoAction, createAdvanceAction, decideAmendmentAction, recordPoConfirmationAction, rejectAdvanceAction, rejectPoAction, reopenPoAction, savePoAction, sendPoAction, submitAdvanceAction, submitPoAction, type poAction,
+  amendPoAction, approveAdvanceAction, approvePoAction, cancelAdvanceAction, cancelPoAction, closePoAction, createAdvanceAction, decideAmendmentAction, recordPoConfirmationAction, rejectAdvanceAction, rejectPoAction, reopenPoAction, savePoAction, sendPoAction, poLineDefaultsAction, poTaxDefaultAction, poVendorDefaultsAction, submitAdvanceAction, submitPoAction, type poAction,
 } from '@/server/domains/vendors/po-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { ADVANCE_STATUS, emptyPoHeader, emptyPoLine, orderTotals, PO_STATUS, toMoney, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
+import { ADVANCE_STATUS, discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, PO_STATUS, toMoney, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
+import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
@@ -15,7 +16,28 @@ import { useWhen } from '@/components/business-time';
 type View = Extract<Awaited<ReturnType<typeof poAction>>, { ok: true }>['data'];
 type Result = { ok: true } | { ok: false; error: string };
 type Panel = null | 'reject' | 'reopen' | 'cancel' | 'close' | 'confirm' | 'amend' | 'advance';
-type Row = PoLineForm & { k: string; id?: string; productLabel?: string };
+/** A line as the screen holds it: the discount is one typed figure with a way of reading it, and the tax carries its words and the rate it showed (the server reads the real rate from the rule). */
+type Row = PoLineForm & { k: string; id?: string; productLabel?: string; mode: 'percent' | 'amount'; discount: string; taxLabel: string; taxPercent: string; unitPer: string };
+type Cleared = Omit<Row, 'k' | 'id' | 'productLabel' | 'mode' | 'discount' | 'taxLabel' | 'taxPercent' | 'unitPer'>;
+
+const newRow = (tax: Choice | null, taxPercent: string): Row => ({ ...emptyPoLine(), k: crypto.randomUUID(), mode: 'percent', discount: '', taxCategoryId: tax?.id ?? '', taxLabel: tax?.label ?? '', taxPercent, unitPer: '1' });
+const rowOf = (l: PoLineForm & { id?: string; productLabel?: string; taxName?: string | null }): Row => {
+  const asAmount = (l.discountAmount ?? '') !== '';
+  const hasTax = (l.taxCategoryId ?? '') !== '';
+  const rate = String(Number(l.taxRate));
+  let taxLabel = '';
+  if (hasTax) taxLabel = `${l.taxName ?? ''} (${rate}%)`;
+  else if (Number(l.taxRate) > 0) taxLabel = `${rate}%, as first written`;
+  let discount = '';
+  if (asAmount) discount = l.discountAmount ?? '';
+  else if (Number(l.discountPercent) > 0) discount = String(Number(l.discountPercent));
+  return { ...emptyPoLine(), ...l, k: crypto.randomUUID(), mode: asAmount ? 'amount' : 'percent', discount, taxLabel, taxPercent: l.taxRate, unitPer: String(Number(l.unitSize ?? '1')) };
+};
+/** The line as it is sent and as its money is worked out. */
+const lineOf = (r: Row): Cleared & { id?: string } => {
+  const { k: _k, productLabel: _p, mode, discount, taxLabel: _t, taxPercent, unitPer: _u, ...rest } = r;
+  return { ...rest, discountPercent: mode === 'percent' && discount.trim() !== '' ? discount.trim() : '0', discountAmount: mode === 'amount' ? discount.trim() : '', taxRate: taxPercent };
+};
 
 export function NewPoClient({ today }: { today: string }) {
   return <Editor view={null} today={today} />;
@@ -44,7 +66,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
   const [vendor, setVendor] = useState<Choice | null>(view?.vendor ?? null);
   const [category, setCategory] = useState<Choice | null>(view?.category ?? null);
   const [currency, setCurrency] = useState<Choice | null>(view === null || view.form.currency === '' ? null : { id: view.form.currency, label: view.form.currency });
-  const [rows, setRows] = useState<Row[]>(() => (view === null || view.lines.length === 0 ? [emptyPoLine()] : view.lines).map((l) => ({ ...emptyPoLine(), ...l, k: crypto.randomUUID() })));
+  const [rows, setRows] = useState<Row[]>(() => view === null || view.lines.length === 0 ? [newRow(null, '0')] : view.lines.map(rowOf));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [panel, setPanel] = useState<Panel>(null);
@@ -54,10 +76,44 @@ function Editor({ view, today }: { view: View | null; today: string }) {
   const set = <K extends keyof PoHeaderForm>(k: K, v: PoHeaderForm[K]) => setF((p) => ({ ...p, [k]: v }));
   const patch = (k: string, p: Partial<Row>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...p } : x)));
   const id = view?.id ?? null;
-  const totals = orderTotals(rows);
+  const totals = orderTotals(rows.map(lineOf));
+  const [defaultTax, setDefaultTax] = useState<(Choice & { rate: string }) | null>(null);
+  // A new order starts every line with the company's usual tax, so nothing has to be chosen for the common case.
+  useEffect(() => {
+    if (!draft) return;
+    void attempt(poTaxDefaultAction()).then((res) => {
+      if (!res.ok || res.data === null) return;
+      const t = { id: res.data.id, label: res.data.label, rate: res.data.rate };
+      setDefaultTax(t);
+      setRows((all) => all.map((r) => (r.id === undefined && r.taxCategoryId === '' ? { ...r, taxCategoryId: t.id, taxLabel: t.label, taxPercent: t.rate } : r)));
+    });
+  }, [draft]);
   const amending = panel === 'amend';
   const editableLines = draft || amending;
 
+  // A vendor brings its currency and payment terms to a new order, where they were left empty.
+  const chooseVendor = (c: Choice | null) => {
+    setVendor(c);
+    if (c === null || !draft) return;
+    void attempt(poVendorDefaultsAction(c.id)).then((res) => {
+      if (!res.ok) return;
+      if (res.data.currency !== null) setCurrency((now) => now ?? { id: res.data.currency ?? '', label: res.data.currency ?? '' });
+      setF((p) => (p.paymentTerms.trim() === '' ? { ...p, paymentTerms: res.data.paymentTerms } : p));
+    });
+  };
+  // A stock item brings its name, the unit it is counted in (an order in another unit could not be received) and a price to start from.
+  const chooseItem = (l: Row, c: Choice | null) => {
+    patch(l.k, { productId: c?.id ?? '', productLabel: c?.label ?? undefined, ...(c !== null && l.description.trim() === '' ? { description: c.label } : {}) });
+    if (c === null) return;
+    void attempt(poLineDefaultsAction(c.id, vendor?.id ?? '')).then((res) => {
+      if (!res.ok) return;
+      // The item's usual buying unit, with the price for one of it; a price already typed is carried over to that unit.
+      const per = Number(res.data.perBase);
+      const typed = l.unitPrice.trim() === '' ? null : convertPrice(l.unitPrice, Number(l.unitPer), per);
+      const price = typed ?? res.data.unitPrice;
+      patch(l.k, { unit: res.data.unit, unitPer: res.data.perBase, ...(price === null ? {} : { unitPrice: price }), ...(res.data.tax === null ? {} : { taxCategoryId: res.data.tax.id, taxLabel: res.data.tax.label, taxPercent: res.data.tax.rate }) });
+    });
+  };
   const act = async (call: Promise<Result>, done: string): Promise<boolean> => {
     setBusy(true);
     setNotice(null);
@@ -74,8 +130,13 @@ function Editor({ view, today }: { view: View | null; today: string }) {
     return true;
   };
   const header = (): PoHeaderForm => ({ ...f, vendorId: vendor?.id ?? '', categoryId: category?.id ?? '', currency: currency?.id ?? '' });
-  const lineData = () => rows.map(({ k: _k, productLabel: _p, ...l }) => l);
+  const lineData = () => rows.map(lineOf);
   const save = async (): Promise<string | null> => {
+    const untaxed = rows.findIndex((r) => r.taxLabel === '');
+    if (untaxed >= 0) {
+      setNotice({ kind: 'error', text: `Choose the tax for line ${String(untaxed + 1)}. Zero-rated and exempt goods have a tax of their own to choose.` });
+      return null;
+    }
     setBusy(true);
     setNotice(null);
     const res = await attempt(savePoAction(id, header(), lineData()));
@@ -115,7 +176,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
 
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className={`${cardClass} space-y-3`} aria-label="Order details">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={setVendor} disabled={!draft} required clearable={false} placeholder="Choose the vendor…" />
+          <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={chooseVendor} disabled={!draft} required clearable={false} placeholder="Choose the vendor…" />
           <ChoicePicker label="Category" source="procurement-categories" choice={category} onChoice={setCategory} disabled={!draft} required clearable={false} placeholder="Choose the category…" />
           <ChoicePicker label="Currency" source="po-currencies" choice={currency} onChoice={setCurrency} disabled={!draft} required clearable={false} placeholder="Choose the currency…" />
           <Field id={`${uid}-od`} label="Order date"><input id={`${uid}-od`} type="date" value={f.orderDate} onChange={(e) => set('orderDate', e.target.value)} className={fieldClass} disabled={!draft} required /></Field>
@@ -126,26 +187,17 @@ function Editor({ view, today }: { view: View | null; today: string }) {
           {draft && view?.rfqId == null ? <div className="sm:col-span-2"><Field id={`${uid}-nr`} label="Why this order is not from a request for quotation" hint={view?.rfqRequiredAbove == null ? undefined : `An order above ${view.rfqRequiredAbove} needs a request unless someone allowed to skip it sends it.`}><input id={`${uid}-nr`} value={f.noRfqReason} onChange={(e) => set('noRfqReason', e.target.value)} className={fieldClass} maxLength={500} autoComplete="off" /></Field></div> : null}
         </div>
         {(view === null || view.can.flag) ? <Check id={`${uid}-adv`} label="Requires an advance payment" hint="Only people allowed to flag it can change this. It is approved with the order." checked={f.requiresAdvancePayment} onChange={(v) => set('requiresAdvancePayment', v)} disabled={!draft && !amending} /> : <p className="text-sm text-fg">{f.requiresAdvancePayment ? 'An advance payment is required.' : 'No advance payment is required.'}</p>}
-        {draft ? <button type="submit" className={buttonClass} disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button> : null}
       </form>
 
       <section className={`${cardClass} space-y-3`} aria-label="Lines">
         <h3 className="text-sm font-bold text-fg-strong">What is ordered</h3>
         {rows.map((l, i) => (
-          <fieldset key={l.k} className="grid grid-cols-2 gap-3 rounded-lg border border-line p-3 sm:grid-cols-6" disabled={!editableLines}>
-            <legend className="px-1 text-xs font-semibold text-fg-muted">Line {i + 1}</legend>
-            <div className="col-span-2 sm:col-span-6"><ChoicePicker label="Stock item (optional)" source="po-products" choice={l.productId === '' ? null : { id: l.productId, label: l.productLabel ?? l.productId }} onChoice={(c) => patch(l.k, { productId: c?.id ?? '', productLabel: c?.label ?? undefined, ...(c !== null && l.description.trim() === '' ? { description: c.label } : {}) })} placeholder="Not a stock item" disabled={!editableLines} /></div>
-            <div className="col-span-2 sm:col-span-6"><Field id={`${uid}-l${String(i)}d`} label="Description"><input id={`${uid}-l${String(i)}d`} value={l.description} onChange={(e) => patch(l.k, { description: e.target.value })} className={fieldClass} maxLength={300} autoComplete="off" /></Field></div>
-            <Field id={`${uid}-l${String(i)}q`} label="Quantity"><input id={`${uid}-l${String(i)}q`} inputMode="decimal" value={l.quantity} onChange={(e) => patch(l.k, { quantity: e.target.value })} className={fieldClass} /></Field>
-            <Field id={`${uid}-l${String(i)}u`} label="Unit"><input id={`${uid}-l${String(i)}u`} value={l.unit} onChange={(e) => patch(l.k, { unit: e.target.value })} className={fieldClass} maxLength={20} autoComplete="off" /></Field>
-            <Field id={`${uid}-l${String(i)}p`} label="Unit price"><input id={`${uid}-l${String(i)}p`} inputMode="decimal" value={l.unitPrice} onChange={(e) => patch(l.k, { unitPrice: e.target.value })} className={fieldClass} /></Field>
-            <Field id={`${uid}-l${String(i)}x`} label="Discount (%)"><input id={`${uid}-l${String(i)}x`} inputMode="decimal" value={l.discountPercent} onChange={(e) => patch(l.k, { discountPercent: e.target.value })} className={fieldClass} /></Field>
-            <Field id={`${uid}-l${String(i)}t`} label="Tax (%)"><input id={`${uid}-l${String(i)}t`} inputMode="decimal" value={l.taxRate} onChange={(e) => patch(l.k, { taxRate: e.target.value })} className={fieldClass} /></Field>
-            <div className="flex items-end">{editableLines && rows.length > 1 ? <button type="button" className={buttonClass} onClick={() => setRows((x) => x.filter((y) => y.k !== l.k))} aria-label={`Remove line ${String(i + 1)}`}>Remove</button> : null}</div>
-          </fieldset>
+          <LineCard key={l.k} row={l} index={i} uid={uid} currency={currency?.id ?? ''} editable={editableLines} removable={editableLines && rows.length > 1}
+            onPatch={(p) => patch(l.k, p)} onItem={(c) => chooseItem(l, c)} onRemove={() => setRows((x) => x.filter((y) => y.k !== l.k))} />
         ))}
-        {editableLines ? <button type="button" className={buttonClass} onClick={() => setRows((x) => [...x, { ...emptyPoLine(), k: crypto.randomUUID() }])}>Add a line</button> : null}
+        {editableLines ? <button type="button" className={buttonClass} onClick={() => setRows((x) => [...x, newRow(defaultTax, defaultTax?.rate ?? '0')])}>Add a line</button> : null}
         <p className="text-sm text-fg" aria-live="polite">Total: <span className="font-semibold">{toMoney(totals.total)} {currency?.id ?? ''}</span> <span className="text-xs text-fg-muted">({toMoney(totals.subtotal)} plus {toMoney(totals.tax)} tax)</span></p>
+        {draft ? <div className="flex flex-wrap items-center gap-2"><button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save the draft'}</button>{view === null ? <span className="text-xs text-fg-muted">Sending it for approval comes next, once it is saved.</span> : null}</div> : null}
       </section>
 
       {view === null ? null : (
@@ -255,5 +307,83 @@ function Editor({ view, today }: { view: View | null; today: string }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** The price for one of a unit, restated for one of another: a case of 12 costs twelve times what one piece does. */
+const convertPrice = (price: string, fromPer: number, toPer: number): string | null => {
+  const v = Number(price);
+  if (!Number.isFinite(v) || !(fromPer > 0) || !(toPer > 0)) return null;
+  return ((v * toPer) / fromPer).toFixed(2);
+};
+
+const money = (cents: number): string => toMoney(cents).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** One line of the order: what, how many, at what price, the discount in whichever way the vendor gave it, the tax, and what the line comes to. */
+function LineCard({ row: l, index: i, uid, currency, editable, removable, onPatch, onItem, onRemove }: { row: Row; index: number; uid: string; currency: string; editable: boolean; removable: boolean; onPatch: (p: Partial<Row>) => void; onItem: (c: Choice | null) => void; onRemove: () => void }) {
+  const id = (suffix: string) => `${uid}-l${String(i)}${suffix}`;
+  const line = lineOf(l);
+  const gross = grossCents(line);
+  const off = discountCents(line);
+  const amounts = lineAmounts(line);
+  const asPercent = l.mode === 'amount' && off > 0 ? percentFromAmount(gross, off) : 0;
+  const unitWord = currency === '' ? 'Amount' : currency;
+  let hint = 'Leave empty if there is none.';
+  if (l.discount.trim() !== '') hint = l.mode === 'percent' ? `Takes ${money(off)} off.` : `That is ${String(asPercent)}% of the line.`;
+  // A different unit of a stock item changes what one costs: the price follows the sizes of the two units.
+  const changeUnit = (c: Choice | null) => {
+    if (c === null) return;
+    if (l.productId === '') {
+      onPatch({ unit: c.id });
+      return;
+    }
+    const per = Number(c.meta?.perBase ?? '1');
+    const price = l.unitPrice.trim() === '' ? null : convertPrice(l.unitPrice, Number(l.unitPer), per);
+    onPatch({ unit: c.id, unitPer: String(per), ...(price === null ? {} : { unitPrice: price }) });
+  };
+  const switchMode = (mode: 'percent' | 'amount') => {
+    if (mode === l.mode) return;
+    // The figure is carried across, so choosing the other way never loses what was typed.
+    let carried = '';
+    if (l.discount.trim() !== '' && off > 0) carried = mode === 'amount' ? toMoney(off) : String(percentFromAmount(gross, off));
+    onPatch({ mode, discount: carried });
+  };
+  return (
+    <fieldset className="space-y-3 rounded-xl border border-line p-3 sm:p-4" disabled={!editable}>
+      <legend className="px-1 text-xs font-semibold text-fg-muted">Line {i + 1}</legend>
+      <ChoicePicker label="Stock item (optional)" source="po-products" choice={l.productId === '' ? null : { id: l.productId, label: l.productLabel ?? l.productId }} onChoice={onItem} placeholder="Not a stock item" disabled={!editable} />
+      <Field id={id('d')} label="Description"><input id={id('d')} value={l.description} onChange={(e) => onPatch({ description: e.target.value })} className={fieldClass} maxLength={400} autoComplete="off" /></Field>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Field id={id('q')} label="Quantity" hint="How many units."><input id={id('q')} inputMode="decimal" value={l.quantity} onChange={(e) => onPatch({ quantity: e.target.value })} className={fieldClass} /></Field>
+        <ChoicePicker label="Unit" source={l.productId === '' ? 'po-units' : 'po-item-units'} {...(l.productId === '' ? {} : { filters: { product: l.productId } })} choice={l.unit === '' ? null : { id: l.unit, label: l.unit }} onChoice={(c) => changeUnit(c)} placeholder="Choose the unit…" disabled={!editable} required clearable={false} />
+        <Field id={id('p')} label="Unit price" hint="For one unit, before discount and tax."><input id={id('p')} inputMode="decimal" value={l.unitPrice} onChange={(e) => onPatch({ unitPrice: e.target.value })} className={fieldClass} /></Field>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <label htmlFor={id('x')} className="text-sm font-medium text-fg">Discount</label>
+            <SegmentedChoice label="How the discount is given" hideLabel value={l.mode} onChange={switchMode} disabled={!editable} options={[{ value: 'percent', label: '%' }, { value: 'amount', label: unitWord }]} />
+          </div>
+          <div className="relative">
+            <input id={id('x')} inputMode="decimal" value={l.discount} onChange={(e) => onPatch({ discount: e.target.value })} className={`${fieldClass} pr-14 tabular-nums`} placeholder={l.mode === 'percent' ? '0' : '0.00'} aria-describedby={id('xh')} />
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-fg-muted">{l.mode === 'percent' ? '%' : unitWord}</span>
+          </div>
+          <p id={id('xh')} className="text-xs text-fg-muted">{hint}</p>
+        </div>
+        <div className="space-y-1">
+          <ChoicePicker label="Tax" source="po-taxes" createHref="/admin/taxes/new" createLabel="Add a tax" choice={l.taxLabel === '' ? null : { id: (l.taxCategoryId ?? '') === '' ? 'as-first-written' : (l.taxCategoryId ?? ''), label: l.taxLabel }} onChoice={(c) => onPatch({ taxCategoryId: c?.id ?? '', taxLabel: c?.label ?? '', taxPercent: c?.meta?.rate ?? '0' })} placeholder="Choose the tax…" disabled={!editable} required clearable={false} />
+          <p className="text-xs text-fg-muted">Added after the discount.</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm" aria-live="polite">
+        <p className="tabular-nums text-fg-muted">
+          {money(gross)}{off > 0 ? <> less {money(off)}</> : null} · tax {money(amounts.tax)}
+        </p>
+        <div className="flex items-center gap-3">
+          <p className="font-semibold tabular-nums text-fg-strong">Line total {money(amounts.total)}{currency === '' ? '' : ` ${currency}`}</p>
+          {removable ? <button type="button" className={buttonClass} onClick={onRemove} aria-label={`Remove line ${String(i + 1)}`}>Remove</button> : null}
+        </div>
+      </div>
+    </fieldset>
   );
 }

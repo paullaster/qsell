@@ -27,6 +27,7 @@ interface Line {
   price: number;
   quantity: string;
   decimals: number;
+  unit: string;
 }
 interface TenderRow {
   key: string;
@@ -170,7 +171,7 @@ export function OfflineTillClient() {
       const id = await deviceId();
       const draft: OfflineSale = { key: crypto.randomUUID(), shiftId: snapshot.shiftId, deviceRef: deviceRefOf(id, await nextCounter()), deviceTime: new Date().toISOString(), lines: priced, tenders: tenders.flatMap((t) => (t.methodId === '' ? [] : [{ methodId: t.methodId, amount: Number(t.amount), reference: t.reference.trim() }])), total };
       const sale = await signInBrowser(snapshot.secret, draft);
-      const entry: OutboxEntry = { key: sale.key, sale, state: 'pending', reason: null, tries: 0, words: { lines: lines.map((l) => ({ name: l.name, quantity: Number(l.quantity), unitPrice: l.price })), change: plan.changeDue } };
+      const entry: OutboxEntry = { key: sale.key, sale, state: 'pending', reason: null, tries: 0, words: { lines: lines.map((l) => ({ name: l.name, quantity: Number(l.quantity), unit: l.unit, unitPrice: l.price })), change: plan.changeDue } };
       await outboxPut(entry);
       setSlip(entry);
       setLines([]);
@@ -222,7 +223,7 @@ export function OfflineTillClient() {
           <div className="space-y-4">
             <div className={`${cardClass} space-y-3`}>
               <h2 className="text-base font-bold text-fg-strong">What is being bought</h2>
-              <Autocomplete key={pickerKey} label="Add a product" value={null} onChange={(o) => { if (o === null) return; const p = snapshot.products.find((x) => x.id === o.id); if (p === undefined) return; setLines((c) => [...c, { key: nextKey(), productId: p.id, name: p.name, price: p.price, quantity: '1', decimals: p.decimals }]); setPickerKey((n) => n + 1); }} loadOptions={loadProducts} placeholder="Search a product or its code…" />
+              <Autocomplete key={pickerKey} label="Add a product" value={null} onChange={(o) => { if (o === null) return; const p = snapshot.products.find((x) => x.id === o.id); if (p === undefined) return; setLines((c) => [...c, { key: nextKey(), productId: p.id, name: p.name, price: p.price, quantity: '1', decimals: p.decimals, unit: p.unit }]); setPickerKey((n) => n + 1); }} loadOptions={loadProducts} placeholder="Search a product or its code…" />
               {lines.length === 0 ? <p className="text-sm text-fg-muted" data-testid="sale-empty">Nothing added yet.</p> : (
                 <ul className="space-y-2" data-testid="sale-lines">
                   {lines.map((l) => (
@@ -278,7 +279,7 @@ function Slip({ entry, onClose }: { entry: OutboxEntry; onClose: () => void }) {
     <section id="offline-slip" className={`${cardClass} space-y-2 text-sm`} aria-label="Slip" data-testid="till-slip">
       <h2 className="text-base font-bold text-fg-strong">Slip {entry.sale.deviceRef}</h2>
       <p className="text-fg-muted">Kept on this till. The tax receipt follows when the connection returns: keep this slip until then.</p>
-      <ul className="space-y-0.5">{entry.words.lines.map((l) => <li key={l.name} className="flex justify-between gap-3"><span>{l.quantity} × {l.name}</span><span className="font-mono">{money(l.quantity * l.unitPrice)}</span></li>)}</ul>
+      <ul className="space-y-0.5">{entry.words.lines.map((l) => <li key={l.name} className="gap-3"><p>{l.name}</p><p className="flex justify-between gap-3 text-fg-muted"><span>{[String(l.quantity), l.unit ?? '', money(l.unitPrice)].filter((part) => part !== '').join(' ')}</span><span className="font-mono text-fg">{money(l.quantity * l.unitPrice)}</span></p></li>)}</ul>
       <p className="flex justify-between gap-3 font-semibold text-fg-strong"><span>Total</span><span className="font-mono">{money(entry.sale.total)}</span></p>
       <p className="flex justify-between gap-3 text-lg font-bold text-fg-strong"><span>Change given</span><span className="font-mono" data-testid="slip-change">{money(entry.words.change)}</span></p>
       <div className="flex gap-2 print:hidden">

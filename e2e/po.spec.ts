@@ -14,20 +14,65 @@ test.describe('staff write an order', () => {
     await page.getByRole('link', { name: 'New order' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 2 })).toBeVisible({ timeout: 60_000 });
     await pick(page, page.getByRole('combobox', { name: 'Vendor' }), vendor.legalName.slice(-10), new RegExp(vendor.legalName));
+    // The vendor brings its currency and payment terms; nothing has to be typed for them.
+    await expect(page.getByRole('combobox', { name: 'Currency' })).toHaveValue('KES', { timeout: 30_000 });
+    await expect(page.getByLabel('Payment terms')).toHaveValue(/days|on delivery/i, { timeout: 30_000 });
     await pick(page, page.getByRole('combobox', { name: 'Category' }), cat.categoryName.slice(-10), new RegExp(cat.categoryName));
-    await pick(page, page.getByRole('combobox', { name: 'Currency' }), 'KES', /KES/);
     await page.getByLabel('Why this order is not from a request for quotation').fill('Urgent repair');
+    // The unit is chosen from the units of measure, starting with the piece.
+    await expect(page.getByRole('combobox', { name: 'Unit' }).first()).toHaveValue('PCS');
     await page.getByLabel('Description').first().fill('Inverter 5kW');
     await page.getByLabel('Unit price').first().fill('1000');
-    await page.getByLabel('Tax (%)').first().fill('16');
+    // The tax is one of the company's own, chosen from a list; nothing is typed for it.
+    const tax = page.getByRole('combobox', { name: 'Tax' }).first();
+    await expect(tax).toBeVisible();
+    await pick(page, tax, 'VAT', /16/);
     await expect(page.getByText(/Total: 1,?160\.00/)).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    // A discount is given as a percentage or as money, and the other reading is shown beside it.
+    const discount = page.getByLabel('Discount', { exact: true }).first();
+    await discount.fill('10');
+    await expect(page.getByText('Takes 100.00 off.')).toBeVisible();
+    await expect(page.getByText(/Total: 1,?044\.00/)).toBeVisible();
+    await page.getByText('KES', { exact: true }).first().click();
+    await expect(discount).toHaveValue('100.00');
+    await expect(page.getByText('That is 10% of the line.')).toBeVisible();
+    await discount.fill('250');
+    await expect(page.getByText(/Total: 870\.00/)).toBeVisible();
+    await page.getByText('%', { exact: true }).first().click();
+    await expect(discount).toHaveValue('25');
+    await discount.fill('');
+    await expect(page.getByText(/Total: 1,?160\.00/)).toBeVisible();
+    await page.getByRole('button', { name: 'Save the draft' }).click();
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
     await noHorizontalScroll(page);
     await page.getByRole('button', { name: 'Save and send for approval' }).click();
     await expect(page.getByText('Sent for approval.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/You wrote this order, so someone else must approve it/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('a line for a stock item', () => {
+  test('takes the item’s unit and price, and the price follows when another of its units is chosen', async ({ page }, testInfo) => {
+    test.slow();
+    const tag = attemptTag(testInfo.project.name, testInfo.retry);
+    const vendor = makeVendor(tag, 'approved');
+    const po = makePo(tag, vendor.vendorId, 'stocked');
+    const caseCode = `CS${tag}`.toUpperCase().slice(0, 20);
+    await open(page, '/admin/vendors/orders/new', 'New purchase order');
+    await pick(page, page.getByRole('combobox', { name: 'Stock item (optional)' }), po.productName ?? '', new RegExp(po.productName ?? ''));
+    // The item's own unit and its cost to start from: 10 a piece.
+    const unit = page.getByRole('combobox', { name: 'Unit' }).first();
+    await expect(page.getByLabel('Unit price').first()).toHaveValue('10.00', { timeout: 30_000 });
+    // Only this item's units are offered; a case of 5 costs five times as much.
+    await pick(page, unit, 'CS', new RegExp(caseCode));
+    await expect(unit).toHaveValue(caseCode);
+    await expect(page.getByLabel('Unit price').first()).toHaveValue('50.00');
+    // And back to the piece.
+    await pick(page, unit, 'PCS', /^PCS/);
+    await expect(unit).toHaveValue('PCS');
+    await expect(page.getByLabel('Unit price').first()).toHaveValue('10.00');
+    await noHorizontalScroll(page);
   });
 });
 

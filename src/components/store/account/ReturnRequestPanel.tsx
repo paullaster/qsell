@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { myReturnFormAction, requestReturnAction, withdrawReturnRequestAction, type AccountResult } from '@/server/domains/customers/actions';
 import { CUSTOMER_RETURN_REASONS, REQUEST_STATUS_WORDS } from '@/lib/returns/return-request';
 import { Chip } from '@/components/ui/screen-kit';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type Form = Extract<Awaited<ReturnType<typeof myReturnFormAction>>, { ok: true }>['data'];
 const TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = { requested: 'amber', approved: 'green', declined: 'red', cancelled: 'gray' };
@@ -64,7 +65,7 @@ export function ReturnRequestPanel({ orderId }: { orderId: string }) {
           {form.requests.map((r) => (
             <li key={r.id} className="space-y-1 rounded-lg border border-line p-3 text-sm" data-testid="my-return-request">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-fg">{r.lines.map((l) => `${String(l.quantity)} × ${l.description}`).join(', ')}</span>
+                <div className="w-full"><DocumentLines label="Items in this request" numbered={false} money={(n) => String(n)} lines={r.lines.map((l) => ({ name: l.description, quantity: String(l.quantity), unit: l.unit }))} /></div>
                 <Chip tone={TONE[r.status] ?? 'gray'}>{REQUEST_STATUS_WORDS[r.status] ?? r.status}</Chip>
               </div>
               {r.status === 'declined' && r.decisionNote !== null ? <p className="text-fg-muted">The shop says: {r.decisionNote}</p> : null}
@@ -82,7 +83,7 @@ export function ReturnRequestPanel({ orderId }: { orderId: string }) {
             <legend className="text-sm font-medium text-fg">How many of each are you sending back?</legend>
             {form.lines.map((l) => (
               <div key={l.productId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2">
-                <label htmlFor={`${uid}-${l.productId}`} className="min-w-0 text-sm text-fg">{l.description}<span className="block text-xs text-fg-muted">Up to {l.remaining}</span></label>
+                <label htmlFor={`${uid}-${l.productId}`} className="min-w-0 text-sm text-fg">{l.description}<span className="block text-xs text-fg-muted">Up to {l.remaining}{l.unit === '' ? '' : ` ${l.unit}`}</span></label>
                 <input id={`${uid}-${l.productId}`} inputMode="decimal" className="min-h-10 w-24 rounded-lg border border-line bg-surface px-3 text-sm" value={qty[l.productId] ?? ''} onChange={(e) => setQty((p) => ({ ...p, [l.productId]: e.target.value }))} aria-label={`Quantity of ${l.description}`} autoComplete="off" />
               </div>
             ))}

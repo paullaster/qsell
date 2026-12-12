@@ -1,3 +1,4 @@
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { products, routeParLevels, salesReps, stockBalances, stockLocations, stockSettings, unitsOfMeasure, users, vanDayShortages, vanDays, vanLoads, vans } from '@/server/db/drizzle/schema';
@@ -28,6 +29,8 @@ export interface LoadLineView {
   received: number;
   /** Sent and not yet signed for or settled. */
   inTransit: number;
+  /** The unit of measure the quantities are in, for its own column. */
+  unit: string;
 }
 
 export interface LoadView {
@@ -173,7 +176,7 @@ export class VanLoadService {
     const byProduct = new Map(par.map((p) => [p.productId, p]));
     const rows: SuggestRow[] = plan.flatMap((r) => {
       const p = byProduct.get(r.productId);
-      return p === undefined ? [] : [{ productId: r.productId, productName: p.name, sku: p.sku, unitName: p.unitName ?? 'unit', decimals: p.decimals ?? 3, par: r.par, onVan: r.onVan, drops: r.drops, wanted: r.wanted, available: roundQty(freeBy.get(r.productId) ?? 0), loadable: r.loadable, short: r.short }];
+      return p === undefined ? [] : [{ productId: r.productId, productName: p.name, sku: p.sku, unitName: p.unitName ?? '', decimals: p.decimals ?? 3, par: r.par, onVan: r.onVan, drops: r.drops, wanted: r.wanted, available: roundQty(freeBy.get(r.productId) ?? 0), loadable: r.loadable, short: r.short }];
     });
     rows.sort((a, b) => a.productName.localeCompare(b.productName));
     return { source, rows, note: rows.length === 0 ? 'The van already has its usual stock.' : null };
@@ -193,7 +196,7 @@ export class VanLoadService {
       .having(sql`sum(${stockBalances.onHand}) <> 0 OR sum(${stockBalances.reserved}) <> 0`)
       .orderBy(asc(products.name))
       .limit(500);
-    return rows.map((r) => ({ productId: r.productId, productName: r.name, sku: r.sku, unitName: r.unitName ?? 'unit', onHand: roundQty(r.onHand), reserved: roundQty(r.reserved) }));
+    return rows.map((r) => ({ productId: r.productId, productName: r.name, sku: r.sku, unitName: r.unitName ?? '', onHand: roundQty(r.onHand), reserved: roundQty(r.reserved) }));
   }
 
   // ── The loads of a day ───────────────────────────────────────────────
@@ -212,6 +215,7 @@ export class VanLoadService {
     const views: LoadView[] = [];
     for (const r of rows) {
       const transfer = await told(() => this.transfers.get(companyId, r.l.transferId));
+      const units = await baseUnitCodes(this.db, transfer.lines.map((x) => x.productId));
       const state = transfer.document.state;
       views.push({
         id: r.l.id,
@@ -229,7 +233,7 @@ export class VanLoadService {
         signReason: r.l.signReason,
         cancelledAt: r.l.cancelledAt?.toISOString() ?? null,
         cancelReason: r.l.cancelReason,
-        lines: transfer.lines.map((x) => ({ productId: x.productId, productName: x.productName, asked: x.quantity, shipped: x.shippedQuantity, received: x.receivedQuantity, inTransit: x.inTransit })),
+        lines: transfer.lines.map((x) => ({ productId: x.productId, productName: x.productName, asked: x.quantity, shipped: x.shippedQuantity, received: x.receivedQuantity, inTransit: x.inTransit, unit: units.get(x.productId) ?? '' })),
         steps: loadSteps({ state, signed: r.l.signedAt !== null, cancelled: r.l.cancelledAt !== null, needsApproval, kind: readLoadKind(r.l.kind) }),
       });
     }

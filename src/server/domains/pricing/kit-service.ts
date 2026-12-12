@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { productKitComponents, productKits, products } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
@@ -262,6 +263,7 @@ export interface KitView {
     name: string;
     sku: string;
     quantity: number;
+    unit: string;
     weight: number | null;
     price: number | null;
     cost: number;
@@ -332,6 +334,7 @@ export class KitConfigService {
         .orderBy(asc(productKitComponents.sortOrder)),
     ]);
     const byProduct = new Map(kitProducts.map((p) => [p.id, p]));
+    const unitOf = await baseUnitCodes(this.db, comps.map((c) => c.productId));
     return kits.map((k) => {
       const mine = comps.filter((c) => c.kitId === k.id);
       const p = byProduct.get(k.productId);
@@ -349,6 +352,7 @@ export class KitConfigService {
           name: c.name,
           sku: c.sku,
           quantity: c.quantity,
+          unit: unitOf.get(c.productId) ?? '',
           weight: c.weight == null ? null : Number(c.weight),
           price: c.price == null ? null : Number(c.price),
           cost: Number(c.cost ?? 0),

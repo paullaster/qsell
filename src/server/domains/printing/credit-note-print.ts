@@ -28,7 +28,7 @@ export function creditNoteModel(input: { note: CreditNoteRow; lines: CreditNoteL
       ['Phone', input.phone],
       ['Reason', reason],
     ],
-    items: lines.map((l) => ({ description: l.description, quantity: `${trimmed(l.quantity)} × ${figure(Number(l.unitPrice))}`, amount: figure(Number(l.amount)) })),
+    items: lines.map((l) => ({ description: l.description, quantity: trimmed(l.quantity), unit: l.unitCode ?? '', price: figure(Number(l.unitPrice)), amount: figure(Number(l.amount)) })),
     totals: [['Total credited', `${note.currency} ${figure(Number(note.totalAmount))}`, true]],
     notes: [note.reasonNote ?? ''].filter(usable),
     footer: '',

@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { createVendorAction } from '@/server/domains/vendors/actions';
+import { countryDefaultsAction } from '@/server/domains/places/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { PostingGroupChoice, placeNewInGroup } from '@/components/admin/finance/PostingGroupChoice';
 import type { Choice } from '@/lib/payment-options';
@@ -26,6 +27,24 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [group, setGroup] = useState<Choice | null>(null);
   const [made, setMade] = useState<string | null>(null);
+  const [country, setCountry] = useState<Choice | null>(null);
+  const [currency, setCurrency] = useState<Choice | null>(null);
+  const chooseCountry = (c: Choice | null) => {
+    setCountry(c);
+    set('country', c?.label ?? '');
+    if (c === null) return;
+    // The country's usual currency is offered when the company has it switched on, unless one was already chosen.
+    void attempt(countryDefaultsAction(c.id)).then((res) => {
+      if (res.ok && res.data.currencyCode !== null && currency === null && !has(form.currency)) {
+        setCurrency({ id: res.data.currencyCode, label: res.data.currencyCode });
+        set('currency', res.data.currencyCode);
+      }
+    });
+  };
+  const chooseCurrency = (c: Choice | null) => {
+    setCurrency(c);
+    set('currency', c?.id ?? '');
+  };
   const set = <K extends keyof VendorCreation>(key: K, value: VendorCreation[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const submit = async (e: React.SyntheticEvent) => {
@@ -81,17 +100,13 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
         <Field id={`${uid}-tax`} label="Tax ID (KRA PIN)" hint="Two vendors cannot share one.">
           <input id={`${uid}-tax`} value={form.taxId} onChange={(e) => set('taxId', e.target.value)} className={`${fieldClass} font-mono uppercase`} autoComplete="off" />
         </Field>
-        <Field id={`${uid}-country`} label="Country">
-          <input id={`${uid}-country`} value={form.country} onChange={(e) => set('country', e.target.value)} className={fieldClass} autoComplete="off" />
-        </Field>
+<ChoicePicker label="Country" source="countries" choice={country} onChoice={chooseCountry} placeholder="Choose the country…" />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field id={`${uid}-terms`} label="Payment terms (days)">
           <input id={`${uid}-terms`} type="number" min={0} max={365} step={1} inputMode="numeric" value={form.paymentTermDays} onChange={(e) => set('paymentTermDays', e.target.value)} className={fieldClass} required />
         </Field>
-        <Field id={`${uid}-cur`} label="Currency" hint="Leave empty for the company's currency.">
-          <input id={`${uid}-cur`} value={form.currency} onChange={(e) => set('currency', e.target.value)} maxLength={3} className={`${fieldClass} uppercase`} autoComplete="off" />
-        </Field>
+<ChoicePicker label="Currency" source="vendor-currencies" choice={currency} onChoice={chooseCurrency} placeholder="The company's currency" />
       </div>
       <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
         <input type="checkbox" className="h-5 w-5" checked={form.approvedExpenseVendor} onChange={(e) => set('approvedExpenseVendor', e.target.checked)} />

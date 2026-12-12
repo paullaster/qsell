@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
@@ -33,6 +34,8 @@ function Detail({ t }: { t: TransferDetail }) {
   const when = useWhen();
   const uid = useId();
   const router = useRouter();
+  // Until it has been approved nothing has been sent, so the Sent column is not drawn.
+  const sentShown = !(t.state === 'draft' || t.state === 'requested' || t.state === 'approved' || t.state === 'cancelled');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -97,21 +100,13 @@ function Detail({ t }: { t: TransferDetail }) {
         </section>
       ) : null}
 
-      <ul className="space-y-2" aria-label="Products on the transfer">
-        {t.lines.map((l) => (
-          <li key={l.id} className="rounded-xl border border-line bg-surface-raised p-3 sm:p-4">
-            <p className="text-sm font-bold break-words text-fg-strong">{l.productName}</p>
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
-              <span>Asked for {l.quantity}</span>
-              {t.state === 'draft' || t.state === 'requested' || t.state === 'approved' || t.state === 'cancelled' ? null : <span>Sent {l.shippedQuantity}</span>}
-              {l.receivedQuantity > 0 ? <span>Received {l.receivedQuantity}</span> : null}
-              {l.writtenOffQuantity > 0 ? <span>Lost {l.writtenOffQuantity}</span> : null}
-              {l.returnedQuantity > 0 ? <span>Sent back {l.returnedQuantity}</span> : null}
-              {l.inTransit > 0 ? <span className="font-semibold text-fg">On its way {l.inTransit}</span> : null}
-            </p>
-          </li>
-        ))}
-      </ul>
+      <DocumentLines
+        label="Products on the transfer"
+        numbered={false}
+        money={(n) => String(n)}
+        extraColumns={[...(sentShown ? ['Sent'] : []), ...(t.lines.some((l) => l.receivedQuantity > 0) ? ['Received'] : []), ...(t.lines.some((l) => l.writtenOffQuantity > 0) ? ['Lost'] : []), ...(t.lines.some((l) => l.returnedQuantity > 0) ? ['Sent back'] : []), ...(t.lines.some((l) => l.inTransit > 0) ? ['On its way'] : [])]}
+        lines={t.lines.map((l) => ({ name: l.productName, quantity: String(l.quantity), unit: l.unit, extras: [...(sentShown ? [String(l.shippedQuantity)] : []), ...(t.lines.some((x) => x.receivedQuantity > 0) ? [l.receivedQuantity > 0 ? String(l.receivedQuantity) : ''] : []), ...(t.lines.some((x) => x.writtenOffQuantity > 0) ? [l.writtenOffQuantity > 0 ? String(l.writtenOffQuantity) : ''] : []), ...(t.lines.some((x) => x.returnedQuantity > 0) ? [l.returnedQuantity > 0 ? String(l.returnedQuantity) : ''] : []), ...(t.lines.some((x) => x.inTransit > 0) ? [l.inTransit > 0 ? String(l.inTransit) : ''] : [])] }))}
+      />
 
       {t.state === 'draft' && t.may.request ? (
         <section className={`${cardClass} flex flex-wrap items-center gap-2`} aria-label="Next steps">

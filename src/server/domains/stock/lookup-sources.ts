@@ -1,4 +1,5 @@
 import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { products, productUnits, stockAdjustmentReasons, stockBins, stockBinTypes, stockLocations, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { ADJUSTMENT_STATES, ADJUSTMENT_STATE_WORDS } from '@/lib/stock-adjustments';
 import { TRACKING_KINDS, TRACKING_WORDS } from '@/lib/lots';
@@ -92,7 +93,7 @@ const stockProducts = tableSource({
   id: products.id,
   label: products.name,
   searchColumns: [products.name, products.sku, products.stockCode],
-  select: { sku: products.sku },
+  select: { sku: products.sku, unit: baseUnitCodeColumn },
   scope: ({ filters }) => {
     const { at, ...rest } = filters;
     if (Object.keys(rest).length > 0) throw new LookupFilterError('Unsupported filter.');
@@ -110,6 +111,7 @@ const stockProducts = tableSource({
     label: text(row.label),
     description: text(row.sku) === '' ? null : text(row.sku),
     badge: null,
+    meta: unitMeta(row),
   }),
 });
 

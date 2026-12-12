@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { advanceCeiling, amendmentNeedsApproval, checkAdvance, checkPoHeader, checkPoLine, describeChanges, emptyPoHeader, emptyPoLine, lineAmounts, orderTotals, type Snapshot, type SnapshotLine } from './purchase-order';
+import { advanceCeiling, amendmentNeedsApproval, checkAdvance, checkPoHeader, checkPoLine, describeChanges, discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, type Snapshot, type SnapshotLine } from './purchase-order';
+
+describe('a discount in money or in percent', () => {
+  const base = { quantity: '10', unitPrice: '1000', discountPercent: '0', taxRate: '16' };
+  it('works the same line out either way', () => {
+    expect(lineAmounts({ ...base, discountPercent: '5' })).toEqual({ net: 950000, tax: 152000, total: 1102000 });
+    expect(lineAmounts({ ...base, discountAmount: '500' })).toEqual({ net: 950000, tax: 152000, total: 1102000 });
+  });
+  it('uses the amount when there is one, and never takes off more than the line', () => {
+    expect(discountCents({ ...base, discountPercent: '50', discountAmount: '100' })).toBe(10000);
+    expect(discountCents({ ...base, discountAmount: '999999' })).toBe(grossCents(base));
+  });
+  it('turns an amount into its percentage to four decimals, and nothing for no discount', () => {
+    expect(percentFromAmount(1000000, 50000)).toBe(5);
+    expect(percentFromAmount(2100, 100)).toBe(4.7619);
+    expect(percentFromAmount(0, 100)).toBe(0);
+    expect(percentFromAmount(1000, 0)).toBe(0);
+  });
+  it('refuses an amount that is more than the line, or not an amount', () => {
+    const line = { ...emptyPoLine(), description: 'Cable', quantity: '2', unitPrice: '50', unit: 'PCS' };
+    expect(checkPoLine({ ...line, discountAmount: '40' })).toEqual({});
+    expect(checkPoLine({ ...line, discountAmount: '101' }).discountAmount).toBeDefined();
+    expect(checkPoLine({ ...line, discountAmount: 'ten' }).discountAmount).toBeDefined();
+  });
+});
 
 describe('amounts', () => {
   it('applies the discount and then the tax, in cents', () => {

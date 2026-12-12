@@ -81,6 +81,8 @@ export interface CutReportInput {
   donut?: boolean;
   /** Sort the table by margin instead of by sales. */
   byMargin?: boolean;
+  /** For a product cut: the unit of measure of each product (by the row's key), drawn as a column of its own after Units. */
+  unitOf?: ReadonlyMap<string, string>;
   /** What returns took off the margin in the period and in the comparison; leaves the margin after returns out when missing. */
   returnImpact?: { current: ReturnImpact; previous: ReturnImpact };
   title: string;
@@ -119,7 +121,9 @@ export function buildCutReport(input: CutReportInput): AnalysisReport {
   }
 
   const columns: ExportColumn[] = [{ label: entity, kind: 'text' }];
+  const showUnit = units > 0 && cut === 'product' && input.unitOf !== undefined;
   if (units > 0) columns.push({ label: 'Units', kind: 'count' });
+  if (showUnit) columns.push({ label: 'Unit', kind: 'text' });
   columns.push({ label: 'Orders', kind: 'count' }, { label: `Sales (${cur})`, kind: 'money' });
   columns.push(
     { label: 'Share of sales', kind: 'percent' },
@@ -143,6 +147,7 @@ export function buildCutReport(input: CutReportInput): AnalysisReport {
     const r = p.cur;
     const line: (string | number | null)[] = [r.label];
     if (units > 0) line.push(round2(r.units));
+    if (showUnit) line.push(input.unitOf?.get(p.key) ?? '');
     line.push(r.orders, round2(r.sales), Number(share(r.sales, sales).toFixed(1)));
     line.push(p.prev === undefined ? null : changePct(r.sales, p.prev.sales));
     if (basis === 'items' && units > 0) line.push(r.units > 0 ? round2(r.sales / r.units) : null);
@@ -159,6 +164,7 @@ export function buildCutReport(input: CutReportInput): AnalysisReport {
 
   const totalsRow: (string | number | null)[] = ['Total'];
   if (units > 0) totalsRow.push(round2(units));
+  if (showUnit) totalsRow.push('');
   totalsRow.push(
     basis === 'orders' ? orders : null,
     round2(sales),
@@ -699,6 +705,8 @@ export function buildReturnsReport(input: {
   facts: ReportFacts;
   byProduct: readonly ReturnRow[];
   byReason: readonly ReturnRow[];
+  /** The unit of each product (by the row's key), drawn as a column of its own after Units returned. */
+  unitOf?: ReadonlyMap<string, string>;
   previousTotal: number;
   sales: number;
   title: string;
@@ -707,11 +715,14 @@ export function buildReturnsReport(input: {
   const cur = facts.baseCurrency;
   const total = sum2(input.byReason.length > 0 ? input.byReason : input.byProduct, (r) => r.amount);
   const notes = sum2(input.byReason, (r) => r.notes);
+  const unitOf = input.unitOf;
+  const unitCol: ExportTable['columns'] = unitOf === undefined ? [] : [{ label: 'Unit', kind: 'text' }];
   const table: ExportTable = {
     title,
     columns: [
       { label: 'Product', kind: 'text' },
       { label: 'Units returned', kind: 'count' },
+      ...unitCol,
       { label: 'Credit notes', kind: 'count' },
       { label: `Value returned (${cur})`, kind: 'money' },
       { label: 'Share of returns', kind: 'percent' },
@@ -719,11 +730,12 @@ export function buildReturnsReport(input: {
     rows: input.byProduct.map((r) => [
       r.label,
       round2(r.quantity),
+      ...(unitOf === undefined ? [] : [unitOf.get(r.key) ?? '']),
       r.notes,
       round2(r.amount),
       Number(share(r.amount, total).toFixed(1)),
     ]),
-    totals: ['Total', round2(sum2(input.byProduct, (r) => r.quantity)), notes, round2(total), 100],
+    totals: ['Total', round2(sum2(input.byProduct, (r) => r.quantity)), ...(unitOf === undefined ? [] : ['']), notes, round2(total), 100],
   };
   return {
     kind: 'analysis',

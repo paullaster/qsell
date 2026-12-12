@@ -1,3 +1,4 @@
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categoryChain } from '@/server/domains/catalog/category-tree';
@@ -103,6 +104,7 @@ export class ItemFacts {
       WHERE b.company_id = ${companyId}::uuid AND b.product_id = ${productId}
       GROUP BY l.id, l.code, l.name, l.kind, l.is_active, l.is_sellable, l.bin_mode
       ORDER BY l.is_default DESC, l.name`);
+    const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
     return [...rows].map((r) => {
       const onHand = num(r.on_hand);
       const reserved = num(r.reserved);
@@ -119,6 +121,7 @@ export class ItemFacts {
         reserved,
         unavailable,
         available: availableAt(onHand, reserved, unavailable),
+        unit,
       };
     });
   }
@@ -133,7 +136,9 @@ export class ItemFacts {
       WHERE sb.company_id = ${companyId}::uuid AND sb.product_id = ${productId} AND sb.on_hand > 0
       ORDER BY sb.expires_on NULLS LAST, bn.full_code
       LIMIT ${Math.min(Math.max(1, limit), 500)}`);
+    const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
     return [...rows].map((r) => ({
+      unit,
       binId: String(r.bin_id),
       binCode: String(r.full_code),
       locationId: String(r.location_id),
@@ -169,7 +174,7 @@ export class ItemFacts {
   async onOrder(companyId: string, productId: string): Promise<OnOrderRow[]> {
     const rows = await this.db.execute<Row>(sql`
       SELECT po.id, po.number, po.status, po.expected_date, coalesce(v.trading_name, v.legal_name) AS vendor_name,
-             sum(pl.quantity) AS ordered, sum(coalesce(pl.received_quantity, 0)) AS received, sum(coalesce(pl.cancelled_quantity, 0)) AS cancelled
+             sum(pl.quantity * pl.unit_size) AS ordered, sum(coalesce(pl.received_quantity, 0) * pl.unit_size) AS received, sum(coalesce(pl.cancelled_quantity, 0) * pl.unit_size) AS cancelled
       FROM purchase_order_lines pl
       JOIN purchase_orders po ON po.id = pl.po_id
       JOIN vendors v ON v.id = po.vendor_id
@@ -430,8 +435,10 @@ export class ItemFacts {
         LIMIT ${take + 1}`)),
     ];
     const page = rows.slice(0, take);
+    const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
     return {
       rows: page.map((r) => ({
+        unit,
         id: Number(r.id),
         occurredAt: instant(r.occurred_at),
         type: String(r.movement_type),
@@ -513,7 +520,9 @@ export class ItemFacts {
         ORDER BY at COLLATE "C" DESC, (kind || ':' || id) COLLATE "C" DESC
         LIMIT ${take + 1}`)),
     ];
+    const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
     const page = rows.slice(0, take).map((r) => ({
+      unit,
       kind: String(r.kind) as DocumentKind,
       id: String(r.id),
       occurredAt: String(r.at),

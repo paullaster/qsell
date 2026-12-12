@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -67,15 +68,18 @@ function Workspace({ view }: { view: View }) {
         <p className="text-sm text-fg"><span className="font-semibold">Reason given:</span> {m.reason}</p>
         {m.notes === null ? null : <p className="whitespace-pre-line text-sm text-fg">{m.notes}</p>}
         <p className="text-sm text-fg">{view.file === null ? 'No credit note file.' : <>Their credit note: <a className="font-semibold underline" href={`/api/admin/vendors/credit-files/${view.file.id}`} target="_blank" rel="noreferrer">{view.file.name}</a></>}</p>
-        <ol className="divide-y divide-line text-sm" aria-label="Lines credited">
-          {view.lines.map((l) => (
-            <li key={l.id} className="py-2">
-              <p className="font-semibold text-fg-strong">{l.position}. {l.description}</p>
-              <p className="text-fg">{l.mode === 'quantity' ? `Credits ${l.quantity} ${l.unit} at ${l.unitPrice}` : `Credits ${l.unitPrice} a unit billed too high, on ${l.quantity} ${l.unit}`} = <span className="font-semibold">{(Number(l.netAmount) + Number(l.taxAmount)).toFixed(2)}</span></p>
-              <p className="text-xs text-fg-muted">The invoice billed {l.billedQuantity} at {l.billedPrice} (net {l.billedNet}).</p>
-            </li>
-          ))}
-        </ol>
+        <DocumentLines
+          label="Lines credited"
+          money={(n) => n.toFixed(2)}
+          lines={view.lines.map((l) => ({
+            name: l.description,
+            quantity: l.quantity,
+            unit: l.unit,
+            unitPrice: Number(l.unitPrice),
+            total: Number(l.netAmount) + Number(l.taxAmount),
+            note: `${l.mode === 'quantity' ? '' : 'Credits the price billed too high on each unit. '}The invoice billed ${l.billedQuantity} at ${l.billedPrice} (net ${l.billedNet}).`,
+          }))}
+        />
       </section>
 
       {m.state === 'submitted' ? (

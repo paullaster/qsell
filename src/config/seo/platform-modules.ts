@@ -78,6 +78,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     features: [
       'Point of sale and online orders in one system',
       'Sales quotes that become orders',
+      'Proforma invoices raised on their own, sent to the customer to pay against, and turned into a cash sale, credit sale, sales order or sales invoice',
       'Customer records, order history and newsletter',
       'Product reviews with moderation',
       'A preparation sheet for catering and made-to-order meals: what to make for each day and delivery time, with totals to print',
@@ -106,6 +107,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     ],
     subModules: [
       'Sales Quotes',
+      'Proforma Invoices',
       'Sales Orders',
       'Credit Sales',
       'Cash Sales',
@@ -439,6 +441,8 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Offline selling',
       'Inventory',
       'Receiving goods',
+      'Setup',
+      'Places',
     ],
   },
   {

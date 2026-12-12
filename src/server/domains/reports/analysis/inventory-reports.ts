@@ -41,6 +41,7 @@ export function buildStockValuation(input: {
     { label: 'Product', kind: 'text' },
     { label: 'Category', kind: 'text' },
     { label: 'On hand', kind: 'count' },
+    { label: 'Unit', kind: 'text' },
     { label: `Cost each (${cur})`, kind: 'money' },
     { label: `Stock value (${cur})`, kind: 'money' },
     { label: 'Share of value', kind: 'percent' },
@@ -51,6 +52,7 @@ export function buildStockValuation(input: {
       r.name,
       r.category,
       round2(r.onHand),
+      r.unit,
       r.cost === null ? null : round2(r.cost),
       v === null ? null : round2(v),
       v === null || listed <= 0 ? null : Number(((v / listed) * 100).toFixed(1)),
@@ -171,6 +173,7 @@ export function buildLowStock(input: {
     { label: 'Product', kind: 'text' },
     { label: 'Category', kind: 'text' },
     { label: 'Status', kind: 'text' },
+    { label: 'Unit', kind: 'text' },
     { label: 'On hand', kind: 'count' },
     { label: 'Reserved', kind: 'count' },
     { label: 'Available', kind: 'count' },
@@ -182,6 +185,7 @@ export function buildLowStock(input: {
     r.name,
     r.category,
     status(r),
+    r.unit,
     round2(r.onHand),
     round2(r.reserved),
     round2(r.available),
@@ -277,6 +281,7 @@ export function buildSlowStock(input: {
     { label: 'Category', kind: 'text' },
     { label: 'Not sold for', kind: 'text' },
     { label: 'On hand', kind: 'count' },
+    { label: 'Unit', kind: 'text' },
     { label: `Cost each (${cur})`, kind: 'money' },
     { label: `Cash tied up (${cur})`, kind: 'money' },
     { label: 'Last sold', kind: 'date' },
@@ -289,6 +294,7 @@ export function buildSlowStock(input: {
       r.category,
       BUCKET_WORDS[bucket],
       round2(r.onHand),
+      r.unit,
       r.cost === null ? null : round2(r.cost),
       v === null ? null : round2(v),
       r.lastSoldAt === null ? 'Never' : dateOfInstant(r.lastSoldAt, facts.timeZone),
@@ -385,6 +391,7 @@ export function buildStockMovement(input: {
 
   const columns: ExportColumn[] = [
     { label: 'Product', kind: 'text' },
+    { label: 'Unit', kind: 'text' },
     { label: 'Received', kind: 'count' },
     { label: 'Sold', kind: 'count' },
     { label: 'Returned by customers', kind: 'count' },
@@ -395,6 +402,7 @@ export function buildStockMovement(input: {
   ];
   const tableRows = rows.map((r) => [
     r.name,
+    r.unit,
     round2(r.received),
     round2(Math.abs(r.sold)),
     round2(r.returnedByCustomers),

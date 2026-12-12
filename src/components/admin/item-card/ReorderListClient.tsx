@@ -131,6 +131,7 @@ function ReorderList({ first, canMakeOrders }: { first: { lines: ReorderLine[]; 
               <th scope="col" className="border-b border-line p-2 text-right">On order</th>
               <th scope="col" className="border-b border-line p-2 text-right">Reorder point</th>
               <th scope="col" className="border-b border-line p-2 text-right">Order</th>
+              <th scope="col" className="border-b border-line p-2">Unit</th>
               <th scope="col" className="w-[24%] border-b border-line p-2">Vendor</th>
             </tr>
           </thead>
@@ -154,6 +155,7 @@ function ReorderList({ first, canMakeOrders }: { first: { lines: ReorderLine[]; 
                 <td className="border-b border-line p-2 text-right tabular-nums">{figure(l.onOrder)}</td>
                 <td className="border-b border-line p-2 text-right tabular-nums">{figure(l.reorderPoint)}</td>
                 <td className="border-b border-line p-2 text-right font-semibold tabular-nums">{figure(l.suggested)}</td>
+                <td className="border-b border-line p-2">{l.unit}</td>
                 <td className="border-b border-line p-2 break-words">
                   {vendorWords(l)}
                   {l.leadTimeDays === null ? null : <span className="block text-[11px] text-fg-muted">{String(l.leadTimeDays)} days to arrive</span>}
@@ -176,7 +178,7 @@ function ReorderList({ first, canMakeOrders }: { first: { lines: ReorderLine[]; 
             </div>
             <p className="text-[11px] text-fg-muted">{l.locationName === null ? l.sku : `${l.sku} · at ${l.locationName}`}</p>
             <p className="mt-2 text-sm text-fg">
-              Order <span className="font-semibold tabular-nums">{figure(l.suggested)}</span>
+              Order <span className="font-semibold tabular-nums">{figure(l.suggested)}</span> <span className="font-semibold">{l.unit}</span>
               <span className="text-fg-muted">
                 {' '}
                 ({figure(l.available)} available, {figure(l.onOrder)} on order, point {figure(l.reorderPoint)})

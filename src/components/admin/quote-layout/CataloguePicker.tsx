@@ -331,9 +331,9 @@ export function CataloguePicker({
                           )}
                         </div>
                       </div>
-                      <div className="grid grid-cols-[8rem_1fr_1fr] gap-2 md:w-[30rem] md:grid-cols-[8.5rem_1fr_5.5rem_auto]">
+                      <div className="grid grid-cols-[8rem_3.5rem_1fr_1fr] gap-2 md:w-[35rem] md:grid-cols-[8.5rem_3.5rem_1fr_5.5rem_auto]">
                         <div className="text-xs font-medium text-fg">
-                          Qty
+                          Quantity
                           <div className="mt-1">
                             <QuantityInput
                               id={`${uid}-qty-${product.id}`}
@@ -345,6 +345,10 @@ export function CataloguePicker({
                               describedBy={error ? errorId : undefined}
                             />
                           </div>
+                        </div>
+                        <div className="text-xs font-medium text-fg">
+                          Unit
+                          <p className="mt-1 flex min-h-10 items-center text-sm text-fg-muted">{product.baseUnitCode}</p>
                         </div>
                         <label className="text-xs font-medium text-fg">
                           Price

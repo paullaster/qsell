@@ -94,13 +94,18 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
             return (
               <li key={line.productId} className="space-y-1.5" data-product={line.productId}>
                 <p className="text-sm font-semibold break-words text-fg-strong">
-                  {line.productName} <span className="font-normal text-fg-muted">× {line.ordered}</span>
+                  {line.productName}{' '}
+                  <span className="font-normal text-fg-muted">
+                    Ordered {line.ordered}
+                    {line.unit === '' ? '' : <span> · Unit {line.unit}</span>}
+                  </span>
                 </p>
                 {line.holds.length === 0 ? <p className="text-xs text-fg-muted">Nothing is held for this line.</p> : null}
                 <ul className="space-y-1">
                   {line.holds.map((h) => (
                     <li key={h.id} className="rounded-lg border border-line px-3 py-2 text-xs text-fg" data-state={h.state}>
-                      <span className="font-semibold">{STATE_WORDS[h.state] ?? h.state}</span> {h.quantity} at <span className="font-mono">{h.locationCode}</span> · {h.locationName}
+                      <span className="font-semibold">{STATE_WORDS[h.state] ?? h.state}</span> {h.quantity}
+                      {line.holdUnit === '' ? null : <span className="text-fg-muted"> {line.holdUnit}</span>} at <span className="font-mono">{h.locationCode}</span> · {h.locationName}
                       <span className="block text-fg-muted">
                         Since <time dateTime={h.createdAt}>{when(h.createdAt)}</time>
                         {h.state === 'held' || h.state === 'partly_consumed' ? '' : `, ${(STATE_WORDS[h.state] ?? h.state).toLowerCase()} on ${when(h.stateChangedAt)}`}

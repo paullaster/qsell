@@ -15,7 +15,7 @@ graph TD
     subgraph FrontOffice["Front-Office & Customer Channels"]
         WEB["Branded Web Storefront\n(Desktop & Mobile)"]
         POS["In-Store Point of Sale\n& Counter Orders"]
-        QUOTE["Proforma Sales Quotes\n& Direct B2B Portal"]
+        QUOTE["Sales Quotes, Proforma\nInvoices & Direct B2B Portal"]
     end
 
     subgraph Operations["Operations & Logistics Engine"]
@@ -53,7 +53,7 @@ graph TD
 
 ### The Six Operational Pillars
 
-1. **Omnichannel Demand Capture**: Unifies online storefront transactions, walk-in counter sales, telephone orders, and negotiated B2B proforma quotes into a single consolidated order stream.
+1. **Omnichannel Demand Capture**: Unifies online storefront transactions, walk-in counter sales, telephone orders, and negotiated B2B quotes and proforma invoices into a single consolidated order stream.
 2. **Immutable Inventory & Location Ledger**: Tracks stock movements across central warehouses, regional retail stores, and mobile delivery vans in real time using true double-entry stock transactions with zero silent overrides.
 3. **End-to-End Route Logistics & Door Collections**: Manages localized delivery zones, dynamic delivery fee calculation (by distance, weight, or flat fee), rider dispatch runs, and reconciled Cash-on-Delivery (COD) or M-Pesa collections at the doorstep.
 4. **Controlled Procurement & Accounts Payable**: Streamlines requests for quotation (RFQs), purchase orders, Goods Received Notes (RGN), landed cost apportionments, and automated 3-way invoice matching.
@@ -68,7 +68,7 @@ graph TD
 |---|---|---|---|
 | [**Guide 01**](01-business-overview-and-dashboard.md) | Business Overview & Dashboard | `/admin` | Executive KPI monitoring, real-time revenue, order velocities, branch rankings, and profit telemetry. |
 | [**Guide 02**](02-company-setup-and-storefront.md) | Company Setup & Brand Identity | `/admin/company` | Legal identity, KRA PIN, document layouts, brand themes, promotional banners, and customer guarantees. |
-| [**Guide 03**](03-sales-quotes-and-customer-orders.md) | Sales Quotes & Web Shop Orders | `/admin/sales` | Proforma quotation generation, web shop order stage tracking, customer master cards, credit limits, and SLA monitoring. |
+| [**Guide 03**](03-sales-quotes-and-customer-orders.md) | Sales Quotes & Web Shop Orders | `/admin/sales` | Quotation and proforma invoice generation, web shop order stage tracking, customer master cards, credit limits, and SLA monitoring. |
 | [**Guide 04**](04-pricing-engine-promotions-and-margins.md) | Pricing Engine & Promotions | `/admin/pricing` | Customer group pricing, tiered volume breaks, coupons, rebates, loyalty points, margin floors, and price simulators. |
 | [**Guide 05**](05-products-catalog-and-inventory-control.md) | Products Catalog & Inventory | `/admin/catalog`, `/admin/inventory` | SKU catalog, units of measure, kits/hampers, multi-warehouse stock, in-transit transfers, and live cycle counts. |
 | [**Guide 06**](06-delivery-logistics-and-field-dispatch.md) | Delivery Logistics & Field Dispatch | `/admin/delivery` | Polygon delivery zones, delivery times (slots) with capacity, dispatch boards, rider run sequencing and phone-number-and-PIN rider sign-in, COD reconciliation, rider pay and delivery costs, late-delivery alerts by screen and mail, connected couriers with courier-invoice matching, and delivery performance. |
@@ -156,7 +156,7 @@ New commercial sales representatives and solutions consultants must complete thi
 - **Day 2: The Omnichannel Sales Journey & Order Blueprint**
   - Read: [Guide 03 (Sales & Orders)](03-sales-quotes-and-customer-orders.md).
   - Key Topic: Walk prospects through the journey from Web Storefront / Counter Order $\rightarrow$ Order Confirmed $\rightarrow$ Picking $\rightarrow$ Packing $\rightarrow$ Dispatched $\rightarrow$ Delivered.
-  - Practice: Issue a proforma quote, email it to a prospect, convert it into a confirmed order, and explain the timestamped stage audit trail.
+  - Practice: Issue a quote, make its proforma invoice, email it to a prospect, convert it into a confirmed order, and explain the timestamped stage audit trail.
 
 - **Day 3: Intelligent Pricing, Margin Protection & Promotions**
   - Read: [Guide 04 (Pricing Engine)](04-pricing-engine-promotions-and-margins.md).

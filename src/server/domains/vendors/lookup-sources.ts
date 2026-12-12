@@ -1,8 +1,9 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { RETURN_REASONS } from '@/lib/purchase-return';
 import { LANDED_KINDS, LANDED_METHODS } from '@/lib/landed-cost';
 import { SOURCE_WORDS } from '@/lib/vendor-scorecard';
-import { bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
+import { bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
 import { VENDOR_STATUS, VENDOR_TYPES } from '@/lib/vendor-forms';
 import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
@@ -12,7 +13,9 @@ import { INVOICE_REASONS, INVOICE_STATE } from '@/lib/supplier-invoice';
 import { VOUCHER_STATUS } from '@/lib/vendor-payment';
 import { CREDIT_STATE } from '@/lib/vendor-credit-memo';
 import { CONTACT_ROLES, DESTINATION_KINDS, ID_TYPES, TURNOVER_BANDS } from '@/lib/vendor-profile';
-import { acceptFilters, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
+import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { unitsOfItem } from './po-units';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const joinText = (parts: unknown[]): string | null => {
@@ -175,12 +178,12 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     id: products.id,
     label: products.name,
     searchColumns: [products.name, products.sku, products.stockCode],
-    select: { sku: products.sku },
+    select: { sku: products.sku, unit: baseUnitCodeColumn },
     scope: ({ filters }) => {
       acceptFilters(filters, {});
       return [isNull(products.deletedAt), eq(products.inventoryKind, 'inventory')];
     },
-    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null, meta: unitMeta(row) }),
   }),
   /** Stock items an order line can be for, so receiving it puts the goods into stock. */
   tableSource({
@@ -196,6 +199,55 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       return [isNull(products.deletedAt)];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
+  }),
+  /** The taxes an order line can carry: the company's tax rules that are added to a price. The rate shown is for convenience; the server reads it from the rule. */
+  tableSource({
+    key: 'po-taxes',
+    permission: 'purchase_orders:create',
+    table: taxCategories,
+    id: taxCategories.id,
+    label: taxCategories.name,
+    searchColumns: [taxCategories.name, taxCategories.code],
+    select: { rate: taxCategories.rate },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} (${String(Number(text(row.rate)))}%)`, description: null, badge: null, meta: { rate: String(Number(text(row.rate))) } }),
+  }),
+  /** The units one stock item can be ordered in: its own unit and its cases and packs. The code is what is written on the line; the size is for the screen's convenience, the server reads it again. */
+  staticSource({
+    key: 'po-item-units',
+    permission: 'purchase_orders:create',
+    items: async ({ filters }) => {
+      const { product, ...rest } = filters;
+      if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the item first.');
+      const list = await unitsOfItem(drizzleDb, product);
+      if (list === null) throw new LookupFilterError('That item does not exist.');
+      const own = list[0];
+      return list.map((u) => ({
+        id: u.code,
+        label: u.code,
+        description: u.perBase === 1 ? `${u.name} · the item's own unit` : `${u.name} · 1 ${u.code} = ${String(u.perBase)} ${own?.code ?? ''}`.trim(),
+        badge: u.usual ? 'Usual' : null,
+        meta: { perBase: String(u.perBase) },
+      }));
+    },
+  }),
+  /** The units of measure an order line can be in; the code is what is written on the line. */
+  tableSource({
+    key: 'po-units',
+    permission: 'purchase_orders:create',
+    table: unitsOfMeasure,
+    id: unitsOfMeasure.code,
+    label: unitsOfMeasure.code,
+    searchColumns: [unitsOfMeasure.code, unitsOfMeasure.name, unitsOfMeasure.symbol],
+    select: { name: unitsOfMeasure.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(unitsOfMeasure.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
   }),
   tableSource({
     key: 'rgn-reject-reasons',

@@ -80,7 +80,9 @@ describe.skipIf(!has(url))('delivery billing (database)', () => {
       delivery: { method: 'own_fleet', pin: CUSTOMER },
     });
     if (!r.success || r.order === undefined) throw new Error(r.error);
-    return { order: r.order, productId: p, branchId };
+    // A shop order has a tax invoice once it is paid; these tests are about what the invoice says.
+    await db.update(schema.orders).set({ paymentStatus: 'paid' }).where(eq(schema.orders.id, r.order.id));
+    return { order: { ...r.order, paymentStatus: 'paid' as const }, productId: p, branchId };
   };
 
   /** The signing service with a pretend KRA: it says "sign" and keeps what it was asked to send. */

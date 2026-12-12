@@ -49,7 +49,7 @@ function Editor({ view }: { view: View }) {
           <legend className="text-xs font-semibold text-fg">How much of each line goes back</legend>
           {view.lines.map((l) => (
             <div key={l.rgnLineId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2">
-              <span className="min-w-0 text-sm text-fg">{l.description}<span className="block text-xs text-fg-muted">Accepted {l.accepted} {l.unit} · invoiced {l.invoiced} · already sent back {l.returned} · can go back {String(l.roomAfterDrafts)}</span></span>
+              <span className="min-w-0 text-sm text-fg">{l.description}<span className="block text-xs text-fg-muted">Unit <span className="font-semibold text-fg">{l.unit}</span> · accepted {l.accepted} · invoiced {l.invoiced} · already sent back {l.returned} · can go back {String(l.roomAfterDrafts)}</span></span>
               <Field id={`${uid}-q-${l.rgnLineId}`} label={`Quantity of ${l.description}`}><input id={`${uid}-q-${l.rgnLineId}`} inputMode="decimal" value={qty[l.rgnLineId] ?? ''} disabled={l.roomAfterDrafts <= 0} onChange={(e) => setQty((p) => ({ ...p, [l.rgnLineId]: e.target.value }))} className={`${fieldClass} w-28`} autoComplete="off" /></Field>
             </div>
           ))}

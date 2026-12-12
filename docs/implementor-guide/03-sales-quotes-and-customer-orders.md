@@ -1,6 +1,6 @@
 # Guide 03: Sales Quotes & Web Shop Orders (`/admin/sales`)
 
-The **Sales & Fulfillment** module orchestrates the complete Order-to-Cash (O2C) lifecycle. It manages proforma sales quotations, omnichannel customer orders (online storefront, physical point-of-sale, and back-office credit sales), customer master cards, credit limit enforcement, newsletter subscribers, and product reviews.
+The **Sales & Fulfillment** module orchestrates the complete Order-to-Cash (O2C) lifecycle. It manages sales quotations and the proforma invoices made from them, omnichannel customer orders (online storefront, physical point-of-sale, and back-office credit sales), customer master cards, credit limit enforcement, newsletter subscribers, and product reviews.
 
 ---
 
@@ -10,7 +10,7 @@ The **Sales & Fulfillment** module orchestrates the complete Order-to-Cash (O2C)
 
 - **The Delivery & Fulfillment Blame Game**: When an order is delivered late or items go missing, sales reps blame the warehouse, warehouse staff blame the dispatcher, and dispatchers blame the courier. QSell eliminates this through an **immutable, server-timestamped order timeline** that tracks the exact second an order entered and exited every stage (Received $\rightarrow$ Confirmed $\rightarrow$ Reserved $\rightarrow$ Picked $\rightarrow$ Packed $\rightarrow$ Dispatched $\rightarrow$ Delivered).
 - **Uncontrolled Credit Overextension**: Sales reps often accept orders from customers who have exceeded their credit limits or have 90-day overdue invoices. QSell enforces hard credit limit checks at order placement, automatically blocking unapproved credit orders.
-- **Friction in B2B Quotation Negotiations**: B2B deals require multi-line formal proforma quotes with negotiated discounts and validity dates. In manual systems, quotes are made on spreadsheets and must be re-typed into the accounting system when won. QSell converts quotes to confirmed sales orders in a single click with zero data re-entry.
+- **Friction in B2B Quotation Negotiations**: B2B deals require multi-line formal quotations with negotiated discounts and validity dates, and often a proforma invoice the customer can pay against before anything is delivered. In manual systems, quotes are made on spreadsheets and must be re-typed into the accounting system when won. QSell converts quotes to confirmed sales orders in a single click with zero data re-entry.
 
 ### Target Client Profiles
 
@@ -95,7 +95,7 @@ graph LR
   - Real-time calculation toolbar: Subtotal, total discount, VAT, and grand total.
   - Validity expiration date picker and customer memo notes.
 - **Quote windows**: The quote editor and the quote detail window open extra wide so the lines, prices and margins sit side by side; on a phone they fill the screen.
-- **Quote Detail Modal (`QuoteDetails`)**: Opens with _Created by_ (name and time) and _Emailed to customer by_ (name and time of the latest send), then shows the full proforma document view with actions to **Print PDF**, **Send via Email**, **Accept**, or **Convert to Order**.
+- **Quote Detail Modal (`QuoteDetails`)**: Opens with _Created by_ (name and time) and _Emailed to customer by_ (name and time of the latest send), then shows the quotation as the customer will see it, with actions to **Preview customer PDF**, **Send via Email**, **Accept**, **Convert quote…**, **Proforma invoice PDF** and **Email proforma invoice** (see *Proforma invoices* under section 7). A proforma invoice can also be raised on its own, without a quotation, from **Sales > Proforma Invoices**.
 
 ### Sub-Module 2: Web Shop Orders (`/admin/orders`)
 
@@ -106,7 +106,7 @@ graph LR
   2. **What was bought**: every line with its unit price, quantity and line total (products can be opened for editing by those who may).
   3. **Fulfilment**: the status, courier and tracking code, internal notes and cancelling with the stock returned; below it the stock reserved or issued, the collection at the counter and the deliveries.
   4. **Payments**: receipts and tenders against the order, and the missing payment reference when there is one.
-  5. **Invoices**: Tax invoice, Proforma and Delivery invoice (download or email, and a preview with the KRA signature and QR code), the documents made for the order, and its credit notes.
+  5. **Invoices**: Tax invoice and Delivery invoice (download or email, and a preview with the KRA signature and QR code), the documents made for the order, and its credit notes. An order that is not yet confirmed shows the reason in place of the buttons, and an order has no proforma invoice at all (see *Proforma invoices* and *When a tax invoice is made* under section 7).
   6. **History**: the stage timeline with the exact server time of every stage, who did it and how long it stayed.
   After a change (a status, a payment, a credit note) the list behind the order reads its rows again, so it is never out of date when you close the order.
 
@@ -181,7 +181,7 @@ For a business that makes what it sells to order (meals, catering, assembled set
 
 ## 6. Step-by-Step User Actions (Down to the Last Click)
 
-### Action 1: Creating and Converting a Proforma Sales Quote to an Order
+### Action 1: Creating and Converting a Sales Quote to an Order
 
 1. Navigate to `/admin/quotes` and click **New Quote** in the top right.
 2. In the **Customer** lookup field, search for and select the client (e.g. _"Acme Construction Ltd"_).
@@ -212,6 +212,16 @@ For a business that makes what it sells to order (meals, catering, assembled set
 - What was sent, or why it was not, is written in the quote's history (*staff notified*) for each of the three ways. A quote marked accepted by a person follows the same behaviour but tells nobody, as they did it themselves. Declined quotes do not notify staff.
 
 **Rules that always hold**: the quote's prices, taxes and discounts stand exactly as quoted, whatever the price list says today. The same quote converts only once; pressing the button again finds the same document and takes nothing twice. The person needs the right to approve quotes and the right to create the chosen kind of document. A *Sales invoice* always has its tax invoice made with it. A cash sale needs the person's own open shift, takes no delivery charge, and its receipt is the signed tax invoice on the receipt series. A converted quote shows *Became the sales invoice / credit sale / cash sale / sales order* with the document number.
+
+### Action 1A: Making and Sending a Proforma Invoice from a Quote
+
+Use this when the customer wants to pay before anything is delivered, or needs a payment request to take to their accountant or bank.
+
+1. Open `/admin/quotes`, find the quote and open it. The quote must be *Sent*, *Accepted*, *Approved*, or a *Draft* that needs no approval, must not be past its valid-until date, and must have products on it.
+2. Press **Proforma invoice PDF** to download it, or **Email proforma invoice** to send it to the customer. The first time, the system makes the proforma and gives it its number (for example `PRO-26-0000000012`); afterwards the same button gives the same document with the same number. The quote's window now shows the number under *Proforma invoice*.
+3. From that moment the quote cannot be edited, because the proforma was given out with its amounts. To change the price or the lines, press **Create revision**: the revision is a new quote and gets its own proforma if one is needed.
+4. When the customer has paid or agreed, convert the quote (Action 1). The proforma closes at that moment. It can no longer be downloaded, printed or emailed, and the quote's window says so.
+5. Open **Sales > Proforma Invoices > All proforma invoices** to see every proforma, from a quotation or raised on its own: **Awaiting payment**, **Order placed**, **Settled** and **Lapsed or withdrawn**, found by number, quote number or customer. A proforma that became an order shows the order number and whether the order is paid; once the tax invoice is raised it shows *settled by tax invoice INV-…*, and the tax invoice's own window says *Settles proforma invoice PRO-…*.
 
 ### Action 2: Inspecting an Order's Timestamped Stage Timeline
 
@@ -336,6 +346,48 @@ Where staff **sell to a customer's account**: a sale charged to the customer's c
 - **What happens**: the server prices it for that customer and applies the company's **Selling Documents** settings for _Credit sales_: the credit limit is checked against the net amount owed (over it, the company's approval workflows or the over-credit setting decide, or it is refused in words), the invoice **falls due on the customer's days**, the **tax invoice is made with the sale** (and automatically once approved if an approval held it, unless _Invoice after approval_ is off), and the stock leaves as that setting says (by default at delivery or collection). A customer without a credit account is refused ("is a cash customer and must pay at the invoice"): use a sales invoice or a sales order for them.
 - **Credit hold with release**: a sale over the limit is held for approval by a workflow whose condition is the customer being over their credit limit (set up in Approvals); the approver releases it and the invoice follows. With no workflow to ask, it is refused unless the company has switched on proceeding beyond available credit, in which case the order is created.
 
+### Unit of measure on every line (all documents and screens)
+
+Wherever an item is shown with a quantity, the unit it was bought or sold in (PCS, KG, BOX, M ...) is a column of its own, placed between **Quantity** and **Unit price**. A document with no prices (a delivery note, a goods received note, a count) puts **Unit** straight after its quantity columns. It reads the same on the quotation, proforma invoice, order, tax invoice, credit note, return note, receipt, delivery note, goods received note, the web shop order pages and emails, and on the working screens (sales order lines, part invoicing, returns, transfers, counts, van loads). A line with no recorded unit leaves the cell empty; nothing is written in its place.
+
+The same applies to the shop checkout summary, the order tracking page (items on a delivery and items still to be sent), the lines of a van drop, the movements and documents tabs of an item card, the lines of a customer statement, and the inventory reports (stock valuation, low stock, slow stock, stock movement) and the sales returns report, which carry a **Unit** column of their own.
+
+The same holds for the editors and read views of purchasing and stock: a stock return to a vendor and a receipt without an order show the chosen item's unit in a cell of their own beside the quantity; the vendor credit memo lines, the vendor's shipment notice, the landed cost spread, the stock adjustment editor, pick-face refill levels, stock in bins, the order stock panel, price list lines, the price book (screen and CSV), kit contents, package options, the quote bulk-add preview and catalogue picker, the discount simulator, free-gift lines and a held sale brought back to the till (including a carton line). In the vendor's quote on a request for quotation the Unit sits between the quantity offered and the price.
+
+The till receipt keeps its own shape: the item on one line and, under it, the quantity, the unit, the price per unit and the line total, with no multiplication sign. The slip kept on an offline till has the same shape.
+
+### Proforma invoices (`/admin/proforma-invoices`)
+
+**What it is.** A request for payment made before the sale is final. It lists the products, tax, delivery and the bank details to pay into, and says plainly that it is not a tax invoice and does not confirm receipt of money. It is not signed with KRA, nothing is posted to the books, and the customer cannot claim VAT on it.
+
+**Where it is.** Sales > **Proforma Invoices** is a module of its own. Clicking it opens a page that lists what is in it, never one of its screens: **All proforma invoices** (the list, and the place to open, send, convert, revise or withdraw one) and **New proforma invoice** (the editor, opened on its own). Behind these screens, the permissions are the quote ones: *Quotes: read* to see the list and download, *Quotes: create* to raise one, *Quotes: update* to email it, *Quotes: approve* with the permission of the document chosen to convert it, and *Quotes: delete* to withdraw it.
+
+**Two ways to get one.**
+- **Raised on its own** (New proforma invoice). The same editor as a quotation: customer, products and packages, prices (checked by the same pricing and margin rules on the server), delivery, payment details and terms, and the date it stands until. **Make proforma invoice** numbers it from the *Proforma invoice* series (`PRO-{YY}-…`) and gives it out at once. The customer is optional: a proforma can be raised before anyone is named, and the document then has no *Bill to* block. Such a proforma cannot be emailed (there is no one to send it to), and the only sale it can become is a **cash sale**; to make it a credit sale, sales order or sales invoice, create a revision with the customer. A quotation still needs a customer. It never appears in Sales Quotes. If its prices are below the margin floor it is not made and the screen says it needs approval first.
+- **From a quotation.** In the quote's window, **Proforma invoice PDF** or **Email proforma invoice**. The first press makes and numbers it; afterwards the same button gives the same document. The quote can no longer be edited, so a change needs a revision.
+
+**How it differs from a quotation.** A quotation is an offer that can still be negotiated and is accepted by the customer. A proforma invoice is the request to pay a settled amount, and it needs no one to accept it: the person who converts it is the customer's yes.
+
+**What it becomes.** **Convert…** in the proforma's window offers the same four choices as a quotation, with their reasons: **Cash sale** (taken now in your open shift, with change and a receipt), **Credit sale** (on the customer's account, within their limit), **Sales order** and **Sales invoice** (with the tax invoice at once). The prices on the proforma stand whatever the catalogue says now. The conversion is done once, however many times the button is pressed.
+
+**Rules.**
+- **Kept as given out.** The lines and amounts are saved with it. The saved amounts and number cannot be altered, even directly in the database. To change one, use **Create revision**: the new proforma gets its own number and the old one is withdrawn with it.
+- **Only while it is open.** The moment it becomes an order or a sale, a proforma can no longer be downloaded, printed or emailed by anyone, whatever the channel. The tax invoice (and the documents of a sale that has happened) are what is available from then on.
+- **An order never has a proforma.** The order window offers no proforma buttons, and the server refuses to make one for an order. Proformas made from orders before this rule were closed; they no longer appear in the sales invoices list.
+- **Not made** for a quote waiting for approval or turned down, past its valid-until date, cancelled, or without products.
+- **Withdraw** (needs *Quotes: delete*): only while open, asks once, and keeps the record with the state *Withdrawn*.
+- **Email.** It goes to the same people as the quotation (Settings, Email, Routing, *Quote sent*) and its wording is the template *A proforma invoice for the customer* (Settings, Email, Templates, Quotes). With no customer email nothing is sent and the screen says so.
+- **Printing.** Every download or email counts as a printout under the *Proforma invoice* printing rule (Settings, Printing); the first is the original, later ones are marked as copies.
+- **Settlement.** Where the proforma stands is read from the quote or sale and the invoices, never typed: *Awaiting payment* (open, in date), *Order placed* (it became an order or a sale), *Settled* (a tax invoice was raised for that order) or *Lapsed or withdrawn*. The tax invoice's own window says *Settles proforma invoice PRO-…*.
+
+### When a tax invoice is made (every channel)
+
+A tax invoice is a fiscal document, so it is never made, downloaded or emailed for a sale that has not been confirmed. This is checked on the server for everyone and every route: the order window, the sales invoices list, the customer account, the API and the system's own follow-ups after a payment.
+- A sale entered by staff (sales order, credit sale, sales invoice, cash sale) is confirmed once it is placed, and where the company asks for approval, once it is approved. While it waits for approval, or after approval was refused or the order was sent back, there is no tax invoice.
+- A web shop order is confirmed when it is paid, or when it is on account or to be paid on delivery. An unpaid shop order has no tax invoice.
+- A cancelled or failed order gets no new tax invoice. One that was already issued can still be fetched, and is corrected by a credit note.
+- The order window shows the reason in place of the invoice buttons, and the order's *Related documents* only list invoices once the sale is confirmed.
+
 ### Sales Invoices (`/admin/sales-invoices`)
 
 Where staff **find, check and raise invoices**. Behind three permissions: _Sales invoices: read_ (the list and an invoice's detail), _create_ (raise an invoice) and _send_ (send it again, print or download it).
@@ -372,7 +424,8 @@ The email staff send with **Send via Email** goes where **Settings, Email Routin
 | Step | Verification Task                                                                                       | Expected Result                                                                                                                                                | Pass/Fail |
 | ---- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 1    | Create a test Cash Customer and Credit Customer.                                                        | Both customers saved; credit limit reflected on Credit Customer.                                                                                               | [ ]       |
-| 2    | Issue a Sales Quote with a 10% line discount.                                                           | Proforma calculates discount and VAT accurately; status shows Draft/Sent.                                                                                      | [ ]       |
+| 2b   | Raise a proforma invoice on its own, download it, then convert it to a sales order. | The proforma has a PRO- number and never shows in Sales Quotes; after converting it is Order placed and can no longer be downloaded. |
+| 2    | Issue a Sales Quote with a 10% line discount.                                                           | The quotation calculates discount and VAT accurately; status shows Draft/Sent.                                                                                      | [ ]       |
 | 3    | Convert Quote to Order.                                                                                 | Order created with identical lines; Quote status transitions to Converted.                                                                                     | [ ]       |
 | 4    | Attempt to place an order exceeding Credit Customer's limit.                                            | System blocks or routes to Credit Approval queue as configured.                                                                                                | [ ]       |
 | 4b   | Place two package orders for the same day, cancel one, open **Preparation sheet** for that day.         | Totals and each order's choices show for the kept order only; Print leaves out the menu.                                                                       | [ ]       |

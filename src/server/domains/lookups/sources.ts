@@ -42,6 +42,7 @@ import { VAN_SALES_LOOKUP_SOURCES } from '@/server/domains/van-sales/lookup-sour
 import { SELLING_LOOKUP_SOURCES } from '@/server/domains/selling/lookup-sources';
 import { EMAIL_ROUTING_LOOKUP_SOURCES } from '@/server/domains/email-routing/lookup-sources';
 import { VENDOR_LOOKUP_SOURCES } from '@/server/domains/vendors/lookup-sources';
+import { PLACE_LOOKUP_SOURCES } from '@/server/domains/places/lookup-sources';
 
 /** The non-empty strings joined with a dot, or null when there are none. */
 function joinText(parts: unknown[]): string | null {
@@ -198,7 +199,7 @@ const businessItemTypes = tableSource({
   }),
 });
 
-const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:read' | 'rfq:create' | 'purchase_orders:create') => tableSource({
+const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:read' | 'rfq:create' | 'purchase_orders:create' | 'vendors:create') => tableSource({
   key,
   permission,
   table: currencies,
@@ -222,6 +223,7 @@ const enabledCurrencies = enabledCurrenciesFor('currencies', 'quotes:read');
 const pricingCurrencies = enabledCurrenciesFor('pricing-currencies', 'pricing:read');
 const rfqCurrencies = enabledCurrenciesFor('rfq-currencies', 'rfq:create');
 const poCurrencies = enabledCurrenciesFor('po-currencies', 'purchase_orders:create');
+const vendorCurrencies = enabledCurrenciesFor('vendor-currencies', 'vendors:create');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -325,6 +327,7 @@ const SOURCES: ReadonlyMap<string, LookupSource> = registry(
     pricingCurrencies,
     rfqCurrencies,
     poCurrencies,
+    vendorCurrencies,
     paymentMethods,
     quoteStatuses,
     templateStatuses,
@@ -335,6 +338,7 @@ const SOURCES: ReadonlyMap<string, LookupSource> = registry(
     ...PAYMENT_LOOKUP_SOURCES,
     ...FINANCE_LOOKUP_SOURCES,
     ...VENDOR_LOOKUP_SOURCES,
+    ...PLACE_LOOKUP_SOURCES,
     ...DIMENSION_LOOKUP_SOURCES,
     ...UNIT_LOOKUP_SOURCES,
     ...STOCK_LOOKUP_SOURCES,

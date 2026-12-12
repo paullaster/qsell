@@ -33,6 +33,7 @@ const stock = (over: Partial<StockRow>): StockRow => ({
   id: 'p',
   name: 'Product',
   category: 'Groceries',
+  unit: 'kg',
   onHand: 10,
   reserved: 0,
   available: 10,
@@ -71,9 +72,9 @@ describe('stock valuation', () => {
   });
 
   it('values stock at cost, counts a negative balance as nothing, and never values an unknown cost at zero', () => {
-    expect(r.table.rows[0]?.[4]).toBe(200);
-    expect(r.table.rows[1]?.[4]).toBeNull();
-    expect(r.table.rows[2]?.[4]).toBe(0);
+    expect(r.table.rows[0]?.[5]).toBe(200);
+    expect(r.table.rows[1]?.[5]).toBeNull();
+    expect(r.table.rows[2]?.[5]).toBe(0);
     expect(r.kpis.find((k) => k.key === 'nocost')?.value).toBe(1);
   });
 
@@ -97,7 +98,7 @@ describe('low and out of stock', () => {
   it('puts what is out first, then what will run out soonest, with what is not selling last', () => {
     expect(r.table.rows.map((x) => x[0])).toEqual(['Out', 'Low fast', 'Low slow']);
     expect(r.table.rows.map((x) => x[2])).toEqual(['Out of stock', 'Low', 'Low']);
-    expect(r.table.rows.map((x) => x[8])).toEqual([0, 2, null]);
+    expect(r.table.rows.map((x) => x[9])).toEqual([0, 2, null]);
   });
 
   it('counts how many are out, low and still selling', () => {
@@ -136,8 +137,8 @@ describe('slow and dead stock', () => {
     expect(r.kpis.find((k) => k.key === 'tied')?.value).toBe(250);
     expect(r.kpis.find((k) => k.key === 'dead')?.value).toBe(50);
     expect(r.kpis.find((k) => k.key === 'share')?.value).toBe(25);
-    expect(r.table.rows[2]?.[5]).toBeNull();
-    expect(r.table.rows[1]?.[6]).toBe('Never');
+    expect(r.table.rows[2]?.[6]).toBeNull();
+    expect(r.table.rows[1]?.[7]).toBe('Never');
   });
 });
 
@@ -146,6 +147,7 @@ describe('stock movement', () => {
     {
       id: 'a',
       name: 'A',
+      unit: 'kg',
       received: 20,
       returnedToSupplier: -2,
       sold: -12,
@@ -157,6 +159,7 @@ describe('stock movement', () => {
     {
       id: 'b',
       name: 'B',
+      unit: 'kg',
       received: 0,
       returnedToSupplier: 0,
       sold: -5,
@@ -169,7 +172,7 @@ describe('stock movement', () => {
   const r = buildStockMovement({ facts, rows, truncated: false, title: 'Stock movement' });
 
   it('writes units out as positive numbers and keeps adjustments signed', () => {
-    expect(r.table.rows[0]).toEqual(['A', 20, 12, 1, 2, -3, 4, 9]);
+    expect(r.table.rows[0]).toEqual(['A', 'kg', 20, 12, 1, 2, -3, 4, 9]);
   });
 
   it('totals the period and ranks what sold most', () => {

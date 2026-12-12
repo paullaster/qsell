@@ -1,5 +1,6 @@
 'use server';
 
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { has, required } from '@/lib/values';
 import { readPriceLinesCsv } from '@/lib/price-lines-csv';
 import { priceOfOneTyped } from '@/lib/unit-prices';
@@ -197,6 +198,8 @@ export interface PriceLineView {
   productId: string;
   name: string;
   sku: string;
+  /** The unit the prices and the breaks are for. */
+  unit: string;
   standardPrice: number | null;
   price: number;
   tiers: Tier[];
@@ -216,6 +219,7 @@ export async function listPriceLinesAction(
       ...opts,
       pageSize: 50,
     });
+    const unitOf = await baseUnitCodes(getContainer().db, r.rows.map((x) => x.line.productId));
     return {
       ...r,
       rows: r.rows.map(({ line, name, sku, standardPrice }) => ({
@@ -223,6 +227,7 @@ export async function listPriceLinesAction(
         productId: line.productId,
         name,
         sku,
+        unit: unitOf.get(line.productId) ?? '',
         standardPrice: num(standardPrice),
         price: Number(line.price),
         tiers: (line.tiers ?? []).map((t) => ({

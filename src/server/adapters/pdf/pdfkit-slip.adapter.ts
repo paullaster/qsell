@@ -9,7 +9,8 @@ export interface SlipModel {
   title: string;
   /** Label and value, one under another (number, date, customer ...). */
   facts: [string, string][];
-  items: { description: string; quantity: string; amount: string }[];
+  /** `unit` (the unit of measure) and `price` (per unit) give a line its own Unit and Price columns between Qty and Amount; without them it is detail and amount only. */
+  items: { description: string; quantity: string; unit?: string; price?: string; amount: string }[];
   /** Label, value and whether it is the figure to read first. */
   totals: [string, string, boolean][];
   notes: string[];
@@ -78,11 +79,27 @@ function drawSlip(doc: Doc, model: SlipModel, mark: string, m: Metrics): number 
   for (const [label, value] of model.facts.filter(([, v]) => v.trim() !== '')) pair(label, value, m.body, false);
   if (model.items.length > 0) {
     rule();
-    pair(model.columns === undefined ? 'Item' : `Item (${model.columns.detail})`, model.columns?.amount ?? 'Amount', m.small, true);
+    const separate = model.items.some((i) => i.unit !== undefined);
+    // Qty, unit of measure and unit price are columns of their own, in that order, then the amount at the right edge.
+    const at = { qty: 0, unit: 0.16, price: 0.34 };
+    const figures = (qty: string, unit: string, price: string, amount: string, size: number, bold: boolean) => {
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size).fillColor(INK);
+      const top = y;
+      doc.text(qty, m.margin, top, { width: w * 0.15, lineBreak: false });
+      doc.text(unit, m.margin + w * at.unit, top, { width: w * 0.17, lineBreak: false });
+      doc.text(price, m.margin + w * at.price, top, { width: w * 0.26, align: 'right', lineBreak: false });
+      doc.text(amount, m.margin + w * 0.62, top, { width: w * 0.38, align: 'right', lineBreak: false });
+      y = top + size + 2.5;
+    };
+    if (separate) {
+      pair('Item', '', m.small, true);
+      figures(model.columns?.detail ?? 'Qty', 'Unit', model.items.some((i) => i.price !== undefined) ? 'Price' : '', model.columns?.amount ?? 'Amount', m.small, true);
+    } else pair(model.columns === undefined ? 'Item' : `Item (${model.columns.detail})`, model.columns?.amount ?? 'Amount', m.small, true);
     for (const item of model.items) {
       doc.font('Helvetica').fontSize(m.body).fillColor(INK).text(item.description, m.margin, y, { width: w });
       y = doc.y;
-      pair(`  ${item.quantity}`, item.amount, m.body, false);
+      if (separate) figures(item.quantity, item.unit ?? '', item.price ?? '', item.amount, m.body, false);
+      else pair(`  ${item.quantity}`, item.amount, m.body, false);
     }
   }
   if (model.totals.length > 0) {

@@ -16,6 +16,8 @@ import { drizzleDb } from '@/server/db/drizzle/client';
 import {
   currencies,
   customers,
+  invoiceDocuments,
+  proformaInvoices,
   salesQuoteEvents,
   salesQuoteLines,
   salesQuotes,
@@ -46,6 +48,7 @@ import type { PreparedPackage } from '@/server/domains/pricing/package-order-ser
 import { PAYMENT_METHOD_LABELS } from '@/lib/payment-method-labels';
 import { encodeCursor, escapeLike } from '@/server/domains/lookups/request';
 import { CLOSED_QUOTE_STATUSES, isQuoteExpired } from './expiry';
+import { proformaStateOf, type ProformaState } from '@/lib/proforma';
 import type { QuoteListRequest } from './quote-list';
 import type { TemplateListRequest } from './template-list';
 import { mergeLinesForOrder } from './order-lines';
@@ -216,6 +219,8 @@ export interface SalesQuote extends SalesQuoteRow {
   convertedAs?: string | null;
   createdByName: string | null;
   sentByName: string | null;
+  /** The proforma invoice made from this quote, if any, and where it stands. */
+  proforma: { id: string; proformaNumber: string; state: ProformaState; emailedAt: Date | null } | null;
   lines: (typeof salesQuoteLines.$inferSelect)[];
   sections: (typeof salesQuoteSections.$inferSelect)[];
   events: (typeof salesQuoteEvents.$inferSelect)[];
@@ -735,6 +740,8 @@ export class SalesQuoteService {
     const pattern = `%${escapeLike(request.query)}%`;
     const conditions: (SQL | undefined)[] = [
       eq(salesQuotes.companyId, companyId),
+      // A proforma invoice raised on its own belongs to the Proforma invoices module, never to this list.
+      eq(salesQuotes.documentKind, 'quote'),
       request.status === 'all'
         ? undefined
         : request.status === 'expired'
@@ -793,6 +800,7 @@ export class SalesQuoteService {
       .where(
         and(
           eq(salesQuotes.companyId, companyId),
+          eq(salesQuotes.documentKind, 'quote'),
           opts.status ? eq(salesQuotes.status, opts.status) : undefined,
           t
             ? or(
@@ -870,8 +878,11 @@ export class SalesQuoteService {
     ]);
     const names = await staffNames([quote.createdBy, quote.sentBy]);
     const [made] = quote.convertedOrderId === null ? [] : await drizzleDb.select({ number: orders.orderNumber, module: orders.salesModule }).from(orders).where(eq(orders.id, quote.convertedOrderId)).limit(1);
+    const [pro] = await drizzleDb.select({ id: proformaInvoices.id, number: proformaInvoices.proformaNumber, emailedAt: proformaInvoices.emailedAt }).from(proformaInvoices).where(eq(proformaInvoices.quoteId, quote.id)).limit(1);
+    const [settled] = pro === undefined || quote.convertedOrderId === null ? [] : await drizzleDb.select({ number: invoiceDocuments.invoiceNumber }).from(invoiceDocuments).where(and(eq(invoiceDocuments.orderId, quote.convertedOrderId), inArray(invoiceDocuments.documentType, ['tax_invoice', 'tax_invoice_part']))).orderBy(invoiceDocuments.createdAt).limit(1);
     return {
       ...quote,
+      proforma: pro === undefined ? null : { id: pro.id, proformaNumber: pro.number, emailedAt: pro.emailedAt, state: proformaStateOf({ quoteStatus: quote.status, approvalStatus: quote.approvalStatus, orderId: quote.convertedOrderId, settledBy: settled?.number ?? null, validUntil: quote.validUntil }, new Date()) },
       convertedOrderNumber: made?.number ?? null,
       convertedAs: made === undefined ? null : ({ sales_invoice: 'Sales invoice', credit_sale: 'Credit sale', pos_cash_sale: 'Cash sale' } as Record<string, string>)[made.module] ?? 'Sales order',
       expired: isQuoteExpired(quote, new Date()),
@@ -883,8 +894,9 @@ export class SalesQuoteService {
     };
   }
 
-  async create(userId: string, input: QuoteInput): Promise<SalesQuote> {
-    return this.save(userId, null, input);
+  /** `kind` is `proforma` only for a proforma invoice raised on its own (see ProformaService); a quotation is the default. */
+  async create(userId: string, input: QuoteInput, kind: 'quote' | 'proforma' = 'quote'): Promise<SalesQuote> {
+    return this.save(userId, null, input, kind);
   }
 
   async update(userId: string, id: string, input: QuoteInput): Promise<SalesQuote> {
@@ -959,7 +971,7 @@ export class SalesQuoteService {
           fromTemplate: line.fromTemplate,
           fromSectionTemplate: line.fromSectionTemplate,
         })),
-    });
+    }, previous.documentKind);
     await drizzleDb
       .update(salesQuotes)
       .set({ revisedFromQuoteId: previous.id })
@@ -975,7 +987,7 @@ export class SalesQuoteService {
     return (await this.get(revised.id))!;
   }
 
-  private async save(userId: string, id: string | null, sent: QuoteInput): Promise<SalesQuote> {
+  private async save(userId: string, id: string | null, sent: QuoteInput, kind: 'quote' | 'proforma' = 'quote'): Promise<SalesQuote> {
     // Free gifts are decided by the rules each time, never typed in.
     const input: QuoteInput = { ...sent, lines: sent.lines.filter((line) => !line.isGift) };
     const companyId = await this.companyId();
@@ -990,6 +1002,9 @@ export class SalesQuoteService {
     if (existing && !['draft', 'pending_approval', 'approved'].includes(existing.status)) {
       throw new Error('Only draft or approved quotes can be edited.');
     }
+    if (existing?.proforma != null) {
+      throw new Error(`Proforma invoice ${existing.proforma.proformaNumber} was made from this quote, so it can no longer be changed. Create a revision instead.`);
+    }
     const sourceTemplate = input.templateId ? await this.getTemplate(input.templateId) : null;
     if (input.templateId && !sourceTemplate) {
       throw new Error('The selected quote template is no longer available.');
@@ -998,7 +1013,8 @@ export class SalesQuoteService {
       throw new Error('Archived templates cannot be used for new quotes.');
     }
     const customerName = input.customerName.trim();
-    if (!customerName) throw new Error('Choose a customer or enter a customer name.');
+    // A proforma invoice may be raised before anyone is named: it is the request for payment, and the customer can be added by a revision.
+    if (!customerName && kind !== 'proforma' && existing?.documentKind !== 'proforma') throw new Error('Choose a customer or enter a customer name.');
     if (!input.lines.length) throw new Error('Add at least one item to the quote.');
     await this.assertCurrencyAndPayment(companyId, input);
     if (input.lines.some((line) => !Number.isFinite(line.quantity) || line.quantity <= 0)) {
@@ -1539,20 +1555,22 @@ export class SalesQuoteService {
         await tx.delete(salesQuoteSections).where(eq(salesQuoteSections.quoteId, quote.id));
       } else {
         const quoteId = randomUUID();
+        // A proforma invoice raised on its own takes its number from the proforma series, once, here: the same number is its quote number.
+        const series = kind === 'proforma' ? 'proforma_invoice' : 'sales_quote';
         const { number } = await getContainer().numbering.assign(
-          'sales_quote',
+          series,
           {
             companyId,
             branchId: header.branchId,
             date: businessDate(),
-            document: { kind: 'sales_quote', id: quoteId },
+            document: { kind: series, id: quoteId },
             actor: { type: 'user', id: userId },
           },
           tx,
         );
         const [created] = await tx
           .insert(salesQuotes)
-          .values({ ...header, id: quoteId, quoteNumber: number, createdBy: userId, source: input.source ?? 'staff' })
+          .values({ ...header, id: quoteId, quoteNumber: number, createdBy: userId, source: input.source ?? 'staff', documentKind: kind })
           .returning();
         quote = created!;
       }
@@ -1814,13 +1832,16 @@ export class SalesQuoteService {
   async convert(userId: string, id: string, target: QuoteTarget, payment?: QuoteCashPayment): Promise<QuoteConversion> {
     const quote = await this.get(id);
     if (!quote) throw new Error('Quote not found.');
-    if (quote.convertedOrderId === null && quote.status === 'sent') {
+    // A quote that is only sent is accepted on the customer's behalf (a customer who says yes on the phone). A proforma invoice has no
+    // customer link to answer: the person who converts it is the customer's yes (they have paid or agreed).
+    const acceptable = quote.documentKind === 'proforma' ? ['draft', 'approved', 'sent'] : ['sent'];
+    if (quote.convertedOrderId === null && acceptable.includes(quote.status) && !['pending', 'rejected', 'draft'].includes(quote.approvalStatus)) {
       const [accepted] = await drizzleDb
         .update(salesQuotes)
         .set({ status: 'accepted', acceptedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(salesQuotes.id, id), eq(salesQuotes.status, 'sent')))
+        .where(and(eq(salesQuotes.id, id), inArray(salesQuotes.status, acceptable)))
         .returning({ id: salesQuotes.id });
-      if (accepted !== undefined) await this.event(id, 'accepted', userId, { source: 'staff_conversion', target });
+      if (accepted !== undefined) await this.event(id, 'accepted', userId, { source: quote.documentKind === 'proforma' ? 'proforma_conversion' : 'staff_conversion', target });
     }
     const company = await getContainer().companySettings.ensureSeeded();
     if (target === 'cash_sale') return await this.convertToCashSale(userId, id, company.id, payment);
@@ -2072,6 +2093,7 @@ export class SalesQuoteService {
   async send(userId: string, id: string, printing?: (quoteNumber: string) => Promise<PrintOptions>) {
     const quote = await this.get(id);
     if (!quote) throw new Error('Quote not found.');
+    if (quote.documentKind === 'proforma') throw new Error('A proforma invoice is emailed from the Proforma invoices screen, not as a quotation.');
     if (!['draft', 'approved'].includes(quote.status))
       throw new Error('Only draft or approved quotes can be sent.');
     if (quote.approvalStatus === 'pending')

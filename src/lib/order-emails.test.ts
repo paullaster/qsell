@@ -5,7 +5,7 @@ import { orderEmail, staffOrderEmail, usableEmail, type OrderEmailFacts } from '
 const orderEmailContent = (...args: Parameters<typeof orderEmail>) => originalOf(orderEmail(...args));
 const staffOrderEmailContent = (...args: Parameters<typeof staffOrderEmail>) => originalOf(staffOrderEmail(...args));
 
-const facts: OrderEmailFacts = { tradingName: 'Acme', customerName: 'Amina Wanjiru', orderNumber: 'SO-26-000001', lines: [{ name: 'Tea', quantity: '2', amount: 'KES 200.00' }], subtotal: 'KES 200.00', tax: 'KES 0.00', shipping: 'KES 150.00', total: 'KES 350.00', paymentWords: 'M-Pesa', reference: 'QWE123', payLater: null, trackUrl: 'https://x.test/track/t' };
+const facts: OrderEmailFacts = { tradingName: 'Acme', customerName: 'Amina Wanjiru', orderNumber: 'SO-26-000001', lines: [{ name: 'Tea', quantity: '2', unit: 'PCS', unitPrice: 'KES 100.00', amount: 'KES 200.00' }], subtotal: 'KES 200.00', tax: 'KES 0.00', shipping: 'KES 150.00', total: 'KES 350.00', paymentWords: 'M-Pesa', reference: 'QWE123', payLater: null, trackUrl: 'https://x.test/track/t' };
 
 describe('order emails', () => {
   it('says the order is held and confirmed on payment when it is to be paid now', () => {
@@ -13,7 +13,8 @@ describe('order emails', () => {
     expect(c.subject).toBe('We have your order SO-26-000001');
     expect(c.greeting).toBe('Hello Amina,');
     expect(c.body).toContain('confirmed when your payment is received');
-    expect(c.details).toContainEqual(['2 × Tea', 'KES 200.00']);
+    expect(orderEmail('placed', facts).table?.rows).toEqual([['Tea', '2', 'PCS', 'KES 100.00', 'KES 200.00']]);
+    expect(orderEmail('placed', facts).table?.columns.map((x) => x.label)).toEqual(['Item', 'Qty', 'Unit', 'Unit price', 'Amount']);
     expect(c.details.at(-1)).toEqual(['Total', 'KES 350.00']);
   });
   it('says what is due for an order on account or to be paid at the door', () => {
@@ -44,7 +45,8 @@ describe('the alert to staff about a web shop order', () => {
     expect(c.subject).toBe('New web shop order SO-26-000001 from Amina Wanjiru');
     expect(c.body).toContain('Waiting for payment');
     expect(c.details).toContainEqual(['Phone', '0711222333']);
-    expect(c.details).toContainEqual(['2 × Tea', 'KES 200.00']);
+    expect(orderEmail('placed', facts).table?.rows).toEqual([['Tea', '2', 'PCS', 'KES 100.00', 'KES 200.00']]);
+    expect(orderEmail('placed', facts).table?.columns.map((x) => x.label)).toEqual(['Item', 'Qty', 'Unit', 'Unit price', 'Amount']);
     expect(staffOrderEmailContent('placed', { ...staffFacts, payLater: 'door' }).body).toContain('paid at the door');
     expect(staffOrderEmailContent('placed', { ...staffFacts, payLater: 'account' }).body).toContain('customer\'s account');
   });

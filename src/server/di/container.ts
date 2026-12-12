@@ -156,6 +156,7 @@ import { PayablesFxService } from '@/server/domains/vendors/payables-fx-service'
 import { EdiService } from '@/server/domains/vendors/edi-service';
 import { ScorecardService } from '@/server/domains/vendors/scorecard-service';
 import { LandedCostService } from '@/server/domains/vendors/landed-cost-service';
+import { PlacesService } from '@/server/domains/places/service';
 import { AsnService } from '@/server/domains/vendors/asn-service';
 import { ContractService } from '@/server/domains/vendors/contract-service';
 import { RequisitionService } from '@/server/domains/vendors/requisition-service';
@@ -306,6 +307,8 @@ export interface AppContainer {
   customers: CustomerMasterService;
   /** Vendors: the master record, portal links and events (F-7). */
   vendors: VendorService;
+  /** Countries, counties, cities and towns. */
+  places: PlacesService;
   /** A vendor's own profile, documents and submission (portal side). */
   vendorProfile: VendorProfileService;
   /** Staff review of a submitted profile: verify documents, approve, send back, refuse. */
@@ -896,6 +899,7 @@ export function getContainer(): AppContainer {
     dimensionSets,
     customers,
     vendors,
+    places: new PlacesService(drizzleDb),
     vendorProfile: vendorProfileService,
     vendorReview: new VendorReviewService(drizzleDb, vendors, reasonCodes, vendorNotifier),
     vendorFiles,

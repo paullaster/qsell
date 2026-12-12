@@ -45,8 +45,6 @@ const fieldClass =
 const buttonClass =
   'min-h-10 cursor-pointer rounded-lg border border-line-strong bg-surface-sunken px-3 py-2 text-xs font-semibold text-fg hover:bg-hover disabled:opacity-50';
 const money = formatMoney;
-const words = (l: Creditable['lines'][number], base: number): string =>
-  [String(inCreditUnit(l, base)), creditUnitName(l)].filter((w) => w !== '').join(' ');
 const RETURNED_GOODS: Choice = { id: 'returned_goods', label: reasonLabel('returned_goods') };
 
 /**
@@ -308,43 +306,49 @@ export function OrderCreditNotesPanel({ orderId }: { orderId: string }) {
             {money(data.creditedTotal, data.currency)}. Lines are credited at the price they were
             sold at.
           </p>
-          <div className="space-y-2">
-            {lines.map((l) => (
-              <div
-                key={l.productId}
-                className="grid grid-cols-1 items-center gap-2 rounded-lg bg-surface-sunken/60 p-3 sm:grid-cols-[1fr_auto]"
-              >
-                <div>
-                  <p className="font-semibold text-fg-strong">{l.description}</p>
-                  <p className="text-fg-muted">
-                    {words(l, l.soldQuantity)} sold · {words(l, l.creditedQuantity)} credited ·{' '}
-                    {words(l, l.remainingQuantity)} left @ {money(l.unitPrice * perUnit(l), data.currency)}
-                    {l.unit == null ? '' : ` per ${l.unit.code}`}
-                  </p>
-                  {problems.has(l.productId) ? (
-                    <p role="alert" className="text-red-700">{problems.get(l.productId)}</p>
-                  ) : null}
+          <div role="table" aria-label="Lines to credit" className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div role="row" className="hidden grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_4rem_6.5rem_7rem] items-center gap-x-3 border-b border-line bg-surface-sunken/60 px-3 py-2 text-[11px] font-semibold tracking-wide text-fg-subtle uppercase lg:grid">
+              <span role="columnheader">Item</span>
+              <span role="columnheader" className="text-right">Sold</span>
+              <span role="columnheader" className="text-right">Credited</span>
+              <span role="columnheader" className="text-right">Left</span>
+              <span role="columnheader">Unit</span>
+              <span role="columnheader" className="text-right">Unit price</span>
+              <span role="columnheader" className="text-right">Credit</span>
+            </div>
+            <div role="rowgroup" className="divide-y divide-line">
+              {lines.map((l) => (
+                <div key={l.productId} role="row" className="grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_4rem_6.5rem_7rem]">
+                  <div role="cell" className="col-span-2 min-w-0 lg:col-span-1">
+                    <p className="font-semibold break-words text-fg-strong">{l.description}</p>
+                    {problems.has(l.productId) ? <p role="alert" className="text-red-700">{problems.get(l.productId)}</p> : null}
+                  </div>
+                  <span role="cell" className="tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Sold </span>{inCreditUnit(l, l.soldQuantity)}</span>
+                  <span role="cell" className="tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Credited </span>{inCreditUnit(l, l.creditedQuantity)}</span>
+                  <span role="cell" className="tabular-nums text-fg-strong lg:text-right"><span className="text-xs lg:hidden">Left </span>{inCreditUnit(l, l.remainingQuantity)}</span>
+                  <span role="cell" className="text-fg-muted"><span className="text-xs lg:hidden">Unit </span>{creditUnitName(l)}</span>
+                  <span role="cell" className="tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Price </span>{money(l.unitPrice * perUnit(l), data.currency)}</span>
+                  <div role="cell" className="col-span-2 flex items-center gap-2 lg:col-span-1 lg:justify-end">
+                    <label htmlFor={`${uid}-q-${l.productId}`} className="text-fg-muted lg:sr-only">
+                      Credit{creditUnitName(l) === '' ? '' : ` (${creditUnitName(l)})`}
+                    </label>
+                    <input
+                      id={`${uid}-q-${l.productId}`}
+                      type="number"
+                      min={0}
+                      max={inCreditUnit(l, l.remainingQuantity)}
+                      step={creditStep(l)}
+                      inputMode="decimal"
+                      disabled={l.remainingQuantity === 0}
+                      value={qty[l.productId] ?? ''}
+                      placeholder="0"
+                      onChange={(e) => setQty((p) => ({ ...p, [l.productId]: e.target.value }))}
+                      className={`${fieldClass} w-24`}
+                    />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <label htmlFor={`${uid}-q-${l.productId}`} className="text-fg-muted">
-                    Credit{creditUnitName(l) === '' ? '' : ` (${creditUnitName(l)})`}
-                  </label>
-                  <input
-                    id={`${uid}-q-${l.productId}`}
-                    type="number"
-                    min={0}
-                    max={inCreditUnit(l, l.remainingQuantity)}
-                    step={creditStep(l)}
-                    inputMode="decimal"
-                    disabled={l.remainingQuantity === 0}
-                    value={qty[l.productId] ?? ''}
-                    placeholder="0"
-                    onChange={(e) => setQty((p) => ({ ...p, [l.productId]: e.target.value }))}
-                    className={`${fieldClass} w-24`}
-                  />
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

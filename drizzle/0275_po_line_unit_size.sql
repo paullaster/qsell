@@ -1,0 +1,2 @@
+ALTER TABLE "purchase_order_lines" ADD COLUMN "unit_size" numeric(24, 10) DEFAULT '1' NOT NULL;--> statement-breakpoint
+ALTER TABLE "purchase_order_lines" ADD CONSTRAINT "purchase_order_lines_unit_size_chk" CHECK ("purchase_order_lines"."unit_size" > 0);

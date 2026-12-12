@@ -382,12 +382,14 @@ export function KitsClient({ kits, canManage }: { kits: KitView[]; canManage: bo
                     components sold separately come to {money(k.componentsWorth)} ·{' '}
                     {k.buildable.toLocaleString()} can be made from the stock of all locations
                   </p>
-                  <ul className="mt-1 list-disc pl-5 text-sm text-fg">
+                  <ul className="mt-1 divide-y divide-line text-sm text-fg" aria-label={`What one ${k.productName} holds`}>
                     {k.components.map((c) => (
-                      <li key={c.productId}>
-                        {c.quantity} × {c.name}{' '}
+                      <li key={c.productId} className="flex flex-wrap items-baseline gap-x-3 py-1">
+                        <span className="min-w-0 flex-1 basis-40 break-words">{c.name}</span>
+                        <span className="w-12 text-right tabular-nums">{c.quantity}</span>
+                        <span className="w-14 text-fg-muted">{c.unit}</span>
                         <span className="text-xs text-fg-muted">
-                          ({c.stock.toLocaleString()} in stock)
+                          {c.stock.toLocaleString()} in stock
                         </span>{' '}
                         {c.unavailable ? <Chip tone="red">Switched off or deleted: this kit cannot be sold</Chip> : null}
                       </li>

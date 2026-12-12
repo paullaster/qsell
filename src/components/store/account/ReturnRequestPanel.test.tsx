@@ -11,7 +11,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const lines = [{ productId: 'p1', description: 'Solar lamp', remaining: 3, unitPrice: 500 }];
+const lines = [{ productId: 'p1', description: 'Solar lamp', remaining: 3, unitPrice: 500, unit: 'PCS' }];
 const form = (over: Record<string, unknown> = {}) => ({ ok: true as const, data: { eligible: true, why: null, lines, requests: [], ...over } });
 
 describe('asking to send goods back, on the shopper\'s own order', () => {

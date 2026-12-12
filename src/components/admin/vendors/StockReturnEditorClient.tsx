@@ -1,5 +1,6 @@
 'use client';
 
+import { UnitReadout } from '@/components/ui/UnitReadout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -55,9 +56,10 @@ function Editor({ view }: { view: View }) {
           <legend className="text-xs font-semibold text-fg">What goes back</legend>
           <ul className="space-y-2">
             {lines.map((l, i) => (
-              <li key={l.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line p-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
+              <li key={l.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line p-2 sm:grid-cols-[minmax(0,1fr)_7rem_5rem_7rem_auto]">
                 <ChoicePicker label={`Product ${String(i + 1)}`} source="stock-products" choice={l.product} onChoice={(c) => set(l.key, { product: c })} placeholder="Search a product by name or SKU" />
                 <Field id={`${uid}-q-${String(l.key)}`} label={`Quantity ${String(i + 1)}`}><input id={`${uid}-q-${String(l.key)}`} inputMode="decimal" value={l.quantity} onChange={(e) => set(l.key, { quantity: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
+                <UnitReadout id={`${uid}-u-${String(l.key)}`} label={`Unit ${String(i + 1)}`} choice={l.product} />
                 <Field id={`${uid}-c-${String(l.key)}`} label={`Cost each ${String(i + 1)}`}><input id={`${uid}-c-${String(l.key)}`} inputMode="decimal" value={l.unitCost} onChange={(e) => set(l.key, { unitCost: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
                 <button type="button" className={buttonClass} disabled={lines.length === 1} onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))} aria-label={`Remove product ${String(i + 1)}`}>Remove</button>
               </li>

@@ -83,9 +83,17 @@ function ReturnDetailView({ view }: { view: View }) {
           const en = Object.hasOwn(entries, l.id) ? entries[l.id] : blankEntry(view.suggested);
           return (
             <div key={l.id} className={`${cardClass} space-y-3`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold text-fg-strong">{l.description}</p>
-                <p className="text-xs text-fg-muted">{l.receivedWords} of {l.expectedWords} received{has(l.unitCost) ? ` · cost ${Number(l.unitCost).toFixed(2)} each` : ''}</p>
+              <div role="table" aria-label={`${l.description}: what came back`} className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4rem_6rem] items-baseline gap-x-3 gap-y-1 text-xs">
+                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Item</span>
+                <span role="columnheader" className="text-right text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Expected</span>
+                <span role="columnheader" className="text-right text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Received</span>
+                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Unit</span>
+                <span role="columnheader" className="text-right text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">{has(l.unitCost) ? 'Cost each' : ''}</span>
+                <span role="cell" className="text-sm font-bold break-words text-fg-strong">{l.description}</span>
+                <span role="cell" className="text-right tabular-nums text-fg">{l.expectedIn}</span>
+                <span role="cell" className="text-right tabular-nums text-fg">{l.receivedIn}</span>
+                <span role="cell" className="text-fg-muted">{l.unitCode}</span>
+                <span role="cell" className="text-right tabular-nums text-fg-muted">{has(l.unitCost) ? Number(l.unitCost).toFixed(2) : ''}</span>
               </div>
               {open && view.can.confirm && left > 0 ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -132,13 +140,14 @@ function ReturnDetailView({ view }: { view: View }) {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-left text-xs">
               <caption className="sr-only">Goods confirmed, oldest first</caption>
-              <thead className="text-fg-muted"><tr><th scope="col" className="py-1 pr-3">When</th><th scope="col" className="pr-3">Item</th><th scope="col" className="pr-3 text-right">Qty</th><th scope="col" className="pr-3">Condition</th><th scope="col">Done with it</th></tr></thead>
+              <thead className="text-fg-muted"><tr><th scope="col" className="py-1 pr-3">When</th><th scope="col" className="pr-3">Item</th><th scope="col" className="pr-3 text-right">Qty</th><th scope="col" className="pr-3">Unit</th><th scope="col" className="pr-3">Condition</th><th scope="col">Done with it</th></tr></thead>
               <tbody>
                 {view.confirmations.map((c) => (
                   <tr key={c.id} className="border-t border-line">
                     <td className="py-1.5 pr-3 whitespace-nowrap">{when(c.at)}</td>
                     <td className="pr-3">{c.line}</td>
-                    <td className="pr-3 text-right tabular-nums">{c.words}</td>
+                    <td className="pr-3 text-right tabular-nums">{c.quantityIn}</td>
+                    <td className="pr-3">{c.unitCode}</td>
                     <td className="pr-3">{conditionLabel(c.condition)}</td>
                     <td>{dispositionLabel(c.disposition)} {c.stockAdded ? <Chip tone="green">Stock +{c.quantity}</Chip> : null}</td>
                   </tr>

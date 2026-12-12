@@ -1,12 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
-  glAccounts, vendorContractLines, vendorContracts, procurementCategories, products, purchaseOrderAmendments, purchaseOrderEvents, purchaseOrderLines, purchaseOrderVersions, purchaseOrders, rfqAwards, rfqLines, rfqQuoteLines, rfqQuotes, rfqs, vendorAdvancePayments, vendorSettings, vendors,
+  glAccounts, vendorContractLines, vendorContracts, procurementCategories, products, purchaseOrderAmendments, purchaseOrderEvents, purchaseOrderLines, purchaseOrderVersions, purchaseOrders, rfqAwards, rfqLines, rfqQuoteLines, rfqQuotes, productUnits, rfqs, taxCategories, unitsOfMeasure, vendorAdvancePayments, vendorSettings, vendors,
   type PurchaseOrderRow, type PurchaseOrderStatus,
 } from '@/server/db/drizzle/schema';
 import { vendorApprovals } from './approval-gate';
 import { has, trimToNull } from '@/lib/values';
-import { amendmentNeedsApproval, checkPoHeader, checkPoLine, describeChanges, lineAmounts, orderTotals, toMoney, type PoHeaderForm, type PoLineForm, type Snapshot } from '@/lib/purchase-order';
+import { amendmentNeedsApproval, checkPoHeader, checkPoLine, describeChanges, grossCents, lineAmounts, orderTotals, percentFromAmount, toMoney, type PoHeaderForm, type PoLineForm, type Snapshot } from '@/lib/purchase-order';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
@@ -154,6 +154,83 @@ export class PurchaseOrderService {
     });
   }
 
+  /** A unit written on a line is one of the units of measure (by code, name or symbol), or was already on this order before the change. */
+  private async checkUnits(tx: Tx, lines: PoLineForm[], poId: string | null): Promise<void> {
+    const wanted = [...new Set(lines.map((l) => l.unit.trim().toLowerCase()))];
+    const had = poId === null ? [] : (await tx.select({ unit: purchaseOrderLines.unit }).from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, poId))).map((r) => r.unit.trim().toLowerCase());
+    const unknown = wanted.filter((u) => !had.includes(u));
+    if (unknown.length === 0) return;
+    const known = await tx.select({ code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(unitsOfMeasure).where(eq(unitsOfMeasure.isActive, true));
+    const names = new Set(known.flatMap((k) => [k.code, k.name, k.symbol ?? ''].map((x) => x.trim().toLowerCase()).filter((x) => x !== '')));
+    const bad = lines.findIndex((l) => unknown.includes(l.unit.trim().toLowerCase()) && !names.has(l.unit.trim().toLowerCase()));
+    if (bad >= 0) throw new FinanceError('INVALID', `Line ${String(bad + 1)}: choose the unit from the list. “${lines[bad]?.unit.trim() ?? ''}” is not one of the units of measure.`);
+  }
+
+  /**
+   * What the server keeps of each line's tax and discount. The tax is a rule of the company (its rate is read from the rule, never
+   * from the screen); a line with none chosen keeps the rate it already had if it was written before taxes were chosen, and otherwise
+   * has none. A discount entered as an amount is turned into its percentage here, so everything that reads the percentage agrees.
+   */
+  private async resolveLines<T extends PoLineForm & { id?: string }>(tx: Tx, lines: T[], poId: string | null): Promise<T[]> {
+    const ids = [...new Set(lines.flatMap((l) => (has(l.taxCategoryId) ? [l.taxCategoryId] : [])))];
+    const rules = ids.length === 0 ? [] : await tx.select({ id: taxCategories.id, rate: taxCategories.rate, isActive: taxCategories.isActive, isInclusive: taxCategories.isInclusive }).from(taxCategories).where(inArray(taxCategories.id, ids));
+    const byRate = lines.some((l) => !has(l.taxCategoryId) && Number(l.taxRate === '' ? '0' : l.taxRate) > 0) ? await tx.select({ id: taxCategories.id, rate: taxCategories.rate }).from(taxCategories).where(and(eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false))).orderBy(asc(taxCategories.id)) : [];
+    const had = poId === null ? [] : await tx.select({ id: purchaseOrderLines.id, taxRate: purchaseOrderLines.taxRate, taxCategoryId: purchaseOrderLines.taxCategoryId }).from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, poId));
+    const sizes = await this.unitSizes(tx, lines);
+    return lines.map((l, i) => {
+      const where = `Line ${String(i + 1)}: `;
+      let taxRate: string;
+      let taxCategoryId: string | null = null;
+      if (has(l.taxCategoryId)) {
+        const rule = rules.find((r) => r.id === l.taxCategoryId);
+        if (rule?.isActive !== true) throw new FinanceError('INVALID', `${where}choose the tax from the list.`);
+        if (rule.isInclusive) throw new FinanceError('INVALID', `${where}that tax is included in the price. An order is written at the price before tax, so choose a tax that is added.`);
+        taxRate = Number(rule.rate).toFixed(2);
+        taxCategoryId = rule.id;
+      } else {
+        // No tax chosen. A line written before taxes were chosen keeps the rate it had. A rate that is stated (by a caller other than
+        // the screen) is accepted only when it is the rate of one of the company's taxes, and then that tax is the one chosen. No rate
+        // means no tax.
+        const was = l.id === undefined ? undefined : had.find((x) => x.id === l.id);
+        const stated = Number(l.taxRate === '' ? '0' : l.taxRate);
+        if (was?.taxCategoryId === null && Number(was.taxRate) === stated) taxRate = was.taxRate;
+        else if (stated === 0) taxRate = '0';
+        else {
+          const match = byRate.find((r) => Number(r.rate) === stated);
+          if (match === undefined) throw new FinanceError('INVALID', `${where}${String(stated)}% is not the rate of any of the company's taxes. Choose the tax.`);
+          taxRate = stated.toFixed(2);
+          taxCategoryId = match.id;
+        }
+      }
+      if (has(l.discountAmount)) {
+        const percent = percentFromAmount(grossCents(l), Math.round(Number(l.discountAmount) * 100));
+        return { ...l, taxRate, taxCategoryId: taxCategoryId ?? '', discountPercent: percent.toFixed(4), discountAmount: Number(l.discountAmount).toFixed(2), unitSize: sizes[i] ?? '1' };
+      }
+      return { ...l, taxRate, taxCategoryId: taxCategoryId ?? '', discountAmount: '', unitSize: sizes[i] ?? '1' };
+    });
+  }
+
+  /**
+   * How many of each stock item's own unit one of the line's unit holds, read from the item's units: 1 for its own unit (or a line
+   * that is not a stock item), the packaging unit's size for a case or pack. A unit that is none of the item's is left at 1; receiving
+   * then refuses it, as before.
+   */
+  private async unitSizes(tx: Tx, lines: PoLineForm[]): Promise<string[]> {
+    const productIds = [...new Set(lines.flatMap((l) => (has(l.productId) ? [l.productId] : [])))];
+    if (productIds.length === 0) return lines.map(() => '1');
+    const own = await tx.select({ id: products.id, code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(products).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(inArray(products.id, productIds));
+    const others = await tx.select({ productId: productUnits.productId, size: productUnits.qtyPerBase, code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(productUnits).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId)).where(inArray(productUnits.productId, productIds));
+    const is = (u: { code: string; name: string; symbol: string | null }, written: string) => [u.code, u.name, u.symbol ?? ''].some((x) => x.trim() !== '' && x.trim().toLowerCase() === written);
+    return lines.map((l) => {
+      if (!has(l.productId)) return '1';
+      const written = l.unit.trim().toLowerCase();
+      const base = own.find((o) => o.id === l.productId);
+      if (base !== undefined && is(base, written)) return '1';
+      const alt = others.find((o) => o.productId === l.productId && is(o, written));
+      return alt === undefined ? '1' : String(Number(alt.size));
+    });
+  }
+
   private lineRows(poId: string, lines: PoLineForm[], awardIds: (string | null)[] = []) {
     return lines.map((l, i) => ({
       poId,
@@ -163,8 +240,11 @@ export class PurchaseOrderService {
       specification: trimToNull(l.specification),
       quantity: l.quantity.trim(),
       unit: l.unit.trim(),
+      unitSize: has(l.unitSize) ? l.unitSize : '1',
       unitPrice: l.unitPrice.trim(),
       discountPercent: l.discountPercent.trim() === '' ? '0' : l.discountPercent.trim(),
+      discountAmount: trimToNull(l.discountAmount),
+      taxCategoryId: trimToNull(l.taxCategoryId),
       taxRate: l.taxRate.trim() === '' ? '0' : l.taxRate.trim(),
       lineTotal: toMoney(lineAmounts(l).total),
       expectedDate: trimToNull(l.expectedDate),
@@ -179,11 +259,10 @@ export class PurchaseOrderService {
   }
 
   /** Creates (id null) or rewrites a draft. Only someone allowed to flag advances can turn that flag on or off. */
-  async saveDraft(ctx: FinanceContext, id: string | null, header: PoHeaderForm, lines: PoLineForm[], mayFlagAdvance: boolean): Promise<{ id: string }> {
+  async saveDraft(ctx: FinanceContext, id: string | null, header: PoHeaderForm, inputLines: (PoLineForm & { id?: string })[], mayFlagAdvance: boolean): Promise<{ id: string }> {
     const first = Object.values(checkPoHeader(header))[0];
     if (has(first)) throw new FinanceError('INVALID', first);
-    this.checkLines(lines);
-    const totals = orderTotals(lines);
+    this.checkLines(inputLines);
     return await this.db.transaction(async (tx) => {
       const v = await this.vendorOf(tx, ctx.companyId, header.vendorId);
       if (v.status === 'archived') throw new FinanceError('NOT_ALLOWED', 'An archived vendor cannot be ordered from.');
@@ -195,6 +274,9 @@ export class PurchaseOrderService {
         if (existing.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be edited. Change a released order by an amendment.');
         if (existing.contractId !== null) throw new FinanceError('FROM_CONTRACT', 'This order was called off a contract at the contract’s prices. To change it, cancel it and call off another, or amend it once released.');
       }
+      await this.checkUnits(tx, inputLines, id);
+      const lines = await this.resolveLines(tx, inputLines, id);
+      const totals = orderTotals(lines);
       if (header.requiresAdvancePayment !== (existing?.requiresAdvancePayment ?? false) && !mayFlagAdvance) throw new FinanceError('NOT_ALLOWED', 'Only someone allowed to flag advance payments can change that setting.');
       const fromRfq = existing?.rfqId != null;
       if (!fromRfq && !has(header.noRfqReason)) throw new FinanceError('INVALID', 'Say why this order is not from a request for quotation.');
@@ -495,20 +577,22 @@ export class PurchaseOrderService {
     const settings = await this.settings(ctx.companyId);
     const result = await this.db.transaction(async (tx) => {
       const po = await this.lock(tx, ctx.companyId, id);
+      const resolved = await this.resolveLines(tx, input.lines, id);
       if (!RELEASED.includes(po.status)) throw new FinanceError('NOT_ALLOWED', 'Only an approved, sent or confirmed order can be amended. A draft is simply edited.');
       if (input.header.requiresAdvancePayment !== po.requiresAdvancePayment && !mayFlagAdvance) throw new FinanceError('NOT_ALLOWED', 'Only someone allowed to flag advance payments can change that setting.');
       const lines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.position));
       for (const l of lines) {
-        const kept = input.lines.find((x) => x.id === l.id);
+        const kept = resolved.find((x) => x.id === l.id);
         if (Number(l.receivedQuantity) > 0 || Number(l.invoicedQuantity) > 0) {
           if (kept === undefined) throw new FinanceError('ALREADY_RECEIVED', `“${l.description}” was received or invoiced, so it cannot be removed.`);
+          if (kept.unit.trim().toLowerCase() !== l.unit.trim().toLowerCase()) throw new FinanceError('ALREADY_RECEIVED', `“${l.description}” was received or invoiced in ${l.unit}, so its unit cannot change. Cancel what is left and add a new line instead.`);
           if (Number(kept.quantity) < Math.max(Number(l.receivedQuantity), Number(l.invoicedQuantity))) throw new FinanceError('ALREADY_RECEIVED', `“${l.description}”: ${l.receivedQuantity} was already received, so the quantity cannot go below that.`);
         }
       }
       if (po.contractId !== null) {
         const used = await contractUsage(tx, po.contractId, po.id);
         const contractLines = await tx.select().from(vendorContractLines).where(eq(vendorContractLines.contractId, po.contractId));
-        for (const l of input.lines) {
+        for (const l of resolved) {
           const mine = l.id === undefined ? undefined : lines.find((x) => x.id === l.id);
           if (mine?.contractLineId === null || mine === undefined) throw new FinanceError('FROM_CONTRACT', 'An order called off a contract cannot get lines that are not on the contract.');
           if (Number(l.unitPrice) !== Number(mine.unitPrice) || Number(l.discountPercent === '' ? '0' : l.discountPercent) !== Number(mine.discountPercent) || Number(l.taxRate === '' ? '0' : l.taxRate) !== Number(mine.taxRate)) throw new FinanceError('FROM_CONTRACT', `“${mine.description}” is at the contract’s price, which an order cannot change.`);
@@ -516,11 +600,11 @@ export class PurchaseOrderService {
           const stillUsed = (used.perLine.get(mine.contractLineId) ?? 0) + Number(l.quantity) - Number(mine.cancelledQuantity);
           if (cl?.maxQuantity != null && Math.round(stillUsed * 1000) > Math.round(Number(cl.maxQuantity) * 1000)) throw new FinanceError('OVER_CONTRACT', `“${mine.description}”: that is more than the contract allows (${cl.maxQuantity}).`);
         }
-        if (lines.some((x) => !input.lines.some((l) => l.id === x.id))) throw new FinanceError('FROM_CONTRACT', 'A line of an order called off a contract cannot be removed. Cancel its quantity instead.');
+        if (lines.some((x) => !resolved.some((l) => l.id === x.id))) throw new FinanceError('FROM_CONTRACT', 'A line of an order called off a contract cannot be removed. Cancel its quantity instead.');
         const [ceiling] = await tx.select({ max: vendorContracts.maxValue }).from(vendorContracts).where(eq(vendorContracts.id, po.contractId));
-        if (ceiling?.max != null && used.valueCents + orderTotals(input.lines).total > toCents(ceiling.max)) throw new FinanceError('OVER_CONTRACT', 'With this change the order would take more than the contract’s ceiling allows.');
+        if (ceiling?.max != null && used.valueCents + orderTotals(resolved).total > toCents(ceiling.max)) throw new FinanceError('OVER_CONTRACT', 'With this change the order would take more than the contract’s ceiling allows.');
       }
-      const totals = orderTotals(input.lines);
+      const totals = orderTotals(resolved);
       const before = this.snapshot(po, lines);
       const after: Snapshot & Record<string, unknown> = {
         total: toMoney(totals.total),
@@ -528,11 +612,11 @@ export class PurchaseOrderService {
         paymentTerms: trimToNull(input.header.paymentTerms),
         deliveryTerms: trimToNull(input.header.deliveryTerms),
         requiresAdvancePayment: input.header.requiresAdvancePayment,
-        lines: input.lines.map((l) => ({ description: l.description.trim(), quantity: l.quantity.trim(), unit: l.unit.trim(), unitPrice: l.unitPrice.trim(), discountPercent: l.discountPercent.trim() === '' ? '0' : l.discountPercent.trim(), taxRate: l.taxRate.trim() === '' ? '0' : l.taxRate.trim(), expectedDate: trimToNull(l.expectedDate) })),
+        lines: resolved.map((l) => ({ description: l.description.trim(), quantity: l.quantity.trim(), unit: l.unit.trim(), unitPrice: l.unitPrice.trim(), discountPercent: l.discountPercent.trim() === '' ? '0' : l.discountPercent.trim(), taxRate: l.taxRate.trim() === '' ? '0' : l.taxRate.trim(), expectedDate: trimToNull(l.expectedDate) })),
       };
       if (describeChanges(before, after).length === 0 && trimToNull(input.header.notesToVendor) === po.notesToVendor) throw new FinanceError('NO_CHANGE', 'Nothing changed.');
       const needs = amendmentNeedsApproval(before, after, Number(settings.amendmentTolerancePercent));
-      const proposed = { header: input.header, lines: input.lines, snapshot: after, previousStatus: po.status };
+      const proposed = { header: input.header, lines: resolved, snapshot: after, previousStatus: po.status };
       const [open] = await tx.select({ id: purchaseOrderAmendments.id }).from(purchaseOrderAmendments).where(and(eq(purchaseOrderAmendments.poId, id), eq(purchaseOrderAmendments.status, 'pending_approval')));
       if (open !== undefined) throw new FinanceError('PENDING', 'A change to this order is already waiting for approval. Decide it first.');
       const [row] = await tx.insert(purchaseOrderAmendments).values({ poId: id, status: needs ? 'pending_approval' : 'applied', reason: reason.slice(0, 500), proposed, needsApproval: needs, proposedBy: ctx.actor.id, decidedAt: needs ? null : now, decidedBy: needs ? null : ctx.actor.id }).returning({ id: purchaseOrderAmendments.id });
@@ -645,7 +729,9 @@ export class PurchaseOrderService {
     ]);
     const productIds = lines.flatMap((l) => (l.productId === null ? [] : [l.productId]));
     const names = productIds.length === 0 ? [] : await this.db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds));
-    return { po: head.po, vendorName: head.vendor, vendorNumber: head.vendorNumber, categoryName: head.category, rfqNumber: head.rfqNumber, lines: lines.map((l) => ({ ...l, productName: names.find((n) => n.id === l.productId)?.name ?? null })), versions, amendments, events, advances };
+    const taxIds = [...new Set(lines.flatMap((l) => (l.taxCategoryId === null ? [] : [l.taxCategoryId])))];
+    const taxNames = taxIds.length === 0 ? [] : await this.db.select({ id: taxCategories.id, name: taxCategories.name }).from(taxCategories).where(inArray(taxCategories.id, taxIds));
+    return { po: head.po, vendorName: head.vendor, vendorNumber: head.vendorNumber, categoryName: head.category, rfqNumber: head.rfqNumber, lines: lines.map((l) => ({ ...l, productName: names.find((n) => n.id === l.productId)?.name ?? null, taxName: taxNames.find((n) => n.id === l.taxCategoryId)?.name ?? null })), versions, amendments, events, advances };
   }
 
   /** Orders still to be made from an awarded request: the awarded vendors with no order yet. */

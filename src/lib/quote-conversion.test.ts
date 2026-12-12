@@ -105,3 +105,25 @@ describe('what a quote can become', () => {
     expect(conversionKey('q1', hash)).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });
+
+describe('a proforma invoice raised on its own', () => {
+  it('can be converted from the moment it exists, with no one sending it first', () => {
+    for (const status of ['draft', 'approved', 'sent', 'accepted']) expect(quoteBlock(facts({ kind: 'proforma', status }))).toBeNull();
+    expect(quoteBlock(facts({ kind: 'quote', status: 'draft' }))).toMatch(/Send the quote/);
+  });
+  it('says proforma invoice, not quote, when it cannot', () => {
+    expect(quoteBlock(facts({ kind: 'proforma', status: 'cancelled' }))).toBe('This proforma invoice was withdrawn.');
+    expect(quoteBlock(facts({ kind: 'proforma', expired: true }))).toMatch(/lapsed/);
+    expect(quoteBlock(facts({ kind: 'proforma', convertedTo: { label: 'Sales order', number: 'SO-1' } }))).toBe('This proforma invoice already became sales order SO-1.');
+    expect(quoteBlock(facts({ kind: 'proforma', status: 'pending_approval' }))).toMatch(/waiting for approval/);
+  });
+});
+
+describe('a proforma invoice with no customer', () => {
+  it('can only become a cash sale, and says why the others cannot', () => {
+    const f = facts({ kind: 'proforma', hasCustomer: false, status: 'approved' });
+    expect(conversionChoices(f).map((c) => [c.target, c.available])).toEqual([['sales_order', false], ['sales_invoice', false], ['credit_sale', false], ['cash_sale', true]]);
+    expect(by(f, 'sales_order').reason).toBe('This proforma invoice has no customer, and a sales order needs one. Create a revision with the customer, or take it as a cash sale.');
+    expect(by(f, 'credit_sale').reason).toMatch(/a credit sale needs one/);
+  });
+});

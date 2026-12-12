@@ -1,6 +1,8 @@
 import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
+  countries,
+  currencies,
   glAccounts,
   vendorEvents,
   vendorPostingGroups,
@@ -92,9 +94,22 @@ export class VendorService {
   }
 
   /** Adds a vendor on the company's behalf. `activate` needs the extra permission and gives it a number at once. */
+  /** The country as the places list spells it, or nothing when none was given. A country that is not on the list is refused. */
+  private async countryNamed(given: string): Promise<string | null> {
+    if (!has(given)) return null;
+    const [c] = await this.db.select({ name: countries.name }).from(countries).where(and(sql`lower(${countries.name}) = lower(${given.trim()})`, eq(countries.isActive, true)));
+    if (c === undefined) throw new FinanceError('INVALID', 'Choose the country from the list. If it is missing, add it under Setup, Places.');
+    return c.name;
+  }
+
   async createByStaff(ctx: FinanceContext, input: VendorCreation, activate: boolean): Promise<{ id: string; number: string | null }> {
     const taxId = normaliseTaxId(input.taxId);
     const postingGroupId = await this.defaultPostingGroupId(ctx.companyId);
+    const country = await this.countryNamed(input.country);
+    if (has(input.currency)) {
+      const [c] = await this.db.select({ code: currencies.code }).from(currencies).where(and(eq(currencies.code, input.currency.trim().toUpperCase()), eq(currencies.isEnabled, true)));
+      if (c === undefined) throw new FinanceError('INVALID', 'That currency is not switched on. Choose one from the list, or add it under Currencies and FX.');
+    }
     try {
       return await this.db.transaction(async (tx) => {
         const [made] = await tx
@@ -106,7 +121,7 @@ export class VendorService {
             legalName: input.legalName.trim(),
             tradingName: has(input.tradingName) ? input.tradingName.trim() : null,
             taxId,
-            country: has(input.country) ? input.country.trim() : null,
+            country,
             email: input.email.trim().toLowerCase(),
             phone: has(input.phone) ? input.phone.trim() : null,
             postingGroupId,

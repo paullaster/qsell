@@ -46,9 +46,12 @@ export function MovementsTab({ productId }: { productId: string }) {
                 {m.note === '' ? '' : ` · ${m.note}`}
               </p>
             </div>
-            <p className={`text-right font-semibold tabular-nums ${m.quantity < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-              {m.quantity > 0 ? '+' : ''}
-              {figure(m.quantity)}
+            <p className="flex items-baseline gap-2 text-right">
+              <span className={`font-semibold tabular-nums ${m.quantity < 0 ? 'text-red-700' : 'text-emerald-700'}`}>
+                {m.quantity > 0 ? '+' : ''}
+                {figure(m.quantity)}
+              </span>
+              <span className="min-w-8 text-left text-xs text-fg-muted">{m.unit}</span>
             </p>
           </li>
         ))}

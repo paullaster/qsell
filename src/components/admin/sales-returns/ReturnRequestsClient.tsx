@@ -10,6 +10,7 @@ import { Chip, LoadFailed, PageHeader, PageSkeleton, buttonClass, fieldClass, pr
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { useDate } from '@/components/business-time';
 import { orderHref } from '@/lib/order-links';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type First = Awaited<ReturnType<typeof returnRequestsAction>>;
 type Which = 'requested' | 'decided' | 'all';
@@ -95,7 +96,7 @@ function Body({ first }: { first: ReturnRequestRow[] }) {
               </div>
               <Chip tone={TONE[r.status] ?? 'gray'}>{REQUEST_STATUS_WORDS[r.status] ?? r.status}</Chip>
             </div>
-            <ul className="text-sm text-fg" aria-label="Items">{r.lines.map((l) => <li key={l.productId}>{l.quantity} × {l.description}</li>)}</ul>
+            <DocumentLines label={`Items of the request for order ${r.orderNumber}`} numbered={false} money={(n) => String(n)} lines={r.lines.map((l) => ({ name: l.description, quantity: String(l.quantity), unit: l.unit }))} />
             {r.creditNoteNo === null ? null : <p className="text-sm text-fg-muted">Credit note {r.creditNoteNo}</p>}
             {r.decisionNote === null ? null : <p className="text-sm text-fg-muted">Declined: {r.decisionNote}</p>}
             {r.status === 'requested' ? (

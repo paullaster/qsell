@@ -52,13 +52,13 @@ test.describe('sales invoices', () => {
     await expect(detail.getByTestId('invoice-summary')).toContainText('Balance due');
     await expect(detail.getByTestId('invoice-summary')).toContainText('Invoice total');
     if (testInfo.project.name === 'desktop') {
-      for (const name of ['Item', 'Quantity', 'Unit price', 'Line total']) await expect(detail.getByRole('columnheader', { name })).toBeVisible();
+      for (const name of ['Item', 'Quantity', 'Unit price', 'Amount']) await expect(detail.getByRole('columnheader', { name })).toBeVisible();
     }
     const invoiceLine = detail.getByTestId('invoice-line').first();
     await expect(invoiceLine).toContainText(productName);
-    await expect(invoiceLine).toContainText('Quantity');
-    await expect(invoiceLine).toContainText('Unit price');
-    await expect(invoiceLine).toContainText('Line total');
+    // Each line carries its quantity, its price and its amount; the column names are on the header (desktop) and the line reads "2 PCS × price" on a phone.
+    await expect(invoiceLine).toContainText(/\d+(\.\d+)?\s*\S*/);
+    await expect(invoiceLine).toContainText(/KES\s*[\d,]+\.\d\d/);
     await expect(detail.getByTestId('invoice-totals')).toContainText('Total');
     await expect(detail.getByTestId('invoice-balance')).toContainText(/KES\s*[\d,]+\.\d\d/);
     await expect(page.getByRole('link', { name: `Open order ${orderNumber}` })).toBeVisible();
@@ -78,7 +78,9 @@ test.describe('sales invoices', () => {
 
     // The order has its invoice now: it is no longer offered, and a kind with none shows nothing.
     await expect(page.getByRole('combobox', { name: 'Order to invoice' })).toBeVisible();
-    await page.locator('label').filter({ hasText: /^Proforma$/ }).click();
+    // A proforma invoice is not an invoice of an order, so the list has no such kind.
+    await expect(page.locator('label').filter({ hasText: /^Proforma$/ })).toHaveCount(0);
+    await page.locator('label').filter({ hasText: /^Delivery$/ }).click();
     await expect(page.getByTestId('invoices-empty')).toBeVisible({ timeout: 30_000 });
     await noNativeSelect(page);
   });

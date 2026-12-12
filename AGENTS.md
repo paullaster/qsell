@@ -17,6 +17,10 @@ The permanent, non-negotiable rules for this project (pinned versions, architect
 - **Every email is an editable template** with its current content as the default, found under Settings and Configuration > Email > Templates, grouped by domain. A new email without a registered template is not finished. See section 15 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 - **A module with nested modules opens on the list of them**, at any depth, never on its first nested module. See section 16 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
+## No scrolling where space allows, and an experience people remember (permanent, strict, nothing ranks above it)
+
+A person does not scroll to fill in a form or finish a task: lay fields out in columns, make every card as wide as its neighbours, size dialogs to what is in them, and check the screen at 1280 by 720 and 390 wide before calling it done. Every screen must also be one people remember: obvious next step, right defaults, choices from the company's own lists, nothing lost. No shortcut, no exception, no deadline outranks this. The full rule is section 19 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
 ## No input is trusted until it has been checked (permanent, strict)
 
 No value from a person, a phone, a browser, a device, a file or another system is believed on its own, not even one, offline work included. A typed M-Pesa code, an amount, a price, an id or a flag is a claim until the server has checked it against something it can verify. See section 17 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useProductUpdated } from '@/components/admin/product-updated';
 import { BatchesBox, BinsBox, Box, CostBox, CoverageBox, HeaderBox, LocationsBox, OnOrderBox } from './boxes';
 import { MovementsTab } from './MovementsTab';
@@ -29,13 +30,26 @@ export function ItemCardClient({
 }) {
   const [answers, setAnswers] = useState(initial);
   const [tab, setTab] = useState<Tab>('overview');
-  // After the item is saved in the edit window over this page, read every box again.
+  // After the item is saved in the edit window over this page, read every box again. The window sits at the item's own address, and the
+  // server cannot answer from there while this page is still drawn underneath, so the reads wait until the window has closed.
+  const pathname = usePathname();
+  const onCard = pathname.endsWith('/card');
+  const saved = useRef(false);
+  const readAgain = useCallback(() => setAnswers(startItemCardReads(productId, access)), [productId, access]);
   const refresh = useCallback(
     (id: string) => {
-      if (id === productId) setAnswers(startItemCardReads(productId, access));
+      if (id !== productId) return;
+      if (onCard) readAgain();
+      else saved.current = true;
     },
-    [productId, access],
+    [productId, onCard, readAgain],
   );
+  useEffect(() => {
+    if (onCard && saved.current) {
+      saved.current = false;
+      readAgain();
+    }
+  }, [onCard, readAgain]);
   useProductUpdated(refresh);
 
   const tabs: { id: Tab; label: string }[] = [

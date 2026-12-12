@@ -286,7 +286,7 @@ export async function cashSalePackageBuilderAction(productId: unknown) {
 }
 
 /** Staff: what of a counter sale can still be returned (the lines not yet credited), and the returns already made on it. */
-export async function returnableSaleAction(orderId: unknown): Promise<{ ok: true; data: { orderNumber: string; customerName: string; lines: { productId: string; description: string; unitPrice: number; soldQuantity: number; remainingQuantity: number }[]; made: ReturnSummary[] } | null; message?: string } | { ok: false; error: string }> {
+export async function returnableSaleAction(orderId: unknown): Promise<{ ok: true; data: { orderNumber: string; customerName: string; lines: { productId: string; description: string; unitPrice: number; soldQuantity: number; remainingQuantity: number; unit: string }[]; made: ReturnSummary[] } | null; message?: string } | { ok: false; error: string }> {
   await requirePermission('cash_sales:return');
   if (typeof orderId !== 'string' || orderId === '' || orderId.length > 100) return { ok: true, data: null, message: 'That sale could not be found.' };
   try {

@@ -43,6 +43,8 @@ export interface LocationStockRow {
   reserved: number;
   unavailable: number;
   available: number;
+  /** The unit of measure the figures are in, for its own column. */
+  unit: string;
 }
 
 export interface BinStockRow {
@@ -54,6 +56,8 @@ export interface BinStockRow {
   allocated: number;
   unavailable: boolean;
   expiresOn: string | null;
+  /** The unit of measure the quantity is in, for its own place beside it. */
+  unit: string;
 }
 
 export interface BatchRow {
@@ -123,6 +127,8 @@ export interface MovementRow {
   occurredAt: string;
   type: string;
   quantity: number;
+  /** The item's own unit; the quantity is counted in it. */
+  unit: string;
   unitCost: number | null;
   locationCode: string;
   documentType: string | null;
@@ -269,6 +275,7 @@ export interface DocumentRow {
   status: string;
   /** What the document carries of this item, in the item's base unit. */
   quantity: number;
+  unit: string;
 }
 
 export interface DocumentPage {

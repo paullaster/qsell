@@ -39,6 +39,7 @@ const levels = (a: AssignmentView): string =>
   a.minQuantity === null || a.maxQuantity === null
     ? ''
     : `Refill below ${String(a.minQuantity)}, fill to ${String(a.maxQuantity)}`;
+const levelUnit = (a: AssignmentView): string => (levels(a) === '' || a.unit === '' ? '' : `Unit: ${a.unit}`);
 
 /** Which product belongs in which bin of a location: pick faces with their refill levels, default bins and preferred bins. */
 export function PickFacesPanel({ location, may }: { location: BinLocationView; may: boolean }) {
@@ -175,6 +176,7 @@ export function PickFacesPanel({ location, may }: { location: BinLocationView; m
                     {ASSIGNMENT_ROLE_WORDS[a.role]}
                   </Chip>
                   {levels(a) === '' ? null : <Chip tone="gray">{levels(a)}</Chip>}
+                  {levelUnit(a) === '' ? null : <Chip tone="gray">{levelUnit(a)}</Chip>}
                   {a.fixed ? <Chip tone="gray">Kept when empty</Chip> : null}
                   {a.binActive ? null : <Chip tone="amber">Bin retired</Chip>}
                 </p>

@@ -3103,7 +3103,7 @@ export const invoiceDocuments = pgTable('invoice_documents', {
   meta: jsonb('meta').$type<Record<string, unknown>>().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index('invoice_documents_order_idx').on(t.orderId, t.documentType)]);
 
 export const communicationOutbox = pgTable('communication_outbox', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -4182,6 +4182,93 @@ export const currencies = pgTable('currencies', {
   flagEmoji: text('flag_emoji'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * The places every address is built from, country first: a country carries its nationality, dialling code and usual currency;
+ * a region (county, state or province) belongs to a country, a city to a country and optionally a region, a town to a city.
+ * Shared reference data, like currencies. Each has its own list and its own lookup.
+ */
+export const countries = pgTable(
+  'countries',
+  {
+    /** ISO 3166 alpha-2 code, e.g. "KE". */
+    code: text('code').primaryKey(),
+    alpha3: text('alpha3').notNull(),
+    name: text('name').notNull(),
+    /** What a person of this country is called, e.g. "Kenyan". Kept with the country, not as a list of its own. */
+    nationality: text('nationality').notNull(),
+    /** The dialling code without the plus, e.g. "254". */
+    phoneCode: text('phone_code'),
+    /** The country's usual currency (ISO 4217). It need not be one the company has enabled. */
+    currencyCode: text('currency_code'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('countries_alpha3_uidx').on(t.alpha3),
+    uniqueIndex('countries_name_uidx').on(sql`lower(${t.name})`),
+    check('countries_code_chk', sql`${t.code} ~ '^[A-Z]{2}$' AND ${t.alpha3} ~ '^[A-Z]{3}$'`),
+    check('countries_text_chk', sql`char_length(${t.name}) BETWEEN 1 AND 80 AND char_length(${t.nationality}) BETWEEN 1 AND 60`),
+    check('countries_phone_chk', sql`${t.phoneCode} IS NULL OR ${t.phoneCode} ~ '^[0-9]{1,4}$'`),
+    check('countries_currency_chk', sql`${t.currencyCode} IS NULL OR ${t.currencyCode} ~ '^[A-Z]{3}$'`),
+  ],
+);
+
+/** A county, state or province of a country. */
+export const regions = pgTable(
+  'regions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    countryCode: text('country_code').notNull().references(() => countries.code, { onDelete: 'restrict' }),
+    /** The government's code for it where there is one (Kenya's counties are numbered 1 to 47). */
+    code: text('code'),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('regions_name_uidx').on(t.countryCode, sql`lower(${t.name})`),
+    index('regions_country_idx').on(t.countryCode, t.name),
+    check('regions_text_chk', sql`char_length(${t.name}) BETWEEN 1 AND 80 AND (${t.code} IS NULL OR char_length(${t.code}) <= 10)`),
+  ],
+);
+
+export const cities = pgTable(
+  'cities',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    countryCode: text('country_code').notNull().references(() => countries.code, { onDelete: 'restrict' }),
+    regionId: uuid('region_id').references(() => regions.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('cities_name_uidx').on(t.countryCode, sql`coalesce(${t.regionId}::text, '')`, sql`lower(${t.name})`),
+    index('cities_country_idx').on(t.countryCode, t.name),
+    index('cities_region_idx').on(t.regionId, t.name),
+    check('cities_text_chk', sql`char_length(${t.name}) BETWEEN 1 AND 80`),
+  ],
+);
+
+/** A town, estate or area inside a city. */
+export const towns = pgTable(
+  'towns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    cityId: uuid('city_id').notNull().references(() => cities.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    postalCode: text('postal_code'),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('towns_name_uidx').on(t.cityId, sql`lower(${t.name})`),
+    index('towns_city_idx').on(t.cityId, t.name),
+    check('towns_text_chk', sql`char_length(${t.name}) BETWEEN 1 AND 80 AND (${t.postalCode} IS NULL OR char_length(${t.postalCode}) <= 12)`),
+  ],
+);
 
 /**
  * Sellable or stock-holding catalog item.
@@ -6932,6 +7019,8 @@ export const salesQuotes = pgTable(
     rejectedAt: timestamp('rejected_at', { withTimezone: true }),
     /** Where the quote came from: `staff` (made in the admin) or `shop` (a shopper asked for it on the web shop). */
     source: text('source').$type<'staff' | 'shop'>().notNull().default('staff'),
+    /** `quote` for a quotation; `proforma` for a proforma invoice raised on its own, which is numbered from its own series and shown only in the Proforma invoices module. */
+    documentKind: text('document_kind').$type<'quote' | 'proforma'>().notNull().default('quote'),
     convertedOrderId: text('converted_order_id').references(() => orders.id, {
       onDelete: 'set null',
     }),
@@ -6950,6 +7039,8 @@ export const salesQuotes = pgTable(
     index('sales_quotes_company_status_idx').on(t.companyId, t.status, t.createdAt),
     index('sales_quotes_customer_idx').on(t.customerId, t.createdAt),
     check('sales_quotes_source_chk', sql`${t.source} IN ('staff', 'shop')`),
+    check('sales_quotes_kind_chk', sql`${t.documentKind} IN ('quote', 'proforma')`),
+    index('sales_quotes_company_kind_idx').on(t.companyId, t.documentKind, t.updatedAt),
   ],
 );
 
@@ -7044,6 +7135,46 @@ export const salesQuoteEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('sales_quote_events_quote_idx').on(t.quoteId, t.createdAt)],
+);
+
+/**
+ * The proforma invoice made from a quote: one request for payment, numbered once and kept as it was issued. It belongs to the quote
+ * stage only; once the quote becomes an order the proforma can no longer be printed. What it became (the order, the tax invoice that
+ * settled it) is read from the quote and the invoices, never copied here.
+ */
+export const proformaInvoices = pgTable(
+  'proforma_invoices',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    quoteId: uuid('quote_id')
+      .notNull()
+      .references(() => salesQuotes.id, { onDelete: 'restrict' }),
+    proformaNumber: text('proforma_number').notNull(),
+    customerName: text('customer_name').notNull(),
+    customerEmail: text('customer_email'),
+    currency: text('currency').notNull(),
+    subtotal: numeric('subtotal', { precision: 14, scale: 2 }).notNull(),
+    tax: numeric('tax', { precision: 14, scale: 2 }).notNull(),
+    shippingFee: numeric('shipping_fee', { precision: 14, scale: 2 }).notNull(),
+    totalAmount: numeric('total_amount', { precision: 14, scale: 2 }).notNull(),
+    /** The date the request for payment stands until: the quote's own. */
+    validUntil: timestamp('valid_until', { withTimezone: true }),
+    /** The lines and wording as they were when it was issued, so a later change to the quote never changes a document already given out. */
+    snapshot: jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
+    issuedBy: text('issued_by'),
+    emailedAt: timestamp('emailed_at', { withTimezone: true }),
+    emailedBy: text('emailed_by'),
+    emailedTo: text('emailed_to'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('proforma_invoices_quote_uq').on(t.quoteId),
+    uniqueIndex('proforma_invoices_number_uq').on(t.companyId, t.proformaNumber),
+    index('proforma_invoices_company_created_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+  ],
 );
 
 /**
@@ -11950,9 +12081,15 @@ export const purchaseOrderLines = pgTable(
     specification: text('specification'),
     quantity: numeric('quantity', { precision: 16, scale: 3 }).notNull(),
     unit: text('unit').notNull().default('each'),
+    /** How many of the item's own unit one of this line's unit holds (1 when the line is in the item's own unit, or is not a stock item). Fixed when the line is saved, from the item's units. */
+    unitSize: numeric('unit_size', { precision: 24, scale: 10 }).notNull().default('1'),
     unitPrice: numeric('unit_price', { precision: 14, scale: 2 }).notNull(),
-    discountPercent: numeric('discount_percent', { precision: 5, scale: 2 }).notNull().default('0'),
+    discountPercent: numeric('discount_percent', { precision: 8, scale: 4 }).notNull().default('0'),
+    /** The discount as an amount off the line, when that is how it was entered; the percent is then worked out from it. */
+    discountAmount: numeric('discount_amount', { precision: 14, scale: 2 }),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('0'),
+    /** The tax chosen from the company's tax rules; its rate is copied to `taxRate` when the line is saved. Empty on older lines. */
+    taxCategoryId: text('tax_category_id').references(() => taxCategories.id, { onDelete: 'set null' }),
     /** Worked out on the server. */
     lineTotal: numeric('line_total', { precision: 14, scale: 2 }).notNull().default('0'),
     expectedDate: date('expected_date', { mode: 'string' }),
@@ -11976,6 +12113,8 @@ export const purchaseOrderLines = pgTable(
     index('purchase_order_lines_product_idx').on(t.productId),
     check('purchase_order_lines_qty_chk', sql`${t.quantity} > 0 AND ${t.unitPrice} >= 0`),
     check('purchase_order_lines_discount_chk', sql`${t.discountPercent} BETWEEN 0 AND 100`),
+    check('purchase_order_lines_unit_size_chk', sql`${t.unitSize} > 0`),
+    check('purchase_order_lines_discount_amount_chk', sql`${t.discountAmount} IS NULL OR ${t.discountAmount} >= 0`),
   ],
 );
 

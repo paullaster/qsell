@@ -9,6 +9,9 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { emptyPoHeader, emptyPoLine, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
 import { has } from '@/lib/values';
+import { and, eq } from 'drizzle-orm';
+import { currencies, itemVendors, products, taxCategories, vendors } from '@/server/db/drizzle/schema';
+import { unitsOfItem } from './po-units';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -48,7 +51,10 @@ const linesOf = (raw: unknown): (PoLineForm & { id?: string })[] =>
       unit: str(l.unit, 30) === '' ? base.unit : str(l.unit, 30),
       unitPrice: str(l.unitPrice, 20),
       discountPercent: str(l.discountPercent, 8),
+      // The screen sends the tax it chose, not a rate; a rate from anywhere else must be one of the company's taxes (checked on save).
       taxRate: str(l.taxRate, 8),
+      taxCategoryId: str(l.taxCategoryId, 80),
+      discountAmount: str(l.discountAmount, 14),
       expectedDate: str(l.expectedDate, 12),
     };
     if (typeof l.id === 'string' && UUID.test(l.id)) line.id = l.id;
@@ -63,6 +69,49 @@ export async function poListAction(filter: { status?: string; before?: { created
       rows: page.rows.map((r) => ({ id: r.id, number: r.number, status: r.status, vendorName: r.vendorName, total: r.total, currency: r.currency, version: r.version, createdAt: r.createdAt.toISOString() })),
       next: page.next,
       can: { create: await canPermission('purchase_orders:create') },
+    };
+  });
+}
+
+/** What a new order takes from the vendor chosen: its currency (the company's when it has none) and its payment terms. */
+export async function poVendorDefaultsAction(vendorId: string) {
+  return await run('purchase_orders:create', { surface: 'po/edit', action: 'vendor_defaults' }, async (ctx) => {
+    const [v] = await drizzleDb.select({ currency: vendors.currency, days: vendors.paymentTermDays }).from(vendors).where(and(eq(vendors.companyId, ctx.companyId), eq(vendors.id, id(vendorId))));
+    if (v === undefined) throw new FinanceError('NOT_FOUND', 'That vendor does not exist.');
+    const [base] = await drizzleDb.select({ code: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
+    const own = has(v.currency) ? v.currency : null;
+    const [enabled] = own === null ? [] : await drizzleDb.select({ code: currencies.code }).from(currencies).where(and(eq(currencies.code, own), eq(currencies.isEnabled, true)));
+    return { currency: enabled?.code ?? base?.code ?? null, paymentTerms: v.days === 0 ? 'Payment on delivery' : `${String(v.days)} days` };
+  });
+}
+
+/** The tax a new line starts with: the company's usual one, when it is one that is added to a price. */
+export async function poTaxDefaultAction() {
+  return await run('purchase_orders:create', { surface: 'po/edit', action: 'tax_default' }, async () => {
+    const [t] = await drizzleDb.select({ id: taxCategories.id, name: taxCategories.name, rate: taxCategories.rate }).from(taxCategories).where(and(eq(taxCategories.isDefault, true), eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false))).limit(1);
+    return t === undefined ? null : { id: t.id, label: `${t.name} (${String(Number(t.rate))}%)`, rate: String(Number(t.rate)) };
+  });
+}
+
+/** What an order line takes from the stock item chosen: its name, the unit it is counted in (an order in another unit cannot be received) and the price last paid to this vendor, else its cost. */
+export async function poLineDefaultsAction(productId: string, vendorId: string) {
+  return await run('purchase_orders:create', { surface: 'po/edit', action: 'line_defaults' }, async (ctx) => {
+    const [p] = await drizzleDb.select({ name: products.name, cost: products.costPrice, taxId: products.taxCategoryId }).from(products).where(eq(products.id, str(productId, 60)));
+    if (p === undefined) throw new FinanceError('NOT_FOUND', 'That item does not exist.');
+    const units = (await unitsOfItem(drizzleDb, str(productId, 60))) ?? [];
+    // The unit the item is usually bought in, else its own; the price is for one of that unit.
+    const chosen = units.find((u) => u.usual) ?? units[0];
+    const [paid] = UUID.test(vendorId) ? await drizzleDb.select({ cost: itemVendors.lastCost }).from(itemVendors).where(and(eq(itemVendors.companyId, ctx.companyId), eq(itemVendors.productId, str(productId, 60)), eq(itemVendors.vendorId, vendorId))) : [];
+    const perOwn = paid?.cost !== null && paid?.cost !== undefined ? Number(paid.cost) : Number(p.cost);
+    const price = perOwn * (chosen?.perBase ?? 1);
+    // The item's own tax, else the company's usual one; either can be changed on the line.
+    const [own] = p.taxId === null ? [] : await drizzleDb.select({ id: taxCategories.id, name: taxCategories.name, rate: taxCategories.rate }).from(taxCategories).where(and(eq(taxCategories.id, p.taxId), eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false)));
+    return {
+      description: p.name,
+      unit: chosen?.code ?? '',
+      perBase: String(chosen?.perBase ?? 1),
+      unitPrice: price > 0 ? price.toFixed(2) : null,
+      tax: own === undefined ? null : { id: own.id, label: `${own.name} (${String(Number(own.rate))}%)`, rate: String(Number(own.rate)) },
     };
   });
 }
@@ -110,7 +159,7 @@ export async function poAction(poId: string) {
         noRfqReason: p.noRfqReason ?? '',
       } satisfies PoHeaderForm,
       totals: { subtotal: p.subtotal, tax: p.taxTotal, total: p.total },
-      lines: got.lines.map((l) => ({ id: l.id, productId: l.productId ?? '', productLabel: l.productName ?? undefined, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxRate: l.taxRate, expectedDate: l.expectedDate ?? '', received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
+      lines: got.lines.map((l) => ({ id: l.id, productId: l.productId ?? '', productLabel: l.productName ?? undefined, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, unitSize: l.unitSize, discountAmount: l.discountAmount ?? '', taxRate: l.taxRate, taxCategoryId: l.taxCategoryId ?? '', taxName: l.taxName, expectedDate: l.expectedDate ?? '', received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
       versions: got.versions.map((v) => ({ version: v.version, reason: v.reason, at: v.createdAt.toISOString() })),
       amendments: got.amendments.map((a) => ({ id: a.id, status: a.status, reason: a.reason, needsApproval: a.needsApproval, mine: a.proposedBy === ctx.actor.id, decisionNote: a.decisionNote, at: a.createdAt.toISOString() })),
       advances: got.advances.map((a) => ({ id: a.id, status: a.status, amount: a.amount, currency: a.currency, dueDate: a.dueDate, reason: a.reason, mine: a.createdBy === ctx.actor.id, inWorkflow: heldAdvances.has(a.id), decisionNote: a.decisionNote })),

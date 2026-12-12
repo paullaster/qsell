@@ -1,3 +1,4 @@
+import { lineDisplay } from '@/lib/unit-rules';
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { counterPrompts, customers, invoiceDocuments, orderItems, orders, orderTenders, paymentAttempts, paymentMethods, providerTransactions, shifts, unverifiedMpesaPayments } from '@/server/db/drizzle/schema';
@@ -63,7 +64,7 @@ export interface SaleSummary {
   /** When the sale was made (ISO), and what was sold: the lines of the printed receipt. */
   at: string;
   /** Each line as charged, and what it was discounted by (0 when it was not): a discount typed at the counter or one a rule gave. */
-  lines: { name: string; quantity: number; unitPrice: number; total: number; discount: number }[];
+  lines: { name: string; quantity: number; unitPrice: number; total: number; discount: number; /** As it was sold, for the receipt: the quantity, the unit of measure it was sold in, and the price per that unit. */ sold: { quantity: number; unit: string; unitPrice: number } }[];
   /** What the whole sale was discounted by (the lines' discounts added up; 0 when there was none). */
   discount: number;
   tenders: { label: string; kind: TenderKind; applied: number; handedOver: number | null; reference: string | null }[];
@@ -366,8 +367,11 @@ export class CashSaleService {
     const tenders = await this.db.select().from(orderTenders).where(and(eq(orderTenders.orderId, orderId), eq(orderTenders.kind, 'payment_method'))).orderBy(orderTenders.createdAt);
     const names = label === undefined && tenders.length > 0 ? await this.db.select({ id: paymentMethods.id, name: paymentMethods.name }).from(paymentMethods).where(inArray(paymentMethods.id, tenders.map((t) => t.reference))) : [];
     const nameOf = (id: string) => label?.(id) ?? names.find((n) => n.id === id)?.name ?? 'Payment';
-    const items = await this.db.select({ name: orderItems.productName, quantity: orderItems.quantity, unitPrice: orderItems.unitPrice, total: orderItems.totalPrice, trace: orderItems.priceTrace }).from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(...lineOrder);
-    const lines = items.map((i) => ({ name: i.name, quantity: i.quantity, unitPrice: Number(i.unitPrice), total: Number(i.total), discount: lineDiscount(i.quantity, Number(i.total), i.trace) }));
+    const items = await this.db.select({ name: orderItems.productName, quantity: orderItems.quantity, unitPrice: orderItems.unitPrice, total: orderItems.totalPrice, trace: orderItems.priceTrace, unitCode: orderItems.unitCode, enteredQuantity: orderItems.enteredQuantity, enteredUnitPrice: orderItems.enteredUnitPrice }).from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(...lineOrder);
+    const lines = items.map((i) => {
+      const shown = lineDisplay({ quantity: i.quantity, unitPrice: Number(i.unitPrice), total: Number(i.total), unitCode: i.unitCode, enteredQuantity: i.enteredQuantity, enteredUnitPrice: i.enteredUnitPrice === null ? null : Number(i.enteredUnitPrice) });
+      return { name: i.name, quantity: i.quantity, unitPrice: Number(i.unitPrice), total: Number(i.total), discount: lineDiscount(i.quantity, Number(i.total), i.trace), sold: { quantity: shown.quantity, unit: shown.unit ?? '', unitPrice: shown.unitPrice } };
+    });
     const [receipt] = await this.db.select({ number: invoiceDocuments.invoiceNumber }).from(invoiceDocuments).where(and(eq(invoiceDocuments.orderId, orderId), eq(invoiceDocuments.documentType, 'tax_invoice'))).limit(1);
     return {
       orderId,
@@ -377,7 +381,7 @@ export class CashSaleService {
       changeDue: tenders.reduce((n, t) => n + Number(t.changeDue ?? 0), 0),
       customerName: order.customerName,
       at: order.createdAt.toISOString(),
-      lines: lines.map(({ name, quantity, unitPrice, total, discount }) => ({ name, quantity, unitPrice, total, discount })),
+      lines: lines.map(({ name, quantity, unitPrice, total, discount, sold }) => ({ name, quantity, unitPrice, total, discount, sold })),
       discount: Math.round(lines.reduce((n, l) => n + l.discount, 0) * 100) / 100,
       // The exact ways first, the cash (which covers the rest and gives change) last: the order they are read out at the till.
       tenders: [...tenders].sort((x, y) => TENDER_ORDER.indexOf((x.methodKind ?? 'cash') as TenderKind) - TENDER_ORDER.indexOf((y.methodKind ?? 'cash') as TenderKind)).map((t) => ({ label: nameOf(t.reference), kind: t.methodKind as TenderKind, applied: Number(t.amount), handedOver: t.handedOver === null ? null : Number(t.handedOver), reference: t.externalReference })),
