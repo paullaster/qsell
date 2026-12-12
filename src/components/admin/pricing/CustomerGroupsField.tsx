@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, use, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { customerGroupsOfAction } from '@/server/domains/pricing/actions';
 import { Chip } from '@/components/ui/screen-kit';
 
@@ -12,16 +12,22 @@ type Loaded = Extract<Awaited<ReturnType<typeof customerGroupsOfAction>>, { ok: 
  * Customer groups, so this only shows it.
  */
 export function CustomerGroupsField({ customerId }: { customerId: string }) {
-  const [promise] = useState(() => customerGroupsOfAction(customerId));
-  return (
-    <Suspense fallback={<p className="text-sm text-fg-muted">Loading the customer groups…</p>}>
-      <Body promise={promise} />
-    </Suspense>
-  );
+  // Read after the card is on the screen: a server function may not be called while a page is first drawn.
+  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof customerGroupsOfAction>> | null>(null);
+  useEffect(() => {
+    let live = true;
+    void customerGroupsOfAction(customerId).then((r) => {
+      if (live) setLoaded(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [customerId]);
+  if (loaded === null) return <p className="text-sm text-fg-muted">Loading the customer groups…</p>;
+  return <Body loaded={loaded} />;
 }
 
-function Body({ promise }: { promise: ReturnType<typeof customerGroupsOfAction> }) {
-  const loaded = use(promise);
+function Body({ loaded }: { loaded: Awaited<ReturnType<typeof customerGroupsOfAction>> }) {
   // Someone who may not see pricing sees nothing here, rather than a refusal on a form that is about something else.
   if (!loaded.ok) return null;
   const groups: Loaded = loaded.data;
