@@ -11429,6 +11429,8 @@ export const vendorBankAccounts = pgTable(
     accountLast4: text('account_last4').notNull(),
     accountHash: text('account_hash').notNull(),
     swift: text('swift'),
+    /** The bank's own code (the clearing or sort code), shown beside the SWIFT code. */
+    bankCode: text('bank_code'),
     status: text('status').$type<VendorBankStatus>().notNull().default('draft'),
     createdBy: text('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

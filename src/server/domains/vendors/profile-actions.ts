@@ -75,9 +75,11 @@ export async function profileFormAction(section: string) {
       business: state.business,
       financial: { ...state.financial, offeredPaymentTermDays: given.offeredPaymentTermDays },
       contacts: given.contacts,
+      /** False while the list shown is only the suggestion made from the business's own details. */
+      contactsSaved: state.contacts.length > 0,
       directors: loaded.directors.map((d) => ({ id: d.id, name: d.name, idType: d.idType, idLast4: d.idLast4, sharePercent: d.sharePercent ?? '' })),
       references: state.references,
-      banks: loaded.banks.map((b) => ({ id: b.id, kind: b.kind, reference: b.reference ?? '', bankName: b.bankName, branch: b.branch, accountName: b.accountName, last4: b.accountLast4, swift: b.swift ?? '', status: b.status })),
+      banks: loaded.banks.map((b) => ({ id: b.id, kind: b.kind, reference: b.reference ?? '', bankName: b.bankName, branch: b.branch, bankCode: b.bankCode ?? '', swift: b.swift ?? '', accountName: b.accountName, last4: b.accountLast4, status: b.status })),
       documents: loaded.types
         .filter((t) => t.isActive)
         .map((t) => {
@@ -135,7 +137,7 @@ export async function saveFinancialAction(raw: unknown) {
 
 export async function addBankAction(raw: unknown) {
   return await portal('add_bank', async (me) => {
-    await getContainer().vendorProfile.addBank(me, strings(raw, ['bankName', 'branch', 'accountName', 'accountNumber', 'swift', 'kind', 'reference'] as const) as BankInput);
+    await getContainer().vendorProfile.addBank(me, strings(raw, ['bankName', 'branch', 'accountName', 'accountNumber', 'swift', 'bankCode', 'kind', 'reference'] as const) as BankInput);
   });
 }
 

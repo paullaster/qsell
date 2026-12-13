@@ -1989,6 +1989,13 @@
       "when": 1797197772938,
       "tag": "0283_vendor_places_other",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1797199457617,
+      "tag": "0284_vendor_bank_code",
+      "breakpoints": true
     }
   ]
 }

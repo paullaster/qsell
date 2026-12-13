@@ -9,7 +9,8 @@ import { VendorReviewSection } from '@/components/admin/vendors/VendorReviewPane
 import { PageSkeleton } from '@/components/ui/screen-kit';
 import { MissingAs404 } from '@/components/ui/missing-record';
 
-export default function Page({ params }: { params: Promise<{ id: string }> }) {
+export default function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
+  const from = searchParams.then((q) => (typeof q.from === 'string' ? q.from : undefined));
   // Both start now and run side by side; the card shows as soon as it has its own data.
   const view = params.then(({ id }) => vendorDetailAction(id));
   const review = params.then(({ id }) => vendorReviewAction(id));
@@ -19,7 +20,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
     <Suspense fallback={<PageSkeleton label="the vendor" />}>
       <MissingAs404 result={view}>
-        <VendorDetailClient viewPromise={view} reviewSlot={<ReviewSlot idPromise={idOf} reviewPromise={review} />} termsSlot={<TermsSlot idPromise={idOf} termsPromise={terms} canEditPromise={canEditTerms} />} />
+        <VendorDetailClient viewPromise={view} fromPromise={from} reviewSlot={<ReviewSlot idPromise={idOf} reviewPromise={review} />} termsSlot={<TermsSlot idPromise={idOf} termsPromise={terms} canEditPromise={canEditTerms} />} />
       </MissingAs404>
     </Suspense>
   );

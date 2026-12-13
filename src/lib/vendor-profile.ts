@@ -115,6 +115,7 @@ export interface BankInput {
   accountName: string;
   accountNumber: string;
   swift: string;
+  bankCode?: string;
   /** What the money goes to; empty means a bank account. */
   kind?: DestinationKind;
   /** For a paybill or till: the account number or reference a payment quotes. */
@@ -242,6 +243,7 @@ export function checkBanks(list: readonly BankInput[]): Problems {
     if (b.bankName.trim().length < 2) p[`banks.${String(i)}.bankName`] = 'Enter the bank’s name.';
     if (b.branch.trim().length < 2) p[`banks.${String(i)}.branch`] = 'Enter the branch.';
     if (!/^[A-Za-z0-9 -]{5,34}$/.test(b.accountNumber.trim())) p[`banks.${String(i)}.accountNumber`] = 'Enter the account number (5 to 34 letters and digits).';
+    if (has(b.bankCode) && !/^[A-Za-z0-9-]{2,12}$/.test((b.bankCode ?? '').trim())) p[`banks.${String(i)}.bankCode`] = 'A bank code has 2 to 12 letters or digits.';
     if (has(b.swift) && !/^[A-Za-z0-9]{8}([A-Za-z0-9]{3})?$/.test(b.swift.trim())) p[`banks.${String(i)}.swift`] = 'A SWIFT code has 8 or 11 characters.';
   });
   return p;

@@ -76,6 +76,7 @@ export class VendorBankChangeService {
           accountLast4: number.slice(-4),
           accountHash: hash,
           swift: kind === 'bank' && has(input.swift) ? input.swift.trim().toUpperCase() : null,
+          bankCode: kind === 'bank' && has(input.bankCode) ? (input.bankCode ?? '').trim().toUpperCase() : null,
           status: 'pending_change',
           replacesId: input.replacesId === '' ? null : input.replacesId,
           proposedBy: actor.userId,

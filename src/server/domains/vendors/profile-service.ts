@@ -421,6 +421,7 @@ export class VendorProfileService {
         accountLast4: number.slice(-4),
         accountHash: fingerprintSecret(number),
         swift: kind === 'bank' ? (t(b.swift)?.toUpperCase() ?? null) : null,
+        bankCode: kind === 'bank' ? (t(b.bankCode ?? '')?.toUpperCase() ?? null) : null,
         status: 'draft',
         createdBy: actor.userId,
       });

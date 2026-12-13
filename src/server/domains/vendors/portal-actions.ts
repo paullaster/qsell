@@ -37,7 +37,7 @@ export async function registerVendorBusinessForCurrentAccountAction(raw: unknown
     if (legalName.length < 2 || legalName.length > 200) return { ok: false, error: 'Enter the legal name of your business (2–200 characters).' };
     if (phone !== '' && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) return { ok: false, error: 'Enter a phone number with 7 to 20 digits.' };
     const company = await getContainer().companySettings.ensureSeeded();
-    await getContainer().vendors.registerBusiness({ companyId: company.id, userId: current.id, legalName, email: current.email, phone: phone === '' ? current.phone : phone });
+    await getContainer().vendors.registerBusiness({ companyId: company.id, userId: current.id, legalName, tradingName: typeof form.tradingName === 'string' ? form.tradingName.trim().slice(0, 200) : null, email: current.email, phone: phone === '' ? current.phone : phone });
     return { ok: true };
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, error: 'This business is already registered. Sign in to the linked vendor account or contact the buyer for help.' };
@@ -94,7 +94,7 @@ export async function registerVendorAction(input: VendorRegistration): Promise<R
       emailVerified: false,
     });
     try {
-      await container.vendors.registerBusiness({ companyId: company.id, userId: user.id, legalName: form.legalName, email, phone: has(form.phone) ? form.phone.trim() : null });
+      await container.vendors.registerBusiness({ companyId: company.id, userId: user.id, legalName: form.legalName, tradingName: typeof form.tradingName === 'string' ? form.tradingName.trim().slice(0, 200) : null, email, phone: has(form.phone) ? form.phone.trim() : null });
     } catch (error) {
       // A login without a business is useless and could never sign in: take it back so the address can try again.
       await users.deleteUnverified(user.id).catch(() => undefined);

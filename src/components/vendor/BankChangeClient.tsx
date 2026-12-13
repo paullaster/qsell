@@ -18,7 +18,7 @@ const STAGE_WORDS = {
   cooling_off: 'Approved. It will be used after a short waiting period.',
 } as const;
 
-const blank = { bankName: '', branch: '', accountName: '', accountNumber: '', swift: '', kind: 'bank', reference: '', replacesId: '', evidenceDocumentId: '' };
+const blank = { bankName: '', branch: '', accountName: '', accountNumber: '', swift: '', bankCode: '', kind: 'bank', reference: '', replacesId: '', evidenceDocumentId: '' };
 
 /** For an approved vendor: where it is paid now, any change waiting, and the request to change it. */
 export function BankChangeClient({ statusPromise }: { statusPromise: ReturnType<typeof bankStatusAction> }) {
@@ -89,6 +89,7 @@ function BankChangeView({ status }: { status: Status }) {
               <Field id={`${uid}-ba`} label={form.kind === 'bank' ? 'Account name' : 'Name registered with M-Pesa'} hint={p('accountName')}><input id={`${uid}-ba`} value={form.accountName} onChange={(e) => set('accountName', e.target.value)} className={fieldClass} required autoComplete="off" /></Field>
               <Field id={`${uid}-bu`} label={numberLabel(form.kind)} hint={p('accountNumber') ?? 'Kept sealed. Only the last four digits are shown afterwards.'}><input id={`${uid}-bu`} value={form.accountNumber} onChange={(e) => set('accountNumber', e.target.value)} className={fieldClass} required autoComplete="off" inputMode="numeric" /></Field>
               {form.kind === 'mpesa_paybill' || form.kind === 'mpesa_till' ? <Field id={`${uid}-br`} label={form.kind === 'mpesa_paybill' ? 'Account number to quote' : 'Reference (optional)'} hint={p('reference')}><input id={`${uid}-br`} value={form.reference} onChange={(e) => set('reference', e.target.value)} className={fieldClass} autoComplete="off" /></Field> : null}
+              {form.kind === 'bank' ? <Field id={`${uid}-bcd`} label="Bank code" hint={p('bankCode')}><input id={`${uid}-bcd`} value={form.bankCode} onChange={(e) => set('bankCode', e.target.value)} className={fieldClass} autoComplete="off" /></Field> : null}
               {form.kind === 'bank' ? <Field id={`${uid}-bs`} label="SWIFT code (foreign banks)" hint={p('swift')}><input id={`${uid}-bs`} value={form.swift} onChange={(e) => set('swift', e.target.value)} className={fieldClass} autoComplete="off" /></Field> : null}
             </div>
             <fieldset className="space-y-1">

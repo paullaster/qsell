@@ -194,4 +194,15 @@ describe.skipIf(!has(url))("a vendor's address is the company's own places (data
     expect(ctx.cityId).not.toBe('');
     expect(await c.vendorProfile.placeContext('Atlantis', '', '')).toEqual({ countryCode: '', regionId: '', cityId: '' });
   });
+  it('keeps the trading name, whether staff or the vendor registered the business', async () => {
+    const companyId = (await c.companySettings.ensureSeeded()).id;
+    const ctx = { companyId, actor: { type: 'user' as const, id: 'staff' }, origin: { surface: 't', action: 'a' } };
+    const byStaff = await c.vendors.createByStaff(ctx, { legalName: 'Trade Staff Ltd', tradingName: '  Staff Brand ', vendorType: 'company', taxId: `TS${randomUUID().slice(0, 8).toUpperCase()}`, email: 'ts@trade.test', phone: '', country: name, paymentTermDays: '30', currency: '', approvedExpenseVendor: false, notes: '' }, false);
+    const [u] = await db.insert(schema.users).values({ email: `tr-${randomUUID().slice(0, 6)}@trade.test`, passwordHash: 'x', name: 'Self', role: 'vendor' }).returning();
+    const own = await c.vendors.registerBusiness({ companyId, userId: required(u).id, legalName: 'Trade Self Ltd', tradingName: 'Self Brand', email: 'self@trade.test', phone: null });
+    const { inArray } = await import('drizzle-orm');
+    const rows = await db.select({ legal: schema.vendors.legalName, trading: schema.vendors.tradingName }).from(schema.vendors).where(inArray(schema.vendors.id, [byStaff.id, own]));
+    expect(rows.find((r) => r.legal === 'Trade Staff Ltd')?.trading).toBe('Staff Brand');
+    expect(rows.find((r) => r.legal === 'Trade Self Ltd')?.trading).toBe('Self Brand');
+  });
 });

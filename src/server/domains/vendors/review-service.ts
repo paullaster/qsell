@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { reasonCodes, vendorBankAccounts, vendorDocuments, vendorDocumentTypes, vendorEvents, vendorProfileVersions, vendors } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
@@ -141,11 +141,32 @@ export class VendorReviewService {
 
   /** Vendors waiting for a person: submitted and under review, oldest submission first. */
   async queue(companyId: string) {
-    return await this.db
-      .select({ id: vendors.id, legalName: vendors.legalName, status: vendors.status, submittedAt: vendors.submittedAt, reviewerId: vendors.reviewerId })
+    const rows = await this.db
+      .select({
+        id: vendors.id,
+        legalName: vendors.legalName,
+        tradingName: vendors.tradingName,
+        vendorType: vendors.vendorType,
+        country: vendors.country,
+        email: vendors.email,
+        status: vendors.status,
+        submittedAt: vendors.submittedAt,
+        reviewerId: vendors.reviewerId,
+      })
       .from(vendors)
       .where(and(eq(vendors.companyId, companyId), or(eq(vendors.status, 'profile_submitted'), eq(vendors.status, 'under_review'))))
       .orderBy(vendors.submittedAt)
-      .limit(100);
+      .limit(500);
+    // How far each document check has got, in one query for the whole queue.
+    const counts =
+      rows.length === 0
+        ? []
+        : await this.db
+            .select({ vendorId: vendorDocuments.vendorId, total: sql<number>`count(*)::int`, verified: sql<number>`count(*) filter (where ${vendorDocuments.status} = 'valid')::int` })
+            .from(vendorDocuments)
+            .where(and(inArray(vendorDocuments.vendorId, rows.map((r) => r.id)), ne(vendorDocuments.status, 'replaced')))
+            .groupBy(vendorDocuments.vendorId);
+    const byVendor = new Map(counts.map((c) => [c.vendorId, c]));
+    return rows.map((r) => ({ ...r, documents: byVendor.get(r.id)?.total ?? 0, verified: byVendor.get(r.id)?.verified ?? 0 }));
   }
 }

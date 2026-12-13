@@ -64,6 +64,8 @@ describe('profile section rules', () => {
     const b = { bankName: 'KCB', branch: 'Moi Avenue', accountName: 'Acme Ltd', accountNumber: '1234567890', swift: '' };
     expect(checkBanks([b])).toEqual({});
     expect(Object.keys(checkBanks([{ ...b, accountNumber: '12', swift: 'ABC' }])).sort()).toEqual(['banks.0.accountNumber', 'banks.0.swift']);
+    expect(checkBanks([{ ...b, bankCode: '63' }])).toEqual({});
+    expect(Object.keys(checkBanks([{ ...b, bankCode: 'x' }]))).toEqual(['banks.0.bankCode']);
   });
 });
 

@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useId, useRef, useState } from 'react';
+import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   addBankAction, addDirectorAction, type profileFormAction, removeBankAction, removeDirectorAction, removeDocumentAction, saveBusinessAction, saveContactsAction, saveFinancialAction, saveProfileAction, saveReferencesAction,
 } from '@/server/domains/vendors/profile-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { useModalKeys } from '@/components/ui/useModalKeys';
+import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { DataList } from '@/components/ui/data-list/DataList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { VENDOR_TYPES } from '@/lib/vendor-forms';
@@ -103,7 +104,8 @@ function PlaceField({ label, source, filters, id, listed, other, disabled, requi
 }) {
   const uid = useId();
   const [writing, setWriting] = useState(other !== '');
-  const choice: Choice | null = writing ? { id: '__other__', label: 'Other' } : listed === '' ? null : { id: id === '' ? listed : id, label: listed };
+  const own: Choice | null = listed === '' ? null : { id: id === '' ? listed : id, label: listed };
+  const choice: Choice | null = writing ? { id: '__other__', label: 'Other' } : own;
   return (
     <div className="space-y-2">
       <ChoicePicker
@@ -304,8 +306,10 @@ function FinancialSection({ form }: { form: Form }) {
   const uid = useId();
   const { busy, notice, problems, save } = useSave();
   const bank = useSave();
+  const [addingBank, setAddingBank] = useState(false);
+  const bankDialogRef = useModalKeys<HTMLElement>(() => setAddingBank(false));
   const [d, setD] = useState<FinancialData>(form.financial);
-  const [b, setB] = useState({ bankName: '', branch: '', accountName: '', accountNumber: '', swift: '', kind: 'bank', reference: '' });
+  const [b, setB] = useState({ bankName: '', branch: '', accountName: '', accountNumber: '', swift: '', bankCode: '', kind: 'bank', reference: '' });
   const set = <K extends keyof FinancialData>(k: K, v: FinancialData[K]) => setD((p) => ({ ...p, [k]: v }));
   const off = !form.canEdit;
   return (
@@ -320,23 +324,42 @@ function FinancialSection({ form }: { form: Form }) {
           empty="No bank account yet. Add the account we will pay into."
           columns={[
             { id: 'bank', header: 'Bank', card: 'title', cell: (x) => `${x.bankName}, ${x.branch}` },
-            { id: 'name', header: 'Account name', width: 'w-[26%]', card: 'subtitle', cell: (x) => x.accountName },
+            { id: 'name', header: 'Account name', width: 'w-[22%]', card: 'subtitle', cell: (x) => x.accountName },
+            { id: 'bankCode', header: 'Bank code', width: 'w-[10%]', card: 'detail', cell: (x) => x.bankCode },
+            { id: 'swift', header: 'SWIFT code', width: 'w-[12%]', card: 'detail', cell: (x) => x.swift },
             { id: 'number', header: 'Account', width: 'w-[16%]', card: 'detail', cell: (x) => maskAccount(x.last4) },
             { id: 'status', header: 'Status', width: 'w-[16%]', card: 'status', cell: (x) => (x.status === 'draft' ? <Chip tone="gray">Not yet approved</Chip> : <Chip tone="green">In use</Chip>) },
             { id: 'remove', header: 'Remove', width: 'w-[12%]', align: 'right', card: 'detail', cell: (x) => (off || x.status !== 'draft' ? null : <button type="button" className={buttonClass} disabled={bank.busy} onClick={() => void bank.save(removeBankAction(x.id), 'Removed.')} aria-label={`Remove ${x.bankName} account ending ${x.last4}`}>Remove</button>) },
           ]}
         />
         {off ? <p className="text-xs text-fg-muted">To change where you are paid, use the request below.</p> : (
-          <form onSubmit={(e) => { e.preventDefault(); void bank.save(addBankAction(b), 'Bank account added.').then((ok) => { if (ok) setB({ bankName: '', branch: '', accountName: '', accountNumber: '', swift: '', kind: 'bank', reference: '' }); }); }} noValidate className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Add a bank account">
-            <ChoicePicker label="Where we pay" source="vendor-destination-kinds" choice={optionOf(DESTINATION_KINDS, b.kind)} onChoice={(c) => setB((p) => ({ ...p, kind: c?.id ?? 'bank' }))} clearable={false} />
+          <>
+            <div><button type="button" className={buttonClass} onClick={() => setAddingBank(true)}>Add a bank account</button></div>
+            {addingBank ? (
+              <div className="fixed inset-0 z-[70] flex items-center justify-center bg-backdrop/70 p-2 backdrop-blur-sm sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !bank.busy) setAddingBank(false); }}>
+                <section ref={bankDialogRef} role="dialog" aria-modal="true" aria-label="Add a bank account" className="w-full max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
+                  <header className="border-b border-line p-4"><h2 className="font-semibold text-fg-strong">Add a bank account</h2></header>
+          <form onSubmit={(e) => { e.preventDefault(); void bank.save(addBankAction(b), 'Bank account added.').then((ok) => { if (ok) { setB({ bankName: '', branch: '', accountName: '', accountNumber: '', swift: '', bankCode: '', kind: 'bank', reference: '' }); setAddingBank(false); } }); }} noValidate className="space-y-4 p-4" aria-label="Add a bank account">
+            <Message notice={bank.notice} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <ChoicePicker label="Where we pay" source="vendor-destination-kinds" choice={optionOf(DESTINATION_KINDS, b.kind)} onChoice={(c) => setB((p) => ({ ...p, kind: c?.id ?? 'bank' }))} clearable={false} />
             {b.kind === 'bank' ? <Text id={`${uid}-bn`} label="Bank" value={b.bankName} onChange={(v) => setB((p) => ({ ...p, bankName: v }))} problem={err(bank.problems, 'banks.0.bankName')} disabled={false} required /> : null}
             {b.kind === 'bank' ? <Text id={`${uid}-bb`} label="Branch" value={b.branch} onChange={(v) => setB((p) => ({ ...p, branch: v }))} problem={err(bank.problems, 'banks.0.branch')} disabled={false} required /> : null}
-            <Text id={`${uid}-ba`} label={b.kind === 'bank' ? 'Account name' : 'Name registered with M-Pesa'} value={b.accountName} onChange={(v) => setB((p) => ({ ...p, accountName: v }))} problem={err(bank.problems, 'banks.0.accountName')} disabled={false} required />
-            <Text id={`${uid}-bu`} label={numberLabel(b.kind)} value={b.accountNumber} onChange={(v) => setB((p) => ({ ...p, accountNumber: v }))} problem={err(bank.problems, 'banks.0.accountNumber')} disabled={false} required hint="Kept sealed. Only the last four digits are shown afterwards." />
+              <Text id={`${uid}-ba`} label={b.kind === 'bank' ? 'Account name' : 'Name registered with M-Pesa'} value={b.accountName} onChange={(v) => setB((p) => ({ ...p, accountName: v }))} problem={err(bank.problems, 'banks.0.accountName')} disabled={false} required />
+              <Text id={`${uid}-bu`} label={numberLabel(b.kind)} value={b.accountNumber} onChange={(v) => setB((p) => ({ ...p, accountNumber: v }))} problem={err(bank.problems, 'banks.0.accountNumber')} disabled={false} required hint="Kept sealed. Only the last four digits are shown afterwards." />
             {b.kind === 'mpesa_paybill' || b.kind === 'mpesa_till' ? <Text id={`${uid}-br`} label={b.kind === 'mpesa_paybill' ? 'Account number to quote' : 'Reference (optional)'} value={b.reference} onChange={(v) => setB((p) => ({ ...p, reference: v }))} problem={err(bank.problems, 'banks.0.reference')} disabled={false} required={b.kind === 'mpesa_paybill'} /> : null}
+            {b.kind === 'bank' ? <Text id={`${uid}-bcd`} label="Bank code" value={b.bankCode} onChange={(v) => setB((p) => ({ ...p, bankCode: v }))} problem={err(bank.problems, 'banks.0.bankCode')} disabled={false} /> : null}
             {b.kind === 'bank' ? <Text id={`${uid}-bs`} label="SWIFT code (foreign banks)" value={b.swift} onChange={(v) => setB((p) => ({ ...p, swift: v }))} problem={err(bank.problems, 'banks.0.swift')} disabled={false} /> : null}
-            <div className="flex items-end"><button type="submit" className={buttonClass} disabled={bank.busy}>{bank.busy ? 'Adding…' : 'Add bank account'}</button></div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className={buttonClass} disabled={bank.busy} onClick={() => setAddingBank(false)}>Cancel</button>
+              <button type="submit" className={primaryClass} disabled={bank.busy}>{bank.busy ? 'Adding…' : 'Add bank account'}</button>
+            </div>
           </form>
+                </section>
+              </div>
+            ) : null}
+          </>
         )}
       </section>
 
@@ -359,66 +382,162 @@ function ContactsSection({ form }: { form: Form }) {
   const blank = (primary: boolean): ContactInput => ({ name: '', role: 'management', email: '', phone: '', isPrimary: primary });
   const [list, setList] = useState<(ContactInput & { k: string })[]>(() => (form.contacts.length === 0 ? [blank(true)] : form.contacts).map((c) => ({ ...c, k: crypto.randomUUID() })));
   const off = !form.canEdit;
-  const patch = (i: number, p: Partial<ContactInput>) => setList((l) => l.map((c, j) => (j === i ? { ...c, ...p } : c)));
-  const makeMain = (i: number) => setList((l) => l.map((c, j) => ({ ...c, isPrimary: j === i })));
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState<ContactInput>(() => blank(false));
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(form.contactsSaved);
+  const dialogRef = useModalKeys<HTMLElement>(() => setOpen(false));
+  const saveWord = editing === null ? 'Add contact' : 'Save';
+  const strip = (l: (ContactInput & { k: string })[]): ContactInput[] => l.map(({ k: _k, ...c }) => c);
+  const persist = async (next: (ContactInput & { k: string })[], text: string): Promise<boolean> => {
+    const ok = await save(saveContactsAction(strip(next)), text);
+    if (ok) {
+      setList(next);
+      setSaved(true);
+    }
+    return ok;
+  };
+  const mainOnly = (l: (ContactInput & { k: string })[]) => (l.some((x) => x.isPrimary) ? l : l.map((x, j) => ({ ...x, isPrimary: j === 0 })));
+  const begin = (i: number | null) => {
+    setEditing(i);
+    setDraft(i === null ? blank(false) : (({ k: _k, ...c }) => c)(list[i] ?? { ...blank(false), k: '' }));
+    setOpen(true);
+  };
+  const submit = async () => {
+    const mine = { ...draft, k: editing === null ? crypto.randomUUID() : (list[editing]?.k ?? crypto.randomUUID()) };
+    let next = editing === null ? [...list, mine] : list.map((c, j) => (j === editing ? mine : c));
+    // Only one main contact: the one just made main takes it from the others.
+    if (mine.isPrimary) next = next.map((c) => ({ ...c, isPrimary: c.k === mine.k }));
+    if (await persist(mainOnly(next), editing === null ? 'Contact added.' : 'Contact saved.')) setOpen(false);
+  };
   return (
-    <form onSubmit={(e) => { e.preventDefault(); void save(saveContactsAction(list.map(({ k: _k, ...c }) => c)), 'Saved.'); }} noValidate className="space-y-4" aria-label="Contact persons">
-      <Message notice={notice} />
-      {err(problems, 'contacts') === undefined ? null : <p role="alert" className="text-sm text-red-600">{err(problems, 'contacts')}</p>}
-      {list.map((c, i) => (
-        <fieldset key={c.k} className={`${cardClass} grid grid-cols-1 gap-3 sm:grid-cols-2`} disabled={off}>
-          <legend className="px-1 text-xs font-semibold text-fg-muted">Contact {i + 1}{c.isPrimary ? ' · main contact' : ''}</legend>
-          <Text id={`${uid}-n${String(i)}`} label="Name" value={c.name} onChange={(v) => patch(i, { name: v })} problem={err(problems, `contacts.${String(i)}.name`)} disabled={off} required autoComplete="name" />
-          <ChoicePicker label="Role" source="vendor-contact-roles" choice={optionOf(CONTACT_ROLES, c.role)} onChoice={(x) => patch(i, { role: x?.id ?? 'management' })} clearable={false} disabled={off} />
-          <Text id={`${uid}-e${String(i)}`} label="Email" type="email" value={c.email} onChange={(v) => patch(i, { email: v })} problem={err(problems, `contacts.${String(i)}.email`)} disabled={off} required autoComplete="email" />
-          <Text id={`${uid}-p${String(i)}`} label="Phone" type="tel" value={c.phone} onChange={(v) => patch(i, { phone: v })} problem={err(problems, `contacts.${String(i)}.phone`)} disabled={off} required autoComplete="tel" />
-          {off ? null : (
-            <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg"><input type="radio" name={`${uid}-main`} className="h-5 w-5" checked={c.isPrimary} onChange={() => makeMain(i)} />Main contact</label>
-              {list.length > 1 ? <button type="button" className={dangerClass} onClick={() => setList((l) => { const next = l.filter((_, j) => j !== i); return next.some((x) => x.isPrimary) ? next : next.map((x, j) => ({ ...x, isPrimary: j === 0 })); })} aria-label={`Remove contact ${String(i + 1)}`}>Remove</button> : null}
-            </div>
-          )}
-        </fieldset>
-      ))}
+    <div className="space-y-4">
+      {open ? null : <Message notice={notice} />}
+      <DataList
+        label="Contact persons"
+        rows={list}
+        rowKey={(c) => c.k}
+        empty="No contact yet."
+        columns={[
+          { id: 'name', header: 'Name', card: 'title', cell: (c) => c.name },
+          { id: 'role', header: 'Role', width: 'w-[14%]', card: 'subtitle', cell: (c) => CONTACT_ROLES.find((r) => r.id === c.role)?.label ?? c.role },
+          { id: 'email', header: 'Email', width: 'w-[24%]', card: 'detail', cell: (c) => c.email },
+          { id: 'phone', header: 'Phone', width: 'w-[14%]', card: 'detail', cell: (c) => c.phone },
+          { id: 'main', header: 'Main contact', width: 'w-[12%]', card: 'status', cell: (c) => (c.isPrimary ? <Chip tone="green">Main contact</Chip> : null) },
+          {
+            id: 'steps', header: 'Actions', width: 'w-[22%]', align: 'right', card: 'detail',
+            cell: (c) => (off ? null : (
+              <span className="flex flex-wrap justify-end gap-2">
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => begin(list.findIndex((x) => x.k === c.k))} aria-label={`Edit ${c.name}`}>Edit</button>
+                {c.isPrimary ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void persist(list.map((x) => ({ ...x, isPrimary: x.k === c.k })), 'Main contact changed.')}>Make main</button>}
+                {list.length > 1 ? <button type="button" className={dangerClass} disabled={busy} onClick={() => void persist(mainOnly(list.filter((x) => x.k !== c.k)), 'Contact removed.')} aria-label={`Remove ${c.name}`}>Remove</button> : null}
+              </span>
+            )),
+          },
+        ]}
+      />
       {off ? null : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={buttonClass} onClick={() => setList((l) => [...l, { ...blank(false), k: crypto.randomUUID() }])}>Add another contact</button>
-          <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <button type="button" className={buttonClass} onClick={() => begin(null)}>Add a contact</button>
+          {saved || list.length === 0 ? null : <button type="button" className={primaryClass} disabled={busy} onClick={() => void persist(list, 'Contacts saved.')}>Save these contacts</button>}
         </div>
       )}
-    </form>
+      {open ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-backdrop/70 p-2 backdrop-blur-sm sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setOpen(false); }}>
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-label={editing === null ? 'Add a contact' : 'Edit contact'} className="w-full max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
+            <header className="border-b border-line p-4"><h2 className="font-semibold text-fg-strong">{editing === null ? 'Add a contact' : 'Edit contact'}</h2></header>
+            <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate className="space-y-4 p-4" aria-label="Contact person">
+              <Message notice={notice} />
+              {err(problems, 'contacts') === undefined ? null : <p role="alert" className="text-sm text-red-600">{err(problems, 'contacts')}</p>}
+              {(() => {
+                const at = String(editing ?? list.length);
+                return (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Text id={`${uid}-n`} label="Name" value={draft.name} onChange={(v) => setDraft((p) => ({ ...p, name: v }))} problem={err(problems, `contacts.${at}.name`)} disabled={false} required autoComplete="name" />
+                    <ChoicePicker label="Role" source="vendor-contact-roles" choice={optionOf(CONTACT_ROLES, draft.role)} onChoice={(x) => setDraft((p) => ({ ...p, role: x?.id ?? 'management' }))} clearable={false} />
+                    <Text id={`${uid}-e`} label="Email" type="email" value={draft.email} onChange={(v) => setDraft((p) => ({ ...p, email: v }))} problem={err(problems, `contacts.${at}.email`)} disabled={false} required autoComplete="email" />
+                    <Text id={`${uid}-p`} label="Phone" type="tel" value={draft.phone} onChange={(v) => setDraft((p) => ({ ...p, phone: v }))} problem={err(problems, `contacts.${at}.phone`)} disabled={false} required autoComplete="tel" />
+                  </div>
+                );
+              })()}
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg"><input type="checkbox" className="h-5 w-5" checked={draft.isPrimary} onChange={(e) => setDraft((p) => ({ ...p, isPrimary: e.target.checked }))} />Main contact</label>
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+                <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : saveWord}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 const DOC_TONE = { submitted: 'sky', valid: 'green', invalid: 'red', expired: 'red', replaced: 'gray' } as const;
 const DOC_WORDS = { submitted: 'Waiting for our check', valid: 'Verified', invalid: 'Not accepted', expired: 'Expired', replaced: 'Replaced' } as const;
 
+type DocRow = Form['documents'][number];
+const DOC_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
+const DOC_TYPES = new Set(DOC_ACCEPT.split(','));
+const DOC_MAX = 10 * 1024 * 1024;
+const DAY = 86_400_000;
+
+/** What the vendor should do next about a document, in the order the list shows them: refused first, then missing, then the rest. */
+const docRank = (d: DocRow): number => {
+  const status = d.current?.status;
+  if (status === 'invalid' || status === 'expired') return 0;
+  if (d.current === null) return d.required ? 1 : 3;
+  return 2;
+};
+
 function AttachmentsSection({ form }: { form: Form }) {
   const router = useRouter();
-  const [busyType, setBusyType] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [expiry, setExpiry] = useState<Record<string, string>>({});
-  const inputs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [target, setTarget] = useState<DocRow | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [expiry, setExpiry] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
+  const dialogRef = useModalKeys<HTMLElement>(() => setTarget(null));
   const off = !form.canEdit;
+  const rows = [...form.documents].sort((x, y) => docRank(x) - docRank(y));
+  const required = form.documents.filter((d) => d.required);
+  const done = required.filter((d) => d.current !== null && d.current.status !== 'invalid' && d.current.status !== 'expired').length;
 
-  const upload = async (typeId: string, file: File) => {
-    setBusyType(typeId);
+  const begin = (d: DocRow) => {
+    setTarget(d);
+    setFile(null);
+    setExpiry(d.current?.expiresOn ?? '');
+    setProblem(null);
     setNotice(null);
+  };
+  const choose = (f: File | undefined) => {
+    if (f === undefined) return;
+    if (!DOC_TYPES.has(f.type)) setProblem('Use a PDF, or a JPEG, PNG or WebP picture.');
+    else if (f.size > DOC_MAX) setProblem('That file is larger than 10 MB.');
+    else setProblem(null);
+    setFile(f);
+  };
+  const upload = async () => {
+    if (target === null || file === null || problem !== null) return;
+    setBusy(true);
     const body = new FormData();
     body.set('file', file);
-    body.set('documentTypeId', typeId);
-    body.set('expiresOn', expiry[typeId] ?? '');
+    body.set('documentTypeId', target.typeId);
+    body.set('expiresOn', expiry);
     try {
       const response = await fetch('/api/vendor/documents', { method: 'POST', body });
       const result = (await response.json()) as { ok: boolean; error?: string };
-      setNotice(result.ok ? { kind: 'ok', text: 'Uploaded. We will check it.' } : { kind: 'error', text: result.error ?? 'The upload failed. Please try again.' });
-      if (result.ok) router.refresh();
+      if (result.ok) {
+        setTarget(null);
+        setNotice({ kind: 'ok', text: 'Uploaded. We will check it.' });
+        router.refresh();
+      } else setProblem(result.error ?? 'The upload failed. Please try again.');
     } catch {
-      setNotice({ kind: 'error', text: 'The upload failed. Check your connection and try again.' });
+      setProblem('The upload failed. Check your connection and try again.');
     } finally {
-      setBusyType(null);
-      const input = inputs.current[typeId];
-      if (input) input.value = '';
+      setBusy(false);
     }
   };
   const remove = async (id: string) => {
@@ -427,43 +546,74 @@ function AttachmentsSection({ form }: { form: Form }) {
     setNotice(res.ok ? { kind: 'ok', text: 'Removed.' } : { kind: 'error', text: res.error });
     if (res.ok) router.refresh();
   };
+  const expires = (d: DocRow): string | null => {
+    const on = d.current?.expiresOn;
+    if (on === null || on === undefined) return null;
+    const days = Math.ceil((Date.parse(on) - now) / DAY);
+    if (days < 0) return `${on} (expired)`;
+    return days <= 30 ? `${on} (in ${String(days)} days)` : on;
+  };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <Message notice={notice} />
-      <p className="text-xs text-fg-muted">PDF files and JPEG, PNG or WebP pictures, up to 10 MB each. A newer upload replaces the older one.</p>
-      <ul className="space-y-3" aria-label="Documents">
-        {form.documents.map((d) => (
-          <li key={d.typeId} className={`${cardClass} space-y-2`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-fg-strong">{d.name}{d.required ? '' : ' (optional)'}</span>
-              {d.current === null ? <Chip tone={d.required ? 'amber' : 'gray'}>Not uploaded</Chip> : <Chip tone={DOC_TONE[d.current.status]}>{DOC_WORDS[d.current.status]}</Chip>}
-            </div>
-            {d.current === null ? null : (
-              <p className="text-xs text-fg-muted">
-                <a href={`/api/vendor/files/${d.current.fileId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 hover:underline">{d.current.fileName}</a>
-                {d.current.expiresOn === null ? '' : ` · expires ${d.current.expiresOn}`}{d.current.note === null ? '' : ` · ${d.current.note}`}
-              </p>
-            )}
-            {off ? null : (
-              <div className="flex flex-wrap items-end gap-3">
-                {d.needsExpiry ? (
-                  <div>
-                    <label htmlFor={`exp-${d.typeId}`} className="block text-xs font-semibold text-fg-muted">Expiry date</label>
-                    <input id={`exp-${d.typeId}`} type="date" value={expiry[d.typeId] ?? ''} onChange={(e) => setExpiry((x) => ({ ...x, [d.typeId]: e.target.value }))} className={fieldClass} />
-                  </div>
-                ) : null}
-                <div>
-                  <label htmlFor={`file-${d.typeId}`} className="block text-xs font-semibold text-fg-muted">{d.current === null ? 'Choose a file' : 'Replace with a newer file'}</label>
-                  <input id={`file-${d.typeId}`} ref={(el) => { inputs.current[d.typeId] = el; }} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={busyType !== null} onChange={(e) => { const f = e.target.files?.[0]; if (f !== undefined) void upload(d.typeId, f); }} className="block min-h-10 text-sm" />
+      <div className={`${cardClass} flex flex-wrap items-center gap-x-6 gap-y-2`}>
+        <p className="text-sm font-semibold text-fg-strong">{done} of {required.length} required documents uploaded</p>
+        <div className="h-2 min-w-40 flex-1 overflow-hidden rounded-full bg-surface-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={required.length} aria-valuenow={done} aria-label="Required documents uploaded"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${required.length === 0 ? 100 : Math.round((done / required.length) * 100)}%` }} /></div>
+      </div>
+      <DataList
+        label="Documents"
+        rows={rows}
+        rowKey={(d) => d.typeId}
+        empty="No documents are asked for."
+        columns={[
+          { id: 'name', header: 'Document', card: 'title', cell: (d) => `${d.name}${d.required ? '' : ' (optional)'}` },
+          { id: 'file', header: 'File', width: 'w-[22%]', card: 'subtitle', cell: (d) => (d.current === null ? null : <a href={`/api/vendor/files/${d.current.fileId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 hover:underline">{d.current.fileName}</a>) },
+          { id: 'expires', header: 'Expires', width: 'w-[14%]', card: 'detail', cell: (d) => expires(d) },
+          { id: 'note', header: 'From the reviewer', width: 'w-[18%]', card: 'detail', cell: (d) => d.current?.note ?? null },
+          { id: 'status', header: 'Status', width: 'w-[14%]', card: 'status', cell: (d) => (d.current === null ? <Chip tone={d.required ? 'amber' : 'gray'}>Not uploaded</Chip> : <Chip tone={DOC_TONE[d.current.status]}>{DOC_WORDS[d.current.status]}</Chip>) },
+          {
+            id: 'steps', header: 'Actions', width: 'w-[18%]', align: 'right', card: 'detail',
+            cell: (d) => (off ? null : (
+              <span className="flex flex-wrap items-center justify-end gap-2">
+                <button type="button" className={d.current === null || d.current.status === 'invalid' || d.current.status === 'expired' ? primaryClass : buttonClass} onClick={() => begin(d)} aria-label={`${docVerb(d)} ${d.name}`}>{docVerb(d)}</button>
+                {d.current !== null && d.current.status !== 'valid' ? <InlineConfirm label="Remove" action={`Remove ${d.name}`} confirm="Yes, remove" onConfirm={() => void remove(d.current?.id ?? '')} /> : null}
+              </span>
+            )),
+          },
+        ]}
+      />
+      {target === null ? null : (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-backdrop/70 p-2 backdrop-blur-sm sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setTarget(null); }}>
+          <section ref={dialogRef} role="dialog" aria-modal="true" aria-label={`${docVerb(target)} ${target.name}`} className="w-full max-w-2xl overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
+            <header className="border-b border-line p-4"><h2 className="font-semibold text-fg-strong">{docVerb(target)}: {target.name}</h2></header>
+            <form onSubmit={(e) => { e.preventDefault(); void upload(); }} noValidate className="space-y-4 p-4" aria-label="Upload a document">
+              {target.current?.note === null || target.current === null ? null : <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{target.current.note}</p>}
+              <label htmlFor="doc-file" className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line p-4 text-center text-sm text-fg hover:border-indigo-400" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]); }}>
+                <span className="font-semibold text-fg-strong">{file === null ? 'Drop the file here or choose one' : file.name}</span>
+                <span className="text-xs text-fg-muted">PDF, JPEG, PNG or WebP, up to 10 MB</span>
+                <input id="doc-file" type="file" accept={DOC_ACCEPT} className="sr-only" aria-label="Choose a file" onChange={(e) => choose(e.target.files?.[0])} />
+              </label>
+              {target.needsExpiry ? (
+                <div className="max-w-xs">
+                  <label htmlFor="doc-expiry" className="block text-xs font-semibold text-fg-muted">Expiry date</label>
+                  <input id="doc-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} className={fieldClass} />
                 </div>
-                {d.current !== null && d.current.status !== 'valid' ? <button type="button" className={buttonClass} onClick={() => void remove(d.current?.id ?? '')} aria-label={`Remove ${d.name}`}>Remove</button> : null}
-                {busyType === d.typeId ? <span role="status" className="text-xs text-fg-muted">Uploading…</span> : null}
+              ) : null}
+              {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => setTarget(null)}>Cancel</button>
+                <button type="submit" className={primaryClass} disabled={busy || file === null || problem !== null}>{busy ? 'Uploading…' : 'Upload'}</button>
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
+
+const docVerb = (d: DocRow): string => {
+  if (d.current === null) return 'Upload';
+  return d.current.status === 'invalid' || d.current.status === 'expired' ? 'Upload a corrected file' : 'Replace';
+};

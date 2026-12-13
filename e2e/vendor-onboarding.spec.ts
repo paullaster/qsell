@@ -36,10 +36,11 @@ test.describe('a vendor completes its profile', () => {
     await expect(page.locator('select')).toHaveCount(0);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('alert').filter({ hasText: /country|sentence|street|town|phone/i })).toBeVisible();
-    await page.getByLabel('Country').fill('Kenya');
+    await pick(page, page.getByLabel('Country'), 'Kenya', /^Kenya/);
     await page.getByLabel('What you supply').fill('We supply solar panels and inverters to businesses.');
     await page.getByLabel('Street or building').fill('1 Mombasa Road');
-    await page.getByLabel('Town or city').fill('Nairobi');
+    await pick(page, page.getByLabel('City', { exact: true }), 'Other', /^Other/);
+    await page.getByLabel('Your city').fill('Nairobi');
     await page.getByLabel('Business phone').fill('+254 700 000 000');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
@@ -53,18 +54,21 @@ test.describe('a vendor completes its profile', () => {
     await page.getByLabel('Tax ID (KRA PIN)').fill(`T${vendor.vendorId.replace(/-/g, '').slice(0, 9).toUpperCase()}`);
     await page.getByRole('button', { name: 'Save', exact: true }).first().click();
     await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
-    const person = page.getByRole('form', { name: 'Add an owner or director' });
+    await page.getByRole('button', { name: 'Add an owner or director' }).click();
+    const person = page.getByRole('dialog', { name: 'Add an owner or director' });
     await person.getByLabel('Name').fill('Wanjiru Kamau');
     await person.getByLabel('ID number').fill('12345678');
     await person.getByLabel('Share of the business (%)').fill('100');
     await person.getByRole('button', { name: 'Add person' }).click();
-    await expect(page.getByText('ending 5678')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Ending 5678')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('12345678')).toHaveCount(0);
 
     // Financial information: the account number is shown only by its last four digits.
     await page.goto('/vendor/profile/financial');
     await expect(page.getByRole('heading', { name: 'Financial information', level: 2 })).toBeVisible({ timeout: 60_000 });
-    const bank = page.getByRole('form', { name: 'Add a bank account' });
+    await page.getByRole('button', { name: 'Add a bank account' }).click();
+    const bank = page.getByRole('dialog', { name: 'Add a bank account' });
+    await bank.getByLabel('Bank code').fill('01');
     await bank.getByLabel('Bank', { exact: true }).fill('KCB');
     await bank.getByLabel('Branch').fill('Moi Avenue');
     await bank.getByLabel('Account name').fill(vendor.legalName);
@@ -76,27 +80,42 @@ test.describe('a vendor completes its profile', () => {
     // Contact persons.
     await page.goto('/vendor/profile/contacts');
     await expect(page.getByRole('heading', { name: 'Contact persons', level: 2 })).toBeVisible({ timeout: 60_000 });
-    await page.getByLabel('Name').first().fill('Wanjiru Kamau');
-    await page.getByLabel('Email').first().fill(vendor.email);
-    await page.getByLabel('Phone').first().fill('0700000000');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Add a contact' }).click();
+    const contact = page.getByRole('dialog', { name: 'Add a contact' });
+    await contact.getByLabel('Name').fill('Wanjiru Kamau');
+    await contact.getByLabel('Email').fill(vendor.email);
+    await contact.getByLabel('Phone').fill('0700000000');
+    await contact.getByLabel('Main contact').check();
+    await contact.getByRole('button', { name: 'Add contact' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText('Wanjiru Kamau')).toBeVisible();
 
     // Attachments: every required document, one of them without an expiry date first.
     await page.goto('/vendor/profile/attachments');
     await expect(page.getByRole('heading', { name: 'Attachments', level: 2 })).toBeVisible({ timeout: 60_000 });
-    await page.getByLabel('Choose a file').first().setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
-    await expect(page.getByText(/accept PDF files and JPEG/)).toBeVisible({ timeout: 30_000 });
-    const required = page.getByRole('listitem').filter({ hasNot: page.getByText('(optional)') }).filter({ has: page.getByText('Not uploaded') });
-    const count = await required.count();
+    const upload = async (row: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
+      await row.getByRole('button', { name: /^Upload/ }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Choose a file').setInputFiles(file);
+      return dialog;
+    };
+    // A file of the wrong kind is refused in the window, before it is sent.
+    const first = page.getByRole('row').filter({ has: page.getByText('Not uploaded') }).first();
+    const wrong = await upload(first, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
+    await expect(wrong.getByRole('alert')).toContainText(/PDF|JPEG/);
+    await expect(wrong.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
+    await wrong.getByRole('button', { name: 'Cancel' }).click();
+    // Every required document, one of them without an expiry date first.
+    const missing = page.getByRole('row').filter({ has: page.getByText('Not uploaded') }).filter({ hasNotText: '(optional)' });
+    const count = await missing.count();
     expect(count).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < count; i += 1) {
-      const row = required.first();
-      const expiry = row.getByLabel('Expiry date');
+      const dialog = await upload(missing.first(), PDF);
+      const expiry = dialog.getByLabel('Expiry date');
       if ((await expiry.count()) > 0) await expiry.fill(new Date(Date.now() + 300 * 86_400_000).toISOString().slice(0, 10));
-      await row.getByLabel('Choose a file').setInputFiles(PDF);
+      await dialog.getByRole('button', { name: 'Upload', exact: true }).click();
       await expect(page.getByText('Uploaded. We will check it.')).toBeVisible({ timeout: 30_000 });
-      await expect(required).toHaveCount(count - i - 1, { timeout: 30_000 });
+      await expect(missing).toHaveCount(count - i - 1, { timeout: 30_000 });
     }
 
     // Send it.
@@ -136,6 +155,11 @@ test.describe('staff review a vendor', () => {
   test('a profile is checked, approved, and the vendor is active with a number', async ({ page, browser }, testInfo) => {
     test.slow();
     const vendor = makeVendor(attemptTag(testInfo.project.name, testInfo.retry), 'submitted');
+    // Opened from the review queue, the card's way back leads to the review queue.
+    await page.goto('/admin/vendors/review');
+    await page.getByRole('link', { name: new RegExp(vendor.legalName) }).click();
+    await expect(page.getByRole('heading', { name: vendor.legalName, level: 2 })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole('link', { name: 'Review queue', exact: true }).last()).toHaveAttribute('href', '/admin/vendors/review');
     await page.goto(`/admin/vendors/${vendor.vendorId}`);
     await expect(page.getByRole('heading', { name: vendor.legalName, level: 2 })).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText('Profile submitted').first()).toBeVisible({ timeout: 60_000 });
