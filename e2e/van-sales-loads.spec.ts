@@ -70,7 +70,7 @@ test.describe('van sales: loading a van', () => {
     const cards = loads.locator(':scope > li');
     await expect(cards).toHaveCount(1, { timeout: 30_000 });
     await expect(loads).toContainText('Asked for');
-    await expect(loads).toContainText(`${soda.name} asked 15`);
+    await expect(loads).toContainText(new RegExp(`${soda.name}\\s*15\\s*PCS`));
     await expect(day).toContainText('Being loaded');
     await expect(page.getByRole('list', { name: 'History' })).toContainText('Loading began');
     await expect(page.getByRole('list', { name: 'History' })).toContainText('A load was made up');
