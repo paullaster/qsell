@@ -20,6 +20,7 @@ import { shownPaymentReference } from '@/lib/paymentReference';
 import { getContainer } from '@/server/di/container';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { resolveDocumentLayouts } from '@/lib/document-layouts';
+import { confirmationRefusal } from '@/lib/invoice-gate';
 import { has, trimToNull, usable } from '@/lib/values';
 
 /** `delivery_invoice` is the delivery service's own tax invoice, for a company that bills delivery apart from the goods. */
@@ -104,12 +105,15 @@ const orderLine = (item: Order['items'][number]) => ({
   enteredUnitPrice: item.enteredUnitPrice,
 });
 
-/** "3 crate" or "12" as the line was typed. */
+/** The quantity as the line was typed, without its unit: "3", "12". */
 function shownQuantity(item: Order['items'][number]): string {
+  return String(lineDisplay(orderLine(item)).quantity);
+}
+
+/** The unit of measure of a line, in a cell of its own: "crate", "PCS"; empty when none is recorded. */
+function shownUnit(item: Order['items'][number]): string {
   const shown = lineDisplay(orderLine(item));
-  return shown.unit === null
-    ? String(shown.quantity)
-    : `${String(shown.quantity)} ${escapeHtml(shown.unit)}`;
+  return shown.unit === null ? '' : escapeHtml(shown.unit);
 }
 
 function buildInvoiceEmailHtml(args: {
@@ -138,6 +142,7 @@ function buildInvoiceEmailHtml(args: {
           <div style="font-weight:600;">${escapeHtml(figures.deliveryLine.name)}</div>
         </td>
         <td style="padding:8px;border-bottom:1px solid #E5E7EB;text-align:center;">1</td>
+        <td style="padding:8px;border-bottom:1px solid #E5E7EB;"></td>
         <td style="padding:8px;border-bottom:1px solid #E5E7EB;text-align:right;">${formatMoney(figures.deliveryLine.net, order.currency)}</td>
         <td style="padding:8px;border-bottom:1px solid #E5E7EB;text-align:right;">${formatMoney(figures.deliveryLine.net, order.currency)}</td>
       </tr>`;
@@ -149,6 +154,7 @@ function buildInvoiceEmailHtml(args: {
           <div style="font-weight:600;">${escapeHtml(item.productName)}</div>
         </td>
         <td style="padding:8px;border-bottom:1px solid #E5E7EB;text-align:center;">${shownQuantity(item)}</td>
+        <td style="padding:8px;border-bottom:1px solid #E5E7EB;">${shownUnit(item)}</td>
         <td style="padding:8px;border-bottom:1px solid #E5E7EB;text-align:right;">${formatMoney(lineDisplay(orderLine(item)).unitPrice, order.currency)}</td>
         <td style="padding:8px;border-bottom:1px solid #E5E7EB;text-align:right;">${formatMoney(item.totalPrice, order.currency)}</td>
       </tr>`,
@@ -213,6 +219,7 @@ function buildInvoiceEmailHtml(args: {
           <tr style="background:${escapeHtml(company.primaryColor)};color:#fff;">
             <th style="padding:8px;text-align:left;">Item</th>
             <th style="padding:8px;text-align:center;">Qty</th>
+            <th style="padding:8px;text-align:left;">Unit</th>
             <th style="padding:8px;text-align:right;">Unit</th>
             <th style="padding:8px;text-align:right;">Amount</th>
           </tr>
@@ -417,13 +424,25 @@ export class InvoiceService {
     return order;
   }
 
-  private assertProformaAllowed(order: Order, documentType: InvoiceDocumentType): void {
-    if (documentType !== 'proforma') return;
-    if (order.paymentStatus === 'paid' || order.paymentStatus === 'reconciled') {
-      throw new Error(
-        'Proforma invoice is not available for paid orders. Use the posted tax invoice instead.',
-      );
+  /**
+   * A proforma invoice is made from a quote and belongs to the quote stage. An order has none: once a sale has been placed, the only
+   * invoice it gets is the tax invoice, and only after it is confirmed.
+   */
+  private assertNoOrderProforma(documentType: InvoiceDocumentType): void {
+    if (documentType === 'proforma') {
+      throw new Error('A proforma invoice is made from a quote, never from an order. Use the tax invoice.');
     }
+  }
+
+  /** The tax invoice (and the delivery invoice, which is one) is a fiscal document: never before the sale is confirmed, whatever the channel or the person. */
+  private async assertConfirmed(order: Order, documentType: InvoiceDocumentType): Promise<void> {
+    const [issued] = await this.deps.db
+      .select({ id: invoiceDocuments.id })
+      .from(invoiceDocuments)
+      .where(and(eq(invoiceDocuments.orderId, order.id), eq(invoiceDocuments.documentType, documentType)))
+      .limit(1);
+    const refusal = confirmationRefusal(order, issued !== undefined);
+    if (refusal !== null) throw new Error(refusal);
   }
 
   async generatePdf(
@@ -433,17 +452,11 @@ export class InvoiceService {
     printing?: (invoiceNumber: string) => Promise<PrintOptions>,
   ): Promise<GeneratedInvoice> {
     const order = await this.resolveOrder(orderId);
-    this.assertProformaAllowed(order, documentType);
+    this.assertNoOrderProforma(documentType);
+    await this.assertConfirmed(order, documentType);
     // An order invoiced in parts is finished with its remaining part invoice, never with a second invoice for the whole.
     if (documentType === 'tax_invoice' && (await getContainer().partialBilling.hasPartInvoices(orderId))) {
       throw new Error('This order is invoiced in parts: invoice what is left instead of the whole order.');
-    }
-    // A tax invoice is a fiscal document: not before the sale has been approved.
-    if (
-      documentType !== 'proforma' &&
-      ['pending', 'rejected', 'draft'].includes(order.approvalStatus ?? 'none')
-    ) {
-      throw new Error('A tax invoice cannot be issued while this order is waiting for approval.');
     }
     const company = await this.deps.companySettings.getProfile();
     const buyerTaxPin = await this.buyerTaxPin(order);
@@ -487,6 +500,8 @@ export class InvoiceService {
     if (detail === null) throw new Error('That part invoice does not exist.');
     const { billing, lines } = detail;
     const order = await this.resolveOrder(billing.orderId);
+    const refusal = confirmationRefusal(order, true);
+    if (refusal !== null) throw new Error(refusal);
     const company = await this.deps.companySettings.getProfile();
     const buyerTaxPin = await this.buyerTaxPin(order);
     const rows = await this.deps.db.select().from(orderItems).where(inArray(orderItems.id, lines.map((l) => l.orderItemId)));

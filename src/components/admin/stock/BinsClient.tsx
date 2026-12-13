@@ -18,10 +18,13 @@ import { BinSetupForm } from './BinSetupForm';
 import { BinLayoutView } from './BinLayoutView';
 import { BinTypesPanel } from './BinTypesPanel';
 import { PickFacesPanel } from './PickFacesPanel';
+import { HandlingUnitsPanel } from './HandlingUnitsPanel';
 import { StockInBinsPanel } from './StockInBinsPanel';
 import { BinModeControls } from './BinModeControls';
 import { LotsPanel, type LotRights } from './LotsPanel';
 import { PutawayRulesPanel } from './PutawayRulesPanel';
+import { RemovalRulesPanel } from './RemovalRulesPanel';
+import { BinChecksPanel } from './BinChecksPanel';
 
 type FirstResult = Awaited<ReturnType<typeof binLocationsAction>>;
 
@@ -41,6 +44,7 @@ export function BinsClient({
   canGoLive,
   canLots,
   canRules,
+  canTasks,
 }: {
   locations: ReturnType<typeof binLocationsAction>;
   canManage: Promise<boolean>;
@@ -48,6 +52,7 @@ export function BinsClient({
   canGoLive: Promise<boolean>;
   canLots: Promise<LotRights>;
   canRules: Promise<boolean>;
+  canTasks: Promise<boolean>;
 }) {
   const first = use(locations);
   const may = use(canManage);
@@ -55,6 +60,7 @@ export function BinsClient({
   const goLive = use(canGoLive);
   const lots = use(canLots);
   const rules = use(canRules);
+  const tasks = use(canTasks);
   return first.ok ? (
     <BinsView
       first={first.data.locations}
@@ -63,6 +69,7 @@ export function BinsClient({
       goLive={goLive}
       lots={lots}
       rules={rules}
+      tasks={tasks}
     />
   ) : (
     <LoadFailed error={first.error} />
@@ -76,6 +83,7 @@ function BinsView({
   goLive,
   lots,
   rules,
+  tasks,
 }: {
   first: BinLocationView[];
   may: boolean;
@@ -83,9 +91,10 @@ function BinsView({
   goLive: boolean;
   lots: LotRights;
   rules: boolean;
+  tasks: boolean;
 }) {
   const [locations, setLocations] = useState(first);
-  const [tab, setTab] = useState<'layout' | 'stock' | 'faces' | 'rules' | 'lots' | 'types'>(
+  const [tab, setTab] = useState<'layout' | 'stock' | 'pallets' | 'faces' | 'rules' | 'removal' | 'lots' | 'types' | 'checks'>(
     'layout',
   );
   const start =
@@ -108,7 +117,7 @@ function BinsView({
   };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Bins and layout"
         intro="The zones, aisles, racks and bins inside each of your locations, so stock can be found on a shelf and not just in a building."
@@ -116,15 +125,18 @@ function BinsView({
 
       <Message notice={notice} />
 
-      <div role="tablist" aria-label="Bins and layout" className="flex gap-2">
+      <div role="tablist" aria-label="Bins and layout" className="flex flex-wrap gap-2">
         {(
           [
             ['layout', 'Layout'],
             ['stock', 'Stock in bins'],
+            ['pallets', 'Pallets'],
             ['faces', 'Pick faces'],
             ['rules', 'Put-away rules'],
+            ['removal', 'Removal rules'],
             ['lots', 'Batches and expiry'],
             ['types', 'Bin types'],
+            ['checks', 'Checks'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -142,7 +154,7 @@ function BinsView({
         ))}
       </div>
 
-      {tab === 'types' || tab === 'lots' || tab === 'rules' ? (
+      {tab === 'types' || tab === 'lots' || tab === 'rules' || tab === 'removal' || tab === 'checks' ? (
         <div role="tabpanel" id={`bins-panel-${tab}`} aria-labelledby={`bins-tab-${tab}`}>
           <GlobalPanel tab={tab} may={may} lots={lots} rules={rules} />
         </div>
@@ -172,6 +184,7 @@ function BinsView({
             may={may}
             move={move}
             goLive={goLive}
+            tasks={tasks}
             onChanged={changed}
             editingSetup={editingSetup}
             setEditingSetup={setEditingSetup}
@@ -189,13 +202,15 @@ function GlobalPanel({
   lots,
   rules,
 }: {
-  tab: 'lots' | 'types' | 'rules';
+  tab: 'lots' | 'types' | 'rules' | 'removal' | 'checks';
   may: boolean;
   lots: LotRights;
   rules: boolean;
 }) {
   if (tab === 'lots') return <LotsPanel can={lots} />;
   if (tab === 'rules') return <PutawayRulesPanel can={{ manage: rules }} />;
+  if (tab === 'removal') return <RemovalRulesPanel can={{ manage: rules }} />;
+  if (tab === 'checks') return <BinChecksPanel may={may} />;
   return <BinTypesPanel may={may} />;
 }
 
@@ -205,6 +220,7 @@ function TabBody({
   may,
   move,
   goLive,
+  tasks,
   onChanged,
   editingSetup,
   setEditingSetup,
@@ -212,8 +228,9 @@ function TabBody({
 }: {
   move: boolean;
   goLive: boolean;
+  tasks: boolean;
   onChanged: (words: string) => void;
-  tab: 'layout' | 'stock' | 'faces';
+  tab: 'layout' | 'stock' | 'pallets' | 'faces';
   location: BinLocationView | null;
   may: boolean;
   editingSetup: boolean;
@@ -227,7 +244,8 @@ function TabBody({
       </p>
     );
   }
-  if (tab === 'faces') return <PickFacesPanel key={location.id} location={location} may={may} />;
+  if (tab === 'pallets') return <HandlingUnitsPanel key={location.id} location={location} canMove={move} />;
+  if (tab === 'faces') return <PickFacesPanel key={location.id} location={location} may={may} mayRefill={tasks} />;
   if (tab === 'stock')
     return <StockInBinsPanel key={location.id} location={location} canMove={move} />;
   return (

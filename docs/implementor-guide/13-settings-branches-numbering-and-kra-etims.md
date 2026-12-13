@@ -204,9 +204,19 @@ Under **Settings & Configuration → Sales**, admins get **Customer credit** (`/
 
 **Reprint permission.** *Print or download a document again after its first printout* (`documents:reprint`) is given to supervisors under *Users & Access*. Someone without it, where the rule asks for it, sees "This document has been printed already. You need permission to print it again."
 
-**Where it applies.** Every document a person prints, downloads or emails follows these settings: the tax invoice and proforma invoice (from the order, the sales invoices list and the customer account), the quotation (downloaded or emailed to the customer from the quotes list; it starts with the rule *Anyone who can print it* because it carries no money and sales staff send it again and again, but every download or email is still counted and marked ORIGINAL or COPY; looking at it on screen with Preview is not a printout and is not counted), the payment receipt, the credit note (from the order's credit notes), the return note (from the return) and the delivery note. The till receipt follows them too: the paper width, the copies, the ORIGINAL or COPY mark on each, and the reprint rule. Tick *Print the receipt as soon as a sale is complete* on the cash sale receipt card to print without pressing Print. Invoices the system makes on its own (for example when a payment is confirmed) are not printouts and do not use up the original. An invoice emailed to a customer counts as a printout, so a second email of the same invoice is marked as a copy. A shopper downloading their own invoice from the order page is recorded and marked like anyone else but is never refused.
+**Where it applies.** Every document a person prints, downloads or emails follows these settings: the tax invoice (from the order, the sales invoices list and the customer account), the proforma invoice (from its quote, once, while the quote is still a quote), the quotation (downloaded or emailed to the customer from the quotes list; it starts with the rule *Anyone who can print it* because it carries no money and sales staff send it again and again, but every download or email is still counted and marked ORIGINAL or COPY; looking at it on screen with Preview is not a printout and is not counted), the payment receipt, the credit note (from the order's credit notes), the return note (from the return) and the delivery note. The till receipt follows them too: the paper width, the copies, the ORIGINAL or COPY mark on each, and the reprint rule. Tick *Print the receipt as soon as a sale is complete* on the cash sale receipt card to print without pressing Print. Invoices the system makes on its own (for example when a payment is confirmed) are not printouts and do not use up the original. An invoice emailed to a customer counts as a printout, so a second email of the same invoice is marked as a copy. A shopper downloading their own invoice from the order page is recorded and marked like anyone else but is never refused.
 
 **Missing details.** A detail that was not entered is left off the printout: no "N/A", no "Not given", no label with nothing after it. On the till receipt the customer line is left off for a walk-in sale.
+
+### 7i. Setup and Places (`/admin/settings/setup`, `/admin/settings/setup/places`)
+*Setup* (under Settings and Configuration) holds the lists that forms are filled from; it opens on the list of what it holds, and *Places* is the first. The places an address is written with, from the top down: **countries**, the **counties, states or provinces** of a country, the **cities** in them, and the **towns or areas** in a city. Opening *Places* shows the four lists; each has its own screen, its own search and, for the lower three, a filter by the place above. Needs the permission to manage places; picking a place on a form needs only the permission to read them.
+
+- **Countries.** Each carries its **nationality** (what a person of that country is called, such as *Kenyan*), its **dialling code** and its **usual currency**. Nationality is not a list of its own: wherever a form asks for a nationality it reads it from the country. Kenya and about sixty countries a Kenyan business often deals with come ready; add any other. The two-letter code cannot be changed once made. A country's name cannot be changed while vendors are recorded in it (the screen says how many); switch it off and add the new name instead.
+- **Counties, states and provinces.** Belong to a country, with the number the government gives them where there is one. Kenya's 47 counties come ready. A name is written once for each country.
+- **Cities.** Belong to a country and, optionally, to a county, state or province of that same country.
+- **Towns and areas.** Belong to a city, with a postal code if it has one.
+- **Stop using.** Nothing is deleted, because records point at places. A place that is no longer used is switched off: it stays on what already uses it and is not offered again. *Use again* brings it back.
+- **Where it is used.** A vendor's country and currency are chosen from these lists and the currencies the company has switched on; choosing a country offers its usual currency when the company has that currency on. A vendor cannot be saved in a country that is not on the list.
 
 ### 7d. Business Time Zone (`/admin/settings/business-time`)
 The time zone the business works in. It decides which **day** a sale or a posting belongs to (so a sale at 1 a.m. on the 1st is in the right month), when the **quiet hours** for text messages start and end, the **hours of a delivery window or a visit** the customer is told, the cut-off for booking a delivery slot, and where a **report's day** begins and ends. Every screen shows its times in this zone, not the computer's or the browser's. It starts as *Africa/Nairobi*, so a company that has never touched it works exactly as before. Behind its own permission (**Business time zone**, *Company & Settings*), given to the Admin role only; nobody else sees the screen or its link.
@@ -265,7 +275,7 @@ The comprehensive regulatory suite divided into five sub-screens:
 3. **Signing Log (`.../signing-log`)**:
    - Forensic audit trail of every invoice signing attempt.
    - Displays Document No, Timestamp, Result (`Signed`, `Skipped`, `Failed`), KRA Invoice Code, Cryptographic Middleware Signature, and QR URL.
-   - For skipped or failed documents, displays exact reason trace (e.g. *"Skipped: Proforma quote is not a tax document"* or *"Failed: KRA VSCU endpoint timeout, retrying via outbox"*).
+   - For skipped or failed documents, displays exact reason trace (e.g. *"Skipped: A proforma invoice is never a tax invoice and is never signed"* or *"Failed: KRA VSCU endpoint timeout, retrying via outbox"*).
 4. **Company Mode (`.../company`)**: Sets the global default mode: `Disabled`, `TIMS (Hardware Control Unit)`, or `eTIMS (Cloud Digital Signing)`.
 5. **Branch Modes (`.../branches`)**: Overrides company mode for specific branches operating independently.
 
@@ -303,6 +313,8 @@ The comprehensive regulatory suite divided into five sub-screens:
 
 | Field Label | Purpose | Type & Format | Required? | Validation Rules & Hints |
 |---|---|---|---|---|
+| **Country** (first on the form) | The country the tax belongs to. | List of the countries under Setup, Places | **Required** for a new rule | Chosen before anything else. The country's name is the place's own, never what the screen sent. A rule written before countries were a list keeps the country it has until another is chosen. |
+| **Country code** | The code of that country. | Shown, not typed | System | Filled from the country and changes only when another country is chosen. |
 | **Tax Label** | Display name in app. | Text (Max 60 chars) | **Required** | e.g. *"General VAT (16%)"*. |
 | **Tax Rate %** | Percentage applied to line. | Percentage | **Required** | e.g. `16.0` or `0.0`. |
 | **KRA TIMS Code** | Legacy hardware tax code. | Single Character (`A`-`E`) | **Required** | `A`=16%, `B`=0%, `C`=Exempt, `D`=Other, `E`=8%. |
@@ -356,7 +368,7 @@ The comprehensive regulatory suite divided into five sub-screens:
 
 ### The 7-Gate KRA Invoice Signing Policy
 Every invoice generated by the system passes through the **7-Gate Evaluation Policy** in strict order:
-1. **Document Gate**: Proforma quotes and draft orders are never signed.
+1. **Document Gate**: A proforma invoice (made from a quote) and a draft order are never signed.
 2. **Scope Gate**: Evaluates whether the branch operates under independent mode or company mode.
 3. **Mode Gate**: eTIMS or TIMS must be configured for that scope.
 4. **Mode Switch Gate**: Signing must be enabled for that mode.

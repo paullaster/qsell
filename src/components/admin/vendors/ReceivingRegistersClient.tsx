@@ -15,7 +15,7 @@ export function ReceivingRegistersClient({ stamps, containers }: { stamps: Retur
   const held = use(containers);
   if (!first.ok) return <LoadFailed error={first.error} />;
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Stamps and containers" intro="What came with the goods besides the goods: excise stamps to account for, and containers the vendor is owed back." actions={<Link href="/admin/vendors/receipts" className={buttonClass}>Received goods notes</Link>} />
       <StampRegister first={first} />
       <section className={`${cardClass} space-y-3`} aria-label="Returnable containers">
@@ -28,7 +28,7 @@ export function ReceivingRegistersClient({ stamps, containers }: { stamps: Retur
             {held.data.rows.map((r) => (
               <li key={`${r.vendorId}|${r.item}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-fg">
                 <span><span className="font-medium">{r.vendor}</span> · {r.item}</span>
-                <span>{r.quantity} {r.unit} · deposit {r.value}</span>
+                <span className="flex items-baseline gap-2"><span className="tabular-nums">{r.quantity}</span><span className="text-fg-muted">{r.unit}</span><span>· deposit {r.value}</span></span>
               </li>
             ))}
           </ul>

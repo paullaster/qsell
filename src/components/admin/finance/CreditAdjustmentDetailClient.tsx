@@ -50,7 +50,7 @@ function CreditAdjustmentView({ view }: { view: View }) {
   const kind = statusInfo(ADJUSTMENT_KIND, view.kind);
   const sentence = Object.hasOwn(KIND_SENTENCE, view.kind) ? KIND_SENTENCE[view.kind] : '';
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Credit adjustment ${view.number}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={kind.tone}>{kind.label}</Chip><Chip tone={status.tone}>{status.label}</Chip><span>for <Link className="font-semibold text-indigo-600 hover:underline" href={`/admin/finance/receivables/customer/${view.customer.id}`}>{view.customer.name}</Link> ({view.customer.number})</span></span>}

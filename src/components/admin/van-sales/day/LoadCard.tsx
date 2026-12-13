@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useId, useState } from 'react';
 import { approveLoadAction, cancelLoadAction, receiveUnloadAction, shipLoadAction, signLoadAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import type { LoadView } from '@/server/domains/van-sales/loads';
@@ -33,14 +34,13 @@ export function LoadCard({ load, screen, run }: { load: LoadView; screen: DayScr
         <Chip tone={TONE[load.state] ?? 'gray'}>{load.stateWords}</Chip>
       </div>
       <p className="text-xs text-fg-muted">{unloading ? `From the van, ${load.fromName}` : `From ${load.fromName}`} · asked for {when(load.createdAt)}</p>
-      <ul className="space-y-1 text-sm" aria-label={`Lines of ${load.number}`}>
-        {load.lines.map((l) => (
-          <li key={l.productId} className="flex flex-wrap gap-x-3">
-            <span className="font-semibold">{l.productName}</span>{' '}
-            <span className="text-fg-muted">asked {l.asked}{load.state === 'requested' || load.state === 'approved' ? '' : ` · sent ${String(l.shipped)} · ${unloading ? 'received' : 'signed for'} ${String(l.received)}`}{l.inTransit > 0 ? ` · ${String(l.inTransit)} ${unloading && load.signedAt !== null ? 'missing' : 'still on its way'}` : ''}</span>
-          </li>
-        ))}
-      </ul>
+      <DocumentLines
+        label={`Lines of ${load.number}`}
+        numbered={false}
+        money={(n) => String(n)}
+        extraColumns={load.state === 'requested' || load.state === 'approved' ? [] : ['Sent', unloading ? 'Received' : 'Signed for', 'On its way']}
+        lines={load.lines.map((l) => ({ name: l.productName, quantity: String(l.asked), unit: l.unit, extras: load.state === 'requested' || load.state === 'approved' ? [] : [String(l.shipped), String(l.received), l.inTransit > 0 ? String(l.inTransit) : ''] }))}
+      />
       {load.signedAt === null ? null : (
         <p className="text-sm text-fg-muted" data-testid="load-signed">
           {unloading ? 'Received' : 'Signed for'} {when(load.signedAt)} by {load.signedByName ?? 'the rep'}{load.signedOnBehalf ? ` on the rep's behalf: ${load.signReason ?? ''}` : ''}.

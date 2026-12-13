@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { bankAccounts, branches, customers, deliveryVehicles, orders, products, salesReps, salesRoutes, stockLocations, users, vans } from '@/server/db/drizzle/schema';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import { LookupFilterError, acceptFilters, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
@@ -180,14 +181,14 @@ const productsFor = (key: string, permission: PermissionKey) =>
     id: products.id,
     label: products.name,
     searchColumns: [products.name, products.sku, products.stockCode],
-    select: { sku: products.sku },
+    select: { sku: products.sku, unit: baseUnitCodeColumn },
     scope: ({ filters }) => {
       const route = idFilter(filters, 'route');
       const conditions: SQL[] = [isNull(products.deletedAt), eq(products.inventoryKind, 'inventory')];
       if (route !== null) conditions.push(sql`NOT EXISTS (SELECT 1 FROM route_par_levels p WHERE p.route_id = ${route}::uuid AND p.product_id = ${products.id})`);
       return [and(...conditions) ?? isNull(products.deletedAt)];
     },
-    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku) === '' ? null : text(row.sku), badge: null }),
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku) === '' ? null : text(row.sku), badge: null, meta: unitMeta(row) }),
   });
 
 /** Products with stock on a day's van that is not promised, for selling: the filter `day` names the day. */
@@ -198,7 +199,7 @@ const productsOnVan = tableSource({
   id: products.id,
   label: products.name,
   searchColumns: [products.name, products.sku, products.stockCode],
-  select: { sku: products.sku },
+  select: { sku: products.sku, unit: baseUnitCodeColumn },
   scope: ({ filters }) => {
     const day = idFilter(filters, 'day');
     if (day === null) throw new LookupFilterError('Choose the day first.');
@@ -210,7 +211,7 @@ const productsOnVan = tableSource({
       ) ?? isNull(products.deletedAt),
     ];
   },
-  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku) === '' ? null : text(row.sku), badge: null }),
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku) === '' ? null : text(row.sku), badge: null, meta: unitMeta(row) }),
 });
 
 /** Open sales orders of the customers on a day's visits that can still be added to its deliveries: the filter `day` names the day. */

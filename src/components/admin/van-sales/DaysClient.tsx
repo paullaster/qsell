@@ -40,7 +40,7 @@ function Body({ first }: { first: DaysPage }) {
   });
   const on = vanSalesOn(first.modes);
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Van days"
         intro="A van day is one rep's outing on one route on one date. Plan a day and the customers due that day are put on it, in the order of the round."

@@ -226,3 +226,49 @@ describe('reconciling a cart with a carton', () => {
     expect(out.notices.map((n) => n.kind)).toEqual(['reduced']);
   });
 });
+
+describe('a best-before date on a cart line', () => {
+  const LOT = '11111111-1111-4111-8111-111111111111';
+  const LOT2 = '22222222-2222-4222-8222-222222222222';
+  const batch = { id: LOT, expiresOn: '2027-03-12' };
+
+  it('keeps the same item with a date and without one as two lines, and adds to the right one', async () => {
+    const { addToCart: add, keyOfLine: key } = await import('./cart-lines');
+    const juice = { id: 'juice', name: 'Juice', price: 100, stockQuantity: 50, reservedQuantity: 0, baseUnitCode: 'PCS', baseUnitName: 'Piece', baseUnitDecimals: 0 } as never;
+    let lines = add([], juice, 2).lines;
+    lines = add(lines, juice, 1, undefined, batch).lines;
+    lines = add(lines, juice, 3, undefined, batch).lines;
+    lines = add(lines, juice, 1, undefined, { id: LOT2, expiresOn: '2027-06-01' }).lines;
+    expect(lines.map((l) => [l.batch?.expiresOn ?? null, l.quantity])).toEqual([[null, 2], ['2027-03-12', 4], ['2027-06-01', 1]]);
+    expect(new Set(lines.map(key)).size).toBe(3);
+  });
+
+  it('keeps the date through the saved cart, and drops one that has no date to show', async () => {
+    const { savedLines, reconcileCart } = await import('./cart-lines');
+    const { parseSavedCart, serializeCart } = await import('./cart-storage');
+    const juice = { id: 'juice', name: 'Juice', price: 100, stockQuantity: 50, reservedQuantity: 0, baseUnitCode: 'PCS', baseUnitName: 'Piece', baseUnitDecimals: 0 } as never;
+    const { lines } = await import('./cart-lines').then((m) => m.addToCart([], juice, 2, undefined, batch));
+    const saved = parseSavedCart(serializeCart(savedLines(lines)));
+    expect(saved).toEqual([{ productId: 'juice', lotId: LOT, expiresOn: '2027-03-12', quantity: 2, price: 100 }]);
+    const back = reconcileCart(saved, [juice], (n) => String(n));
+    expect(back.lines[0]?.batch).toEqual(batch);
+    // A saved line whose batch is not a batch id is not a line anyone meant; a batch with no date to show is kept as the plain item.
+    expect(parseSavedCart(JSON.stringify([{ productId: 'juice', lotId: 'oops', quantity: 1, price: 1 }]))[0]?.lotId).toBeUndefined();
+    const noDate = reconcileCart([{ productId: 'juice', lotId: LOT, quantity: 1, price: 100 }], [juice], (n) => String(n));
+    expect(noDate.lines[0]?.batch).toBeUndefined();
+  });
+
+  it('is kept by the account cart, merged by date, and read from the basket the browser sends', async () => {
+    const { cleanCartLines, mergeCartLines, sameCartLines } = await import('./shop-cart');
+    const { readBasketItem } = await import('./basket-items');
+    const a = cleanCartLines([{ productId: 'p', lotId: LOT, expiresOn: '2027-03-12', quantity: 2 }, { productId: 'p', quantity: 1 }]);
+    expect(a).toEqual([{ productId: 'p', lotId: LOT, expiresOn: '2027-03-12', quantity: 2 }, { productId: 'p', quantity: 1 }]);
+    expect(cleanCartLines([{ productId: 'p', lotId: 'x', quantity: 1 }])).toEqual([]);
+    expect(mergeCartLines(a, [{ productId: 'p', lotId: LOT, expiresOn: '2027-03-12', quantity: 5 }])[0]?.quantity).toBe(5);
+    expect(sameCartLines(a, [{ productId: 'p', quantity: 1 }, { productId: 'p', lotId: LOT, expiresOn: '2027-03-12', quantity: 2 }])).toBe(true);
+    expect(sameCartLines(a, [{ productId: 'p', quantity: 1 }, { productId: 'p', quantity: 2 }])).toBe(false);
+    expect(readBasketItem({ productId: 'p', quantity: 2, lotId: LOT })).toEqual({ productId: 'p', quantity: 2, lotId: LOT });
+    expect(readBasketItem({ productId: 'p', quantity: 2, lotId: 'x' })).toBeNull();
+    expect(readBasketItem({ productId: 'p', quantity: 2, package: { picks: [] }, lotId: LOT })?.package).toBeDefined();
+  });
+});

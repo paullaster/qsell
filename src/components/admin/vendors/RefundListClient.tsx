@@ -23,7 +23,7 @@ function List({ data }: { data: Data }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Refunds from vendors" intro="Money a vendor pays back: an overpayment, a deposit or advance not used, or a credit memo settled in cash." actions={data.can.create ? <button type="button" className={primaryClass} onClick={() => setAsking((x) => !x)}>New refund</button> : undefined} />
       {asking ? <NewRefund onDone={(id) => router.push(`/admin/vendors/refunds/${id}`)} /> : null}
       {data.refunds.length === 0 ? <p className="text-sm text-fg-muted">No refunds yet.</p> : (
@@ -75,7 +75,7 @@ function NewRefund({ onDone }: { onDone: (id: string) => void }) {
   return (
     <form className={`${cardClass} space-y-3`} aria-label="New refund" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <Message notice={notice} />
-      <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => void chooseVendor(c)} placeholder="Search by name or number" />
+      <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => void chooseVendor(c)} placeholder="Search by name or number" />
       {credits !== null && credits.length === 0 ? <p className="text-sm text-fg-muted" role="status">This vendor has nothing that can be refunded.</p> : null}
       {credits !== null && credits.length > 0 ? (
         <fieldset className="space-y-2">

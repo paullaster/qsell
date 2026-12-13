@@ -32,7 +32,7 @@ function QueueView({ initial }: { initial: Page }) {
     setPage((cur) => ({ rows: append ? [...cur.rows, ...res.data.rows] : res.data.rows, next: res.data.next }));
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Credit memos" intro="Credit notes vendors sent for invoices they billed too high. Open one to check it against the invoice and move it on." />
       <Message notice={notice} />
       <div className={`${cardClass} max-w-xs`}><ChoicePicker label="Stage" source="credit-memo-states" choice={state} onChoice={(c) => { setState(c); void load(c, null, false); }} placeholder="All open credit memos" /></div>

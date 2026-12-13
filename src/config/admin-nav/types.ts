@@ -50,6 +50,7 @@ export type AdminNavIconName =
   | 'CalendarClock'
   | 'Printer'
   | 'FileCheck'
+  | 'History'
   | 'FileText'
   | 'Star'
   | 'Mail'

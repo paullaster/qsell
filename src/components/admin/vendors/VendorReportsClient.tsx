@@ -26,7 +26,7 @@ export function VendorReportsClient({ commitmentsPromise }: { commitmentsPromise
   const [tab, setTab] = useState<Tab>('commitments');
   if (!first.ok) return <LoadFailed error={first.error} />;
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Vendor reports" intro="What we have committed to buy, how vendors perform, what was bought, and things worth a second look." />
       <p className="text-xs text-fg-muted">Documents that are expiring or have expired are on <Link href="/admin/vendors/expiring" className="font-semibold underline">their own list</Link>. What we owe is on <Link href="/admin/vendors/payables" className="font-semibold underline">the payables page</Link>.</p>
       <div role="tablist" aria-label="Reports" className="flex flex-wrap gap-2">

@@ -504,12 +504,15 @@ export function PriceLinesPanel({
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[46rem] text-left text-sm">
+            <table className="w-full min-w-[50rem] text-left text-sm">
               <caption className="sr-only">Prices in this list</caption>
               <thead className="border-b border-line text-xs text-fg-muted">
                 <tr>
                   <th scope="col" className="py-2 pr-3">
                     Product
+                  </th>
+                  <th scope="col" className="py-2 pr-3">
+                    Unit
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right">
                     Standard
@@ -536,8 +539,9 @@ export function PriceLinesPanel({
                         {l.name}
                         <div className="text-xs font-normal text-fg-muted">{l.sku}</div>
                       </th>
+                      <td className="py-2 pr-3 text-fg-muted">{l.unit}</td>
                       <td className="py-2 pr-3 text-right text-fg-muted tabular-nums">
-                        {l.standardPrice == null ? '—' : fmt(l.standardPrice)}
+                        {l.standardPrice == null ? '' : fmt(l.standardPrice)}
                       </td>
                       <td className="py-2 pr-3 text-right font-semibold text-fg-strong tabular-nums">
                         {fmt(l.price)}
@@ -549,7 +553,7 @@ export function PriceLinesPanel({
                       </td>
                       <td className="py-2 pr-3 text-xs text-fg">
                         {l.tiers.length === 0
-                          ? '—'
+                          ? ''
                           : l.tiers.map((t) => `${t.fromQty}+: ${fmt(t.price)}`).join(' · ')}
                         {l.lockedUntil ? (
                           <div className="text-fg-muted">locked until {day(l.lockedUntil)}</div>
@@ -589,7 +593,7 @@ export function PriceLinesPanel({
                     </tr>
                     {history?.productId === l.productId ? (
                       <tr className="border-b border-line bg-surface-sunken">
-                        <td colSpan={6} className="px-3 py-2 text-xs">
+                        <td colSpan={7} className="px-3 py-2 text-xs">
                           <p className="mb-1 font-semibold text-fg-strong">
                             Every price {l.name} has had in this list
                           </p>

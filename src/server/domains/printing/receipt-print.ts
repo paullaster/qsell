@@ -39,7 +39,7 @@ export function receiptSlip(receipt: ReceiptDocument, generatedOn: string): Slip
       ...(cheque === null ? [] : [['Cheque', `No. ${cheque.number}`] as [string, string]]),
       ...(usable(receipt.receivedBy) ? [['Received by', receipt.receivedBy] as [string, string]] : []),
     ],
-    items: receipt.items.map((i) => ({ description: i.description, quantity: i.quantity, amount: Number(i.amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })),
+    items: receipt.items.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, price: i.unitPrice === null ? '' : Number(i.unitPrice).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), amount: Number(i.amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })),
     totals,
     notes,
     footer: `Produced on ${generatedOn}. Keep as proof of payment.`,

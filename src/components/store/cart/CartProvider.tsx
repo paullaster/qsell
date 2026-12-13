@@ -22,7 +22,7 @@ interface CartValue {
   /** False until the saved cart has been read and checked against the shop. */
   ready: boolean;
   /** Adds the product, or the product in one of its own units (a carton), in which case `quantity` counts that unit. */
-  add: (product: PublicProduct, quantity?: number, unit?: ShopUnit) => AddOutcome;
+  add: (product: PublicProduct, quantity?: number, unit?: ShopUnit, batch?: { id: string; expiresOn: string }) => AddOutcome;
   /** `key` identifies the line: `lineKey` of the product and its unit. */
   setQuantity: (key: string, quantity: number) => void;
   remove: (key: string) => void;
@@ -215,7 +215,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             linesRef.current.map((line): CartLine => {
               const product = byId.get(line.product.id) ?? line.product;
               const unit = line.unit === undefined ? undefined : (product.shopUnits?.find((u) => u.id === line.unit?.id) ?? line.unit);
-              return unit === undefined ? { product, quantity: line.quantity } : { product, unit, quantity: line.quantity };
+              return { product, quantity: line.quantity, ...(unit === undefined ? {} : { unit }), ...(line.batch === undefined ? {} : { batch: line.batch }) };
             }),
           );
         })
@@ -315,8 +315,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const add = useCallback(
-    (product: PublicProduct, quantity = 1, unit?: ShopUnit): AddOutcome => {
-      const result = addToCart(linesRef.current, product, quantity, unit);
+    (product: PublicProduct, quantity = 1, unit?: ShopUnit, batch?: { id: string; expiresOn: string }): AddOutcome => {
+      const result = addToCart(linesRef.current, product, quantity, unit, batch);
       if (result.outcome !== 'sold_out' && result.outcome !== 'short_of_minimum') {
         commit(result.lines);
         reprice();

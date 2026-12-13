@@ -209,6 +209,101 @@ describe.skipIf(url === undefined || url === '')('quote conversion (database)', 
     return { quote, token };
   };
 
+  describe('a proforma invoice raised on its own', () => {
+    /** A proforma for two teas at 100 each, to the buyer, raised in the Proforma invoices module (no quotation is ever shown). */
+    const proformaFor = async (who: { id: string; name: string; email: string | null }, productId: string, shippingFee = 0) => {
+      const { ProformaService } = await import('./proforma-service');
+      return await new ProformaService().create(staffId, { customerId: who.id, customerName: who.name, customerEmail: who.email, currency: 'KES', paymentMethod: 'mpesa_daraja', discountPercent: 0, shippingFee, deliveryAddress: { street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'Kenya' }, sections: [], lines: [{ productId, quantity: 2, unitPrice: 100, discountPercent: 0 }] });
+    };
+
+    it('is numbered from its own series, kept out of the quotes, and given out at once', async () => {
+      const tea = await teaProduct(100);
+      const made = await proformaFor(await buyer('credit'), tea);
+      expect(made).toMatchObject({ state: 'open', independent: true, total: 200 });
+      expect(made.proformaNumber).toMatch(/^PRO-/);
+      const quote = await quotes.get(made.quoteId);
+      expect(quote).toMatchObject({ documentKind: 'proforma', quoteNumber: made.proformaNumber });
+      const all = await quotes.listPage({ query: made.proformaNumber, status: 'all', limit: 20, after: null });
+      expect(all.rows).toEqual([]);
+      expect(await quotes.searchQuotes(made.proformaNumber)).toEqual([]);
+      await expect(quotes.send(staffId, made.quoteId)).rejects.toThrow(/Proforma invoices screen/);
+    });
+
+    it('becomes a sales order, a sales invoice and a credit sale, with nobody sending it first, and is then closed', async () => {
+      for (const target of ['sales_order', 'sales_invoice', 'credit_sale'] as const) {
+        const tea = await teaProduct(100);
+        const made = await proformaFor(await buyer('credit'), tea);
+        await db.update(schema.products).set({ price: '999' }).where(eq(schema.products.id, tea));
+        const done = await quotes.convert(staffId, made.quoteId, target);
+        expect(done.target).toBe(target);
+        expect(await orderOf(done.orderId)).toMatchObject({ sourceQuoteId: made.quoteId });
+        expect(Number((await orderOf(done.orderId))?.totalAmount)).toBe(200);
+        const { ProformaService } = await import('./proforma-service');
+        const view = await new ProformaService().get((await new ProformaService().page({ query: made.proformaNumber })).rows[0]?.id ?? '');
+        expect(view?.state).toMatch(/order_placed|settled/);
+        await expect(new ProformaService().pdf(staffId, made.quoteId, { mayIssue: true })).rejects.toThrow(/can no longer be printed|settled by/);
+      }
+    });
+
+    it('becomes a cash sale in the person\'s open shift, with change and a receipt', async () => {
+      const tea = await teaProduct(100);
+      const cashier = await user('proforma-cashier');
+      await shiftFor(cashier, 1000);
+      const made = await proformaFor(await buyer('cash'), tea);
+      const done = await quotes.convert(cashier.id, made.quoteId, 'cash_sale', { tenders: [{ methodId: methods.cash, amount: 500, reference: '' }] });
+      expect(done.invoiceNumber).toMatch(/^RCT-/);
+      expect(done.receipt).toMatchObject({ total: 200, changeDue: 300 });
+      expect((await orderOf(done.orderId))).toMatchObject({ salesModule: 'pos_cash_sale', paymentStatus: 'paid' });
+    });
+
+    it('is refused once it was withdrawn', async () => {
+      const tea = await teaProduct(100);
+      const { ProformaService } = await import('./proforma-service');
+      const service = new ProformaService();
+      const withdrawn = await proformaFor(await buyer('credit'), tea);
+      await service.withdraw(staffId, withdrawn.quoteId);
+      await expect(quotes.convert(staffId, withdrawn.quoteId, 'sales_order')).rejects.toThrow();
+      expect((await service.page({ query: withdrawn.proformaNumber })).rows[0]?.state).toBe('withdrawn');
+    });
+
+    it('can be raised with no customer at all, and then only a cash sale can be made from it', async () => {
+      const tea = await teaProduct(100);
+      const { ProformaService } = await import('./proforma-service');
+      const service = new ProformaService();
+      const made = await service.create(staffId, { customerName: '', currency: 'KES', paymentMethod: 'mpesa_daraja', discountPercent: 0, shippingFee: 0, deliveryAddress: {}, sections: [], lines: [{ productId: tea, quantity: 2, unitPrice: 100, discountPercent: 0 }] });
+      expect(made).toMatchObject({ state: 'open', customerName: '', total: 200 });
+      const pdf = await service.pdf(staffId, made.quoteId, { mayIssue: true });
+      expect(Buffer.from(pdf.pdfBase64, 'base64').subarray(0, 4).toString()).toBe('%PDF');
+      // No one to send it to, and nothing but a cash sale to turn it into.
+      await expect(service.email(staffId, made.quoteId, { mayIssue: true })).rejects.toThrow(/customer email/);
+      await expect(quotes.convert(staffId, made.quoteId, 'sales_order')).rejects.toThrow();
+      const cashier = await user('proforma-nobody-cashier');
+      await shiftFor(cashier, 1000);
+      const done = await quotes.convert(cashier.id, made.quoteId, 'cash_sale', { tenders: [{ methodId: methods.cash, amount: 200, reference: '' }] });
+      expect(done.target).toBe('cash_sale');
+      expect(await orderOf(done.orderId)).toMatchObject({ salesModule: 'pos_cash_sale', paymentStatus: 'paid' });
+    });
+
+    it('a quotation still needs someone named', async () => {
+      const tea = await teaProduct(100);
+      await expect(quotes.create(staffId, { customerName: '  ', currency: 'KES', paymentMethod: 'mpesa_daraja', discountPercent: 0, shippingFee: 0, deliveryAddress: {}, sections: [], lines: [{ productId: tea, quantity: 1, unitPrice: 100, discountPercent: 0 }] })).rejects.toThrow(/Choose a customer/);
+    });
+
+    it('a revision replaces the old one: the old is withdrawn and cannot be replaced twice', async () => {
+      const tea = await teaProduct(100);
+      const who = await buyer('credit');
+      const { ProformaService } = await import('./proforma-service');
+      const service = new ProformaService();
+      const first = await proformaFor(who, tea);
+      const { QuoteFormService } = await import('./quote-form-service');
+      const { form } = await new QuoteFormService().formFor(first.quoteId);
+      const second = await service.create(staffId, { ...form, lines: form.lines.map((l) => ({ ...l, unitPrice: 90 })) }, first.quoteId);
+      expect(second.proformaNumber).not.toBe(first.proformaNumber);
+      expect((await service.get(first.id))?.state).toBe('withdrawn');
+      await expect(service.create(staffId, form, first.quoteId)).rejects.toThrow(/no longer open/);
+    });
+  });
+
   it('keeps the customer\'s link working after they accept: it says accepted, with the day, instead of going missing', async () => {
     const tea = await teaProduct(100);
     const { quote, token } = await linked(tea);

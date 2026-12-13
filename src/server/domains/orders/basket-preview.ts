@@ -1,4 +1,5 @@
 import { inArray } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { computeCheckoutTotals } from '@/lib/checkoutPricing';
 import { priceItemFor } from '@/server/domains/pricing/service';
 import { expandKits } from '@/server/domains/pricing/kit-service';
@@ -19,7 +20,7 @@ export interface BasketPromotions {
   discount: number;
   /** The promotions that gave it, by name, and the codes that were used. */
   applied: { name: string; code: string }[];
-  gifts: { name: string; quantity: number }[];
+  gifts: { name: string; quantity: number; unit: string }[];
   /** Promo codes that cannot be used, with why. The order is refused while one is typed. */
   couponProblems: { code: string; reason: string }[];
 }
@@ -106,10 +107,11 @@ export async function previewShopBasket(rawItems: readonly BasketItem[], custome
       l.total = b.lineTotalAfter;
     }
   });
+  const giftUnits = await baseUnitCodes(drizzleDb, discounted.gifts.map((g) => g.productId));
   const promotions: BasketPromotions = {
     discount: discounted.totalDiscount,
     applied: discounted.applications.map((a) => ({ name: a.couponCode ?? a.code, code: a.code })),
-    gifts: discounted.gifts.map((g) => ({ name: g.productName, quantity: g.quantity })),
+    gifts: discounted.gifts.map((g) => ({ name: g.productName, quantity: g.quantity, unit: giftUnits.get(g.productId) ?? '' })),
     couponProblems: discounted.couponProblems,
   };
 

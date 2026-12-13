@@ -263,15 +263,20 @@ export function renderReceiptPdf(
           });
         y = doc.y + 6;
       } else {
-        // Item, quantity, unit price and amount, as on any invoice or sales receipt. No invoice or order number is printed.
-        const col = { qty: CW * 0.52, price: CW * 0.68, amount: CW * 0.84 };
+        // Item, quantity, unit of measure, unit price and amount, as on any invoice or sales receipt. No invoice or order number is printed.
+        const col = { qty: CW * 0.44, uom: CW * 0.55, price: CW * 0.68, amount: CW * 0.84 };
         const head = () => {
           doc.rect(M, y, CW, 20).fill(primary);
           doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
           doc.text('ITEM', M + 8, y + 6, { lineBreak: false });
           doc.text('QTY', M + col.qty, y + 6, {
-            width: CW * 0.16 - 8,
+            width: CW * 0.11 - 8,
             align: 'right',
+            lineBreak: false,
+          });
+          doc.text('UNIT', M + col.uom, y + 6, {
+            width: CW * 0.13 - 8,
+            align: 'left',
             lineBreak: false,
           });
           doc.text(W < 500 ? 'PRICE' : `PRICE (${receipt.currency})`, M + col.price, y + 6, {
@@ -297,14 +302,19 @@ export function renderReceiptPdf(
         head();
         for (const [i, item] of receipt.items.entries()) {
           doc.font('Helvetica').fontSize(9);
-          const itemW = CW * 0.52 - 16;
+          const itemW = CW * 0.44 - 16;
           const height = Math.max(doc.heightOfString(item.description, { width: itemW }), 11) + 10;
           room(height);
           if (i % 2 === 0) doc.rect(M, y, CW, height).fill('#F9FAFB');
           doc.fillColor(INK).text(item.description, M + 8, y + 5, { width: itemW });
           doc.text(item.quantity, M + col.qty, y + 5, {
-            width: CW * 0.16 - 8,
+            width: CW * 0.11 - 8,
             align: 'right',
+            lineBreak: false,
+          });
+          doc.text(item.unit, M + col.uom, y + 5, {
+            width: CW * 0.13 - 8,
+            align: 'left',
             lineBreak: false,
           });
           doc.text(item.unitPrice === null ? '' : num(item.unitPrice), M + col.price, y + 5, {

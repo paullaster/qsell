@@ -1,7 +1,7 @@
 /** The shopper's cart as the server keeps it, and the reminder about a cart that was left. Pure: the rules and the words. */
 
 import type { EmailParts } from './email-templates/render';
-import { lineKey, readUnitId } from './shop-units';
+import { lineKey, readDay, readLotId, readUnitId } from './shop-units';
 
 export const SERVER_CART_MAX_LINES = 100;
 /** A cart is left behind once it has not changed for this long. */
@@ -15,6 +15,9 @@ export interface ServerCartLine {
   productId: string;
   /** The unit the line is in (a carton) when it is not the base unit; `quantity` then counts that unit. */
   unitId?: string;
+  /** The batch chosen by best-before date, and that date to show. */
+  lotId?: string;
+  expiresOn?: string;
   quantity: number;
 }
 
@@ -26,15 +29,18 @@ export function cleanCartLines(raw: unknown): ServerCartLine[] {
   for (const entry of raw) {
     if (lines.length >= SERVER_CART_MAX_LINES) break;
     if (typeof entry !== 'object' || entry === null) continue;
-    const { productId, quantity, unitId } = entry as { productId?: unknown; quantity?: unknown; unitId?: unknown };
+    const { productId, quantity, unitId, lotId: rawLot, expiresOn: rawDay } = entry as { productId?: unknown; quantity?: unknown; unitId?: unknown; lotId?: unknown; expiresOn?: unknown };
     if (typeof productId !== 'string' || productId === '' || productId.length > 100) continue;
     const unit = readUnitId(unitId);
     // A unit that is not a unit id is a line nobody can have meant: drop it rather than turn it into pieces.
     if (unitId !== undefined && unitId !== null && unit === undefined) continue;
-    if (seen.has(lineKey(productId, unit))) continue;
+    const lotId = readLotId(rawLot);
+    if (rawLot !== undefined && rawLot !== null && lotId === undefined) continue;
+    const expiresOn = lotId === undefined ? undefined : readDay(rawDay);
+    if (seen.has(lineKey(productId, unit, lotId))) continue;
     if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0 || quantity >= 1_000_000) continue;
-    seen.add(lineKey(productId, unit));
-    lines.push({ productId, ...(unit === undefined ? {} : { unitId: unit }), quantity });
+    seen.add(lineKey(productId, unit, lotId));
+    lines.push({ productId, ...(unit === undefined ? {} : { unitId: unit }), ...(lotId === undefined ? {} : { lotId }), ...(expiresOn === undefined ? {} : { expiresOn }), quantity });
   }
   return lines;
 }
@@ -45,9 +51,9 @@ export function cleanCartLines(raw: unknown): ServerCartLine[] {
  */
 export function mergeCartLines(account: readonly ServerCartLine[], browser: readonly ServerCartLine[]): ServerCartLine[] {
   const merged = new Map<string, ServerCartLine>();
-  for (const line of cleanCartLines([...account])) merged.set(lineKey(line.productId, line.unitId), line);
+  for (const line of cleanCartLines([...account])) merged.set(lineKey(line.productId, line.unitId, line.lotId), line);
   for (const line of cleanCartLines([...browser])) {
-    const key = lineKey(line.productId, line.unitId);
+    const key = lineKey(line.productId, line.unitId, line.lotId);
     merged.set(key, { ...line, quantity: Math.max(merged.get(key)?.quantity ?? 0, line.quantity) });
   }
   return cleanCartLines([...merged.values()]);
@@ -55,8 +61,8 @@ export function mergeCartLines(account: readonly ServerCartLine[], browser: read
 
 export const sameCartLines = (a: readonly ServerCartLine[], b: readonly ServerCartLine[]): boolean => {
   if (a.length !== b.length) return false;
-  const left = new Map(a.map((line) => [lineKey(line.productId, line.unitId), line.quantity]));
-  return b.every((line) => left.get(lineKey(line.productId, line.unitId)) === line.quantity);
+  const left = new Map(a.map((line) => [lineKey(line.productId, line.unitId, line.lotId), line.quantity]));
+  return b.every((line) => left.get(lineKey(line.productId, line.unitId, line.lotId)) === line.quantity);
 };
 
 export const isReminderToken = (raw: unknown): raw is string => typeof raw === 'string' && /^[A-Za-z0-9_-]{43}$/.test(raw);

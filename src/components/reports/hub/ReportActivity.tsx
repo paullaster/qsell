@@ -36,7 +36,7 @@ export function ReportActivity({
   timeZone: string;
 }) {
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-5">
+    <div className="w-full space-y-5 p-3 sm:p-5">
       <BackButton />
       <header className="space-y-1">
         <h2 className="text-xl font-bold text-fg-strong sm:text-2xl">Report activity</h2>

@@ -110,7 +110,7 @@ function DimensionsView({ first, may }: { first: FirstPage; may: boolean }) {
   const filters = editingId === null ? undefined : { exclude: editingId };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Dimensions"
         intro="Define classification axes and values to identify any record. The option string “branch” syncs values into the branches table. A default dimension is always global; global and shortcut cannot both be on."

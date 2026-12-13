@@ -31,7 +31,7 @@ function AdjustmentsView({ first, may }: { first: FirstPage; may: boolean }) {
   });
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock adjustments"
         intro="Put stock right when goods are found, lost, damaged, spilled or miscounted. Each adjustment says why, and a second person agrees to the large ones."

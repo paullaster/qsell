@@ -1,4 +1,5 @@
-import { orderLineQuantity } from '@/lib/shop-units';
+import { orderLineParts } from '@/lib/shop-units';
+import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
 import { getContainer } from '@/server/di/container';
 import { composeEmail } from '@/server/domains/email-templates/compose';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
@@ -45,7 +46,7 @@ export async function sendOrderEmail(orderId: string, kind: string, audience: 'c
     tradingName: orElse(settings.tradingName, 'our shop'),
     customerName: order.customerName,
     orderNumber: order.orderNumber,
-    lines: order.items.filter((i) => i.isGift !== true).map((i) => ({ name: i.productName, quantity: orderLineQuantity(i), amount: money(i.totalPrice) })),
+    lines: order.items.filter((i) => i.isGift !== true).map((i) => ({ name: i.productName, quantity: orderLineParts(i).quantity, unit: orderLineParts(i).unit, unitPrice: money(lineDisplay(lineFromRow(i)).unitPrice), amount: money(i.totalPrice) })),
     subtotal: money(order.subtotal),
     tax: money(order.tax),
     shipping: order.shippingFee > 0 ? money(order.shippingFee) : null,
@@ -58,7 +59,7 @@ export async function sendOrderEmail(orderId: string, kind: string, audience: 'c
   const parts = audience === 'staff' ? staffOrderEmail(kind, { ...facts, customerEmail: order.customerEmail, customerPhone: order.customerPhone }) : orderEmail(kind, facts);
   // The team goes to the orders screen; the shopper follows their own order.
   const actionUrl = audience === 'staff' ? `${base}/admin/orders` : trackUrl;
-  const message = await composeEmail({ key: parts.key, vars: parts.vars, details: parts.details, actionUrl });
+  const message = await composeEmail({ key: parts.key, vars: parts.vars, details: parts.details, ...(parts.table === undefined ? {} : { table: parts.table }), actionUrl });
   await c.email.send({ ...addressing(route), ...message, sender: { name: orElse(settings.tradingName, 'our shop'), address: settings.email } });
   return 'sent';
 }

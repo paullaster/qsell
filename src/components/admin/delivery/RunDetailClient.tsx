@@ -59,7 +59,7 @@ function Screen({ initial }: { initial: RunView }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Run ${view.number}`}
         intro={`${view.riderName}${view.vehicle === null ? '' : ` · ${view.vehicle}`} · ${view.runDate} · from ${view.branch.name}`}

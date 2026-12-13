@@ -77,7 +77,7 @@ function RefundFileView({ view }: { view: View }) {
 
   const status = statusInfo(REFUND_FILE_STATUS, view.status);
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Payment file ${view.number}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={status.tone}>{status.label}</Chip><span>{view.count} {view.count === 1 ? 'refund' : 'refunds'} · {view.currency} {money(view.total)} · {view.format === 'csv' ? 'CSV' : 'ISO 20022'} · from {view.method}</span></span>}

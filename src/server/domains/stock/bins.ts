@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { underPath } from './bin-paths';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   stockBins,
@@ -662,7 +663,7 @@ export class BinService {
                count(c.id) FILTER (WHERE c.parent_id = p.id AND c.is_active)::int AS children,
                count(c.id) FILTER (WHERE c.is_leaf AND c.is_active)::int AS bins
         FROM stock_bins p
-        LEFT JOIN stock_bins c ON c.location_id = p.location_id AND c.path >= p.path || '/' AND c.path < p.path || '0'
+        LEFT JOIN stock_bins c ON c.location_id = p.location_id AND c.path COLLATE "C" >= p.path || '/' AND c.path COLLATE "C" < p.path || '0'
         WHERE p.id IN (${sql.join(
           containers.map((r) => sql`${r.b.id}::uuid`),
           sql`, `,
@@ -784,7 +785,7 @@ export class BinService {
         throw new StockError('That place could not be found.', 'NOT_FOUND');
       scope = node.fullCode;
       conditions.push(
-        sql`(${stockBins.path} = ${node.path} OR (${stockBins.path} >= ${`${node.path}/`} AND ${stockBins.path} < ${`${node.path}0`}))`,
+        underPath(stockBins.path, node.path),
       );
     }
     const rows = await this.db
@@ -821,7 +822,7 @@ export class BinService {
         throw new StockError('That place could not be found.', 'NOT_FOUND');
       scope = node.fullCode;
       conditions.push(
-        sql`(${stockBins.path} = ${node.path} OR (${stockBins.path} >= ${`${node.path}/`} AND ${stockBins.path} < ${`${node.path}0`}))`,
+        underPath(stockBins.path, node.path),
       );
     }
     const rows = await this.db
@@ -996,7 +997,7 @@ export class BinService {
         const newPath = parts.join('/');
         if (newPath === oldPath) return { renamed: 0 };
         // The node and everything under it: its own path, or the path followed by a slash.
-        const under = sql`(${stockBins.path} = ${oldPath} OR (${stockBins.path} >= ${`${oldPath}/`} AND ${stockBins.path} < ${`${oldPath}0`}))`;
+        const under = underPath(stockBins.path, oldPath);
         const cut = oldPath.length + 1;
         const rows = await tx
           .update(stockBins)
@@ -1050,14 +1051,14 @@ export class BinService {
       const [held] = await tx.execute<{ n: number }>(sql`
         SELECT count(*)::int AS n FROM stock_bin_balances sb JOIN stock_bins b ON b.id = sb.bin_id
         WHERE b.location_id = ${node.locationId}::uuid AND sb.on_hand <> 0
-          AND (b.path = ${node.path} OR (b.path >= ${`${node.path}/`} AND b.path < ${`${node.path}0`}))`);
+          AND ${underPath(sql.raw('b.path'), node.path)}`);
       if ((held?.n ?? 0) > 0) {
         throw new StockError(
           `${String(held?.n ?? 0)} line${held?.n === 1 ? '' : 's'} of stock ${held?.n === 1 ? 'is' : 'are'} still in it. Move the stock out first.`,
           'HAS_STOCK',
         );
       }
-      const under = sql`(${stockBins.path} = ${node.path} OR (${stockBins.path} >= ${`${node.path}/`} AND ${stockBins.path} < ${`${node.path}0`}))`;
+      const under = underPath(stockBins.path, node.path);
       const rows = await tx
         .update(stockBins)
         .set({
@@ -1098,7 +1099,7 @@ export class BinService {
             'PARENT_RETIRED',
           );
       }
-      const under = sql`(${stockBins.path} = ${node.path} OR (${stockBins.path} >= ${`${node.path}/`} AND ${stockBins.path} < ${`${node.path}0`}))`;
+      const under = underPath(stockBins.path, node.path);
       const rows = await tx
         .update(stockBins)
         .set({

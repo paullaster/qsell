@@ -33,7 +33,7 @@ function StaffDebtorsView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Staff debtors" intro="What staff owe the business. A debt starts when a till payment closed on an M-Pesa code could not be verified from the till's bank statement." />
       <Message notice={notice} />
 

@@ -13,6 +13,7 @@
  *   tsx e2e/support/stock-fixtures.ts forget                               remove the products these fixtures made, so a check of the whole company is not about them
  *   tsx e2e/support/stock-fixtures.ts receive <product id> <quantity> <place code>  more stock of a product at a place
  *   tsx e2e/support/stock-fixtures.ts order <tag> <product id> <quantity>  an order for a product, placed the way the shop places it (the stock is held)
+ *   tsx e2e/support/stock-fixtures.ts journal <tag> <quantity>            a product received on a purchase order PO-MOVE-<TAG>, written to the stock journal the Stock moves screen reads
  *   tsx e2e/support/stock-fixtures.ts drop-holds                            let go of every promise still held for an order, as cancelling those orders would
  */
 import { execFileSync } from 'node:child_process';
@@ -141,6 +142,20 @@ async function order(tag: string, productId: string, quantity: string): Promise<
   return { orderNumber: number };
 }
 
+async function journal(tag: string, quantity: string): Promise<Record<string, string>> {
+  const { db } = await container();
+  const { products } = await import('@/server/db/drizzle/schema');
+  const inv = await import('@/server/domains/inventory/service');
+  const [template] = await db.execute<{ item_type_id: string }>(sql`SELECT item_type_id FROM products WHERE name = 'Rice 5kg' AND deleted_at IS NULL LIMIT 1`);
+  if (template === undefined) throw new Error('e2e fixture: the seed has no product to copy');
+  const id = `prod_stk_mv_${tag}`;
+  const name = `Journalled ${tag}`;
+  await db.insert(products).values({ id, sku: `MVJ-${tag}`.toUpperCase(), stockCode: `MVJS-${tag}`.toUpperCase(), name, slug: `journalled-${tag}`.toLowerCase(), itemTypeId: template.item_type_id, price: '250', costPrice: '100', taxRate: '0', isTaxInclusive: true, stockQuantity: 0, categoryName: 'E2E Pantry' });
+  const ref = `PO-MOVE-${tag}`.toUpperCase();
+  await db.transaction((tx) => inv.applyStockDelta(tx, { productId: id, delta: Number(quantity), changeType: 'purchase_order_receipt', referenceId: ref, actor: 'e2e', note: 'Received for the stock moves test' }));
+  return { name, sku: `MVJ-${tag}`.toUpperCase(), document: ref };
+}
+
 async function dropHolds(): Promise<Record<string, string>> {
   const { db } = await container();
   const { InventoryReservationService } = await import('@/server/domains/inventory/reservation-service');
@@ -161,6 +176,7 @@ async function main(): Promise<void> {
   else if (command === 'timing' && a !== undefined) result = await timing(a);
   else if (command === 'stockup' && a !== undefined && b !== undefined) result = await stockup(a, b);
   else if (command === 'shopsees' && a !== undefined) result = await shopsees(a);
+  else if (command === 'journal' && a !== undefined && b !== undefined) result = await journal(a, b);
   else if (command === 'drop-holds') result = await dropHolds();
   else if (command === 'forget') result = await forget();
   else if (command === 'receive' && a !== undefined && b !== undefined && d !== undefined) result = await receive(a, b, d);
@@ -187,6 +203,10 @@ export const backfillStock = (): void => void stockTool('backfill');
 export const forgetStockFixtures = (): void => void stockTool('forget');
 export const receiveStock = (productId: string, quantity: number, place: string): void => void stockTool('receive', productId, String(quantity), place);
 export const placeOrder = (tag: string, productId: string, quantity: number): string => stockTool('order', tag, productId, String(quantity)).orderNumber ?? '';
+export const journalledProduct = (tag: string, quantity: number): { name: string; sku: string; document: string } => {
+  const made = stockTool('journal', tag, String(quantity));
+  return { name: made.name ?? '', sku: made.sku ?? '', document: made.document ?? '' };
+};
 export const quantityAt = (productName: string, place: string): number => Number(stockTool('at', productName, place).quantity ?? '0');
 
 if (process.argv[1]?.endsWith('stock-fixtures.ts') === true) {

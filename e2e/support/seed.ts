@@ -30,6 +30,7 @@ async function main(): Promise<void> {
     await seedStatementPull();
     await seedReversal();
     await seedVendors();
+    await seedPurchaseTax();
     return;
   }
   await container.organizations.ensureDefaultOrgAndBranch(company.id, 'E2E Co');
@@ -313,6 +314,7 @@ async function main(): Promise<void> {
   await seedStatementPull();
   await seedReversal();
   await seedVendors();
+  await seedPurchaseTax();
   await assertBooksAgree();
   console.warn('e2e seed: done');
 }
@@ -656,11 +658,12 @@ async function seedReversal(): Promise<void> {
   const method = await fin.paymentMethods.create(ctx, { code: 'E2EMPESAM', name: 'E2E M-Pesa paybill', kind: 'mobile_money', balancingBankAccountId: account.id, providerId, glAccountId: gl.id, usableFor: ['customer_receipt', 'customer_refund'], refundDestination: 'automatic', channelKind: 'paybill', channelNumber: '174379', requiresReference: false });
   await fin.creditPolicy.save(ctx, { groupCode: null, walletEnabled: true, allowDeposits: true, overpaymentDefault: 'ask', autoApply: 'never', creditNoteExcess: 'ask', refundsEnabled: true, walletCashOut: true, maxBalance: null, label: 'Wallet' });
   for (const label of ['Desktop', 'Phone']) {
-    const code = `E2ERV${label.toUpperCase().slice(0, 1)}${String(Date.now()).slice(-6)}`;
+    // Ten letters and numbers, as an M-Pesa code is: a typed code is only taken once the payment it names has come in.
+    const code = `E2ERV${label.toUpperCase().slice(0, 1)}${String(Date.now()).slice(-4)}`;
     const [customer] = await db.insert(schema.customers).values({ companyId: company.id, number: `E2E-RV-${label.toUpperCase()}`, name: `Reversal ${label}`, phone: label === 'Desktop' ? '0733100001' : '0733100002', accountType: 'cash', creditLimit: '0' }).returning();
+    await db.insert(schema.providerTransactions).values({ companyId: company.id, providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: '250.0000', shortcode: '174379', state: 'verified', payerName: customer.name, occurredAt: new Date(), verifiedBy: 'e2e' });
     const receipt = await fin.receipts.create(ctx, { customerId: customer.id, paymentMethodId: method.id, amount: '250.00', paymentDate: today, externalReference: code });
     await fin.receipts.post(ctx, receipt.id, { allocate: 'none' });
-    await db.insert(schema.providerTransactions).values({ companyId: company.id, providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: '250', state: 'consumed', consumedType: 'customer_receipt', consumedId: receipt.id, shortcode: '174379' });
     const refund = await fin.refunds.create(ctx, { customerId: customer.id, sourceKind: 'receipt_unapplied', sourceId: receipt.id, amount: '250.00', paymentMethodId: method.id, payoutDetails: { phone: customer.phone ?? '' }, reasonCode: 'CUSTOMER_REQUEST' });
     await fin.refunds.submit(ctx, refund.id);
   }
@@ -702,3 +705,10 @@ main().then(
     process.exit(1);
   },
 );
+
+/** The company's usual tax, so an order line has one to start from. Safe to run again. */
+async function seedPurchaseTax(): Promise<void> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const schema = await import('@/server/db/drizzle/schema');
+  await db.insert(schema.taxCategories).values({ id: 'e2e-vat-16', name: 'VAT', code: 'E2E-VAT-16', rate: '16', type: 'vat', isDefault: true }).onConflictDoNothing();
+}

@@ -43,17 +43,25 @@ export interface LocationStockRow {
   reserved: number;
   unavailable: number;
   available: number;
+  /** The unit of measure the figures are in, for its own column. */
+  unit: string;
 }
 
 export interface BinStockRow {
   binId: string;
   binCode: string;
   locationId: string;
+  locationCode: string;
+  locationName: string;
+  /** The branch the place belongs to; null for stock that belongs to the company as a whole. */
+  branchName: string | null;
   lotCode: string | null;
   onHand: number;
   allocated: number;
   unavailable: boolean;
   expiresOn: string | null;
+  /** The unit of measure the quantity is in, for its own place beside it. */
+  unit: string;
 }
 
 export interface BatchRow {
@@ -123,6 +131,8 @@ export interface MovementRow {
   occurredAt: string;
   type: string;
   quantity: number;
+  /** The item's own unit; the quantity is counted in it. */
+  unit: string;
   unitCost: number | null;
   locationCode: string;
   documentType: string | null;
@@ -257,7 +267,7 @@ export const LOT_STATE_WORDS: Record<string, string> = {
 export const figure = (n: number): string => String(Math.round(n * 1000) / 1000);
 
 /** The kinds of document an item appears on, as they are told apart in the Documents tab. */
-export type DocumentKind = 'sales_order' | 'quote' | 'purchase_order' | 'transfer' | 'count' | 'credit_note' | 'delivery' | 'vendor_return';
+export type DocumentKind = 'sales_order' | 'quote' | 'purchase_order' | 'transfer' | 'count' | 'adjustment' | 'credit_note' | 'delivery' | 'vendor_return';
 
 export interface DocumentRow {
   kind: DocumentKind;
@@ -269,6 +279,7 @@ export interface DocumentRow {
   status: string;
   /** What the document carries of this item, in the item's base unit. */
   quantity: number;
+  unit: string;
 }
 
 export interface DocumentPage {
@@ -282,6 +293,7 @@ export const DOCUMENT_KIND_WORDS: Record<DocumentKind, string> = {
   purchase_order: 'Purchase order',
   transfer: 'Stock transfer',
   count: 'Stock count',
+  adjustment: 'Stock adjustment',
   credit_note: 'Credit note',
   delivery: 'Delivery',
   vendor_return: 'Return to vendor',
@@ -298,6 +310,8 @@ export function documentHref(kind: DocumentKind, id: string): string | null {
       return `/admin/inventory/transfers/${id}`;
     case 'count':
       return `/admin/inventory/counts/${id}`;
+    case 'adjustment':
+      return `/admin/inventory/adjustments/${id}`;
     case 'delivery':
       return `/admin/delivery/deliveries/${id}`;
     case 'vendor_return':

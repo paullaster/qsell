@@ -18,7 +18,7 @@ function Body({ initial }: { initial: Data }) {
   const [data, setData] = useState(initial);
   const [notice, setNotice] = useState<Notice>(null);
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Customer messages"
         intro="Customers are emailed as their delivery moves: on its way, delivered, could not be delivered. You can also text them, to the mobile number on the order, through your own SMS provider. Texts carry the same facts as the email and the tracking link, and never an address or a payment."

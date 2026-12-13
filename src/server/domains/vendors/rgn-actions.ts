@@ -99,8 +99,10 @@ export async function rgnAction(rgnId: string | null, poId: string | null, group
       reverseReason: note?.rgn.reverseReason ?? null,
       lines: out.lines.map((l) => {
         const mine = note?.lines.find((x) => x.l.poLineId === l.id)?.l;
-        const size = mine?.unitSize == null ? 1 : Number(mine.unitSize);
-        const shown = (v: string): string => (size === 1 ? v : countedOfBase(v, size));
+        // What was counted is shown in the unit it was counted in; with none named, that is the line's own unit.
+        const per = Number(l.unitSize);
+        const size = mine?.unitSize == null ? per : Number(mine.unitSize);
+        const shown = (v: string): string => (size === per ? v : countedOfBase(v, size / per));
         return { ...l, ...(blind ? { ordered: '', received: '', toCome: '' } : {}), unitId: mine?.unitId ?? '', stamps: (stampMap.get(l.id) ?? []).map((x) => ({ prefix: x.prefix, from: String(x.from), to: String(x.to) })), inBond: mine?.inBond ?? false, binId: mine?.binId ?? '', binLabel: binNames.find((b) => b.id === mine?.binId)?.code ?? '', delivered: mine === undefined ? '' : shown(mine.delivered), rejected: mine === undefined || Number(mine.rejected) === 0 ? '' : shown(mine.rejected), rejectReason: mine?.rejectReason ?? '', held: mine === undefined || Number(mine.heldQuantity) === 0 ? '' : shown(mine.heldQuantity), accepted: mine?.accepted ?? null, lotCode: mine?.lotCode ?? '', madeOn: mine?.lotMadeOn ?? '', expiresOn: mine?.lotExpiresOn ?? '', supplierLot: mine?.supplierLot ?? '' };
       }),
       can: { create, post, reverse },

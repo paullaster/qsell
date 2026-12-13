@@ -1,3 +1,4 @@
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { itemReplenishment, itemVendors, products, stockLocations, vendors } from '@/server/db/drizzle/schema';
@@ -330,7 +331,7 @@ export class ItemReplenishmentService {
         WHERE b.company_id = ${companyId}::uuid AND b.product_id IN (${idList})
         GROUP BY b.product_id, b.location_id, l.name, l.is_active, l.is_sellable`),
       this.db.execute<Row>(sql`
-        SELECT pl.product_id, sum(pl.quantity) AS ordered, sum(coalesce(pl.received_quantity, 0)) AS received, sum(coalesce(pl.cancelled_quantity, 0)) AS cancelled
+        SELECT pl.product_id, sum(pl.quantity * pl.unit_size) AS ordered, sum(coalesce(pl.received_quantity, 0) * pl.unit_size) AS received, sum(coalesce(pl.cancelled_quantity, 0) * pl.unit_size) AS cancelled
         FROM purchase_order_lines pl JOIN purchase_orders po ON po.id = pl.po_id
         WHERE po.company_id = ${companyId}::uuid AND pl.product_id IN (${idList}) AND po.status IN (${sql.join(OPEN_PURCHASE_STATUSES.map((s) => sql`${s}`), sql`, `)})
         GROUP BY pl.product_id, pl.id`),
@@ -356,6 +357,7 @@ export class ItemReplenishmentService {
       onOrderOf.set(key, (onOrderOf.get(key) ?? 0) + openQuantity(num(r.ordered), num(r.received), num(r.cancelled)));
     }
     const vendorOf = new Map(preferred.map((v) => [v.productId, v]));
+    const unitOf = await baseUnitCodes(this.db, ids);
     const lines: ReorderLine[] = [];
     for (const p of page) {
       const productId = String(p.id);
@@ -384,6 +386,7 @@ export class ItemReplenishmentService {
           vendorId: v?.vendorId ?? null,
           vendorName: v?.vendorName ?? null,
           vendorItemCode: v === undefined || v.code === '' ? null : v.code,
+          unit: unitOf.get(productId) ?? '',
         });
       };
       const placeIds = new Set(places.map((s) => s.locationId));

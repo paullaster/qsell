@@ -6,6 +6,7 @@ import { shareImageUrl } from '@/lib/seo/share';
 import { installedNames } from '@/lib/pwa-name';
 import { getThemeModeAction } from '@/server/domains/theme/actions';
 import { CompanyUiConfigProvider } from '@/components/company/CompanyUiConfigProvider';
+import { FeedbackFocus } from '@/components/ui/FeedbackFocus';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { companyHtmlStyle } from '@/components/company/companyHtmlStyle';
 import { resolveCompanyUiConfig } from '@/config/company-ui';
@@ -103,6 +104,7 @@ export default async function RootLayout({
           <CompanyUiConfigProvider value={uiConfig}>
             {children}
             {modal}
+            <FeedbackFocus />
           </CompanyUiConfigProvider>
         </ThemeProvider>
       </body>

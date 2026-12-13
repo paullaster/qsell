@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -39,7 +40,7 @@ function Editor({ first }: { first: Preview }) {
     else router.push(`/admin/vendors/landed-costs/${res.data.id}`);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Add a charge to goods" intro={`Spread over the stock lines of received goods note ${first.note.number ?? ''}. Another person posts it, which raises what the goods in stock cost.`} actions={<Link href={`/admin/vendors/receipts/${first.note.id}`} className={buttonClass}>Back to the note</Link>} />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-4`} aria-label="Landed cost" onSubmit={(e) => { e.preventDefault(); void save(); }}>
@@ -50,9 +51,12 @@ function Editor({ first }: { first: Preview }) {
           <Field id={`${uid}-a`} label="Amount"><input id={`${uid}-a`} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); void refresh(e.target.value, method?.id ?? 'value'); }} className={fieldClass} autoComplete="off" /></Field>
           <ChoicePicker label="Spread" source="landed-cost-methods" choice={method} onChoice={(c) => { setMethod(c); void refresh(amount, c?.id ?? 'value'); }} required clearable={false} />
         </div>
-        <ul className="divide-y divide-line text-sm" aria-label="How it would be spread">
-          {preview.lines.map((l) => <li key={l.rgnLineId} className="flex flex-wrap justify-between gap-2 py-2"><span>{l.description} <span className="text-xs text-fg-muted">{String(l.quantity)} {l.unit}</span></span><span className="font-semibold tabular-nums">{l.share}</span></li>)}
-        </ul>
+        <DocumentLines
+          label="How it would be spread"
+          numbered={false}
+          money={(n) => n.toFixed(2)}
+          lines={preview.lines.map((l) => ({ name: l.description, quantity: String(l.quantity), unit: l.unit, total: Number(l.share) }))}
+        />
         <button type="submit" className={primaryClass} disabled={busy || kind === null}>Save the charge</button>
       </form>
     </div>

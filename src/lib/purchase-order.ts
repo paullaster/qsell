@@ -1,3 +1,4 @@
+import { has } from '@/lib/values';
 /** Rules for purchase orders and their amendments (design doc §9). Pure: shared by the forms and the server. Money in cents. */
 
 export const PO_STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'sky' | 'gray' }> = {
@@ -52,9 +53,15 @@ export interface PoLineForm {
   discountPercent: string;
   taxRate: string;
   expectedDate: string;
+  /** The tax chosen from the company's tax rules. The rate is read from the rule on the server. Empty on lines written before this existed. */
+  taxCategoryId?: string;
+  /** The discount as an amount off the line, when that is how it was entered. Empty when it is a percentage. */
+  discountAmount?: string;
+  /** How many of the item's own unit one of this line's unit holds. Read from the item's units on the server, never from the screen. */
+  unitSize?: string;
 }
 
-export const emptyPoLine = (): PoLineForm => ({ productId: '', description: '', specification: '', quantity: '1', unit: 'each', unitPrice: '', discountPercent: '0', taxRate: '0', expectedDate: '' });
+export const emptyPoLine = (): PoLineForm => ({ productId: '', description: '', specification: '', quantity: '1', unit: 'PCS', unitPrice: '', discountPercent: '0', taxRate: '0', expectedDate: '' });
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -74,13 +81,33 @@ export function checkPoLine(l: PoLineForm): Record<string, string> {
   if (!/^\d{1,11}(\.\d{1,3})?$/.test(l.quantity.trim()) || Number(l.quantity) <= 0) p.quantity = 'The quantity is a number above zero, with up to three decimals.';
   if (l.unit.trim() === '' || l.unit.trim().length > 20) p.unit = 'Give the unit, like each, kg or box.';
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(l.unitPrice.trim())) p.unitPrice = 'Give the price for one unit, like 1250.50.';
-  if (l.discountPercent.trim() !== '' && (!/^\d{1,3}(\.\d{1,2})?$/.test(l.discountPercent.trim()) || Number(l.discountPercent) > 100)) p.discountPercent = 'The discount is a percentage from 0 to 100.';
+  if (l.discountPercent.trim() !== '' && (!/^\d{1,3}(\.\d{1,4})?$/.test(l.discountPercent.trim()) || Number(l.discountPercent) > 100)) p.discountPercent = 'The discount is a percentage from 0 to 100.';
+  if (has(l.discountAmount)) {
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(l.discountAmount.trim())) p.discountAmount = 'The discount is an amount like 500 or 500.50.';
+    else if (cents(l.discountAmount) > grossCents(l)) p.discountAmount = 'The discount is more than the line comes to.';
+  }
   if (l.taxRate.trim() !== '' && (!/^\d{1,3}(\.\d{1,2})?$/.test(l.taxRate.trim()) || Number(l.taxRate) > 100)) p.taxRate = 'The tax rate is a percentage from 0 to 100.';
   if (l.expectedDate !== '' && !DATE.test(l.expectedDate)) p.expectedDate = 'Use a date like 2026-12-31.';
   return p;
 }
 
 const cents = (v: string): number => Math.round(Number(v) * 100);
+
+/** What a line comes to before any discount, in cents. */
+export const grossCents = (l: Pick<PoLineForm, 'quantity' | 'unitPrice'>): number => Math.round(cents(l.unitPrice) * Number(l.quantity));
+
+/** An amount off a line as a percentage of it, to four decimals, which is what the order keeps beside the amount. */
+export function percentFromAmount(gross: number, amount: number): number {
+  if (!(gross > 0) || amount <= 0) return 0;
+  return Math.min(100, Math.round((amount / gross) * 1_000_000) / 10_000);
+}
+
+/** The discount on a line in cents: the amount when it was entered as one, else the percentage. */
+export function discountCents(l: Pick<PoLineForm, 'quantity' | 'unitPrice' | 'discountPercent' | 'discountAmount'>): number {
+  const gross = grossCents(l);
+  if (has(l.discountAmount)) return Math.min(gross, cents(l.discountAmount));
+  return gross - Math.round(gross * (1 - Number(l.discountPercent === '' ? '0' : l.discountPercent) / 100));
+}
 
 export interface LineAmounts {
   net: number;
@@ -89,13 +116,13 @@ export interface LineAmounts {
 }
 
 /** One line: quantity times price less the discount, then tax on that. */
-export function lineAmounts(l: Pick<PoLineForm, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxRate'>): LineAmounts {
-  const net = Math.round(cents(l.unitPrice) * Number(l.quantity) * (1 - Number(l.discountPercent === '' ? '0' : l.discountPercent) / 100));
+export function lineAmounts(l: Pick<PoLineForm, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxRate' | 'discountAmount'>): LineAmounts {
+  const net = grossCents(l) - discountCents(l);
   const tax = Math.round((net * Number(l.taxRate === '' ? '0' : l.taxRate)) / 100);
   return { net, tax, total: net + tax };
 }
 
-export function orderTotals(lines: readonly Pick<PoLineForm, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxRate'>[]): { subtotal: number; tax: number; total: number } {
+export function orderTotals(lines: readonly Pick<PoLineForm, 'quantity' | 'unitPrice' | 'discountPercent' | 'taxRate' | 'discountAmount'>[]): { subtotal: number; tax: number; total: number } {
   let subtotal = 0;
   let tax = 0;
   for (const l of lines) {

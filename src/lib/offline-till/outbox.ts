@@ -15,7 +15,7 @@ export interface OutboxEntry {
   reason: string | null;
   tries: number;
   /** For the slip it was given and for the list of what was sent: the lines' names and the change. */
-  words: { lines: { name: string; quantity: number; unitPrice: number }[]; change: number };
+  words: { lines: { name: string; quantity: number; /** Older slips kept on a till have none. */ unit?: string; unitPrice: number }[]; change: number };
 }
 
 /** The reference printed on the slip: this till's name and its own running number. */

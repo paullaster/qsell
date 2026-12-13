@@ -9,6 +9,8 @@ import { businessDate, businessTimeZone } from '@/server/kernel/numbering/busine
 import { toBusinessInput } from '@/lib/visit';
 import { emptyRfqHeader, emptyRfqLine, type RfqHeaderForm, type RfqLineForm } from '@/lib/rfq';
 import { has } from '@/lib/values';
+import { RfqLinesService, type RfqSelector } from './rfq-lines-service';
+import type { ImportRow } from '@/lib/line-import';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -39,7 +41,7 @@ const headerOf = (raw: unknown): RfqHeaderForm => {
 };
 
 const linesOf = (raw: unknown): RfqLineForm[] =>
-  (Array.isArray(raw) ? raw.slice(0, 200) : []).map((x) => {
+  (Array.isArray(raw) ? raw.slice(0, 501) : []).map((x) => {
     const l = obj(x);
     const base = emptyRfqLine();
     return { productId: str(l.productId, 80), description: str(l.description, 400), specification: str(l.specification, 2000), quantity: str(l.quantity, 20), unit: str(l.unit, 30) === '' ? base.unit : str(l.unit, 30), requiredDate: str(l.requiredDate, 12) };
@@ -62,7 +64,8 @@ export async function rfqAction(rfqId: string) {
   return await run('rfq:read', { surface: 'rfq/view', action: 'view' }, async (ctx) => {
     const container = getContainer();
     await container.rfqEvaluation.ensureReasons(ctx.companyId);
-    const got = await container.rfqs.get(ctx.companyId, id(rfqId));
+    // The lines come a page at a time, never with the request.
+    const got = await container.rfqs.get(ctx.companyId, id(rfqId), { lines: 0 });
     if (got === null) throw new FinanceError('NOT_FOUND', 'That request does not exist.');
     const [create, issue, close, evaluate, award] = await Promise.all([canPermission('rfq:create'), canPermission('rfq:issue'), canPermission('rfq:close'), canPermission('rfq:evaluate'), canPermission('rfq:award')]);
     const r = got.rfq;
@@ -187,5 +190,57 @@ export async function awardRfqAction(rfqId: string, allocations: unknown, justif
       return { rfqLineId: id(a.rfqLineId), vendorId: id(a.vendorId), quantity: str(a.quantity, 20) };
     });
     return await getContainer().rfqEvaluation.award(ctx, id(rfqId), list, str(justification, 1000));
+  }, ['/admin/vendors/rfqs']);
+}
+
+const rfqLinesService = () => new RfqLinesService(drizzleDb);
+
+/** The details of a request only; its lines are written separately, a page at a time. */
+export async function saveRfqHeaderAction(rfqId: string | null, header: unknown) {
+  return await run('rfq:create', { surface: 'rfq/edit', action: rfqId === null ? 'create' : 'update' }, async (ctx) => await getContainer().rfqs.saveHeader(ctx, rfqId === null ? null : id(rfqId), headerOf(header)), ['/admin/vendors/rfqs']);
+}
+
+/** A page of a request's lines (50 by default), optionally only those a search finds. */
+export async function rfqLinesAction(rfqId: string, input: unknown) {
+  return await run('rfq:read', { surface: 'rfq/lines', action: 'view' }, async (ctx) => {
+    const i = obj(input);
+    return await rfqLinesService().page(ctx.companyId, id(rfqId), { query: str(i.query, 100), offset: Number.isFinite(Number(i.offset)) ? Number(i.offset) : 0, limit: Number.isFinite(Number(i.limit)) ? Number(i.limit) : 50 });
+  });
+}
+
+/** Lines changed or added (500 at most in one call). Nothing is written unless every one is right; the answer names those that are not. */
+export async function saveRfqLinesAction(rfqId: string, input: unknown) {
+  return await run('rfq:create', { surface: 'rfq/lines', action: 'save' }, async (ctx) => await rfqLinesService().upsert(ctx, id(rfqId), linesOf(input).map((l, n) => ({ ...l, ...(typeof obj((Array.isArray(input) ? input : [])[n]).id === 'string' ? { id: str(obj((Array.isArray(input) ? input : [])[n]).id, 40) } : {}) }))), ['/admin/vendors/rfqs']);
+}
+
+export async function addRfqItemsAction(rfqId: string, input: unknown) {
+  return await run('rfq:create', { surface: 'rfq/lines', action: 'add_items' }, async (ctx) => await rfqLinesService().addItems(ctx, id(rfqId), (Array.isArray(input) ? input.slice(0, 501) : []).map((x) => ({ productId: str(obj(x).productId, 80), quantity: str(obj(x).quantity, 20) }))), ['/admin/vendors/rfqs']);
+}
+
+/** Rows of a pasted list or a spreadsheet (2,000 at most in one call): code, quantity, and optionally unit. */
+export async function importRfqRowsAction(rfqId: string, input: unknown) {
+  return await run('rfq:create', { surface: 'rfq/lines', action: 'import' }, async (ctx) => {
+    const rows: ImportRow[] = (Array.isArray(input) ? input.slice(0, 2001) : []).map((x) => ({ row: Number.isFinite(Number(obj(x).row)) ? Number(obj(x).row) : 0, code: str(obj(x).code, 80), quantity: str(obj(x).quantity, 20), price: '', unit: str(obj(x).unit, 24) }));
+    return await rfqLinesService().importRows(ctx, id(rfqId), rows);
+  }, ['/admin/vendors/rfqs']);
+}
+
+const rfqSelector = (raw: unknown): RfqSelector => {
+  const o = obj(raw);
+  if (Array.isArray(o.ids)) return { ids: o.ids.filter((x): x is string => typeof x === 'string').slice(0, 1001).map((x) => x.slice(0, 40)) };
+  if (typeof o.query === 'string') return { query: o.query.slice(0, 100) };
+  if (o.all === true) return { all: true };
+  throw new FinanceError('INVALID', 'Say which lines.');
+};
+
+export async function removeRfqLinesAction(rfqId: string, selector: unknown) {
+  return await run('rfq:create', { surface: 'rfq/lines', action: 'remove' }, async (ctx) => await rfqLinesService().remove(ctx, id(rfqId), rfqSelector(selector)), ['/admin/vendors/rfqs']);
+}
+
+/** One change on many lines at once: the unit, or the day the goods are needed. */
+export async function changeRfqLinesAction(rfqId: string, selector: unknown, patch: unknown) {
+  return await run('rfq:create', { surface: 'rfq/lines', action: 'change' }, async (ctx) => {
+    const p = obj(patch);
+    return await rfqLinesService().change(ctx, id(rfqId), rfqSelector(selector), { ...(typeof p.unit === 'string' ? { unit: p.unit.slice(0, 24) } : {}), ...(typeof p.requiredDate === 'string' ? { requiredDate: p.requiredDate.slice(0, 12) } : {}) });
   }, ['/admin/vendors/rfqs']);
 }

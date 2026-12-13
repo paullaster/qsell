@@ -103,7 +103,7 @@ function ChargesView({ first, may }: { first: FirstPage; may: boolean }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Delivery charges"
         intro="How much delivery costs. A policy says how the charge is worked out (by zone, a flat fee or by weight, or by distance), who it is for, and the extras: busy-time charges, discounts for bigger orders, a least and most charge. A policy in force is never edited, so every past charge can be explained: change it by making a new version."

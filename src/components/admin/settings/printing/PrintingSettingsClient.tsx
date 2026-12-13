@@ -74,7 +74,7 @@ function Body({ initial }: { initial: PrintProfiles }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Printing"
         intro="Set the printer, paper and copies for each document. The first printout of a document is always the original; every later one is marked as a copy with its number."

@@ -48,12 +48,29 @@ export async function taxSummaryAction() {
   });
 }
 
+/** The country a rule belongs to is one of the places, and its name is the place's own, never what the screen sent. */
+async function withCountry<T extends { countryCode?: string; countryName?: string }>(data: T, keep?: string): Promise<T> {
+  const code = (data.countryCode ?? '').trim().toUpperCase();
+  if (code === '') return { ...data, countryCode: '', countryName: '' };
+  if (keep !== undefined && keep === code) return data;
+  const country = await getContainer().places.country(code);
+  if (country?.isActive !== true) throw new SettingsError('Choose the country from the list. If it is missing, add it under Setup, Places.');
+  return { ...data, countryCode: country.code, countryName: country.name };
+}
+
 export async function createTaxCategoryAction(data: Omit<TaxCategory, 'id' | 'createdAt' | 'updatedAt' | 'productCount'>) {
-  return runSetting('taxes:manage', () => TaxDomainService.create(data), { paths: PATHS, friendly });
+  return runSetting('taxes:manage', async () => {
+    if (data.countryCode.trim() === '') throw new SettingsError('Choose the country this tax belongs to.');
+    return TaxDomainService.create(await withCountry(data));
+  }, { paths: PATHS, friendly });
 }
 
 export async function updateTaxCategoryAction(id: string, updates: Partial<TaxCategory>) {
-  return runSetting('taxes:manage', () => TaxDomainService.update(id, updates), { paths: PATHS, friendly });
+  return runSetting('taxes:manage', async () => {
+    const was = await getContainer().catalog.getTaxCategoryById(id);
+    // A rule written before countries were a list keeps the country it has until another is chosen.
+    return TaxDomainService.update(id, await withCountry(updates, was?.countryCode));
+  }, { paths: PATHS, friendly });
 }
 
 export async function deleteTaxCategoryAction(id: string) {

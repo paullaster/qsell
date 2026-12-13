@@ -10,9 +10,11 @@ export interface CartLine {
   product: PublicProduct;
   quantity: number;
   unit?: ShopUnit;
+  /** The best-before date the shopper chose, by the batch it belongs to. Left out, the shop gives the soonest-expiry stock. */
+  batch?: { id: string; expiresOn: string };
 }
 
-export const keyOfLine = (line: Pick<CartLine, 'product' | 'unit'>): string => lineKey(line.product.id, line.unit?.id);
+export const keyOfLine = (line: Pick<CartLine, 'product' | 'unit' | 'batch'>): string => lineKey(line.product.id, line.unit?.id, line.batch?.id);
 
 /** What one of the line's unit costs now: the carton's price for a carton line, the item's price otherwise. */
 export const priceOfLine = (line: Pick<CartLine, 'product' | 'unit'>): number => (line.unit === undefined ? (line.product.price ?? 0) : (line.unit.price ?? 0));
@@ -54,14 +56,14 @@ export interface CartNotice {
 }
 
 export const savedLines = (lines: readonly CartLine[]): SavedCartLine[] =>
-  lines.map((line) => ({ productId: line.product.id, ...(line.unit === undefined ? {} : { unitId: line.unit.id }), quantity: line.quantity, price: (line.unit === undefined ? line.product.price : line.unit.price) ?? null }));
+  lines.map((line) => ({ productId: line.product.id, ...(line.unit === undefined ? {} : { unitId: line.unit.id }), ...(line.batch === undefined ? {} : { lotId: line.batch.id, expiresOn: line.batch.expiresOn }), quantity: line.quantity, price: (line.unit === undefined ? line.product.price : line.unit.price) ?? null }));
 
 /**
  * The cart a page has once the shop has answered about the saved one. What the shopper put in while the answer was on its way is
  * kept after it: that is not in the saved cart, so the answer knows nothing of it and would otherwise wipe it. Pure.
  */
 export function keepAddedDuringLoad(checked: readonly CartLine[], nowInCart: readonly CartLine[], saved: readonly SavedCartLine[]): CartLine[] {
-  const known = new Set([...saved.map((line) => lineKey(line.productId, line.unitId)), ...checked.map(keyOfLine)]);
+  const known = new Set([...saved.map((line) => lineKey(line.productId, line.unitId, line.lotId)), ...checked.map(keyOfLine)]);
   return [...checked, ...nowInCart.filter((line) => !known.has(keyOfLine(line)))];
 }
 
@@ -74,8 +76,9 @@ export function addToCart(
   product: PublicProduct,
   quantity: number,
   unit?: ShopUnit,
+  batch?: { id: string; expiresOn: string },
 ): { lines: CartLine[]; outcome: AddOutcome; quantity: number } {
-  const key = lineKey(product.id, unit?.id);
+  const key = lineKey(product.id, unit?.id, batch?.id);
   const { decimals, available, limits } = roomFor(product, unit, othersOf(lines, product, key));
   const existing = lines.find((line) => keyOfLine(line) === key);
   const wanted = roundQty((existing?.quantity ?? 0) + quantity);
@@ -87,7 +90,7 @@ export function addToCart(
   // More was asked for than the stock allows ('capped'), or than the item's own maximum ('at_maximum').
   let outcome: AddOutcome = 'added';
   if (next < wanted) outcome = limits.maxQty !== null && next === limits.maxQty && limits.maxQty < available ? 'at_maximum' : 'capped';
-  const line: CartLine = unit === undefined ? { product, quantity: next } : { product, unit, quantity: next };
+  const line: CartLine = { product, quantity: next, ...(unit === undefined ? {} : { unit }), ...(batch === undefined ? {} : { batch }) };
   if (existing === undefined) return { lines: [...lines, line], outcome, quantity: next };
   return { lines: lines.map((l) => (keyOfLine(l) === key ? line : l)), outcome, quantity: next };
 }
@@ -149,7 +152,8 @@ export function reconcileCart(saved: readonly SavedCartLine[], fresh: readonly P
       notices.push({ productId: product.id, kind: 'price', message: `The price of ${name} changed from ${money(line.price)} to ${money(price)}.` });
     }
     taken.set(product.id, (taken.get(product.id) ?? 0) + quantity * (unit?.qtyPerBase ?? 1));
-    lines.push(unit === undefined ? { product, quantity } : { product, unit, quantity });
+    const batch = line.lotId === undefined || line.expiresOn === undefined ? undefined : { id: line.lotId, expiresOn: line.expiresOn };
+    lines.push({ product, quantity, ...(unit === undefined ? {} : { unit }), ...(batch === undefined ? {} : { batch }) });
   }
   return { lines, notices };
 }

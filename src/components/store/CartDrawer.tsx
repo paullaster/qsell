@@ -6,6 +6,7 @@ import { productHref } from '@/lib/product-link';
 import { cartTaxRows, cartTotals } from '@/lib/cartMoney';
 import { keyOfLine, priceOfLine, roomOfLine, type CartLine } from '@/lib/cart-lines';
 import { unitLabel } from '@/lib/shop-units';
+import { dayWords } from '@/components/store/product/BestBeforeChoice';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { useStore } from '@/components/store/StoreContext';
 import { useModalKeys } from '@/components/ui/useModalKeys';
@@ -139,6 +140,7 @@ function OpenCart({ onClose }: { onClose: () => void }) {
                           {unit === undefined ? perUnitSuffix(product) : ''}
                         </span>
                       </div>
+                      {line.batch === undefined ? null : <p className="text-xs text-fg-muted" data-testid="cart-best-before">Best before {dayWords(line.batch.expiresOn)}</p>}
                       {unit === undefined ? null : (
                         <p className="text-xs text-fg-muted" data-testid="cart-unit">
                           {unitLabel(unit)}, {String(quantity * unit.qtyPerBase)} {product.baseUnitName.toLowerCase()} in all

@@ -4,6 +4,8 @@
 >
 > **Layout.** Name the levels inside a location (for example Zone, Aisle, Rack, Shelf), lay out the bins with a pattern or import them from a file, print shelf labels, see the layout as a map, say which product belongs in which bin (pick faces, default bins and preferred bins), set each bin's type, storage class, limits and blocks, rename, retire and bring back places, and add bin types of the company's own. **Put-away rules, picking tasks, batches and expiry dates** follow in later releases. Switching a location on for bins changes no quantity, cost or figure in the books.
 
+> **Warehouse work.** Choose which stock goes first when it is taken out (soonest expiry, oldest, newest, whole bins, the pick face, the nearest bin, whole bulk packs), and a customer's shortest shelf life. Give a category its own default bin. Switch a location to work from **job lists**: goods wait in the receiving bin, a put-away list sends each piece to its bin, orders, deliveries and transfers are picked from lists that hold the stock, pick faces are refilled from the reserve, and people confirm each job on a phone, with or without signal. Schedule cycle counts, have two people count the same bins, run the checks that prove the bins agree with the stock, and read the warehouse reports.
+
 ## 1. Executive Overview & Commercial Value Proposition
 
 ### Operational Problems Solved
@@ -38,7 +40,7 @@ Faster finding and picking once stock is placed in bins; fewer mistakes when two
 |---|---|---|
 | Stock that cannot be sold (quarantine, damaged) | Marked inside the same location, or kept in a location of its own | Marked inside the same location |
 | When a sale takes stock, the bin is chosen by | The system, by rule, oldest stock first; or a person, afterwards, on the move screen | The system |
-| Whether the location uses bins | Off, Track, Directed | Off (only Off is available in this release) |
+| Whether the location uses bins | Off, Track, Directed | Off. *Switch on bins* makes it Track; *Work from job lists* makes it Directed. Going back needs every job list finished or cancelled |
 
 ## 4. Interface-by-Interface Walkthrough
 
@@ -65,6 +67,65 @@ Faster finding and picking once stock is placed in bins; fewer mistakes when two
 
 **Bin types tab.** The ten types that come with the system and any the company has added, each with what it allows. *New bin type* adds one. *Stop* and *Restart* appear on the company's own types.
 
+**Removal rules tab.** The rules that choose which stock goes first when it is taken out for a sale, a delivery or a transfer. They run from the lowest *Order* and the first that fits the line decides; a line no rule fits is taken soonest expiry first when the product is dated, oldest first when it has batches, and from the nearest bin otherwise. Each rule shows its order, its name, its state (*Draft*, *In use*, *Stopped*), how it picks and what it is for. *New rule* adds a draft; *Change* edits a draft; *Publish* puts it in use (and stops the rule it replaces); *Copy to a draft* starts a replacement for a rule in use; *Stop* ends a rule. *Show stopped rules instead* lists the stopped ones.
+
+**Checks tab.** The result of the nightly check that the bins agree with what each location holds and with the record of every move, and *Check now* to run it at once. It lists, in words, a bin that disagrees with its location, a bin and its record of moves that disagree, a not-for-sale figure that is wrong, stock held for picking that no job explains, stock in a container or a retired bin, expired stock still counted for sale, a list open too long, and codes that differ only by capital letters. It changes nothing.
+
+**Pick faces tab (additions).** Each pick face shows what it has to sell (on hand less what is held for picks, plus what is on its way) and goes amber with *below minimum* when it is due. *Refill the N faces below minimum* (or *Check the faces for a refill*) makes the refill list. Under the lines, *Bin for a whole category* sets the bin a category goes to when a product has none of its own.
+
+**Put-away rules tab (additions).** *Sales speed from picks* works out A, B or C for each product from how often it was picked, shows what it would give, and sets it. Products that already have a speed keep it unless *Replace speeds already set* is ticked.
+
+**Stock in bins tab (addition).** A product followed by batch shows its batch beside each line, and *Move* moves that batch. A bin holding two batches of a product needs the batch named, and the line you press *Move* on names it.
+
+**Layout tab, location setup (addition).** *Work from job lists* / *Stop using job lists* switches the location between Track and Directed, asking why.
+
+**Sales lines that name a batch (addition).** On a sales order, credit sale or sales invoice, a line for an item followed by batch can ask for one batch in its **Batch** box. The box lists only batches that can be sold now. See [Guide 03](03-sales-quotes-and-customer-orders.md) for how the line behaves.
+
+**Pallets tab.** Pallets, cases and cages of the chosen location: scannable containers that sit in one bin and hold named amounts of products and batches, so a whole pallet moves with one scan. On the left, a search (by pallet code or by bin), *New pallet*, and the list: each shows its code (`HU-0000123`), what it is, the bin it is in and how many lines it holds. On the right, the one that is open: the lines on it (product, batch, expiry, quantity, unit, *Take off*), *Print the label*, *Move the whole pallet* (a bin, *Move it*), *Put stock on the pallet* (the stock in the pallet's bin that is not on any pallet, a quantity, *Put it on*) and *Take the pallet apart*. A person who may only see the layout sees the lists and no buttons. Stock never belongs to a pallet: it is always the bin's, so no stock figure, no value and no report in the books changes when a pallet is made, loaded or moved.
+
+**Warehouse app, Move a pallet** (`/warehouse/pallets`, from *Move a pallet* on the home screen). *Scan or type the pallet*: the pallet's contents and bin appear. *Scan or type the bin it goes to*, then *Yes, move it*. The camera button shows only on a phone that can read codes; typing always works. The move is checked against the stock as it is now, so it needs a signal and is not kept for later like a confirmed job.
+
+**Warehouse jobs** (Products & Inventory > Warehouse jobs). Every job list: its number, kind (*Put away*, *Pick*, *Refill*, *Move*), place, how many jobs are done, who has it, its priority and when it was made. Buttons narrow it by kind and by *Waiting or being done*, *Done*, *Done in part* or *Cancelled*; *Place* limits it to one location. With a place chosen, *Make a put-away list* lists what is waiting in the receiving bin (or the unassigned bin) and *Refill pick faces* makes the refill list. Choosing a list shows its jobs in walking order with the bin to take from, the bin to put in, the quantity and its unit, the state and why that bin was chosen. A supervisor can *Give out* a list to a member of staff or *Take back*, *Do sooner*, *Do later*, *Cancel the list* (with a reason) or *Set aside* a single job (with a reason).
+
+**Warehouse app** (`/warehouse`, signed in as staff; add it to the phone's home screen). *My lists* shows the lists given to the person and, under *Nobody has these yet*, the ones they can *Take*. A list opens on its first job: the bin in large letters, how many of what (batch, expiry and why here under it), a box to scan or type the bin the person is at, a quantity box, and *Done*. A put-away can be put in a different bin (a reason is asked); less than asked needs a reason (not found, damaged, expired, other). With no signal the phone keeps what was confirmed and sends it in order when signal returns; a confirmation the server cannot accept (someone else did the job, the list was cancelled) is shown with its reason.
+
+### Warehouse reports
+
+Found under *Reports > Products and inventory*, where each report has its own line and its own address (for example `/admin/reports/warehouse-idle-stock`) and opens the Warehouse reports screen on that report. The old address `/admin/inventory/reports` goes to the first of them. Seeing them needs the permission to see stock. Every report can be narrowed by location, some by period, some by a way of grouping, and any of them can be downloaded as a spreadsheet (up to 50,000 lines for the bin ledger, 5,000 for the rest on screen). Nothing in a report changes any stock.
+
+The screen lists the reports as cards. Choosing one shows its question, the filters it uses and *Show the report*; the result has a totals line where adding up makes sense, and a short note saying what is counted and what is left out.
+
+| Report | The question it answers | Narrow it by | What it shows | Proved against |
+|---|---|---|---|---|
+| Stock by bin | What is in each bin, zone or class of bin, and how much of it is not for sale? | Location; each bin, each zone or each storage class | Per bin: location, bin, product, SKU, batch, expiry, on hand, held for picks, not for sale, and the unit. Per zone or class: bins in use, products, on hand, not for sale | What each location holds, to the unit |
+| Expiry ageing | How much stock expires within 30, 60 and 90 days, and what is it worth? | Location | By category: quantity expired, within 30, 31 to 60, 61 to 90 days, later, and with no date; value of what is expired or within 30 days, at cost | What each location holds, to the unit |
+| Bin utilisation | How full is each zone, which bins are empty, and which are over their capacity? | Location | By zone: bins, empty bins, units held, capacity in units, share of capacity used, bins over capacity | The bins' own limits and contents |
+| Put-away performance | How long does it take to put goods away, and how often is the suggested bin not used? | Location; period | By person: jobs, units, median minutes from the list being made to the job being done, jobs put in another bin and their share, jobs where less was moved than asked | The done jobs of put-away lists |
+| Pick performance | How many lines does each person pick, and how many come up short? | Location; period | By person: lists, lines picked, units, short lines and their share, lines per hour | The done jobs of pick lists |
+| Count accuracy | Which bins and which counters have the most differences? | Location; period; each bin, each counter or each product | Lines counted, lines with a difference, the share that were exact, the net difference and the difference ignoring sign | The posted counts |
+| Slotting suggestions | Which fast sellers sit far from dispatch, and which slow ones sit near it? | Location; period | Product, where it is now, times picked, a suggestion (move closer or farther) and why. Suggestions only; a person decides | The picks in the period |
+| Shrinkage | Where and by whom is stock being written down? | Location; period | By bin, person and cause (a count found less, or written down): lines, units and value at cost | The bin ledger |
+| Batch trace | Where did a batch come from, where did it go, and where is it now? | A batch number (needed); optionally one product | Every receipt, move and issue of the batch: when, what happened, bin, quantity, unit, the document and the customer; then where the rest is now | The bin ledger |
+| Put-away overrides | When was goods put in a different bin than the one suggested, by whom, and why? | Location; period | When, person, product, the bin suggested, the bin used and the reason they gave | The done jobs of put-away lists |
+| Bin ledger | Every change of what is in a bin, in order, for a period. | Location; period | Entry number, time, location, bin, product, SKU, batch, kind, quantity, unit, document, reason, person, note | The location's own stock ledger |
+| Stock that cannot be sold | What is in the bins but cannot be sold, why, and what is it worth? | Location | Bin, product, SKU, batch, expiry, the reason (batch on hold, recalled or expired; bin not for sale; held for a pick), quantity, unit and value at cost | What each location holds, to the unit |
+| Stock that has not moved | Which bins hold stock that nobody has touched for a long time? | Location; how long (60, 90, 180 days or a year) | Bin, product, SKU, batch, when it last moved, days idle, on hand, unit and value at cost, largest value first. The receiving and unassigned bins are left out | What each location holds, to the unit |
+| Warehouse work | Which job lists are open or were made in a period, who has them, and how far along are they? | Location; period; all lists or open ones only | List number, kind (put away, pick, refill, move, count), place, state, who has it, priority, jobs, jobs done, short picks, when it was made and hours since | The job lists themselves |
+
+**How to read them.** Value is the product's cost now, not what it was bought at. A line with no batch leaves the batch cell empty. Units are in the unit the product is counted in. A report that reaches 5,000 lines says so under the table; narrow it by location or period, or download it.
+
+**Reading Stock that cannot be sold.** *Held for a pick* is stock that is good but promised to a pick list; it leaves the shelf when the order is issued. Everything else on that report needs a person: release a batch from hold, put a recalled batch right, write off what has expired, or move stock out of a bin that is not for sale.
+
+**Reading Stock that has not moved.** It is a list to act on, not a verdict: a seasonal line may be idle for good reason. The usual actions are a price cut, a return to the vendor, a transfer to a shop that sells it, or a write-off.
+
+**Stock counts (additions).** *Scheduled counts* lists when each part of a location is counted again, with *New schedule*, *Switch off* and *Open the counts that are due now*. A new count by bin can be limited to products of one sales speed and can need two people.
+
+**Stock transfers (addition).** *Make the pick list* on a transfer waiting to be sent holds the stock in its bins and lists the picks, where the sending place works from job lists.
+
+**Customer card (addition).** *Shortest shelf life accepted* gives the share of a batch's life (1 to 100%) and/or the days that must be left on the day of delivery.
+
+**Send stock back (addition).** Each line can name the batch the goods go back from.
+
 ## 5. Granular Field-by-Field Reference
 
 | Field | Where | Rule |
@@ -80,10 +141,24 @@ Faster finding and picking once stock is placed in bins; fewer mistakes when two
 | Limits | Edit | Units, kilograms, cubic metres, positions; any or none; above zero when filled in |
 | Block (put in, take out, count) | Edit | Needs a reason, up to 200 characters |
 | Import file columns | Import | `code` (required), then `type` (a bin type code), `class` (storage class), `ranking`, `units`, `kg`, `m3`, `positions`; any order, any case; at most 2 MB and 20,000 lines |
-| Label size | Print labels | Large: 12 on an A4 sheet; Small: 24 on an A4 sheet |
+| Removal rule: name, order, which stock goes first | Removal rules | Name up to 80 characters; order 1 to 9999; one of the seven ways |
+| Removal rule: only for | Removal rules | Kinds of tracking, channels (web shop, sales orders, cash sales, sales invoices, van sales, transfers) and up to 50 products; nothing chosen means all |
+| Removal rule: one batch for the whole line | Removal rules | Off by default; when on, a line no single batch covers is short rather than mixed |
+| Category bin | Pick faces | One bin per category in each location; the bin must be a bin of that location that can take stock |
+| Sales speed look-back | Put-away rules | 7 to 730 days; default 90 |
+| Count schedule | Counts | Name up to 80 characters; a place; optionally an aisle or bin and a sales speed; repeats every 1 to 366 days; first count on a day (default today); blind (default on); two people (default off) |
+| Shortest shelf life | Customer card | Share 1 to 100 and/or days 0 to 3650; empty means any batch |
+| Batch on a returned line | Send stock back | Up to 60 characters; empty means the batch the removal rule chooses |
+| Priority of a list | Warehouse jobs | -9 to 9; higher is done first |
+| Reasons | Warehouse app | Less than asked: not found, damaged, expired, other. Put in another bin: the bin is full, the bin is blocked, another bin is closer, does not suit the bin, other |
+| Label size | Print labels | Large: 12 on an A4 sheet; Small: 24 on an A4 sheet; Roll: one under another for a thermal printer 80 mm wide |
 | Bin is the product's | Pick faces | Pick face, Default bin, Preferred bin |
 | Refill when it falls below / Fill it up to | Pick faces | Pick face only. Numbers in the unit the product is counted in; the first is zero or more, the second above zero, and the first cannot be more than the second. Both are needed |
 | Keep it assigned when it is empty | Pick faces | Pick face only; on by default |
+| Pallet kind | Pallets | Pallet, Case or Cage |
+| Pallet code | Pallets | `HU-` and seven digits, made by the system from its own number series, never reused; the label carries `qsell:hu:` and the code |
+| Pallet note | Pallets | Up to 200 characters; optional |
+| Quantity on a pallet | Pallets | Above zero, up to three decimals, in the unit the product is counted in; never more than the bin holds that is not already on another pallet |
 | Bin code | Everywhere | The parts joined by the joining character, for example `DRY-03-B`. Unique in a location, capitals or small letters alike |
 | Label code | Everywhere | `B` and seven digits, made by the system, never changes, even when the bin is renamed |
 | Bin type code | Bin types | Capital letters, digits, underscores, up to 20; unique |
@@ -149,6 +224,38 @@ Then say when it applies (products that need a storage class, sales speed A, B o
 
 **Add a bin type.** *New bin type*: a code, a name, what it works like, and the six things it may allow, which start from the chosen type and can be changed.
 
+**Write a removal rule.** Removal rules tab > *New rule*: a name, an order, which stock goes first, who it is for, and whether a line must come from one batch > *Save as a draft*. Check it reads as intended, then *Publish*. Only a draft can be changed; to change a rule in use, *Copy to a draft*, change that, and publish it, which stops the old one.
+
+**Set a customer's shortest shelf life.** Open the customer > *Shortest shelf life accepted* > the share of life left and/or the days > *Save*. Orders and deliveries to that customer then skip batches with too little life left on the day of delivery; if only such batches could fill a line, the refusal says so.
+
+**Give a category its own bin.** Pick faces tab > *Bin for a whole category* > the category and the bin > *Set the bin*. A receipt of a product with no bin of its own goes there; the product's own default bin still wins.
+
+**Work from job lists.** Layout tab > the location > *Work from job lists* > a reason > *Yes, work from lists*. From then goods that arrive wait in the receiving bin (or the unassigned bin when there is no receiving bin). *Warehouse jobs* > choose the place > *Make a put-away list*; the same happens every five minutes by itself. *Give out* the list, or let the loader take it in the warehouse app. When every job is done the list shows *Done*; a job that found less shows *Done in part*.
+
+**Run the day from the Warehouse jobs board.** Products & Inventory > Warehouse jobs. The buttons at the top narrow the lists by kind (all, put away, pick, refill, move) and by state (waiting or being done, done, done in part, cancelled). Open a list to see its jobs in walking order, each with the bin to go to, the product, batch, quantity and unit, and why that bin was chosen. *Give out* hands the list to one person; *Take back* returns it to the pool. *Do sooner* and *Do later* move its priority up or down one step (-9 to 9). *Set aside* on a job skips it with a reason; *Cancel the list* needs a reason and lets go of any stock it was holding. *Make a put-away list* and *Refill pick faces* work on the place chosen above them. A list that someone else changed while the screen was open says "Someone else changed this list. Reload to see their change." and nothing is overwritten.
+
+**Do a list on the phone.** Open the warehouse app at the address `/warehouse` and add it to the home screen. *My lists* shows the lists given to the person; under *Nobody has these yet* are lists they can *Take*. Open a list: the bin is shown in large letters, then how many, which product and batch, and the unit. Scan the bin's label with the camera, or type the code. A scan of the wrong bin is refused and says which bin is wanted. *Done* confirms the job. When less than asked is found, choose why (not found, damaged, expired, other) and enter what was found; for a put-away in another bin, choose why (the bin is full, blocked, another is closer, does not suit, other). With no signal, confirmations are kept on the phone and sent in order when the signal returns; the list says how many are waiting to be sent, and a confirmation sent twice counts once.
+
+**Make the pick list for one order.** Open the order (Orders, or Sales orders > the order), and in its *Stock* panel press *Make the pick list*. The button shows only for a person who may give out job lists, when part of the order's stock is still held at a place that works from job lists. The panel then lists the pick lists made, with their numbers. A line that asked for a batch is picked from that batch. An order that is delivered is better picked through its delivery, so each delivery has its own list.
+
+**Make a pallet and put stock on it.** Bins and layout > Pallets > *New pallet* > pallet, case or cage > the bin it is in > *Make the pallet*. Open it, choose a line under *Put stock on the pallet* (stock in that bin that is not on a pallet), type how many (it starts at all of it) and *Put it on*. Repeat for other products or batches. A bin that holds more than one batch of a product asks for the batch, which the line you choose already names. *Print the label* gives a label to stick on the pallet.
+
+**Move a pallet.** On the screen: open the pallet > *Move the whole pallet* > the bin > *Move it*. On the phone: Move a pallet > scan the pallet > scan the bin > *Yes, move it*. Every line moves together, batches kept; if any line cannot go (the bin is blocked or full of another product where it allows only one, or some of the stock is held for a pick) nothing moves and the reason is shown. The stock ledger and the books are unchanged: it is a move inside the location.
+
+**Take stock off a pallet, or take it apart.** *Take off* on a line leaves that stock in the bin, loose. *Take the pallet apart* asks once; the pallet is closed, its code is not used again, and its stock stays in the bin, loose.
+
+**Pick an order from a list.** Releasing a delivery for picking makes its pick list at once. A transfer's list is made with *Make the pick list* on the transfer. An order that is delivered is picked through its delivery, so there is one list for each delivery's lines. The list holds the stock in its bins, so no one else is sent for it. The loader confirms each job; when the order's stock is issued, it leaves from exactly those bins and the hold is let go. A loader who finds less says why: the shortfall is let go, the rest is looked for in other bins in the same step, and a blind count of that bin is opened.
+
+**Refill pick faces.** Set each pick face's minimum and maximum on the Pick faces tab. A face whose level falls below its minimum is refilled from the reserve, soonest expiry first, up to its maximum, when a pick is made, every ten minutes, and when *Refill the faces below minimum* is pressed. A face with a refill already on its way is left alone.
+
+**Schedule counts.** Counts > *Scheduled counts* > *New schedule* > a name, the place, optionally an aisle and a sales speed, how often, and whether it is blind or needs two people > *Save the schedule*. The morning job opens each count that is due; a schedule whose last count is still open is not opened again, and a part with nothing in it is skipped and tried again tomorrow.
+
+**Count with two people.** Open the count by bin that needs two. The first person counts and saves; a different person opens it and counts as the second. Neither sees the other's figures. The count can be handed in only when the two agree line by line; otherwise one of them counts those lines again.
+
+**Prove the bins.** Bins and layout > *Checks* > *Check now*. Findings are explained in words; nothing is changed by the check.
+
+**Trace a batch.** Reports > Products and inventory > *Batch trace* > the batch number > *Show the report*: where it was received, every move, every issue with the order and customer, and where the rest is now.
+
 ## 7. Conditions, Business Rules & Edge Cases
 
 - The level names and the joining character cannot change once the location has bins; the two choices can change at any time.
@@ -168,7 +275,26 @@ Then say when it applies (products that need a storage class, sales speed A, B o
 - A location that uses bins cannot be allowed to go below zero. To allow it, switch bins off first.
 - A bin that holds stock cannot be retired, and neither can a container with stock in any bin inside it. Move the stock out first.
 - While a location is being switched on or off, stock movements at that location wait for a moment, then carry on.
-- Capacity limits are recorded now and take effect when put-away rules arrive.
+- Capacity limits are used when goods are put away: a bin over its capacity is left out. Capacity is in units; weight and volume limits are kept but not yet used.
+- Moving a batch needs the batch named when the source bin holds more than one batch of the product. Stock moved into a bin that is not for sale, or a batch that is on hold, recalled or expired, counts as not for sale.
+- A location that works from job lists keeps arriving goods in the receiving bin; the put-away rules run when the list is made. A location in Track mode is unchanged.
+- A confirmation sent twice changes nothing; two people confirming the same job at once: the second is told who did it.
+- A list cancelled lets go of the stock held for its picks. A job already done stays done.
+- Bins cannot be switched off, and job lists cannot be switched off, while a list is open.
+- Stock held for a pick is not taken by any other pick or issue; it is taken by the issue of the order the pick was for.
+- A removal rule or put-away rule in use is not edited; copy it to a draft.
+- A sales line that names a batch is refused when the batch is not that item's, is not good, has expired, or has less that can be sold than was asked (the same batch on two lines is added up). When the order is issued, the named quantity leaves from that batch and the rest follows the removal rules; if the batch has less than named by then, the rest is taken by the rules and the shortfall is not hidden: the movement of each part is in the bin ledger with the batch. A pick list made for the order picks the named batch for its part.
+- A sale that is issued with no pick list now applies the customer's shortest shelf life and the removal rules for the sales channel, the same as a pick list does.
+- A pallet never claims more of a product and batch than its bin holds, counting every pallet in the bin together. When stock leaves a bin another way (a sale, a pick, a count, a loose move), the pallets in that bin are cut back, newest line first, until they claim no more than is there; a pallet that is moved whole is not cut back by its own move and does not disturb another pallet in the bin.
+- A pallet is moved all or nothing, in one transaction, and two people moving the same pallet at once are served one after the other.
+- The nightly check and the Checks tab list a pallet that claims more than its bin holds, or sits in a retired bin.
+- Seeing pallets needs the permission to see the layout; making, loading, moving and taking apart needs the permission to move stock between bins.
+- A purchase return that names a batch takes the stock from that batch only.
+- A scheduled count is never opened twice for one open count.
+- A reason is kept for every list cancelled, job set aside, bin overridden and rule stopped.
+- Warehouse reports read the bin and location ledgers directly; stock by bin adds up to the stock the locations hold.
+- The warehouse reports are listed in the Reports hub under Products and inventory, each with its own address under Reports and opening the Warehouse reports screen on that report; the screen has the spreadsheet download. Each report's tie-out is stated in the table in section 4; those proved against the stock ledger are checked in the automated tests on every release.
+- Roles: a *Warehouse* role (floor staff) can see the layout, move stock, do put-away and pick jobs and count; supervisors also need *Make, give out, re-order and cancel the warehouse job lists*. The Warehouse role is made the first time the system starts after the update. The bins, batches and job-list permissions are also added once, at that start, to the built-in roles that already existed (Administrator, Manager): they are added where missing, a permission refused to a role stays refused, and one an administrator takes away later is never given back.
 
 ## 8. Implementor Checklist & Go-Live Verification
 
@@ -181,3 +307,14 @@ Then say when it applies (products that need a storage class, sales speed A, B o
 - [ ] Before switching on a real location: finish the layout, set default bins for the fast sellers, and do a stock count so no product shows less than zero.
 - [ ] After switching on: move the stock out of the unassigned bin by aisle, then check on the Stock in bins tab that the unassigned bin is empty or nearly so.
 - [ ] Test one sale, one receipt and one move, and read the Stock levels figures before and after: they must not change except by the sale and the receipt.
+- [ ] Removal: one product with two batches of different dates; take stock out and confirm the soonest expiry leaves first; write a rule that changes it and confirm it follows the rule once published.
+- [ ] Job lists on a test location: a receipt waits in the receiving bin, the put-away list sends it to the expected bin, the loader confirms it on a phone, and the Checks tab shows all agree.
+- [ ] A pick list for a test order holds the stock; cancelling it lets the stock go; confirming and issuing takes it from the picked bins only.
+- [ ] Switch the phone to aeroplane mode, confirm a job, switch it back, and see the confirmation arrive once.
+- [ ] A pick face below its minimum is refilled and never runs dry through a test day of picks.
+- [ ] A scheduled count opens once, and a two-person count cannot be handed in until the two agree.
+- [ ] On a sales order, ask for the later of two batches of one item, place the order, issue it and confirm the later batch is the one that went (the Bin ledger report shows the batch on the movement).
+- [ ] Open each of the fourteen warehouse reports from the Reports page and check a figure on three of them against the stock levels screen.
+- [ ] Make a pallet, put two batches of one product on it, move it to another bin from the screen and from the phone, and confirm both batches arrived, the pallet shows the new bin and the Checks tab shows nothing.
+- [ ] On a phone with a camera, scan a pallet label and a bin label with *Scan with the camera*; on one without, type the codes.
+- [ ] Check that the Administrator and Manager roles show the bins, batches and job-list permissions in Roles & Permissions, and give the warehouse staff the Warehouse role, and supervisors the permission to manage the lists.

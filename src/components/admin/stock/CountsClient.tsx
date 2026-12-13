@@ -8,18 +8,20 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { buttonClass, Chip, fieldClass, LoadFailed, PageHeader, primaryClass } from '@/components/ui/screen-kit';
 import { COUNT_STATE_WORDS, isCountState } from '@/lib/stock-documents';
+import { CountSchedulesPanel } from './CountSchedulesPanel';
 import type { Choice } from '@/lib/payment-options';
 
 type FirstPage = Extract<Awaited<ReturnType<typeof stockCountsPageAction>>, { ok: true }>;
 
 
-export function CountsClient({ firstPage, canCount }: { firstPage: ReturnType<typeof stockCountsPageAction>; canCount: Promise<boolean> }) {
+export function CountsClient({ firstPage, canCount, canSchedule }: { firstPage: ReturnType<typeof stockCountsPageAction>; canCount: Promise<boolean>; canSchedule: Promise<boolean> }) {
   const first = use(firstPage);
   const may = use(canCount);
-  return first.ok ? <CountsView first={first} may={may} /> : <LoadFailed error={first.error} />;
+  const schedule = use(canSchedule);
+  return first.ok ? <CountsView first={first} may={may} schedule={schedule} /> : <LoadFailed error={first.error} />;
 }
 
-function CountsView({ first, may }: { first: FirstPage; may: boolean }) {
+function CountsView({ first, may, schedule }: { first: FirstPage; may: boolean; schedule: boolean }) {
   const when = useWhen();
   const uid = useId();
   const [query, setQuery] = useState('');
@@ -31,7 +33,7 @@ function CountsView({ first, may }: { first: FirstPage; may: boolean }) {
   });
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock counts"
         intro="Count what is on the shelves of one location and bring the system in line with it. Sales can carry on while you count: a sale made meanwhile is not mistaken for a loss. A large difference needs a second person to agree."
@@ -43,6 +45,7 @@ function CountsView({ first, may }: { first: FirstPage; may: boolean }) {
           ) : null
         }
       />
+      {may && first.data.ledgerOn ? <CountSchedulesPanel manage={schedule} /> : null}
       {first.data.ledgerOn ? null : (
         <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
           Counts work on the new stock ledger, which is not switched on for this company yet. Existing counts can still be read.

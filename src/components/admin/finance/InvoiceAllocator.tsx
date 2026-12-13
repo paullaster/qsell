@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { receiptApplyOptionsAction } from '@/server/domains/finance/receivables/actions';
 import { chosenCents, fillOldest, fromCents, toCents, type OpenInvoiceView } from '@/lib/receipt-detail';
 import { buttonClass, fieldClass, money, attempt } from './ui';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 /**
  * Lets a person say exactly which of a customer's unpaid invoices a payment goes to, and how much of it to each. Each invoice shows
@@ -17,6 +18,9 @@ export function InvoiceAllocator({
   amounts,
   onAmounts,
   onLoaded,
+  auto,
+  scrollList = false,
+  compact = false,
 }: {
   customerId: string;
   /** What the payment can cover, as a decimal string. */
@@ -25,6 +29,12 @@ export function InvoiceAllocator({
   amounts: Record<string, string>;
   onAmounts: (next: Record<string, string>) => void;
   onLoaded?: (invoices: OpenInvoiceView[]) => void;
+  /** What the receipt spreads over invoices the person did not name, shown beside the amount they typed. */
+  auto?: Record<string, string>;
+  /** Keeps a long list inside the page: it scrolls in its own box instead of pushing the buttons away. */
+  scrollList?: boolean;
+  /** The caller shows its own totals and buttons, so the summary line and its buttons are left out. */
+  compact?: boolean;
 }) {
   const uid = useId();
   const [invoices, setInvoices] = useState<OpenInvoiceView[] | null>(null);
@@ -69,6 +79,7 @@ export function InvoiceAllocator({
 
   return (
     <div className="space-y-3">
+      {compact ? null : (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-sm ${over ? 'text-red-700' : 'text-fg'}`} aria-live="polite">
           Applying {currency} {money(fromCents(chosen))} of {money(available)}.
@@ -78,7 +89,8 @@ export function InvoiceAllocator({
           <button type="button" className={buttonClass} onClick={() => onAmounts({})} disabled={chosen === 0}>Clear</button>
         </div>
       </div>
-      <ul className="space-y-2" aria-label="Unpaid invoices">
+      )}
+      <ul className={`space-y-2 ${scrollList ? 'max-h-[min(46vh,26rem)] overflow-y-auto pr-1' : ''}`} aria-label="Unpaid invoices">
         {invoices.map((inv) => {
           const inputId = `${uid}-${inv.entryId}`;
           return (
@@ -86,21 +98,11 @@ export function InvoiceAllocator({
               <div className="min-w-0">
                 <p className="text-sm font-bold text-fg-strong break-words">{inv.documentNo}</p>
                 {inv.order !== null ? <p className="text-xs text-fg-muted">{inv.order}</p> : null}
-                {inv.lines.length > 0 ? (
-                  <details className="mt-1 text-xs text-fg">
-                    <summary className="min-h-10 cursor-pointer py-2 text-indigo-600">{inv.lines.length + inv.moreLines} {inv.lines.length + inv.moreLines === 1 ? 'item' : 'items'}</summary>
-                    <ul className="space-y-0.5">
-                      {inv.lines.map((l, i) => (
-                        <li key={`${l.text}-${String(i)}`} className="flex justify-between gap-3"><span className="min-w-0 break-words">{l.text}</span><span className="tabular-nums">{money(l.total)}</span></li>
-                      ))}
-                      {inv.moreLines > 0 ? <li className="text-fg-muted">and {inv.moreLines} more</li> : null}
-                    </ul>
-                  </details>
-                ) : null}
               </div>
               <div className="mt-2 text-xs text-fg md:mt-0 md:text-right">
-                <p>Due {inv.dueDate ?? '—'}</p>
+                {inv.dueDate === null ? null : <p>Due {inv.dueDate}</p>}
                 <p>Still owed <strong className="tabular-nums">{money(inv.remaining)}</strong></p>
+                {auto?.[inv.entryId] === undefined ? null : <p className="mt-0.5 font-semibold text-emerald-700">Settled from the rest: {money(auto[inv.entryId])}</p>}
               </div>
               <div className="mt-2 md:mt-0">
                 <label htmlFor={inputId} className="sr-only">Amount to apply to {inv.documentNo}</label>
@@ -114,6 +116,19 @@ export function InvoiceAllocator({
                   autoComplete="off"
                 />
               </div>
+              {inv.lines.length > 0 ? (
+                <details className="text-xs text-fg md:col-span-3">
+                  <summary className="min-h-10 cursor-pointer py-2.5 text-indigo-600">{inv.lines.length + inv.moreLines} {inv.lines.length + inv.moreLines === 1 ? 'item' : 'items'}</summary>
+                  <div className="my-2">
+                    <DocumentLines
+                      label={`Lines of ${inv.documentNo}`}
+                      money={(n) => money(n.toFixed(2))}
+                      moreLines={inv.moreLines}
+                      lines={inv.lines.map((l) => ({ name: l.name, sku: l.sku, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitPrice), total: Number(l.total), gift: l.gift }))}
+                    />
+                  </div>
+                </details>
+              ) : null}
             </li>
           );
         })}

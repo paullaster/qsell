@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { cancelShipmentAction, confirmOrderAction, declareShipmentAction, type vendorOrderAction } from '@/server/domains/vendors/po-portal-actions';
 import { ADVANCE_STATUS, PO_STATUS } from '@/lib/purchase-order';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type View = Extract<Awaited<ReturnType<typeof vendorOrderAction>>, { ok: true }>['data'];
 
@@ -53,11 +54,12 @@ function Detail({ view }: { view: View }) {
           <div><dt className="text-xs text-fg-muted">Delivery terms</dt><dd className="font-medium text-fg-strong">{view.deliveryTerms ?? '—'}</dd></div>
         </dl>
         {view.notes === null ? null : <p className="whitespace-pre-line text-sm text-fg">{view.notes}</p>}
-        <ol className="divide-y divide-line text-sm" aria-label="Lines">
-          {view.lines.map((l, i) => (
-            <li key={l.id} className="py-2"><p className="font-semibold text-fg-strong">{i + 1}. {l.description}</p><p className="text-fg">{l.quantity} {l.unit} at {l.unitPrice}{l.discountPercent === '0.00' ? '' : ` less ${l.discountPercent}%`}{l.taxRate === '0.00' ? '' : `, tax ${l.taxRate}%`} = <span className="font-semibold">{l.lineTotal}</span></p><p className="text-xs text-fg-muted">Received {l.received} · invoiced {l.invoiced}{l.expectedDate === null ? '' : ` · by ${l.expectedDate}`}</p></li>
-          ))}
-        </ol>
+        <DocumentLines
+          label="Lines"
+          money={(n) => n.toFixed(2)}
+          extraColumns={['Received', 'Invoiced']}
+          lines={view.lines.map((l) => ({ name: l.description, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitPrice), total: Number(l.lineTotal), taxRate: Number(l.taxRate), note: [l.discountPercent === '0.00' ? '' : `less ${l.discountPercent}%`, l.expectedDate === null ? '' : `by ${l.expectedDate}`].filter((part) => part !== '').join(' · '), extras: [l.received, l.invoiced] }))}
+        />
         <p className="text-sm text-fg">Total: <span className="font-semibold">{view.total} {view.currency}</span> <span className="text-xs text-fg-muted">({view.subtotal} plus {view.taxTotal} tax)</span></p>
       </section>
       {view.canShip ? <Shipment view={view} /> : null}
@@ -68,7 +70,7 @@ function Detail({ view }: { view: View }) {
             {view.deliveries.map((d) => (
               <li key={d.number ?? d.deliveryNoteNo}>
                 <p className="font-semibold text-fg-strong">{d.number} · your delivery note {d.deliveryNoteNo} · {d.receivedDate}{d.status === 'reversed' ? ' (reversed)' : ''}</p>
-                <ul className="ml-4 list-disc text-fg">{d.lines.map((l) => <li key={l.description}>{l.description}: {l.accepted} {l.unit} accepted{Number(l.rejected) > 0 ? `, ${l.rejected} refused (${l.rejectReason?.replace(/_/g, ' ') ?? 'no reason given'})` : ''}</li>)}</ul>
+                <DocumentLines label={`Goods received on ${d.number ?? d.deliveryNoteNo}`} numbered={false} money={(n) => n.toFixed(2)} extraColumns={['Refused']} lines={d.lines.map((l) => ({ name: l.description, quantity: l.accepted, unit: l.unit, note: Number(l.rejected) > 0 && l.rejectReason !== null ? l.rejectReason.replace(/_/g, ' ') : '', extras: [Number(l.rejected) > 0 ? l.rejected : ''] }))} />
               </li>
             ))}
           </ul>
@@ -139,7 +141,12 @@ function Shipment({ view }: { view: View }) {
           </div>
           <div className="space-y-2">
             {view.shippable.map((l) => (
-              <Field key={l.id} id={`${uid}-q-${l.id}`} label={`${l.description} (${l.toCome} ${l.unit} still to come)`}><input id={`${uid}-q-${l.id}`} inputMode="decimal" value={qty[l.id] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} placeholder="How much is on its way" /></Field>
+              <div key={l.id} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line p-2 sm:grid-cols-[minmax(0,1fr)_8rem_5rem_10rem]">
+                <p className="text-sm font-medium break-words text-fg-strong">{l.description}</p>
+                <Field id={`${uid}-q-${l.id}`} label="On its way"><input id={`${uid}-q-${l.id}`} inputMode="decimal" value={qty[l.id] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} aria-label={`On its way: ${l.description}`} /></Field>
+                <div className="text-sm font-medium text-fg">Unit<p className="mt-1 flex min-h-10 items-center text-fg-muted">{l.unit}</p></div>
+                <div className="text-sm font-medium text-fg">Still to come<p className="mt-1 flex min-h-10 items-center tabular-nums text-fg-muted">{l.toCome}</p></div>
+              </div>
             ))}
           </div>
           <div className="flex gap-2"><button type="submit" className={primaryClass} disabled={busy}>Send the notice</button><button type="button" className={buttonClass} onClick={() => setOpen(false)}>Back</button></div>

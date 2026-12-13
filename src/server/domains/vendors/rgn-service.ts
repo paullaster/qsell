@@ -248,6 +248,7 @@ export class RgnService {
         id: l.id,
         description: l.description,
         unit: l.unit,
+        unitSize: l.unitSize,
         productId: l.productId,
         ordered: l.quantity,
         received: l.receivedQuantity,
@@ -262,7 +263,7 @@ export class RgnService {
    * What each line comes to in the item's own unit, once the unit it was counted in is looked up (never taken from the screen), and
    * whether the quantity fits that unit. Also checks the bin: it must be a bin of the place the goods go into.
    */
-  private async countedLines(tx: Tx, companyId: string, kept: RgnLineForm[], orderLines: { id: string; productId: string | null; description: string }[], given: string | null) {
+  private async countedLines(tx: Tx, companyId: string, kept: RgnLineForm[], orderLines: { id: string; productId: string | null; description: string; unitSize: string }[], given: string | null) {
     const settings = await this.settings(companyId, tx);
     const productIds = [...new Set(orderLines.flatMap((o) => (o.productId === null ? [] : [o.productId])))];
     const items = productIds.length === 0 ? [] : await tx.select({ id: products.id, baseUnitId: products.baseUnitId, unit: unitsOfMeasure.name, decimals: unitsOfMeasure.decimals }).from(products).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(inArray(products.id, productIds));
@@ -279,7 +280,17 @@ export class RgnService {
       const item = pl?.productId === null || pl === undefined ? undefined : items.find((i) => i.id === pl.productId);
       let unitId: string | null = null;
       let unitSize: string | null = null;
-      let size = 1;
+      // What was counted is turned into the line's own unit. With no unit named, it was counted in the line's unit.
+      const lineSize = pl === undefined ? 1 : Number(pl.unitSize);
+      let size = lineSize;
+      if (has(l.unitId) && item?.baseUnitId === l.unitId) {
+        size = 1;
+        // Counted in the item's own unit on a line that is in a case or pack: that is kept, so it is shown as chosen.
+        if (lineSize !== 1) {
+          unitId = l.unitId ?? null;
+          unitSize = '1';
+        }
+      }
       if (has(l.unitId) && item?.baseUnitId !== l.unitId) {
         if (!settings.otherUnits) throw new FinanceError('INVALID', 'Goods are counted in the item’s own unit.');
         const u = item === undefined ? undefined : others.find((o) => o.productId === item.id && o.unitId === l.unitId);
@@ -289,11 +300,11 @@ export class RgnService {
         size = Number(u.size);
       }
       const rejectedText = l.rejected.trim() === '' ? '0' : l.rejected.trim();
-      const delivered = baseOfCounted(l.delivered.trim(), size);
-      const rejected = baseOfCounted(rejectedText, size);
+      const delivered = baseOfCounted(l.delivered.trim(), size / lineSize);
+      const rejected = baseOfCounted(rejectedText, size / lineSize);
       if (item !== undefined) {
         const what = `“${pl?.description ?? 'A line'}”`;
-        const problem = quantityProblem(Number(delivered), item.decimals, item.unit, `What arrived of ${what}`) ?? quantityProblem(Number(rejected), item.decimals, item.unit, `What was refused of ${what}`);
+        const problem = quantityProblem(Number(delivered) * lineSize, item.decimals, item.unit, `What arrived of ${what}`) ?? quantityProblem(Number(rejected) * lineSize, item.decimals, item.unit, `What was refused of ${what}`);
         if (problem !== null) throw new FinanceError('INVALID', problem);
       }
       if (has(l.binId) && !bins.some((b) => b.id === l.binId)) throw new FinanceError('INVALID', `“${pl?.description ?? 'A line'}”: that bin is not in the place the goods go into.`);
@@ -302,7 +313,7 @@ export class RgnService {
         disposition = reasons.get(l.rejectReason) ?? null;
         if (disposition === null) throw new FinanceError('INVALID', `“${pl?.description ?? 'A line'}”: choose one of the reasons in the list for the goods refused.`);
       }
-      const held = has(l.held) ? baseOfCounted(l.held.trim(), size) : '0';
+      const held = has(l.held) ? baseOfCounted(l.held.trim(), size / lineSize) : '0';
       if (Number(held) > 0) {
         if (settings.quarantineLocationId === null || (await this.placeOf(tx, companyId, null)) === null) throw new FinanceError('INVALID', 'Goods are held for inspection in a place set aside for it. Set it under Settings, Inventory, Receiving goods, once stock is kept by location.');
         if (Number(held) > Number(delivered) - Number(rejected) + 1e-9) throw new FinanceError('INVALID', `“${pl?.description ?? 'A line'}”: you cannot hold more than you accept.`);
@@ -351,7 +362,7 @@ export class RgnService {
       const [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.companyId, ctx.companyId), eq(purchaseOrders.id, poId)));
       if (po === undefined) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
       if (!RECEIVABLE.includes(po.status)) throw new FinanceError('NOT_RECEIVABLE', 'Goods are received against an order that has been sent to the vendor and is not finished or cancelled.');
-      const orderLines = await tx.select({ id: purchaseOrderLines.id, productId: purchaseOrderLines.productId, description: purchaseOrderLines.description }).from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, poId));
+      const orderLines = await tx.select({ id: purchaseOrderLines.id, productId: purchaseOrderLines.productId, description: purchaseOrderLines.description, unitSize: purchaseOrderLines.unitSize }).from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, poId));
       if (kept.some((l) => !orderLines.some((o) => o.id === l.poLineId))) throw new FinanceError('NOT_FOUND', 'One of those lines is not on this order.');
       const given = has(header.locationId) ? header.locationId : null;
       if (given !== null) await this.checkLocation(tx, ctx.companyId, given);
@@ -748,7 +759,8 @@ export class RgnService {
         if (pl.productId !== null && Number(l.accepted) > 0) {
           const [p] = await tx.select({ unitId: products.baseUnitId, name: products.name, inventoryKind: products.inventoryKind, tracking: products.tracking, shelfLifeDays: products.shelfLifeDays }).from(products).where(eq(products.id, pl.productId));
           const [u] = p === undefined ? [] : await tx.select({ code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(unitsOfMeasure).where(eq(unitsOfMeasure.id, p.unitId));
-          if (u !== undefined && !sameUnit(pl.unit, u)) throw new FinanceError('UNIT_MISMATCH', `“${pl.description}” is ordered in ${pl.unit}, but ${p?.name ?? 'the product'} is counted in ${u.name}. Amend the order line to the same unit first.`);
+          // A line in one of the item's other units (a case, a pack) was matched to the item's units when the order was saved: it carries its size.
+          if (u !== undefined && Number(pl.unitSize) === 1 && !sameUnit(pl.unit, u)) throw new FinanceError('UNIT_MISMATCH', `“${pl.description}” is ordered in ${pl.unit}, but ${p?.name ?? 'the product'} is counted in ${u.name}. Amend the order line to the same unit first.`);
           // Stock from an order in another currency costs what it is worth in the books' currency on the day it arrived.
           const net = Number(pl.unitPrice) * (1 - Number(pl.discountPercent) / 100) * Number(rate);
           if (p?.inventoryKind === 'inventory') {
@@ -762,10 +774,12 @@ export class RgnService {
               const why = batchProblem(batch, p);
               if (why !== null) throw new FinanceError('BATCH_NEEDED', `“${pl.description}”: ${why}`);
             }
-            const held = Number(l.heldQuantity);
-            const shelf = Math.round((Number(l.accepted) - held) * 1000) / 1000;
+            // Everything on the note is in the line's unit; stock is kept in the item's own unit.
+            const per = Number(pl.unitSize);
+            const held = Math.round(Number(l.heldQuantity) * per * 1000) / 1000;
+            const shelf = Math.round((Number(l.accepted) - Number(l.heldQuantity)) * per * 1000) / 1000;
             const note = `Received on ${number} against ${po.number ?? 'an order'}; vendor delivery note ${r.deliveryNoteNo}`;
-            const common = { productId: pl.productId, costPrice: Number(unitCost), ...(batched ? { lot: lotInputOf(batch) } : {}), changeType: 'purchase_order_receipt', referenceId: number, actor: ctx.actor.id ?? 'system' };
+            const common = { productId: pl.productId, costPrice: Number(unitCost) / per, ...(batched ? { lot: lotInputOf(batch) } : {}), changeType: 'purchase_order_receipt', referenceId: number, actor: ctx.actor.id ?? 'system' };
             if (shelf > 0) await applyStockDelta(tx, { ...common, delta: shelf, ...(target === null ? {} : { locationId: target.id }), ...(targetBins && l.binId !== null && !l.inBond ? { bins: [{ binId: l.binId, quantity: shelf }] } : {}), note });
             if (held > 0 && l.heldLocationId !== null) await applyStockDelta(tx, { ...common, delta: held, locationId: l.heldLocationId, note: `${note}; held for inspection` });
           }
@@ -840,9 +854,11 @@ export class RgnService {
         if (pl.productId !== null && Number(l.accepted) > 0) {
           const [p] = await tx.select({ stock: products.stockQuantity, name: products.name, inventoryKind: products.inventoryKind }).from(products).where(eq(products.id, pl.productId)).for('update');
           if (p?.inventoryKind === 'inventory') {
-            if (p.stock < Number(l.accepted)) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${l.accepted} cannot be taken out: some was sold. Use a purchase return.`);
-            const held = Number(l.heldQuantity);
-            const shelf = Math.round((Number(l.accepted) - held) * 1000) / 1000;
+            const per = Number(pl.unitSize);
+            const takeOut = Math.round(Number(l.accepted) * per * 1000) / 1000;
+            if (p.stock < takeOut) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${String(takeOut)} cannot be taken out: some was sold. Use a purchase return.`);
+            const held = Math.round(Number(l.heldQuantity) * per * 1000) / 1000;
+            const shelf = Math.round((Number(l.accepted) - Number(l.heldQuantity)) * per * 1000) / 1000;
             const back = { productId: pl.productId, ...(l.lotCode === null ? {} : { fromLot: l.lotCode }), changeType: 'purchase_receipt_reversal', referenceId: r.number ?? id, actor: ctx.actor.id ?? 'system', note: `Reversal of ${r.number ?? 'a note'}: ${text.slice(0, 200)}` };
             const shelfPlace = l.inBond ? l.bondedLocationId : r.locationId;
             if (shelf > 0) await applyStockDelta(tx, { ...back, delta: -shelf, ...(shelfPlace === null ? {} : { locationId: shelfPlace }) });

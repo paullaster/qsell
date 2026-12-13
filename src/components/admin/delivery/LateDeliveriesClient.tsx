@@ -33,7 +33,7 @@ function Screen({ initial }: { initial: Data }) {
   };
   const lateCount = data.late.filter((d) => d.state === 'late').length;
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Late deliveries"
         intro={`Deliveries promised a window that are at risk (the window is about to end, or it has begun and the delivery is not on its way) or late. The dispatcher is told when one is at risk or late; the supervisor, once it has been late for ${String(data.settings.escalateAfterMinutes)} minutes. Say what is being done about it to acknowledge it.`}

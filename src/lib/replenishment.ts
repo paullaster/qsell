@@ -125,6 +125,8 @@ export interface ReorderLine {
   vendorId: string | null;
   vendorName: string | null;
   vendorItemCode: string | null;
+  /** The unit of measure the figures are in, for its own column. */
+  unit: string;
 }
 
 /** What to order of an item: what the list suggests, but never below the vendor's smallest order. */

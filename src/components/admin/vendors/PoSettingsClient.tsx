@@ -20,7 +20,7 @@ function View({ initial }: { initial: S }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [tax, setTax] = useState<Choice | null>(initial.inputTaxAccountId === '' ? null : { id: initial.inputTaxAccountId, label: initial.inputTaxAccountLabel });
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Ordering rules" intro="Company-wide rules for purchase orders." />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-3`} aria-label="Ordering rules" onSubmit={(e) => { e.preventDefault(); setBusy(true); setNotice(null); void attempt(saveVendorSettingsAction({ ...f, inputTaxAccountId: tax?.id ?? '' })).then((r) => { setBusy(false); setNotice(r.ok ? { kind: 'ok', text: 'Saved.' } : { kind: 'error', text: r.error }); }); }}>

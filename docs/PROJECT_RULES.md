@@ -176,3 +176,69 @@ No value that comes from a person, a phone, a browser, a device, a file or anoth
 3. **Offline work is a claim too.** A sale, collection or return written with no signal may be recorded, but every part of it is checked again when it is brought in, including the parts that have no order and no shift. What cannot be confirmed is marked unverified, blocks the closing of the shift or the day, and is settled from evidence (a bank statement, the provider) or charged to the person who took it.
 4. **No channel is exempt.** A new channel, screen, device or import is not finished until its money and stock inputs go through the same checks as the till. A rule that says "except offline" or "except this channel" is a hole, and is fixed, not copied.
 5. **Tests.** Every input path has a test that sends a false, reused, altered or mismatched value and shows it is refused or marked unverified.
+
+## 18. The unit of measure is a column of its own (permanent, nothing supersedes this)
+
+Wherever an item is shown with a quantity, on a screen, in an email, in a PDF or on a print, the unit of measure the item was bought or sold in (or, when none is recorded, the item's own base unit) is **its own column**, never joined to the quantity as "3 crate". This binds every person, agent and tool that works here.
+
+1. **Place.** Quantity, then Unit, then Unit price (where there is one), then Amount. A document with no price (a delivery note, a goods received note, a count sheet) puts Unit straight after its quantity columns.
+2. **Blank when unknown.** A line with no recorded unit leaves its Unit cell empty. Never write "N/A", a dash or a guessed unit.
+3. **One design.** Screens use the shared `DocumentLines` (`src/components/ui/DocumentLines.tsx`) or a table with the same columns; PDFs draw the same order. Use `quantityParts` (`src/lib/unit-rules.ts`) or `orderLineParts` (`src/lib/shop-units.ts`) to get the two parts.
+4. **New screens and documents** are not finished until their lines follow this rule and a test or a look at the rendered page confirms it.
+
+## 19. No scrolling where space allows, and an experience people remember (permanent, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. It has no exceptions, no shortcuts and no "later". Nothing in this file or outside it ranks above it, not a deadline, not a smaller change, not "it works".
+
+1. **A person does not scroll to do what a screen is for.** A form, a dialog, a settings card or a worksheet is laid out so that what a person fills in, and the button that saves it, are seen together. Fields that belong side by side sit in columns (four on a wide screen, two on a tablet, one on a phone); a long field takes the width it needs and no more. Scrolling is for lists that really are long, and those are paged. A phone is the only place a form may run past one screen, and even there it is kept as short as it can be.
+2. **Use the space that is there.** A card, form or section is as wide as the sections above and below it on the same page, not narrower. A dialog is sized to what is in it: a form laid out in columns gets a wide dialog, a one-question dialog a small one. No narrow column in the middle of an empty page, no gaps that hold nothing, no wide screen shown as a phone screen.
+3. **Check it before it is called done.** Look at the screen at 1280 by 720 and at 390 wide, in both themes, and say in the hand-over what was seen. A form that needs scrolling at 1280 by 720 is not finished, and a test checks it where it can (the whole form and its save button inside the window).
+4. **An experience people do not forget.** Beyond not being broken, every screen is built to be remembered: the next step is obvious, defaults are right so the common case needs no typing, a choice is made from the company's own lists and never typed, what a number means is shown beside it, the work in progress is never lost, and nothing makes a person wonder what to do. A screen that is merely correct is not finished. Section 13 sets the bar; this section says it is never traded away for speed.
+5. **Old screens too.** When a screen that breaks this rule is touched for any reason, it is brought up to it in the same change. Never copy a narrow or scrolling layout because the screen next to it has one.
+
+## 20. Screens use 95% of the width; nothing is squeezed or scrolled (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. Following it is mandatory, not a preference.
+
+1. **A screen that is not a modal takes 95% of the available dynamic viewport width** (the space beside the sidebar, whatever the window is). No fixed maximum width, no narrow column in the middle of an empty page. The admin shell sets this once for every admin page; a page never narrows itself again with its own `max-w-*`, unless the content is one short sentence or a single field.
+2. **A modal is wide enough for what is in it.** It is sized from its content (a form in columns gets a wide modal), never so small that its content is squeezed or has to scroll.
+3. **No scrolling and no squeezing.** No horizontal scrolling of the page or of an inner box, and no vertical scrolling to do what the screen is for. Content is never squeezed until words break in the middle ("Purchas e"), headers collide or numbers are cut. When a table has more columns than the width holds comfortably, it becomes labelled cards at that width; it never shrinks its columns to fit.
+4. **Easy on the eye.** Enough spacing and a readable size, aligned columns, nothing crowded. Check the screen at 1280 by 720 and at 390 wide before calling it done, and say what was seen. This works together with section 19.
+5. **Old screens too.** A screen found breaking this rule is fixed in the change that touches it.
+
+## 21. Every message is brought into view and focused (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Feedback is not a toast and not a pop-up.** An error, a refusal, a saved note or any other result is shown in the page, where it belongs, as `role="alert"` (something went wrong) or `role="status"` (a result or a note).
+2. **When it appears, the screen goes to it and focus moves to it.** A sighted person sees it wherever on the page it is; a keyboard or screen-reader user lands on it and hears it. `FeedbackFocus` (mounted once in the root layout) does this for every such message, new or changed, on every screen; a screen never scrolls or focuses by itself for this. The focused message shows no outline or border of its own; it is the message that is seen, not a frame around it.
+3. **What the helper leaves alone**, and screens must keep to: progress text ends in an ellipsis ("Saving…") and is announced, not focused; a message hidden for screen readers only (`sr-only`); a quiet count or hint marked `data-quiet`; a message behind an open modal dialog (focus stays in the dialog). While someone is typing in a field an error scrolls into view but focus stays with them. A note that is not an answer to something the person just did does not take focus.
+4. **New feedback is not finished** until it is a real alert or status element in the page (not a live region that is always present and empty, unless its text appears when the result does), its words say what happened and what to do, and a test or a look at the screen confirms the screen goes to it.
+5. **Never defeat it.** No `autoFocus` on something else at the same moment, no timer that hides a message before it has been read, no message drawn outside the page flow where the screen cannot scroll to it.
+
+## 22. One list component for every list (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Every screen that lists records uses the shared list** (`src/components/ui/data-list/`): `DataList` draws a **table on a wide screen and a list of cards on a small one**, from one description of the columns, so the two never disagree. A screen never builds its own `<ul>` of links or its own `<table>` for a list. This holds for a list in a tab or a panel of another screen (the documents and movements of an item card) exactly as for a list of its own; `src/components/ui/data-list/adoption.test.ts` fails when a list is built another way and is not named on the shrinking pending list.
+2. **The parts around a list are shared too**: `QuickViews` (one-tap views), `FilterPanel` (search, the few choices always in view, "More filters", how many are in use, Clear all), `FigureTiles` (figures over everything the list matches, not only the page shown), `ExportLinks` (CSV, Excel and PDF of exactly what is on screen), `BulkBar` (steps on ticked rows). A new need is added to these, never copied beside them.
+3. **What a list must have**: server-side search and filters read from an untrusted request, keyset paging ("Show more"), sortable heads, figures for the whole filtered set, downloads for the whole filtered set, a row that is a link (the whole row answers a click), a tick and a bar for steps that make sense on several rows, and honest loading, empty and error states. A column with no value leaves its card detail out; nothing is written as "N/A" or a dash.
+4. **Old lists too.** A list found built another way is moved to the shared list in the change that touches it. The reference screens are the purchase order register and the requisition register.
+
+## 23. Every document is built for 10,000 lines or more (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. Read it again before building or changing any document with lines.
+
+The businesses this system serves raise **a single order, quotation, request for quotation, requisition, invoice, transfer, count or return of 5,000 or 10,000 items or more**, for selling and for buying. A document that works for ten lines and collapses at five thousand is broken, not "not yet optimised". Therefore, for every document with lines:
+
+1. **No cap that a real order would hit.** Never `slice(0, 100)`, `MAX_LINES = 300` or the like as the answer to size. The limit is far above any real document (at least 50,000 lines) and is a stated, tested safety limit, not a design.
+2. **Never draw every line at once.** The shared `LinesWorkspace` (`src/components/ui/lines/`) is the way: lines live on the server and come a page at a time, edits save on their own, a search and a page jump find any line, a pasted list or a spreadsheet is taken in chunks, and a change or a removal reaches every ticked line or every line a search finds. The requisition, purchase order and request for quotation lines are built on it. Lines are shown in pages or in a window that draws only what is on screen (windowing), with a stable row height, so 10,000 lines cost the same to draw as 50. A card per line stacked down the page is forbidden for lines.
+3. **Entry is for speed, not for filling boxes.** Keyboard-first entry (type a code, Enter, quantity, Enter, next), a scanner works, **paste a list or import a spreadsheet** (code, quantity, price) with a clear report of what was taken and what needs fixing, copy a document into another, and add from a catalogue in bulk. Nobody types 5,000 lines one at a time.
+4. **Finding and fixing lines.** Search and filter the lines inside the document (by item, code, a problem, a changed price), jump to a line, edit many at once (set the unit, the tax, a discount or the delivery date on all ticked or all found lines), and remove many at once.
+5. **Totals come from the server and are never worked out by drawing lines.** The screen never loops over all lines on every keystroke; totals and the document's checks are computed on the server (incrementally where they can be) and shown with the page.
+6. **Saving is safe at any size.** Lines are saved in chunks inside one transaction or a staged draft that is never lost; an interrupted save never leaves half a document; the server validates every line again and answers with the line numbers that need fixing, never one message for the whole document. Work in progress survives a closed tab.
+7. **Reading is as fast as writing.** The document opens at once (header and totals first, lines paged in), prints and exports without building the whole thing in the browser, and the PDF/Excel of a 10,000-line document is produced on the server in a bounded time.
+8. **Everything downstream copes too**: converting a quotation to an order, an order to goods received, a requisition to an order, matching an invoice. They work in set-based statements, never a query per line.
+9. **Tested at size.** A document with 10,000 lines is created, found in, edited in bulk, saved, reopened, converted and exported in a test, within stated time limits. A document screen is not finished until that test exists.
+10. **Old documents too.** A document found with a cap, a card-per-line layout or whole-document saves is rebuilt to this rule in the change that touches it, or the gap is named in the hand-over with the reason. It is never copied into a new screen.
+

@@ -25,7 +25,7 @@ function VendorDetailView({ view, reviewSlot, termsSlot }: { view: View; reviewS
   const state = VENDOR_STATUS[v.status] ?? { label: v.status, tone: 'gray' as const };
   const type = VENDOR_TYPES.find((t) => t.id === v.vendorType)?.label ?? v.vendorType;
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={v.legalName}
         intro={

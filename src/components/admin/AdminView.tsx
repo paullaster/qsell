@@ -25,7 +25,6 @@ import {
   type TransactionRecord,
   type ReconciliationLog,
   type DashboardAnalytics,
-  type InventoryLedgerEntry,
   type UserProfile,
 } from '@/types/index';
 import { AdminDashboard } from './AdminDashboard';
@@ -65,7 +64,6 @@ interface AdminViewProps {
   ordersPromise: ReturnType<typeof ordersPageAction>;
   transactionsPromise: Promise<TransactionRecord[]>;
   reconciliationLogsPromise: Promise<ReconciliationLog[]>;
-  inventoryLedgerPromise: Promise<InventoryLedgerEntry[]>;
   userProfilesPromise: Promise<UserProfile[]>;
   onRefreshAll: () => void;
 }
@@ -80,7 +78,6 @@ export function AdminView({
   ordersPromise,
   transactionsPromise,
   reconciliationLogsPromise,
-  inventoryLedgerPromise,
   userProfilesPromise,
   onRefreshAll,
 }: AdminViewProps) {
@@ -211,7 +208,6 @@ export function AdminView({
         <Suspense fallback={<SkeletonTable />}>
           <AdminInventory
             productsPromise={productsPromise}
-            ledgerPromise={inventoryLedgerPromise}
             onRefresh={onRefreshAll}
           />
         </Suspense>

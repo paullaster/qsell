@@ -78,7 +78,7 @@ function BranchesView({ first, may, embedded }: { first: FirstPage; may: boolean
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       {embedded ? (
         <p className="max-w-2xl text-sm text-fg-muted">Each branch can hold its own payment credentials, KRA PIN, and banking details when marked as independent.</p>
       ) : (

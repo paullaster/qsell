@@ -663,12 +663,17 @@ export class CustomerMasterService {
     currency: string;
     /** The days until it falls due, when the kind of sale decides them; otherwise the customer's own payment terms. */
     dueInDays?: number;
+    /** A staff sales order or sales invoice is not paid when it is made, even for a cash customer: it stays open until a receipt settles it. */
+    paidLater?: boolean;
   }): Promise<void> {
     const amount = Math.round(input.amount * 100) / 100;
-    const openReceivable = input.customer.accountType === 'credit';
+    const credit = input.customer.accountType === 'credit';
+    const openReceivable = credit || input.paidLater === true;
     const due = new Date();
     due.setDate(due.getDate() + (input.dueInDays ?? input.customer.paymentTermDays));
-    const description = openReceivable ? 'Credit invoice' : 'Cash invoice';
+    let description = 'Cash invoice';
+    if (credit) description = 'Credit invoice';
+    else if (openReceivable) description = 'Invoice';
 
     // One transaction: the ledger entry, its history, the balance and the transaction-ledger debit
     // either all exist or none do.

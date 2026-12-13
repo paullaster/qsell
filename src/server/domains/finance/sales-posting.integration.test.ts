@@ -137,6 +137,24 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     expect((await rows('invoice')).length).toBe(1);
   });
 
+  it('an order of cartons earns what the cartons were sold for, however many pieces they hold', async () => {
+    const itemTypeId = `it_${run}_u`;
+    await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
+    const id = `prod_${run}_carton`;
+    await db.insert(schema.products).values({ id, sku: `U-${run}`.toUpperCase(), stockCode: `US-${run}`.toUpperCase(), name: 'Tea', slug: `u-${run}`, itemTypeId, price: '120', stockQuantity: 100 } as never);
+    const [carton] = await db.insert(schema.unitsOfMeasure).values({ code: `CT${run}`.toUpperCase().slice(0, 20), name: `Carton ${run}`, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id, code: schema.unitsOfMeasure.code });
+    const c = await customer('credit');
+    // 3 cartons of 12 at 1,300: 36 pieces leave stock, and 3,900 is earned.
+    const o = await order(c, { total: 3900 });
+    await db.insert(schema.orderItems).values({ orderId: o.id, productId: id, productName: 'Tea', sku: 'U', quantity: 36, unitPrice: '108.33', totalPrice: '3900', unitId: required(carton).id, unitCode: required(carton).code, qtyPerUnit: '12', enteredQuantity: 3 } as never);
+    await invoice(c, o, 3900);
+    await fin.salesPosting.processDue();
+    const row = required((await rows('invoice')).find((r) => r.subjectId === o.id));
+    expect(row.status).toBe('posted');
+    expect(await glFor(required(row.registerId))).toEqual([['1210', 3900, 0], ['4100', 0, 3900]]);
+    expect(await reconcile()).toEqual([0]);
+  });
+
   it('items in a posting group of their own earn into that group\'s income account, and the sale still balances to the cent', async () => {
     const overview = await fin.postingSetup.overview(companyId);
     const business = required(overview.business.find((b) => b.code === 'DOMESTIC'));

@@ -14,20 +14,60 @@ test.describe('staff write an order', () => {
     await page.getByRole('link', { name: 'New order' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 2 })).toBeVisible({ timeout: 60_000 });
     await pick(page, page.getByRole('combobox', { name: 'Vendor' }), vendor.legalName.slice(-10), new RegExp(vendor.legalName));
+    // The vendor brings its currency and payment terms; nothing has to be typed for them.
+    await expect(page.getByRole('combobox', { name: 'Currency' })).toHaveValue('KES', { timeout: 30_000 });
+    await expect(page.getByLabel('Payment terms')).toHaveValue(/days|on delivery/i, { timeout: 30_000 });
     await pick(page, page.getByRole('combobox', { name: 'Category' }), cat.categoryName.slice(-10), new RegExp(cat.categoryName));
-    await pick(page, page.getByRole('combobox', { name: 'Currency' }), 'KES', /KES/);
     await page.getByLabel('Why this order is not from a request for quotation').fill('Urgent repair');
-    await page.getByLabel('Description').first().fill('Inverter 5kW');
-    await page.getByLabel('Unit price').first().fill('1000');
-    await page.getByLabel('Tax (%)').first().fill('16');
-    await expect(page.getByText(/Total: 1,?160\.00/)).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    // The details are saved first; the lines are kept as they are written, a page at a time.
+    await page.getByRole('button', { name: 'Save and add lines' }).click();
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
+    const free = page.getByRole('form', { name: 'Add a line that is not a stock item' });
+    await free.getByLabel('A line that is not a stock item').fill('Inverter 5kW');
+    await pick(page, free.getByRole('combobox', { name: 'Unit' }), 'PCS', /PCS/);
+    await free.getByLabel('Unit price').fill('1000');
+    await free.getByRole('button', { name: 'Add' }).click();
+    const line = page.getByTestId('lines-table').locator('[data-line]').first();
+    await expect(line).toBeVisible({ timeout: 30_000 });
+    // The tax is one of the company's own, chosen from a list; nothing is typed for it.
+    await pick(page, line.getByRole('combobox', { name: 'Tax of line 1' }), 'VAT', /16/);
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Total: 1,?160\.00/)).toBeVisible({ timeout: 30_000 });
+    // A discount is a percentage; the total follows from the server's own arithmetic.
+    await line.getByLabel('Discount percentage on line 1').fill('10');
+    await expect(page.getByText(/Total: 1,?044\.00/)).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
     await page.getByRole('button', { name: 'Save and send for approval' }).click();
     await expect(page.getByText('Sent for approval.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/You wrote this order, so someone else must approve it/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('a line for a stock item', () => {
+  test('takes the item’s unit and price, and the price follows when another of its units is chosen', async ({ page }, testInfo) => {
+    test.slow();
+    const tag = attemptTag(testInfo.project.name, testInfo.retry);
+    const vendor = makeVendor(tag, 'approved');
+    const po = makePo(tag, vendor.vendorId, 'stocked');
+    const caseCode = `CS${tag}`.toUpperCase().slice(0, 20);
+    await open(page, '/admin/vendors/orders/new', 'New purchase order');
+    await pick(page, page.getByRole('combobox', { name: 'Vendor' }), vendor.legalName.slice(-10), new RegExp(vendor.legalName));
+    await pick(page, page.getByRole('combobox', { name: 'Category' }), po.categoryName ?? 'x', new RegExp(po.categoryName ?? 'x'));
+    await page.getByLabel('Why this order is not from a request for quotation').fill('Urgent repair');
+    await page.getByRole('button', { name: 'Save and add lines' }).click();
+    await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
+    // The item is found by its name or code; its unit, the price last paid and its tax come with it.
+    await pick(page, page.getByRole('combobox', { name: 'Add a stock item' }), po.productName ?? '', new RegExp(po.productName ?? ''));
+    const line = page.getByTestId('lines-table').locator('[data-line]').first();
+    const unit = line.getByRole('combobox', { name: 'Unit of line 1' });
+    await expect(line.getByLabel(/Unit price of line 1/)).toHaveValue('10.00', { timeout: 30_000 });
+    // Only this item's units are offered; a case of 5 costs five times as much once the price follows.
+    await pick(page, unit, 'CS', new RegExp(caseCode));
+    await expect(unit).toHaveValue(caseCode);
+    await pick(page, unit, 'PCS', /^PCS/);
+    await expect(unit).toHaveValue('PCS');
+    await noHorizontalScroll(page);
   });
 });
 
@@ -42,7 +82,7 @@ test.describe('approving, sending and confirming', () => {
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.getByText('Approved. The order has its number.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: /PO-\d{4}-\d{5}/, level: 2 })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel('Description').first()).toBeDisabled();
+    await expect(page.getByLabel('What line 1 is')).toBeDisabled();
     await page.getByRole('button', { name: 'Send to the vendor' }).click();
     await expect(page.getByText('Sent to the vendor.')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
@@ -154,7 +194,7 @@ test.describe('making orders from an award', () => {
     await page.getByRole('button', { name: `Make the order for ${vendor.legalName}` }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/Made from request RFQ-/)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel('Description').first()).toHaveValue('Inverter 5kW');
+    await expect(page.getByLabel('What line 1 is')).toHaveValue('Inverter 5kW');
     await expect(page.getByLabel('Unit price').first()).toHaveValue('950.00');
     await expect(page.getByLabel('Quantity').first()).toHaveValue('4.000');
     await noHorizontalScroll(page);

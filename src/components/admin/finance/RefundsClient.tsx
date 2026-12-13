@@ -44,7 +44,7 @@ function RefundsView({ initial, report }: { initial: Page; report: Report | null
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Refunds"
         intro="Money paid back to customers. Each one comes out of something the customer is owed, is approved when a workflow says so, and is paid with evidence by someone other than the approver."

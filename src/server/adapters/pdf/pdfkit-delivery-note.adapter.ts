@@ -187,8 +187,9 @@ export function renderDeliveryNotePdf(
         .font('Helvetica-Bold')
         .fontSize(8)
         .text('ITEM', M + 8, y + 6, { lineBreak: false });
-      doc.text('CODE', M + CW * 0.55, y + 6, { lineBreak: false });
-      doc.text('QUANTITY', M, y + 6, { width: CW - 8, align: 'right', lineBreak: false });
+      doc.text('CODE', M + CW * 0.46, y + 6, { lineBreak: false });
+      doc.text('QTY', M + CW * 0.68, y + 6, { width: CW * 0.12 - 8, align: 'right', lineBreak: false });
+      doc.text('UNIT', M + CW * 0.82, y + 6, { width: CW * 0.18 - 8, lineBreak: false });
       y += 20;
       for (const [i, l] of note.lines.entries()) {
         if (y + 24 > H - 150) {
@@ -200,18 +201,19 @@ export function renderDeliveryNotePdf(
           .fillColor(INK)
           .font('Helvetica')
           .fontSize(9)
-          .text(l.name, M + 8, y + 6, { width: CW * 0.5, lineBreak: false, ellipsis: true });
+          .text(l.name, M + 8, y + 6, { width: CW * 0.42, lineBreak: false, ellipsis: true });
         doc
           .fillColor(MUTED)
-          .text(l.sku, M + CW * 0.55, y + 6, {
-            width: CW * 0.25,
+          .text(l.sku, M + CW * 0.46, y + 6, {
+            width: CW * 0.2,
             lineBreak: false,
             ellipsis: true,
           });
         doc
           .fillColor(INK)
           .font('Helvetica-Bold')
-          .text(qty(l.quantity), M, y + 6, { width: CW - 8, align: 'right', lineBreak: false });
+          .text(qty(l.quantity), M + CW * 0.68, y + 6, { width: CW * 0.12 - 8, align: 'right', lineBreak: false });
+        doc.font('Helvetica').text(l.unit, M + CW * 0.82, y + 6, { width: CW * 0.18 - 8, lineBreak: false });
         y += 22;
       }
       doc
@@ -291,10 +293,12 @@ export function deliveryNoteSlip(note: DeliveryNoteDocument): SlipModel {
       ['Tracking', note.courier?.tracking ?? ''],
     ],
     items: note.lines.map((l) => ({
-      description: l.name,
-      quantity: l.sku,
-      amount: qty(l.quantity),
+      description: usable(l.sku) ? `${l.name} (${l.sku})` : l.name,
+      quantity: qty(l.quantity),
+      unit: l.unit,
+      amount: '',
     })),
+    columns: { detail: 'Qty', amount: '' },
     totals: [],
     notes: [
       note.deliverTo.instructions === null ? '' : `Note: ${note.deliverTo.instructions}`,

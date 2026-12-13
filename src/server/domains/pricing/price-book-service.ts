@@ -1,4 +1,5 @@
 import { and, asc, count, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categories, productUnits, products, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { priceItemFor } from './service';
@@ -46,6 +47,8 @@ export interface BookRow {
   name: string;
   brand: string | null;
   category: string | null;
+  /** The unit the prices are for: the item's own. */
+  unit: string;
   /** What the price list or standard price gives one unit, tax left out. */
   listNet: number | null;
   /** After line discounts, tax left out. */
@@ -222,6 +225,7 @@ export class PriceBookService {
       prods.map((p) => p.id),
     );
     const units = await this.unitPrices(companyId, sale, prods);
+    const baseOf = await baseUnitCodes(this.db, prods.map((p) => p.id));
     return prods.map((p, i) => {
       const res = results[i]!;
       const rate = p.taxRate == null ? 0 : Number(p.taxRate);
@@ -240,6 +244,7 @@ export class PriceBookService {
         name: p.name,
         brand: p.brand,
         category: p.category,
+        unit: baseOf.get(p.id) ?? '',
         listNet: res.unitPrice == null ? null : r2(net(res.unitPrice)),
         effectiveNet,
         effectiveUnit: unit == null ? null : r2(unit),
@@ -335,6 +340,7 @@ export class PriceBookService {
       'Product',
       'Brand',
       'Category',
+      'Unit',
       'List price (net)',
       'Price after discounts (net)',
       'Price after discounts (as sold)',
@@ -353,6 +359,7 @@ export class PriceBookService {
         r.name,
         r.brand,
         r.category,
+        r.unit,
         r.listNet,
         r.effectiveNet,
         r.effectiveUnit,

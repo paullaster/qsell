@@ -19,6 +19,7 @@ import { isSalesChannel } from '@/lib/stock';
 import { InventoryReservationService, ONLINE_PAYMENT_METHODS } from '@/server/domains/inventory/reservation-service';
 import { broadcastRealtime } from '@/server/realtime';
 import { businessDate } from '@/server/kernel/numbering/business-date';
+import { refuseNamedBatches } from '@/server/domains/stock/sale-batches';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { productPackages, productUnits, products as productsTable, unitsOfMeasure } from '@/server/db/drizzle/schema';
@@ -121,7 +122,7 @@ export const OrderWriteService = {
       postalCode?: string;
       country: string;
     };
-    items: { productId: string; quantity: number; /** The line is in one of the item's own units (a carton): `quantity` is still in the base unit (what the stock moves), `count` is how many of the unit were asked for, and the writer works out the rest itself (the size of the unit, its price, the exact total). */ unit?: { id: string; count: number }; /** A price typed at the counter for one unit, by someone who may change prices (the caller checks that): it replaces the price list's, within the floors and that person's limit. */ priceOverride?: number; /** A discount typed at the counter (a percentage, or an amount off each unit), by someone who may discount (the caller checks that); the writer checks the company allows it for the branch, then holds the result to the floors and that person's limit. */ manualDiscount?: { kind: 'percent' | 'amount'; value: number }; /** A configurable package: the choices made (ids and counts only), and `quantity` is the servings. */ package?: { picks: RawPick[]; note?: string; groupId?: string } }[];
+    items: { productId: string; quantity: number; /** The batch asked for, by id, for a product followed by batch (checked here: it is this product's, good, unexpired and in stock). */ lotId?: string | null; /** The line is in one of the item's own units (a carton): `quantity` is still in the base unit (what the stock moves), `count` is how many of the unit were asked for, and the writer works out the rest itself (the size of the unit, its price, the exact total). */ unit?: { id: string; count: number }; /** A price typed at the counter for one unit, by someone who may change prices (the caller checks that): it replaces the price list's, within the floors and that person's limit. */ priceOverride?: number; /** A discount typed at the counter (a percentage, or an amount off each unit), by someone who may discount (the caller checks that); the writer checks the company allows it for the branch, then holds the result to the floors and that person's limit. */ manualDiscount?: { kind: 'percent' | 'amount'; value: number }; /** A configurable package: the choices made (ids and counts only), and `quantity` is the servings. */ package?: { picks: RawPick[]; note?: string; groupId?: string } }[];
     quotedItems?: {
       productId: string;
       quantity: number;
@@ -389,6 +390,13 @@ export const OrderWriteService = {
         .where(and(inArray(productPackages.productId, params.items.map((i) => i.productId)), eq(productPackages.isActive, true)))).map((r) => r.productId),
     );
 
+    // A line may ask for a batch. The ask is a claim: the batch must be this product's, good, unexpired and in stock to sell.
+    {
+      const asked = params.items.flatMap((i) => (i.lotId === undefined || i.lotId === null || i.lotId === '' ? [] : [{ productId: i.productId, lotId: i.lotId, quantity: i.quantity }]));
+      const refusal = await refuseNamedBatches(drizzleDb, saleCompanyId, asked, businessDate(), (params.salesModule ?? 'ecommerce') === 'ecommerce' ? 'shop' : 'staff');
+      if (refusal !== null) return { success: false, error: refusal, code: 'invalid_input' };
+    }
+
     for (const [index, item] of params.items.entries()) {
       const prod = catalogProducts.get(item.productId);
       if (prod && packagedIds.has(item.productId) && item.package === undefined) {
@@ -495,6 +503,7 @@ export const OrderWriteService = {
         enteredQuantity: quoted?.enteredQuantity ?? (inUnit === undefined ? null : count),
         qtyPerUnit: quoted?.qtyPerUnit ?? (inUnit === undefined ? null : String(scale)),
         enteredUnitPrice: quoted?.enteredUnitPrice ?? (inUnit === undefined ? null : Math.round((itemTotal / count + Number.EPSILON) * 100) / 100),
+        lotId: item.lotId ?? null,
       });
       pricedLines.push({
         productId: prod.id,
@@ -714,6 +723,7 @@ export const OrderWriteService = {
             imageUrl: l.imageUrl,
             priceTrace: tracedToPackage(l.priceTrace, preparedPackages),
             isGift: l.isGift,
+            lotId: l.lotId ?? null,
           })),
         );
         pricedLines.splice(
@@ -1100,6 +1110,7 @@ export const OrderWriteService = {
         orderNumber: order.orderNumber,
         amount: totalAmount,
         currency: order.currency,
+        paidLater: params.salesModule === 'sales_order' || params.salesModule === 'sales_invoice',
         ...(params.selling === undefined ? {} : { dueInDays: creditDaysFor(params.selling, tradeCustomer.paymentTermDays) }),
       });
     } catch (err) {

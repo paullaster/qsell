@@ -17,9 +17,15 @@ export interface DocLine {
   basePrice?: number | null;
   /** The code of the item's base unit, to show beside the quantity when the line is not in another unit. */
   baseUnit?: string;
+  /** The item is followed by batch, so the line may ask for one. */
+  tracksBatches?: boolean;
+  /** The batch the line asks for. Left empty, the removal rules choose. */
+  lot?: { id: string; code: string };
   /** The line is in a unit of the item (a carton), not its base unit: `quantity` counts that unit, `listPrice` is the price of one of it, and `size` is how many base units it holds. */
   unit?: { id: string; code: string; size: number };
   package?: { picks: unknown[]; note: string; summary: string };
+  /** For a kit or hamper: what it holds, shown under its name. Display only. */
+  kit?: string;
 }
 
 export interface PricedLine {
@@ -35,6 +41,8 @@ export interface Priced {
   subtotal: number;
   tax: number;
   total: number;
+  /** What the goods cost; present only for a person who may see margins. */
+  cost?: number;
   lines: PricedLine[];
 }
 
@@ -51,6 +59,7 @@ export function payloadLine(line: DocLine) {
   return {
     productId: line.productId,
     quantity: quantityOf(line),
+    ...(line.lot === undefined ? {} : { lotId: line.lot.id }),
     ...(line.package === undefined && line.unit !== undefined ? { unitId: line.unit.id } : {}),
     ...(line.package === undefined ? {} : { package: { picks: line.package.picks, note: line.package.note } }),
     ...(line.package === undefined && line.price !== undefined ? { unitPrice: line.price } : {}),

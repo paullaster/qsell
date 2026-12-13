@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, use, useId, useState } from 'react';
+import { Suspense, use, useEffect, useId, useState } from 'react';
 import {
   copyPutawayRuleToDraftAction,
   publishPutawayRuleAction,
@@ -34,6 +34,7 @@ import {
   type TraceLine,
 } from '@/lib/bins-putaway';
 import { STORAGE_CLASS_WORDS } from '@/lib/bins';
+import { VelocityCard } from './VelocityCard';
 import type { Choice } from '@/lib/payment-options';
 
 export interface RuleRights {
@@ -70,7 +71,12 @@ const whenWords = (r: RuleView): string[] => {
 /** The rules that choose the bin arriving stock goes into: written as drafts, tried on an example, then published. */
 export function PutawayRulesPanel({ can }: { can: RuleRights }) {
   const [showStopped, setShowStopped] = useState(false);
-  const [request, setRequest] = useState(() => putawayRulesAction({ state: '' }));
+  // Read after the panel is on the screen: a server function may not be called while a page is first drawn.
+  const [request, setRequest] = useState<ReturnType<typeof putawayRulesAction> | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setRequest(putawayRulesAction({ state: '' })), 0);
+    return () => window.clearTimeout(t);
+  }, []);
   const [notice, setNotice] = useState<Notice>(null);
   const reload = (stopped: boolean) =>
     setRequest(putawayRulesAction({ state: stopped ? 'retired' : '' }));
@@ -86,6 +92,7 @@ export function PutawayRulesPanel({ can }: { can: RuleRights }) {
       {can.manage ? (
         <ProductSettingsCard onSaved={(words) => setNotice({ kind: 'ok', text: words })} />
       ) : null}
+      {can.manage ? <VelocityCard /> : null}
       <Suspense
         fallback={
           <p role="status" className="text-sm text-fg-muted">
@@ -93,12 +100,14 @@ export function PutawayRulesPanel({ can }: { can: RuleRights }) {
           </p>
         }
       >
-        <RulesBody
-          request={request}
-          can={can}
-          onNotice={setNotice}
-          onReload={() => reload(showStopped)}
-        />
+        {request === null ? null : (
+          <RulesBody
+            request={request}
+            can={can}
+            onNotice={setNotice}
+            onReload={() => reload(showStopped)}
+          />
+        )}
       </Suspense>
       <label className="flex min-h-10 items-center gap-2 text-sm text-fg">
         <input

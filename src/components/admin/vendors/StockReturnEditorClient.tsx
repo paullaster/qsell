@@ -1,5 +1,6 @@
 'use client';
 
+import { UnitReadout } from '@/components/ui/UnitReadout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -10,7 +11,7 @@ import { stockReturnLinesProblem } from '@/lib/purchase-return';
 import { Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type View = Extract<Awaited<ReturnType<typeof stockReturnFormAction>>, { ok: true }>['data'];
-interface Line { key: number; product: Choice | null; quantity: string; unitCost: string }
+interface Line { key: number; product: Choice | null; quantity: string; unitCost: string; lotCode: string }
 
 export function StockReturnEditorClient({ viewPromise }: { viewPromise: ReturnType<typeof stockReturnFormAction> }) {
   const res = use(viewPromise);
@@ -25,11 +26,11 @@ function Editor({ view }: { view: View }) {
   const [reason, setReason] = useState<Choice | null>(null);
   const [vendorReference, setVendorReference] = useState('');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<Line[]>([{ key: 1, product: null, quantity: '', unitCost: '' }]);
+  const [lines, setLines] = useState<Line[]>([{ key: 1, product: null, quantity: '', unitCost: '', lotCode: '' }]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const set = (key: number, patch: Partial<Line>) => setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const asked = lines.map((l) => ({ productId: l.product?.id ?? '', quantity: l.quantity, unitCost: l.unitCost }));
+  const asked = lines.map((l) => ({ productId: l.product?.id ?? '', quantity: l.quantity, unitCost: l.unitCost, lotCode: l.lotCode }));
   const problem = stockReturnLinesProblem(asked);
   const save = async () => {
     setBusy(true);
@@ -40,7 +41,7 @@ function Editor({ view }: { view: View }) {
     else router.push(`/admin/vendors/returns/store/${res.data.id}`);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Send stock back" intro="For stock that did not come in on a received goods note here: opening stock, stock found at a count, or goods taken in before the system. Another person posts the return, which takes the stock out." actions={<Link href="/admin/vendors/returns" className={buttonClass}>Back to the returns</Link>} />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-4`} aria-label="Return of stock" onSubmit={(e) => { e.preventDefault(); void save(); }}>
@@ -55,15 +56,17 @@ function Editor({ view }: { view: View }) {
           <legend className="text-xs font-semibold text-fg">What goes back</legend>
           <ul className="space-y-2">
             {lines.map((l, i) => (
-              <li key={l.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line p-2 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
+              <li key={l.key} className="grid grid-cols-1 items-end gap-2 rounded-lg border border-line p-2 sm:grid-cols-[minmax(0,1fr)_7rem_5rem_7rem_9rem_auto]">
                 <ChoicePicker label={`Product ${String(i + 1)}`} source="stock-products" choice={l.product} onChoice={(c) => set(l.key, { product: c })} placeholder="Search a product by name or SKU" />
                 <Field id={`${uid}-q-${String(l.key)}`} label={`Quantity ${String(i + 1)}`}><input id={`${uid}-q-${String(l.key)}`} inputMode="decimal" value={l.quantity} onChange={(e) => set(l.key, { quantity: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
+                <UnitReadout id={`${uid}-u-${String(l.key)}`} label={`Unit ${String(i + 1)}`} choice={l.product} />
                 <Field id={`${uid}-c-${String(l.key)}`} label={`Cost each ${String(i + 1)}`}><input id={`${uid}-c-${String(l.key)}`} inputMode="decimal" value={l.unitCost} onChange={(e) => set(l.key, { unitCost: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
+                <Field id={`${uid}-b-${String(l.key)}`} label={`Batch ${String(i + 1)} (if followed by batch)`}><input id={`${uid}-b-${String(l.key)}`} value={l.lotCode} maxLength={60} onChange={(e) => set(l.key, { lotCode: e.target.value })} className={fieldClass} autoComplete="off" placeholder="Any" /></Field>
                 <button type="button" className={buttonClass} disabled={lines.length === 1} onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))} aria-label={`Remove product ${String(i + 1)}`}>Remove</button>
               </li>
             ))}
           </ul>
-          <button type="button" className={buttonClass} onClick={() => setLines((all) => [...all, { key: Math.max(...all.map((x) => x.key)) + 1, product: null, quantity: '', unitCost: '' }])}>Add a product</button>
+          <button type="button" className={buttonClass} onClick={() => setLines((all) => [...all, { key: Math.max(...all.map((x) => x.key)) + 1, product: null, quantity: '', unitCost: '', lotCode: '' }])}>Add a product</button>
         </fieldset>
         <p className="text-xs text-fg-muted">The cost each is what the stock cost you; it is the value shown on the purchases report. The vendor’s credit note settles the money: record it under Credit memos from vendors.</p>
         {problem !== null && lines.some((l) => l.product !== null) ? <p className="text-xs text-amber-700" role="status">{problem}</p> : null}

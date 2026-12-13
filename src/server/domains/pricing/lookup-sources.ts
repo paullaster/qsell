@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { categories, customerGroups, products } from '@/server/db/drizzle/schema';
 import { PACKAGE_AUDIENCE_CHOICES, PACKAGE_ORDER_MODE_CHOICES, PACKAGE_PRICING_CHOICES, PACKAGE_SLOT_SOURCE_CHOICES, PACKAGE_SHORT_STOCK_CHOICES, PACKAGE_SPLIT_CHOICES, type PackageChoice } from '@/lib/package-choices';
 import { acceptFilters, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
@@ -39,12 +40,12 @@ const packageOptionProducts = tableSource({
   id: products.id,
   label: products.name,
   searchColumns: [products.name, products.sku, products.stockCode],
-  select: { sku: products.sku, onlyInPackages: products.soldOnlyInPackages },
+  select: { sku: products.sku, onlyInPackages: products.soldOnlyInPackages, unit: baseUnitCodeColumn },
   scope: ({ filters }) => {
     acceptFilters(filters, {});
     return [and(...sellable) ?? eq(products.isActive, true)];
   },
-  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.sku), badge: row.onlyInPackages === true ? 'Packages only' : null }),
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.sku), badge: row.onlyInPackages === true ? 'Packages only' : null, meta: unitMeta(row) }),
 });
 
 /** The packages a quote can sell (staff with quote access, not only those who set packages up). */

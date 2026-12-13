@@ -51,7 +51,7 @@ function Body({ initial }: { initial: DayScreen }) {
     if (answer === null) setCancelling(false);
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <p className="text-sm"><Link href="/admin/van-sales/days" className="text-indigo-600 underline">All van days</Link></p>
       <PageHeader title={day.number} intro={`${day.date} · ${day.routeName} (${day.routeCode}), from ${day.branchName}.`} />
       <Message notice={notice} />

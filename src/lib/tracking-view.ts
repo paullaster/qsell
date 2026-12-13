@@ -35,7 +35,7 @@ export const HEADLINE: Record<OrderDeliveryState, string> = {
 export interface TrackedDelivery {
   number: string;
   status: DeliveryStatus;
-  items: { name: string; quantity: number }[];
+  items: { name: string; quantity: number; unit: string }[];
   courier: { name: string; trackingNumber: string | null; /** The courier's own page for the parcel, an https address, when its system gave one. */ trackingUrl: string | null } | null;
   /** Who received it and when, once delivered. */
   receivedBy: string | null;
@@ -65,7 +65,7 @@ export interface TrackedOrder {
   state: OrderDeliveryState;
   deliveries: TrackedDelivery[];
   /** Goods not on any delivery yet. */
-  waiting: { name: string; quantity: number }[];
+  waiting: { name: string; quantity: number; unit: string }[];
   /** For an order that is collected. Never the code: that is shown only to someone who also knows the order's contact. */
   collection: TrackedCollection | null;
 }

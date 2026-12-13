@@ -73,9 +73,9 @@ test.describe('the item card', () => {
     const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
     await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
     await clickUntilVisible(page.getByRole('tab', { name: 'Movements' }), page.getByRole('tabpanel'));
-    const list = page.getByRole('list', { name: 'Stock movements of this item' });
-    await expect(list.locator('[data-movement]').first()).toContainText('Goods received', { timeout: 60_000 });
-    await expect(list.locator('[data-movement]').first()).toContainText('+40');
+    const first = page.locator('[data-row]:visible').first();
+    await expect(first).toContainText('Goods received', { timeout: 60_000 });
+    await expect(first).toContainText('+40');
     await noHorizontalScroll(page);
   });
 
@@ -445,7 +445,10 @@ test.describe('the item card', () => {
     await choice.locator('[data-unit="BOX"]').click();
     await expect(choice.locator('[data-unit="BOX"]')).toHaveAttribute('aria-checked', 'true');
     await expect(choice.locator('[data-unit="BOX"]')).toContainText('1,300');
-    await expect(page.getByTestId('unit-words')).toContainText('108.33 each');
+    // The price at the top follows the unit chosen, and the line under it names what one piece costs.
+    await expect(page.getByTestId('unit-price')).toContainText('1,300');
+    await expect(page.getByTestId('unit-words')).toContainText(/108\.33 per \w+/);
+    await expect(page.getByTestId('unit-words')).not.toContainText('each');
     await expect(page.getByTestId('unit-words')).toContainText('Saves');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
@@ -467,8 +470,7 @@ test.describe('the item card', () => {
     await page.goto('/checkout');
     await expect(page.getByRole('heading', { name: 'Checkout', level: 1 })).toBeVisible({ timeout: 30_000 });
     const summary = page.getByRole('list', { name: 'Items in your order' });
-    await expect(summary).toContainText('2 × ', { timeout: 30_000 });
-    await expect(summary).toContainText('of 12 at', { timeout: 30_000 });
+    await expect(summary).toContainText(/\b2\b.*of 12/, { timeout: 30_000 });
     await expect(summary).toContainText('2,600');
     await noHorizontalScroll(page);
 

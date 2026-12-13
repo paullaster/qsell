@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { landedCostEvents, landedCostLines, landedCosts, products, purchaseOrderLines, rgnLines, rgns, users, vendors } from '@/server/db/drizzle/schema';
+import { landedCostEvents, landedCostLines, landedCosts, products, purchaseOrderLines, rgnLines, rgns, unitsOfMeasure, users, vendors } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { checkLandedCost, costAfter, shareWeight, spread, spreadProblem, type LandedCostForm, type LandedMethod } from '@/lib/landed-cost';
 import { fromCents, toCents } from '@/lib/vendor-payment';
@@ -36,15 +36,18 @@ export class LandedCostService {
   /** The stock lines of a note a charge can be spread over, with what each is worth now. */
   async eligibleLines(db: Tx | DrizzleDb, rgnId: string) {
     const rows = await db
-      .select({ l: rgnLines, productId: purchaseOrderLines.productId, description: purchaseOrderLines.description, unit: purchaseOrderLines.unit, weight: products.weight, volume: products.volumeLitres })
+      .select({ l: rgnLines, productId: purchaseOrderLines.productId, description: purchaseOrderLines.description, unit: purchaseOrderLines.unit, per: purchaseOrderLines.unitSize, ownUnit: unitsOfMeasure.name, weight: products.weight, volume: products.volumeLitres })
       .from(rgnLines)
       .innerJoin(purchaseOrderLines, eq(purchaseOrderLines.id, rgnLines.poLineId))
       .leftJoin(products, eq(products.id, purchaseOrderLines.productId))
+      .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId))
       .where(eq(rgnLines.rgnId, rgnId))
       .orderBy(asc(purchaseOrderLines.position));
     return rows.flatMap((r) => {
-      const qty = Math.round((Number(r.l.accepted) - Number(r.l.returnedQuantity)) * 1000) / 1000;
-      return r.productId === null || r.l.unitCost === null || qty <= 0 ? [] : [{ rgnLineId: r.l.id, productId: r.productId, description: r.description, unit: r.unit, quantity: qty, unitCost: r.l.unitCost, weightKg: r.weight === null ? null : Number(r.weight), volumeLitres: r.volume === null ? null : Number(r.volume) }];
+      // A charge is spread over what is in stock, in the item's own unit, even when the order line was in a case or pack.
+      const per = Number(r.per);
+      const qty = Math.round((Number(r.l.accepted) - Number(r.l.returnedQuantity)) * per * 1000) / 1000;
+      return r.productId === null || r.l.unitCost === null || qty <= 0 ? [] : [{ rgnLineId: r.l.id, productId: r.productId, description: r.description, unit: per === 1 ? r.unit : (r.ownUnit ?? r.unit), quantity: qty, unitCost: per === 1 ? r.l.unitCost : String(Number(r.l.unitCost) / per), weightKg: r.weight === null ? null : Number(r.weight), volumeLitres: r.volume === null ? null : Number(r.volume) }];
     });
   }
 

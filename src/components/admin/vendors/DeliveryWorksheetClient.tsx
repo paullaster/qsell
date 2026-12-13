@@ -103,7 +103,7 @@ function Worksheet({ views }: { views: View[] }) {
 
   if (done !== null) {
     return (
-      <div className="max-w-3xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader title="Delivery received" intro="What happened to the note of each order." actions={<Link href="/admin/vendors/receipts" className={buttonClass}>Received goods notes</Link>} />
         <ul className={`${cardClass} divide-y divide-line`} aria-label="Result for each order">
           {done.map((o) => (
@@ -117,7 +117,7 @@ function Worksheet({ views }: { views: View[] }) {
     );
   }
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="One delivery, several orders" intro={`${first?.vendorName ?? 'The vendor'} delivered goods for ${String(views.length)} orders. Fill in what arrived for each; the delivery note number, date and place are written once.`} actions={<Link href="/admin/vendors/receipts/new" className={buttonClass}>Back to the orders</Link>} />
       <Message notice={notice} />
       {views.map((v, i) => (

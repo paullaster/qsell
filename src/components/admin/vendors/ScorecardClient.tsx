@@ -28,7 +28,7 @@ function Card({ initial }: { initial: Data }) {
     else setNotice({ kind: 'error', text: res.error });
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Vendor scorecard" intro="One score per vendor from what the documents show and what people rate. A vendor with too little behind it gets no score, not a poor one." actions={data.can.manage ? <button type="button" className={buttonClass} onClick={() => setManaging((x) => !x)}>What it is made of</button> : undefined} />
       <Message notice={notice} />
       <div className={`${cardClass} flex flex-wrap items-end gap-3`}>

@@ -109,6 +109,8 @@ describe.skipIf(!has(url))('guest checkout without an email (database)', () => {
   it('does not email an invoice for an order with no email', async () => {
     const result = await checkout();
     const orderId = result.order?.id ?? '';
+    // Paid, so the invoice is due and the only thing missing is where to send it.
+    await db.update(schema.orders).set({ paymentStatus: 'paid' }).where(eq(schema.orders.id, orderId));
     await expect(c.invoices.generateAndEmail(orderId, 'tax_invoice')).rejects.toThrow(/no email address/i);
   });
 });

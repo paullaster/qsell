@@ -86,7 +86,7 @@ function ChartView({ first, can }: { first: FirstPage; can: Can }) {
   const posting = draft?.type.id === 'posting';
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Chart of accounts"
         intro="Every account the books can post to. Control accounts (marked) are posted only by their sub-ledger. Once an account has postings its number, type and currency are frozen."

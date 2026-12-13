@@ -23,7 +23,9 @@ describe('how an invoice stands', () => {
 
   it('names the kinds of invoice', () => {
     expect(INVOICE_KIND_WORDS.tax_invoice).toBe('Tax invoice');
-    expect(isInvoiceKind('proforma')).toBe(true);
+    expect(isInvoiceKind('tax_invoice')).toBe(true);
+    // A proforma is made from a quote, so it is not something an order can be asked for.
+    expect(isInvoiceKind('proforma')).toBe(false);
     expect(isInvoiceKind('receipt')).toBe(false);
   });
 });

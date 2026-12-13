@@ -1,4 +1,5 @@
 import { DISPOSITION_WORDS, ISSUE_MOMENTS, ISSUE_MOMENT_WORDS, RETURN_DISPOSITIONS } from '@/lib/stock-issue';
+import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { courierAccounts, deliveryCosts, stockLocations, orders, orderVisits, branches, customerGroups, deliveryRiderSettings, deliveryRiders, bankAccounts, deliveryRuns, deliveryVehicles, deliveryZones, glAccounts, paymentMethods, products, users } from '@/server/db/drizzle/schema';
@@ -431,12 +432,12 @@ const visitProducts = tableSource({
   id: products.id,
   label: products.name,
   searchColumns: [products.name, products.sku, products.stockCode],
-  select: { sku: products.sku },
+  select: { sku: products.sku, unit: baseUnitCodeColumn },
   scope: ({ filters }) => {
     acceptFilters(filters, {});
     return [and(isNull(products.deletedAt), eq(products.inventoryKind, 'inventory')) ?? sql`false`];
   },
-  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku) === '' ? null : text(row.sku), badge: null }),
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku) === '' ? null : text(row.sku), badge: null, meta: unitMeta(row) }),
 });
 
 /** Where the materials are taken from: the company's open places that hold stock. */

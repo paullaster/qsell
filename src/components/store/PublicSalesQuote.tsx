@@ -1,6 +1,6 @@
 'use client';
 
-import { lineDisplay, lineFromRow, quantityWords } from '@/lib/unit-rules';
+import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, LoaderCircle, XCircle } from 'lucide-react';
 import { keyed } from '@/lib/keyed';
@@ -66,6 +66,7 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
                     <tr role="row" className="block md:table-row">
                       <th role="columnheader" className="p-3">Description</th>
                       <th role="columnheader" className="p-3 text-right">Qty</th>
+                      <th role="columnheader" className="p-3">Unit</th>
                       <th role="columnheader" className="p-3 text-right">Unit price</th>
                       <th role="columnheader" className="p-3 text-right">Amount</th>
                     </tr>
@@ -78,7 +79,8 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
                             <div className="font-medium text-fg-strong">{line.description}</div>
                             <div className="text-xs text-fg-muted">{line.sku}</div>
                           </td>
-                          <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityWords(lineFromRow(line))}</td>
+                          <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityParts(lineFromRow(line)).quantity}</td>
+                          <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3" data-label="Unit">{quantityParts(lineFromRow(line)).unit}</td>
                           <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Unit price">
                             {quote.currency} {lineDisplay(lineFromRow(line)).unitPrice.toFixed(2)}
                           </td>
@@ -97,7 +99,7 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
                       );
                       return [
                         <tr role="row" key={`section-${section.id}`} className="block md:table-row bg-surface-raised">
-                          <td role="cell" colSpan={4} className="block md:table-cell p-3">
+                          <td role="cell" colSpan={5} className="block md:table-cell p-3">
                             <div className="flex justify-between gap-3">
                               <div>
                                 <strong className="text-fg-strong">{section.title}</strong>
@@ -117,7 +119,8 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
                               <div className="font-medium text-fg-strong">{line.description}</div>
                               <div className="text-xs text-fg-muted">{line.sku}</div>
                             </td>
-                            <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityWords(lineFromRow(line))}</td>
+                            <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityParts(lineFromRow(line)).quantity}</td>
+                            <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3" data-label="Unit">{quantityParts(lineFromRow(line)).unit}</td>
                             <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Unit price">
                               {quote.currency} {lineDisplay(lineFromRow(line)).unitPrice.toFixed(2)}
                             </td>

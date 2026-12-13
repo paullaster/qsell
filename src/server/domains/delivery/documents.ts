@@ -62,6 +62,8 @@ export interface DeliveryLineView {
   productId: string;
   productName: string;
   sku: string;
+  /** The unit of measure the item is counted in (its own column wherever the line is shown). */
+  unit: string;
   quantity: number;
   picked: number | null;
   delivered: number;
@@ -265,11 +267,22 @@ export class DeliveryDocuments {
   // ── The steps ────────────────────────────────────────────────────────────────────────────────────────────────────
 
   async release(actor: DocActor, id: string, expectedVersion?: number) {
-    return await this.step(actor, id, 'release', expectedVersion, (_tx, ctx) => {
+    const released = await this.step(actor, id, 'release', expectedVersion, (_tx, ctx) => {
       const problem = orderReadinessProblem(ctx.order, { paidAtDoor: ctx.row.doorAmount !== null });
       if (problem !== null) return Promise.resolve(fail('order_not_ready', problem.message));
       return Promise.resolve({ set: { releasedAt: new Date() } });
     });
+    if (released.ok) {
+      // Where the stock is kept on job lists, releasing for picking makes the pick list. The delivery does not wait on it, and a
+      // list that could not be made is made again from the Tasks screen.
+      try {
+        const { getContainer } = await import('@/server/di/container');
+        await getContainer().stockPicking.createForDelivery(actor.companyId, id, actor.userId);
+      } catch (error) {
+        console.error('[delivery] the pick list could not be made', error);
+      }
+    }
+    return released;
   }
 
   async startPicking(actor: DocActor, id: string, expectedVersion?: number) {
@@ -792,9 +805,10 @@ export class DeliveryDocuments {
     const used = new Set(holdIds.length === 0 ? [] : (await db.select({ id: stockReservations.id, state: stockReservations.state, consumed: stockReservations.consumed, released: stockReservations.released }).from(stockReservations).where(inArray(stockReservations.id, holdIds))).filter((h) => h.state !== 'held' || h.consumed > 0 || h.released > 0).map((h) => h.id));
     const [lines, events, attemptRows] = await Promise.all([
       db
-        .select({ id: deliveryLines.id, productId: deliveryLines.productId, productName: products.name, sku: products.sku, quantity: deliveryLines.quantity, picked: deliveryLines.picked, delivered: deliveryLines.delivered, issued: deliveryLines.issued })
+        .select({ id: deliveryLines.id, productId: deliveryLines.productId, productName: products.name, sku: products.sku, unit: unitsOfMeasure.code, quantity: deliveryLines.quantity, picked: deliveryLines.picked, delivered: deliveryLines.delivered, issued: deliveryLines.issued })
         .from(deliveryLines)
         .innerJoin(products, eq(products.id, deliveryLines.productId))
+        .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId))
         .where(eq(deliveryLines.deliveryId, id))
         .orderBy(asc(products.name), asc(deliveryLines.id)),
       db.select().from(deliveryEvents).where(eq(deliveryEvents.deliveryId, id)).orderBy(asc(deliveryEvents.sequence)),
@@ -849,6 +863,7 @@ export class DeliveryDocuments {
           productId: l.productId,
           productName: l.productName,
           sku: l.sku,
+          unit: l.unit ?? '',
           quantity: num(l.quantity),
           picked: l.picked === null ? null : Number(l.picked),
           delivered: num(l.delivered),

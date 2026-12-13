@@ -22,7 +22,7 @@ import { RecentlyViewed } from '@/components/store/product/RecentlyViewed';
 import { RelatedProducts } from '@/components/store/product/RelatedProducts';
 import { WishlistButton } from '@/components/store/wishlist/WishlistButton';
 import { ShareButton } from '@/components/store/product/ShareButton';
-import { Price } from '@/components/store/Price';
+import { ProductPriceBlock } from '@/components/store/product/ProductPriceBlock';
 import { Rating } from '@/components/store/Rating';
 import { StockBadge } from '@/components/store/StockBadge';
 import { absoluteUrl, breadcrumbJsonLd, jsonLdText, productImages, productJsonLd } from '@/lib/product-seo';
@@ -123,11 +123,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
             </div>
           </div>
 
-          {product.isPackage === true ? null : (
-            <div className="rounded-xl border border-line bg-surface p-4">
-              <Price product={product} size="lg" />
-            </div>
-          )}
+          {product.isPackage === true ? null : <ProductPriceBlock product={product} />}
 
           <div id="buy-panel"><PackageBuyPanel product={product} builder={packageBuilderFor(product.id)} {...(initialUnitId === undefined ? {} : { initialUnitId })} /></div>
 

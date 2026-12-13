@@ -9,6 +9,10 @@ import {
   type BinLocationView,
 } from '@/server/domains/stock/bin-actions';
 import type { AssignmentView } from '@/server/domains/stock/bin-assignments';
+import { pickFaceLevelsAction, refillPickFacesAction } from '@/server/domains/stock/task-actions';
+import type { FaceView } from '@/server/domains/stock/replenishment';
+import { useServerRead } from '@/components/ui/useServerRead';
+import { CategoryBinsPanel } from './CategoryBinsPanel';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { usePagedList } from '@/components/ui/usePagedList';
@@ -39,9 +43,10 @@ const levels = (a: AssignmentView): string =>
   a.minQuantity === null || a.maxQuantity === null
     ? ''
     : `Refill below ${String(a.minQuantity)}, fill to ${String(a.maxQuantity)}`;
+const levelUnit = (a: AssignmentView): string => (levels(a) === '' || a.unit === '' ? '' : `Unit: ${a.unit}`);
 
 /** Which product belongs in which bin of a location: pick faces with their refill levels, default bins and preferred bins. */
-export function PickFacesPanel({ location, may }: { location: BinLocationView; may: boolean }) {
+export function PickFacesPanel({ location, may, mayRefill = false }: { location: BinLocationView; may: boolean; mayRefill?: boolean }) {
   const uid = useId();
   const [query, setQuery] = useState('');
   const [role, setRole] = useState('');
@@ -49,6 +54,9 @@ export function PickFacesPanel({ location, may }: { location: BinLocationView; m
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
+  const faces = useServerRead(() => pickFaceLevelsAction({ locationId: location.id }), location.id);
+  const levelOf = new Map<string, FaceView>(faces.value?.ok === true ? faces.value.data.faces.map((f) => [f.assignmentId, f]) : []);
+  const dueCount = [...levelOf.values()].filter((f) => f.due).length;
   const list = usePagedList<AssignmentView, { query: string; role: string }>({
     load: (filters, cursor) => assignmentsPageAction(location.id, { ...filters, cursor }),
     filters: { query: query.trim(), role },
@@ -58,6 +66,23 @@ export function PickFacesPanel({ location, may }: { location: BinLocationView; m
     setNotice({ kind: 'ok', text });
     setEditing(null);
     list.reload();
+    faces.reload();
+  };
+  const refill = async () => {
+    setBusy(true);
+    setNotice(null);
+    const res = await attempt(refillPickFacesAction({ locationId: location.id }));
+    setBusy(false);
+    if (!res.ok) {
+      setNotice({ kind: 'error', text: res.error });
+      return;
+    }
+    const d = res.data;
+    let text = `${d.lists[0]?.number ?? 'A list'} was made for ${String(d.lists[0]?.tasks ?? 0)} refills.`;
+    if (d.lists.length === 0) text = d.due === 0 ? 'No face is below its minimum.' : 'The faces below their minimum already have a refill on the way.';
+    const shortWords = `${text} ${String(d.short.length)} face${d.short.length === 1 ? '' : 's'} could not be filled from the reserve.`;
+    setNotice({ kind: d.short.length > 0 ? 'error' : 'ok', text: d.short.length > 0 ? shortWords : text });
+    faces.reload();
   };
   const remove = async (a: AssignmentView) => {
     setBusy(true);
@@ -79,18 +104,25 @@ export function PickFacesPanel({ location, may }: { location: BinLocationView; m
   return (
     <div className="space-y-4">
       <Message notice={notice} />
-      {may && editing === null ? (
-        <div>
-          <button
-            type="button"
-            className={primaryClass}
-            onClick={() => {
-              setNotice(null);
-              setEditing('new');
-            }}
-          >
-            Assign a product to a bin
-          </button>
+      {editing === null && (may || mayRefill) ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {may ? (
+            <button
+              type="button"
+              className={primaryClass}
+              onClick={() => {
+                setNotice(null);
+                setEditing('new');
+              }}
+            >
+              Assign a product to a bin
+            </button>
+          ) : null}
+          {mayRefill ? (
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void refill()}>
+              {dueCount > 0 ? `Refill the ${String(dueCount)} face${dueCount === 1 ? '' : 's'} below minimum` : 'Check the faces for a refill'}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {may && editing !== null ? (
@@ -175,6 +207,12 @@ export function PickFacesPanel({ location, may }: { location: BinLocationView; m
                     {ASSIGNMENT_ROLE_WORDS[a.role]}
                   </Chip>
                   {levels(a) === '' ? null : <Chip tone="gray">{levels(a)}</Chip>}
+                  {levelUnit(a) === '' ? null : <Chip tone="gray">{levelUnit(a)}</Chip>}
+                  {levelOf.get(a.id) === undefined ? null : (
+                    <Chip tone={levelOf.get(a.id)?.due === true ? 'amber' : 'green'}>
+                      {`${String(levelOf.get(a.id)?.level ?? 0)} to sell${(levelOf.get(a.id)?.inbound ?? 0) > 0 ? `, ${String(levelOf.get(a.id)?.inbound)} on its way` : ''}${levelOf.get(a.id)?.due === true ? ', below minimum' : ''}`}
+                    </Chip>
+                  )}
                   {a.fixed ? <Chip tone="gray">Kept when empty</Chip> : null}
                   {a.binActive ? null : <Chip tone="amber">Bin retired</Chip>}
                 </p>
@@ -224,6 +262,7 @@ export function PickFacesPanel({ location, may }: { location: BinLocationView; m
           {list.phase === 'more' ? 'Loading…' : 'Show more'}
         </button>
       ) : null}
+      <CategoryBinsPanel location={location} may={may} />
     </div>
   );
 }

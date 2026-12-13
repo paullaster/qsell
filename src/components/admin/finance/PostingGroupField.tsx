@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, use, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { assignPostingGroupAction, postingGroupOfAction } from '@/server/domains/finance/posting-group-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { POSTING_GROUP_WORDS, type PostingGroupKindName } from '@/lib/posting-groups';
@@ -16,18 +16,27 @@ const SOURCE: Record<PostingGroupKindName, string> = { customer: 'pg-customer-gr
  * a change from a date. Left alone, a person is in the kind's default group. The same field on every form, so the rule is the same everywhere.
  */
 export function PostingGroupField({ kind, entityId }: { kind: PostingGroupKindName; entityId: string }) {
-  const [promise, setPromise] = useState(() => postingGroupOfAction({ kind, entityId }));
-  return (
-    <Suspense fallback={<p className="text-sm text-fg-muted">Loading the posting group…</p>}>
-      <FieldBody kind={kind} entityId={entityId} promise={promise} reload={() => setPromise(postingGroupOfAction({ kind, entityId }))} />
-    </Suspense>
-  );
+  // Read after the form is on the screen: a server function may not be called while a page is first drawn.
+  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof postingGroupOfAction>> | null>(null);
+  const reload = useCallback(() => {
+    void postingGroupOfAction({ kind, entityId }).then(setLoaded);
+  }, [kind, entityId]);
+  useEffect(() => {
+    let live = true;
+    void postingGroupOfAction({ kind, entityId }).then((r) => {
+      if (live) setLoaded(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [kind, entityId]);
+  if (loaded === null) return <p className="text-sm text-fg-muted">Loading the posting group…</p>;
+  return <FieldBody kind={kind} entityId={entityId} loaded={loaded} reload={reload} />;
 }
 
-function FieldBody({ kind, entityId, promise, reload }: { kind: PostingGroupKindName; entityId: string; promise: ReturnType<typeof postingGroupOfAction>; reload: () => void }) {
+function FieldBody({ kind, entityId, loaded, reload }: { kind: PostingGroupKindName; entityId: string; loaded: Awaited<ReturnType<typeof postingGroupOfAction>>; reload: () => void }) {
   const uid = useId();
   const words = POSTING_GROUP_WORDS[kind];
-  const loaded = use(promise);
   const [problem, setProblem] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState<Choice | null>(null);

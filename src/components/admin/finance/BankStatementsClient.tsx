@@ -22,7 +22,7 @@ function AccountChip({ blocked, toDo, lastImport }: { blocked: boolean; toDo: nu
 
 function BankStatementsView({ view }: { view: View }) {
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Bank statements"
         intro="Bring in what the bank says, match each line to what we recorded, and close the month when the two agree to the cent."

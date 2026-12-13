@@ -99,7 +99,7 @@ function PostingSetupView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Posting setup"
         intro="Decides which account each kind of posting goes to. Changes take effect from a date you choose; documents already posted keep the setup they were posted with."

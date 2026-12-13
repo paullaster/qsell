@@ -52,7 +52,8 @@ export function PackageOrderAgain({ productId }: { productId: string }) {
         {options.map((option, index) => (
           <li key={`${option.summary}-${String(option.servings)}-${option.note}`} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="order-again-option">
             <div className="min-w-0">
-              <p className="font-medium break-words text-fg-strong">{option.servings} × {option.summary.includes(': ') ? option.summary.slice(option.summary.indexOf(': ') + 2) : option.summary}</p>
+              <p className="font-medium break-words text-fg-strong">{option.summary.includes(': ') ? option.summary.slice(option.summary.indexOf(': ') + 2) : option.summary}</p>
+              <p className="text-xs text-fg-muted">{option.servings} {option.servings === 1 ? 'serving' : 'servings'}</p>
               {option.replaced.map((r) => <p key={r.was} className="text-xs text-amber-700 dark:text-amber-300">{r.now} instead of {r.was}, which is sold out today.</p>)}
               {option.note === '' ? null : <p className="text-xs text-fg-muted">Note: {option.note}</p>}
               <p className="text-xs text-fg-muted">{money(option.total)}</p>

@@ -26,7 +26,7 @@ const REFUND_TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = 
 
 export function SalesReturnsClient({ kind, firstPromise }: { kind: SalesReturnKind; firstPromise: Promise<FirstPage> }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the returns" />}>
         <Loaded kind={kind} firstPromise={firstPromise} />
       </Suspense>

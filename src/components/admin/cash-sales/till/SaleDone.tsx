@@ -193,7 +193,7 @@ function PrintedReceipt({ sale, brand, receiptDiscount, job = null }: { sale: Sa
         // eslint-disable-next-line react/no-array-index-key -- lines can repeat a product at different prices; the order is fixed
         <div key={i}>
           <p>{l.name}</p>
-          <div className="row"><span>{l.quantity} x {kes(l.unitPrice)}</span><span>{kes(l.total)}</span></div>
+          <div className="row"><span>{[String(l.sold.quantity), l.sold.unit, kes(l.sold.unitPrice)].filter((part) => part !== '').join(' ')}</span><span>{kes(l.total)}</span></div>
           {receiptDiscount === 'per_item' && l.discount > 0 ? <div className="row" data-testid="receipt-line-discount"><span>  Discount</span><span>-{kes(l.discount)}</span></div> : null}
         </div>
       ))}

@@ -31,7 +31,7 @@ function Body({ initial }: { initial: VehicleView[] }) {
   };
   const fail = (text: string) => setNotice({ kind: 'error', text });
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Vehicles" intro="The vehicles your riders go out in, and what a run may carry in each: the most weight and the most stops. A run in a vehicle cannot take a delivery that would go over its limits. Leave a limit empty for none; goods with no weight count as nothing." />
       <Message notice={notice} />
       <VehicleForm

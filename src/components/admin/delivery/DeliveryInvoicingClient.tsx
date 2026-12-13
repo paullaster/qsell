@@ -63,7 +63,7 @@ function InvoicingView({ first, may, mayEditProducts }: { first: View; may: bool
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery invoicing" intro="When an order is delivered and you charge for it, KRA needs to know about the delivery too. Choose whether it goes on the same invoice as the products, signed once, or on an invoice of its own, signed separately." />
       <Message notice={notice} />
 

@@ -225,6 +225,20 @@ describe('addCatalogueEntry', () => {
     expect(r.index).toBe(0);
   });
 
+  it('keeps an item added in a carton apart from the same item in its base unit', () => {
+    const carton = { id: 'u-carton', code: 'CTN', perUnit: 12 };
+    const makeUnit = (e: CatalogueEntry): Line & { unitId?: string } => ({
+      ...make(e),
+      ...(e.unit == null ? {} : { unitId: e.unit.id }),
+    });
+    const base = addCatalogueEntry([], entry(), makeUnit, typed).lines;
+    const withCarton = addCatalogueEntry(base, entry({ unit: carton }), makeUnit, typed);
+    expect(withCarton.lines).toHaveLength(2);
+    const again = addCatalogueEntry(withCarton.lines, entry({ unit: carton, quantity: 1 }), makeUnit, typed);
+    expect(again.lines).toHaveLength(2);
+    expect(nth(again.lines, 1).quantity).toBe(3);
+  });
+
   it('adds to the quantity of the same product in the same place', () => {
     const first = addCatalogueEntry([], entry(), make, typed).lines;
     const r = addCatalogueEntry(first, entry({ quantity: 1.5 }), make, typed);

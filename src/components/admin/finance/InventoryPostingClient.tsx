@@ -44,7 +44,7 @@ function InventoryPostingView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock in the books"
         intro="Stock is carried in the general ledger at cost. Goods received build it up, goods sold move their cost into cost of sales, goods that come back from a customer undo that, and counts, write-offs and changes of cost go through the adjustment account. Every change in stock is written down the moment it happens; if the accounts are not set up, it waits here, says why, and goes through once it is fixed."

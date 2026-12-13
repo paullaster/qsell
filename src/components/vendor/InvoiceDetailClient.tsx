@@ -8,6 +8,7 @@ import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { INVOICE_STATE, invoiceTotals, type InvoiceState } from '@/lib/supplier-invoice';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type View = Extract<Awaited<ReturnType<typeof vendorInvoiceAction>>, { ok: true }>['data'];
 
@@ -241,11 +242,11 @@ function Detail({ view }: { view: View }) {
             <div><dt className="text-xs text-fg-muted">Invoice date</dt><dd className="font-medium text-fg-strong">{view.invoiceDate}</dd></div>
             <div><dt className="text-xs text-fg-muted">Payment due</dt><dd className="font-medium text-fg-strong">{view.dueDate === '' ? '—' : view.dueDate}</dd></div>
           </dl>
-          <ol className="divide-y divide-line text-sm" aria-label="Lines">
-            {view.lines.map((l, i) => (
-              <li key={l.id} className="py-2"><p className="font-semibold text-fg-strong">{i + 1}. {l.description}</p><p className="text-fg">{l.quantity} {l.unit} at {l.unitPrice} = <span className="font-semibold">{(Number(l.netAmount) + Number(l.taxAmount)).toFixed(2)}</span> <span className="text-xs text-fg-muted">(tax {l.taxRate}%)</span></p></li>
-            ))}
-          </ol>
+          <DocumentLines
+            label="Lines"
+            money={(n) => n.toFixed(2)}
+            lines={view.lines.map((l) => ({ name: l.description, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitPrice), total: Number(l.netAmount) + Number(l.taxAmount), taxRate: Number(l.taxRate) }))}
+          />
           <p className="text-sm text-fg">Total: <span className="font-semibold">{view.total} {view.currency}</span> <span className="text-xs text-fg-muted">({view.subtotal} plus {view.taxTotal} tax)</span></p>
           {view.invoiceFile === null ? null : <p className="text-sm text-fg">Your invoice: <a className="font-semibold underline" href={`/api/vendor/files/${view.invoiceFile.id}`} target="_blank" rel="noreferrer">{view.invoiceFile.name}</a></p>}
           {view.deliveryNotes.length === 0 ? null : <ul className="text-sm text-fg" aria-label="Delivery notes">{view.deliveryNotes.map((n) => <li key={n.id}>Delivery note {n.noteNo} ({n.noteDate}): <a className="font-semibold underline" href={`/api/vendor/files/${n.fileId}`} target="_blank" rel="noreferrer">{n.fileName}</a></li>)}</ul>}

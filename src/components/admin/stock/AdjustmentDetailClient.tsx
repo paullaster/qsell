@@ -93,7 +93,7 @@ function ReadBody({ detail }: { detail: AdjustmentDetail }) {
   };
   const posted = detail.state === 'posted';
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Adjustment ${detail.number}`}
         intro={

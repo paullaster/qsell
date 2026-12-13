@@ -1,8 +1,11 @@
 import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
+  categories,
   products,
   stockBinAssignments,
+  stockCategoryBins,
   stockBins,
   stockBinTypes,
   stockLocations,
@@ -41,6 +44,8 @@ export interface AssignmentView {
   productId: string;
   productName: string;
   sku: string;
+  /** The unit the product is counted in; the refill levels are in it. */
+  unit: string;
   binId: string;
   binCode: string;
   binTypeName: string;
@@ -96,12 +101,14 @@ export class BinAssignmentService {
       .orderBy(asc(products.name), asc(stockBinAssignments.id))
       .limit(PAGE_SIZE + 1);
     const page = pageOf(rows, PAGE_SIZE, (r) => ({ k: r.productName, id: r.a.id }));
+    const unitOf = await baseUnitCodes(this.db, page.rows.map((r) => r.a.productId));
     return {
       rows: page.rows.map(({ a, productName, sku, binCode, binActive, typeName }) => ({
         id: a.id,
         productId: a.productId,
         productName,
         sku,
+        unit: unitOf.get(a.productId) ?? '',
         binId: a.binId,
         binCode,
         binTypeName: typeName ?? 'Bin',
@@ -325,6 +332,54 @@ export class BinAssignmentService {
           actor: { type: 'user', id: actor },
           inputs: { productId: gone.productId, role: gone.role },
         },
+        tx,
+      );
+    });
+  }
+
+  /** The bin each category's products go to in a location when they have no bin of their own. */
+  async categoryBins(companyId: string, locationId: string): Promise<{ id: string; categoryId: string; categoryName: string; binId: string; binCode: string }[]> {
+    const rows = await this.db
+      .select({ id: stockCategoryBins.id, categoryId: stockCategoryBins.categoryId, categoryName: categories.name, binId: stockCategoryBins.binId, binCode: stockBins.fullCode })
+      .from(stockCategoryBins)
+      .innerJoin(categories, eq(categories.id, stockCategoryBins.categoryId))
+      .innerJoin(stockBins, eq(stockBins.id, stockCategoryBins.binId))
+      .where(and(eq(stockCategoryBins.companyId, companyId), eq(stockCategoryBins.locationId, locationId)))
+      .orderBy(asc(categories.name))
+      .limit(500);
+    return rows;
+  }
+
+  /** Sets, or changes, the bin a category goes to. One per category and location. */
+  async setCategoryBin(companyId: string, locationId: string, categoryId: unknown, binId: unknown, actor: string): Promise<{ id: string }> {
+    if (typeof categoryId !== 'string' || categoryId === '') throw new StockError('Choose the category.', 'BAD_ASSIGNMENT');
+    const [category] = await this.db.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)).limit(1);
+    if (category === undefined) throw new StockError('That category could not be found.', 'NOT_FOUND');
+    const bin = await this.checkBin(companyId, locationId, binId, 'default');
+    return await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(stockCategoryBins)
+        .values({ companyId, locationId, categoryId, binId: bin.id, createdBy: actor })
+        .onConflictDoUpdate({ target: [stockCategoryBins.locationId, stockCategoryBins.categoryId], set: { binId: bin.id, createdBy: actor } })
+        .returning({ id: stockCategoryBins.id });
+      if (row === undefined) throw new StockError('The bin could not be saved.', 'NOT_SAVED');
+      await this.decisionLog.record(
+        { companyId, subject: { type: 'stock_location', id: locationId }, action: 'stock.bins.category_bin_set', actor: { type: 'user', id: actor }, inputs: { categoryId, bin: bin.fullCode } },
+        tx,
+      );
+      return row;
+    });
+  }
+
+  async removeCategoryBin(companyId: string, id: string, actor: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [gone] = await tx
+        .delete(stockCategoryBins)
+        .where(and(eq(stockCategoryBins.companyId, companyId), eq(stockCategoryBins.id, id)))
+        .returning({ locationId: stockCategoryBins.locationId, categoryId: stockCategoryBins.categoryId });
+      if (gone === undefined) throw new StockError('That line could not be found.', 'NOT_FOUND');
+      await this.decisionLog.record(
+        { companyId, subject: { type: 'stock_location', id: gone.locationId }, action: 'stock.bins.category_bin_removed', actor: { type: 'user', id: actor }, inputs: { categoryId: gone.categoryId } },
         tx,
       );
     });

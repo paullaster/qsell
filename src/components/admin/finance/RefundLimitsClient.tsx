@@ -52,7 +52,7 @@ function RefundLimitsView({ view }: { view: View }) {
   );
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Refund limits"
         intro="How fast refunds may be asked for. A customer, a phone number or account, and a person can each only ask for so many refunds, and for so much, in a window. Past a limit the refund is held for approval whatever its amount, or refused."

@@ -117,6 +117,15 @@ import { BinModeService } from '@/server/domains/stock/bin-modes';
 import { BinStockService } from '@/server/domains/stock/bin-stock';
 import { StockLotService } from '@/server/domains/stock/lots';
 import { PutawayRuleService } from '@/server/domains/stock/putaway';
+import { RemovalRuleService } from '@/server/domains/stock/removal-rules';
+import { BinIntegrityService } from '@/server/domains/stock/bin-integrity';
+import { HandlingUnitService } from '@/server/domains/stock/handling-units';
+import { StockTaskService } from '@/server/domains/stock/tasks';
+import { StockPickingService } from '@/server/domains/stock/picking';
+import { ReplenishmentService } from '@/server/domains/stock/replenishment';
+import { CountScheduleService } from '@/server/domains/stock/count-schedules';
+import { BinReportService } from '@/server/domains/stock/bin-reports';
+import { VelocityService } from '@/server/domains/stock/velocity';
 import { StockLedger } from '@/server/domains/stock/ledger';
 import type { StockAvailability } from '@/server/domains/stock/availability';
 import type { StockSettingsService } from '@/server/domains/stock/settings';
@@ -156,6 +165,7 @@ import { PayablesFxService } from '@/server/domains/vendors/payables-fx-service'
 import { EdiService } from '@/server/domains/vendors/edi-service';
 import { ScorecardService } from '@/server/domains/vendors/scorecard-service';
 import { LandedCostService } from '@/server/domains/vendors/landed-cost-service';
+import { PlacesService } from '@/server/domains/places/service';
 import { AsnService } from '@/server/domains/vendors/asn-service';
 import { ContractService } from '@/server/domains/vendors/contract-service';
 import { RequisitionService } from '@/server/domains/vendors/requisition-service';
@@ -280,6 +290,15 @@ export interface AppContainer {
   stockBinStock: BinStockService;
   stockLots: StockLotService;
   stockPutawayRules: PutawayRuleService;
+  stockRemovalRules: RemovalRuleService;
+  stockBinIntegrity: BinIntegrityService;
+  stockTasks: StockTaskService;
+  stockHandlingUnits: HandlingUnitService;
+  stockPicking: StockPickingService;
+  stockReplenishment: ReplenishmentService;
+  stockCountSchedules: CountScheduleService;
+  stockBinReports: BinReportService;
+  stockVelocity: VelocityService;
   stockLedger: StockLedger;
   stockAvailability: StockAvailability;
   stockShadow: StockShadow;
@@ -306,6 +325,8 @@ export interface AppContainer {
   customers: CustomerMasterService;
   /** Vendors: the master record, portal links and events (F-7). */
   vendors: VendorService;
+  /** Countries, counties, cities and towns. */
+  places: PlacesService;
   /** A vendor's own profile, documents and submission (portal side). */
   vendorProfile: VendorProfileService;
   /** Staff review of a submitted profile: verify documents, approve, send back, refuse. */
@@ -667,7 +688,16 @@ export function getContainer(): AppContainer {
   const stockBinStock = new BinStockService(drizzleDb);
   const stockLots = new StockLotService(drizzleDb, decisionLog);
   const stockPutawayRules = new PutawayRuleService(drizzleDb, decisionLog);
+  const stockRemovalRules = new RemovalRuleService(drizzleDb, decisionLog);
+  const stockBinIntegrity = new BinIntegrityService(drizzleDb);
   const stockLedger = new StockLedger(drizzleDb);
+  const stockCounts = new CountService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog });
+  const stockTasks = new StockTaskService(drizzleDb, numbering, decisionLog, stockCounts);
+  const stockHandlingUnits = new HandlingUnitService(drizzleDb, numbering);
+  const stockReplenishment = new ReplenishmentService(drizzleDb, stockTasks);
+  stockTasks.afterPick = async (companyId, locationId, productId, actor) => {
+    await stockReplenishment.scan(companyId, actor, { locationId, productId });
+  };
   const stockShadow = new StockShadow(drizzleDb, stockLocations);
   const geoCompanyId = async (): Promise<string> => (await companySettings.ensureSeeded()).id;
   const geoSettings = new GeoSettingsService(drizzleDb, decisionLog, geoCompanyId);
@@ -874,13 +904,22 @@ export function getContainer(): AppContainer {
     stockBinStock,
     stockLots,
     stockPutawayRules,
+    stockRemovalRules,
+    stockBinIntegrity,
     stockLedger,
     stockAvailability: deliveryServices.stockAvailability,
     stockShadow,
     stockSettings: deliveryServices.stockSettings,
     stockReservations,
     stockTransfers,
-    stockCounts: new CountService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog }),
+    stockCounts,
+    stockTasks,
+    stockHandlingUnits,
+    stockPicking: new StockPickingService(drizzleDb, stockTasks),
+    stockReplenishment,
+    stockCountSchedules: new CountScheduleService(drizzleDb, stockCounts, decisionLog),
+    stockBinReports: new BinReportService(drizzleDb),
+    stockVelocity: new VelocityService(drizzleDb, decisionLog),
     stockAdjustments: new AdjustmentService({ db: drizzleDb, ledger: stockLedger, numbering, decisionLog }),
     stockCutover: new StockCutover(drizzleDb, stockShadow, stockLocations, decisionLog),
     users,
@@ -896,6 +935,7 @@ export function getContainer(): AppContainer {
     dimensionSets,
     customers,
     vendors,
+    places: new PlacesService(drizzleDb),
     vendorProfile: vendorProfileService,
     vendorReview: new VendorReviewService(drizzleDb, vendors, reasonCodes, vendorNotifier),
     vendorFiles,

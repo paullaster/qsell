@@ -198,7 +198,7 @@ function StatementWorkbench({ initial }: { initial: WorkbenchView }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`${acc.code} — ${acc.name}`}
         intro={<span>In our books {acc.currency} <b>{money(view.bookBalance)}</b> · {toDo} {plural(toDo, 'line', 'lines')} to deal with · {view.outstandingCount} of our {plural(view.outstandingCount, 'entry', 'entries')} not on a statement yet</span>}

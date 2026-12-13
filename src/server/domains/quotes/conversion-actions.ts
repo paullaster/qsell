@@ -55,10 +55,12 @@ async function factsFor(id: string, userId: string): Promise<{ facts: Conversion
   return {
     customerName: quote.customerName,
     facts: {
+      kind: quote.documentKind,
       quoteNumber: quote.quoteNumber,
       status: quote.status,
       expired: quote.expired,
       convertedTo,
+      hasCustomer: has(quote.customerName),
       addressComplete: has(address.street) && has(address.city) && has(address.countyOrState) && has(address.country),
       total: Number(quote.totalAmount),
       currency: quote.currency,
@@ -116,7 +118,7 @@ export async function convertQuoteAction(id: string, target: string, payment?: u
     const choice = conversionChoices(found.facts).find((c) => c.target === target);
     if (choice?.available !== true) throw new Error(choice?.reason ?? `This quote cannot become ${TARGET_WORDS[target].label.toLowerCase()}.`);
     const result = await new SalesQuoteService().convert(userId, id, target, target === 'cash_sale' ? readPayment(payment) : undefined);
-    for (const path of ['/admin/quotes', '/admin/orders', '/admin/sales-orders', '/admin/sales-invoices', '/admin/credit-sales', '/admin/cash-sales', '/admin/inventory']) revalidatePath(path);
+    for (const path of ['/admin/quotes', '/admin/orders', '/admin/sales-orders', '/admin/sales-invoices', '/admin/credit-sales', '/admin/cash-sales', '/admin/inventory', '/admin/proforma-invoices/list']) revalidatePath(path);
     return result;
   });
 }

@@ -77,7 +77,7 @@ function UnitCell({ line, shown, canPrice, onPrice }: { line: DocLine; shown: Li
  * it (the payment, the totals, Place order) never moves. Below a wide desktop each line is a card with the same names. The prices come from
  * the server (`priced`); a person who may change a price types it in the unit price box, and a discount has its own small form.
  */
-export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity, onUnit, onPrice, onDiscount, onRemove }: {
+export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity, onUnit, onLot, onPrice, onDiscount, onRemove }: {
   lines: readonly DocLine[];
   priced: Priced | null;
   canPrice: boolean;
@@ -85,19 +85,22 @@ export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity,
   onQuantity: (key: string, quantity: string) => void;
   /** Moves a line to another unit of its item. */
   onUnit: (key: string, choice: Choice | null) => void;
+  /** Asks for a batch of an item followed by batch, or (with nothing) lets the removal rules choose. */
+  onLot?: (key: string, choice: Choice | null) => void;
   onPrice: (key: string, price: number | null) => void;
   onDiscount: (key: string, discount: LineDiscount | null) => void;
   onRemove: (key: string) => void;
 }) {
   const answers = pricedFor(priced, lines);
-  const head = 'xl:sticky xl:top-0 xl:z-10 xl:bg-surface-sunken xl:px-3 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
+  const head = 'xl:bg-surface-sunken xl:px-3 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
   return (
-    <div className="max-h-[52dvh] overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-surface" data-testid="lines-box">
+    <div className="rounded-xl border border-line bg-surface" data-testid="lines-box">
       <table className="block w-full xl:table xl:table-fixed" aria-label="Lines of the document">
         <thead className="hidden xl:table-header-group">
           <tr>
             <th scope="col" className={`${head} text-left`}>Item</th>
             <th scope="col" className={`${head} w-28 text-right`}>Quantity</th>
+            <th scope="col" className={`${head} w-44 text-left`}>Unit</th>
             <th scope="col" className={`${head} w-40 text-right`}>Unit price</th>
             {canDiscount ? <th scope="col" className={`${head} w-44 text-left`}>Discount</th> : null}
             <th scope="col" className={`${head} w-36 text-right`}>Line total</th>
@@ -112,11 +115,12 @@ export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity,
               <tr key={l.key} className="grid grid-cols-2 items-start gap-x-3 gap-y-2 border-b border-line p-3 last:border-b-0 xl:table-row xl:p-0" data-testid="order-line">
                 <td className="col-span-2 min-w-0 xl:table-cell xl:px-3 xl:py-2 xl:align-middle">
                   <p className="font-semibold break-words text-fg-strong">{isPackage ? <Package className="mr-1 inline h-4 w-4" aria-hidden="true" /> : null}{l.name}</p>
-                  {isPackage ? null : (
-                    <div className="mt-1 max-w-48" data-testid="line-unit-picker">
-                      <ChoicePicker label={`Unit of ${l.name}`} hideLabel source="product-units" filters={{ product: l.productId }} choice={{ id: l.unit?.id ?? 'base', label: l.unit?.code ?? l.baseUnit ?? 'Unit' }} onChoice={(c) => onUnit(l.key, c)} clearable={false} placeholder="Unit" />
+                  {l.kit === undefined ? null : <p className="text-xs text-fg-muted">{l.kit}</p>}
+                  {l.tracksBatches === true && onLot !== undefined ? (
+                    <div className="mt-1 max-w-xs" data-testid="line-batch-picker">
+                      <ChoicePicker label={`Batch of ${l.name}`} source="stock-sale-batches" filters={{ product: l.productId }} choice={l.lot === undefined ? null : { id: l.lot.id, label: l.lot.code }} onChoice={(c) => onLot(l.key, c)} placeholder="Soonest expiry first" />
                     </div>
-                  )}
+                  ) : null}
                   {isPackage || l.listPrice === null ? null : <p className={`text-xs ${shown.changed === 'price' ? 'font-semibold text-amber-700' : 'text-fg-muted'}`}>List price {money(l.listPrice)}{l.unit === undefined ? '' : ` per ${l.unit.code}`}{shown.changed === 'price' ? ' · price changed' : ''}</p>}
                 </td>
                 <td className="min-w-0 xl:table-cell xl:px-3 xl:py-2 xl:align-middle">
@@ -124,6 +128,16 @@ export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity,
                     <span className={labelClass}>{isPackage ? 'Servings' : 'Quantity'}</span>
                     <input type="number" inputMode="decimal" min={isPackage ? 1 : 0.001} step={isPackage ? 1 : 'any'} className={inputClass} value={l.quantity} onChange={(e) => onQuantity(l.key, e.target.value)} aria-label={isPackage ? `Servings of ${l.name}` : `Quantity of ${l.name}`} data-testid="line-quantity" onFocus={(e) => e.currentTarget.select()} />
                   </label>
+                </td>
+                <td className="min-w-0 xl:table-cell xl:px-3 xl:py-2 xl:align-middle">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className={labelClass}>Unit</span>
+                    {isPackage ? <span className="h-11" aria-hidden /> : (
+                    <div className="max-w-44" data-testid="line-unit-picker">
+                        <ChoicePicker label={`Unit of ${l.name}`} hideLabel source="product-units" filters={{ product: l.productId }} choice={{ id: l.unit?.id ?? 'base', label: l.unit?.code ?? l.baseUnit ?? 'Unit' }} onChoice={(c) => onUnit(l.key, c)} clearable={false} placeholder="Unit" />
+                      </div>
+                    )}
+                  </div>
                 </td>
                 <td className="min-w-0 xl:table-cell xl:px-3 xl:py-2 xl:align-middle">
                   <div className="flex min-w-0 flex-col gap-1">

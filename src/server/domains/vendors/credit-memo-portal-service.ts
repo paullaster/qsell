@@ -104,6 +104,7 @@ export class CreditMemoPortalService {
       m.fileId === null ? Promise.resolve(undefined) : this.db.select({ id: vendorFiles.id, name: vendorFiles.fileName }).from(vendorFiles).where(eq(vendorFiles.id, m.fileId)).then((r) => r[0]),
     ]);
     const originals = await originalLines(this.db, m.invoiceId, id);
+    const originalUnits = await this.unitsOf(this.db, m.invoiceId);
     const editable = (CREDIT_VENDOR_EDITABLE as readonly string[]).includes(m.state);
     return {
       id: m.id,
@@ -129,7 +130,7 @@ export class CreditMemoPortalService {
       canRecall: canRecallCredit(m.state, m.firstActionAt?.toISOString() ?? null),
       returnReason: m.state === 'returned' ? { label: reasonLabel(m.returnReasonCode ?? 'other'), note: m.returnNote ?? '' } : null,
       rejectReason: m.state === 'rejected' ? { label: reasonLabel(m.rejectReasonCode ?? 'other'), note: m.rejectNote ?? '' } : null,
-      originals: [...originals.values()].map((o) => ({ id: o.id, description: o.description, quantity: o.quantity, unitPrice: money(o.unitPriceCents), taxRate: o.taxRate, net: money(o.netCents), creditedQuantity: o.creditedQuantity, creditedNet: money(o.creditedNetCents) })),
+      originals: [...originals.values()].map((o) => ({ id: o.id, description: o.description, unit: originalUnits.get(o.id) ?? '', quantity: o.quantity, unitPrice: money(o.unitPriceCents), taxRate: o.taxRate, net: money(o.netCents), creditedQuantity: o.creditedQuantity, creditedNet: money(o.creditedNetCents) })),
       lines: lines.map((l) => ({ id: l.id, invoiceLineId: l.invoiceLineId, description: l.description, unit: l.unit, mode: l.mode, quantity: l.quantity, unitPrice: l.unitPrice, netAmount: l.netAmount, taxAmount: l.taxAmount })),
       timeline: events
         .map((e) => ({ event: e.event, at: e.createdAt.toISOString(), note: e.event === 'returned' || e.event === 'rejected' ? (e.reasonText ?? '') : '' }))

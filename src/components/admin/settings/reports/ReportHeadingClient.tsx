@@ -66,7 +66,7 @@ function Body({ initial, moduleCode }: { initial: ReportPrintScreen; moduleCode:
   const plainAlready = same(show, PLAIN_HEADING);
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={title}
         intro={

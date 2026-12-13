@@ -48,7 +48,7 @@ function View({ initial, lastCheck, revaluation, advances }: { initial: Report; 
     setReport(res.data);
   };
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="What we owe" intro="Booked invoices that are still unpaid, by how late they are. Payments and advances not yet set against an invoice are shown apart." actions={<Link href="/admin/vendors/payments" className={buttonClass}>Payments</Link>} />
       <Message notice={notice} />
       <BooksCheck first={lastCheck} />

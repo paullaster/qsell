@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useRef, useState } from 'react';
@@ -157,7 +158,7 @@ function Detail({ view }: { view: View }) {
                       <input type="checkbox" className="mt-1 h-4 w-4" checked={l !== undefined} onChange={(e) => setLine(o.id, e.target.checked ? {} : null)} aria-label={`Credit line ${String(i + 1)}: ${o.description}`} />
                       <span>{i + 1}. {o.description}</span>
                     </label>
-                    <p className="text-xs text-fg-muted">Billed {o.quantity} at {o.unitPrice} (net {o.net}, tax {o.taxRate}%) · credited so far {o.creditedQuantity} / {o.creditedNet}</p>
+                    <p className="text-xs text-fg-muted">Billed {o.quantity}{o.unit === '' ? '' : ` ${o.unit}`} at {o.unitPrice} (net {o.net}, tax {o.taxRate}%) · credited so far {o.creditedQuantity} / {o.creditedNet}</p>
                     {l === undefined ? null : (
                       <div className="mt-2 space-y-2">
                         <div role="group" aria-label={`How to credit line ${String(i + 1)}`} className="flex flex-wrap gap-2">
@@ -193,9 +194,11 @@ function Detail({ view }: { view: View }) {
       ) : (
         <section className={`${cardClass} space-y-3`} aria-label="The credit note">
           <p className="text-sm text-fg">{view.reason}</p>
-          <ol className="divide-y divide-line text-sm" aria-label="Lines">
-            {view.lines.map((l, i) => <li key={l.id} className="py-2"><p className="font-semibold text-fg-strong">{i + 1}. {l.description}</p><p className="text-fg">{l.mode === 'quantity' ? `${l.quantity} ${l.unit} at ${l.unitPrice}` : `${l.unitPrice} a unit too high on ${l.quantity} ${l.unit}`} = <span className="font-semibold">{(Number(l.netAmount) + Number(l.taxAmount)).toFixed(2)}</span></p></li>)}
-          </ol>
+          <DocumentLines
+            label="Lines"
+            money={(n) => n.toFixed(2)}
+            lines={view.lines.map((l) => ({ name: l.description, quantity: l.quantity, unit: l.unit, unitPrice: Number(l.unitPrice), total: Number(l.netAmount) + Number(l.taxAmount), ...(l.mode === 'quantity' ? {} : { note: 'The price billed was too high on each unit.' }) }))}
+          />
           <p className="text-sm text-fg">Total: <span className="font-semibold">{view.total} {view.currency}</span> <span className="text-xs text-fg-muted">({view.subtotal} plus {view.taxTotal} tax)</span></p>
           {view.file === null ? null : <p className="text-sm text-fg">Your credit note: <a className="font-semibold underline" href={`/api/vendor/files/${view.file.id}`} target="_blank" rel="noreferrer">{view.file.name}</a></p>}
           {view.canRecall ? <div className="space-y-1"><p className="text-xs text-fg-muted">Nobody has opened this credit note yet, so you can take it back, change it and send it again.</p><InlineConfirm label={`Take back credit note ${view.vendorCreditNo}`} action="Take it back" confirm="Yes, take it back" busy={busy} onConfirm={() => void act(recallCreditAction(view.id), 'You took the credit note back. It is a draft again.')} /></div> : null}

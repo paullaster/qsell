@@ -80,7 +80,7 @@ export default function DocsIndexPage() {
       {/* Hero & Version Stamp Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-surface to-surface-raised p-6 shadow-xs sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-3">
+          <div className="w-full space-y-3">
 
             <h1 className="text-2xl font-extrabold tracking-tight text-fg-strong sm:text-3xl">
               QSell Manual

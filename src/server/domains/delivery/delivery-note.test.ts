@@ -10,14 +10,14 @@ const view = (over: Partial<DeliveryView> = {}): DeliveryView => ({
     id: 'd1', number: 'DLV-26-0000000007', orderId: 'o1', orderNumber: 'ORD-77', customerName: 'Wanjiru Buyer', method: 'own_fleet', status: 'ready', statusWords: 'Ready', branch: { id: 'b1', name: 'Westlands Branch' },
     destination: { pin: null, address: { area: 'Westlands', town: 'Nairobi', county: 'Nairobi' }, positionFrom: 'address', approximate: true },
     street: null, recipientName: null, recipientPhone: null, notes: 'Gate code 4411', courierName: null, trackingNumber: null, receivedBy: null, failedAttempts: 0, version: 3, createdAt: '2026-11-03T09:00:00Z', releasedAt: null, dispatchedAt: null, deliveredAt: null,
-    lines: [{ id: 'l1', productId: 'p1', productName: 'Salt 500g', sku: 'SALT-500', quantity: 5, picked: 4, delivered: 0, issued: 0, back: null }, { id: 'l2', productId: 'p2', productName: 'Rice 5kg', sku: 'RICE-5', quantity: 2, picked: 0, delivered: 0, issued: 0, back: null }],
+    lines: [{ id: 'l1', productId: 'p1', productName: 'Salt 500g', sku: 'SALT-500', unit: 'PCS', quantity: 5, picked: 4, delivered: 0, issued: 0, back: null }, { id: 'l2', productId: 'p2', productName: 'Rice 5kg', sku: 'RICE-5', unit: 'KG', quantity: 2, picked: 0, delivered: 0, issued: 0, back: null }],
     events: [], attempts: [], hasCode: false, scheduledFor: null, door: null, actions: [], ...over,
   });
 
 describe('the delivery note', () => {
   it('carries what was picked (or planned), to whom, where, with the order street and phone when the delivery has none of its own', () => {
     const n = buildDeliveryNote(view(), { customerPhone: '0711000000', street: '1 Moi Avenue' }, company, '2026-11-04');
-    expect(n.lines).toEqual([{ sku: 'SALT-500', name: 'Salt 500g', quantity: 4 }]);
+    expect(n.lines).toEqual([{ sku: 'SALT-500', name: 'Salt 500g', quantity: 4, unit: 'PCS' }]);
     expect(n.deliverTo).toEqual({ name: 'Wanjiru Buyer', phone: '0711000000', address: ['1 Moi Avenue', 'Westlands', 'Nairobi', 'Nairobi'], instructions: 'Gate code 4411' });
     expect(n.courier).toBeNull();
     expect(n.printedOn).toBe('2026-11-04');
@@ -46,7 +46,7 @@ describe('the delivery note', () => {
     const one = await renderDeliveryNotePdf(buildDeliveryNote(view(), { customerPhone: '0711000000', street: '1 Moi Avenue' }, company, '2026-11-04'));
     expect(one.subarray(0, 5).toString()).toBe('%PDF-');
     expect(one.length).toBeGreaterThan(1500);
-    const lines = Array.from({ length: 60 }, (_, i) => ({ id: `l${String(i)}`, productId: `p${String(i)}`, productName: `Product ${String(i)}`, sku: `SKU-${String(i)}`, quantity: 1, picked: 1, delivered: 0, issued: 0, back: null }));
+    const lines = Array.from({ length: 60 }, (_, i) => ({ id: `l${String(i)}`, productId: `p${String(i)}`, productName: `Product ${String(i)}`, sku: `SKU-${String(i)}`, unit: 'PCS', quantity: 1, picked: 1, delivered: 0, issued: 0, back: null }));
     const many = await renderDeliveryNotePdf(buildDeliveryNote(view({ lines }), { customerPhone: null, street: null }, company, '2026-11-04'));
     expect(many.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0).toBeGreaterThan(1);
   });

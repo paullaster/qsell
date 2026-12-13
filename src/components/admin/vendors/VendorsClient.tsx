@@ -64,7 +64,7 @@ function VendorsView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Vendors"
         intro="The businesses you buy from. A vendor registers itself in the vendor portal and is reviewed before it becomes active; you can also add one yourself."

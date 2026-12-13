@@ -71,6 +71,8 @@ export interface StockReturnLineForm {
   productId: string;
   quantity: string;
   unitCost: string;
+  /** For a product followed by batch: the batch the goods go back from. */
+  lotCode?: string;
 }
 
 const COST = /^\d{1,10}(\.\d{1,4})?$/;
@@ -83,8 +85,10 @@ export function stockReturnLinesProblem(lines: readonly StockReturnLineForm[]): 
   for (const [i, l] of lines.entries()) {
     const at = `Line ${String(i + 1)}`;
     if (l.productId === '') return `${at}: choose the product.`;
-    if (seen.has(l.productId)) return `${at}: this product is on the return twice.`;
-    seen.add(l.productId);
+    const lot = (l.lotCode ?? '').trim().toLowerCase();
+    if (lot.length > 60) return `${at}: the batch number is at most 60 characters.`;
+    if (seen.has(`${l.productId}|${lot}`)) return `${at}: this ${lot === '' ? 'product' : 'product and batch'} is on the return twice.`;
+    seen.add(`${l.productId}|${lot}`);
     if (!quantityOk(l.quantity)) return `${at}: the quantity must be a number above zero with at most 3 decimals.`;
     if (!COST.test(l.unitCost.trim())) return `${at}: the cost per unit must be a number, 0 or more.`;
   }

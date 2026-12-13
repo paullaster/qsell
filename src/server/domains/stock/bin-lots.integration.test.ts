@@ -151,8 +151,8 @@ describe.skipIf(!has(url))('batches and expiry (database)', () => {
     requirePermission.mockResolvedValue('user-1');
   });
   afterAll(async () => {
-    if (madeProducts.length > 0)
-      await db.delete(schema.products).where(inArray(schema.products.id, madeProducts));
+    // A product whose batch has stock history cannot be deleted (the ledger keeps it), so each is tried alone and the ones that are kept stay.
+    for (const id of madeProducts) await db.delete(schema.products).where(inArray(schema.products.id, [id])).catch(() => undefined);
     await settleFinanceBacklog(c.finance);
   }, 120_000);
   beforeEach(() => {

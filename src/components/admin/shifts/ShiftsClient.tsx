@@ -17,7 +17,7 @@ type Notice = { kind: 'ok' | 'error'; text: string } | null;
 
 export function ShiftsClient({ firstPromise }: { firstPromise: Promise<First> }) {
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the shifts" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>

@@ -30,7 +30,7 @@ export function AdjustmentRulesClient({ firstPromise }: { firstPromise: ReturnTy
 
 function Body({ initial }: { initial: AdjustmentSettingsView }) {
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Adjustment rules" intro="When a second person has to agree to a stock adjustment, what may be typed, and the reasons people choose from." />
       <PolicyForm initial={initial.policy} />
       <Reasons initial={initial.reasons} />

@@ -25,6 +25,7 @@ export function CartPane({
   busy,
   onStep,
   onUnit,
+  onLot,
   onQuantity,
   canPrice,
   onPrice,
@@ -45,6 +46,8 @@ export function CartPane({
   busy: boolean;
   onStep: (key: string, step: 1 | -1) => void;
   onUnit: (key: string, unitId: string | null) => void;
+  /** Asks for a batch of an item followed by batch, or lets the rules choose. Left out where the till cannot ask the server (no signal). */
+  onLot?: (key: string, lot: { id: string; code: string } | null) => void;
   onQuantity: (key: string, quantity: number) => void;
   /** The person may change an item's price while selling. */
   canPrice: boolean;
@@ -139,6 +142,7 @@ export function CartPane({
                       <input aria-label={`Quantity of ${l.name}`} type="number" inputMode="decimal" min={0} step="any" className="h-10 w-14 border-x border-line bg-surface text-center text-sm font-bold text-fg-strong focus:outline-none" value={l.quantity} onChange={(e) => onQuantity(l.key, Number(e.target.value))} />
                       <button type="button" aria-label={`One more ${l.name}`} className="inline-flex size-10 items-center justify-center rounded-r-lg hover:bg-hover" onClick={() => onStep(l.key, 1)}><Plus className="size-4" aria-hidden /></button>
                     </div>
+                    <span className="shrink-0 text-xs font-semibold text-fg-muted" data-testid="line-unit-code">{l.unit?.code ?? l.unitCode ?? ''}</span>
                     {priceCell(l, p?.unit ?? null)}
                     {l.price === undefined || editingPrice?.key === l.key ? null : <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover" aria-label={`Back to the list price of ${l.name}`} title="Back to the list price" data-testid="price-reset" onClick={() => onPrice(l.key, null)}><RotateCcw className="size-4" aria-hidden /></button>}
                     <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-red-700" aria-label={`Remove ${l.name}`} onClick={() => onRemove(l.key)}><Trash2 className="size-4" aria-hidden /></button>
@@ -152,6 +156,11 @@ export function CartPane({
                       ))}
                     </div>
                   )}
+                  {l.tracksBatches === true && onLot !== undefined ? (
+                    <div className="max-w-xs" data-testid="line-batch-picker">
+                      <ChoicePicker label={`Batch of ${l.name}`} source="stock-sale-batches" filters={{ product: l.productId }} choice={l.lot === undefined ? null : { id: l.lot.id, label: l.lot.code }} onChoice={(c) => onLot(l.key, c === null ? null : { id: c.id, code: c.label })} placeholder="Soonest expiry first" />
+                    </div>
+                  ) : null}
                   {canDiscount && l.package === undefined ? <DiscountEditor name={l.name} discount={l.discount} onChange={(next) => onDiscount(l.key, next)} /> : null}
                 </li>
               );

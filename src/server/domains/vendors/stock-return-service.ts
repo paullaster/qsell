@@ -1,4 +1,5 @@
 import type { VendorNotifier } from './notifier';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { products, users, vendorStockReturnLines, vendorStockReturns, vendors } from '@/server/db/drizzle/schema';
@@ -56,7 +57,7 @@ export class StockReturnService {
         await tx.delete(vendorStockReturnLines).where(eq(vendorStockReturnLines.returnId, id));
       }
       if (returnId === null) throw new FinanceError('FAILED', 'The return could not be saved.');
-      await tx.insert(vendorStockReturnLines).values(lines.map((l) => ({ returnId, productId: l.productId, quantity: String(Math.round(Number(l.quantity) * 1000) / 1000), unitCost: l.unitCost.trim() })));
+      await tx.insert(vendorStockReturnLines).values(lines.map((l) => ({ returnId, productId: l.productId, quantity: String(Math.round(Number(l.quantity) * 1000) / 1000), unitCost: l.unitCost.trim(), lotCode: trimToNull(l.lotCode ?? '') })));
       return { id: returnId };
     });
   }
@@ -90,7 +91,7 @@ export class StockReturnService {
         const [p] = await tx.select({ stock: products.stockQuantity, name: products.name }).from(products).where(eq(products.id, l.productId)).for('update');
         if (p === undefined) throw new FinanceError('NOT_FOUND', 'A product of this return no longer exists.');
         if (p.stock < qty) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${String(qty)} cannot go back.`);
-        await applyStockDelta(tx, { productId: l.productId, delta: -qty, changeType: 'stock_return_to_vendor', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Stock returned to the vendor on ${number}: ${String(qty)}.` });
+        await applyStockDelta(tx, { productId: l.productId, delta: -qty, changeType: 'stock_return_to_vendor', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Stock returned to the vendor on ${number}: ${String(qty)}${l.lotCode === null ? '' : `, batch ${l.lotCode}`}.`, ...(l.lotCode === null ? {} : { fromLot: l.lotCode }) });
       }
       await tx.update(vendorStockReturns).set({ status: 'posted', number, postedBy: ctx.actor.id, postedAt: now, updatedAt: now }).where(eq(vendorStockReturns.id, id));
       return { number, vendorId: r.vendorId, reason: r.reason };
@@ -120,6 +121,7 @@ export class StockReturnService {
       .from(vendorStockReturnLines)
       .innerJoin(products, eq(products.id, vendorStockReturnLines.productId))
       .where(eq(vendorStockReturnLines.returnId, id));
+    const unitOf = await baseUnitCodes(this.db, lines.map((x) => x.l.productId));
     const ids = [head.r.createdBy, head.r.postedBy].filter((x): x is string => x !== null && /^[0-9a-f-]{36}$/i.test(x));
     const names = new Map((ids.length === 0 ? [] : await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, ids))).map((u) => [u.id, u.name]));
     const who = (x: string | null): string | null => (x === null ? null : (names.get(x) ?? 'Someone'));
@@ -127,7 +129,7 @@ export class StockReturnService {
     return {
       ret: { id: r.id, number: r.number, status: r.status, vendorId: r.vendorId, returnDate: r.returnDate, reason: r.reason, vendorReference: r.vendorReference, notes: r.notes, cancelReason: r.cancelReason, createdBy: r.createdBy },
       vendor: head.vendor,
-      lines: lines.map((x) => ({ id: x.l.id, productId: x.l.productId, name: x.name, sku: x.sku, quantity: x.l.quantity, unitCost: x.l.unitCost })),
+      lines: lines.map((x) => ({ id: x.l.id, productId: x.l.productId, name: x.name, sku: x.sku, quantity: x.l.quantity, unit: unitOf.get(x.l.productId) ?? '', unitCost: x.l.unitCost })),
       createdName: who(r.createdBy),
       postedName: who(r.postedBy),
     };

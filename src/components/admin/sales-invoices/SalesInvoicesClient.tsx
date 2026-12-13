@@ -16,19 +16,18 @@ import { SalesInvoiceDetail } from './SalesInvoiceDetail';
 import { useDate } from '@/components/business-time';
 
 type FirstPage = Awaited<ReturnType<typeof salesInvoicesPageAction>>;
-type Kind = '' | 'tax_invoice' | 'tax_invoice_part' | 'proforma' | 'delivery_invoice';
+type Kind = '' | 'tax_invoice' | 'tax_invoice_part' | 'delivery_invoice';
 
 const KINDS: readonly { value: Kind; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'tax_invoice', label: 'Tax invoices' },
   { value: 'tax_invoice_part', label: 'Part invoices' },
-  { value: 'proforma', label: 'Proforma' },
   { value: 'delivery_invoice', label: 'Delivery' },
 ];
 
 export function SalesInvoicesClient({ firstPromise }: { firstPromise: Promise<FirstPage> }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the invoices" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>

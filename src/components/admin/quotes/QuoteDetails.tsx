@@ -1,7 +1,7 @@
 'use client';
 
-import { lineDisplay, lineFromRow, quantityWords } from '@/lib/unit-rules';
-import { BadgeCheck, Ban, Check, FilePlus2, ShoppingCart, Files, X } from 'lucide-react';
+import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
+import { BadgeCheck, Ban, Check, FilePlus2, Mail, Receipt, ShoppingCart, Files, X } from 'lucide-react';
 
 import type { SalesQuote } from '@/server/domains/quotes/service';
 
@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ProductEditLink } from '@/components/admin/ProductEditLink';
 import { hasText, joinPresent, money, orElse } from '@/lib/quote-display';
 import { statusText } from '@/lib/quote-statuses';
+import { PROFORMA_STATE_WORDS, proformaRefusal } from '@/lib/proforma';
 import { useDate, useWhen } from '@/components/business-time';
 
 export function QuoteDetails({
@@ -29,6 +30,9 @@ export function QuoteDetails({
   onRevise,
   onConvert,
   onPreview,
+  canProforma = false,
+  onProformaPdf,
+  onProformaEmail,
 }: {
   quote: SalesQuote;
   canApprove: boolean;
@@ -50,10 +54,17 @@ export function QuoteDetails({
   onRevise: () => void;
   onConvert: () => void;
   onPreview: () => void;
+  /** The person may change quotes, so they may make the proforma invoice and send it. Anyone who can read quotes can download one that exists. */
+  canProforma?: boolean;
+  onProformaPdf?: () => void;
+  onProformaEmail?: () => void;
 }) {
   const when = useWhen();
   const date = useDate();
   const floorMiss = Number(quote.grossMarginPercent) < Number(quote.minimumMarginPercent);
+  const proforma = quote.proforma;
+  // A proforma can be made and given out only while the quote is still a quote; the same rule the server holds.
+  const proformaOpen = proforma === null ? proformaRefusal({ quoteStatus: quote.status, approvalStatus: quote.approvalStatus, orderId: quote.convertedOrderId, settledBy: null, validUntil: quote.validUntil }, new Date()) === null : proforma.state === 'open';
   return (
     <Modal title={`${quote.quoteNumber} · ${statusText(quote.status)}`} onClose={onClose} extraWide>
       <div className="space-y-5">
@@ -93,6 +104,13 @@ export function QuoteDetails({
             value={money(Number(quote.totalAmount), quote.currency)}
             detail={`Valid until ${quote.validUntil ? date(quote.validUntil) : 'no expiry'}`}
           />
+          {proforma === null ? null : (
+            <Summary
+              label="Proforma invoice"
+              value={proforma.proformaNumber}
+              detail={`${PROFORMA_STATE_WORDS[proforma.state].label}${proforma.emailedAt === null ? '' : ` · emailed ${when(proforma.emailedAt)}`}`}
+            />
+          )}
           <Summary
             label="Internal gross margin"
             value={`${Number(quote.grossMarginPercent).toFixed(1)}%`}
@@ -156,6 +174,7 @@ export function QuoteDetails({
               <tr role="row" className="block md:table-row">
                 <th role="columnheader" className="p-3">Item</th>
                 <th role="columnheader" className="p-3 text-right">Qty</th>
+                <th role="columnheader" className="p-3">Unit</th>
                 <th role="columnheader" className="p-3 text-right">Price</th>
                 <th role="columnheader" className="p-3 text-right">Cost (internal)</th>
                 <th role="columnheader" className="p-3 text-right">Margin (internal)</th>
@@ -180,7 +199,8 @@ export function QuoteDetails({
                           {line.sku} · tax {Number(line.taxRate)}%
                         </div>
                       </td>
-                      <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityWords(lineFromRow(line))}</td>
+                      <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityParts(lineFromRow(line)).quantity}</td>
+                      <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3" data-label="Unit">{quantityParts(lineFromRow(line)).unit}</td>
                       <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Price">
                         {money(lineDisplay(lineFromRow(line)).unitPrice, quote.currency)}
                       </td>
@@ -202,7 +222,7 @@ export function QuoteDetails({
                 );
                 return [
                   <tr role="row" key={`section-${section.id}`} className="block md:table-row bg-surface-raised">
-                    <td role="cell" colSpan={6} className="block md:table-cell p-3">
+                    <td role="cell" colSpan={7} className="block md:table-cell p-3">
                       <div className="flex items-center justify-between gap-3">
                         <div>
                           <strong className="text-fg-strong">{section.title}</strong>
@@ -231,7 +251,8 @@ export function QuoteDetails({
                             {line.sku} · tax {Number(line.taxRate)}%
                           </div>
                         </td>
-                        <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityWords(lineFromRow(line))}</td>
+                        <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Qty">{quantityParts(lineFromRow(line)).quantity}</td>
+                        <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3" data-label="Unit">{quantityParts(lineFromRow(line)).unit}</td>
                         <td role="cell" className="before:mr-2 before:text-xs before:font-normal before:text-fg-muted before:content-[attr(data-label)] md:before:hidden block md:table-cell p-3 md:text-right" data-label="Price">
                           {money(lineDisplay(lineFromRow(line)).unitPrice, quote.currency)}
                         </td>
@@ -287,6 +308,16 @@ export function QuoteDetails({
           >
             Preview customer PDF
           </ActionButton>
+          {proformaOpen && onProformaPdf !== undefined && (proforma !== null || canProforma) && (
+            <ActionButton onClick={onProformaPdf} disabled={busy} icon={<Receipt className="h-4 w-4" />}>
+              Proforma invoice PDF
+            </ActionButton>
+          )}
+          {proformaOpen && onProformaEmail !== undefined && canProforma && (
+            <ActionButton onClick={onProformaEmail} disabled={busy} icon={<Mail className="h-4 w-4" />}>
+              Email proforma invoice
+            </ActionButton>
+          )}
           {quote.approvalManagedBy === 'workflow' && quote.approvalStatus === 'draft' && (
             <ActionButton
               onClick={onResubmit}

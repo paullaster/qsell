@@ -39,7 +39,7 @@ function QueueView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Prequalification applications" intro="Applications waiting to be evaluated by default. Filter to see qualified, refused or suspended vendors." actions={<Link href="/admin/vendors/categories" className="text-sm font-semibold text-indigo-600 hover:underline">Categories</Link>} />
       <div className={`${cardClass} max-w-xs`}>
         <ChoicePicker label="Show" source="prequal-statuses" choice={status} onChoice={(c) => { setStatus(c); void load(c, null, false); }} placeholder="Waiting for evaluation" />

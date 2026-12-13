@@ -91,7 +91,7 @@ function Cell({ ql, alt, lowest }: { ql: QuoteLine | undefined; alt: QuoteLine[]
 function Sealed({ rfqId, view }: { rfqId: string; view: Extract<View, { sealed: true }> }) {
   const when = useWhen();
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Quotes" actions={<Link href={`/admin/vendors/rfqs/${rfqId}`} className={buttonClass}>Back to the request</Link>} />
       <section className={cardClass} aria-label="Sealed quotes">
         <p className="text-sm font-semibold text-fg-strong">The quotes are sealed.</p>
@@ -141,20 +141,22 @@ function Quotes({ rfqId, view }: { rfqId: string; view: Open }) {
   const allocations = Object.entries(pick).flatMap(([rfqLineId, list]) => list.map((c) => ({ rfqLineId, vendorId: c.vendorId, quantity: c.quantity })));
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Quotes and comparison" intro="Prices in the request’s currency. The lowest price on each line is marked, and the lowest complete quote is marked in the totals." actions={<Link href={`/admin/vendors/rfqs/${rfqId}`} className={buttonClass}>Back to the request</Link>} />
       <Message notice={notice} />
 
       <section className={`${cardClass} overflow-x-auto`} aria-label="Comparison">
         <table className="w-full min-w-[34rem] text-left text-xs">
           <caption className="sr-only">One row for each line, one column for each vendor</caption>
-          <thead className="text-fg-muted"><tr><th scope="col" className="py-2 pr-3">Line</th>{view.vendors.filter((v) => v.quote !== null).map((v) => <th key={v.vendorId} scope="col" className="pr-3">{v.name}</th>)}</tr></thead>
+          <thead className="text-fg-muted"><tr><th scope="col" className="py-2 pr-3">Line</th><th scope="col" className="pr-3 text-right">Quantity</th><th scope="col" className="pr-3">Unit</th>{view.vendors.filter((v) => v.quote !== null).map((v) => <th key={v.vendorId} scope="col" className="pr-3">{v.name}</th>)}</tr></thead>
           <tbody>
             {view.lines.map((l) => {
               const row = view.sheet.rows.find((r) => r.lineId === l.id);
               return (
                 <tr key={l.id} className="border-t border-line align-top">
-                  <th scope="row" className="py-2 pr-3 font-medium text-fg-strong">{l.description}<span className="block font-normal text-fg-muted">{l.quantity} {l.unit}</span></th>
+                  <th scope="row" className="py-2 pr-3 font-medium text-fg-strong">{l.description}</th>
+                  <td className="pr-3 text-right tabular-nums">{l.quantity}</td>
+                  <td className="pr-3">{l.unit}</td>
                   {view.vendors.filter((v) => v.quote !== null).map((v) => {
                     const ql = v.quote?.lines.find((x) => x.rfqLineId === l.id && !x.isAlternative);
                     const alt = v.quote?.lines.filter((x) => x.rfqLineId === l.id && x.isAlternative) ?? [];
@@ -232,7 +234,7 @@ function Quotes({ rfqId, view }: { rfqId: string; view: Open }) {
           <p className="text-xs text-fg-muted">Tick the vendor or vendors for each line and the quantity each gets. If you choose someone who is not the lowest price on a line, write why.</p>
           {view.lines.map((l) => (
             <fieldset key={l.id} className="space-y-1 rounded-lg border border-line p-3">
-              <legend className="px-1 text-sm font-semibold text-fg-strong">{l.description} ({l.quantity} {l.unit})</legend>
+              <legend className="px-1 text-sm font-semibold text-fg-strong">{l.description}<span className="ml-2 font-normal text-fg-muted">Quantity <span className="tabular-nums">{l.quantity}</span> · Unit <span>{l.unit}</span></span></legend>
               {view.vendors.filter((v) => v.decision !== 'rejected' && v.quote?.lines.some((x) => x.rfqLineId === l.id && !x.isAlternative && !x.noBid) === true).map((v) => {
                 const on = (pick[l.id] ?? []).find((c) => c.vendorId === v.vendorId);
                 const ql = v.quote?.lines.find((x) => x.rfqLineId === l.id && !x.isAlternative);

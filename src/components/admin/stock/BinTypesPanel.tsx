@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, use, useId, useState } from 'react';
+import { Suspense, use, useEffect, useId, useState } from 'react';
 import {
   binTypesAction,
   createBinTypeAction,
@@ -38,7 +38,12 @@ const allowed = (t: BinTypeView): string[] =>
 
 /** What each kind of bin is for and what may be done in it. Ten come with the system; a company may add its own. */
 export function BinTypesPanel({ may }: { may: boolean }) {
-  const [request, setRequest] = useState(() => binTypesAction());
+  // Read after the panel is on the screen: a server function may not be called while a page is first drawn.
+  const [request, setRequest] = useState<ReturnType<typeof binTypesAction> | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setRequest(binTypesAction()), 0);
+    return () => window.clearTimeout(t);
+  }, []);
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const reload = () => setRequest(binTypesAction());
@@ -80,7 +85,7 @@ export function BinTypesPanel({ may }: { may: boolean }) {
           </p>
         }
       >
-        <TypesList request={request} may={may} onNotice={setNotice} onChanged={reload} />
+        {request === null ? null : <TypesList request={request} may={may} onNotice={setNotice} onChanged={reload} />}
       </Suspense>
     </div>
   );

@@ -54,6 +54,12 @@ describe('readDraft', () => {
       entry: { productId: '1', quantity: 1, unitPrice: null, discountPercent: 0 },
     });
   });
+  it('carries the unit chosen for the item', () => {
+    const unit = { id: 'u1', code: 'CTN', perUnit: 12 };
+    expect(readDraft({ ...blankDraft, unit }, prod)).toEqual({
+      entry: { productId: '1', quantity: 1, unitPrice: null, discountPercent: 0, unit },
+    });
+  });
   it('reads a typed price and discount', () => {
     expect(readDraft({ quantity: '2.5', price: '90', discount: '5' }, prod)).toEqual({
       entry: { productId: '1', quantity: 2.5, unitPrice: 90, discountPercent: 5 },

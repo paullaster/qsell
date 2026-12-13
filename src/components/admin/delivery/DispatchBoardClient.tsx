@@ -62,7 +62,7 @@ function Board({ initial }: { initial: Board }) {
   };
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Dispatch board" intro="What is ready to go, the runs being planned, and the parcels out with couriers." actions={<Link href="/admin/delivery/runs" className={buttonClass}>All runs</Link>} />
       <Message notice={notice} />
       <div className="max-w-sm">

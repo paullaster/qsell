@@ -195,12 +195,14 @@ describe.skipIf(!has(url))('item barcodes (database)', () => {
     const cartonCode = `CT-${code()}`;
     await service.add(companyId, p, { code: pieceCode }, 'tester');
     await service.add(companyId, p, { code: cartonCode, unitId: carton }, 'tester');
-    const whole = await c.counterCatalogue.byCode(companyId, cartonCode.toLowerCase());
+    // The counter sells other units only when the company has chosen that; with it off, a carton code is refused and nothing is added.
+    expect((await c.counterCatalogue.byCode(companyId, cartonCode))?.refusedUnit).toMatch(/^CT/);
+    const whole = await c.counterCatalogue.byCode(companyId, cartonCode.toLowerCase(), true);
     // One carton, as a carton: its size and (when set) its price travel with it, and the till prices the sale.
     expect(whole).toMatchObject({ quantity: 1, unit: { size: 12, price: null } });
     expect(whole?.tile.id).toBe(p);
     expect(whole?.unitCode).toMatch(/^CT/);
-    expect(await c.counterCatalogue.byCode(companyId, pieceCode)).toMatchObject({ quantity: 1, unitCode: null });
+    expect(await c.counterCatalogue.byCode(companyId, pieceCode, true)).toMatchObject({ quantity: 1, unitCode: null });
   });
 
   it('is not sold at the till when the counter may not sell the item, and another company has no such code', async () => {

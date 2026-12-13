@@ -107,7 +107,7 @@ export function AdminShell({
 
         <div className="flex min-w-0 flex-1 flex-col lg:pl-72 print:pl-0">
           <header
-            className="sticky top-0 z-30 flex h-16 items-center print:hidden gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur-md sm:px-6"
+            className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur-md sm:px-6 print:hidden"
             data-user-menu
           >
             <button
@@ -210,7 +210,7 @@ export function AdminShell({
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
+          <main className="mx-auto w-[95%] min-w-0 flex-1 space-y-6 py-4 sm:py-6 lg:py-8">
             {children}
           </main>
         </div>

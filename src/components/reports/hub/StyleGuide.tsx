@@ -29,7 +29,7 @@ export function StyleGuide() {
   const previousTotal = previous.reduce((a, d) => a + d.sales, 0);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-3 sm:p-5" data-testid="style-guide">
+    <div className="w-full space-y-6 p-3 sm:p-5" data-testid="style-guide">
       <BackButton />
       <header className="space-y-1">
         <h2 className="text-xl font-bold text-fg-strong sm:text-2xl">Report style guide</h2>

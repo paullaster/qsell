@@ -6,6 +6,7 @@ import { Download, ExternalLink, Mail } from 'lucide-react';
 import { partInvoicePdfAction } from '@/server/domains/selling/partial-billing-actions';
 import { salesInvoiceDetailAction, salesInvoicePdfAction, sendSalesInvoiceAction } from '@/server/domains/selling/sales-invoice-actions';
 import type { SalesInvoiceDetail as Detail } from '@/server/domains/selling/sales-invoice-service';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import type { InvoiceLine } from '@/server/domains/selling/domain/invoice-figures';
 import { INVOICE_KIND_WORDS, PAYMENT_WORDS, SIGNING_WORDS } from '@/server/domains/selling/domain/invoice-status';
 import { Modal } from '@/components/ui/Modal';
@@ -33,67 +34,25 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: 'go
   );
 }
 
-const labelClass = 'text-xs font-semibold text-fg-subtle xl:sr-only';
-
-/** The lines of an invoice as a table: item, quantity, unit price, discount, tax and line total, each named. Cards with the same names on a smaller screen. */
+/** The lines of an invoice: the one shared design, with discount and tax columns only when some line has one. */
 function Lines({ lines, money }: { lines: readonly InvoiceLine[]; money: (n: number) => string }) {
-  const hasDiscount = lines.some((l) => l.discount > 0);
-  const hasTax = lines.some((l) => l.taxRate !== null);
-  const head = 'xl:bg-surface-sunken xl:px-3 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
-  const cell = 'min-w-0 xl:table-cell xl:px-3 xl:py-2.5 xl:align-middle';
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface">
-      <table className="block w-full xl:table xl:table-fixed" aria-label="What was invoiced">
-        <thead className="hidden xl:table-header-group">
-          <tr>
-            <th scope="col" className={`${head} text-left`}>Item</th>
-            <th scope="col" className={`${head} w-28 text-right`}>Quantity</th>
-            <th scope="col" className={`${head} w-40 text-right`}>Unit price</th>
-            {hasDiscount ? <th scope="col" className={`${head} w-36 text-right`}>Discount</th> : null}
-            {hasTax ? <th scope="col" className={`${head} w-24 text-right`}>Tax</th> : null}
-            <th scope="col" className={`${head} w-40 text-right`}>Line total</th>
-          </tr>
-        </thead>
-        <tbody className="block xl:table-row-group">
-          {lines.map((l, i) => (
-            // eslint-disable-next-line react/no-array-index-key -- lines can repeat a product at different prices; the order is fixed
-            <tr key={i} className="grid grid-cols-2 gap-x-3 gap-y-2 border-b border-line p-3 last:border-b-0 xl:table-row xl:p-0" data-testid="invoice-line">
-              <td className={`col-span-2 ${cell}`}>
-                <p className="font-semibold break-words text-fg-strong">{l.name}</p>
-                {l.sku === null || l.sku === '' ? null : <p className="font-mono text-xs text-fg-muted">{l.sku}</p>}
-              </td>
-              <td className={cell}>
-                <span className={labelClass}>Quantity</span>
-                <p className="font-mono tabular-nums xl:text-right">{count(l.quantity)}{l.unitCode === null || l.unitCode === '' ? '' : ` ${l.unitCode}`}</p>
-              </td>
-              <td className={cell}>
-                <span className={labelClass}>Unit price</span>
-                <p className="font-mono tabular-nums xl:text-right">
-                  {l.listUnitPrice === null ? null : <span className="block text-xs text-fg-muted line-through">{money(l.listUnitPrice)}</span>}
-                  {money(l.unitPrice)}
-                </p>
-              </td>
-              {hasDiscount ? (
-                <td className={cell}>
-                  <span className={labelClass}>Discount</span>
-                  <p className={`font-mono tabular-nums xl:text-right ${l.discount > 0 ? 'text-emerald-700' : 'text-fg-muted'}`}>{l.discount > 0 ? `−${money(l.discount)}` : '—'}</p>
-                </td>
-              ) : null}
-              {hasTax ? (
-                <td className={cell}>
-                  <span className={labelClass}>Tax</span>
-                  <p className="font-mono tabular-nums xl:text-right">{l.taxRate === null ? '—' : `${count(l.taxRate)}%`}</p>
-                </td>
-              ) : null}
-              <td className={cell}>
-                <span className={labelClass}>Line total</span>
-                <p className="font-mono font-bold tabular-nums text-fg-strong xl:text-right">{money(l.total)}</p>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DocumentLines
+      label="What was invoiced"
+      money={money}
+      lines={lines.map((l) => ({
+        name: l.name,
+        sku: l.sku,
+        quantity: count(l.quantity),
+        unit: l.unitCode,
+        unitPrice: l.unitPrice,
+        total: l.total,
+        listUnitPrice: l.listUnitPrice,
+        discount: l.discount,
+        taxRate: l.taxRate,
+        testId: 'invoice-line',
+      }))}
+    />
   );
 }
 
@@ -180,6 +139,7 @@ export function SalesInvoiceDetail({ invoiceNumber, canSend, onSent, onClose }: 
             <p className="break-words text-fg-muted">{detail.customerEmail === '' ? 'No email on file' : detail.customerEmail}</p>
             <p className="text-fg-muted">Issued {when(detail.createdAt)} · {detail.emailedAt === null ? 'Not emailed yet.' : `Emailed ${when(detail.emailedAt)}.`}</p>
             <p><Link href={orderHref(detail.orderId)} className="inline-flex min-h-10 items-center gap-1 font-semibold text-indigo-600 hover:underline">Open order {detail.orderNumber}<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link> <span className="text-fg-muted">({detail.orderStatus ?? 'unknown'}{detail.salesModule === 'sales_invoice' ? ', direct sale' : ''})</span></p>
+            {detail.settlesProforma === null ? null : <p className="text-fg-muted" data-testid="invoice-settles-proforma">Settles proforma invoice {detail.settlesProforma}.</p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone="sky">{INVOICE_KIND_WORDS[detail.kind] ?? detail.kind}</Chip>

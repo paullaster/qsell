@@ -34,7 +34,7 @@ function Body({ initial }: { initial: PartialBillingScreen }) {
     } else setNotice({ kind: 'error', text: r.error });
   };
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Partial billing" intro="Whether a sales order can be invoiced in parts: a tax invoice for some of its lines or quantities now and the rest later, each with its own number and signing. Switched off, an order has one invoice for the whole order. Only people given this permission can change it." />
       <Message notice={notice} />
       <section className={`${cardClass} space-y-3`} aria-label="Invoicing in parts">

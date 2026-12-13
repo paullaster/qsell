@@ -43,5 +43,10 @@ export async function priceStaffDocument(kind: StaffDocument, companyId: string,
   const held = holdToRights(await lineRights(kind, companyId, userId), input);
   if (!held.ok) return held;
   const c = getContainer();
-  return await c.salesOrders.price(companyId, { userId, branchId: await c.salesOrders.branchOf(userId) }, held.input, kind);
+  const priced = await c.salesOrders.price(companyId, { userId, branchId: await c.salesOrders.branchOf(userId) }, held.input, kind);
+  if (!priced.ok) return priced;
+  // Costs are shown only to a person who may see margins.
+  if (await canPermission('report_profit:read')) return priced;
+  const { cost: _cost, ...open } = priced;
+  return open;
 }

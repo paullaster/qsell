@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeLunchPackage, makeProduct, makeTradeCustomer } from './support/storefront-fixtures';
+import { quickAdd } from './support/selling-kit';
 
 /** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
 async function pick(page: Page, field: Locator, text: string): Promise<void> {
@@ -38,7 +39,7 @@ test.describe('sales orders taken by staff', () => {
     await expect(form.getByTestId('credit-position')).toContainText('available');
 
     // A product, then a package chosen with the shop's builder.
-    await pick(page, form.getByRole('combobox', { name: 'Add a product' }), productName);
+    await quickAdd(form, productName);
     await expect(form.getByTestId('order-line')).toHaveCount(1);
     await form.getByLabel(`Quantity of ${productName}`).fill('3');
     await form.getByRole('button', { name: 'Add a package' }).click();
@@ -70,7 +71,7 @@ test.describe('sales orders taken by staff', () => {
     const second = page.getByRole('form', { name: 'New sales order' });
     await pick(page, second.getByRole('combobox', { name: /Customer/ }), small);
     await expect(second.getByTestId('credit-position')).toContainText('Limit', { timeout: 30_000 });
-    await pick(page, second.getByRole('combobox', { name: 'Add a product' }), productName);
+    await quickAdd(second, productName);
     await second.getByLabel(`Quantity of ${productName}`).fill('3');
     await second.getByRole('button', { name: 'Place order' }).click();
     await expect(second.getByTestId('order-problem')).toContainText('would exceed the credit limit', { timeout: 60_000 });

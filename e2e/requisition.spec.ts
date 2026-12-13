@@ -13,16 +13,33 @@ test.describe('purchase requisitions', () => {
     await open(page, '/admin/vendors/requisitions', 'Purchase requisitions');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
+    // The list is the shared one: figures, quick views, a search and files, with nothing wider than the screen.
+    await expect(page.getByRole('group', { name: 'Quick views' })).toBeVisible();
+    await expect(page.getByTestId('req-download-csv')).toBeVisible();
     await page.getByRole('link', { name: 'New requisition' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase requisition', level: 2 })).toBeVisible({ timeout: 60_000 });
     await page.getByLabel('What is it for (a short title)').fill(`Chairs ${tag}`);
     await page.getByLabel('Why it is needed').fill('Eight new hires');
     await pick(page, page.getByRole('combobox', { name: 'Kind of purchase' }), cat.categoryName.slice(-10), new RegExp(cat.categoryName));
     await pick(page, page.getByRole('combobox', { name: 'Currency' }), 'KES', /KES/);
-    await page.getByLabel('Item 1').fill('Office chair');
-    await page.getByLabel('Quantity 1').fill('8');
-    await page.getByLabel('Estimated price each 1').fill('4500');
-    await expect(page.getByText(/Estimated total: 36000\.00 KES/)).toBeVisible();
+    // The details are saved first; the items are kept as they are written, a page at a time.
+    await page.getByRole('button', { name: 'Save and add items' }).click();
+    await expect(page.getByRole('heading', { name: /^Requisition .*draft/i, level: 2 })).toBeVisible({ timeout: 60_000 });
+    const free = page.getByRole('form', { name: 'Add something that is not a stock item' });
+    await free.getByLabel('Something that is not a stock item').fill('Office chair');
+    await free.getByLabel('Quantity').fill('8');
+    await pick(page, free.getByRole('combobox', { name: 'Unit' }), 'PCS', /PCS/);
+    await free.getByLabel('Estimated price each').fill('4500');
+    await free.getByRole('button', { name: 'Add' }).click();
+    const line = page.getByTestId('lines-table').locator('[data-line]').first();
+    await expect(line).toBeVisible({ timeout: 30_000 });
+    await expect(line).toContainText('36,000.00');
+    await expect(page.getByTestId('requisition-footer')).toContainText('36,000.00');
+    await expect(page.getByTestId('requisition-footer')).toBeInViewport();
+    // An edit is saved on its own a moment later.
+    await line.getByLabel('Quantity of line 1').fill('10');
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('requisition-footer')).toContainText('45,000.00');
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Requisition PRQ-\d{4}-\d{5}/, level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('You wrote this requisition, so another person has to decide it.')).toBeVisible();

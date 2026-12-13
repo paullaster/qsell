@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, type SQL } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { products, stockBinBalances, stockBins, stockLocations } from '@/server/db/drizzle/schema';
+import { products, stockBinBalances, stockBins, stockLocations, stockLots } from '@/server/db/drizzle/schema';
 import { afterCursor, matching, pageOf, PAGE_SIZE } from '@/server/domains/settings/paging';
 import { StockError } from './errors';
 import { BinLedger } from './bin-ledger';
@@ -10,6 +11,7 @@ export interface BinStockView {
   productId: string;
   productName: string;
   sku: string;
+  unit: string;
   binId: string;
   binCode: string;
   labelCode: string;
@@ -18,6 +20,9 @@ export interface BinStockView {
   /** In a bin that is not for sale, so it is held out of what can be sold. */
   unavailable: boolean;
   expiresOn: string | null;
+  /** The batch this stock belongs to, for a product followed by batch. */
+  lotId: string | null;
+  lotCode: string | null;
 }
 
 /**
@@ -49,20 +54,24 @@ export class BinStockService {
         sku: products.sku,
         binCode: stockBins.fullCode,
         labelCode: stockBins.labelCode,
+        lotCode: stockLots.code,
       })
       .from(stockBinBalances)
       .innerJoin(products, eq(products.id, stockBinBalances.productId))
       .innerJoin(stockBins, eq(stockBins.id, stockBinBalances.binId))
+      .leftJoin(stockLots, eq(stockLots.id, stockBinBalances.lotId))
       .where(and(...conditions))
       .orderBy(asc(stockBins.fullCode), asc(stockBinBalances.id))
       .limit(PAGE_SIZE + 1);
     const page = pageOf(rows, PAGE_SIZE, (r) => ({ k: r.binCode, id: r.b.id }));
+    const unitOf = await baseUnitCodes(this.db, page.rows.map((r) => r.b.productId));
     return {
-      rows: page.rows.map(({ b, name, sku, binCode, labelCode }) => ({
+      rows: page.rows.map(({ b, name, sku, binCode, labelCode, lotCode }) => ({
         id: b.id,
         productId: b.productId,
         productName: name,
         sku,
+        unit: unitOf.get(b.productId) ?? '',
         binId: b.binId,
         binCode,
         labelCode,
@@ -70,6 +79,8 @@ export class BinStockService {
         allocated: b.allocated,
         unavailable: b.unavailable,
         expiresOn: b.expiresOn,
+        lotId: b.lotId ?? null,
+        lotCode: lotCode ?? null,
       })),
       nextCursor: page.nextCursor,
     };
@@ -84,6 +95,7 @@ export class BinStockService {
       fromBinId: unknown;
       toBinId: unknown;
       quantity: unknown;
+      lotId?: unknown;
       note?: unknown;
     },
     actor: string,
@@ -120,6 +132,7 @@ export class BinStockService {
           fromBinId: input.fromBinId as string,
           toBinId: input.toBinId as string,
           quantity,
+          ...(typeof input.lotId === 'string' ? { lotId: input.lotId } : {}),
           actor: { type: 'user', id: actor },
           reasonCode: 'bin_move',
           note,

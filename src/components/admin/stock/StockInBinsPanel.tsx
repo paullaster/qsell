@@ -114,12 +114,14 @@ export function StockInBinsPanel({
                     {r.binCode === 'UNASSIGNED' ? 'Unassigned' : r.binCode}
                   </span>
                   <span className="text-fg-muted"> · {String(r.onHand)}</span>
+                  {r.unit === '' ? null : <span className="text-fg-muted"> · {r.unit}</span>}
                 </p>
                 <p className="mt-1.5 flex flex-wrap gap-1.5">
                   {r.unavailable ? <Chip tone="amber">Not for sale</Chip> : null}
                   {r.allocated > 0 ? (
                     <Chip tone="gray">{String(r.allocated)} held for picking</Chip>
                   ) : null}
+                  {r.lotCode === null ? null : <Chip tone="gray">Batch {r.lotCode}</Chip>}
                   {r.expiresOn === null ? null : <Chip tone="gray">Expires {r.expiresOn}</Chip>}
                 </p>
               </div>
@@ -188,6 +190,7 @@ function MoveForm({
         fromBinId: from.binId,
         toBinId: to?.id,
         quantity,
+        ...(from.lotId === null ? {} : { lotId: from.lotId }),
         note,
       }),
     );
@@ -219,7 +222,7 @@ function MoveForm({
           placeholder="Choose a bin"
           required
         />
-        <Field id={`${uid}-qty`} label="How much" hint={`Up to ${String(free)}.`}>
+        <Field id={`${uid}-qty`} label="How much" hint={`Up to ${String(free)}${from.unit === '' ? '' : `, counted in ${from.unit}`}.`}>
           <input
             id={`${uid}-qty`}
             value={quantity}

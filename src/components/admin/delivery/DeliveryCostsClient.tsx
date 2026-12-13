@@ -35,7 +35,7 @@ function Screen({ initial }: { initial: Rules }) {
     filters: { kind: kind?.id ?? '', from, to },
   });
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery costs" intro="What riders earn, what couriers charge, and what delivery has cost. Every cost is kept: a mistake is taken back with a reason, never edited." />
       <Message notice={notice} />
       <PayRulesPanel

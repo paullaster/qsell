@@ -42,6 +42,12 @@ export async function startWorker(): Promise<void> {
       // Stock per location, while its shadow is on: bring old stock across a slice at a time, and prove the two ledgers agree.
       '* * * * * stock-backfill',
       '7 5 * * * stock-shadow-check',
+      // Bins: batches past their date leave what can be sold, and the bin ledgers are proved against the location ledgers.
+      '12 0 * * * bin-expiry-sweep',
+      '*/5 * * * * bin-put-away-sweep',
+      '*/10 * * * * bin-replenish-scan',
+      '30 4 * * * bin-count-schedule',
+      '17 5 * * * bin-integrity-check',
       '* * * * * stock-reservation-expiry',
       '*/15 * * * * shop-cart-reminder-sweep',
       '47 3 * * * expire-loyalty-points',

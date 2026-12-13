@@ -1,7 +1,9 @@
 'use client';
 
 import { useModalKeys } from '@/components/ui/useModalKeys';
-import { lineDisplay, lineFromRow, quantityWords } from '@/lib/unit-rules';
+import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
+import { orderLineParts } from '@/lib/shop-units';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import React, { useState } from 'react';
 import {
   Search,
@@ -328,35 +330,20 @@ function OpenTracker({ onClose }: { onClose: () => void }) {
                 <span className="block text-xs font-bold tracking-wider text-fg-muted uppercase">
                   Items in Shipment ({matchedOrder.items.length})
                 </span>
-                <div className="divide-y divide-line rounded-xl border border-line bg-surface p-3">
-                  {matchedOrder.items.map((item, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between py-2.5 text-xs first:pt-0 last:pb-0"
-                    >
-                      <div className="flex items-center gap-3">
-                        <AppImage
-                          src={item.imageUrl}
-                          alt={item.productName}
-                          width={36}
-                          height={36}
-                          sizes="36px"
-                          className="h-9 w-9 shrink-0 rounded-lg bg-surface-raised object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div>
-                          <div className="font-medium text-fg-strong">{item.productName}</div>
-                          <div className="font-mono text-xs text-fg-subtle">
-                            Qty: {quantityWords(lineFromRow(item))} × KES {lineDisplay(lineFromRow(item)).unitPrice.toLocaleString()}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="font-mono font-semibold text-fg-strong">
-                        KES {item.totalPrice.toLocaleString()}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <DocumentLines
+                  label="Items in this shipment"
+                  numbered={false}
+                  money={(n) => `KES ${n.toLocaleString()}`}
+                  lines={matchedOrder.items.map((item) => ({
+                    name: item.productName,
+                    sku: item.sku,
+                    quantity: orderLineParts(item).quantity,
+                    unit: orderLineParts(item).unit,
+                    unitPrice: lineDisplay(lineFromRow(item)).unitPrice,
+                    total: item.totalPrice,
+                    thumb: <AppImage src={item.imageUrl} alt={item.productName} width={36} height={36} sizes="36px" className="h-9 w-9 shrink-0 rounded-lg bg-surface-raised object-cover" referrerPolicy="no-referrer" />,
+                  }))}
+                />
               </div>
             </div>
           )}

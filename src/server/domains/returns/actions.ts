@@ -10,7 +10,8 @@ import { ReasonError } from '@/server/kernel/reason-codes/service';
 import { ReturnError, type ConfirmItem, type ReturnActor } from './return-receipt-service';
 import { injectedDelay } from '@/server/domains/finance/action-runner';
 import { suggestedDisposition } from '@/server/domains/finance/domain/credit-note-accounting';
-import { creditWords } from '@/lib/credit-units';
+import { creditNumber, creditWords } from '@/lib/credit-units';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { has } from '@/lib/values';
 import { isMalformedId, NO_SUCH_RECORD } from '@/server/domains/settings/errors';
 
@@ -65,6 +66,10 @@ export async function returnDetailAction(id: string) {
     const unitOf = (l: (typeof d.lines)[number]) =>
       has(l.unitId) && has(l.unitCode) && has(l.qtyPerUnit) ? { id: l.unitId, code: l.unitCode, qtyPerUnit: l.qtyPerUnit } : null;
     const unitByLine = new Map(d.lines.map((l) => [l.id, unitOf(l)]));
+    const lineById = new Map(d.lines.map((l) => [l.id, l]));
+    const baseCodes = await baseUnitCodes(getContainer().db, d.lines.map((l) => l.productId));
+    const codeOf = (l: (typeof d.lines)[number]): string => unitOf(l)?.code ?? baseCodes.get(l.productId) ?? '';
+    const inUnit = (l: (typeof d.lines)[number], base: number): string => String(creditNumber(base, unitOf(l)));
     return {
       id: d.r.id,
       number: d.r.number,
@@ -90,9 +95,13 @@ export async function returnDetailAction(id: string) {
           perUnit: unit === null ? 1 : Number(unit.qtyPerUnit),
           expectedWords: creditWords(l.expectedQty, unit),
           receivedWords: creditWords(l.receivedQty, unit),
+          /** The same figures without the unit, and the unit of measure on its own: each is a column. */
+          expectedIn: inUnit(l, l.expectedQty),
+          receivedIn: inUnit(l, l.receivedQty),
+          unitCode: codeOf(l),
         };
       }),
-      confirmations: d.confirmations.map((c) => ({ id: String(c.id), line: names.get(c.lineId) ?? '', quantity: c.quantity, words: creditWords(c.quantity, unitByLine.get(c.lineId) ?? null), condition: c.condition, disposition: c.disposition, stockAdded: c.stockAdded, note: c.note, by: c.confirmedBy, at: c.createdAt.toISOString() })),
+      confirmations: d.confirmations.map((c) => ({ id: String(c.id), line: names.get(c.lineId) ?? '', quantity: c.quantity, words: creditWords(c.quantity, unitByLine.get(c.lineId) ?? null), quantityIn: String(creditNumber(c.quantity, unitByLine.get(c.lineId) ?? null)), unitCode: unitByLine.get(c.lineId)?.code ?? (lineById.get(c.lineId) === undefined ? '' : (baseCodes.get(lineById.get(c.lineId)?.productId ?? '') ?? '')), condition: c.condition, disposition: c.disposition, stockAdded: c.stockAdded, note: c.note, by: c.confirmedBy, at: c.createdAt.toISOString() })),
       can: { confirm: await canPermission('restock:confirm'), reject: await canPermission('restock:reject') },
     };
   });

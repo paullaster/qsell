@@ -1,5 +1,5 @@
 import { isRecord } from '@/lib/values';
-import { lineKey, readUnitId } from '@/lib/shop-units';
+import { lineKey, readDay, readLotId, readUnitId } from '@/lib/shop-units';
 
 /** Where the cart is kept in the browser. Version 2 holds ids and quantities only; prices and stock are read fresh. */
 export const CART_STORAGE_KEY = 'qsell_cart_v2';
@@ -11,6 +11,9 @@ export interface SavedCartLine {
   productId: string;
   /** The unit the line is in (a carton), when it is not the base unit; `quantity` then counts that unit. */
   unitId?: string;
+  /** The batch the shopper chose by its best-before date, with that date to show. Left out, the shop gives the soonest-expiry stock. */
+  lotId?: string;
+  expiresOn?: string;
   quantity: number;
   price: number | null;
 }
@@ -58,9 +61,13 @@ function lineOf(value: unknown): SavedCartLine | null {
   const unitId = readUnitId(value.unitId);
   // A unit that is not a unit id is a line nobody can have meant: dropped, never turned into pieces.
   if (value.unitId !== undefined && value.unitId !== null && unitId === undefined) return null;
+  const lotId = readLotId(value.lotId);
+  const expiresOn = lotId === undefined ? undefined : readDay(value.expiresOn);
   return {
     productId: id,
     ...(unitId === undefined ? {} : { unitId }),
+    ...(lotId === undefined ? {} : { lotId }),
+    ...(expiresOn === undefined ? {} : { expiresOn }),
     quantity,
     price: typeof price === 'number' && Number.isFinite(price) ? price : null,
   };
@@ -76,8 +83,8 @@ export function parseSavedCart(raw: string | null | undefined): SavedCartLine[] 
     const lines: SavedCartLine[] = [];
     for (const entry of value.slice(0, MAX_LINES)) {
       const line = lineOf(entry);
-      if (line === null || seen.has(lineKey(line.productId, line.unitId))) continue;
-      seen.add(lineKey(line.productId, line.unitId));
+      if (line === null || seen.has(lineKey(line.productId, line.unitId, line.lotId))) continue;
+      seen.add(lineKey(line.productId, line.unitId, line.lotId));
       lines.push(line);
     }
     return lines;
@@ -88,6 +95,6 @@ export function parseSavedCart(raw: string | null | undefined): SavedCartLine[] 
 
 export function serializeCart(lines: readonly SavedCartLine[]): string {
   return JSON.stringify(
-    lines.map(({ productId, unitId, quantity, price }) => ({ productId, ...(unitId === undefined ? {} : { unitId }), quantity, price })),
+    lines.map(({ productId, unitId, lotId, expiresOn, quantity, price }) => ({ productId, ...(unitId === undefined ? {} : { unitId }), ...(lotId === undefined ? {} : { lotId }), ...(lotId === undefined || expiresOn === undefined ? {} : { expiresOn }), quantity, price })),
   );
 }

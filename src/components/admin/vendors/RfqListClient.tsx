@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { rfqListAction } from '@/server/domains/vendors/rfq-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import { DataList } from '@/components/ui/data-list/DataList';
 import { RFQ_STATUS } from '@/lib/rfq';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -39,28 +40,29 @@ function ListView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Requests for quotation" intro="One request sent to several qualified vendors, answered in confidence, compared, then awarded." actions={initial.can.create ? <Link href="/admin/vendors/rfqs/new" className={primaryClass}>New request</Link> : null} />
       <div className={`${cardClass} max-w-xs`}>
         <ChoicePicker label="Status" source="rfq-statuses" choice={status} onChoice={(c) => { setStatus(c); void load(c, null, false); }} placeholder="All" />
       </div>
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">No requests yet.</p> : (
-        <ul className="space-y-2" aria-label="Requests for quotation">
-          {rows.map((r) => {
-            const s = RFQ_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const };
-            return (
-              <li key={r.id}>
-                <Link href={`/admin/vendors/rfqs/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                  <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.number ?? 'Draft'} · {r.title}</span><span className="block text-xs text-fg-muted">{r.categoryName} · {r.invited} invited · due {when(r.deadline)}</span></span>
-                  <Chip tone={s.tone}>{s.label}</Chip>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {next !== null ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void load(status, next, true)}>Show more</button> : null}
+      <DataList
+        label="Requests for quotation"
+        rows={rows}
+        rowKey={(r) => r.id}
+        href={(r) => `/admin/vendors/rfqs/${r.id}`}
+        loading={busy}
+        empty={status === null ? 'No requests yet.' : 'No request has that status.'}
+        columns={[
+          { id: 'number', header: 'Request', width: 'w-[14%]', card: 'title', cell: (r) => r.number ?? 'Draft' },
+          { id: 'title', header: 'For', card: 'subtitle', cell: (r) => (<><span className="block font-semibold text-fg-strong">{r.title}</span><span className="block text-xs font-normal text-fg-muted">{r.categoryName}</span></>) },
+          { id: 'invited', header: 'Invited', width: 'w-[10%]', align: 'right', cell: (r) => <span className="tabular-nums">{r.invited}</span> },
+          { id: 'due', header: 'Quotes due', width: 'w-[20%]', cell: (r) => when(r.deadline) },
+          { id: 'status', header: 'Status', width: 'w-[18%]', card: 'status', cell: (r) => { const s = RFQ_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const }; return <Chip tone={s.tone}>{s.label}</Chip>; } },
+        ]}
+        onMore={next === null ? undefined : () => void load(status, next, true)}
+        moreBusy={busy}
+      />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToCart, changeUnit, discountWords, guideTotal, readDiscount, removeLine, setDiscount, setPrice, setQuantity, stepLine, unitCount, type Cart } from './cart';
+import { addToCart, changeUnit, discountWords, guideTotal, readDiscount, removeLine, setDiscount, setLot, setPrice, setQuantity, stepLine, unitCount, type Cart } from './cart';
 
 const item = (id: string, price: number | null = 100) => ({ productId: id, name: id, listPrice: price, imageUrl: '' });
 
@@ -117,3 +117,18 @@ describe('ringing a line up in another unit', () => {
   });
 });
 
+describe('a batch asked for on a till line', () => {
+  it('keeps a line that asks for a batch apart from a plain tap, and lets the box be cleared again', () => {
+    let cart: Cart = addToCart([], { ...item('juice'), tracksBatches: true }, 'k1');
+    cart = setLot(cart, 'k1', { id: 'lot-late', code: 'LATE' });
+    expect(cart[0]?.lot).toEqual({ id: 'lot-late', code: 'LATE' });
+    // Tapping the item again rings a separate plain line: the one that asked for a batch is not topped up with whatever comes first.
+    cart = addToCart(cart, { ...item('juice'), tracksBatches: true }, 'k2');
+    expect(cart.map((l) => [l.key, l.quantity, l.lot?.code ?? null])).toEqual([['k1', 1, 'LATE'], ['k2', 1, null]]);
+    cart = addToCart(cart, { ...item('juice'), tracksBatches: true }, 'k3');
+    expect(cart.map((l) => [l.key, l.quantity])).toEqual([['k1', 1], ['k2', 2]]);
+    cart = setLot(cart, 'k1', null);
+    expect(cart[0]?.lot).toBeUndefined();
+    expect(setLot(cart, 'nope', { id: 'x', code: 'X' })).toEqual(cart);
+  });
+});

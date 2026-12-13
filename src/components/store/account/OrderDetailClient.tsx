@@ -1,7 +1,8 @@
 'use client';
 
 import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
-import { orderLineQuantity } from '@/lib/shop-units';
+import { orderLineParts } from '@/lib/shop-units';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { Suspense, use, useId, useState } from 'react';
 import { Chip } from '@/components/ui/screen-kit';
@@ -210,23 +211,22 @@ export function OrderDetailClient({ result, tracking, visits, payPrompt = false 
         className="rounded-xl border border-line bg-surface-raised p-4 sm:p-5"
       >
         <h2 className="text-lg font-semibold text-fg-strong">Items</h2>
-        <ul className="mt-3 divide-y divide-line">
-          {order.items.map((item, index) => (
-            <li
-              key={`${item.sku}-${String(index)}`}
-              className="flex items-start justify-between gap-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="font-medium break-words text-fg-strong">{item.productName}</p>
-                <p className="text-sm text-fg-muted">
-                  {item.isGift ? 'Free gift · ' : ''}
-                  {orderLineQuantity(item)} × {money(item.enteredQuantity == null ? item.unitPrice : lineDisplay(lineFromRow(item)).unitPrice)}
-                </p>
-              </div>
-              <p className="shrink-0 font-medium text-fg-strong">{money(item.totalPrice)}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3">
+          <DocumentLines
+            label="Items in this order"
+            numbered={false}
+            money={(n) => money(n)}
+            lines={order.items.map((item) => ({
+              name: item.productName,
+              sku: item.sku,
+              quantity: orderLineParts(item).quantity,
+              unit: orderLineParts(item).unit,
+              unitPrice: item.enteredQuantity == null ? item.unitPrice : lineDisplay(lineFromRow(item)).unitPrice,
+              total: item.totalPrice,
+              gift: item.isGift,
+            }))}
+          />
+        </div>
         <dl className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
           <div className="flex justify-between">
             <dt className="text-fg-muted">Subtotal</dt>

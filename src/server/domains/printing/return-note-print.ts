@@ -26,7 +26,7 @@ export function returnNoteModel(input: { r: ReturnReceiptRow; lines: ReturnRecei
       ['Credit note', input.creditNoteNo],
       ['Reason', Object.hasOwn(CREDIT_NOTE_REASON_LABEL, input.reasonCode) ? CREDIT_NOTE_REASON_LABEL[input.reasonCode] : ''],
     ],
-    items: lines.map((l) => ({ description: l.description, quantity: count(l.expectedQty), amount: counted ? count(l.receivedQty) : '' })),
+    items: lines.map((l) => ({ description: l.description, quantity: count(l.expectedQty), unit: l.unitCode ?? '', amount: counted ? count(l.receivedQty) : '' })),
     totals: [],
     notes: [],
     footer: '',

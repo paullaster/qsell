@@ -231,7 +231,7 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
     it('refuses a unit that is not the one the product is counted in, and stock from a foreign-currency order; a line with no product needs neither', async () => {
       const v = await approvedVendor();
       const prod = await product(0, '10');
-      const wrongUnit = await sentOrder(v, [stockLine(prod, { unit: 'pallet' })]);
+      const wrongUnit = await sentOrder(v, [stockLine(prod, { unit: 'DOZ' })]);
       const bad = await c.rgns.saveDraft(staff('storeman'), null, wrongUnit.id, header(dn()), [rl(required(wrongUnit.lines[0]), '1')]);
       expect(await codeOf(c.rgns.post(staff('storeman'), bad.id))).toBe('UNIT_MISMATCH');
       await db.insert(schema.currencies).values({ code: 'USD', name: 'US dollar', symbol: '$', isBaseCurrency: false }).onConflictDoNothing();
@@ -243,7 +243,7 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       await c.rgns.post(staff('storeman'), foreign.id);
       const [costed] = await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.rgnId, foreign.id));
       expect(Number(required(costed).unitCost)).toBe(90 * 130);
-      const service = await sentOrder(v, [{ ...emptyPoLine(), description: 'Installation labour', quantity: '3', unit: 'day', unitPrice: '5000' }], { currency: 'USD' });
+      const service = await sentOrder(v, [{ ...emptyPoLine(), description: 'Installation labour', quantity: '3', unit: 'DAY', unitPrice: '5000' }], { currency: 'USD' });
       await receive(service.id, [rl(required(service.lines[0]), '3')]);
       expect(required(await c.purchaseOrders.get(companyId, service.id)).po.status).toBe('received');
     });
@@ -367,6 +367,37 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       expect((await stockOf(prod)).stockQuantity).toBe(12);
       const po = required(await c.purchaseOrders.get(companyId, order.id));
       expect(po.lines[0]?.receivedQuantity).toBe('12.000');
+    });
+
+    it('takes an order written in a case into stock as pieces: size fixed on the line, cost per piece, counts in cases or pieces, reversal and landed cost in pieces', async () => {
+      const v = await approvedVendor();
+      const { prod, caseId } = await withCase('5');
+      const [cs] = await db.select({ code: schema.unitsOfMeasure.code }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, caseId));
+      // 4 cases at 100 a case, no discount or tax: 20 a piece.
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '4', unit: required(cs).code, unitPrice: '100', discountPercent: '0', taxRate: '0' })]);
+      const line = required(order.lines[0]);
+      const stored = required((await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.id, line)))[0]);
+      expect(Number(stored.unitSize)).toBe(5);
+      // Three cases arrive: 15 pieces in stock, at 20 each.
+      const first = await receive(order.id, [rl(line, '3')]);
+      expect(first.number).toMatch(/^RGN-/);
+      const after = await stockOf(prod);
+      expect(after.stockQuantity).toBe(15);
+      expect(Number(after.costPrice)).toBe(20);
+      expect(required((await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.id, line)))[0]).receivedQuantity).toBe('3.000');
+      // The last case is counted in pieces: 5 pieces are one case.
+      const second = await c.rgns.saveDraft(staff('storeman'), null, order.id, header(dn()), [{ ...rl(line, '5'), unitId: (await db.select({ b: schema.products.baseUnitId }).from(schema.products).where(eq(schema.products.id, prod)))[0]?.b ?? '' }]);
+      await c.rgns.post(staff('storeman'), second.id);
+      expect((await stockOf(prod)).stockQuantity).toBe(20);
+      expect(required((await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.id, line)))[0]).receivedQuantity).toBe('4.000');
+      // A charge on the first note is spread over the 15 pieces it brought in.
+      const eligible = await c.landedCosts.eligibleLines(db, first.id);
+      expect(eligible[0]?.quantity).toBe(15);
+      expect(Number(eligible[0]?.unitCost)).toBe(20);
+      // Reversing the second note takes 5 pieces out, and the order is back to three cases received.
+      await c.rgns.reverse(staff('storeman'), second.id, 'Counted twice');
+      expect((await stockOf(prod)).stockQuantity).toBe(15);
+      expect(required((await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.id, line)))[0]).receivedQuantity).toBe('3.000');
     });
 
     it('refuses a unit the item is not kept in, units that are switched off, and a count the item’s unit cannot hold', async () => {

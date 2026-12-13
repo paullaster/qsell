@@ -152,8 +152,10 @@ export class PurchaseReturnService {
         if (pl.productId !== null && nl.unitCost !== null) {
           const [p] = await tx.select({ stock: products.stockQuantity, name: products.name, inventoryKind: products.inventoryKind }).from(products).where(eq(products.id, pl.productId)).for('update');
           if (p?.inventoryKind === 'inventory') {
-            if (p.stock < qty) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${String(qty)} cannot go back: some was sold.`);
-            await applyStockDelta(tx, { productId: pl.productId, delta: -qty, changeType: 'purchase_return', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Returned to the vendor on ${number}: ${r.reason}`.slice(0, 250) });
+            // The return is in the order line's unit (a case, say); stock is kept in the item's own unit.
+            const out = Math.round(qty * Number(pl.unitSize) * 1000) / 1000;
+            if (p.stock < out) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${String(out)} cannot go back: some was sold.`);
+            await applyStockDelta(tx, { productId: pl.productId, delta: -out, changeType: 'purchase_return', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Returned to the vendor on ${number}: ${r.reason}`.slice(0, 250) });
           }
         }
         await tx.update(rgnLines).set({ returnedQuantity: sql`${rgnLines.returnedQuantity} + ${String(qty)}::numeric` }).where(eq(rgnLines.id, nl.id));

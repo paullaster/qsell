@@ -331,7 +331,7 @@ test.describe('the receiving worksheet', () => {
       await w.page.goto(`/vendor/orders/${po.poId ?? ''}`);
       await w.page.getByRole('button', { name: 'Tell us what is on its way' }).click();
       await w.page.getByLabel('Your delivery note number').fill(`VN-${tag}`);
-      await w.page.getByLabel(/still to come\)/).fill('7');
+      await w.page.getByLabel(/^On its way:/).fill('7');
       await w.page.getByRole('button', { name: 'Send the notice' }).click();
       await expect(w.page.getByText(`Delivery note VN-${tag}`)).toBeVisible({ timeout: 60_000 });
     } finally {

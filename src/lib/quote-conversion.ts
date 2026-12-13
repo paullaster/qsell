@@ -56,12 +56,16 @@ export interface CustomerFacts {
 }
 
 export interface ConversionFacts {
+  /** A proforma invoice raised on its own converts like a quote, but needs no one to send it first. */
+  kind?: 'quote' | 'proforma';
   quoteNumber: string;
   status: string;
   expired: boolean;
   /** Where it already went, when it has: the document and its number. */
   convertedTo: { label: string; number: string } | null;
   addressComplete: boolean;
+  /** Whether anyone is named on it. A proforma invoice can be raised without a customer; only a cash sale can be made from one. */
+  hasCustomer?: boolean;
   total: number;
   currency: string;
   deliveryFee: number;
@@ -108,12 +112,15 @@ const approvalWords = (s: KindSettings): string | null => (s.approval === 'workf
 
 /** Why a quote cannot become anything yet, or null when it can. These hold for all four choices. */
 export function quoteBlock(f: ConversionFacts): string | null {
-  if (f.convertedTo !== null) return `This quote already became ${f.convertedTo.label.toLowerCase()} ${f.convertedTo.number}.`;
-  if (f.status === 'cancelled') return 'This quote was cancelled.';
-  if (f.status === 'rejected') return 'The customer rejected this quote.';
-  if (f.status === 'expired' || f.expired) return 'This quote has expired. Revise it to give it a new date.';
-  if (f.status !== 'sent' && f.status !== 'accepted') return 'Send the quote to the customer first. A draft or an unapproved quote cannot be converted.';
-  if (!f.canApprove) return 'You do not have permission to convert quotes.';
+  const proforma = f.kind === 'proforma';
+  const noun = proforma ? 'proforma invoice' : 'quote';
+  if (f.convertedTo !== null) return `This ${noun} already became ${f.convertedTo.label.toLowerCase()} ${f.convertedTo.number}.`;
+  if (f.status === 'cancelled') return `This ${noun} was ${proforma ? 'withdrawn' : 'cancelled'}.`;
+  if (f.status === 'rejected') return proforma ? 'This proforma invoice was turned down.' : 'The customer rejected this quote.';
+  if (f.status === 'expired' || f.expired) return proforma ? 'This proforma invoice has lapsed. Create a revision with a new date.' : 'This quote has expired. Revise it to give it a new date.';
+  const ready = proforma ? ['draft', 'approved', 'sent', 'accepted'] : ['sent', 'accepted'];
+  if (!ready.includes(f.status)) return proforma ? 'This proforma invoice is waiting for approval and cannot be converted yet.' : 'Send the quote to the customer first. A draft or an unapproved quote cannot be converted.';
+  if (!f.canApprove) return `You do not have permission to convert ${proforma ? 'proforma invoices' : 'quotes'}.`;
   return null;
 }
 
@@ -128,6 +135,7 @@ export function conversionChoices(f: ConversionFacts): ConversionChoice[] {
 
     if (reason === null && !f.can[target]) reason = `You do not have permission to create ${words.label.toLowerCase()}s.`;
     if (reason === null && f.customer?.blocked === true) reason = `${f.customer.name} is blocked from buying.`;
+    if (reason === null && target !== 'cash_sale' && f.hasCustomer === false) reason = `This ${f.kind === 'proforma' ? 'proforma invoice' : 'quote'} has no customer, and a ${words.label.toLowerCase()} needs one. Create a revision with the customer, or take it as a cash sale.`;
     if (reason === null && target !== 'cash_sale' && !f.addressComplete) reason = 'Add a complete delivery address to the quote first.';
 
     if (target === 'sales_order') {

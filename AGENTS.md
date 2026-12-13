@@ -17,6 +17,22 @@ The permanent, non-negotiable rules for this project (pinned versions, architect
 - **Every email is an editable template** with its current content as the default, found under Settings and Configuration > Email > Templates, grouped by domain. A new email without a registered template is not finished. See section 15 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 - **A module with nested modules opens on the list of them**, at any depth, never on its first nested module. See section 16 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
+## Screens take 95% of the width, nothing squeezed or scrolled (permanent, mandatory)
+
+Every screen that is not a modal takes 95% of the available dynamic viewport width; every modal is wide enough for its content; there is never scrolling and never squeezed content; it must be easy on the eye. This binds every agent, human and tool that works here. See section 20 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Every message is brought into view and focused (permanent, mandatory)
+
+Every error, refusal or saved note is shown in the page as an alert or a status, and when it appears the screen scrolls to it and focus moves to it (`FeedbackFocus`, mounted at the root). It binds every agent, human and tool that works here. See section 21 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## One list component for every list, and every document built for 10,000 lines (permanent, mandatory)
+
+Every list is the shared `DataList` (a table on a wide screen, cards on a small one) with the shared filter, figure, download and bulk parts. Every document with lines is built to take 5,000 to 10,000 lines or more in one order: no small caps, never every line drawn at once, paste and import, search and bulk edit inside the document, server-side totals, chunked safe saves, and a test at 10,000 lines. This binds every agent, human and tool that works here. Read sections 22 and 23 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md) before you build or change either.
+
+## No scrolling where space allows, and an experience people remember (permanent, strict, nothing ranks above it)
+
+A person does not scroll to fill in a form or finish a task: lay fields out in columns, make every card as wide as its neighbours, size dialogs to what is in them, and check the screen at 1280 by 720 and 390 wide before calling it done. Every screen must also be one people remember: obvious next step, right defaults, choices from the company's own lists, nothing lost. No shortcut, no exception, no deadline outranks this. The full rule is section 19 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
 ## No input is trusted until it has been checked (permanent, strict)
 
 No value from a person, a phone, a browser, a device, a file or another system is believed on its own, not even one, offline work included. A typed M-Pesa code, an amount, a price, an id or a flag is a claim until the server has checked it against something it can verify. See section 17 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

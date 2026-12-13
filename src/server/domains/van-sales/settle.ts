@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { products, salesReps, users, vanDayShortages, vanDays, vanLoads, vanOfflineDocs, unverifiedMpesaPayments } from '@/server/db/drizzle/schema';
+import { products, salesReps, users, vanDayShortages, vanDays, vanLoads, vanOfflineDocs, unverifiedMpesaPayments, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { ShiftService } from '@/server/domains/selling/shifts/shift-service';
@@ -19,6 +19,8 @@ export interface ShortageView {
   id: string;
   productName: string;
   quantity: number;
+  /** The unit of measure the quantity is in, for its own place beside it. */
+  unit: string;
   value: number;
   rule: ShortageRule;
   needsApproval: boolean;
@@ -71,13 +73,14 @@ export class VanSettleService {
     const { d } = await this.dayRow(companyId, dayId);
     const cfg = await this.settings.current(companyId);
     const rows = await this.db
-      .select({ s: vanDayShortages, name: products.name, by: users.name })
+      .select({ s: vanDayShortages, name: products.name, by: users.name, unit: unitsOfMeasure.code })
       .from(vanDayShortages)
       .innerJoin(products, eq(products.id, vanDayShortages.productId))
+      .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId))
       .leftJoin(users, sql`${users.id}::text = ${vanDayShortages.decidedBy}`)
       .where(eq(vanDayShortages.dayId, dayId))
       .orderBy(asc(vanDayShortages.createdAt), asc(vanDayShortages.id));
-    const shortages = rows.map((r): ShortageView => ({ id: r.s.id, productName: r.name, quantity: Number(r.s.quantity), value: Number(r.s.value), rule: ruleOf(r.s.rule), needsApproval: r.s.needsApproval, decided: r.s.decision !== null, decision: r.s.decision === null ? null : ruleOf(r.s.decision), reason: r.s.reason, decidedByName: r.by, chargedAmount: r.s.chargedAmount === null ? null : Number(r.s.chargedAmount) }));
+    const shortages = rows.map((r): ShortageView => ({ id: r.s.id, productName: r.name, quantity: Number(r.s.quantity), unit: r.unit ?? '', value: Number(r.s.value), rule: ruleOf(r.s.rule), needsApproval: r.s.needsApproval, decided: r.s.decision !== null, decision: r.s.decision === null ? null : ruleOf(r.s.decision), reason: r.s.reason, decidedByName: r.by, chargedAmount: r.s.chargedAmount === null ? null : Number(r.s.chargedAmount) }));
     const undecided = shortages.filter((s) => !s.decided).length;
     const report = d.shiftId === null ? null : await this.shifts.report(companyId, d.shiftId);
     const status = readDayStatus(d.status) ?? 'planned';

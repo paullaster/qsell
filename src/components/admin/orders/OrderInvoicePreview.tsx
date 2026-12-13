@@ -3,8 +3,10 @@
 import { ProductEditLink } from '@/components/admin/ProductEditLink';
 import { AppImage } from '@/components/ui/AppImage';
 import { Modal } from '@/components/ui/Modal';
-import { addressLine, isOrderPaid, money } from '@/lib/order-admin';
-import { lineDisplay, lineFromRow, quantityWords } from '@/lib/unit-rules';
+import { addressLine, money } from '@/lib/order-admin';
+import { confirmationRefusal } from '@/lib/invoice-gate';
+import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import { shownPaymentReference } from '@/lib/paymentReference';
 import type { PublicCompany } from '@/lib/company-view';
 import type { Order } from '@/types/index';
@@ -18,12 +20,14 @@ interface Props {
   busy: boolean;
   onClose: () => void;
   onEmail: () => void;
-  onDownload: (type: 'tax_invoice' | 'proforma') => void;
+  onDownload: (type: 'tax_invoice') => void;
 }
 
 /** The tax invoice as it will print, from the company's and the order's own data. */
 export function OrderInvoicePreview({ order, canEditProducts = false, company, busy, onClose, onEmail, onDownload }: Props) {
   const date = useDate();
+  // A sale that is not confirmed has no tax invoice to look at: the reason is shown instead.
+  const refusal = confirmationRefusal(order, order.status === 'cancelled' || order.status === 'failed');
   const companyAddress = [
     company.streetAddress,
     company.city,
@@ -32,6 +36,18 @@ export function OrderInvoicePreview({ order, canEditProducts = false, company, b
   ]
     .filter((p) => p !== '')
     .join(', ');
+  if (refusal !== null) {
+    return (
+      <Modal title="Tax invoice preview" onClose={onClose}>
+        <div className="space-y-4">
+          <p className="text-sm text-fg" data-testid="preview-not-yet">{refusal}</p>
+          <div className="flex justify-end">
+            <button type="button" onClick={onClose} className="min-h-10 cursor-pointer rounded-lg bg-surface-sunken px-4 py-2 text-xs font-bold text-fg-strong">Close</button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal title="Tax invoice preview" onClose={onClose}>
       {/* print-sheet pins this subtree to dark-on-white regardless of scheme */}
@@ -109,56 +125,19 @@ export function OrderInvoicePreview({ order, canEditProducts = false, company, b
           </div>
         </div>
 
-        <div className="space-y-2 sm:hidden" role="list" aria-label="Items">
-          {order.items.map((item) => (
-            <div
-              key={`${item.productId}:${item.unitId ?? ''}:${String(item.quantity)}`}
-              role="listitem"
-              className="rounded border border-line-strong p-2 text-xs"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="font-semibold">{item.productName}</div>
-                <ProductEditLink productId={item.productId} name={item.productName} canEdit={canEditProducts} />
-              </div>
-              <div className="font-mono">
-                {quantityWords(lineFromRow(item))} ×{' '}
-                {money(lineDisplay(lineFromRow(item)).unitPrice, order.currency)} ={' '}
-                <strong>{money(item.totalPrice, order.currency)}</strong>
-              </div>
-            </div>
-          ))}
-        </div>
-        <table className="hidden w-full border border-line-strong text-left text-xs sm:table">
-          <thead className="border-b border-line-strong bg-surface-sunken font-bold">
-            <tr>
-              <th className="p-2">Item Description</th>
-              <th className="p-2 text-center">Qty</th>
-              <th className="p-2 text-right">Unit Price</th>
-              <th className="p-2 text-right">Total</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line-strong">
-            {order.items.map((item) => (
-              <tr key={`${item.productId}:${item.unitId ?? ''}:${String(item.quantity)}`}>
-                <td className="p-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold">{item.productName}</div>
-                    <ProductEditLink productId={item.productId} name={item.productName} canEdit={canEditProducts} />
-                  </div>
-                </td>
-                <td className="p-2 text-center font-mono font-bold">
-                  {quantityWords(lineFromRow(item))}
-                </td>
-                <td className="p-2 text-right font-mono">
-                  {money(lineDisplay(lineFromRow(item)).unitPrice, order.currency)}
-                </td>
-                <td className="p-2 text-right font-mono font-bold">
-                  {money(item.totalPrice, order.currency)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DocumentLines
+          label="Items"
+          money={(n) => money(n, order.currency)}
+          lines={order.items.map((item) => ({
+            name: item.productName,
+            sku: item.sku,
+            quantity: quantityParts(lineFromRow(item)).quantity,
+            unit: quantityParts(lineFromRow(item)).unit,
+            unitPrice: lineDisplay(lineFromRow(item)).unitPrice,
+            total: item.totalPrice,
+            aside: <ProductEditLink productId={item.productId} name={item.productName} canEdit={canEditProducts} />,
+          }))}
+        />
 
         <div className="ml-auto w-full max-w-[220px] space-y-1 text-xs">
           <div className="flex justify-between text-fg-faint">
@@ -209,16 +188,6 @@ export function OrderInvoicePreview({ order, canEditProducts = false, company, b
           >
             Download Tax Invoice
           </button>
-          {isOrderPaid(order) ? null : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onDownload('proforma')}
-              className="min-h-10 cursor-pointer rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-            >
-              Download Proforma
-            </button>
-          )}
         </div>
       </div>
     </Modal>

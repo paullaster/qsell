@@ -158,6 +158,14 @@ export class BinModeService {
           'Switch tasks off first: this location is in directed mode.',
           'DIRECTED',
         );
+      const [openLists] = await tx.execute<{ n: number }>(
+        sql`SELECT count(*)::int AS n FROM stock_task_lists WHERE location_id = ${locationId}::uuid AND state IN ('open','assigned','in_progress')`,
+      );
+      if ((openLists?.n ?? 0) > 0)
+        throw new StockError(
+          `Finish or cancel the ${String(openLists?.n)} open job list${openLists?.n === 1 ? '' : 's'} of this location first.`,
+          'TASKS_OPEN',
+        );
       await tx.execute(
         sql`SELECT 1 FROM stock_balances WHERE location_id = ${locationId}::uuid FOR UPDATE`,
       );
@@ -190,6 +198,35 @@ export class BinModeService {
         tx,
       );
       return { released: unsellable?.n ?? 0 };
+    });
+  }
+
+  /**
+   * Switches a location between Track (the system chooses bins) and Directed (job lists tell people where to put and take stock).
+   * No stock moves and nothing in the books changes. Going back to Track needs every job list finished or cancelled.
+   */
+  async setDirected(companyId: string, locationId: string, on: boolean, reasonInput: unknown, actor: string): Promise<{ mode: 'track' | 'directed' }> {
+    const reason = typeof reasonInput === 'string' ? reasonInput.trim().slice(0, 200) : '';
+    if (reason === '') throw new StockError('Say why, so the next person knows.', 'REASON_NEEDED');
+    return await this.db.transaction(async (tx) => {
+      await tx.select({ id: stockLocations.id }).from(stockLocations).where(eq(stockLocations.id, locationId)).for('update');
+      const location = await this.location(companyId, locationId, tx);
+      if (location.binMode === 'off') throw new StockError('Switch bins on first. Job lists need a location that uses bins.', 'NOT_ON');
+      if (on && location.binMode === 'directed') throw new StockError('This location already works from job lists.', 'ALREADY');
+      if (!on && location.binMode === 'track') throw new StockError('This location is not working from job lists.', 'ALREADY');
+      if (!on) {
+        const [openLists] = await tx.execute<{ n: number }>(
+          sql`SELECT count(*)::int AS n FROM stock_task_lists WHERE location_id = ${locationId}::uuid AND state IN ('open','assigned','in_progress')`,
+        );
+        if ((openLists?.n ?? 0) > 0) throw new StockError(`Finish or cancel the ${String(openLists?.n)} open job list${openLists?.n === 1 ? '' : 's'} first.`, 'TASKS_OPEN');
+      }
+      const mode = on ? 'directed' : 'track';
+      await tx.update(stockLocations).set({ binMode: mode, updatedAt: sql`now()` }).where(eq(stockLocations.id, locationId));
+      await this.decisionLog.record(
+        { companyId, subject: { type: 'stock_location', id: locationId }, action: on ? 'stock.bins.directed_on' : 'stock.bins.directed_off', actor: { type: 'user', id: actor }, from: location.binMode, to: mode, reason: { text: reason } },
+        tx,
+      );
+      return { mode };
     });
   }
 }

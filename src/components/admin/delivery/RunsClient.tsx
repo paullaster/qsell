@@ -25,7 +25,7 @@ export function RunsClient() {
   });
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery runs" intro="A rider’s trips. Plan one on the dispatch board, put ready deliveries on it, and send it out." actions={<Link href="/admin/delivery/dispatch" className={buttonClass}>Dispatch board</Link>} />
       <div className="max-w-xs">
         <ChoicePicker label="State" source="delivery-run-statuses" choice={status} onChoice={setStatus} placeholder="All states" clearable />

@@ -53,6 +53,18 @@ if (typeof window === 'undefined' && testDatabase !== undefined && testDatabase 
       await sql.end({ timeout: 2 });
     }
   };
+  // A purchase order line takes its tax from one of the company's tax rules, so a rule of 16% is there for any test that writes one.
+  const ensureStandardRate = async (): Promise<void> => {
+    const sql = postgres(testDatabase, { max: 1, onnotice: () => undefined });
+    try {
+      await sql`INSERT INTO tax_categories (id, name, code, rate, type) VALUES ('test-vat-16', 'VAT', 'TEST-VAT-16', 16, 'vat') ON CONFLICT DO NOTHING`;
+    } catch {
+      // No such table yet: nothing to add.
+    } finally {
+      await sql.end({ timeout: 2 });
+    }
+  };
+  beforeAll(ensureStandardRate);
   beforeAll(putFirstCompanyForward);
   afterAll(putFirstCompanyForward);
 }

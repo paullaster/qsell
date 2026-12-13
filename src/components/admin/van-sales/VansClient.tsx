@@ -42,7 +42,7 @@ function Body({ first }: { first: VansPage }) {
     list.reload();
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Vans"
         intro="A van is a place that holds stock and a till that holds cash, made together. Stock on a van is for that van's reps to sell; no shop, quote or warehouse order can take it."

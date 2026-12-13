@@ -6,6 +6,7 @@ import type { TrackedOrder } from '@/lib/tracking-view';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
 import type { DeliveryDocuments } from './documents';
 import type { OrderCollections } from './collection';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 
 /**
  * An order as its customer sees it: how it stands, each delivery in their words, and what is still to be sent. Only what the tracking
@@ -45,6 +46,7 @@ export class TrackedOrders {
         .where(and(eq(deliveries.orderId, orderId), eq(deliveries.companyId, companyId), ne(deliveries.status, 'cancelled'), ne(deliveries.status, 'draft')))
         .orderBy(asc(deliveries.createdAt), asc(deliveries.id), asc(products.name)),
     ]);
+    const unitOf = await baseUnitCodes(this.db, [...new Set(rows.map((r) => r.productId))]);
     const ids = [...new Set(rows.map((r) => r.d.id))];
     const shipments = ids.length === 0 ? [] : await this.db.select({ deliveryId: deliveryShipments.deliveryId, courierName: deliveryShipments.courierName, trackingNumber: deliveryShipments.trackingNumber, trackingUrl: deliveryShipments.trackingUrl }).from(deliveryShipments).where(inArray(deliveryShipments.deliveryId, ids));
     const shipment = new Map(shipments.map((s) => [s.deliveryId, s]));
@@ -56,7 +58,7 @@ export class TrackedOrders {
       visible.set(r.productId, (visible.get(r.productId) ?? 0) + carried);
       const cur = byId.get(r.d.id) ?? { number: r.d.number, status: r.d.status, items: [], courier: null, receivedBy: r.d.status === 'delivered' ? r.d.receivedBy : null, deliveredAt: r.d.deliveredAt?.toISOString() ?? null, failedAttempts: r.d.failedAttempts, handoverCode: r.d.status === 'out_for_delivery' ? r.d.handoverCode : null, canReschedule: r.d.status === 'failed_attempt' && r.d.failedAttempts < MAX_DELIVERY_ATTEMPTS, scheduledFor: r.d.scheduledFor, window: r.d.windowStart === null || r.d.windowEnd === null ? null : { start: r.d.windowStart.toISOString(), end: r.d.windowEnd.toISOString() } };
       const quantity = Number(r.d.status === 'delivered' ? r.lineDelivered : (r.linePicked ?? r.lineQuantity));
-      if (quantity > 0) cur.items.push({ name: r.lineProduct, quantity });
+      if (quantity > 0) cur.items.push({ name: r.lineProduct, quantity, unit: unitOf.get(r.productId) ?? '' });
       const s = shipment.get(r.d.id);
       if (s !== undefined && cur.courier === null) cur.courier = { name: s.courierName, trackingNumber: s.trackingNumber, trackingUrl: s.trackingUrl };
       byId.set(r.d.id, cur);
@@ -66,7 +68,7 @@ export class TrackedOrders {
       kind: 'delivery',
       state: overview?.state ?? 'not_started',
       deliveries: [...byId.values()],
-      waiting: (overview?.lines ?? []).map((l) => ({ name: l.productName, quantity: Math.round((l.ordered - (visible.get(l.productId) ?? 0)) * 1000) / 1000 })).filter((w) => w.quantity > 0),
+      waiting: (overview?.lines ?? []).map((l) => ({ name: l.productName, unit: unitOf.get(l.productId) ?? '', quantity: Math.round((l.ordered - (visible.get(l.productId) ?? 0)) * 1000) / 1000 })).filter((w) => w.quantity > 0),
       collection: null,
     };
   }
