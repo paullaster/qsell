@@ -143,8 +143,12 @@ test.describe('units of measure', () => {
     await expect(dialog.getByText(/Space it takes per PCS \(litres\)/)).toBeVisible();
 
     // An alternate unit: 1 crate = 12 pieces.
+    // The product may already keep units of its own, so the row just added is the last one, not the first.
+    await expect(dialog.getByRole('button', { name: 'Add a unit' })).toBeEnabled({ timeout: 30_000 });
+    const before = await dialog.getByRole('group', { name: /^Alternate unit \d+$/ }).count();
     await dialog.getByRole('button', { name: 'Add a unit' }).click();
-    const row = dialog.getByRole('group', { name: 'Alternate unit 1' });
+    await expect(dialog.getByRole('group', { name: /^Alternate unit \d+$/ })).toHaveCount(before + 1);
+    const row = dialog.getByRole('group', { name: /^Alternate unit \d+$/ }).last();
     await pick(page, row.getByRole('combobox', { name: 'Unit' }), crate, new RegExp(crate));
     await row.getByLabel(/= how many PCS/).fill('12');
     await dialog.getByRole('button', { name: 'Save Changes' }).click();
@@ -153,8 +157,9 @@ test.describe('units of measure', () => {
     // It is there when the product is opened again.
     await page.getByText(productName, { exact: true }).first().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Stock', exact: true }).click();
-    const again = page.getByRole('dialog').getByRole('group', { name: 'Alternate unit 1' });
-    await expect(again.getByLabel(/= how many PCS/)).toHaveValue('12', { timeout: 30_000 });
+    const again = page.getByRole('dialog').getByRole('group', { name: /^Alternate unit \d+$/ });
+    await expect(again).toHaveCount(before + 1, { timeout: 30_000 });
+    await expect(again.getByLabel(new RegExp(`1 ${crate} = how many PCS`))).toHaveValue('12');
 
     // The unit is now used by a product, so it cannot be deleted.
     await page.keyboard.press('Escape');
