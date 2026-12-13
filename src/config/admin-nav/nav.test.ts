@@ -17,6 +17,15 @@ const all = walk(nav);
 describe('the admin sidebar', () => {
   const where = (id: string) => all.find((x) => x.item.id === id)?.path.join('/');
 
+  it('keeps everything about vendors themselves in one Vendors group under Vendor Management, opening on its own page', () => {
+    const group = all.find((x) => x.item.id === 'vendors')?.item;
+    expect(where('vendors')).toBe('vendor-management');
+    expect(group?.href).toBe('/admin/hub/vendors');
+    expect(group?.subLinks?.map((c) => c.id)).toEqual(['vendor-list', 'vendor-review', 'vendor-prequalification', 'vendor-categories', 'vendor-document-types', 'vendor-expiring', 'vendor-bank-changes', 'vendor-contracts']);
+    expect(group?.subLinks?.[0]?.href).toBe('/admin/vendors');
+    for (const id of ['vendor-list', 'vendor-prequalification', 'vendor-document-types', 'vendor-expiring', 'vendor-contracts']) expect(where(id)).toBe('vendor-management/vendors');
+  });
+
   it('has no module called Pricing: pricing is a part of Sales', () => {
     expect(nav.map((m) => m.id)).not.toContain('pricing');
     expect(where('pricing')).toBe('sales');

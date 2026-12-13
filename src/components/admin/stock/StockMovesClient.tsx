@@ -3,6 +3,7 @@
 import { use, useId, useState } from 'react';
 import { stockMovesAction } from '@/server/domains/stock/moves-actions';
 import type { StockMove } from '@/server/domains/stock/moves';
+import { DataList } from '@/components/ui/data-list/DataList';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { buttonClass, fieldClass, LoadFailed, PageHeader } from '@/components/ui/screen-kit';
@@ -123,183 +124,123 @@ function MovesView({ first }: { first: First }) {
           </button>
         </p>
       ) : null}
-      {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
-          Loading…
-        </p>
-      ) : null}
-
-      <div className="hidden 2xl:block">
-        <table
-          className="w-full table-fixed border-separate border-spacing-0 text-xs"
-          aria-label="Stock moves"
-        >
-          <thead className="text-fg-muted">
-            <tr>
-              <th scope="col" className={`${head} w-[6%]`}>
-                Posting date
-              </th>
-              <th scope="col" className={`${head} w-[7.5%]`}>
-                Document no.
-              </th>
-              <th scope="col" className={`${head} w-[6.5%]`}>
-                Entry type
-              </th>
-              <th scope="col" className={`${head} w-[6%]`}>
-                Item no.
-              </th>
-              <th scope="col" className={`${head} w-[10.5%]`}>
-                Item
-              </th>
-              <th scope="col" className={`${head} w-[5.5%] text-right`}>
-                Quantity
-              </th>
-              <th scope="col" className={`${head} w-[3.5%]`}>
-                Unit
-              </th>
-              <th scope="col" className={`${head} w-[5%] text-right`}>
-                Stock after
-              </th>
-              <th scope="col" className={`${head} w-[5%] text-right`}>
-                Left to fulfil
-              </th>
-              <th scope="col" className={`${head} w-[7%]`}>
-                Customer
-              </th>
-              <th scope="col" className={`${head} w-[6%]`}>
-                Branch
-              </th>
-              <th scope="col" className={`${head} w-[6%]`}>
-                Location
-              </th>
-              <th scope="col" className={`${head} w-[5.5%] text-right`}>
-                Unit price
-              </th>
-              <th scope="col" className={`${head} w-[6.5%] text-right`}>
-                Sales amount
-              </th>
-              <th scope="col" className={`${head} w-[6%]`}>
-                Vehicle no.
-              </th>
-              <th scope="col" className={`${head} w-[7.5%]`}>
-                Project code
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.rows.map((m) => {
+      <DataList
+        label="Stock moves"
+        rows={list.rows}
+        rowKey={(m) => m.id}
+        from="2xl"
+        loading={list.phase === 'loading'}
+        empty={filtered ? 'No stock move matches that.' : 'No stock has moved yet.'}
+        onMore={list.cursor === null ? undefined : list.loadMore}
+        moreBusy={list.phase === 'more'}
+        columns={[
+          {
+            id: 'date',
+            header: 'Posting date',
+            width: 'w-[6%]',
+            card: 'detail',
+            cell: (m) => {
               const d = dateOf(m.postedAt);
               return (
-                <tr key={m.id} data-move={m.id} className="hover:bg-hover">
-                  <td className={cell}>
-                    {d.day}
+                <>
+                  {d.day}
+                  {d.time === '' ? null : (
                     <span className="block text-[11px] text-fg-muted">{d.time}</span>
-                  </td>
-                  <td className={`${cell} font-medium text-fg-strong`}>{m.documentNo}</td>
-                  <td className={cell}>{moveWords(m.entryType)}</td>
-                  <td className={`${cell} font-mono`}>{m.itemNo}</td>
-                  <td className={cell}>
-                    {m.itemName}
-                    {m.note === '' ? null : (
-                      <span className="mt-0.5 block text-[11px] text-fg-muted">{m.note}</span>
-                    )}
-                  </td>
-                  <td
-                    className={`${cell} text-right font-semibold tabular-nums ${tone(m.quantity)}`}
-                  >
-                    {signed(m.quantity)}
-                  </td>
-                  <td className={cell}>{m.unit}</td>
-                  <td className={`${cell} text-right tabular-nums`}>{figure(m.stockAfter)}</td>
-                  <td className={`${cell} text-right tabular-nums`}>
-                    {m.remaining === null ? '' : figure(m.remaining)}
-                  </td>
-                  <td className={cell}>{m.customer ?? ''}</td>
-                  <td className={cell}>{m.branch ?? ''}</td>
-                  <td className={cell}>{m.location ?? ''}</td>
-                  <td className={`${cell} text-right tabular-nums`}>
-                    {m.unitPrice === null ? '' : amount(m.unitPrice)}
-                  </td>
-                  <td className={`${cell} text-right tabular-nums`}>
-                    {m.salesAmount === null ? '' : amount(m.salesAmount)}
-                  </td>
-                  <td className={`${cell} font-mono`}>{m.vehicleNo ?? ''}</td>
-                  <td className={cell}>{m.projectCode ?? ''}</td>
-                </tr>
+                  )}
+                </>
               );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <ul className="space-y-2 2xl:hidden" aria-label="Stock moves">
-        {list.rows.map((m) => {
-          const d = dateOf(m.postedAt);
-          const facts: [string, string][] = [
-            ['Posting date', `${d.day}${d.time === '' ? '' : `, ${d.time}`}`],
-            ['Document no.', m.documentNo],
-            ['Customer', m.customer ?? ''],
-            ['Branch', m.branch ?? ''],
-            ['Location', m.location ?? ''],
-            [
-              'Left to fulfil',
-              m.remaining === null ? '' : `${figure(m.remaining)} ${m.unit}`.trim(),
-            ],
-            ['Unit price', m.unitPrice === null ? '' : amount(m.unitPrice)],
-            ['Sales amount', m.salesAmount === null ? '' : amount(m.salesAmount)],
-            ['Vehicle no.', m.vehicleNo ?? ''],
-            ['Project code', m.projectCode ?? ''],
-          ];
-          return (
-            <li
-              key={m.id}
-              data-move={m.id}
-              className="rounded-xl border border-line bg-surface-raised p-3 text-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-bold break-words text-fg-strong">{m.itemName}</p>
-                  <p className="text-xs text-fg-muted">
-                    {[m.itemNo, moveWords(m.entryType)].filter((x) => x !== '').join(' · ')}
-                  </p>
-                </div>
-                <p className={`shrink-0 text-right font-bold tabular-nums ${tone(m.quantity)}`}>
-                  {signed(m.quantity)} {m.unit}
-                  <span className="block text-xs font-normal text-fg-muted">
-                    Stock after {figure(m.stockAfter)}
+            },
+          },
+          {
+            id: 'doc',
+            header: 'Document no.',
+            card: 'detail',
+            cell: (m) => <span className="font-medium text-fg-strong">{m.documentNo}</span>,
+          },
+          { id: 'kind', header: 'Entry type', card: 'status', cell: (m) => moveWords(m.entryType) },
+          {
+            id: 'itemNo',
+            header: 'Item no.',
+            card: 'subtitle',
+            cell: (m) => <span className="font-mono">{m.itemNo}</span>,
+          },
+          {
+            id: 'item',
+            header: 'Item',
+            card: 'title',
+            cell: (m) => (
+              <>
+                {m.itemName}
+                {m.note === '' ? null : (
+                  <span className="mt-0.5 block text-[11px] font-normal text-fg-muted">
+                    {m.note}
                   </span>
-                </p>
-              </div>
-              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3 lg:grid-cols-5">
-                {facts
-                  .filter(([, v]) => v !== '')
-                  .map(([k, v]) => (
-                    <div key={k}>
-                      <dt className="text-fg-muted">{k}</dt>
-                      <dd className="font-medium break-words text-fg-strong">{v}</dd>
-                    </div>
-                  ))}
-              </dl>
-            </li>
-          );
-        })}
-      </ul>
-
-      {list.phase === 'idle' && list.rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-fg-muted">
-          {filtered ? 'No stock move matches that.' : 'No stock has moved yet.'}
-        </p>
-      ) : null}
-      {list.cursor === null ? null : (
-        <button
-          type="button"
-          className={buttonClass}
-          onClick={list.loadMore}
-          disabled={list.phase === 'more'}
-        >
-          {list.phase === 'more' ? 'Loading…' : 'Show more'}
-        </button>
-      )}
+                )}
+              </>
+            ),
+          },
+          {
+            id: 'qty',
+            header: 'Quantity',
+            align: 'right',
+            card: 'end',
+            cell: (m) => (
+              <span className={`font-semibold tabular-nums ${tone(m.quantity)}`}>
+                {signed(m.quantity)} {m.unit}
+              </span>
+            ),
+          },
+          { id: 'unit', header: 'Unit', card: 'hidden', cell: (m) => m.unit },
+          {
+            id: 'after',
+            header: 'Stock after',
+            align: 'right',
+            card: 'detail',
+            cell: (m) => <span className="tabular-nums">{figure(m.stockAfter)}</span>,
+          },
+          {
+            id: 'left',
+            header: 'Left to fulfil',
+            align: 'right',
+            card: 'detail',
+            cell: (m) =>
+              m.remaining === null ? null : (
+                <span className="tabular-nums">{`${figure(m.remaining)} ${m.unit}`.trim()}</span>
+              ),
+          },
+          { id: 'customer', header: 'Customer', card: 'detail', cell: (m) => m.customer },
+          { id: 'branch', header: 'Branch', card: 'detail', cell: (m) => m.branch },
+          { id: 'location', header: 'Location', card: 'detail', cell: (m) => m.location },
+          {
+            id: 'price',
+            header: 'Unit price',
+            align: 'right',
+            card: 'detail',
+            cell: (m) =>
+              m.unitPrice === null ? null : (
+                <span className="tabular-nums">{amount(m.unitPrice)}</span>
+              ),
+          },
+          {
+            id: 'sales',
+            header: 'Sales amount',
+            align: 'right',
+            card: 'detail',
+            cell: (m) =>
+              m.salesAmount === null ? null : (
+                <span className="tabular-nums">{amount(m.salesAmount)}</span>
+              ),
+          },
+          {
+            id: 'vehicle',
+            header: 'Vehicle no.',
+            card: 'detail',
+            cell: (m) =>
+              m.vehicleNo === null ? null : <span className="font-mono">{m.vehicleNo}</span>,
+          },
+          { id: 'project', header: 'Project code', card: 'detail', cell: (m) => m.projectCode },
+        ]}
+      />
     </div>
   );
 }

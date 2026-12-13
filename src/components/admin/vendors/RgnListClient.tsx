@@ -6,6 +6,7 @@ import { rgnListAction } from '@/server/domains/vendors/rgn-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { RGN_STATUS } from '@/lib/rgn';
 import type { Choice } from '@/lib/payment-options';
+import { DataList } from '@/components/ui/data-list/DataList';
 import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, type Notice } from '@/components/ui/screen-kit';
 
 type Page = Extract<Awaited<ReturnType<typeof rgnListAction>>, { ok: true }>['data'];
@@ -35,26 +36,28 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Received goods" intro="What arrived against purchase orders. Start a note from the order, with the vendor’s delivery note in hand." actions={<Link href="/admin/vendors/receipts/not-invoiced" className="text-sm font-semibold text-indigo-600 hover:underline">Received, not yet invoiced</Link>} />
       <div className={`${cardClass} max-w-xs`}><ChoicePicker label="Status" source="rgn-statuses" choice={status} onChoice={(c) => { setStatus(c); void load(c, null, false); }} placeholder="All" /></div>
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">Nothing received yet.</p> : (
-        <ul className="space-y-2" aria-label="Received goods notes">
-          {rows.map((r) => {
-            const s = RGN_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const };
-            return (
-              <li key={r.id}>
-                <Link href={`/admin/vendors/receipts/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                  <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.number ?? 'Draft'} · {r.vendorName}</span><span className="block text-xs text-fg-muted">{r.poNumber ?? ''} · delivery note {r.deliveryNoteNo} · {r.receivedDate}</span></span>
-                  <Chip tone={s.tone}>{s.label}</Chip>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {next !== null ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void load(status, next, true)}>Show more</button> : null}
+      <DataList
+        label="Received goods notes"
+        rows={rows}
+        rowKey={(r) => r.id}
+        href={(r) => `/admin/vendors/receipts/${r.id}`}
+        empty="Nothing received yet."
+        columns={[
+          { id: 'number', header: 'Note', width: 'w-[14%]', card: 'title', cell: (r) => r.number ?? 'Draft' },
+          { id: 'vendor', header: 'Vendor', card: 'subtitle', cell: (r) => r.vendorName },
+          { id: 'po', header: 'Order', width: 'w-[14%]', cell: (r) => r.poNumber },
+          { id: 'dn', header: 'Delivery note', width: 'w-[16%]', cell: (r) => r.deliveryNoteNo },
+          { id: 'date', header: 'Received', width: 'w-[12%]', cell: (r) => r.receivedDate },
+          { id: 'status', header: 'Status', width: 'w-[16%]', card: 'status', cell: (r) => { const s = RGN_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const }; return <Chip tone={s.tone}>{s.label}</Chip>; } },
+        ]}
+        onMore={next === null ? undefined : () => void load(status, next, true)}
+        moreBusy={busy}
+        loading={busy}
+      />
     </div>
   );
 }

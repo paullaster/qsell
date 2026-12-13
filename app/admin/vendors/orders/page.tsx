@@ -1,13 +1,13 @@
 import { Suspense } from 'react';
-import { poListAction } from '@/server/domains/vendors/po-actions';
-import { PoListClient } from '@/components/admin/vendors/PoListClient';
+import { poRegisterAction } from '@/server/domains/vendors/po-actions';
+import { PoRegisterClient } from '@/components/admin/vendors/PoRegisterClient';
 import { PageSkeleton } from '@/components/ui/screen-kit';
 
 export default function Page() {
-  const initial = poListAction({});
+  const first = poRegisterAction({});
   return (
     <Suspense fallback={<PageSkeleton label="purchase orders" />}>
-      <PoListClient initialPromise={initial} />
+      <PoRegisterClient firstPage={first} />
     </Suspense>
   );
 }

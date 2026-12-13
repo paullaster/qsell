@@ -5,6 +5,7 @@ import {
   type PurchaseOrderRow, type PurchaseOrderStatus,
 } from '@/server/db/drizzle/schema';
 import { vendorApprovals } from './approval-gate';
+import { DOCUMENT_LINES_MAX, insertInChunks } from './chunks';
 import { has, trimToNull } from '@/lib/values';
 import { amendmentNeedsApproval, checkPoHeader, checkPoLine, describeChanges, grossCents, lineAmounts, orderTotals, percentFromAmount, toMoney, type PoHeaderForm, type PoLineForm, type Snapshot } from '@/lib/purchase-order';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
@@ -19,7 +20,7 @@ import type { PrequalLifecycle } from './prequal-lifecycle';
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 interface Actor { type: 'user' | 'system' | 'job' | 'integration'; id: string | null }
 
-const MAX_LINES = 300;
+const MAX_LINES = DOCUMENT_LINES_MAX;
 /** Statuses from which an order can be changed only by an amendment. */
 const RELEASED: PurchaseOrderStatus[] = ['approved', 'sent', 'confirmed'];
 
@@ -60,7 +61,7 @@ export class PurchaseOrderService {
     await tx.insert(purchaseOrderEvents).values({ poId, event, fromStatus: from, toStatus: to, reasonText: extra.reason ?? null, data: extra.data ?? {}, actorType: actor.type, actorId: actor.id });
   }
 
-  private async lock(tx: Tx, companyId: string, poId: string): Promise<PurchaseOrderRow> {
+  async lock(tx: Tx, companyId: string, poId: string): Promise<PurchaseOrderRow> {
     const [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.companyId, companyId), eq(purchaseOrders.id, poId))).for('update');
     if (po === undefined) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
     return po;
@@ -155,7 +156,7 @@ export class PurchaseOrderService {
   }
 
   /** A unit written on a line is one of the units of measure (by code, name or symbol), or was already on this order before the change. */
-  private async checkUnits(tx: Tx, lines: PoLineForm[], poId: string | null): Promise<void> {
+  async checkUnits(tx: Tx, lines: PoLineForm[], poId: string | null): Promise<void> {
     const wanted = [...new Set(lines.map((l) => l.unit.trim().toLowerCase()))];
     const had = poId === null ? [] : (await tx.select({ unit: purchaseOrderLines.unit }).from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, poId))).map((r) => r.unit.trim().toLowerCase());
     const unknown = wanted.filter((u) => !had.includes(u));
@@ -171,7 +172,7 @@ export class PurchaseOrderService {
    * from the screen); a line with none chosen keeps the rate it already had if it was written before taxes were chosen, and otherwise
    * has none. A discount entered as an amount is turned into its percentage here, so everything that reads the percentage agrees.
    */
-  private async resolveLines<T extends PoLineForm & { id?: string }>(tx: Tx, lines: T[], poId: string | null): Promise<T[]> {
+  async resolveLines<T extends PoLineForm & { id?: string }>(tx: Tx, lines: T[], poId: string | null): Promise<T[]> {
     const ids = [...new Set(lines.flatMap((l) => (has(l.taxCategoryId) ? [l.taxCategoryId] : [])))];
     const rules = ids.length === 0 ? [] : await tx.select({ id: taxCategories.id, rate: taxCategories.rate, isActive: taxCategories.isActive, isInclusive: taxCategories.isInclusive }).from(taxCategories).where(inArray(taxCategories.id, ids));
     const byRate = lines.some((l) => !has(l.taxCategoryId) && Number(l.taxRate === '' ? '0' : l.taxRate) > 0) ? await tx.select({ id: taxCategories.id, rate: taxCategories.rate }).from(taxCategories).where(and(eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false))).orderBy(asc(taxCategories.id)) : [];
@@ -231,7 +232,7 @@ export class PurchaseOrderService {
     });
   }
 
-  private lineRows(poId: string, lines: PoLineForm[], awardIds: (string | null)[] = []) {
+  lineRows(poId: string, lines: PoLineForm[], awardIds: (string | null)[] = []) {
     return lines.map((l, i) => ({
       poId,
       position: i,
@@ -309,8 +310,45 @@ export class PurchaseOrderService {
         await tx.delete(purchaseOrderLines).where(eq(purchaseOrderLines.poId, existing.id));
         poId = existing.id;
       }
-      await tx.insert(purchaseOrderLines).values(this.lineRows(poId, lines));
+      await insertInChunks(tx, purchaseOrderLines, this.lineRows(poId, lines));
       return { id: poId };
+    });
+  }
+
+  /**
+   * Writes the details of an order and nothing of its lines (those are kept as they are written, a page at a time): a new one is made as a
+   * draft with no lines, an existing draft is changed and its totals left as its lines make them.
+   */
+  async saveHeader(ctx: FinanceContext, id: string | null, header: PoHeaderForm, mayFlagAdvance: boolean): Promise<{ id: string }> {
+    const first = Object.values(checkPoHeader(header))[0];
+    if (has(first)) throw new FinanceError('INVALID', first);
+    return await this.db.transaction(async (tx) => {
+      const v = await this.vendorOf(tx, ctx.companyId, header.vendorId);
+      if (v.status === 'archived') throw new FinanceError('NOT_ALLOWED', 'An archived vendor cannot be ordered from.');
+      const [cat] = await tx.select({ id: procurementCategories.id }).from(procurementCategories).where(and(eq(procurementCategories.companyId, ctx.companyId), eq(procurementCategories.id, header.categoryId)));
+      if (cat === undefined) throw new FinanceError('NOT_FOUND', 'That category does not exist.');
+      let existing: PurchaseOrderRow | null = null;
+      if (id !== null) {
+        existing = await this.lock(tx, ctx.companyId, id);
+        if (existing.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be edited. Change a released order by an amendment.');
+        if (existing.contractId !== null) throw new FinanceError('FROM_CONTRACT', 'This order was called off a contract at the contract’s prices. To change it, cancel it and call off another, or amend it once released.');
+      }
+      if (header.requiresAdvancePayment !== (existing?.requiresAdvancePayment ?? false) && !mayFlagAdvance) throw new FinanceError('NOT_ALLOWED', 'Only someone allowed to flag advance payments can change that setting.');
+      const fromRfq = existing?.rfqId != null;
+      if (!fromRfq && !has(header.noRfqReason)) throw new FinanceError('INVALID', 'Say why this order is not from a request for quotation.');
+      const values = {
+        vendorId: header.vendorId, categoryId: header.categoryId, orderDate: header.orderDate, expectedDate: trimToNull(header.expectedDate), currency: header.currency.trim().toUpperCase(),
+        paymentTerms: trimToNull(header.paymentTerms), deliveryTerms: trimToNull(header.deliveryTerms), notesToVendor: trimToNull(header.notesToVendor), internalNotes: trimToNull(header.internalNotes),
+        requiresAdvancePayment: header.requiresAdvancePayment, noRfq: !fromRfq, noRfqReason: fromRfq ? null : header.noRfqReason.trim().slice(0, 500), updatedAt: new Date(),
+      };
+      if (existing === null) {
+        const [made] = await tx.insert(purchaseOrders).values({ companyId: ctx.companyId, ...values, buyerId: ctx.actor.id, createdBy: ctx.actor.id }).returning({ id: purchaseOrders.id });
+        if (made === undefined) throw new FinanceError('NOT_SAVED', 'The order could not be saved.');
+        await this.event(tx, ctx.actor, made.id, 'created', null, 'draft');
+        return { id: made.id };
+      }
+      await tx.update(purchaseOrders).set(values).where(eq(purchaseOrders.id, existing.id));
+      return { id: existing.id };
     });
   }
 
@@ -374,7 +412,7 @@ export class PurchaseOrderService {
         .returning({ id: purchaseOrders.id });
       if (made === undefined) throw new FinanceError('NOT_SAVED', 'The order could not be made.');
       const rows = this.lineRows(made.id, lines).map((r, i) => ({ ...r, contractLineId: lines[i]?.contractLineId ?? null }));
-      await tx.insert(purchaseOrderLines).values(rows);
+      await insertInChunks(tx, purchaseOrderLines, rows);
       await this.event(tx, ctx.actor, made.id, 'created_from_contract', null, 'draft', { data: { contract: c.number } });
       return { id: made.id };
     });
@@ -413,7 +451,7 @@ export class PurchaseOrderService {
         })
         .returning({ id: purchaseOrders.id });
       if (made === undefined) throw new FinanceError('NOT_SAVED', 'The order could not be made.');
-      await tx.insert(purchaseOrderLines).values(this.lineRows(made.id, lines, awards.map((x) => x.a.id)));
+      await insertInChunks(tx, purchaseOrderLines, this.lineRows(made.id, lines, awards.map((x) => x.a.id)));
       await this.event(tx, ctx.actor, made.id, 'created_from_award', null, 'draft', { data: { rfqId, rfqNumber: r.number } });
       return { id: made.id, created: true };
     });
@@ -711,7 +749,8 @@ export class PurchaseOrderService {
     return { rows: page.map((x) => ({ ...x.po, vendorName: x.vendor })), next: found.length > limit && last !== undefined ? { createdAt: last.stamp, id: last.po.id } : null };
   }
 
-  async get(companyId: string, id: string) {
+  /** An order with its details. `lines` limits how many lines come with it (an order may hold ten thousand; a screen reads them a page at a time). */
+  async get(companyId: string, id: string, opts: { lines?: number } = {}) {
     const [head] = await this.db
       .select({ po: purchaseOrders, vendor: vendors.legalName, vendorNumber: vendors.number, category: procurementCategories.name, rfqNumber: rfqs.number })
       .from(purchaseOrders)
@@ -720,18 +759,19 @@ export class PurchaseOrderService {
       .leftJoin(rfqs, eq(rfqs.id, purchaseOrders.rfqId))
       .where(and(eq(purchaseOrders.companyId, companyId), eq(purchaseOrders.id, id)));
     if (head === undefined) return null;
-    const [lines, versions, amendments, events, advances] = await Promise.all([
-      this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.position)),
+    const [lines, versions, amendments, events, advances, [counts]] = await Promise.all([
+      this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.position)).limit(opts.lines ?? DOCUMENT_LINES_MAX),
       this.db.select().from(purchaseOrderVersions).where(eq(purchaseOrderVersions.poId, id)).orderBy(desc(purchaseOrderVersions.version)),
       this.db.select().from(purchaseOrderAmendments).where(eq(purchaseOrderAmendments.poId, id)).orderBy(desc(purchaseOrderAmendments.createdAt)),
       this.db.select().from(purchaseOrderEvents).where(eq(purchaseOrderEvents.poId, id)).orderBy(desc(purchaseOrderEvents.id)).limit(100),
       this.db.select().from(vendorAdvancePayments).where(eq(vendorAdvancePayments.poId, id)).orderBy(desc(vendorAdvancePayments.createdAt)),
+      this.db.select({ n: sql<number>`count(*)::int`, ordered: sql<string>`coalesce(sum(quantity), 0)`, received: sql<string>`coalesce(sum(received_quantity), 0)`, invoiced: sql<string>`coalesce(sum(invoiced_quantity), 0)` }).from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)),
     ]);
     const productIds = lines.flatMap((l) => (l.productId === null ? [] : [l.productId]));
     const names = productIds.length === 0 ? [] : await this.db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds));
     const taxIds = [...new Set(lines.flatMap((l) => (l.taxCategoryId === null ? [] : [l.taxCategoryId])))];
     const taxNames = taxIds.length === 0 ? [] : await this.db.select({ id: taxCategories.id, name: taxCategories.name }).from(taxCategories).where(inArray(taxCategories.id, taxIds));
-    return { po: head.po, vendorName: head.vendor, vendorNumber: head.vendorNumber, categoryName: head.category, rfqNumber: head.rfqNumber, lines: lines.map((l) => ({ ...l, productName: names.find((n) => n.id === l.productId)?.name ?? null, taxName: taxNames.find((n) => n.id === l.taxCategoryId)?.name ?? null })), versions, amendments, events, advances };
+    return { lineCount: counts?.n ?? 0, progress: { ordered: Number(counts?.ordered ?? 0), received: Number(counts?.received ?? 0), invoiced: Number(counts?.invoiced ?? 0) }, po: head.po, vendorName: head.vendor, vendorNumber: head.vendorNumber, categoryName: head.category, rfqNumber: head.rfqNumber, lines: lines.map((l) => ({ ...l, productName: names.find((n) => n.id === l.productId)?.name ?? null, taxName: taxNames.find((n) => n.id === l.taxCategoryId)?.name ?? null })), versions, amendments, events, advances };
   }
 
   /** Orders still to be made from an awarded request: the awarded vendors with no order yet. */

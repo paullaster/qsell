@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { runListAction } from '@/server/domains/vendors/payment-run-actions';
 import { RUN_STATUS } from '@/lib/vendor-payment-run';
+import { DataList } from '@/components/ui/data-list/DataList';
 import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type Page = Extract<Awaited<ReturnType<typeof runListAction>>, { ok: true }>['data'];
@@ -31,24 +32,25 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Payment runs" intro="Pay many vendors together: suggest what is due, approve it as one, then release it as a bank file or a cheque run." actions={<><Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link><Link href="/admin/vendors/payments/runs/new" className={primaryClass}>New run</Link></>} />
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">There are no payment runs yet.</p> : (
-        <ul className="space-y-2" aria-label="Payment runs">
-          {rows.map((r) => {
-            const s = RUN_STATUS[r.status];
-            return (
-              <li key={r.id}>
-                <Link href={`/admin/vendors/payments/runs/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                  <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.number}</span><span className="block text-xs text-fg-muted">{r.count} {r.count === 1 ? 'vendor' : 'vendors'} · {r.total} {r.currency} · pay on {r.executionDate}</span></span>
-                  <Chip tone={s.tone}>{s.label}</Chip>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <DataList
+        label="Payment runs"
+        rows={rows}
+        rowKey={(r) => r.id}
+        href={(r) => `/admin/vendors/payments/runs/${r.id}`}
+        empty="There are no payment runs yet."
+        columns={[
+          { id: 'number', header: 'Run', width: 'w-[16%]', card: 'title', cell: (r) => r.number },
+          { id: 'vendors', header: 'Vendors', width: 'w-[12%]', align: 'right', cell: (r) => <span className="tabular-nums">{r.count}</span> },
+          { id: 'date', header: 'Pay on', width: 'w-[18%]', card: 'subtitle', cell: (r) => r.executionDate },
+          { id: 'total', header: 'Total', width: 'w-[18%]', align: 'right', card: 'end', cell: (r) => <span className="font-mono tabular-nums">{r.total} {r.currency}</span> },
+          { id: 'status', header: 'Status', width: 'w-[16%]', card: 'status', cell: (r) => { const s = RUN_STATUS[r.status]; return <Chip tone={s.tone}>{s.label}</Chip>; } },
+        ]}
+        onMore={next === null ? undefined : () => void more()}
+        moreBusy={busy}
+      />
       {next === null ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void more()}>Show older runs</button>}
     </div>
   );

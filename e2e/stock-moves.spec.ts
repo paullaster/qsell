@@ -41,7 +41,7 @@ test.describe('stock moves', () => {
 
     await open(page, '/admin/inventory/moves', 'Stock moves');
     await page.getByRole('searchbox', { name: 'Search' }).fill(made.sku);
-    const card = page.locator('li[data-move]').filter({ hasText: made.document });
+    const card = page.locator('li[data-row]').filter({ hasText: made.document });
     await expect(card).toHaveCount(1, { timeout: 60_000 });
     await expect(card).toContainText('Purchase receipt');
     await expect(card).toContainText(made.name);
@@ -54,7 +54,7 @@ test.describe('stock moves', () => {
 
     // On a wide screen the same movements are a table with a column for each detail.
     await page.setViewportSize({ width: 1700, height: 900 });
-    const row = page.locator('tr[data-move]').filter({ hasText: made.document });
+    const row = page.locator('tr[data-row]').filter({ hasText: made.document });
     await expect(row).toHaveCount(1, { timeout: 30_000 });
     for (const column of COLUMNS)
       await expect(page.getByRole('columnheader', { name: column, exact: true })).toBeVisible();

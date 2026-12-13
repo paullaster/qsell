@@ -1,7 +1,11 @@
 import type { VendorNotifier } from './notifier';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { unitsOfMeasure } from '@/server/db/drizzle/schema';
+import { unitsOfItem } from './po-units';
+import { DOCUMENT_LINES_MAX, insertInChunks } from './chunks';
+import { RequisitionLinesService } from './requisition-lines-service';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { procurementCategories, purchaseRequisitionEvents, purchaseRequisitionLines, purchaseRequisitions, users, type PurchaseRequisitionRow } from '@/server/db/drizzle/schema';
+import { branches, procurementCategories, products, purchaseRequisitionEvents, purchaseRequisitionLines, purchaseRequisitions, users, type PurchaseRequisitionRow } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { checkRequisitionHeader, checkRequisitionLine, estimatedTotalCents, type RequisitionHeaderForm, type RequisitionLineForm } from '@/lib/purchase-requisition';
 import { emptyRfqHeader } from '@/lib/rfq';
@@ -14,7 +18,7 @@ import type { RfqService } from './rfq-service';
 import type { PurchaseOrderService } from './po-service';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
-const MAX_LINES = 100;
+const MAX_LINES = DOCUMENT_LINES_MAX;
 
 /**
  * Purchase requisitions: someone asks to buy something, another person approves, and the approved request becomes a request for
@@ -51,7 +55,14 @@ export class RequisitionService {
     return await this.db.transaction(async (tx) => {
       const [cat] = await tx.select({ status: procurementCategories.status }).from(procurementCategories).where(and(eq(procurementCategories.companyId, ctx.companyId), eq(procurementCategories.id, header.categoryId)));
       if (cat === undefined || cat.status === 'archived') throw new FinanceError('NOT_FOUND', 'That category does not exist or is archived.');
-      const values = { title: header.title.trim(), purpose: header.purpose.trim(), categoryId: header.categoryId, currency: header.currency.trim().toUpperCase(), neededBy: trimToNull(header.neededBy), estimatedTotal: fromCents(estimatedTotalCents(lines)), updatedAt: new Date() };
+      if (header.branchId !== '') {
+        const [branch] = await tx.select({ id: branches.id }).from(branches).where(and(eq(branches.companyId, ctx.companyId), eq(branches.id, header.branchId), eq(branches.isActive, true)));
+        if (branch === undefined) throw new FinanceError('NOT_FOUND', 'That branch does not exist or is not in use.');
+      }
+      // A unit already on this requisition (written before units were chosen from the list) may stay until someone changes it.
+      const had = id === null ? [] : (await tx.select({ unit: purchaseRequisitionLines.unit }).from(purchaseRequisitionLines).where(eq(purchaseRequisitionLines.requisitionId, id))).map((x) => x.unit.trim().toLowerCase());
+      await this.checkItemsAndUnits(tx, lines, new Set(had));
+      const values = { branchId: trimToNull(header.branchId), title: header.title.trim(), purpose: header.purpose.trim(), categoryId: header.categoryId, currency: header.currency.trim().toUpperCase(), neededBy: trimToNull(header.neededBy), estimatedTotal: fromCents(estimatedTotalCents(lines)), updatedAt: new Date() };
       let reqId = id;
       if (id === null) {
         const [made] = await tx.insert(purchaseRequisitions).values({ companyId: ctx.companyId, requesterId: ctx.actor.id, ...values }).returning({ id: purchaseRequisitions.id });
@@ -66,9 +77,60 @@ export class RequisitionService {
       }
       if (reqId === null) throw new FinanceError('FAILED', 'The requisition could not be saved.');
       const rid = reqId;
-      await tx.insert(purchaseRequisitionLines).values(lines.map((l, i) => ({ requisitionId: rid, position: i, productId: trimToNull(l.productId), description: l.description.trim(), specification: trimToNull(l.specification), quantity: String(Math.round(Number(l.quantity) * 1000) / 1000), unit: l.unit.trim(), estimatedUnitPrice: l.estimatedUnitPrice.trim() === '' ? '0' : l.estimatedUnitPrice.trim() })));
+      await insertInChunks(tx, purchaseRequisitionLines, lines.map((l, i) => ({ requisitionId: rid, position: i, productId: trimToNull(l.productId), description: l.description.trim(), specification: trimToNull(l.specification), quantity: String(Math.round(Number(l.quantity) * 1000) / 1000), unit: l.unit.trim(), estimatedUnitPrice: l.estimatedUnitPrice.trim() === '' ? '0' : l.estimatedUnitPrice.trim() })));
       return { id: rid };
     });
+  }
+
+  /**
+   * Writes the details of a requisition and nothing of its lines (those are kept as they are written, a page at a time): a new one is made
+   * as a draft, an existing draft is changed. Only the writer changes a draft.
+   */
+  async saveHeader(ctx: FinanceContext, id: string | null, header: RequisitionHeaderForm, today: string = businessDate()): Promise<{ id: string }> {
+    const first = Object.values(checkRequisitionHeader(header, today))[0];
+    if (has(first)) throw new FinanceError('INVALID', first);
+    return await this.db.transaction(async (tx) => {
+      const [cat] = await tx.select({ status: procurementCategories.status }).from(procurementCategories).where(and(eq(procurementCategories.companyId, ctx.companyId), eq(procurementCategories.id, header.categoryId)));
+      if (cat === undefined || cat.status === 'archived') throw new FinanceError('NOT_FOUND', 'That category does not exist or is archived.');
+      if (header.branchId !== '') {
+        const [branch] = await tx.select({ id: branches.id }).from(branches).where(and(eq(branches.companyId, ctx.companyId), eq(branches.id, header.branchId), eq(branches.isActive, true)));
+        if (branch === undefined) throw new FinanceError('NOT_FOUND', 'That branch does not exist or is not in use.');
+      }
+      const values = { branchId: trimToNull(header.branchId), title: header.title.trim(), purpose: header.purpose.trim(), categoryId: header.categoryId, currency: header.currency.trim().toUpperCase(), neededBy: trimToNull(header.neededBy), updatedAt: new Date() };
+      if (id === null) {
+        const [made] = await tx.insert(purchaseRequisitions).values({ companyId: ctx.companyId, requesterId: ctx.actor.id, ...values }).returning({ id: purchaseRequisitions.id });
+        if (made === undefined) throw new FinanceError('FAILED', 'The requisition could not be saved.');
+        await this.event(tx, ctx, made.id, 'created');
+        return { id: made.id };
+      }
+      const r = await this.lock(tx, ctx.companyId, id);
+      if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be changed.');
+      if (r.requesterId !== null && r.requesterId !== ctx.actor.id) throw new FinanceError('NOT_YOURS', 'Only the person who wrote a requisition can change its draft.');
+      await tx.update(purchaseRequisitions).set(values).where(eq(purchaseRequisitions.id, id));
+      return { id };
+    });
+  }
+
+  /**
+   * A stock item on a line must exist, and a unit on a line is one of the units of measure (by code, name or symbol); for a stock item, one of
+   * that item's own units. Nothing the screen sent is believed.
+   */
+  private async checkItemsAndUnits(tx: Tx, lines: RequisitionLineForm[], kept: ReadonlySet<string>): Promise<void> {
+    const ids = [...new Set(lines.map((l) => l.productId.trim()).filter((x) => x !== ''))];
+    if (ids.length > 0) {
+      const found = new Set((await tx.select({ id: products.id }).from(products).where(inArray(products.id, ids))).map((r) => r.id));
+      const bad = lines.findIndex((l) => l.productId.trim() !== '' && !found.has(l.productId.trim()));
+      if (bad >= 0) throw new FinanceError('INVALID', `Line ${String(bad + 1)}: that stock item does not exist.`);
+    }
+    const known = await tx.select({ code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(unitsOfMeasure).where(eq(unitsOfMeasure.isActive, true));
+    const names = new Set(known.flatMap((u) => [u.code, u.name, u.symbol].filter((x): x is string => typeof x === 'string' && x !== '').map((x) => x.toLowerCase())));
+    for (const [i, l] of lines.entries()) {
+      if (kept.has(l.unit.trim().toLowerCase())) continue;
+      if (!names.has(l.unit.trim().toLowerCase())) throw new FinanceError('INVALID', `Line ${String(i + 1)}: choose the unit from the list. “${l.unit.trim()}” is not one of the units of measure.`);
+      if (l.productId.trim() === '') continue;
+      const own = (await unitsOfItem(this.db, l.productId.trim())) ?? [];
+      if (!own.some((u) => u.code.toLowerCase() === l.unit.trim().toLowerCase())) throw new FinanceError('INVALID', `Line ${String(i + 1)}: “${l.unit.trim()}” is not one of this item's units. Choose one of the units offered for it.`);
+    }
   }
 
   async submit(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
@@ -76,6 +138,11 @@ export class RequisitionService {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be sent for approval.');
       if (r.requesterId !== null && r.requesterId !== ctx.actor.id) throw new FinanceError('NOT_YOURS', 'Only the person who wrote a requisition can send it.');
+      // The lines were saved as they were written; before it goes for approval every one is checked again, whatever the screen said.
+      const lines = new RequisitionLinesService(this.db);
+      if ((await lines.count(ctx.companyId, id)) === 0) throw new FinanceError('INVALID', 'Add at least one item before sending it for approval.');
+      const bad = await lines.checkAll(ctx.companyId, id);
+      if (bad.length > 0) throw new FinanceError('INVALID', `Fix these lines first: ${bad.slice(0, 5).map((b) => `line ${String(b.no)}: ${b.message}`).join('; ')}${bad.length > 5 ? ` (and ${String(bad.length - 5)} more)` : ''}`);
       const number = r.number ?? (await this.numbering.assign('purchase_requisition', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'purchase_requisition', id } }, tx)).number;
       await tx.update(purchaseRequisitions).set({ status: 'submitted', number, submittedAt: now, rejectReason: null, updatedAt: now }).where(eq(purchaseRequisitions.id, id));
       await this.event(tx, ctx, id, 'submitted', { data: { number } });
@@ -193,13 +260,15 @@ export class RequisitionService {
 
   async get(companyId: string, id: string) {
     const [head] = await this.db
-      .select({ r: purchaseRequisitions, category: procurementCategories.name })
+      .select({ r: purchaseRequisitions, category: procurementCategories.name, branch: branches.name })
       .from(purchaseRequisitions)
       .innerJoin(procurementCategories, eq(procurementCategories.id, purchaseRequisitions.categoryId))
+      .leftJoin(branches, eq(branches.id, purchaseRequisitions.branchId))
       .where(and(eq(purchaseRequisitions.companyId, companyId), eq(purchaseRequisitions.id, id)));
     if (head === undefined) return null;
     const [lines, events] = await Promise.all([
-      this.db.select().from(purchaseRequisitionLines).where(eq(purchaseRequisitionLines.requisitionId, id)).orderBy(asc(purchaseRequisitionLines.position)),
+      // The lines are not sent with the document: they come a page at a time (a requisition may hold ten thousand).
+      Promise.resolve([] as (typeof purchaseRequisitionLines.$inferSelect)[]),
       this.db.select().from(purchaseRequisitionEvents).where(eq(purchaseRequisitionEvents.requisitionId, id)).orderBy(desc(purchaseRequisitionEvents.id)).limit(100),
     ]);
     const ids = [...new Set([head.r.requesterId, head.r.decidedBy, ...events.map((e) => e.actorId)].filter((x): x is string => x !== null && /^[0-9a-f-]{36}$/i.test(x)))];
@@ -207,7 +276,7 @@ export class RequisitionService {
     const who = (x: string | null): string | null => (x === null ? null : (names.get(x) ?? 'Someone'));
     const { r } = head;
     return {
-      req: { id: r.id, number: r.number, status: r.status, title: r.title, purpose: r.purpose, categoryId: r.categoryId, category: head.category, currency: r.currency, neededBy: r.neededBy, estimatedTotal: r.estimatedTotal, requesterId: r.requesterId, rejectReason: r.rejectReason, cancelReason: r.cancelReason, convertedType: r.convertedType, convertedId: r.convertedId },
+      req: { id: r.id, number: r.number, status: r.status, title: r.title, purpose: r.purpose, categoryId: r.categoryId, category: head.category, currency: r.currency, neededBy: r.neededBy, branchId: r.branchId, branch: head.branch, estimatedTotal: r.estimatedTotal, requesterId: r.requesterId, rejectReason: r.rejectReason, cancelReason: r.cancelReason, convertedType: r.convertedType, convertedId: r.convertedId },
       lines: lines.map((l) => ({ id: l.id, productId: l.productId, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, estimatedUnitPrice: l.estimatedUnitPrice })),
       requesterName: who(r.requesterId),
       decidedName: who(r.decidedBy),

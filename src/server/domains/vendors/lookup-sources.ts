@@ -3,11 +3,14 @@ import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-uni
 import { RETURN_REASONS } from '@/lib/purchase-return';
 import { LANDED_KINDS, LANDED_METHODS } from '@/lib/landed-cost';
 import { SOURCE_WORDS } from '@/lib/vendor-scorecard';
-import { bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
+import { branches, currencies, bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
 import { VENDOR_STATUS, VENDOR_TYPES } from '@/lib/vendor-forms';
 import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
 import { PO_STATUS } from '@/lib/purchase-order';
+import { PO_SORTS } from '@/lib/po-register';
+import { REQ_SORTS } from '@/lib/requisition-register';
+import { REQUISITION_STATUS } from '@/lib/purchase-requisition';
 import { DISPOSITION_WORDS, RGN_STATUS, type RefusedDisposition } from '@/lib/rgn';
 import { INVOICE_REASONS, INVOICE_STATE } from '@/lib/supplier-invoice';
 import { VOUCHER_STATUS } from '@/lib/vendor-payment';
@@ -284,6 +287,216 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return Object.entries(RGN_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'po-sorts',
+    permission: 'purchase_orders:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(PO_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  tableSource({
+    key: 'po-register-vendors',
+    permission: 'purchase_orders:read',
+    table: vendors,
+    id: vendors.id,
+    label: vendors.legalName,
+    searchColumns: [vendors.legalName, vendors.tradingName, vendors.number],
+    select: { number: vendors.number },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(vendors.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.number]), badge: null }),
+  }),
+  tableSource({
+    key: 'po-register-categories',
+    permission: 'purchase_orders:read',
+    table: procurementCategories,
+    id: procurementCategories.id,
+    label: procurementCategories.name,
+    searchColumns: [procurementCategories.name, procurementCategories.code],
+    select: { code: procurementCategories.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(procurementCategories.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
+  }),
+  tableSource({
+    key: 'po-register-branches',
+    permission: 'purchase_orders:read',
+    table: branches,
+    id: branches.id,
+    label: branches.name,
+    searchColumns: [branches.name, branches.code],
+    select: { code: branches.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(branches.companyId, companyId), eq(branches.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
+  }),
+  tableSource({
+    key: 'po-register-currencies',
+    permission: 'purchase_orders:read',
+    table: currencies,
+    id: currencies.code,
+    label: currencies.code,
+    searchColumns: [currencies.code, currencies.name],
+    select: { name: currencies.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(currencies.isEnabled, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
+  }),
+  /** The pickers a requisition uses, behind the right to write one (a person who writes requisitions need not be able to write orders). */
+  tableSource({
+    key: 'requisition-products',
+    permission: 'requisitions:create',
+    table: products,
+    id: products.id,
+    label: products.name,
+    searchColumns: [products.name, products.sku, products.stockCode],
+    select: { sku: products.sku },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [isNull(products.deletedAt), eq(products.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
+  }),
+  tableSource({
+    key: 'requisition-branches',
+    permission: 'requisitions:create',
+    table: branches,
+    id: branches.id,
+    label: branches.name,
+    searchColumns: [branches.name, branches.code],
+    select: { code: branches.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(branches.companyId, companyId), eq(branches.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
+  }),
+  tableSource({
+    key: 'requisition-units',
+    permission: 'requisitions:create',
+    table: unitsOfMeasure,
+    id: unitsOfMeasure.code,
+    label: unitsOfMeasure.code,
+    searchColumns: [unitsOfMeasure.code, unitsOfMeasure.name, unitsOfMeasure.symbol],
+    select: { name: unitsOfMeasure.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(unitsOfMeasure.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
+  }),
+  staticSource({
+    key: 'requisition-item-units',
+    permission: 'requisitions:create',
+    items: async ({ filters }) => {
+      const { product, ...rest } = filters;
+      if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the item first.');
+      const list = await unitsOfItem(drizzleDb, product);
+      if (list === null) throw new LookupFilterError('That item does not exist.');
+      const own = list[0];
+      return list.map((u) => ({
+        id: u.code,
+        label: u.code,
+        description: u.perBase === 1 ? `${u.name} · the item's own unit` : `${u.name} · 1 ${u.code} = ${String(u.perBase)} ${own?.code ?? ''}`.trim(),
+        badge: u.usual ? 'Usual' : null,
+        meta: { perBase: String(u.perBase) },
+      }));
+    },
+  }),
+  staticSource({
+    key: 'requisition-sorts',
+    permission: 'requisitions:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(REQ_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'requisition-statuses',
+    permission: 'requisitions:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(REQUISITION_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
+    },
+  }),
+  tableSource({
+    key: 'requisition-register-categories',
+    permission: 'requisitions:read',
+    table: procurementCategories,
+    id: procurementCategories.id,
+    label: procurementCategories.name,
+    searchColumns: [procurementCategories.name, procurementCategories.code],
+    select: { code: procurementCategories.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(procurementCategories.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
+  }),
+  tableSource({
+    key: 'requisition-register-branches',
+    permission: 'requisitions:read',
+    table: branches,
+    id: branches.id,
+    label: branches.name,
+    searchColumns: [branches.name, branches.code],
+    select: { code: branches.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(branches.companyId, companyId), eq(branches.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
+  }),
+  /** The pickers a request for quotation's lines use, behind the right to write one. */
+  tableSource({
+    key: 'rfq-products',
+    permission: 'rfq:create',
+    table: products,
+    id: products.id,
+    label: products.name,
+    searchColumns: [products.name, products.sku, products.stockCode],
+    select: { sku: products.sku },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [isNull(products.deletedAt), eq(products.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
+  }),
+  tableSource({
+    key: 'rfq-units',
+    permission: 'rfq:create',
+    table: unitsOfMeasure,
+    id: unitsOfMeasure.code,
+    label: unitsOfMeasure.code,
+    searchColumns: [unitsOfMeasure.code, unitsOfMeasure.name, unitsOfMeasure.symbol],
+    select: { name: unitsOfMeasure.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(unitsOfMeasure.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
+  }),
+  staticSource({
+    key: 'rfq-item-units',
+    permission: 'rfq:create',
+    items: async ({ filters }) => {
+      const { product, ...rest } = filters;
+      if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the item first.');
+      const list = await unitsOfItem(drizzleDb, product);
+      if (list === null) throw new LookupFilterError('That item does not exist.');
+      const own = list[0];
+      return list.map((u) => ({ id: u.code, label: u.code, description: u.perBase === 1 ? `${u.name} · the item's own unit` : `${u.name} · 1 ${u.code} = ${String(u.perBase)} ${own?.code ?? ''}`.trim(), badge: u.usual ? 'Usual' : null, meta: { perBase: String(u.perBase) } }));
     },
   }),
   staticSource({

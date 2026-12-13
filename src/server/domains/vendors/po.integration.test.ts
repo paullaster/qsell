@@ -220,6 +220,38 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       expect(await codeOf(db.delete(schema.purchaseOrderVersions).where(eq(schema.purchaseOrderVersions.poId, id)))).toBe('23001');
     });
 
+    it('takes a step on several orders at once, each under the same rules as on its own, one refusal never stopping the rest', async () => {
+      const { runBulkStep } = await import('./po-bulk');
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const waiting = async (writer: string) => {
+        const { id } = await orders.saveDraft(staff(writer), null, header(v, cat), lines(), true);
+        await orders.submit(staff(writer), id, NO);
+        return id;
+      };
+      const mine = await waiting('boss');
+      const theirs1 = await waiting('buyer');
+      const theirs2 = await waiting('buyer');
+      const held = new Set([theirs2]);
+      // The boss approves two of the buyer's orders; their own is refused by the four-eyes rule; the one an approval workflow covers is left to it.
+      const approved = await runBulkStep(db, orders, staff('boss'), 'approve', [theirs1, mine, theirs2, randomUUID()], '', held);
+      expect(approved.map((r) => r.ok)).toEqual([true, false, false, false]);
+      expect(approved[1]?.error).toMatch(/someone else|another|four|wrote/i);
+      expect(approved[2]?.error).toMatch(/workflow/);
+      expect(approved[3]?.error).toMatch(/does not exist/);
+      expect(required(await orders.get(companyId, theirs1)).po.status).toBe('approved');
+      expect(required(await orders.get(companyId, mine)).po.status).toBe('pending_approval');
+      // Sending reaches only what is approved; a step the status does not allow is refused, not forced.
+      const sent = await runBulkStep(db, orders, staff('boss'), 'send', [theirs1, mine], '', new Set());
+      expect(sent.map((r) => r.ok)).toEqual([true, false]);
+      expect(required(await orders.get(companyId, theirs1)).po.status).toBe('sent');
+      // Cancelling takes the one reason for all of them.
+      const cancelled = await runBulkStep(db, orders, staff('boss'), 'cancel', [theirs1, mine], 'Supplier closed', new Set());
+      expect(cancelled.every((r) => r.ok)).toBe(true);
+      expect(required(await orders.get(companyId, mine)).po.status).toBe('cancelled');
+      expect(required(await orders.get(companyId, theirs1)).po.cancelReason).toBe('Supplier closed');
+    });
+
     it('can be sent back or reopened, and a reopened order keeps the number it was given', async () => {
       const v = await approvedVendor();
       const cat = await qualifiedIn(v);

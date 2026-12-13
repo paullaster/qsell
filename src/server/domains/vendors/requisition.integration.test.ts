@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -11,6 +11,7 @@ import type * as mod_schema from '@/server/db/drizzle/schema';
 import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import type { PortalActor } from './profile-service';
+import { RequisitionLinesService } from './requisition-lines-service';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -107,7 +108,7 @@ describe.skipIf(!has(url))('purchase requisitions (database)', () => {
     await c.categories.setStatus(companyId, cat.id, 'open');
     return cat.id;
   }
-  const reqHeader = (categoryId: string, over: Partial<RequisitionHeaderForm> = {}): RequisitionHeaderForm => ({ title: 'Office chairs', purpose: 'Eight new hires', categoryId, currency: 'KES', neededBy: '', ...over });
+  const reqHeader = (categoryId: string, over: Partial<RequisitionHeaderForm> = {}): RequisitionHeaderForm => ({ title: 'Office chairs', purpose: 'Eight new hires', categoryId, currency: 'KES', neededBy: '', branchId: '', ...over });
   const lineOf = (over: Partial<RequisitionLineForm> = {}): RequisitionLineForm => ({ ...emptyRequisitionLine(), description: 'Office chair', quantity: '8', unit: unit.code, estimatedUnitPrice: '4500', ...over });
   const row = async (id: string) => required((await db.select().from(schema.purchaseRequisitions).where(eq(schema.purchaseRequisitions.id, id)))[0]);
   async function approved(over: Partial<RequisitionHeaderForm> = {}) {
@@ -117,6 +118,28 @@ describe.skipIf(!has(url))('purchase requisitions (database)', () => {
     await c.requisitions.approve(staff('boss'), id);
     return { id, cat };
   }
+
+  it('refuses a unit that is not one of the units of measure, an item that is not there, and a unit that is not the item\'s own', async () => {
+    const cat = await category();
+    expect(await codeOf(c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat), [lineOf({ unit: 'bucketful' })]))).toBe('INVALID');
+    expect(await codeOf(c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat), [lineOf({ productId: 'prod_not_there' })]))).toBe('INVALID');
+    const item = await product(5, '10');
+    const [other] = await db.select({ code: schema.unitsOfMeasure.code }).from(schema.unitsOfMeasure).where(sql`${schema.unitsOfMeasure.code} <> ${unit.code} AND ${schema.unitsOfMeasure.isActive}`).limit(1);
+    expect(await codeOf(c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat), [lineOf({ productId: item, unit: required(other).code })]))).toBe('INVALID');
+    expect(await codeOf(c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat), [lineOf({ productId: item })]))).toBe('OK');
+  });
+
+  it('keeps the branch it is for, and refuses a branch that is not the company\'s or not in use', async () => {
+    const cat = await category();
+    const [branch] = await db.insert(schema.branches).values({ companyId, code: `RQ${run}`.toUpperCase(), name: `Branch ${run}`, isActive: true } as never).returning();
+    const branchId = required(branch).id;
+    const { id } = await c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat, { branchId }), [lineOf()]);
+    expect((await row(id)).branchId).toBe(branchId);
+    expect((await c.requisitions.get(companyId, id))?.req.branch).toBe(`Branch ${run}`);
+    expect(await codeOf(c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat, { branchId: randomUUID() }), [lineOf()]))).toBe('NOT_FOUND');
+    await db.update(schema.branches).set({ isActive: false }).where(eq(schema.branches.id, branchId));
+    expect(await codeOf(c.requisitions.saveDraft(staff('asker'), null, reqHeader(cat, { branchId }), [lineOf()]))).toBe('NOT_FOUND');
+  });
 
   it('is written, sent for approval and approved by another person, and a submitted one cannot be changed', async () => {
     const cat = await category();
@@ -137,7 +160,9 @@ describe.skipIf(!has(url))('purchase requisitions (database)', () => {
     expect((await row(id)).status).toBe('approved');
     expect(noticed.find((n) => n[0] === 'requisitionDecided' && n[1] === 'asker' && n[2] === sent.number && n[4] === 'approved')).toBeDefined();
     expect(await codeOf(db.update(schema.purchaseRequisitions).set({ decidedBy: 'asker' }).where(eq(schema.purchaseRequisitions.id, id)))).toBe('23514');
-    expect(required(await c.requisitions.get(companyId, id)).lines).toHaveLength(2);
+    // The lines come a page at a time, never with the document.
+    expect(required(await c.requisitions.get(companyId, id)).lines).toHaveLength(0);
+    expect((await new RequisitionLinesService(db).page(companyId, id, { query: '', offset: 0, limit: 50 })).rows).toHaveLength(2);
   });
 
   it('can be sent back to be changed, refused with a reason, or cancelled', async () => {

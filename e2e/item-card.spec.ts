@@ -73,9 +73,9 @@ test.describe('the item card', () => {
     const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
     await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
     await clickUntilVisible(page.getByRole('tab', { name: 'Movements' }), page.getByRole('tabpanel'));
-    const list = page.getByRole('list', { name: 'Stock movements of this item' });
-    await expect(list.locator('[data-movement]').first()).toContainText('Goods received', { timeout: 60_000 });
-    await expect(list.locator('[data-movement]').first()).toContainText('+40');
+    const first = page.locator('[data-row]:visible').first();
+    await expect(first).toContainText('Goods received', { timeout: 60_000 });
+    await expect(first).toContainText('+40');
     await noHorizontalScroll(page);
   });
 

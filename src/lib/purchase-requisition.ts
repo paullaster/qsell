@@ -16,6 +16,8 @@ export interface RequisitionHeaderForm {
   categoryId: string;
   currency: string;
   neededBy: string;
+  /** The branch the goods are for. Empty when it is for the company as a whole. */
+  branchId: string;
 }
 
 export interface RequisitionLineForm {
@@ -27,7 +29,7 @@ export interface RequisitionLineForm {
   estimatedUnitPrice: string;
 }
 
-export const emptyRequisitionLine = (): RequisitionLineForm => ({ productId: '', description: '', specification: '', quantity: '1', unit: 'each', estimatedUnitPrice: '' });
+export const emptyRequisitionLine = (): RequisitionLineForm => ({ productId: '', description: '', specification: '', quantity: '1', unit: 'PCS', estimatedUnitPrice: '' });
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
 const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
@@ -59,3 +61,7 @@ export function estimatedTotalCents(lines: readonly RequisitionLineForm[]): numb
     return sum + Math.round(Number(l.quantity) * price);
   }, 0);
 }
+
+/** The words and tone of a status as the screen shows it; a status this build does not know is shown as it was written. */
+export const requisitionStatus = (status: string): { label: string; tone: 'gray' | 'amber' | 'green' | 'red' | 'sky' } =>
+  Object.entries(REQUISITION_STATUS).find(([key]) => key === status)?.[1] ?? { label: status, tone: 'gray' };

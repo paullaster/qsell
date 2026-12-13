@@ -12,6 +12,13 @@ import { has } from '@/lib/values';
 import { and, eq } from 'drizzle-orm';
 import { currencies, itemVendors, products, taxCategories, vendors } from '@/server/db/drizzle/schema';
 import { unitsOfItem } from './po-units';
+import { PoLinesService, type PoSelector } from './po-lines-service';
+import type { ImportRow } from '@/lib/line-import';
+import { BULK_MAX, BULK_STEPS, isBulkStep, runBulkStep } from './po-bulk';
+import { CatalogService } from '@/server/domains/catalog/service';
+import type { CatalogueProduct } from '@/lib/catalogue-entry';
+import { listPurchaseOrders, purchaseOrderTotals } from './po-register';
+import { readPoFilter } from '@/lib/po-register';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -40,7 +47,7 @@ const headerOf = (raw: unknown): PoHeaderForm => {
 };
 
 const linesOf = (raw: unknown): (PoLineForm & { id?: string })[] =>
-  (Array.isArray(raw) ? raw.slice(0, 300) : []).map((x) => {
+  (Array.isArray(raw) ? raw.slice(0, 501) : []).map((x) => {
     const l = obj(x);
     const base = emptyPoLine();
     const line: PoLineForm & { id?: string } = {
@@ -71,6 +78,26 @@ export async function poListAction(filter: { status?: string; before?: { created
       can: { create: await canPermission('purchase_orders:create') },
     };
   });
+}
+
+/**
+ * The purchase order register: a page of orders for what was asked (the request is untrusted and read again here), each page with the cursor for the next.
+ */
+export async function poRegisterAction(input: unknown) {
+  return await run('purchase_orders:read', { surface: 'po/register', action: 'view' }, async (ctx) => {
+    const raw = obj(input);
+    const filter = readPoFilter(raw);
+    const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
+    const today = businessDate();
+    const page = await listPurchaseOrders(drizzleDb, ctx.companyId, filter, ctx.actor.id ?? '', today, cursor);
+    const [create, exportFiles, approve, release, cancel] = await Promise.all([canPermission('purchase_orders:create'), canPermission('reports:export'), canPermission('purchase_orders:approve'), canPermission('purchase_orders:release'), canPermission('purchase_orders:cancel')]);
+    return { rows: page.rows, nextCursor: page.next, can: { create, export: exportFiles, approve, release, cancel }, today };
+  });
+}
+
+/** The figures over everything a register request matches: how many orders, what they come to in each currency, how many are late or waiting. */
+export async function poRegisterTotalsAction(input: unknown) {
+  return await run('purchase_orders:read', { surface: 'po/register', action: 'totals' }, async (ctx) => await purchaseOrderTotals(drizzleDb, ctx.companyId, readPoFilter(obj(input)), ctx.actor.id ?? '', businessDate()));
 }
 
 /** What a new order takes from the vendor chosen: its currency (the company's when it has none) and its payment terms. */
@@ -119,7 +146,8 @@ export async function poLineDefaultsAction(productId: string, vendorId: string) 
 export async function poAction(poId: string) {
   return await run('purchase_orders:read', { surface: 'po/view', action: 'view' }, async (ctx) => {
     const container = getContainer();
-    const got = await container.purchaseOrders.get(ctx.companyId, id(poId));
+    // The lines are not sent with the order unless there are few enough to change as a whole; they come a page at a time.
+    const got = await container.purchaseOrders.get(ctx.companyId, id(poId), { lines: 500 });
     if (got === null) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
     const [create, approve, release, amend, flag, cancel, skip, override, advCreate, advApprove, settings] = await Promise.all([
       canPermission('purchase_orders:create'), canPermission('purchase_orders:approve'), canPermission('purchase_orders:release'), canPermission('purchase_orders:amend'), canPermission('purchase_orders:flag_advance'),
@@ -158,6 +186,10 @@ export async function poAction(poId: string) {
         requiresAdvancePayment: p.requiresAdvancePayment,
         noRfqReason: p.noRfqReason ?? '',
       } satisfies PoHeaderForm,
+      lineCount: got.lineCount,
+      progress: got.progress,
+      /** Few enough lines to change the order as a whole (an amendment). A longer order is changed a page at a time while it is a draft. */
+      amendable: got.lineCount <= 500,
       totals: { subtotal: p.subtotal, tax: p.taxTotal, total: p.total },
       lines: got.lines.map((l) => ({ id: l.id, productId: l.productId ?? '', productLabel: l.productName ?? undefined, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, unitSize: l.unitSize, discountAmount: l.discountAmount ?? '', taxRate: l.taxRate, taxCategoryId: l.taxCategoryId ?? '', taxName: l.taxName, expectedDate: l.expectedDate ?? '', received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
       versions: got.versions.map((v) => ({ version: v.version, reason: v.reason, at: v.createdAt.toISOString() })),
@@ -309,4 +341,99 @@ export async function saveVendorSettingsAction(input: unknown) {
     const i = obj(input);
     await getContainer().purchaseOrders.saveSettings(ctx, { rfqRequiredAbove: str(i.rfqRequiredAbove, 20), amendmentTolerancePercent: str(i.amendmentTolerancePercent, 8), receiptTolerancePercent: str(i.receiptTolerancePercent, 8), inputTaxAccountId: str(i.inputTaxAccountId, 40), invoicePriceTolerancePercent: str(i.invoicePriceTolerancePercent, 8), invoicePriceToleranceAmount: str(i.invoicePriceToleranceAmount, 20), invoiceQuantityTolerancePercent: str(i.invoiceQuantityTolerancePercent, 8), paymentThreeEyesAbove: str(i.paymentThreeEyesAbove, 20), watchDuplicateWindowDays: str(i.watchDuplicateWindowDays, 6), watchNewVendorDays: str(i.watchNewVendorDays, 6), watchNewVendorAmount: str(i.watchNewVendorAmount, 20), holdFlaggedPayments: i.holdFlaggedPayments !== false, requireEtimsForTax: i.requireEtimsForTax === true });
   });
+}
+
+/**
+ * The items an order can be for, as the catalogue and quick add on the order screen read them. The price shown beside an item is what it costs
+ * (what is paid, not what it sells for); the server works out the real price of a line when the order is saved.
+ */
+export async function poCatalogueAction() {
+  return await run('purchase_orders:create', { surface: 'po/edit', action: 'catalogue' }, async () => {
+    const all = await CatalogService.getAllProducts();
+    const products: CatalogueProduct[] = all
+      .filter((p) => p.isActive)
+      .slice(0, 20_000)
+      .map((p) => ({
+        id: p.id, sku: p.sku, stockCode: p.stockCode, name: p.name, category: p.category, brand: p.brand, isSellable: true,
+        ...(p.costPrice > 0 ? { price: p.costPrice } : {}),
+        costPrice: p.costPrice, taxRate: p.taxRate, isTaxInclusive: p.isTaxInclusive, stockQuantity: p.stockQuantity,
+        reservedQuantity: p.reservedQuantity, imageUrl: p.imageUrl, baseUnitId: p.baseUnitId, baseUnitCode: p.baseUnitCode, baseUnitName: p.baseUnitName,
+      }));
+    return { products };
+  });
+}
+
+/**
+ * The same step on several orders at once: approve, send to the vendor, or cancel (with one reason). Each order goes through the same rules
+ * as when it is done on its own screen; one order refused never stops the others, and every order's answer is returned in words.
+ */
+export async function poBulkAction(input: unknown) {
+  const raw = obj(input);
+  const step = isBulkStep(raw.action) ? raw.action : null;
+  if (step === null) return { ok: false as const, error: 'That step is not one this list can take for several orders at once.' };
+  return await run(BULK_STEPS[step].permission, { surface: 'po/register', action: `bulk_${step}` }, async (ctx) => {
+    const ids = [...new Set((Array.isArray(raw.ids) ? raw.ids : []).filter((x): x is string => typeof x === 'string' && UUID.test(x)))];
+    if (ids.length === 0) throw new FinanceError('INVALID', 'Choose at least one order.');
+    if (ids.length > BULK_MAX) throw new FinanceError('TOO_MANY', `Take at most ${String(BULK_MAX)} orders at a time.`);
+    const reason = str(raw.reason, 500).trim();
+    if (step === 'cancel' && reason === '') throw new FinanceError('INVALID', 'Say why the orders are cancelled.');
+    const held = step === 'approve' ? await vendorApprovals.heldSet(drizzleDb, ctx.companyId, 'vendor_po', ids) : new Set<string>();
+    const results = await runBulkStep(drizzleDb, getContainer().purchaseOrders, ctx, step, ids, reason, held);
+    return { action: step, words: BULK_STEPS[step].words, results };
+  }, ['/admin/vendors/orders']);
+}
+
+const poLines = () => new PoLinesService(drizzleDb, getContainer().purchaseOrders);
+
+/** The details of an order only; its lines are written separately, a page at a time. */
+export async function savePoHeaderAction(poId: string | null, header: unknown) {
+  return await run('purchase_orders:create', { surface: 'po/edit', action: poId === null ? 'create' : 'update' }, async (ctx) => {
+    return await getContainer().purchaseOrders.saveHeader(ctx, poId === null ? null : id(poId), headerOf(header), await canPermission('purchase_orders:flag_advance'));
+  }, ['/admin/vendors/orders']);
+}
+
+/** A page of an order's lines (50 by default), optionally only those a search finds. */
+export async function poLinesAction(poId: string, input: unknown) {
+  return await run('purchase_orders:read', { surface: 'po/lines', action: 'view' }, async (ctx) => {
+    const i = obj(input);
+    return await poLines().page(ctx.companyId, id(poId), { query: str(i.query, 100), offset: Number.isFinite(Number(i.offset)) ? Number(i.offset) : 0, limit: Number.isFinite(Number(i.limit)) ? Number(i.limit) : 50 });
+  });
+}
+
+/** Lines changed or added (500 at most in one call). Nothing is written unless every one is right; the answer names those that are not. */
+export async function savePoLinesAction(poId: string, input: unknown) {
+  return await run('purchase_orders:create', { surface: 'po/lines', action: 'save' }, async (ctx) => await poLines().upsert(ctx, id(poId), linesOf(input)), ['/admin/vendors/orders']);
+}
+
+export async function addPoItemsAction(poId: string, input: unknown) {
+  return await run('purchase_orders:create', { surface: 'po/lines', action: 'add_items' }, async (ctx) => await poLines().addItems(ctx, id(poId), (Array.isArray(input) ? input.slice(0, 501) : []).map((x) => ({ productId: str(obj(x).productId, 80), quantity: str(obj(x).quantity, 20) }))), ['/admin/vendors/orders']);
+}
+
+/** Rows of a pasted list or a spreadsheet (2,000 at most in one call): code, quantity, and optionally price and unit. */
+export async function importPoRowsAction(poId: string, input: unknown) {
+  return await run('purchase_orders:create', { surface: 'po/lines', action: 'import' }, async (ctx) => {
+    const rows: ImportRow[] = (Array.isArray(input) ? input.slice(0, 2001) : []).map((x) => ({ row: Number.isFinite(Number(obj(x).row)) ? Number(obj(x).row) : 0, code: str(obj(x).code, 80), quantity: str(obj(x).quantity, 20), price: str(obj(x).price, 20), unit: str(obj(x).unit, 24) }));
+    return await poLines().importRows(ctx, id(poId), rows);
+  }, ['/admin/vendors/orders']);
+}
+
+const poSelector = (raw: unknown): PoSelector => {
+  const o = obj(raw);
+  if (Array.isArray(o.ids)) return { ids: o.ids.filter((x): x is string => typeof x === 'string').slice(0, 1001).map((x) => x.slice(0, 40)) };
+  if (typeof o.query === 'string') return { query: o.query.slice(0, 100) };
+  if (o.all === true) return { all: true };
+  throw new FinanceError('INVALID', 'Say which lines.');
+};
+
+export async function removePoLinesAction(poId: string, selector: unknown) {
+  return await run('purchase_orders:create', { surface: 'po/lines', action: 'remove' }, async (ctx) => await poLines().remove(ctx, id(poId), poSelector(selector)), ['/admin/vendors/orders']);
+}
+
+/** One change on many lines at once: the tax, a discount percentage, a unit, a price, a rise or fall of the price by a percentage, or the day the goods are wanted. */
+export async function changePoLinesAction(poId: string, selector: unknown, patch: unknown) {
+  return await run('purchase_orders:create', { surface: 'po/lines', action: 'change' }, async (ctx) => {
+    const p = obj(patch);
+    const pick = (k: string, max: number) => (typeof p[k] === 'string' ? { [k]: (p[k] as string).slice(0, max) } : {});
+    return await poLines().change(ctx, id(poId), poSelector(selector), { ...pick('taxCategoryId', 40), ...pick('discountPercent', 10), ...pick('unit', 24), ...pick('unitPrice', 20), ...pick('priceChangePercent', 10), ...pick('expectedDate', 12) });
+  }, ['/admin/vendors/orders']);
 }
