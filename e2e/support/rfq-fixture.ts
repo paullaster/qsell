@@ -43,7 +43,7 @@ async function main(): Promise<void> {
     const draft = await container.rfqs.saveDraft(staff('e2e-buyer'), null, {
       title: `Fixture request ${tag}`, categoryId: cat.id, description: 'Supply and deliver', terms: '', requiredBy: '', deadline: local, validityDays: '30', currency: 'KES', sealed: true, allowPartial: false, allowAlternatives: false, estimatedValue: '',
     }, [
-      { productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'each', requiredDate: '' },
+      { productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'PCS', requiredDate: '' },
       { productId: '', description: 'Cable 6mm', specification: '', quantity: '100', unit: 'm', requiredDate: '' },
     ]);
     await container.rfqs.setInvitees(staff('e2e-buyer'), draft.id, vendorIds, today);

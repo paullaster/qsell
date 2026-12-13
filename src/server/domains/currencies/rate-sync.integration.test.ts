@@ -29,6 +29,8 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
   const row = async (code: string) => (await db.select().from(schema.currencies).where(eq(schema.currencies.code, code)))[0];
+  // Other test files share this database, so only the currencies made here are looked at.
+  const ownSync = async () => (await fx.syncDisplayRates(db, companyId)).filter((code: string) => [USD, EUR, 'ZZK'].includes(code));
   const clearRates = async () => await db.delete(schema.exchangeRates).where(and(eq(schema.exchangeRates.companyId, companyId), inArray(schema.exchangeRates.currency, [USD, EUR])));
   const setFinanceBase = async (code: string) =>
     await db.insert(schema.financeSettings).values({ companyId, baseCurrency: code }).onConflictDoUpdate({ target: schema.financeSettings.companyId, set: { baseCurrency: code } });
@@ -63,7 +65,7 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
   });
 
   it('keeps the typed rate while the books have none for the currency', async () => {
-    expect(await fx.syncDisplayRates(db, companyId)).toEqual([]);
+    expect(await ownSync()).toEqual([]);
     expect((await row(USD))?.exchangeRate).toBe('0.01000000');
   });
 
@@ -75,7 +77,7 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
 
   it('does nothing when it runs again, and writes only what differs', async () => {
     const before = (await row(USD))?.updatedAt.getTime();
-    expect(await fx.syncDisplayRates(db, companyId)).toEqual([]);
+    expect(await ownSync()).toEqual([]);
     expect((await row(USD))?.updatedAt.getTime()).toBe(before);
   });
 
@@ -127,7 +129,7 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
     const governing = await fx.governing(db, companyId);
     expect(governing.basesDiffer).toBe(true);
     expect(governing.rates.size).toBe(0);
-    expect(await fx.syncDisplayRates(db, companyId)).toEqual([]);
+    expect(await ownSync()).toEqual([]);
     // With nothing deciding the rate, it can be typed.
     const saved = await service.update(USD, { exchangeRate: 0.0075 });
     expect(saved.exchangeRate).toBeCloseTo(0.0075, 8);

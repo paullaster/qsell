@@ -46,7 +46,7 @@ test.describe('invoicing part of an order', () => {
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     const line = panel.getByTestId('part-line').first();
-    await expect(line).toContainText('ordered 2');
+    await expect(line).toContainText(/ordered\s*2/i);
 
     // Part one: a single unit.
     await panel.getByLabel(/Quantity of .* to invoice/).fill('1');
