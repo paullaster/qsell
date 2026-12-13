@@ -242,3 +242,14 @@ The businesses this system serves raise **a single order, quotation, request for
 9. **Tested at size.** A document with 10,000 lines is created, found in, edited in bulk, saved, reopened, converted and exported in a test, within stated time limits. A document screen is not finished until that test exists.
 10. **Old documents too.** A document found with a cap, a card-per-line layout or whole-document saves is rebuilt to this rule in the change that touches it, or the gap is named in the hand-over with the reason. It is never copied into a new screen.
 
+
+## 24. Everything is tested, and the tests are run (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Everything that is built or changed is tested**: every rule, every action, every screen, every state, every failure path. A feature with no test is not finished, and a change that touches code with no test adds the test in the same change.
+2. **Tests are run, not only written.** Before a change is called done, the tests for what it touches have been run and pass, and the hand-over says which were run and what they showed. "Should pass" and "not run" are said plainly and are never presented as passing.
+3. **Browser tests are run in a browser.** A screen change is checked by its Playwright specs at desktop and phone width on a clean database, not only by unit tests. When a spec cannot be run (for example the port is in use), the hand-over says so and names what is unverified.
+4. **A failing test is never worked around.** It is fixed at its cause: the code if the code is wrong, the test if the screen was deliberately changed. A test is never skipped, loosened until it passes, or deleted to get green, and a change of a test says why.
+5. **Tests do not depend on each other or on what earlier runs left behind.** They make their own data with names of their own and look only at it, so they pass alone, in parallel and on a shared database.
+6. **The whole suite stays green.** Unit, integration, API and browser tests are run in full before a branch is pushed for review, and a red run on the branch is fixed before new work is added.

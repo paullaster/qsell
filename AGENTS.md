@@ -40,3 +40,7 @@ No value from a person, a phone, a browser, a device, a file or another system i
 ## Nothing machine-made (read before writing any screen text, document or message)
 
 Everything built here must read as written by a careful person for another person: no filler, no internal jargon on screens, no repeated information, no marketing tone, no banners for ordinary results. The full rule is section 14 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md) and is permanent.
+
+## Everything is tested, and the tests are run (permanent, mandatory)
+
+Everything built or changed is tested, the tests are run (browser specs in a browser), a failing test is fixed at its cause and never skipped or loosened, and the whole suite stays green. This binds every agent, human and tool that works here. See section 24 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

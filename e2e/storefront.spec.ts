@@ -295,7 +295,7 @@ test.describe('the cart and checkout', () => {
     await expect(page.getByRole('heading', { name: 'Packaging (optional)' })).toBeVisible({ timeout: 30_000 });
     const orderItems = page.getByRole('list', { name: 'Items in your order' });
     const packagingLine = orderItems.locator('li').filter({ hasText: packaging.name });
-    await expect(packagingLine).toContainText('3 ×');
+    await expect(packagingLine).toContainText(/3\s+PCS/);
     await expect(packagingLine).toContainText('12');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
