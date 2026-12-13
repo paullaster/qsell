@@ -38,7 +38,8 @@ test.describe('credit notes from vendors', () => {
       await page.getByRole('link', { name: new RegExp(`Their number ${creditNo}`) }).click();
       await expect(page.getByRole('heading', { name: /^Credit memo VCM-\d{4}-\d{5} from /, level: 2 })).toBeVisible({ timeout: 60_000 });
       await noHorizontalScroll(page);
-      const credited = page.getByRole('table', { name: 'Lines credited' }).getByRole('row').nth(1);
+      // The heading row is not there on a phone, so the lines are read from the table, not from a row number.
+      const credited = page.getByRole('table', { name: 'Lines credited' });
       await expect(credited).toContainText('1.000');
       await expect(credited).toContainText('100.00');
       await page.getByRole('button', { name: 'Pick up this credit memo' }).dispatchEvent('click');

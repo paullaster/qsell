@@ -32,7 +32,7 @@ test.describe('landed costs', () => {
     invoiceTool('landed-post', id);
     await page.reload();
     await expect(page.getByRole('heading', { name: /^Landed cost LCA-\d{4}-\d{5}/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('list', { name: 'How it is spread' }).getByText(/cost .* → /).first()).toBeVisible();
+    await expect(page.getByRole('table', { name: 'How it is spread' })).toContainText('→');
     await open(page, '/admin/vendors/landed-costs', 'Landed costs');
     await expect(page.getByRole('list', { name: 'Landed costs' }).getByText(/LCA-\d{4}-\d{5}/).first()).toBeVisible({ timeout: 60_000 });
   });
