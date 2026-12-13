@@ -172,7 +172,7 @@ function Body({ initial, canManage }: { initial: PackageView[]; canManage: boole
     } else setNotice({ kind: 'error', text: r.error });
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Packages"
         intro="A package is one product made of choices, such as a lunch with a fish, a starch and vegetables the shopper picks. Each choice is a slot; each slot offers options from your stock. Parts that nobody should buy alone can be marked as sold only inside packages on their product."

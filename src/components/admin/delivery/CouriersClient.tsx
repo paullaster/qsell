@@ -34,7 +34,7 @@ function Body({ initial }: { initial: CourierAccountView[] }) {
   };
   const fail = (text: string) => setNotice({ kind: 'error', text });
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Couriers" intro="The couriers you send parcels with. A courier connected to its own system is told about each parcel, asked where it is, and listened to; one typed in by hand has its news recorded by your staff. A courier that cannot be reached never stops a delivery from going out." />
       <Message notice={notice} />
       {reveal === null ? null : (

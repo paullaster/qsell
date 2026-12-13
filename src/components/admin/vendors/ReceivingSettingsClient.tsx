@@ -36,7 +36,7 @@ const ACTIONS = [
 
 function Body({ initial }: { initial: Settings }) {
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Receiving goods" intro="How a delivery from a vendor is counted in, where it is put, and when a second person has to agree." />
       <Rules initial={initial} />
       <Reasons initial={initial.reasons} />

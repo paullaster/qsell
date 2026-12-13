@@ -37,7 +37,7 @@ function Voucher({ view }: { view: View }) {
   const found = view.found;
   const editing = view.can.create && (found === null || found.voucher.status === 'draft');
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       {found === null ? <PageHeader title="New payment" intro="Choose the vendor and what to pay. Another person will approve it before it can be paid." actions={<Link href="/admin/vendors/payments" className={buttonClass}>Cancel</Link>} /> : null}
       {editing ? <Editor view={view} /> : null}
       {!editing && found === null ? <p className="text-sm text-fg-muted">You are not allowed to prepare payments.</p> : null}

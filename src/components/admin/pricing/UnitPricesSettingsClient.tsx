@@ -37,7 +37,7 @@ function Settings({ start, canManage }: { start: PricingSettingsView; canManage:
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Carton prices" intro="An item can have a price for a carton or a pack, set on its item card. This chooses how your price lists meet that price." />
       <fieldset className="space-y-3" disabled={!canManage || busy}>
         <legend className="sr-only">How price lists meet a carton price</legend>

@@ -12,7 +12,7 @@ export function VendorStatementClient({ viewPromise }: { viewPromise: ReturnType
   if (!res.ok) return <LoadFailed error={res.error} />;
   const s = res.data;
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`Statement: ${s.vendor.name}`} intro={`Vendor ${s.vendor.number ?? '(no number yet)'} · we owe ${s.balance}`} actions={<Link href="/admin/vendors/payables" className={buttonClass}>What we owe</Link>} />
       {s.entries.length === 0 ? <p className="text-sm text-fg-muted">There is nothing on this vendor’s account yet.</p> : (
         <ul className="space-y-2" aria-label="Account entries">

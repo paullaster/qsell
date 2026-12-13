@@ -79,7 +79,7 @@ function Switches({ initial, firstBranches }: { initial: SwitchView[]; firstBran
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Approval switches">
         Turn approvals off for a whole area or for one situation. A situation follows its area unless you set it separately. When approvals are off, documents go ahead without asking anyone.
       </PageHeader>

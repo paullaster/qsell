@@ -15,7 +15,7 @@ export function ReceivingRegistersClient({ stamps, containers }: { stamps: Retur
   const held = use(containers);
   if (!first.ok) return <LoadFailed error={first.error} />;
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Stamps and containers" intro="What came with the goods besides the goods: excise stamps to account for, and containers the vendor is owed back." actions={<Link href="/admin/vendors/receipts" className={buttonClass}>Received goods notes</Link>} />
       <StampRegister first={first} />
       <section className={`${cardClass} space-y-3`} aria-label="Returnable containers">

@@ -44,7 +44,7 @@ function Body({ initial }: { initial: SmsAccountView[] }) {
   const fail = (text: string) => setNotice({ kind: 'error', text });
   const hasDefault = list.some((a) => a.isDefault);
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="SMS providers"
         intro="Connect the SMS provider this business sends text messages with. Every business has its own, so the keys are yours: they are kept sealed, never shown again, and used only when a message is sent. The connection marked as the default is the one messages go through."

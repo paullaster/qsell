@@ -44,7 +44,7 @@ function FloatView({ data }: { data: Data }) {
     return true;
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`${f.name} (${f.code})`}
         intro={<span className="flex flex-wrap items-center gap-2"><span>Looked after by {f.custodianName}</span>{f.low ? <Chip tone="red">Below its minimum</Chip> : null}{f.active ? null : <Chip tone="gray">Switched off</Chip>}</span>}

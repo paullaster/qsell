@@ -17,7 +17,7 @@ function Body({ first }: { first: CommissionPage }) {
   const [screen, setScreen] = useState(first.screen);
   const [list, setList] = useState(first.list);
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Commission" />
       <CommissionSwitch screen={screen} onScreen={setScreen} />
       <CommissionRules screen={screen} onScreen={setScreen} />

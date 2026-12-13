@@ -90,7 +90,7 @@ function UnitsView({ first, may }: { first: FirstPage; may: boolean }) {
 
   const filtered = query.trim() !== '' || kind !== null || onlyOn;
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Units of measure"
         intro="One list of units for the whole system. Units of one kind convert into each other (1 kg = 1000 g); packaging units such as a crate hold a different amount for each product. A unit that products use cannot be deleted: switch it off instead."

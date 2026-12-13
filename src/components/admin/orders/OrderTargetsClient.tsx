@@ -35,7 +35,7 @@ function View({ initial }: { initial: Loaded }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Order targets" intro="How long an order may wait in each stage before it counts as late. A late order is listed under Order flow and mailed to the addresses below; if it is still there after the escalation time, a second mail goes out." />
       <Message notice={notice} />
       <form

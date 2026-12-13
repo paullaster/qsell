@@ -51,7 +51,7 @@ function MyRequests({ first }: { first: FirstPage }) {
   });
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="My requests">
         Everything you have sent for approval. A rejected document must be reopened before it can be
         changed and sent again; it then starts a fresh request.

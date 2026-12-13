@@ -31,7 +31,7 @@ export function PostingGroupsClient({ viewPromise }: { viewPromise: ReturnType<t
   const reload = (k: PostingGroupKindName) => setPromises((p) => ({ ...p, [k]: postingGroupsOverviewAction(k) }));
   const current = promises[kind];
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Posting groups" intro="A posting group decides which ledger accounts a customer, vendor, item, staff member, bank account or payment method posts to. Anyone not given a group is in the default one." />
       <div role="tablist" aria-label="What the group is for" className="flex flex-wrap gap-2">
         {POSTING_GROUP_KINDS.map((k) => (

@@ -44,7 +44,7 @@ function CreditAdjustmentsView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Customer credit adjustments"
         intro="Giving up credit a customer is owed, adding to or taking from a wallet, and balances that lapsed. One person asks, another decides, and every change is kept with who, why and when."

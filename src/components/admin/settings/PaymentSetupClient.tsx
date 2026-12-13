@@ -62,7 +62,7 @@ function PaymentSetupView({ setup }: { setup: Setup }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Payments"
         intro="Add each payment service once as a provider and enter its shared credentials. Under it, add a payment method for every branch, paybill, till or account you take money through, each with its own bank account and G/L account."

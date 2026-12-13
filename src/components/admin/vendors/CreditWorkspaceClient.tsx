@@ -51,7 +51,7 @@ function Workspace({ view }: { view: View }) {
   };
   const close = (): void => { setPanel(null); setReason(null); setText(''); };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Credit memo ${m.number ?? ''} from ${view.vendorName}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={state.tone}>{state.label}</Chip><span>Their number {m.vendorCreditNo}</span><span>For invoice {view.invoice.vendorInvoiceNo} ({view.invoice.number})</span>{m.revision > 1 ? <span>Version {m.revision}</span> : null}{view.assignedName === null ? null : <span>With {view.assignedName}</span>}</span>}

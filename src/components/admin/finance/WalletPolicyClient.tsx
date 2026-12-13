@@ -47,7 +47,7 @@ function WalletPolicyView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Wallet policy"
         intro="Whether customers can hold credit with you, and what happens to money paid beyond what is owed. It applies to the whole business, and a customer posting group can have its own rules. A change applies from today; what was recorded before is not touched."

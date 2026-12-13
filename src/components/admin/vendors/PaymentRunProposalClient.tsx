@@ -53,7 +53,7 @@ export function PaymentRunProposalClient({ today }: { today: string }) {
     router.push(`/admin/vendors/payments/runs/${res.data.id}`);
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="New payment run" intro="Choose how you will pay and the date invoices are due by. We list what can be paid, and who is left out and why." actions={<Link href="/admin/vendors/payments/runs" className={buttonClass}>Cancel</Link>} />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-3`} aria-label="What to pay" onSubmit={(e) => { e.preventDefault(); void suggest(); }}>

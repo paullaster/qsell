@@ -181,7 +181,7 @@ export function CustomerStatementClient({
   const canReadRefunds = use(canReadRefundsPromise);
   if (!statement.ok) return <LoadFailed error={statement.error} />;
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={statement.data.customer.name}
         intro={

@@ -1108,7 +1108,7 @@ function AdminProductModalForm({
             ) : null}
 
             {tab === 'handling' ? (
-              <section className="max-w-2xl space-y-4" aria-labelledby="inventory-treatment-title">
+              <section className="w-full space-y-4" aria-labelledby="inventory-treatment-title">
                 <div>
                   <h3 id="inventory-treatment-title" className="text-sm font-semibold text-fg-strong">Inventory treatment</h3>
                   <p className="mt-1 text-xs leading-relaxed text-fg-muted">{isEditing ? 'It controls whether qsell tracks stock, reserves quantities, and sends physical movements through inventory workflows.' : `A new product starts as its business classification says${activeItemType === undefined ? '' : ` (${activeItemType.name}: ${INVENTORY_KIND_OPTIONS.find((option) => option.id === activeItemType.defaultInventoryKind)?.label ?? 'Inventory item'})`}. You can change it here until the product has stock or documents. It controls whether qsell tracks stock, reserves quantities, and sends physical movements through inventory workflows.`}</p>

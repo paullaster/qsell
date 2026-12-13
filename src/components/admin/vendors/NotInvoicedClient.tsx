@@ -16,7 +16,7 @@ const money = (v: number): string => v.toLocaleString(undefined, { minimumFracti
 
 function View({ report }: { report: Report }) {
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Received, not yet invoiced" intro="Goods that arrived and that the vendor has not invoiced, oldest first. The total is what sits in stock received not invoiced." actions={<Link href="/admin/vendors/receipts" className={buttonClass}>Received goods</Link>} />
       <p className="text-sm text-fg" aria-live="polite">Total: <span className="font-semibold">{money(report.totalValue)}</span></p>
       {report.rows.length === 0 ? <p className={`${cardClass} text-sm text-fg-muted`}>Everything received has been invoiced.</p> : (

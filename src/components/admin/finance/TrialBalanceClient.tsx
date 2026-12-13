@@ -39,7 +39,7 @@ function TrialBalanceView({ initial, from: f0, to: t0 }: { initial: Result; from
   const balanced = data.totalDebit === data.totalCredit;
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Trial balance" intro="Opening balance, movement and closing balance per account, in the base currency. Totals come from the running balances kept with every posting." />
       <form onSubmit={(e) => void run(e)} className={`${cardClass} grid grid-cols-1 gap-3 sm:grid-cols-3`} aria-label="Trial balance range">
         <Field id={`${uid}-f`} label="From"><input id={`${uid}-f`} type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} required /></Field>

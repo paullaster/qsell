@@ -77,7 +77,7 @@ function RegistersView({ view }: { view: Overview }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Postings (ledger registers)"
         intro="One row per posting. Each is chained to the one before it, so any later change to the books can be detected."

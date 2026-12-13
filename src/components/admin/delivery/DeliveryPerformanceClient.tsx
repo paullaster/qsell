@@ -34,7 +34,7 @@ function Screen({ initial }: { initial: Report }) {
   const t = report.total;
   const empty = t.delivered === 0;
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery performance" intro="How well delivery is doing over the days you choose. A delivery counts on the day it was delivered. On time means delivered by the end of the window the customer was promised; deliveries promised no window are left out of that rate." />
       <Message notice={notice} />
       <form

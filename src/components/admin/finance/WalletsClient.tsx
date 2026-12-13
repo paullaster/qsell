@@ -17,7 +17,7 @@ function WalletsView({ view }: { view: View }) {
   const date = useDate();
   const lc = view.label.toLowerCase();
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`${view.label} liability`} intro="What the business owes customers who hold credit. It is a liability, not money you can spend: it comes off when the customer pays an invoice or an order with it." actions={view.canAdjust ? <Link href="/admin/finance/receivables/credit-adjustments" className={buttonClass}>Credit adjustments</Link> : null} />
       {view.walletEnabled ? null : <p className="text-sm text-amber-700">The {lc} is switched off. Existing balances can still be used. See Finance → Wallet policy.</p>}
       <section aria-label="Totals" className="grid grid-cols-2 gap-3 md:grid-cols-4">

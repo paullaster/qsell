@@ -53,7 +53,7 @@ function NewCreditAdjustmentView({ start }: { start: Start }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Change a customer's credit" intro="Give up credit a customer is owed, or add to or take from their wallet, without any money moving. Someone other than you has to decide it." />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-4`} aria-label="Change a customer's credit" onSubmit={(e) => void save(e)}>

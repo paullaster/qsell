@@ -71,7 +71,7 @@ function Body({ initial }: { initial: VanSalesScreen }) {
   };
   const on = data.settings.vanSell || data.settings.preSell;
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Van sales" intro="Sell from a loaded van, take orders on a route, or both. Switch on what your company does. Reps cannot sell until one of the two is on." />
       <Message notice={notice} />
       <form aria-label="Van sales" className={`${cardClass} space-y-5`} onSubmit={(e) => { e.preventDefault(); void save(); }}>

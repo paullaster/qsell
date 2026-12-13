@@ -68,7 +68,7 @@ function Taxes({ first, initialSummary }: { first: FirstPage; initialSummary: Su
 
   const def = summary.defaultRule;
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Tax & compliance management"
         intro="Define tax rules for catalog pricing and checkout. Add only the schedules your business uses."

@@ -206,3 +206,39 @@ This binds every person, agent, session and tool that works here, whichever mode
 4. **Easy on the eye.** Enough spacing and a readable size, aligned columns, nothing crowded. Check the screen at 1280 by 720 and at 390 wide before calling it done, and say what was seen. This works together with section 19.
 5. **Old screens too.** A screen found breaking this rule is fixed in the change that touches it.
 
+## 21. Every message is brought into view and focused (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Feedback is not a toast and not a pop-up.** An error, a refusal, a saved note or any other result is shown in the page, where it belongs, as `role="alert"` (something went wrong) or `role="status"` (a result or a note).
+2. **When it appears, the screen goes to it and focus moves to it.** A sighted person sees it wherever on the page it is; a keyboard or screen-reader user lands on it and hears it. `FeedbackFocus` (mounted once in the root layout) does this for every such message, new or changed, on every screen; a screen never scrolls or focuses by itself for this. The focused message shows no outline or border of its own; it is the message that is seen, not a frame around it.
+3. **What the helper leaves alone**, and screens must keep to: progress text ends in an ellipsis ("Saving…") and is announced, not focused; a message hidden for screen readers only (`sr-only`); a quiet count or hint marked `data-quiet`; a message behind an open modal dialog (focus stays in the dialog). While someone is typing in a field an error scrolls into view but focus stays with them. A note that is not an answer to something the person just did does not take focus.
+4. **New feedback is not finished** until it is a real alert or status element in the page (not a live region that is always present and empty, unless its text appears when the result does), its words say what happened and what to do, and a test or a look at the screen confirms the screen goes to it.
+5. **Never defeat it.** No `autoFocus` on something else at the same moment, no timer that hides a message before it has been read, no message drawn outside the page flow where the screen cannot scroll to it.
+
+## 22. One list component for every list (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Every screen that lists records uses the shared list** (`src/components/ui/data-list/`): `DataList` draws a **table on a wide screen and a list of cards on a small one**, from one description of the columns, so the two never disagree. A screen never builds its own `<ul>` of links or its own `<table>` for a list. This holds for a list in a tab or a panel of another screen (the documents and movements of an item card) exactly as for a list of its own; `src/components/ui/data-list/adoption.test.ts` fails when a list is built another way and is not named on the shrinking pending list.
+2. **The parts around a list are shared too**: `QuickViews` (one-tap views), `FilterPanel` (search, the few choices always in view, "More filters", how many are in use, Clear all), `FigureTiles` (figures over everything the list matches, not only the page shown), `ExportLinks` (CSV, Excel and PDF of exactly what is on screen), `BulkBar` (steps on ticked rows). A new need is added to these, never copied beside them.
+3. **What a list must have**: server-side search and filters read from an untrusted request, keyset paging ("Show more"), sortable heads, figures for the whole filtered set, downloads for the whole filtered set, a row that is a link (the whole row answers a click), a tick and a bar for steps that make sense on several rows, and honest loading, empty and error states. A column with no value leaves its card detail out; nothing is written as "N/A" or a dash.
+4. **Old lists too.** A list found built another way is moved to the shared list in the change that touches it. The reference screens are the purchase order register and the requisition register.
+
+## 23. Every document is built for 10,000 lines or more (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. Read it again before building or changing any document with lines.
+
+The businesses this system serves raise **a single order, quotation, request for quotation, requisition, invoice, transfer, count or return of 5,000 or 10,000 items or more**, for selling and for buying. A document that works for ten lines and collapses at five thousand is broken, not "not yet optimised". Therefore, for every document with lines:
+
+1. **No cap that a real order would hit.** Never `slice(0, 100)`, `MAX_LINES = 300` or the like as the answer to size. The limit is far above any real document (at least 50,000 lines) and is a stated, tested safety limit, not a design.
+2. **Never draw every line at once.** The shared `LinesWorkspace` (`src/components/ui/lines/`) is the way: lines live on the server and come a page at a time, edits save on their own, a search and a page jump find any line, a pasted list or a spreadsheet is taken in chunks, and a change or a removal reaches every ticked line or every line a search finds. The requisition, purchase order and request for quotation lines are built on it. Lines are shown in pages or in a window that draws only what is on screen (windowing), with a stable row height, so 10,000 lines cost the same to draw as 50. A card per line stacked down the page is forbidden for lines.
+3. **Entry is for speed, not for filling boxes.** Keyboard-first entry (type a code, Enter, quantity, Enter, next), a scanner works, **paste a list or import a spreadsheet** (code, quantity, price) with a clear report of what was taken and what needs fixing, copy a document into another, and add from a catalogue in bulk. Nobody types 5,000 lines one at a time.
+4. **Finding and fixing lines.** Search and filter the lines inside the document (by item, code, a problem, a changed price), jump to a line, edit many at once (set the unit, the tax, a discount or the delivery date on all ticked or all found lines), and remove many at once.
+5. **Totals come from the server and are never worked out by drawing lines.** The screen never loops over all lines on every keystroke; totals and the document's checks are computed on the server (incrementally where they can be) and shown with the page.
+6. **Saving is safe at any size.** Lines are saved in chunks inside one transaction or a staged draft that is never lost; an interrupted save never leaves half a document; the server validates every line again and answers with the line numbers that need fixing, never one message for the whole document. Work in progress survives a closed tab.
+7. **Reading is as fast as writing.** The document opens at once (header and totals first, lines paged in), prints and exports without building the whole thing in the browser, and the PDF/Excel of a 10,000-line document is produced on the server in a bounded time.
+8. **Everything downstream copes too**: converting a quotation to an order, an order to goods received, a requisition to an order, matching an invoice. They work in set-based statements, never a query per line.
+9. **Tested at size.** A document with 10,000 lines is created, found in, edited in bulk, saved, reopened, converted and exported in a test, within stated time limits. A document screen is not finished until that test exists.
+10. **Old documents too.** A document found with a cap, a card-per-line layout or whole-document saves is rebuilt to this rule in the change that touches it, or the gap is named in the hand-over with the reason. It is never copied into a new screen.
+

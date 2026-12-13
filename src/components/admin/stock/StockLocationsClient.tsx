@@ -53,7 +53,7 @@ function LocationsView({ first, may }: { first: FirstPage; may: boolean }) {
   };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock locations"
         intro="The places your stock is held: warehouses, shops, vans. Every quantity of stock sits in one of them. A place that holds stock cannot be stopped; move or sell the stock first."

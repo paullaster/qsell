@@ -21,7 +21,7 @@ export function VendorPerformanceClient({ initial, from: from0, to: to0 }: { ini
   const list = usePagedList<Row, { from: string; to: string }>({ load: (filters, cursor) => vendorPerformanceAction({ ...filters, cursor }), filters: { from, to }, initialPage: first.ok ? first : { ok: true, data: { rows: [], nextCursor: null } } });
   if (!first.ok) return <LoadFailed error={first.error} />;
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="How vendors delivered" intro="Posted notes, by the day the goods arrived." actions={<Link href="/admin/vendors/receipts" className={buttonClass}>Received goods</Link>} />
       <section className={`${cardClass} flex flex-wrap items-end gap-3`} aria-label="Period">
         <Field id={`${uid}-f`} label="First day"><input id={`${uid}-f`} type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={fieldClass} /></Field>

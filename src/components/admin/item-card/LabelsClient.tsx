@@ -48,7 +48,7 @@ export function LabelsClient({ productId, header, codes }: { productId: string; 
   const box = SIZES[size];
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`Labels for ${head.data.name}`} actions={<Link href={`/admin/products/${productId}/card`} className={buttonClass}>Back to the item</Link>} />
       {code === undefined ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-fg-muted">

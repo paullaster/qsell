@@ -76,7 +76,7 @@ function NewRefundView({ start }: { start: Start }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="New refund" intro="Pay a customer back from something they are owed. The amount can never be more than what is left." />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-4`} aria-label="New refund" onSubmit={(e) => { e.preventDefault(); void save(true); }}>

@@ -79,7 +79,7 @@ function Inbox({ first, initialCounts }: { first: FirstPage; initialCounts: Coun
   );
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Approvals waiting on you">
         Each request shows why it needs approval and what has happened so far. Rejecting needs a
         reason, and the person who asked is told.

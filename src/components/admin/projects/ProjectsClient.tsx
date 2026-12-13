@@ -74,7 +74,7 @@ function ProjectsView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Projects"
         intro="Work for a customer, or for the company itself. Each project has tasks, a budget and a status that moves one step at a time."

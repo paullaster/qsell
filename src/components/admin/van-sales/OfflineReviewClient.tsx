@@ -42,7 +42,7 @@ function Body({ first }: { first: VanOfflineReview }) {
     } else setNotice({ kind: 'error', text: r.error });
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="From the phones" intro="What reps wrote with no signal that needs a person. A document that waits for stock can be tried again once the stock is right; one that cannot be made is given up with a reason." />
       <Message notice={notice} />
       {rows.length === 0 ? (

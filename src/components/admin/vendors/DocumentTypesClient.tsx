@@ -49,7 +49,7 @@ function DocumentTypesView({ rows }: { rows: Rows }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Vendor document types"
         intro="The documents vendors are asked for. A document marked required must be valid before a vendor can be approved. A type vendors already hold is switched off, never deleted."

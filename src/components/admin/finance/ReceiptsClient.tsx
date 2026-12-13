@@ -66,7 +66,7 @@ function ReceiptsView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Customer receipts"
         intro="Money received from customers: cash, bank, cheque, M-Pesa and other. A receipt is posted once, then applied to invoices; if it was wrong it is reversed with a reason, never edited."

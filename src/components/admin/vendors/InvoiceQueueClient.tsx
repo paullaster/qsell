@@ -36,7 +36,7 @@ function QueueView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Supplier invoices" intro="Invoices vendors sent. Open one to pick it up, link the goods it is for, check it and move it on." />
       <Message notice={notice} />
       <div className={`${cardClass} flex flex-wrap items-end gap-4`}>

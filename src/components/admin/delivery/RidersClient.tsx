@@ -47,7 +47,7 @@ function Screen({ initial }: { initial: Settings }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Riders" intro="The people who carry deliveries. Choose whether your own staff ride, whether riders get an account of their own, or both." />
       <Message notice={notice} />
       <KindsPanel settings={settings} onSaved={(s) => { setSettings(s); setNotice({ kind: 'ok', text: 'Saved. This is who can be a rider from now on.' }); }} onError={(text) => setNotice({ kind: 'error', text })} />

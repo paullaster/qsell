@@ -77,7 +77,7 @@ function ExchangeRatesView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Exchange rates"
         intro={`Sales, payments and credit notes in a foreign currency are booked in ${view.baseCurrency} at the rate of the day they happen. Set the rate each morning (or ahead of time); a day that has passed cannot be changed, because documents of that day have been valued by it. When a customer pays at a different rate from the invoice, the difference is booked as an exchange gain or loss.`}

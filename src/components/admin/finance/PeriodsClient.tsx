@@ -63,7 +63,7 @@ function PeriodsView({ years, canEdit, thisYear }: { years: Years; canEdit: bool
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Fiscal years and periods"
         intro="Postings are accepted only into an open period. Soft-closing keeps a period open to people with special permission; closing stops everyone; locking is permanent and meant for year-end."

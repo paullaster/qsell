@@ -55,7 +55,7 @@ function SalesPostingView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Sales posting"
         intro="How sales reach the general ledger. A credit invoice posts when it is issued; a cash sale posts when it is paid; payments and rebates post as they happen. The sale is always saved first: if the accounts are not set up, the posting waits here, says why, and goes through once it is fixed."

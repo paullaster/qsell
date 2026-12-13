@@ -60,6 +60,8 @@ graph TD
 5. **Core Financial Ledger & Receivables**: Posts financial journals, customer payments, credit balances, foreign currency revaluations, and trial balances without batch delays.
 6. **Regulatory Compliance by Design**: Native integration with Kenya Revenue Authority (KRA) TIMS and eTIMS protocols, ensuring every invoice and credit note is cryptographically signed and QR-coded before dispatch.
 
+7. **Messages that cannot be missed**: every error, refusal or saved note appears in the page (never as a pop-up that vanishes), and the moment it appears the screen scrolls to it and keyboard focus moves onto it, so a person using a keyboard or a screen reader lands on it and hears it, and a person looking sees it wherever it is. Progress words such as "Saving…" are announced but do not take focus, and focus is not pulled from someone who is in the middle of typing. This applies to every screen without exception.
+
 ---
 
 ## 2. Complete Module Directory

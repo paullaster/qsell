@@ -46,7 +46,7 @@ function Screen() {
     list.reload();
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Visits" intro="A crew goes to a customer at an agreed time, for example to install what they bought. Book it, name the crew, and the crew ticks the checklist on site. The order is delivered when the customer has signed the work off." />
       <Message notice={notice} />
       <BookPanel onBooked={() => done('The visit is booked.')} onError={(text) => setNotice({ kind: 'error', text })} />

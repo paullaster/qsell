@@ -30,7 +30,7 @@ function Body({ initial }: { initial: Screen }) {
   };
   const fail = (text: string) => setNotice({ kind: 'error', text });
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery slots" intro="The windows each branch can promise a customer, with room for so many deliveries a day and a time after which a slot can no longer be booked. A delivery is booked into a slot from its own screen." />
       <Message notice={notice} />
       <ShopperChoicePanel choice={data.shopperChoice} onChanged={(t) => void reload(t)} onError={fail} />

@@ -31,7 +31,7 @@ function JournalBatchesView({ batches, canCreate }: { batches: { id: string; cod
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="General journals"
         intro="Prepare lines in a batch, preview exactly what would be posted, then post. Posted entries can never be edited: a mistake is corrected by reversing the posting."

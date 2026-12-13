@@ -35,7 +35,7 @@ function Editor({ view }: { view: View }) {
     else router.push(`/admin/vendors/returns/${res.data.id}`);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Send goods back" intro={`From received goods note ${view.note.number ?? ''}, delivery note ${view.note.deliveryNoteNo}. Another person posts the return, which takes the stock out.`} actions={<Link href={`/admin/vendors/receipts/${view.note.id}`} className={buttonClass}>Back to the note</Link>} />
       <Message notice={notice} />
       <form className={`${cardClass} space-y-4`} aria-label="Return of goods" onSubmit={(e) => { e.preventDefault(); void save(); }}>

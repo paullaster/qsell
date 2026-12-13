@@ -16,7 +16,7 @@ export function PaymentRulesClient({ initialPromise }: { initialPromise: ReturnT
 
 function Rules({ rules }: { rules: Rules }) {
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Payment rules" intro="How vendors are paid: the tax withheld, and the accounts payments are booked to." actions={<Link href="/admin/vendors/certificates" className={buttonClass}>Withholding certificates</Link>} />
       <CodesPanel codes={rules.codes} />
       <AccountsPanel accounts={rules.accounts} />

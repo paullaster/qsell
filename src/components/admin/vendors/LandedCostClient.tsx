@@ -41,7 +41,7 @@ function View({ data }: { data: Data }) {
   const iEntered = data.me !== null && data.me === r.createdBy;
   const rows = r.status === 'posted' ? data.lines : (data.preview ?? []).map((l) => ({ id: l.rgnLineId, description: l.description, unit: l.unit, quantity: String(l.quantity), share: l.share, costBefore: null, costAfter: null, capitalised: null }));
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`Landed cost ${r.number ?? '(not posted yet)'}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{LANDED_KINDS.find((k) => k.id === r.kind)?.label ?? r.kind} · {r.amount}</span></span>} actions={<Link href="/admin/vendors/landed-costs" className={buttonClass}>All charges</Link>} />
       <Message notice={notice} />
       <section className={`${cardClass} space-y-2`} aria-label="The charge">

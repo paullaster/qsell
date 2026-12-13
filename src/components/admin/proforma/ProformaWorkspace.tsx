@@ -129,7 +129,7 @@ export function ProformaWorkspace({ capabilitiesPromise, startWithNew }: { capab
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-surface-raised p-5">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-fg-strong">Proforma invoices</h1>

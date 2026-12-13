@@ -78,7 +78,7 @@ function Run({ view }: { view: View }) {
   const leaving = view.vouchers.length - approveIds.length;
   const kind = view.method?.kind ?? '';
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Payment run ${b.number ?? ''}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{view.method?.name ?? ''}</span><span>{b.itemCount} {b.itemCount === 1 ? 'voucher' : 'vouchers'}</span><span>{b.total} {b.currency}</span><span>pay on {b.executionDate}</span></span>}

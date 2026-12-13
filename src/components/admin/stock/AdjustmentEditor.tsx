@@ -315,7 +315,7 @@ export function AdjustmentEditor({ form, initial, startWith = null }: { form: Ad
   const ready = lines.length > 0 && current && problems === 0 && lines.every((l) => l.quantity !== '' && (l.mode === 'set' || Number(l.quantity) > 0)) && (place !== null || !form.byLocation);
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <div className="flex justify-end">{leave}</div>
       <div className={`${cardClass} space-y-3`}>
         <Message notice={notice} />

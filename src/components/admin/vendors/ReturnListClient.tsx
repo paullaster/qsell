@@ -19,7 +19,7 @@ type Stock = Extract<Awaited<ReturnType<typeof stockReturnsAction>>, { ok: true 
 
 function List({ data, stock }: { data: Data; stock: Stock | null }) {
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Goods sent back to vendors" intro="Goods taken out of stock and returned after they were received. To start one, open the received goods note and choose “Send goods back to the vendor”." actions={<Link href="/admin/vendors/receipts" className={buttonClass}>Received goods</Link>} />
       {data.rows.length === 0 ? <p className="text-sm text-fg-muted">Nothing has been sent back.</p> : (
         <ul className="divide-y divide-line rounded-lg border border-line" aria-label="Returns">

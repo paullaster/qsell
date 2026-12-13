@@ -48,7 +48,7 @@ function Body({ initial }: { initial: PointView[] }) {
     </li>
   );
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Email routing" intro="Choose who receives each business email, who is copied, where customers' replies go, and which business emails a quote shows. Until you change one, it works as it always has." />
       <Message notice={notice} />
       <section aria-labelledby="mails" className="space-y-3">

@@ -40,7 +40,7 @@ export function NoOrderReceiptClient({ today }: { today: string }) {
     else router.push(`/admin/vendors/receipts/${res.data.id}`);
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Goods with no order" intro="List what arrived and what each costs. An order is made for it and marked as made at the dock; the note is then written for you to check and post." actions={<Link href="/admin/vendors/receipts/new" className={buttonClass}>Back to the orders</Link>} />
       <form className={`${cardClass} space-y-4`} aria-label="Goods that arrived with no order" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Message notice={notice} />

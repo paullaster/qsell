@@ -90,7 +90,7 @@ function View({ data }: { data: Data }) {
   const iWrote = c !== null && c.createdBy === data.me;
   const asked = found === null ? [] : found.lines.filter((l) => (take[l.id] ?? '').trim() !== '').map((l) => ({ contractLineId: l.id, quantity: take[l.id] ?? '' }));
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={c === null ? 'New vendor contract' : `Contract ${c.number ?? '(draft)'}`} intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}{found === null ? null : <span>{found.vendor} · {c?.validFrom} to {c?.validTo}</span>}</span>} actions={<Link href="/admin/vendors/contracts" className={buttonClass}>All contracts</Link>} />
       <Message notice={notice} />
       {c?.rejectReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {c.rejectReason}</p>}

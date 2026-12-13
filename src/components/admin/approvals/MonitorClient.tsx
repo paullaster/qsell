@@ -65,7 +65,7 @@ function Monitor({ first, initialCounts }: { first: FirstPage; initialCounts: Co
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Approval monitor">
         Everything waiting on someone, oldest first. Overdue approvals are handed to the approver’s own approver automatically, every five minutes. If nobody is above them, reroute the request
         here.

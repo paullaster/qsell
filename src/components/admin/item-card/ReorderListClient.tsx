@@ -58,7 +58,7 @@ function ReorderList({ first, canMakeOrders }: { first: { lines: ReorderLine[]; 
     l.vendorName === null ? 'No vendor set' : `${l.vendorName}${l.vendorItemCode === null ? '' : ` · ${l.vendorItemCode}`}`;
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Items to reorder"
         intro="Items whose available stock plus what is already on order has fallen to the reorder point. Set the points on each item card."

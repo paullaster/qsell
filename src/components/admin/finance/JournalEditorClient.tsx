@@ -103,7 +103,7 @@ function JournalEditorView({ view }: { view: BatchView }) {
   const editing = editId !== undefined;
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <p className="text-xs"><Link href="/admin/finance/journals" className="text-indigo-600 hover:underline">← All batches</Link></p>
       <PageHeader title={`${view.batch.code} · ${view.batch.name}`} intro={`Amounts are in ${view.baseCurrency}. Lines with the same document number post together and must balance.`} />
       <Message notice={notice} />

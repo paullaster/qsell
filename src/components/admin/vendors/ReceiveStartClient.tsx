@@ -38,7 +38,7 @@ function StartView({ first, itemId, group }: { first: FirstPage; itemId: string;
   const emptyWords = query.trim() === '' ? nothingWaiting : 'No order matches that.';
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Receive goods"
         intro={introWords}

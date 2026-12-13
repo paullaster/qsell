@@ -44,7 +44,7 @@ export function PlacesClient({ kind, initial }: { kind: PlaceKind; initial: Retu
   const words = PLACE_WORDS[kind];
   const filter = PARENT[kind];
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={words.many} actions={<button type="button" className={primaryClass} onClick={() => { setNotice(null); setEditing('new'); }}>Add {kind === 'region' ? 'one' : `a ${words.one}`}</button>} />
       <Message notice={notice} />
       {editing === null ? null : (

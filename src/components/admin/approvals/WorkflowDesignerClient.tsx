@@ -114,7 +114,7 @@ function Designer({ workflow }: { workflow: WorkflowDetail }) {
   const general = generalIssues(issues);
   const live = workflow.versions[0];
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title={orElse(meta.name, workflow.code)}
         actions={

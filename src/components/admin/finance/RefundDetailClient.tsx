@@ -70,7 +70,7 @@ function RefundDetailView({ view }: { view: View }) {
   const s = view.status;
   const canCancel = view.can.cancel && ['draft', 'pending_approval', 'approved'].includes(s);
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Refund ${view.number}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={statusInfo(REFUND_STATUS, s).tone}>{statusInfo(REFUND_STATUS, s).label}</Chip>{view.detailsChanged ? <Chip tone="red">Different payout details</Chip> : null}{has(view.bankMatchedAt) ? <Chip tone="green">Seen on the bank statement</Chip> : null}{!has(view.bankMatchedAt) && s === 'paid' ? <Chip tone="gray">Not on a bank statement yet</Chip> : null}<span>to <Link className="font-semibold text-indigo-600 hover:underline" href={`/admin/finance/receivables/customer/${view.customer.id}`}>{view.customer.name}</Link> ({view.customer.number})</span></span>}

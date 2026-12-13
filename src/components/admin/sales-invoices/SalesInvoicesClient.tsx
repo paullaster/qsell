@@ -27,7 +27,7 @@ const KINDS: readonly { value: Kind; label: string }[] = [
 
 export function SalesInvoicesClient({ firstPromise }: { firstPromise: Promise<FirstPage> }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the invoices" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>

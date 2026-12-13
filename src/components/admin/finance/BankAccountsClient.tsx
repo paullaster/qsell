@@ -86,7 +86,7 @@ function BankAccountsView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Bank and cash accounts"
         intro="The real accounts money sits in: bank accounts, cash drawers, mobile-money accounts and clearing accounts. Statements are reconciled per account. Which branch and which G/L account a payment posts to is set on each payment method (Settings → Payments)."

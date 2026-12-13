@@ -123,7 +123,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
 
   if (float === null && v === null) return <p className="text-sm text-fg-muted">Choose a float first.</p>;
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={v === null ? 'New petty cash voucher' : `Petty cash ${v.number ?? '(not numbered yet)'}`}
         intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}<span>{found?.floatName ?? float?.name}</span>{float === null ? null : <span>Cash in the float {fmt(float.balanceCents)}, one voucher at most {float.perVoucherLimit}</span>}</span>}

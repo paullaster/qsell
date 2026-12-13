@@ -91,7 +91,7 @@ function Cell({ ql, alt, lowest }: { ql: QuoteLine | undefined; alt: QuoteLine[]
 function Sealed({ rfqId, view }: { rfqId: string; view: Extract<View, { sealed: true }> }) {
   const when = useWhen();
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Quotes" actions={<Link href={`/admin/vendors/rfqs/${rfqId}`} className={buttonClass}>Back to the request</Link>} />
       <section className={cardClass} aria-label="Sealed quotes">
         <p className="text-sm font-semibold text-fg-strong">The quotes are sealed.</p>
@@ -141,7 +141,7 @@ function Quotes({ rfqId, view }: { rfqId: string; view: Open }) {
   const allocations = Object.entries(pick).flatMap(([rfqLineId, list]) => list.map((c) => ({ rfqLineId, vendorId: c.vendorId, quantity: c.quantity })));
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Quotes and comparison" intro="Prices in the request’s currency. The lowest price on each line is marked, and the lowest complete quote is marked in the totals." actions={<Link href={`/admin/vendors/rfqs/${rfqId}`} className={buttonClass}>Back to the request</Link>} />
       <Message notice={notice} />
 

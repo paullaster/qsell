@@ -183,7 +183,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   );
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       {group === undefined ? <PageHeader title={view.number ?? 'New received goods note'} intro={<span className="flex flex-wrap items-center gap-2">Order {view.po.number ?? ''}{view.vendorName === null ? '' : ` · ${view.vendorName}`}<Chip tone={state.tone}>{state.label}</Chip></span>} actions={<Link href="/admin/vendors/receipts" className={buttonClass}>All received goods</Link>} /> : <h2 className="text-base font-bold text-fg-strong">Order {view.po.number ?? ''}{view.vendorName === null ? '' : ` · ${view.vendorName}`}</h2>}
       <Message notice={notice} />
       {view.sameDelivery.length === 0 ? null : (

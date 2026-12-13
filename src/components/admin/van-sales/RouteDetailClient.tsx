@@ -45,7 +45,7 @@ function Body({ initial }: { initial: RouteScreen }) {
     if (answer === null) setMode('view');
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <p className="text-sm"><Link href="/admin/van-sales/routes" className="text-indigo-600 underline">All routes</Link></p>
       <PageHeader title={r.name} intro={`Route ${r.code}. ${ROUTE_MODE_WORDS[r.mode]}, from ${r.branchName}.`} />
       <Message notice={notice} />

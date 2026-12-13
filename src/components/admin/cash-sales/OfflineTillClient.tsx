@@ -192,7 +192,7 @@ export function OfflineTillClient() {
   const waiting = entries.filter((e) => e.state === 'pending');
   const attention = entries.filter((e) => e.state === 'attention');
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <PageHeader title="Offline till" intro="Sells from what this browser kept while it was online. Each sale is kept on this till and sent when the connection returns; the customer's real receipt follows then." actions={<Link href="/admin/cash-sales" className={buttonClass}>Back to Cash Sales</Link>} />
       <div className={`${cardClass} flex flex-wrap items-center justify-between gap-3 print:hidden`} data-testid="till-status">
         <div className="flex items-center gap-2">
