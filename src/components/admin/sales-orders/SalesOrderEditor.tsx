@@ -257,11 +257,8 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
           <h3 className="text-sm font-bold tracking-wider text-fg-subtle uppercase">What they buy{lines.length === 0 ? '' : ` · ${String(lines.length)} ${lines.length === 1 ? 'line' : 'lines'}`}</h3>
           {rights.discountSwitchedOff ? <p className="text-xs text-fg-muted" data-testid="discount-off-note">Discounts are switched off for your branch. They are turned on in Settings, Sales, Selling documents.</p> : null}
         </div>
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <ChoicePicker key={pickerKey} label="Add a product" source={`${v.prefix}-products`} choice={null} onChoice={addProduct} placeholder="Search by name or code…" />
-          <button type="button" className={`${buttonClass} self-end`} onClick={() => setChoosing(true)}><Package className="mr-1 h-4 w-4" aria-hidden="true" />Add a package</button>
-        </div>
-        {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Search for a product above to add the first line.</p> : (
+        <SellingEntry document={variant} noun={v.noun} canPrice={rights.canPrice} canDiscount={rights.canDiscount} held={(productId) => { const q = lines.filter((l) => l.productId === productId && l.package === undefined).reduce((sum, l) => sum + quantityOf(l), 0); return q > 0 ? q : null; }} onEntries={addEntries} onPackage={() => setChoosing(true)} />
+        {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Type a name or code above, or browse the catalogue.</p> : (
           <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onLot={setLot} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
         {pricing.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="pricing-problem">{pricing.problem}</p>}

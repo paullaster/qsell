@@ -236,6 +236,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Product groups',
       'Stock levels',
       'Stock moves',
+      'Stock moves',
       'Stock by location',
       'Stock locations',
       'Items to reorder',
