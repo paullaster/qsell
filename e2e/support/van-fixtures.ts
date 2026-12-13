@@ -219,6 +219,16 @@ async function offlineOn(): Promise<Record<string, string>> {
   return { offline: 'on' };
 }
 
+/** Whether a payment of more than the customer owes is taken (the company's default) or refused, for the specs that test the refusal. */
+async function acceptExtra(on: boolean): Promise<Record<string, string>> {
+  const { getContainer } = await import('@/server/di/container');
+  const c = getContainer();
+  const company = await c.companySettings.ensureSeeded();
+  const was = await c.vanSalesSettings.screen(company.id);
+  await c.vanSalesSettings.save(company.id, { type: 'user', id: 'e2e' }, { ...was.settings, acceptExtraPayment: on }, was.version, { code: 'POLICY_CHANGE' });
+  return { acceptExtra: on ? 'on' : 'off' };
+}
+
 /** What the phone of the e2e admin (the rep) sent that the van's stock could not meet: an arrival, then a sale of far more than is on the van, which the server parks. */
 async function parkedDoc(dayId: string): Promise<Record<string, string>> {
   const { randomUUID } = await import('node:crypto');
@@ -287,6 +297,7 @@ async function main(): Promise<void> {
   if (command === 'refundable') result = await refundable();
   if (command === 'sold-here' && tag !== undefined && count !== undefined && third !== undefined) result = await soldHere(tag, count, third);
   if (command === 'offline-on') result = await offlineOn();
+  if (command === 'accept-extra' && tag !== undefined) result = await acceptExtra(tag === 'on');
   if (command === 'parked-doc' && tag !== undefined) result = await parkedDoc(tag);
   if (command === 'decide' && tag !== undefined && count !== undefined) result = await decideShortages(tag, count);
   if (command === 'out-day' && tag !== undefined && count !== undefined && third !== undefined) result = await outDay(tag, count, third);

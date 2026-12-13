@@ -7,8 +7,11 @@ import { vanTool } from './support/van-fixtures';
 test.beforeAll(() => {
   setLedger('on');
   vanTool('reset-rep', 'start');
+  // The refusal of more than is owed is only there when the company does not take the extra (it does by default).
+  vanTool('accept-extra', 'off');
 });
 test.afterAll(() => {
+  vanTool('accept-extra', 'on');
   vanTool('reset-rep', 'end');
   setLedger('off');
 });
