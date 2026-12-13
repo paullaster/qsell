@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { Package } from 'lucide-react';
 import { placeSalesOrderAction, priceSalesOrderAction, salesOrderBehaviourAction, salesOrderCreditAction, salesOrderPackageBuilderAction } from '@/server/domains/selling/sales-order-actions';
 import { creditSaleBehaviourAction, creditSaleCreditAction, creditSalePackageBuilderAction, placeCreditSaleAction, priceCreditSaleAction } from '@/server/domains/selling/credit-sale-actions';
 import { issueSalesInvoiceAction, priceSalesInvoiceAction, salesInvoiceBehaviourAction, salesInvoiceCreditAction, salesInvoicePackageBuilderAction } from '@/server/domains/selling/direct-invoice-actions';
@@ -11,6 +10,8 @@ import { Field, buttonClass, cardClass, fieldClass, primaryClass } from '@/compo
 import { QuotePackageDialog, type ChosenPackage, type PackageDialogSource } from '@/components/admin/quotes/QuotePackageDialog';
 import type { Choice } from '@/lib/payment-options';
 import { SellingLines } from '@/components/admin/selling/SellingLines';
+import { SellingEntry, type EntryBatch } from '@/components/admin/selling/SellingEntry';
+import { addEntry } from '@/lib/selling/catalogue';
 import { changeLineUnit, listEstimate, payloadLine, quantityOf, readyToPlace, type DocLine, type Priced } from '@/lib/selling/lines';
 import type { LineDiscount } from '@/lib/till/cart';
 
@@ -18,6 +19,7 @@ import type { LineDiscount } from '@/lib/till/cart';
 const VARIANTS = {
   sales_order: {
     title: 'New sales order',
+    noun: 'order',
     submit: 'Place order',
     working: 'Placing…',
     prefix: 'sales-order',
@@ -29,6 +31,7 @@ const VARIANTS = {
   },
   sales_invoice: {
     title: 'New sales invoice',
+    noun: 'invoice',
     submit: 'Issue invoice',
     working: 'Issuing…',
     prefix: 'sales-invoice',
@@ -40,6 +43,7 @@ const VARIANTS = {
   },
   credit_sale: {
     title: 'New credit sale',
+    noun: 'sale',
     submit: 'Place credit sale',
     working: 'Placing…',
     prefix: 'credit-sale',
@@ -72,10 +76,25 @@ function OrderTotals({ empty, priced, guide, reason }: { empty: boolean; priced:
         <div className={row}><dt className="text-fg-muted">Before tax</dt><dd className="font-mono tabular-nums">{money(priced.subtotal)}</dd></div>
         <div className={row}><dt className="text-fg-muted">Tax</dt><dd className="font-mono tabular-nums">{money(priced.tax)}</dd></div>
         <div className={row}><dt className="font-bold text-fg-strong">Total</dt><dd className="font-mono text-xl font-bold tabular-nums text-fg-strong" data-testid="order-total">{money(priced.total)}</dd></div>
+        {priced.cost === undefined ? null : <MarginFigures subtotal={priced.subtotal} cost={priced.cost} />}
       </>
     );
   }
   return <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm" data-testid="order-totals" aria-live="polite">{figures}</dl>;
+}
+
+/** What the goods cost and what is left of the net price, for a person who may see margins. */
+function MarginFigures({ subtotal, cost }: { subtotal: number; cost: number }) {
+  const profit = subtotal - cost;
+  const percent = subtotal > 0 ? (profit / subtotal) * 100 : 0;
+  const low = profit < 0;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-l border-line pl-4" data-testid="order-margin">
+      <div className="flex items-baseline gap-2"><dt className="text-fg-muted">Cost</dt><dd className="font-mono tabular-nums">{money(cost)}</dd></div>
+      <div className="flex items-baseline gap-2"><dt className="text-fg-muted">Gross profit</dt><dd className="font-mono tabular-nums">{money(profit)}</dd></div>
+      <div className={`flex items-baseline gap-2 rounded-lg px-2 py-0.5 font-bold ${low ? 'bg-amber-100 text-amber-950' : 'bg-emerald-50 text-emerald-800'}`}><dt>Margin</dt><dd data-testid="order-margin-percent">{percent.toFixed(1)}%</dd></div>
+    </div>
+  );
 }
 
 const money = (amount: number): string => new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', currencyDisplay: 'code' }).format(amount);
@@ -103,7 +122,6 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
   const [customer, setCustomer] = useState<Choice | null>(null);
   const [credit, setCredit] = useState<CreditPosition | null>(null);
   const [lines, setLines] = useState<DocLine[]>([]);
-  const [pickerKey, setPickerKey] = useState(0);
   const [payment, setPayment] = useState<Choice>({ id: 'mpesa_daraja', label: 'M-Pesa' });
   const [neededOn, setNeededOn] = useState('');
   const [hold, setHold] = useState(false);
@@ -136,12 +154,7 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
       if (r.ok) setCredit((current) => (current === null || current.customerId === c.id ? r.data : current));
     });
   };
-  const addProduct = (c: Choice | null) => {
-    if (c === null) return;
-    const list = Number(c.meta?.price);
-    setLines((current) => [...current, { key: nextKey(), productId: c.id, name: c.label, quantity: '1', listPrice: Number.isFinite(list) ? list : null, basePrice: Number.isFinite(list) ? list : null, ...(c.meta?.unit === undefined || c.meta.unit === '' ? {} : { baseUnit: c.meta.unit }) }]);
-    setPickerKey((n) => n + 1);
-  };
+  const addEntries = (batch: EntryBatch) => setLines((current) => batch.reduce((all, { entry, product, kit }) => addEntry(all, entry, product, kit, nextKey(), rights), current));
   const addPackage = (chosen: ChosenPackage) => {
     setLines((current) => [...current, { key: nextKey(), productId: chosen.productId, name: chosen.summary, quantity: String(chosen.servings), listPrice: null, package: { picks: chosen.picks, note: chosen.note, summary: chosen.summary } }]);
     setChoosing(false);

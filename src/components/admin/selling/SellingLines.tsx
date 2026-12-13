@@ -90,9 +90,9 @@ export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity,
   onRemove: (key: string) => void;
 }) {
   const answers = pricedFor(priced, lines);
-  const head = 'xl:sticky xl:top-0 xl:z-10 xl:bg-surface-sunken xl:px-3 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
+  const head = 'xl:bg-surface-sunken xl:px-3 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
   return (
-    <div className="max-h-[52dvh] overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-surface" data-testid="lines-box">
+    <div className="rounded-xl border border-line bg-surface" data-testid="lines-box">
       <table className="block w-full xl:table xl:table-fixed" aria-label="Lines of the document">
         <thead className="hidden xl:table-header-group">
           <tr>

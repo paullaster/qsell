@@ -552,6 +552,7 @@ export function QuoteEditor({
             }}
             quickAdd={(slot) => (
               <QuickAdd
+                withUnits
                 index={catalogueIndex}
                 currency={input.currency}
                 destination={placeName(slot)}

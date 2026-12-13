@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, not, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { customers, orders, productUnits, users } from '@/server/db/drizzle/schema';
+import { customers, orders, productUnits, products, users } from '@/server/db/drizzle/schema';
 import { OrderWriteService } from '@/server/domains/orders/write-service';
 import { WEB_SHOP_ORDER } from '@/server/domains/orders/order-origin';
 import type { PackageOrderService } from '@/server/domains/pricing/package-order-service';
@@ -133,7 +133,7 @@ export class SalesOrderService {
           const at = packageLines.findIndex((p) => p.index === index);
           const picks = at < 0 ? undefined : resolved.picks[at];
           const unit = unitOf.get(index);
-          return { productId: line.productId, quantity: unit?.base ?? line.quantity, ...(unit === undefined ? {} : { unit: { id: unit.id, count: unit.count } }), ...(line.unitPrice !== undefined && picks === undefined ? { priceOverride: line.unitPrice } : {}), ...(line.discount !== undefined && picks === undefined ? { manualDiscount: line.discount } : {}), ...(picks === undefined ? {} : { package: { picks, ...(line.package?.note === undefined || line.package.note === '' ? {} : { note: line.package.note }) } }) };
+          return { productId: line.productId, quantity: unit?.base ?? line.quantity, ...(line.lotId === undefined || picks !== undefined ? {} : { lotId: line.lotId }), ...(unit === undefined ? {} : { unit: { id: unit.id, count: unit.count } }), ...(line.unitPrice !== undefined && picks === undefined ? { priceOverride: line.unitPrice } : {}), ...(line.discount !== undefined && picks === undefined ? { manualDiscount: line.discount } : {}), ...(picks === undefined ? {} : { package: { picks, ...(line.package?.note === undefined || line.package.note === '' ? {} : { note: line.package.note }) } }) };
         }),
         currency: 'KES',
         // How they are expected to pay is a label: money is received by receipt, and a customer's credit comes from their account, not from this.
@@ -158,12 +158,16 @@ export class SalesOrderService {
   }
 
   /** What this order would total, worked out by the same pricing as placing it, without placing anything. For the till as lines are added. */
-  async price(companyId: string, who: { userId: string; branchId: string | null }, input: SalesOrderInput, kind: PlacedKind): Promise<{ ok: true; subtotal: number; tax: number; total: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number; unit?: { code: string; count: number; unitPrice: number } }[] } | { ok: false; error: string }> {
+  async price(companyId: string, who: { userId: string; branchId: string | null }, input: SalesOrderInput, kind: PlacedKind): Promise<{ ok: true; subtotal: number; tax: number; total: number; /** What the goods cost the company (the lines' products at their cost price); shown only to a person who may see margins. */ cost: number; lines: { productId: string; quantity: number; unitPrice: number; lineTotal: number; unit?: { code: string; count: number; unitPrice: number } }[] } | { ok: false; error: string }> {
     const prepared = await this.prepare(companyId, who, input, kind);
     if (!prepared.ok) return prepared;
     const result = await OrderWriteService.createOrder({ ...prepared.params, previewOnly: true });
     if (!result.success || result.preview === undefined) return { ok: false, error: result.error ?? 'The total could not be worked out.' };
-    return { ok: true, subtotal: result.preview.subtotal, tax: result.preview.tax, total: result.preview.totalAmount, lines: result.preview.lines };
+    const ids = [...new Set(result.preview.lines.map((l) => l.productId))];
+    const costs = ids.length === 0 ? [] : await this.db.select({ id: products.id, cost: products.costPrice }).from(products).where(inArray(products.id, ids));
+    const costOf = new Map(costs.map((c) => [c.id, Number(c.cost ?? 0)]));
+    const cost = Math.round(result.preview.lines.reduce((sum, l) => sum + (costOf.get(l.productId) ?? 0) * l.quantity, 0) * 100) / 100;
+    return { ok: true, subtotal: result.preview.subtotal, tax: result.preview.tax, total: result.preview.totalAmount, cost, lines: result.preview.lines };
   }
 
   /** The sales orders staff took, newest first (the next page begins at `cursor`), narrowed by words or by status. */

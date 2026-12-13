@@ -24,6 +24,8 @@ export interface DocLine {
 
 export interface PricedLine {
   productId: string;
+  /** For a kit or hamper: what it holds, shown under its name. Display only. */
+  kit?: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -39,6 +41,8 @@ export interface Priced {
 }
 
 const cents = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
+  /** What the goods cost; present only for a person who may see margins. */
+  cost?: number;
 
 /** The quantity typed, or 0 when it is not a number above nothing. */
 export function quantityOf(line: Pick<DocLine, 'quantity'>): number {

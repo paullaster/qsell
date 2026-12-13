@@ -33,6 +33,24 @@ const inputClass =
  * Keyboard: Enter in the search moves to the first result; Enter in a result's field adds it and
  * returns to the search. Escape closes.
  */
+/** The columns of one item's entry row on a wide screen: quantity, unit, then only the boxes the person may use, then Add. Whole class names, so the stylesheet finds them. */
+const ROW_LAYOUTS = {
+  'units price discount': 'md:w-[43rem] md:grid-cols-[8.5rem_9rem_1fr_5.5rem_auto]',
+  'units price': 'md:w-[36rem] md:grid-cols-[8.5rem_9rem_1fr_auto]',
+  'units discount': 'md:w-[34rem] md:grid-cols-[8.5rem_9rem_5.5rem_auto]',
+  units: 'md:w-[26rem] md:grid-cols-[8.5rem_9rem_auto]',
+  'price discount': 'md:w-[35rem] md:grid-cols-[8.5rem_3.5rem_1fr_5.5rem_auto]',
+  price: 'md:w-[30rem] md:grid-cols-[8.5rem_3.5rem_1fr_auto]',
+  discount: 'md:w-[26rem] md:grid-cols-[8.5rem_3.5rem_5.5rem_auto]',
+  none: 'md:w-[20rem] md:grid-cols-[8.5rem_3.5rem_auto]',
+} as const;
+const rowLayout = (withUnits: boolean, price: boolean, discount: boolean): string => {
+  const key = [withUnits ? 'units' : '', price ? 'price' : '', discount ? 'discount' : '']
+    .filter((x) => x !== '')
+    .join(' ');
+  return ROW_LAYOUTS[(key === '' ? 'none' : key) as keyof typeof ROW_LAYOUTS];
+};
+
 export function CataloguePicker({
   index,
   currency,
@@ -40,6 +58,8 @@ export function CataloguePicker({
   title,
   showCost = false,
   withUnits = false,
+  allowPrice = true,
+  allowDiscount = true,
   priceHint,
   quantityHere,
   onAdd,
@@ -55,6 +75,9 @@ export function CataloguePicker({
   showCost?: boolean;
   /** The destination's lines can be in a unit other than the base unit, so each item offers its units. */
   withUnits?: boolean;
+  /** The person may type a price, or give a discount, on what they add. Where they may not, the box is not shown. */
+  allowPrice?: boolean;
+  allowDiscount?: boolean;
   /** What an empty price field means. */
   priceHint: string;
   /** How much of the item the destination already holds, or null. */
@@ -64,6 +87,7 @@ export function CataloguePicker({
   onClose: () => void;
 }) {
   const uid = useId();
+  const rowWidth = rowLayout(withUnits, allowPrice, allowDiscount);
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -113,8 +137,16 @@ export function CataloguePicker({
     });
     setDrafts(({ [product.id]: _used, ...rest }) => rest);
     const unit = result.entry.unit?.code ?? product.baseUnitCode;
-    setAdded((current) => [{ name: product.name, quantity: result.entry.quantity, unit }, ...current]);
-    setSaid(`${product.name}, ${result.entry.quantity} ${unit}, added to ${destination}.`.replace(/ ,/g, ','));
+    setAdded((current) => [
+      { name: product.name, quantity: result.entry.quantity, unit },
+      ...current,
+    ]);
+    setSaid(
+      `${product.name}, ${result.entry.quantity} ${unit}, added to ${destination}.`.replace(
+        / ,/g,
+        ',',
+      ),
+    );
     // Straight back to the search, ready for the next item.
     searchRef.current?.focus();
     searchRef.current?.select();
@@ -163,7 +195,13 @@ export function CataloguePicker({
           const product = byId.get(entry.productId);
           return product === undefined
             ? []
-            : [{ name: product.name, quantity: entry.quantity, unit: entry.unit?.code ?? product.baseUnitCode }];
+            : [
+                {
+                  name: product.name,
+                  quantity: entry.quantity,
+                  unit: entry.unit?.code ?? product.baseUnitCode,
+                },
+              ];
         })
         .reverse(),
       ...current,
@@ -328,8 +366,10 @@ export function CataloguePicker({
                                 : money(product.price, currency)}
                             </span>
                             {showCost && <> · cost {money(product.costPrice, currency)}</>} ·{' '}
-                            {isInventoryManaged(product) ? `${product.stockQuantity - product.reservedQuantity} available` : 'Not stock-tracked'} · tax{' '}
-                            {product.taxRate ?? 0}%
+                            {isInventoryManaged(product)
+                              ? `${product.stockQuantity - product.reservedQuantity} available`
+                              : 'Not stock-tracked'}{' '}
+                            · tax {product.taxRate ?? 0}%
                           </p>
                           {here !== null && (
                             <p className="mt-1 inline-flex rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">
@@ -339,7 +379,7 @@ export function CataloguePicker({
                         </div>
                       </div>
                       <div
-                        className={`grid gap-2 ${withUnits ? 'grid-cols-2 md:w-[43rem] md:grid-cols-[8.5rem_9rem_1fr_5.5rem_auto]' : 'grid-cols-[8rem_3.5rem_1fr_1fr] md:w-[35rem] md:grid-cols-[8.5rem_3.5rem_1fr_5.5rem_auto]'}`}
+                        className={`grid gap-2 ${withUnits ? 'grid-cols-2' : 'grid-cols-[8rem_3.5rem_1fr_1fr]'} ${rowWidth}`}
                       >
                         <div className="text-xs font-medium text-fg">
                           Quantity
@@ -375,7 +415,10 @@ export function CataloguePicker({
                                         ? null
                                         : {
                                             id: choice.id,
-                                            code: choice.meta?.code ?? choice.label.split(' · ')[0] ?? '',
+                                            code:
+                                              choice.meta?.code ??
+                                              choice.label.split(' · ')[0] ??
+                                              '',
                                             perUnit: Number(choice.meta?.qtyPerUnit ?? 1),
                                           },
                                   })
@@ -390,40 +433,47 @@ export function CataloguePicker({
                             </p>
                           )}
                         </div>
-                        <label className="text-xs font-medium text-fg">
-                          Price
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            step="0.01"
-                            value={draft.price}
-                            placeholder={
-                              product.price == null
-                                ? 'Required'
-                                : String(Math.round(product.price * (draft.unit?.perUnit ?? 1) * 1e4) / 1e4)
-                            }
-                            onChange={(e) => patch(product.id, { price: e.target.value })}
-                            onKeyDown={onEnter}
-                            aria-describedby={`${uid}-price-hint`}
-                            className={inputClass}
-                          />
-                        </label>
-                        <label className="text-xs font-medium text-fg">
-                          Disc %
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            max="100"
-                            step="0.1"
-                            value={draft.discount}
-                            placeholder="0"
-                            onChange={(e) => patch(product.id, { discount: e.target.value })}
-                            onKeyDown={onEnter}
-                            className={inputClass}
-                          />
-                        </label>
+                        {allowPrice ? (
+                          <label className="text-xs font-medium text-fg">
+                            Price
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.01"
+                              value={draft.price}
+                              placeholder={
+                                product.price == null
+                                  ? 'Required'
+                                  : String(
+                                      Math.round(product.price * (draft.unit?.perUnit ?? 1) * 1e4) /
+                                        1e4,
+                                    )
+                              }
+                              onChange={(e) => patch(product.id, { price: e.target.value })}
+                              onKeyDown={onEnter}
+                              aria-describedby={`${uid}-price-hint`}
+                              className={inputClass}
+                            />
+                          </label>
+                        ) : null}
+                        {allowDiscount ? (
+                          <label className="text-xs font-medium text-fg">
+                            Disc %
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              max="100"
+                              step="0.1"
+                              value={draft.discount}
+                              placeholder="0"
+                              onChange={(e) => patch(product.id, { discount: e.target.value })}
+                              onKeyDown={onEnter}
+                              className={inputClass}
+                            />
+                          </label>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => add(product)}
