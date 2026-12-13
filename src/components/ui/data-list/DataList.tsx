@@ -201,6 +201,7 @@ export function DataList<Row>({
                   <tr
                     key={key}
                     data-row={key}
+                    {...(rowTestId === undefined ? {} : { 'data-testid': rowTestId })}
                     className={`relative ${rowTint(ticked, rowTone?.(r) === 'attention', true)}`}
                   >
                     {selection === undefined ? null : (

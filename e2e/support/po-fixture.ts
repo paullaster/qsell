@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     const two = (n: number) => String(n).padStart(2, '0');
     const d = new Date(Date.now() + 72 * 3_600_000);
     const deadline = `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
-    const rfq = await container.rfqs.saveDraft(staff('e2e-buyer'), null, { title: `Fixture award ${tag}`, categoryId: cat.id, description: '', terms: '', requiredBy: '', deadline, validityDays: '30', currency: 'KES', sealed: true, allowPartial: false, allowAlternatives: false, estimatedValue: '' }, [{ productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'each', requiredDate: '' }]);
+    const rfq = await container.rfqs.saveDraft(staff('e2e-buyer'), null, { title: `Fixture award ${tag}`, categoryId: cat.id, description: '', terms: '', requiredBy: '', deadline, validityDays: '30', currency: 'KES', sealed: true, allowPartial: false, allowAlternatives: false, estimatedValue: '' }, [{ productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'PCS', requiredDate: '' }]);
     await container.rfqs.setInvitees(staff('e2e-buyer'), rfq.id, [vendorId], today);
     await container.rfqs.issue(staff('e2e-buyer'), rfq.id);
     const got = await container.rfqs.get(company.id, rfq.id);
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     await db.insert(schema.productUnits).values({ productId, unitId: cs?.id ?? '', qtyPerBase: '5' });
     const [u] = await db.select({ code: schema.unitsOfMeasure.code }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, p?.unitId ?? ''));
     const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: false, noRfqReason: 'Fixture order' };
-    const lines = [{ productId, description: productName, specification: '', quantity: '10', unit: u?.code ?? 'each', unitPrice: '100', discountPercent: '0', taxRate: '16', expectedDate: '' }];
+    const lines = [{ productId, description: productName, specification: '', quantity: '10', unit: u?.code ?? 'PCS', unitPrice: '100', discountPercent: '0', taxRate: '16', expectedDate: '' }];
     const draft = await container.purchaseOrders.saveDraft(staff('e2e-buyer'), null, header, lines, false);
     await container.purchaseOrders.submit(staff('e2e-buyer'), draft.id, { maySkipRfq: false, mayOverrideQualification: false });
     out.number = (await container.purchaseOrders.approve(staff('e2e-boss'), draft.id)).number;
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
 
   const flagged = mode === 'sent_flagged' || mode === 'advance_pending';
   const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: flagged, noRfqReason: 'Fixture order' };
-  const lines = [{ productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'each', unitPrice: '1000', discountPercent: '0', taxRate: '16', expectedDate: '' }, { productId: '', description: 'Cable 6mm', specification: '', quantity: '100', unit: 'm', unitPrice: '2.50', discountPercent: '0', taxRate: '0', expectedDate: '' }];
+  const lines = [{ productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'PCS', unitPrice: '1000', discountPercent: '0', taxRate: '16', expectedDate: '' }, { productId: '', description: 'Cable 6mm', specification: '', quantity: '100', unit: 'm', unitPrice: '2.50', discountPercent: '0', taxRate: '0', expectedDate: '' }];
   let buyer = 'e2e-buyer';
   if (mode === 'workflow') {
     // The engine records who asked, so the writer is a real person here, not a label.

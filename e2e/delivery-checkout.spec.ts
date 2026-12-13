@@ -93,6 +93,8 @@ test.describe('delivery at the shop checkout', () => {
         await manage.click();
         await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
       };
+      // A shop order has no tax invoice until it is paid.
+      deliveryTool('pay', orderNumber ?? '');
       deliveryTool('billing', 'with_goods');
       await openOrder();
       const invoices = page.getByRole('group', { name: 'Invoices' });

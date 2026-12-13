@@ -26,7 +26,11 @@ export function PostingGroupsClient({ viewPromise }: { viewPromise: ReturnType<t
   const [promises, setPromises] = useState<Partial<Record<PostingGroupKindName, ReturnType<typeof postingGroupsOverviewAction>>>>({ customer: viewPromise });
   const open = (k: PostingGroupKindName) => {
     setKind(k);
-    setPromises((p) => (p[k] === undefined ? { ...p, [k]: postingGroupsOverviewAction(k) } : p));
+    // The read starts here, in the click, never inside the state update (which React runs while drawing).
+    if (promises[k] === undefined) {
+      const asked = postingGroupsOverviewAction(k);
+      setPromises((p) => ({ ...p, [k]: p[k] ?? asked }));
+    }
   };
   const reload = (k: PostingGroupKindName) => setPromises((p) => ({ ...p, [k]: postingGroupsOverviewAction(k) }));
   const current = promises[kind];
