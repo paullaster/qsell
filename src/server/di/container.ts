@@ -109,6 +109,7 @@ import { VendorFileStore } from '@/server/domains/vendors/file-store';
 import { VendorProfileService } from '@/server/domains/vendors/profile-service';
 import { VendorReviewService } from '@/server/domains/vendors/review-service';
 import { VendorNotifier } from '@/server/domains/vendors/notifier';
+import { VendorReviewRequestService } from '@/server/domains/vendors/review-request-service';
 import { OrderSlaService } from '@/server/domains/orders/sla-service';
 import { StockLocationService } from '@/server/domains/stock/locations';
 import { BinService } from '@/server/domains/stock/bins';
@@ -333,6 +334,7 @@ export interface AppContainer {
   vendorReview: VendorReviewService;
   vendorFiles: VendorFileStore;
   vendorNotifier: VendorNotifier;
+  vendorReviewRequests: VendorReviewRequestService;
   /** Changes to an approved vendor's bank details, under change control. */
   vendorBank: VendorBankChangeService;
   vendorLifecycle: VendorLifecycleService;
@@ -938,6 +940,7 @@ export function getContainer(): AppContainer {
     places: new PlacesService(drizzleDb),
     vendorProfile: vendorProfileService,
     vendorReview: new VendorReviewService(drizzleDb, vendors, reasonCodes, vendorNotifier),
+    vendorReviewRequests: new VendorReviewRequestService(drizzleDb, vendorNotifier),
     vendorFiles,
     vendorNotifier,
     vendorBank: new VendorBankChangeService(drizzleDb, vendorNotifier),

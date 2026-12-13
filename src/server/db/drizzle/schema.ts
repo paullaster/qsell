@@ -11221,6 +11221,31 @@ export const vendorEvents = pgTable(
   (t) => [index('vendor_events_vendor_idx').on(t.vendorId, t.id)],
 );
 
+/** A rejected vendor's request to have its application looked at again, and what the buyer decided. One may be open per vendor. */
+export const vendorReviewRequests = pgTable(
+  'vendor_review_requests',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    message: text('message').notNull(),
+    /** open until the buyer decides, then reopened (the vendor may edit and send again) or upheld (the rejection stands). */
+    status: text('status').$type<'open' | 'reopened' | 'upheld'>().notNull().default('open'),
+    requestedBy: text('requested_by').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+  },
+  (t) => [
+    index('vendor_review_requests_vendor_idx').on(t.vendorId, t.requestedAt),
+    uniqueIndex('vendor_review_requests_one_open_uidx').on(t.vendorId).where(sql`${t.status} = 'open'`),
+    check('vendor_review_requests_text_chk', sql`char_length(${t.message}) BETWEEN 10 AND 2000 AND (${t.decisionNote} IS NULL OR char_length(${t.decisionNote}) <= 1000)`),
+    check('vendor_review_requests_decision_chk', sql`(${t.status} = 'open') = (${t.decidedAt} IS NULL)`),
+  ],
+);
+
 export type VendorLedgerDocumentType = 'invoice' | 'credit_memo' | 'payment' | 'advance' | 'refund';
 
 /**

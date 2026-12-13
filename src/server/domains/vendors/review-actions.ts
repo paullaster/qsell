@@ -53,6 +53,7 @@ export async function vendorReviewAction(vendorId: string) {
         }),
       versions: loaded.versions.map((x) => ({ version: x.version, submittedAt: x.submittedAt.toISOString(), decision: x.decision, decidedAt: x.decidedAt?.toISOString() ?? null, reasonCode: x.reasonCode, comment: x.comment, sectionNotes: x.sectionNotes })),
       sections: SECTIONS.map((s) => ({ id: s.id, label: s.label })),
+      requests: (await container.vendorReviewRequests.forVendor(vid)).map((r) => ({ id: r.id, message: r.message, status: r.status, requestedAt: r.requestedAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null, decisionNote: r.decisionNote })),
       can: { review: canReview, approve: canApprove, reject: canReject, requestRevision: canRevise, verify: canVerify, viewDocuments: canView },
     };
   });
@@ -89,4 +90,12 @@ export async function rejectVendorAction(vendorId: string, reason: { code: strin
   return await run('vendors:reject', { surface: 'vendors/review', action: 'reject' }, async (ctx) => {
     await getContainer().vendorReview.reject(ctx, id(vendorId), { code: text(reason.code, 60), text: text(reason.text, 500) });
   }, ['/admin/vendors']);
+}
+
+/** The buyer answers a rejected vendor's request for a second look: open the application again, or keep the rejection with a note. */
+export async function decideReviewRequestAction(vendorId: string, requestId: string, outcome: unknown, note: string) {
+  return await run('vendors:review', { surface: 'vendors/review', action: 'decide_review_request' }, async (ctx) => {
+    if (outcome !== 'reopen' && outcome !== 'uphold') throw new FinanceError('INVALID', 'Choose what to do with the request.');
+    await getContainer().vendorReviewRequests.decide(ctx, id(vendorId), id(requestId), outcome, text(note));
+  }, ['/admin/vendors', '/admin/vendors/review']);
 }

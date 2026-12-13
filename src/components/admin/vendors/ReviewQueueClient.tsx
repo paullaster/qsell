@@ -26,7 +26,10 @@ export function ReviewQueueClient({ initialPromise }: { initialPromise: ReturnTy
   return res.ok ? <ReviewQueueView page={res.data} /> : <LoadFailed error={res.error} />;
 }
 
-const state = (s: string) => (s === 'under_review' ? { tone: 'sky' as const, text: 'Being reviewed' } : { tone: 'amber' as const, text: 'Not picked up' });
+const state = (s: string) => {
+  if (s === 'under_review') return { tone: 'sky' as const, text: 'Being reviewed' };
+  return s === 'rejected' ? { tone: 'red' as const, text: 'Asked for a second look' } : { tone: 'amber' as const, text: 'Not picked up' };
+};
 
 /** Whole days since the profile was sent, as of when the queue was read. */
 const waited = (r: Row, asOf: number): number | null => (r.submittedAt === null ? null : Math.max(0, Math.floor((asOf - Date.parse(r.submittedAt)) / DAY)));
@@ -40,7 +43,7 @@ function ReviewQueueView({ page }: { page: Page }) {
   const needle = search.trim().toLowerCase();
   const shown = rows.filter((r) => {
     const days = waited(r, asOf) ?? 0;
-    if (view === 'waiting' && r.status !== 'profile_submitted') return false;
+    if (view === 'waiting' && r.status === 'under_review') return false;
     if (view === 'review' && r.status !== 'under_review') return false;
     if (view === 'late' && days <= 3) return false;
     return needle === '' || `${r.legalName} ${r.tradingName} ${r.email} ${r.country}`.toLowerCase().includes(needle);

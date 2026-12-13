@@ -2,7 +2,7 @@
 
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { approveVendorAction, rejectVendorAction, requestRevisionAction, startReviewAction, type vendorReviewAction, verifyDocumentAction } from '@/server/domains/vendors/review-actions';
+import { approveVendorAction, decideReviewRequestAction, rejectVendorAction, requestRevisionAction, startReviewAction, type vendorReviewAction, verifyDocumentAction } from '@/server/domains/vendors/review-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { CONTACT_ROLES, ID_TYPES, TURNOVER_BANDS, maskAccount } from '@/lib/vendor-profile';
 import { VENDOR_TYPES } from '@/lib/vendor-forms';
@@ -94,6 +94,7 @@ function VendorReviewPanel({ vendorId, view }: { vendorId: string; view: View })
 
   return (
     <div className="space-y-4">
+      {view.requests.length === 0 ? null : <ReviewRequests vendorId={vendorId} requests={view.requests} canDecide={view.can.review} />}
       <section aria-label="Application" className={cardClass}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-fg-strong">Application</h3>
@@ -199,5 +200,58 @@ function VendorReviewPanel({ vendorId, view }: { vendorId: string; view: View })
         </>
       )}
     </div>
+  );
+}
+
+type Requests = View['requests'];
+
+/** What a rejected vendor wrote when it asked for a second look, with the two answers the buyer can give. */
+function ReviewRequests({ vendorId, requests, canDecide }: { vendorId: string; requests: Requests; canDecide: boolean }) {
+  const when = useWhen();
+  const uid = useId();
+  const router = useRouter();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const open = requests.find((r) => r.status === 'open');
+  const decide = async (outcome: 'reopen' | 'uphold') => {
+    if (open === undefined) return;
+    setBusy(true);
+    setNotice(null);
+    const res = await attempt(decideReviewRequestAction(vendorId, open.id, outcome, note));
+    setBusy(false);
+    if (!res.ok) {
+      setNotice({ kind: 'error', text: res.error });
+      return;
+    }
+    setNote('');
+    router.refresh();
+  };
+  return (
+    <section aria-label="Request for a second look" className={`${cardClass} space-y-3`}>
+      <h3 className="text-sm font-bold text-fg-strong">{open === undefined ? 'Requests for a second look' : 'The vendor asks for a second look'}</h3>
+      <Message notice={notice} />
+      <ul className="space-y-2 text-sm">
+        {requests.map((r) => (
+          <li key={r.id} className="rounded-lg border border-line p-3">
+            <p className="text-xs text-fg-muted">Asked {when(r.requestedAt)}{r.decidedAt === null ? '' : ` · ${r.status === 'reopened' ? 'Opened again' : 'Rejection kept'} ${when(r.decidedAt)}`}</p>
+            <p className="mt-1 whitespace-pre-line text-fg">{r.message}</p>
+            {r.decisionNote === null ? null : <p className="mt-1 text-fg-muted">Our reply: {r.decisionNote}</p>}
+          </li>
+        ))}
+      </ul>
+      {open !== undefined && canDecide ? (
+        <div className="space-y-3">
+          <Field id={`${uid}-note`} label="Note to the vendor (needed to keep the rejection)">
+            <textarea id={`${uid}-note`} value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} className={fieldClass} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={primaryClass} disabled={busy} onClick={() => void decide('reopen')}>Open the application again</button>
+            <button type="button" className={dangerClass} disabled={busy} onClick={() => void decide('uphold')}>Keep the rejection</button>
+          </div>
+          <p className="text-xs text-fg-muted">Opening it again lets the vendor change its profile and send it for review once more.</p>
+        </div>
+      ) : null}
+    </section>
   );
 }

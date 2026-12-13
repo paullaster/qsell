@@ -1996,6 +1996,13 @@
       "when": 1797199457617,
       "tag": "0284_vendor_bank_code",
       "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1797205686781,
+      "tag": "0285_vendor_review_requests",
+      "breakpoints": true
     }
   ]
 }

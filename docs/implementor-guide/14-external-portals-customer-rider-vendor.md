@@ -259,6 +259,19 @@ graph LR
 
 ## 7. Conditions, Business Rules & Security Boundaries
 
+### Action 4: A Rejected Vendor Asks for a Second Look
+
+When an application is not accepted, the vendor's Home page shows the reason and, for the account owner only, an **Ask for a review** button.
+
+1. **The vendor** presses the button. A window shows the reason the application was refused and one box: what has changed, or what the buyer got wrong (10 to 2,000 characters). **Send** records the request with the time and the person, adds a line to the vendor's history and emails the buyer's team (template "A rejected vendor asked for a second look", under Settings and Configuration > Email > Templates > Vendors).
+2. **While it waits**, the vendor sees "You asked for a review on <date>" and cannot send a second request. Only one request can be open at a time. Colleagues who are not the owner see the status but not the button.
+3. **The buyer's team** sees the vendor in the **Review queue** with the status "Asked for a second look". The vendor card shows what the vendor wrote above the application panel.
+4. **Open the application again** moves the vendor to "Changes requested": the vendor can edit its profile and send it for review once more, and the vendor is emailed. A note is optional.
+5. **Keep the rejection** needs a note saying why. The vendor sees the decision and the note on its Home page and is emailed. It may ask again with new information; every request and answer stays in the history.
+6. Answering needs the permission to review vendors. A request that was already answered, or a vendor no longer rejected, is refused with a plain message.
+
+**Go-live check:** reject a test vendor, sign in as its owner, send a request, confirm the buyer's mail arrives, answer it both ways on two test vendors, and confirm the vendor sees each answer.
+
 ### Strict Vendor Data Isolation
 - Vendor Portal users are cryptographically restricted to their own corporate entity:
   - Every database query automatically applies `WHERE vendor_id = session.vendor_id`.
