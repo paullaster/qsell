@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { payCashAtTheVan } from './support/van-pay';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makePlace, setLedger, stockedProduct } from './support/stock-fixtures';
@@ -107,8 +108,7 @@ test.describe('van sales: one day from plan to close', () => {
     await chooseFirst(page, sell.getByRole('combobox', { name: /Add a product/ }), soda.name);
     await sell.getByLabel(`Quantity of ${soda.name}`).fill('2');
     await expect(sell.getByTestId('sale-total')).toContainText('Total KES', { timeout: 30_000 });
-    await sell.getByLabel('Amount handed over').fill('100000');
-    await sell.getByRole('button', { name: 'Complete the sale' }).click();
+    await payCashAtTheVan(page, sell, '100000');
     await expect(page.getByRole('status').filter({ hasText: 'Change to give' })).toBeVisible({ timeout: 60_000 });
     const soldText = await page.getByRole('region', { name: 'Sales', exact: true }).getByTestId('day-sales-total').innerText();
     const sold = Number(/KES\s*([\d,]+\.\d{2})/.exec(soldText)?.[1]?.replace(/,/g, '') ?? Number.NaN);

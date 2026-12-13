@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { payCashAtTheVan } from './support/van-pay';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makePlace, quantityAt, setLedger, stockedProduct } from './support/stock-fixtures';
@@ -103,20 +104,15 @@ test.describe('van sales: selling at a visit', () => {
     }).toPass({ timeout: 60_000 });
     await open(page.getByRole('button', { name: `Sell to ${shops[0] ?? ''}` }), page.getByRole('form', { name: `Sell to ${shops[0] ?? ''}` }));
     const sell = page.getByRole('form', { name: `Sell to ${shops[0] ?? ''}` });
-    await expect(sell.getByRole('button', { name: 'Complete the sale' })).toBeDisabled();
+    await expect(sell.getByRole('button', { name: 'Take payment' })).toBeDisabled();
     await chooseFirst(page, sell.getByRole('combobox', { name: /Add a product/ }), soda.name);
     await sell.getByLabel(`Quantity of ${soda.name}`).fill('2');
     await expect(sell.getByTestId('sale-total')).toContainText('Total KES', { timeout: 30_000 });
-    // Short payment: the button stays off and says how much is still to pay.
-    await sell.getByLabel('Amount handed over').fill('1');
-    await expect(sell).toContainText('still to pay');
-    await expect(sell.getByRole('button', { name: 'Complete the sale' })).toBeDisabled();
-    await sell.getByLabel('Amount handed over').fill('100000');
-    await expect(sell).toContainText('Change to give');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
-    await sell.getByRole('button', { name: 'Complete the sale' }).click();
+    // A short amount is refused in the dialog, then the full one is taken.
+    await payCashAtTheVan(page, sell, '100000', '1');
     await expect(page.getByRole('status').filter({ hasText: 'Change to give' })).toBeVisible({ timeout: 60_000 });
     // The sale is on the day, the van gave up two, the warehouse was left alone.
     const sales = page.getByRole('region', { name: 'Sales', exact: true });
