@@ -42,7 +42,7 @@ function ZonesView({ first, may }: { first: FirstPage; may: boolean }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Delivery zones"
         intro="The areas you deliver to. A customer who writes their address is matched to a zone through the places you list in it; one who drops a pin on the map is matched through the zone's coverage circle. A place belongs to one zone only. Zones are stopped, not deleted, because delivery charges and orders refer to them."

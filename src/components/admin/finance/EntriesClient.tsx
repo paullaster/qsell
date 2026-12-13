@@ -50,7 +50,7 @@ function EntriesView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="General ledger entries" intro="Every posted line, newest first. These rows are permanent: the database refuses to change or delete them." />
       <form onSubmit={(e) => void apply(e)} className={`${cardClass} grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5`} aria-label="Filter entries">
         <ChoicePicker label="Account" source="gl-accounts" choice={filter.account} onChoice={(account) => setFilter({ ...filter, account })} placeholder="All accounts" />

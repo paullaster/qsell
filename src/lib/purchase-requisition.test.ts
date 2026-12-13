@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRequisitionHeader, checkRequisitionLine, emptyRequisitionLine, estimatedTotalCents } from './purchase-requisition';
 
-const header = { title: 'Office chairs', purpose: 'Eight new hires', categoryId: 'c', currency: 'KES', neededBy: '2026-11-30' };
+const header = { title: 'Office chairs', purpose: 'Eight new hires', categoryId: 'c', currency: 'KES', neededBy: '2026-11-30', branchId: '' };
 
 describe('purchase requisitions', () => {
   it('checks the header', () => {

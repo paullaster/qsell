@@ -37,7 +37,7 @@ function Voucher({ view }: { view: View }) {
   const found = view.found;
   const editing = view.can.create && (found === null || found.voucher.status === 'draft');
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       {found === null ? <PageHeader title="New payment" intro="Choose the vendor and what to pay. Another person will approve it before it can be paid." actions={<Link href="/admin/vendors/payments" className={buttonClass}>Cancel</Link>} /> : null}
       {editing ? <Editor view={view} /> : null}
       {!editing && found === null ? <p className="text-sm text-fg-muted">You are not allowed to prepare payments.</p> : null}
@@ -127,7 +127,7 @@ function Editor({ view }: { view: View }) {
           ))}
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => { setVendor(c); setAmounts({}); setAdvanceId(''); setCand({ items: [], advances: [] }); void loadCandidates(c); }} placeholder="Search by name or number" disabled={found !== null} />
+          <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => { setVendor(c); setAmounts({}); setAdvanceId(''); setCand({ items: [], advances: [] }); void loadCandidates(c); }} placeholder="Search by name or number" disabled={found !== null} />
           <ChoicePicker label="How it will be paid" source="vendor-payment-methods" choice={method} onChoice={setMethod} placeholder="Choose a way of paying" />
         </div>
         <Field id={`${uid}-n`} label="Note (optional)"><input id={`${uid}-n`} value={narration} maxLength={500} onChange={(e) => setNarration(e.target.value)} className={fieldClass} autoComplete="off" /></Field>

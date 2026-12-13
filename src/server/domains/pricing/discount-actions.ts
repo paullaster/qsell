@@ -1,5 +1,6 @@
 'use server';
 
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { revalidatePath } from 'next/cache';
 import { inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
@@ -468,7 +469,7 @@ export async function previewQuoteDiscountsAction(input: {
       couponCode?: string;
     }>;
     couponProblems: Array<{ code: string; reason: string }>;
-    gifts: Array<{ code: string; name: string; quantity: number; value: number }>;
+    gifts: { code: string; name: string; quantity: number; unit: string; value: number }[];
     total: number;
   }>
 > {
@@ -514,6 +515,7 @@ export async function previewQuoteDiscountsAction(input: {
       items,
       { couponCodes: input.couponCodes, stages: { line: false } },
     );
+    const unitOf = await baseUnitCodes(drizzleDb, basket.gifts.map((g) => g.productId));
     return {
       applied: basket.orderApplied.map((a) => ({
         code: a.code,
@@ -527,6 +529,7 @@ export async function previewQuoteDiscountsAction(input: {
         code: g.code,
         name: g.productName,
         quantity: g.quantity,
+        unit: unitOf.get(g.productId) ?? '',
         value: g.value,
       })),
       total: basket.totalDiscount,

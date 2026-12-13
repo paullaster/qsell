@@ -174,6 +174,7 @@ export class DarajaC2b {
       amount: (claim.amountCents / 100).toFixed(2),
       payerMasked: claim.payerMasked,
       payerHash: claim.payerFingerprint,
+      payerName: firstFilled(readText(claim.extra.name, ''), null),
       shortcode: claim.shortcode,
       accountReference: claim.accountReference,
       occurredAt: claim.occurredAt,
@@ -236,6 +237,27 @@ export class DarajaC2b {
     }
     await this.events.setState(event.id, created ? 'awaiting_verification' : 'ignored', { platformReference: claim.platformReference, amount: (claim.amountCents / 100).toFixed(2), failureCode: created ? null : 'DUPLICATE', failureReason: created ? null : 'This transaction was already announced; nothing was counted twice.' });
     if (created) await this.jobs.verifyTransaction(row.id, 2);
+  }
+
+  /** Whether a payment to this provider can be confirmed with Safaricom at all (Transaction Status, or Pull Transactions). */
+  async canVerify(providerId: string): Promise<boolean> {
+    const ctx = await this.contexts.forProvider(providerId);
+    const settings = darajaSettings(ctx.settings);
+    const c = ctx.credentials;
+    const initiator = has(c.initiatorName?.trim()) && has(c.initiatorPassword) && has(c.certificate?.trim());
+    return (initiator && settings.operations.transaction_status?.enabled === true) || (settings.pull.registered && settings.operations.pull_query?.enabled === true);
+  }
+
+  /**
+   * A cashier was given an M-Pesa code that no announcement has brought in. It is written down as a claim for the amount and shortcode
+   * the cashier says, marked as coming from the till, and Safaricom is asked about it. Nothing is counted until Safaricom agrees with
+   * the code, the amount and the shortcode. Null when there is no way to ask Safaricom.
+   */
+  async claimByCode(input: { companyId: string; providerId: string; methodId: string; code: string; amountCents: number; shortcode: string }): Promise<ProviderTransactionRow | null> {
+    if (!(await this.canVerify(input.providerId))) return null;
+    const { row, created } = await this.txs.claim({ companyId: input.companyId, providerId: input.providerId, methodId: input.methodId, kind: 'c2b', platformReference: input.code, amount: (input.amountCents / 100).toFixed(2), shortcode: input.shortcode });
+    if (created) await this.txs.addEvidence(row.id, { origin: 'till', amountCents: input.amountCents, shortcode: input.shortcode }, 'till');
+    return row;
   }
 
   /** Asks Safaricom about a claimed payment and, if it agrees, counts it. Safe to run repeatedly. */

@@ -36,7 +36,7 @@ function ReturnsView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Returns"
         intro="Goods expected back because of a credit note. Stock goes up only when someone confirms what actually arrived, how many, and in what condition. Until then it is just a request."

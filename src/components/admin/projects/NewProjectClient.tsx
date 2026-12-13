@@ -53,7 +53,7 @@ function NewProjectView({ start }: { start: Start }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="New project"
         intro="A piece of work for a customer, or for the company itself. It stays a draft until you open it."

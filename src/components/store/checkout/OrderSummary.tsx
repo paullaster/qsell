@@ -1,7 +1,9 @@
 'use client';
 
-import type { CartLine } from '@/lib/cart-lines';
-import { cartQuantityWords, perUnitSuffix } from '@/lib/cart-quantity';
+import { keyOfLine, priceOfLine, type CartLine } from '@/lib/cart-lines';
+import { unitLabel } from '@/lib/shop-units';
+import { dayWords } from '@/components/store/product/BestBeforeChoice';
+import { roundQty } from '@/lib/decimal';
 import { cartTaxRows, cartTotals } from '@/lib/cartMoney';
 import { AppImage } from '@/components/ui/AppImage';
 import { useStore } from '@/components/store/StoreContext';
@@ -30,21 +32,24 @@ export function OrderSummary({ lines, packages = [], basket = null, delivery = n
             <span className="shrink-0 font-mono text-fg-strong">{money(p.total)}</span>
           </li>
         ))}
-        {lines.map(({ product, quantity }) => (
-          <li key={product.id} className="flex items-center justify-between gap-3 text-sm">
+        {lines.map((line) => {
+          const { product, quantity, unit } = line;
+          const price = priceOfLine(line);
+          return (
+          <li key={keyOfLine(line)} className="flex items-center justify-between gap-3 text-sm">
             <div className="flex min-w-0 items-center gap-3">
               <AppImage src={product.imageUrl} alt="" width={44} height={44} sizes="44px" className="h-11 w-11 shrink-0 rounded-lg bg-surface-raised object-cover" referrerPolicy="no-referrer" />
               <div className="min-w-0">
                 <div className="truncate font-medium text-fg-strong" title={product.name}>{product.name}</div>
                 <div className="text-xs text-fg-muted">
-                  {cartQuantityWords(quantity, product)} × {money(product.price ?? 0)}
-                  {perUnitSuffix(product)}
+                  {[String(roundQty(quantity)), unit === undefined ? product.baseUnitCode : unitLabel(unit), money(price), line.batch === undefined ? '' : `best before ${dayWords(line.batch.expiresOn)}`].filter((part) => part !== '').join('  ')}
                 </div>
               </div>
             </div>
-            <span className="shrink-0 font-mono text-fg-strong">{money(Math.round((product.price ?? 0) * quantity * 100) / 100)}</span>
+            <span className="shrink-0 font-mono text-fg-strong">{money(Math.round(price * quantity * 100) / 100)}</span>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <dl className="space-y-2 border-t border-line pt-3 text-sm text-fg-muted">
         <div className="flex justify-between">
@@ -60,7 +65,7 @@ export function OrderSummary({ lines, packages = [], basket = null, delivery = n
         {promotions === null || promotions.gifts.length === 0 ? null : (
           <div className="text-emerald-700 dark:text-emerald-400">
             <dt className="sr-only">Free gifts</dt>
-            <dd>{promotions.gifts.map((g) => `${String(g.quantity)} × ${g.name} free`).join(', ')}</dd>
+            <dd>{promotions.gifts.map((g) => `${[g.name, String(g.quantity), g.unit].filter((x) => x !== '').join(' ')} free`).join(', ')}</dd>
           </div>
         )}
         {taxRows.map((row) => (

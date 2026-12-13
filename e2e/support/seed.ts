@@ -30,6 +30,7 @@ async function main(): Promise<void> {
     await seedStatementPull();
     await seedReversal();
     await seedVendors();
+    await seedPurchaseTax();
     return;
   }
   await container.organizations.ensureDefaultOrgAndBranch(company.id, 'E2E Co');
@@ -49,7 +50,7 @@ async function main(): Promise<void> {
 
   // A product can only be saved in the editor with a category, so the seeded ones have one.
   const categoryId = `cat_e2e_${randomUUID().slice(0, 8)}`;
-  await db.insert(schema.categories).values({ id: categoryId, name: 'E2E Pantry', slug: categoryId });
+  await db.insert(schema.categories).values({ id: categoryId, name: 'E2E Pantry', slug: categoryId, hsCode: '2106' });
 
   const products: Record<string, string> = {};
   for (const [name, price] of [
@@ -100,6 +101,110 @@ async function main(): Promise<void> {
       stockQuantity: 0,
     });
   }
+
+  // An item with stock in the location ledger, for the item card's browser test (the other items only have the old counters).
+  const cardItemId = `prod_${randomUUID()}`;
+  await db.insert(schema.products).values({
+    id: cardItemId,
+    sku: 'E2E-CARDTEA',
+    stockCode: 'E2ES-CARDTEA',
+    name: 'Card tea 250g',
+    slug: `e2e-${randomUUID()}`,
+    itemTypeId,
+    categoryId,
+    categoryName: 'E2E Pantry',
+    price: '250',
+    costPrice: '120',
+    taxRate: '0',
+    isTaxInclusive: true,
+    stockQuantity: 0,
+  });
+  // A box of 12 for the carton price tests (the standard units include BOX).
+  const boxUnit = (await db.select().from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.code, 'BOX'))).at(0);
+  if (boxUnit === undefined) throw new Error('e2e seed: the standard units are missing');
+  await db.insert(schema.productUnits).values({ productId: cardItemId, unitId: boxUnit.id, qtyPerBase: '12' });
+  // Salt, which has stock to sell at the counter, also comes in a box of 12 (the till tests of other units).
+  await db.insert(schema.productUnits).values({ productId: products['Salt 500g'] ?? '', unitId: boxUnit.id, qtyPerBase: '12' });
+  // Tea with a box of 12 on the web shop tests, one for each project (they share this database and each saves its own changes).
+  for (const label of ['Desktop', 'Phone']) {
+    const id = `prod_${randomUUID()}`;
+    await db.insert(schema.products).values({
+      id,
+      sku: `E2E-SHOPTEA-${label.toUpperCase()}`,
+      stockCode: `E2ES-SHOPTEA-${label.toUpperCase()}`,
+      name: `Shop tea ${label}`,
+      slug: `e2e-${randomUUID()}`,
+      itemTypeId,
+      categoryId,
+      categoryName: 'E2E Pantry',
+      price: '250',
+      costPrice: '120',
+      taxRate: '0',
+      isTaxInclusive: true,
+      stockQuantity: 500,
+    });
+    await db.insert(schema.productUnits).values({ productId: id, unitId: boxUnit.id, qtyPerBase: '12' });
+  }
+  // An item with prices at a branch and on a route, for the item card's prices box. Its tax is 16%, so the margin is worked on the net.
+  const priceBranch = (await db.select().from(schema.branches).limit(1)).at(0);
+  if (priceBranch === undefined) throw new Error('e2e seed: the branch is missing');
+  const placeItemId = `prod_${randomUUID()}`;
+  await db.insert(schema.products).values({
+    id: placeItemId,
+    sku: 'E2E-PLACETEA',
+    stockCode: 'E2ES-PLACETEA',
+    name: 'Place tea',
+    slug: `e2e-${randomUUID()}`,
+    itemTypeId,
+    categoryId,
+    categoryName: 'E2E Pantry',
+    price: '116',
+    standardPrice: '110',
+    costPrice: '50',
+    taxRate: '16',
+    isTaxInclusive: true,
+    stockQuantity: 0,
+  });
+  await db.insert(schema.etimsItems).values({
+    productId: placeItemId,
+    companyId: company.id,
+    scope: 'company',
+    branchId: null,
+    kraItemCode: 'KE2E0001PLACE',
+    status: 'registered',
+    name: 'Place tea',
+    itemTypeCode: '2',
+    taxCode: 'B',
+    qtyUnitCode: 'U',
+    pkgUnitCode: 'CT',
+    itemClassCode: '99000000',
+  });
+  await db.insert(schema.salesRoutes).values({ companyId: company.id, code: 'E2EROUTE', name: 'E2E Kisumu round', branchId: priceBranch.id, mode: 'both', createdBy: 'e2e' });
+  for (const [code, scopes, price] of [
+    ['E2E-BRANCH-PRICE', { branch: { op: 'in', values: [priceBranch.id] } }, '125'],
+    ['E2E-ROUTE-PRICE', { route: { op: 'in', values: ['e2eroute'] } }, '120'],
+  ] as const) {
+    const [list] = await db
+      .insert(schema.priceLists)
+      .values({ companyId: company.id, code, name: `${code} list`, currency: 'KES', scopes: scopes as never, status: 'active', createdBy: 'e2e' })
+      .returning({ id: schema.priceLists.id });
+    await db.insert(schema.priceListLines).values({ priceListId: list?.id ?? '', productId: placeItemId, price, createdBy: 'e2e' });
+  }
+  const cardPlace = await container.stockLocations.ensureDefault(company.id);
+  await db.transaction((tx) =>
+    container.stockLedger.post(tx, {
+      companyId: company.id,
+      productId: cardItemId,
+      locationId: cardPlace.id,
+      type: 'receipt',
+      quantity: 40,
+      unitCost: 120,
+      actor: { type: 'system' },
+      documentType: 'e2e_seed',
+      documentId: 'card-tea',
+      documentLineId: 'card-tea-1',
+    }),
+  );
 
   const user = (await db.select().from(schema.users).limit(1)).at(0);
   if (user === undefined) throw new Error('e2e seed: the admin was not created');
@@ -209,6 +314,7 @@ async function main(): Promise<void> {
   await seedStatementPull();
   await seedReversal();
   await seedVendors();
+  await seedPurchaseTax();
   await assertBooksAgree();
   console.warn('e2e seed: done');
 }
@@ -552,11 +658,12 @@ async function seedReversal(): Promise<void> {
   const method = await fin.paymentMethods.create(ctx, { code: 'E2EMPESAM', name: 'E2E M-Pesa paybill', kind: 'mobile_money', balancingBankAccountId: account.id, providerId, glAccountId: gl.id, usableFor: ['customer_receipt', 'customer_refund'], refundDestination: 'automatic', channelKind: 'paybill', channelNumber: '174379', requiresReference: false });
   await fin.creditPolicy.save(ctx, { groupCode: null, walletEnabled: true, allowDeposits: true, overpaymentDefault: 'ask', autoApply: 'never', creditNoteExcess: 'ask', refundsEnabled: true, walletCashOut: true, maxBalance: null, label: 'Wallet' });
   for (const label of ['Desktop', 'Phone']) {
-    const code = `E2ERV${label.toUpperCase().slice(0, 1)}${String(Date.now()).slice(-6)}`;
+    // Ten letters and numbers, as an M-Pesa code is: a typed code is only taken once the payment it names has come in.
+    const code = `E2ERV${label.toUpperCase().slice(0, 1)}${String(Date.now()).slice(-4)}`;
     const [customer] = await db.insert(schema.customers).values({ companyId: company.id, number: `E2E-RV-${label.toUpperCase()}`, name: `Reversal ${label}`, phone: label === 'Desktop' ? '0733100001' : '0733100002', accountType: 'cash', creditLimit: '0' }).returning();
+    await db.insert(schema.providerTransactions).values({ companyId: company.id, providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: '250.0000', shortcode: '174379', state: 'verified', payerName: customer.name, occurredAt: new Date(), verifiedBy: 'e2e' });
     const receipt = await fin.receipts.create(ctx, { customerId: customer.id, paymentMethodId: method.id, amount: '250.00', paymentDate: today, externalReference: code });
     await fin.receipts.post(ctx, receipt.id, { allocate: 'none' });
-    await db.insert(schema.providerTransactions).values({ companyId: company.id, providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: '250', state: 'consumed', consumedType: 'customer_receipt', consumedId: receipt.id, shortcode: '174379' });
     const refund = await fin.refunds.create(ctx, { customerId: customer.id, sourceKind: 'receipt_unapplied', sourceId: receipt.id, amount: '250.00', paymentMethodId: method.id, payoutDetails: { phone: customer.phone ?? '' }, reasonCode: 'CUSTOMER_REQUEST' });
     await fin.refunds.submit(ctx, refund.id);
   }
@@ -598,3 +705,10 @@ main().then(
     process.exit(1);
   },
 );
+
+/** The company's usual tax, so an order line has one to start from. Safe to run again. */
+async function seedPurchaseTax(): Promise<void> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const schema = await import('@/server/db/drizzle/schema');
+  await db.insert(schema.taxCategories).values({ id: 'e2e-vat-16', name: 'VAT', code: 'E2E-VAT-16', rate: '16', type: 'vat', isDefault: true }).onConflictDoNothing();
+}

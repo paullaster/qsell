@@ -11,6 +11,7 @@ import { DROP_STATE_WORDS, DROP_STOCK_WORDS, deliverProblem, dropAddProblem, dro
 import { readWhy } from '@/lib/van-sales/run';
 import { isId } from '@/lib/van-sales/people';
 import { recordDayEvent } from './day-events';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { VanSalesError } from './errors';
 import { ownDay } from './own-day';
 
@@ -20,6 +21,7 @@ export interface DropLineView {
   productId: string;
   name: string;
   quantity: number;
+  unit: string;
 }
 
 export interface DropView {
@@ -66,11 +68,12 @@ export class VanDropService {
       .limit(200);
     if (rows.length === 0) return [];
     const lines = await this.db
-      .select({ orderId: orderItems.orderId, productId: orderItems.productId, name: products.name, quantity: orderItems.quantity })
+      .select({ orderId: orderItems.orderId, productId: orderItems.productId, name: products.name, quantity: orderItems.quantity, unitCode: orderItems.unitCode })
       .from(orderItems)
       .innerJoin(products, eq(products.id, orderItems.productId))
       .where(inArray(orderItems.orderId, rows.map((r) => r.d.orderId)))
       .orderBy(asc(orderItems.lineNo));
+    const base = await baseUnitCodes(this.db, lines.map((l) => l.productId));
     return rows.map((r) => {
       const state = readDropState(r.d.state);
       const stock = readDropStock(r.d.stockState);
@@ -86,7 +89,7 @@ export class VanDropService {
         stock,
         stockWords: DROP_STOCK_WORDS[stock],
         reason: r.d.reason,
-        lines: lines.filter((l) => l.orderId === r.d.orderId).map((l) => ({ productId: l.productId, name: l.name, quantity: l.quantity })),
+        lines: lines.filter((l) => l.orderId === r.d.orderId).map((l) => ({ productId: l.productId, name: l.name, quantity: l.quantity, unit: l.unitCode ?? base.get(l.productId) ?? '' })),
         removable: dropRemovable(state, stock),
       };
     });

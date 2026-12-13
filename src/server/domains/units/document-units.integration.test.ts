@@ -327,6 +327,23 @@ describe.skipIf(url === '')('decimal stock and document line units (database)', 
       expect(Number(quote.lines[0]?.lineAmount)).toBe(100000);
     });
 
+    it('prices a line in a unit by the price set on the item when none is typed, exactly, and previews the same', async () => {
+      const { SalesQuoteService } = await import('@/server/domains/quotes/service');
+      const { QuoteFormService } = await import('@/server/domains/quotes/quote-form-service');
+      const dozen = await c.unitWriter.create({ ...emptyUnitDraft(), kind: 'packaging', code: `${tag}DS`, name: `DS ${tag}`, decimals: '0' });
+      const sold = await Catalog.createProduct(
+        product({ name: `Set price ${tag}`, baseUnitId: pcs, stockQuantity: 5000, price: 100, packagings: [{ unitId: dozen.id, qtyPerBase: '12', weightKg: '', isSalesDefault: false, isPurchaseDefault: false }] }),
+      );
+      // A piece is 100, so twelve would be 1,200; the dozen is set at 999.99, which is 83.3325 a piece.
+      await db.update(schema.productUnits).set({ price: '999.99' }).where(eq(schema.productUnits.productId, sold.id));
+      const lines = [{ productId: sold.id, quantity: 100, unitId: dozen.id, priceMode: 'catalog', discountPercent: 0 }];
+      const quote = await new SalesQuoteService().create(userId, quoteOf(lines));
+      expect(Number(quote.lines[0]?.quantity)).toBe(1200);
+      expect(Number(quote.lines[0]?.lineAmount)).toBe(99999);
+      const totals = await new QuoteFormService().previewTotals({ lines: lines.map(({ priceMode: _m, ...rest }) => rest), discountPercent: 0, shippingFee: 0 });
+      expect(totals.total).toBe(99999);
+    });
+
     it('gives the same totals while it is typed (the preview)', async () => {
       const { QuoteFormService } = await import('@/server/domains/quotes/quote-form-service');
       const totals = await new QuoteFormService().previewTotals({

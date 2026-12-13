@@ -99,7 +99,7 @@ export function AdminReviewsClient() {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Product reviews" intro="Shoppers who have received a product can review it. A review is shown in the shop only after you publish it, and the product's rating follows what is published." />
       <Message notice={notice} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

@@ -45,7 +45,7 @@ describe.skipIf(!has(url))('payment providers and methods (database)', () => {
   };
   const bank = async (label: string) => await fin.bankAccounts.create(ctx, { code: `PS${run}${++seq}`, name: `Setup ${label}`, kind: 'bank', currency: 'KES' });
   const method = (providerId: string, bankId: string, o: Partial<PaymentMethodInput> = {}) =>
-    fin.paymentMethods.create(ctx, { code: `PM${run}${++seq}`, name: `Method ${seq}`, kind: 'mobile_money', balancingBankAccountId: bankId, providerId, glAccountId: glDefault, ...o });
+    fin.paymentMethods.create(ctx, { code: `PM${run}${++seq}`, name: `Method ${seq}`, kind: 'bank_transfer', balancingBankAccountId: bankId, providerId, glAccountId: glDefault, ...o });
   const customer = async () => {
     const [c] = await db.insert(schema.customers).values({ companyId, number: `PC${run}${++seq}`, name: `Setup customer ${seq}`, phone: `0733${String(100000 + seq)}`, accountType: 'cash', creditLimit: '0' }).returning();
     return c;

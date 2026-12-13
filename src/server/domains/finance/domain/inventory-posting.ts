@@ -98,8 +98,12 @@ export function readinessChecks(i: InventoryReadinessInput): Check[] {
     { key: 'finance', label: 'Finance is set up', ok: i.financeSetUp, detail: i.financeSetUp ? 'The chart of accounts is in place.' : 'Choose a chart of accounts first (Finance → Chart of accounts).', blocking: true },
   ];
   for (const purpose of ['inventory', 'cogs', 'inventory_adjustment', 'inventory_clearing']) {
-    const missing = i.missing.includes(purpose);
-    out.push({ key: purpose, label: `${purposeName(purpose)} has an account`, ok: !missing, detail: missing ? 'Choose it under Finance → Posting setup.' : 'Set.', blocking: true });
+    // An entry is the purpose itself (the default group) or "purpose (GROUP)" for a group an item was given.
+    const hits = i.missing.filter((m) => m === purpose || m.startsWith(`${purpose} (`));
+    const groups = hits.flatMap((m) => (m === purpose ? [] : [m.slice(purpose.length + 2, -1)]));
+    const missing = hits.length > 0;
+    const where = groups.length === 0 ? '' : ` for the group${groups.length === 1 ? '' : 's'} ${groups.join(', ')}`;
+    out.push({ key: purpose, label: `${purposeName(purpose)} has an account`, ok: !missing, detail: missing ? `Choose it under Finance → Posting setup${where}.` : 'Set.', blocking: true });
   }
   out.push({ key: 'live', label: 'Stock is posting to the books', ok: i.live, detail: i.live ? 'Every change in stock reaches the ledger within a minute.' : 'Not switched on yet.', blocking: false });
   out.push({ key: 'failed', label: 'Nothing is waiting to be fixed', ok: i.failed === 0, detail: i.failed === 0 ? 'Every change has been posted.' : `${String(i.failed)} change${i.failed === 1 ? '' : 's'} could not be posted yet; they are retried until the setup is right.`, blocking: false });

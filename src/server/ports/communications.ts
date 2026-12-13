@@ -62,6 +62,8 @@ export interface InvoiceLineItem {
 
 export interface InvoicePayload {
   documentType: 'tax_invoice' | 'proforma' | 'sales_quote';
+  /** Laid out like a quotation (sections, valid until, terms) while still called what `documentType` says: the proforma made from a quote. */
+  quoteLayout?: boolean;
   invoiceNumber: string;
   issuedAt: string;
   orderId: string;

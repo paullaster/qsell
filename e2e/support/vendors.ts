@@ -95,6 +95,8 @@ export interface PoFixture {
   advanceId?: string;
   productId?: string;
   productName?: string;
+  /** The name of the case the item also comes in (5 to a case), on a `stocked` order. */
+  caseName?: string;
   rgnId?: string;
   rgnNumber?: string;
   deliveryNote?: string;
@@ -146,4 +148,12 @@ export function invoiceTool(action: 'prepare' | 'approve' | 'payments-prepare' |
   const line = output.split('\n').find((l) => l.startsWith('FIXTURE '));
   if (line === undefined) throw new Error(`the invoice tool printed nothing usable: ${output.slice(-500)}`);
   return JSON.parse(line.slice('FIXTURE '.length)) as Record<string, string>;
+}
+
+/** A draft price list for one test, made by another person (see price-list-fixture.ts). */
+export function makePriceList(tag: string): { listId: string; name: string } {
+  const output = execFileSync('pnpm', ['exec', 'tsx', 'e2e/support/price-list-fixture.ts', tag], { env: { ...process.env, ...e2eEnvironment() }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+  const line = output.split('\n').find((l) => l.startsWith('FIXTURE '));
+  if (line === undefined) throw new Error(`the price list fixture printed nothing usable: ${output.slice(-500)}`);
+  return JSON.parse(line.slice('FIXTURE '.length)) as { listId: string; name: string };
 }

@@ -32,6 +32,11 @@ export interface CustomerOrder {
     totalPrice: number;
     imageUrl: string;
     isGift: boolean;
+    /** Set when the line was bought in a unit of its own (a carton): `quantity` is still in the base unit. */
+    unitCode?: string | null;
+    enteredQuantity?: number | null;
+    qtyPerUnit?: string | null;
+    enteredUnitPrice?: number | null;
   }[];
 }
 
@@ -60,6 +65,10 @@ export function toCustomerOrder(order: Order): CustomerOrder {
       totalPrice: item.totalPrice,
       imageUrl: item.imageUrl,
       isGift: item.isGift === true,
+      unitCode: item.unitCode ?? null,
+      enteredQuantity: item.enteredQuantity ?? null,
+      qtyPerUnit: item.qtyPerUnit ?? null,
+      enteredUnitPrice: item.enteredUnitPrice ?? null,
     })),
   };
 }

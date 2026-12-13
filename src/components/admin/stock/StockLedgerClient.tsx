@@ -57,7 +57,7 @@ function View({ status }: { status: LedgerStatus }) {
   const total = report === null ? 0 : KINDS.reduce((sum, [key]) => sum + count(report, key), 0);
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock ledger"
         intro="Moving the company from one stock count per product to stock kept place by place. It happens in steps, with a check before anything switches, and it can be undone while nothing is waiting on it."

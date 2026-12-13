@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { givenForIssue } from './pick-issue';
 import { stockBalances, stockDocumentLines, stockDocuments, stockLocations, stockSettings, type StockDocumentLineRow, type StockDocumentRow } from '@/server/db/drizzle/schema';
 import { checkTransferLines, inTransit, stateAfterMovement } from '@/lib/stock-documents';
 import { StockError } from './errors';
@@ -172,7 +173,7 @@ export class TransferService {
       for (const p of [...plan].sort((a, b) => a.line.productId.localeCompare(b.line.productId))) {
         if (p.quantity <= 0) continue;
         const base = { companyId, productId: p.line.productId, unitCost: p.cost, documentType: 'stock_transfer', documentId: doc.id, actor: { type: 'user' as const, id: actor.id }, note: `Shipped on ${doc.number}` };
-        await this.deps.ledger.post(tx, { ...base, locationId: from.id, type: 'transfer_out', quantity: -p.quantity, documentLineId: `${p.line.id}:ship` });
+        await this.deps.ledger.post(tx, { ...base, locationId: from.id, type: 'transfer_out', quantity: -p.quantity, documentLineId: `${p.line.id}:ship`, binsFor: (q) => givenForIssue(q, { companyId, locationId: from.id, refType: 'stock_transfer', refId: doc.id, productId: p.line.productId, quantity: p.quantity }) });
         await this.deps.ledger.post(tx, { ...base, locationId: transit.id, type: 'transfer_in', quantity: p.quantity, documentLineId: `${p.line.id}:ship` });
       }
       for (const p of plan) await tx.update(stockDocumentLines).set({ shippedQuantity: p.quantity, unitCost: String(p.cost) }).where(eq(stockDocumentLines.id, p.line.id));

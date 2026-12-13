@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import {
   binGoLiveAction,
   binGoLiveCheckAction,
+  binSetDirectedAction,
   binWindDownAction,
   type BinLocationView,
 } from '@/server/domains/stock/bin-actions';
@@ -37,7 +38,11 @@ export function BinModeControls({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const [lists, setLists] = useState(false);
+  const [listsReason, setListsReason] = useState('');
   const on = location.mode !== 'off';
+  const directed = location.mode === 'directed';
+  const listsConfirm = directed ? 'Yes, stop using lists' : 'Yes, work from lists';
 
   const open = async () => {
     setBusy(true);
@@ -72,6 +77,17 @@ export function BinModeControls({
           ? 'Bins are off.'
           : `Bins are off. ${String(res.data.released)} product${res.data.released === 1 ? '' : 's'} held in bins that were not for sale can be sold again.`,
       );
+    } else setNotice({ kind: 'error', text: 'error' in res ? res.error : 'Something went wrong.' });
+  };
+
+  const switchLists = async () => {
+    setBusy(true);
+    const res = await attempt(binSetDirectedAction(location.id, !directed, listsReason));
+    setBusy(false);
+    if (res.ok) {
+      setLists(false);
+      setListsReason('');
+      onChanged(directed ? 'Job lists are off. The system chooses the bins again.' : 'Job lists are on. Goods wait in the receiving bin for a put-away list, and picks are done from lists.');
     } else setNotice({ kind: 'error', text: 'error' in res ? res.error : 'Something went wrong.' });
   };
 
@@ -128,10 +144,42 @@ export function BinModeControls({
           </div>
         </div>
       ) : null}
-      {on && !asking ? (
-        <button type="button" className={buttonClass} onClick={() => setAsking(true)}>
-          Switch off bins
-        </button>
+      {on && !asking && !lists ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={buttonClass} onClick={() => setLists(true)}>
+            {directed ? 'Stop using job lists' : 'Work from job lists'}
+          </button>
+          <button type="button" className={buttonClass} onClick={() => setAsking(true)}>
+            Switch off bins
+          </button>
+        </div>
+      ) : null}
+      {on && lists ? (
+        <form
+          className="space-y-2 rounded-xl border border-line bg-surface-sunken p-3 text-sm"
+          aria-label="Job lists"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void switchLists();
+          }}
+        >
+          <p className="text-fg">
+            {directed
+              ? 'The system will choose the bins again, with no lists. Every open list must be finished or cancelled first.'
+              : 'Goods that arrive wait in the receiving bin until a put-away list sends them to their bin, and orders are picked from lists. No stock moves and the books are not touched.'}
+          </p>
+          <Field id={`${uid}-lists-why`} label="Why?">
+            <input id={`${uid}-lists-why`} value={listsReason} onChange={(e) => setListsReason(e.target.value)} className={`${fieldClass} max-w-md`} maxLength={200} autoComplete="off" autoFocus />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryClass} disabled={busy || listsReason.trim() === ''}>
+              {busy ? 'Saving…' : listsConfirm}
+            </button>
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => setLists(false)}>
+              Not now
+            </button>
+          </div>
+        </form>
       ) : null}
       {on && asking ? (
         <form

@@ -61,8 +61,10 @@ export function TrackingView({ order, heading, token }: { order: TrackedOrder; h
             {d.items.length === 0 ? null : (
               <ul className="space-y-0.5 text-sm text-fg">
                 {d.items.map((i) => (
-                  <li key={i.name}>
-                    {qty(i.quantity)} × {i.name}
+                  <li key={i.name} className="flex flex-wrap gap-x-3">
+                    <span className="min-w-0 flex-1 basis-40 break-words">{i.name}</span>
+                    <span className="w-14 text-right tabular-nums">{qty(i.quantity)}</span>
+                    <span className="w-16 text-fg-muted">{i.unit}</span>
                   </li>
                 ))}
               </ul>
@@ -113,8 +115,10 @@ export function TrackingView({ order, heading, token }: { order: TrackedOrder; h
           <h3 className="text-sm font-semibold text-fg-strong">Still to be sent</h3>
           <ul className="space-y-0.5 text-sm text-fg">
             {order.waiting.map((w) => (
-              <li key={w.name}>
-                {qty(w.quantity)} × {w.name}
+              <li key={w.name} className="flex flex-wrap gap-x-3">
+                <span className="min-w-0 flex-1 basis-40 break-words">{w.name}</span>
+                <span className="w-14 text-right tabular-nums">{qty(w.quantity)}</span>
+                <span className="w-16 text-fg-muted">{w.unit}</span>
               </li>
             ))}
           </ul>

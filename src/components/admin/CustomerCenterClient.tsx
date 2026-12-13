@@ -1,5 +1,8 @@
 'use client';
 
+import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
+import { CustomerShelfLifeField } from '@/components/admin/CustomerShelfLifeField';
+import { CustomerGroupsField } from '@/components/admin/pricing/CustomerGroupsField';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, use } from 'react';
@@ -127,6 +130,12 @@ export function CustomerCenterClient({
           <Info label="KRA invoices" value={customer.transmitInvoicesToKra ? 'Transmit' : 'Skip'} />
           <Info label="Notes" value={customer.notes} />
         </dl>
+      </section>
+
+      <section aria-label="Groups" className={`${cardClass} space-y-3`}>
+        <PostingGroupField kind="customer" entityId={customer.id} />
+        <CustomerGroupsField customerId={customer.id} />
+        <CustomerShelfLifeField customerId={customer.id} />
       </section>
 
       <section aria-label="Customer summary" className="grid grid-cols-1 gap-3 sm:grid-cols-3">

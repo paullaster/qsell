@@ -6,11 +6,14 @@ import {
   customerGroups,
   customers,
   priceListLines,
+  priceListUnitLines,
   priceLists,
   priceSpecificityWeights,
+  pricingSettings,
 } from '@/server/db/drizzle/schema';
 import { effectiveStandardPrice } from '@/lib/standard-price';
 import { chooseGroup, resolvePrice } from './domain/resolve';
+import { resolveUnitLine } from './domain/unit-price';
 import {
   DEFAULT_WEIGHTS,
   type PriceContext,
@@ -19,6 +22,8 @@ import {
   type PriceListLine,
   type PriceResult,
   type SpecificityWeights,
+  type UnitBreaks,
+  type UnitFacts,
 } from './domain/types';
 
 type ListRow = typeof priceLists.$inferSelect;
@@ -64,9 +69,10 @@ export interface PriceableProduct {
  * The one place that turns a product and a quantity into what the engine prices: its standard price (its own, else the selling
  * price) in the product's own tax basis. Every channel, the shop's display and the price book build their items here.
  */
-export function priceItemFor(product: PriceableProduct, quantity: number): PriceItemInput {
+export function priceItemFor(product: PriceableProduct, quantity: number, unit?: UnitFacts): PriceItemInput {
   const inclusive = product.isTaxInclusive !== false;
   return {
+    ...(unit === undefined ? {} : { unit }),
     productId: product.id,
     quantity,
     standardPrice: effectiveStandardPrice(product),
@@ -85,6 +91,7 @@ interface Snapshot {
   weights: SpecificityWeights;
   currencies: Map<string, { rate: number; decimals: number; isBase: boolean }>;
   base: string;
+  unitBreaks: UnitBreaks;
 }
 
 /** What the caller knows about the sale. */
@@ -118,7 +125,7 @@ export class PricingService {
   private async snapshot(companyId: string): Promise<Snapshot> {
     const hit = this.cache.get(companyId);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit;
-    const [headers, weightRows, currencyRows] = await Promise.all([
+    const [headers, weightRows, currencyRows, settings] = await Promise.all([
       this.db
         .select()
         .from(priceLists)
@@ -128,6 +135,7 @@ export class PricingService {
         .from(priceSpecificityWeights)
         .where(eq(priceSpecificityWeights.companyId, companyId)),
       this.db.select().from(currencies),
+      this.db.select({ breaks: pricingSettings.unitPriceBreaks }).from(pricingSettings).where(eq(pricingSettings.companyId, companyId)),
     ]);
     const weights: SpecificityWeights = { ...DEFAULT_WEIGHTS };
     for (const w of weightRows) {
@@ -146,6 +154,7 @@ export class PricingService {
       weights,
       currencies: cur,
       base,
+      unitBreaks: settings[0]?.breaks === 'piece_breaks' ? 'piece_breaks' : 'none',
     };
     this.cache.set(companyId, snap);
     return snap;
@@ -250,8 +259,36 @@ export class PricingService {
         byProduct.set(r.productId, bucket);
       }
     }
+    // Price lists that name a unit (a carton price), for the items sold in one: their own lines, read in one query.
+    const byUnit = new Map<string, Array<{ header: PriceListHeader; line: PriceListLine }>>();
+    const unitIds = [...new Set(items.flatMap((i) => (i.unit === undefined ? [] : [i.unit.id])))];
+    if (unitIds.length > 0 && snap.headers.length > 0) {
+      const headerById = new Map(snap.headers.map((h) => [h.id, h]));
+      const rows = await this.db
+        .select()
+        .from(priceListUnitLines)
+        .where(
+          and(
+            inArray(priceListUnitLines.priceListId, [...headerById.keys()]),
+            inArray(priceListUnitLines.productId, productIds),
+            inArray(priceListUnitLines.unitId, unitIds),
+            lte(priceListUnitLines.validFrom, ctx.at),
+            or(isNull(priceListUnitLines.validTo), gt(priceListUnitLines.validTo, ctx.at)),
+          ),
+        );
+      for (const r of rows) {
+        const header = headerById.get(r.priceListId);
+        if (!header) continue;
+        const key = `${r.productId}:${r.unitId}`;
+        const bucket = byUnit.get(key) ?? [];
+        bucket.push({ header, line: { id: r.id, priceListId: r.priceListId, productId: r.productId, price: Number(r.price), tiers: (r.tiers ?? []).map((t) => ({ fromQty: Number(t.fromQty), price: Number(t.price) })), floorPrice: r.floorPrice == null ? null : Number(r.floorPrice), lockedUntil: null, validFrom: r.validFrom, validTo: r.validTo } });
+        byUnit.set(key, bucket);
+      }
+    }
     return items.map((item) =>
-      resolvePrice(item, ctx, byProduct.get(item.productId) ?? [], snap.weights),
+      item.unit === undefined
+        ? resolvePrice(item, ctx, byProduct.get(item.productId) ?? [], snap.weights)
+        : resolveUnitLine(item, ctx, byProduct.get(item.productId) ?? [], snap.weights, snap.unitBreaks, byUnit.get(`${item.productId}:${item.unit.id}`) ?? []),
     );
   }
 }

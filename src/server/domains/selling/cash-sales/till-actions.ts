@@ -1,11 +1,11 @@
 'use server';
 
-import { requirePermission } from '@/server/domains/access-control/guard';
+import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { runSetting } from '@/server/domains/settings/action-runner';
 import { HeldSaleError, type HeldSaleRow, type RecalledSale } from './held-sale-service';
 import { TillSettingsError } from './till-settings-service';
-import type { CounterCategory, CounterTile } from './counter-catalogue-service';
+import type { CounterCategory, CounterTile, ScannedTile } from './counter-catalogue-service';
 import type { ReceiptDiscount, TillMode } from './till-rules';
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -20,7 +20,9 @@ export interface TillStart {
   next: { name: string; id: string } | null;
   held: HeldSaleRow[];
   /** The ways of paying at this person's till (cash, M-Pesa, card), as buttons. */
-  methods: { id: string; name: string; kind: 'cash' | 'mobile_money' | 'card'; requiresReference: boolean }[];
+  /** This person may close a sale on an M-Pesa code that could not be confirmed. */
+  canCloseUnverified: boolean;
+  methods: { id: string; name: string; kind: 'cash' | 'mobile_money' | 'card'; requiresReference: boolean; /** An M-Pesa prompt can be sent to the customer's phone for this method. */ canPrompt?: boolean; /** Payments to this method are picked from what Safaricom confirmed, never typed in. */ verifiedPayments?: boolean }[];
 }
 
 const SINCE_DAYS = 30;
@@ -33,14 +35,19 @@ export async function tillStartAction(): Promise<Result<TillStart>> {
     const companyId = (await c.companySettings.ensureSeeded()).id;
     // The ways of paying are those of the branch the person's open shift is on.
     const shift = await c.shifts.openForSale(companyId, userId);
+    const { sellOtherUnits } = await c.tillSettings.get(companyId);
     const [categories, recent, first, held, methods] = await Promise.all([
       c.counterCatalogue.categories(),
-      c.counterCatalogue.recent(userId, new Date(Date.now() - SINCE_DAYS * 86_400_000)),
-      c.counterCatalogue.page({ categoryId: null, query: '', after: null }),
+      c.counterCatalogue.recent(userId, new Date(Date.now() - SINCE_DAYS * 86_400_000), sellOtherUnits),
+      c.counterCatalogue.page({ categoryId: null, query: '', after: null, otherUnits: sellOtherUnits }),
       c.heldSales.list(companyId, userId),
       shift.ok ? c.cashSales.tenderMethods(companyId, shift.branchId) : Promise.resolve([]),
     ]);
-    return { ok: true, data: { categories, recent, tiles: first.tiles, next: first.next, held, methods } };
+    // A prompt can be sent when the branch's M-Pesa (Daraja) is set up and the person may take payments at the till.
+    const branch = shift.ok ? await c.branches.getById(shift.branchId) : null;
+    const prompts = branch !== null && methods.some((m) => m.kind === 'mobile_money') && (await c.payments.resolveCheckout(branch, 'mpesa_daraja', 'cash_sale')) !== null;
+    const checked = await c.cashSales.checkedMethods(companyId, methods.map((m) => m.id));
+    return { ok: true, data: { categories, recent, tiles: first.tiles, next: first.next, held, canCloseUnverified: await canPermission('cash_sales:close_unverified'), methods: methods.map((m) => ({ ...m, ...(prompts && m.kind === 'mobile_money' ? { canPrompt: true } : {}), ...(checked.has(m.id) ? { verifiedPayments: true } : {}) })) } };
   } catch (error) {
     console.error('[till] start', error);
     return { ok: false, error: 'The products could not be loaded. Please try again.' };
@@ -54,7 +61,9 @@ export async function tillTilesAction(raw: unknown): Promise<Result<{ tiles: Cou
   const after = obj(r.after);
   const cursor = typeof after.name === 'string' && typeof after.id === 'string' ? { name: after.name.slice(0, 200), id: after.id.slice(0, 80) } : null;
   try {
-    const page = await getContainer().counterCatalogue.page({ categoryId: text(r.categoryId, 80) === '' ? null : text(r.categoryId, 80), query: text(r.query, 80), after: cursor });
+    const companyId = (await getContainer().companySettings.ensureSeeded()).id;
+    const { sellOtherUnits } = await getContainer().tillSettings.get(companyId);
+    const page = await getContainer().counterCatalogue.page({ categoryId: text(r.categoryId, 80) === '' ? null : text(r.categoryId, 80), query: text(r.query, 80), after: cursor, companyId, otherUnits: sellOtherUnits });
     return { ok: true, data: page };
   } catch (error) {
     console.error('[till] tiles', error);
@@ -62,11 +71,13 @@ export async function tillTilesAction(raw: unknown): Promise<Result<{ tiles: Cou
   }
 }
 
-/** Staff: a code typed or scanned and confirmed with Enter: the product with exactly that SKU, if the counter may sell it. */
-export async function tillCodeAction(code: unknown): Promise<Result<CounterTile | null>> {
+/** Staff: a code typed or scanned and confirmed with Enter: the item with exactly that barcode (and the unit it stands for) or that SKU, if the counter may sell it. */
+export async function tillCodeAction(code: unknown): Promise<Result<ScannedTile | null>> {
   await requirePermission('cash_sales:create');
   try {
-    return { ok: true, data: await getContainer().counterCatalogue.byCode(text(code, 80)) };
+    const companyId = (await getContainer().companySettings.ensureSeeded()).id;
+    const { sellOtherUnits } = await getContainer().tillSettings.get(companyId);
+    return { ok: true, data: await getContainer().counterCatalogue.byCode(companyId, text(code, 80), sellOtherUnits) };
   } catch (error) {
     console.error('[till] code', error);
     return { ok: false, error: 'That code could not be looked up. Please try again.' };
@@ -106,6 +117,7 @@ export async function discardHeldSaleAction(id: unknown): Promise<Result<true>> 
 export interface TillSettingsView {
   tillMode: TillMode;
   receiptDiscount: ReceiptDiscount;
+  sellOtherUnits: boolean;
   updatedAt: string | null;
 }
 
@@ -114,13 +126,13 @@ const friendly = (error: unknown): string | null => (error instanceof TillSettin
 export async function tillSettingsScreenAction() {
   return await runSetting('selling_settings:manage', async ({ companyId }): Promise<TillSettingsView> => {
     const s = await getContainer().tillSettings.get(companyId);
-    return { tillMode: s.tillMode, receiptDiscount: s.receiptDiscount, updatedAt: s.updatedAt };
+    return { tillMode: s.tillMode, receiptDiscount: s.receiptDiscount, sellOtherUnits: s.sellOtherUnits, updatedAt: s.updatedAt };
   }, { friendly });
 }
 
 export async function saveTillSettingsAction(raw: unknown) {
   return await runSetting('selling_settings:manage', async ({ companyId, userId }): Promise<TillSettingsView> => {
     const saved = await getContainer().tillSettings.save(companyId, userId, raw);
-    return { tillMode: saved.tillMode, receiptDiscount: saved.receiptDiscount, updatedAt: new Date().toISOString() };
+    return { tillMode: saved.tillMode, receiptDiscount: saved.receiptDiscount, sellOtherUnits: saved.sellOtherUnits, updatedAt: new Date().toISOString() };
   }, { paths: ['/admin/settings/sales/cash-sales', '/admin/cash-sales'], friendly });
 }

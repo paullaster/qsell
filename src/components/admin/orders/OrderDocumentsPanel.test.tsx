@@ -19,6 +19,7 @@ describe('the related documents of an order', () => {
       data: {
         orderNumber: 'ORD-2026-7',
         quote: { id: 'q1', number: 'QTE-2026-3', status: 'converted', total: 5000, currency: 'KES' },
+        proforma: null,
         invoices: [{ number: 'INV-1-26-000001', type: 'tax_invoice', total: 5000, currency: 'KES', createdAt: '2026-11-01T10:00:00.000Z', emailed: true }],
       },
     };
@@ -34,7 +35,7 @@ describe('the related documents of an order', () => {
   });
 
   it('shows nothing for an order with no quote and no invoice, for an order that is not found, and when the documents cannot be read', async () => {
-    answer.value = { ok: true, data: { orderNumber: 'ORD-2026-8', quote: null, invoices: [] } };
+    answer.value = { ok: true, data: { orderNumber: 'ORD-2026-8', quote: null, proforma: null, invoices: [] } };
     const first = render(<OrderDocumentsPanel orderId="ord_2" />);
     await waitFor(() => expect(first.container.textContent).toBe(''));
     first.unmount();

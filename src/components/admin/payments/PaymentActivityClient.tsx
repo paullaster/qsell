@@ -86,7 +86,7 @@ function ActivityView({ initial }: { initial: Data }) {
   const c = data.counts;
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Payment activity" intro="Everything the payment platforms sent and everything we asked them, with whether it could be trusted and what was decided. A payment counts only after the platform itself confirms it." />
       <Message notice={notice} />
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-5" aria-label="Summary">

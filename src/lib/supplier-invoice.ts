@@ -235,22 +235,27 @@ export interface PostingLine {
   kind: 'stock' | 'account';
   accountId: string | null;
   netCents: number;
+  /** For stock: the product posting group the item was given, or null for the company's default group. */
+  group?: string | null;
 }
 
 export interface PostingPlan {
-  debits: { key: string; accountId: string | null; purpose: 'inventory_clearing' | 'account'; cents: number }[];
+  debits: { key: string; accountId: string | null; purpose: 'inventory_clearing' | 'account'; cents: number; group: string | null }[];
   taxCents: number;
   payableCents: number;
 }
 
-/** Where an invoice's money goes: stock to the "received, not invoiced" account, everything else to the account chosen, tax to input tax, the whole to the vendor. */
+/** Where an invoice's money goes: stock to the "received, not invoiced" account of its posting group, everything else to the account chosen, tax to input tax, the whole to the vendor. */
 export function postingPlan(lines: readonly PostingLine[], taxCents: number): PostingPlan {
   const byKey = new Map<string, PostingPlan['debits'][number]>();
   for (const l of lines) {
     if (l.netCents === 0) continue;
-    const key = l.kind === 'stock' ? 'stock' : `account:${l.accountId ?? 'none'}`;
+    const group = l.kind === 'stock' ? (l.group ?? null) : null;
+    // Stock is cleared group by group: each group's receipts went in against that group's clearing account.
+    const stockKey = group === null ? 'stock' : `stock:${group}`;
+    const key = l.kind === 'stock' ? stockKey : `account:${l.accountId ?? 'none'}`;
     const existing = byKey.get(key);
-    if (existing === undefined) byKey.set(key, { key, accountId: l.kind === 'stock' ? null : l.accountId, purpose: l.kind === 'stock' ? 'inventory_clearing' : 'account', cents: l.netCents });
+    if (existing === undefined) byKey.set(key, { key, accountId: l.kind === 'stock' ? null : l.accountId, purpose: l.kind === 'stock' ? 'inventory_clearing' : 'account', cents: l.netCents, group });
     else existing.cents += l.netCents;
   }
   const debits = [...byKey.values()];

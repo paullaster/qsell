@@ -32,7 +32,7 @@ export function EtimsItemsClient({ targetsPromise, firstItems }: Props) {
 
 function NothingToManage() {
   return (
-    <div className="max-w-2xl space-y-2">
+    <div className="w-full space-y-2">
       <PageHeader title="eTIMS items" />
       <p className="text-sm text-fg-muted">
         eTIMS items are available only when the company mode, or the mode of a branch that acts independently, is set to eTIMS. Configure that under{' '}
@@ -94,7 +94,7 @@ function Items({ targets, first }: { targets: EtimsTargetView[]; first: Awaited<
   };
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="eTIMS items" intro="Company items are used by every branch that does not act independently. A branch that acts independently registers and uses its own items." />
 
       <div className="max-w-md">

@@ -5,6 +5,7 @@ import type { Actor } from '@/server/kernel/context';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { CashSaleService, SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import type { SalesOrderService } from '@/server/domains/selling/sales-order-service';
+import type { TillPrompts, TillPromptResult, TillPromptStatus } from '@/server/domains/selling/cash-sales/till-prompts';
 import type { SalesOrderLineInput } from '@/server/domains/selling/domain/sales-order-input';
 import { readDayStatus } from '@/lib/van-sales/days';
 import { isId } from '@/lib/van-sales/people';
@@ -13,6 +14,7 @@ import type { DocLine, DocTender } from '@/lib/van-sales/offline';
 import { routeModeProblem, type RouteMode } from '@/lib/van-sales/settings';
 import { recordDayEvent } from './day-events';
 import { VanSalesError } from './errors';
+import type { VanCashService } from './cash';
 import { ownDay } from './own-day';
 import type { VanSalesSettingsService } from './settings-service';
 
@@ -50,6 +52,10 @@ export interface TenderChoice {
   name: string;
   kind: string;
   requiresReference: boolean;
+  /** An M-Pesa prompt can be sent to the customer's phone for this way of paying. */
+  canPrompt?: boolean;
+  /** Payments to this way of paying are picked from what Safaricom confirmed, not typed. */
+  verifiedPayments?: boolean;
 }
 
 const rowKind = (kind: string): SaleKind | 'order' => (kind === 'credit' || kind === 'order' ? kind : 'cash');
@@ -69,6 +75,8 @@ export class VanSaleService {
     private readonly cashSales: CashSaleService,
     private readonly salesOrders: SalesOrderService,
     private readonly settings: VanSalesSettingsService,
+    private readonly prompts: TillPrompts,
+    private readonly cash: VanCashService,
   ) {}
 
   /** What the rep may do at this visit: the day is out, its mode allows it, the visit is under way and the customer can be sold to. */
@@ -129,7 +137,7 @@ export class VanSaleService {
     const input = { customerId: sc.visit.customerId, lines: plain };
     if (doc.sale === 'cash') {
       if (sc.own.d.shiftId === null) throw new VanSalesError('The van\'s till is not open, so a cash sale cannot be taken in.');
-      const result = await this.cashSales.complete(companyId, sc.who, { ...input, tenders: doc.tenders, saleKey: doc.key, fromLocationId: sc.vanLocationId, offline: quoted });
+      const result = await this.cashSales.complete(companyId, sc.who, { ...input, tenders: doc.tenders, saleKey: doc.key, fromLocationId: sc.vanLocationId, dayId: sc.own.d.id, channel: 'van_sales', offline: quoted });
       if (!result.ok) {
         if (result.unfinished !== undefined) await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, result.unfinished.orderId, 'cash', 0, result.unfinished.orderNumber, sc.visit.name);
         throw new VanSalesError(result.error);
@@ -161,11 +169,21 @@ export class VanSaleService {
 
   /** The ways a sale paid now can be paid in this branch (cash, M-Pesa, card). */
   async tenderChoices(companyId: string, branchId: string): Promise<TenderChoice[]> {
-    return (await this.cashSales.tenderMethods(companyId, branchId)).map((m) => ({ id: m.id, name: m.name, kind: m.kind, requiresReference: m.requiresReference }));
+    return (await this.cashSales.tenderMethods(companyId, branchId, 'van_sales')).map((m) => ({ id: m.id, name: m.name, kind: m.kind, requiresReference: m.requiresReference }));
+  }
+
+  /** When the company stops sales over a van's cash limit: whether the cash this sale brings would take the van over it. */
+  private async cashLimitProblem(companyId: string, actor: Actor, sc: Awaited<ReturnType<VanSaleService['scene']>>, tenders: { methodId: string; amount: number }[], input: { customerId: string; lines: SalesOrderLineInput[] }): Promise<string | null> {
+    const kinds = new Map((await this.cashSales.tenderMethods(companyId, sc.own.d.branchId, 'van_sales')).map((m) => [m.id, m.kind]));
+    const handed = tenders.filter((t) => kinds.get(t.methodId) === 'cash').reduce((n, t) => n + t.amount, 0);
+    if (handed <= 0) return null;
+    const priced = await this.salesOrders.price(companyId, sc.who, { customerId: input.customerId, lines: input.lines, paymentMethod: 'counter', neededOn: '', holdUntilPaid: false }, 'pos_cash_sale');
+    const change = priced.ok ? Math.max(0, tenders.reduce((n, t) => n + t.amount, 0) - priced.total) : 0;
+    return await this.cash.limitProblem(companyId, sc.own.d.id, Math.max(0, handed - change));
   }
 
   /** Sells at a visit: paid now, or on the customer's account. */
-  async sell(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean): Promise<VanSaleView> {
+  async sell(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean, mayCloseUnverified = false): Promise<VanSaleView> {
     const read = readSale(raw);
     if (!read.ok) throw new VanSalesError(read.error);
     const sale = read.sale;
@@ -176,7 +194,9 @@ export class VanSaleService {
 
     if (sale.kind === 'cash') {
       if (sc.own.d.shiftId === null) throw new VanSalesError('The van\'s till is not open. Send the day out again, counting the float.');
-      const result = await this.cashSales.complete(companyId, sc.who, { ...input, tenders: sale.tenders, saleKey: sale.saleKey, fromLocationId: sc.vanLocationId });
+      const full = await this.cashLimitProblem(companyId, actor, sc, sale.tenders, input);
+      if (full !== null) throw new VanSalesError(full);
+      const result = await this.cashSales.complete(companyId, sc.who, { ...input, tenders: sale.tenders, saleKey: sale.saleKey, fromLocationId: sc.vanLocationId, dayId: sc.own.d.id, channel: 'van_sales', mayCloseUnverified });
       if (!result.ok) {
         // The sale was rung up but its payment was not recorded: it belongs to this visit already, and the same key finishes it.
         if (result.unfinished !== undefined) await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, result.unfinished.orderId, 'cash', 0, result.unfinished.orderNumber, sc.visit.name);
@@ -201,6 +221,39 @@ export class VanSaleService {
     const summary = await this.cashSales.summary(placed.orderId);
     await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, placed.orderId, 'credit', summary.total, placed.orderNumber, sc.visit.name);
     return { ...summary, kind: 'credit', ...(placed.waitingForApproval ? { warning: 'This credit sale is waiting for approval before the goods are released.' } : {}) };
+  }
+
+  /**
+   * Asks the customer's phone for M-Pesa for a cash sale at this visit. The sale is rung up first, unpaid and from the van's stock, so the prompt has
+   * something to be paid for; it is tied to this visit and day now, and finished when the payment is confirmed or the rep completes it. The same
+   * rules as selling apply, because the sale it makes is the sale the rep would have made.
+   */
+  async promptCustomer(companyId: string, actor: Actor, dayId: string, raw: unknown, maySell: boolean): Promise<TillPromptResult> {
+    const i = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+    const lines = readSaleLines(i.lines);
+    if (!lines.ok) throw new VanSalesError(lines.error);
+    if (typeof i.saleKey !== 'string' || typeof i.methodId !== 'string' || typeof i.amount !== 'number') throw new VanSalesError('The payment could not be read.');
+    const sc = await this.scene(companyId, actor, dayId, typeof i.visitId === 'string' ? i.visitId : '', maySell);
+    const problem = repSaleProblem(sc.limits, { kind: 'cash', lines: lines.lines });
+    if (problem !== null) throw new VanSalesError(problem);
+    if (sc.own.d.shiftId === null) throw new VanSalesError('The van\'s till is not open. Send the day out again, counting the float.');
+    const sent = await this.prompts.send(companyId, sc.who, { customerId: sc.visit.customerId, lines: toLines(lines.lines), saleKey: i.saleKey, methodId: i.methodId, amount: i.amount, phone: typeof i.phone === 'string' ? i.phone.slice(0, 20) : '' }, new Date(), { channel: 'van_sales', fromLocationId: sc.vanLocationId });
+    if (sent.ok && sent.status.orderId !== null) {
+      const [order] = await this.db.select({ number: orders.orderNumber }).from(orders).where(eq(orders.id, sent.status.orderId)).limit(1);
+      await this.link(companyId, actor, sc.own.d.id, sc.visit.v.id, sent.status.orderId, 'cash', 0, order?.number ?? '', sc.visit.name);
+    }
+    return sent;
+  }
+
+  /** Only the day's own rep, with the right to sell, may ask about payments for it. */
+  async assertOwnDay(companyId: string, actor: Actor, dayId: string, maySell: boolean): Promise<void> {
+    await ownDay(this.db, companyId, actor, dayId, maySell);
+  }
+
+  /** Where the prompts of this rep's sale stand. Only the day's own rep can ask. */
+  async promptStatus(companyId: string, actor: Actor, dayId: string, saleKey: unknown, maySell: boolean): Promise<TillPromptStatus> {
+    await ownDay(this.db, companyId, actor, dayId, maySell);
+    return await this.prompts.status(companyId, actor.id ?? '', saleKey);
   }
 
   /**

@@ -80,7 +80,7 @@ export function AdminNewsletterClient() {
   const audience = totals?.subscribed ?? 0;
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Newsletter"
         intro="People who asked for the shop's news. Each one confirms from a link in an email before they are counted, and can unsubscribe from any message."

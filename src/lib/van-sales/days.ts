@@ -77,6 +77,7 @@ export const DAY_EVENT_WORDS: Record<string, string> = {
   'day.drop_delivered': 'An order was delivered',
   'day.cash_dropped': 'Cash was taken off the van',
   'day.collected': 'Money was collected from a customer',
+  'day.cash_witnessed': 'A cash drop was counted in',
   'day.back': 'The rep came back to the depot',
   'day.unload_created': 'The van was unloaded',
   'day.unload_shipped': 'The unload left the van',

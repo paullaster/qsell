@@ -399,6 +399,24 @@ describe.skipIf(!url)('pricing (database)', () => {
     expect(timeline.map((e) => e.action)).toContain('pricing.group_members_changed');
   });
 
+  it('lists the groups a customer is in, highest priority first, marking the one that prices their sales', async () => {
+    const cust = await customer();
+    const other = await customer();
+    const mk = async (priority: number, name: string) => c.pricingConfig.saveGroup(companyId, { code: `G-${randomUUID().slice(0, 8)}`, name, priority }, actor, reason);
+    const low = await mk(1, 'Low');
+    const high = await mk(9, 'High');
+    const off = await mk(20, 'Off');
+    expect(await c.pricingConfig.groupsOfCustomer(companyId, cust.id)).toEqual([]);
+    for (const g of [low, high, off]) await c.pricingConfig.changeMembers(companyId, g.id, { add: [cust.id] }, actor, reason);
+    await c.pricingConfig.saveGroup(companyId, { id: off.id, code: off.code, name: 'Off', priority: 20, isActive: false }, actor, reason);
+    const listed = await c.pricingConfig.groupsOfCustomer(companyId, cust.id);
+    // A group that is switched off is shown but does not price anyone.
+    expect(listed.map((g) => [g.name, g.pricesSales, g.isActive])).toEqual([['Off', false, false], ['High', true, true], ['Low', false, true]]);
+    // Another customer, and another company, see none of it.
+    expect(await c.pricingConfig.groupsOfCustomer(companyId, other.id)).toEqual([]);
+    expect(await c.pricingConfig.groupsOfCustomer(randomUUID(), cust.id)).toEqual([]);
+  });
+
   it('weights can be changed with a reason, logged, and reset', async () => {
     const before = await c.pricingConfig.getWeights(companyId);
     try {

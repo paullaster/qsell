@@ -10,6 +10,10 @@ describe('van sales settings', () => {
     expect(vanSalesOn({ vanSell: false, preSell: true })).toBe(true);
   });
 
+  it('take a payment of more than is owed unless the company says otherwise', () => {
+    expect(VAN_SALES_DEFAULTS.acceptExtraPayment).toBe(true);
+  });
+
   it('are read as sent when every value is allowed', () => {
     expect(readSettings(good)).toEqual({ ok: true, settings: good });
     expect(readSettings({ ...good, shortageApprovalAbove: 250.456 })).toMatchObject({ ok: true, settings: { shortageApprovalAbove: 250.46 } });
@@ -26,6 +30,8 @@ describe('van sales settings', () => {
     [{ ...good, position: 'spy' }, 'how far a rep is'],
     [{ ...good, nearMetres: 5 }, 'whole metres from 20 to 5000'],
     [{ ...good, nearMetres: 100.5 }, 'whole metres'],
+    [{ ...good, acceptExtraPayment: 'yes' }, 'more than the customer owes'],
+    [{ ...good, cashLimitRule: 'ignore' }, 'more cash than its limit'],
   ])('refuse %j in words', (raw, words) => {
     const r = readSettings(raw);
     expect(r.ok).toBe(false);

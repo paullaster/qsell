@@ -41,7 +41,7 @@ function View({ data }: { data: Data }) {
   };
   const iAsked = data.me !== null && data.me === r.createdBy;
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`Refund ${r.number ?? '(not booked yet)'}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{data.vendor}</span></span>} actions={<Link href="/admin/vendors/refunds" className={buttonClass}>All refunds</Link>} />
       <Message notice={notice} />
       <section className={`${cardClass} space-y-2`} aria-label="The refund">

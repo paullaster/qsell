@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { has, labelled, orElse } from '@/lib/values';
+import { labelled, orElse, usable } from '@/lib/values';
 import type { ReceiptDocument } from '@/server/domains/finance/receivables/receipt-document';
 import { resolveLocalLogoPath } from './pdfkit-invoice.adapter';
 import { resolveDocumentLayouts } from '@/lib/document-layouts';
@@ -17,7 +17,7 @@ const num = (amount: string): string =>
   Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const nonEmpty = (parts: (string | null | undefined)[]): string[] =>
-  parts.filter((p): p is string => has(p));
+  parts.filter(usable);
 
 /** A clear A4 payment receipt, drawn from a plain {@link ReceiptDocument}; pure apart from reading the logo file. */
 export function renderReceiptPdf(
@@ -50,8 +50,8 @@ export function renderReceiptPdf(
     // Narrower paper keeps a proportionate margin instead of the full A4 one.
     const M = Math.round(Math.min(42, W * 0.07));
     const CW = W - M * 2;
-    const primary = has(company.primaryColor) ? company.primaryColor : INK;
-    const accent = has(company.accentColor) ? company.accentColor : '#4F46E5';
+    const primary = usable(company.primaryColor) ? company.primaryColor : INK;
+    const accent = usable(company.accentColor) ? company.accentColor : '#4F46E5';
     const reversed = receipt.status === 'reversed';
 
     const bar = () => doc.rect(0, 0, W, 6).fill(accent);
@@ -92,7 +92,7 @@ export function renderReceiptPdf(
       for (const row of nonEmpty([
         company.legalName !== company.tradingName ? company.legalName : null,
         company.streetAddress,
-        [company.city, company.countyOrState, company.postalCode].filter(has).join(', '),
+        [company.city, company.countyOrState, company.postalCode].filter(usable).join(', '),
         company.country,
         labelled('Tel: ', orElse(company.tel, company.phone)),
         labelled('Email: ', company.email),
@@ -191,8 +191,8 @@ export function renderReceiptPdf(
       // Facts about the payment.
       const facts: [string, string][] = [
         ['Payment method', receipt.method],
-        ...(has(receipt.reference) ? [['Reference', receipt.reference] as [string, string]] : []),
-        ...(has(receipt.payer) ? [['Paid by', receipt.payer] as [string, string]] : []),
+        ...(usable(receipt.reference) ? [['Reference', receipt.reference] as [string, string]] : []),
+        ...(usable(receipt.payer) ? [['Paid by', receipt.payer] as [string, string]] : []),
         ...(receipt.cheque === null
           ? []
           : [
@@ -214,8 +214,8 @@ export function renderReceiptPdf(
                 string,
               ],
             ]),
-        ...(has(receipt.narration) ? [['Note', receipt.narration] as [string, string]] : []),
-        ...(has(receipt.receivedBy)
+        ...(usable(receipt.narration) ? [['Note', receipt.narration] as [string, string]] : []),
+        ...(usable(receipt.receivedBy)
           ? [['Received by', receipt.receivedBy] as [string, string]]
           : []),
       ];
@@ -263,15 +263,20 @@ export function renderReceiptPdf(
           });
         y = doc.y + 6;
       } else {
-        // Item, quantity, unit price and amount, as on any invoice or sales receipt. No invoice or order number is printed.
-        const col = { qty: CW * 0.52, price: CW * 0.68, amount: CW * 0.84 };
+        // Item, quantity, unit of measure, unit price and amount, as on any invoice or sales receipt. No invoice or order number is printed.
+        const col = { qty: CW * 0.44, uom: CW * 0.55, price: CW * 0.68, amount: CW * 0.84 };
         const head = () => {
           doc.rect(M, y, CW, 20).fill(primary);
           doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
           doc.text('ITEM', M + 8, y + 6, { lineBreak: false });
           doc.text('QTY', M + col.qty, y + 6, {
-            width: CW * 0.16 - 8,
+            width: CW * 0.11 - 8,
             align: 'right',
+            lineBreak: false,
+          });
+          doc.text('UNIT', M + col.uom, y + 6, {
+            width: CW * 0.13 - 8,
+            align: 'left',
             lineBreak: false,
           });
           doc.text(W < 500 ? 'PRICE' : `PRICE (${receipt.currency})`, M + col.price, y + 6, {
@@ -297,14 +302,19 @@ export function renderReceiptPdf(
         head();
         for (const [i, item] of receipt.items.entries()) {
           doc.font('Helvetica').fontSize(9);
-          const itemW = CW * 0.52 - 16;
+          const itemW = CW * 0.44 - 16;
           const height = Math.max(doc.heightOfString(item.description, { width: itemW }), 11) + 10;
           room(height);
           if (i % 2 === 0) doc.rect(M, y, CW, height).fill('#F9FAFB');
           doc.fillColor(INK).text(item.description, M + 8, y + 5, { width: itemW });
           doc.text(item.quantity, M + col.qty, y + 5, {
-            width: CW * 0.16 - 8,
+            width: CW * 0.11 - 8,
             align: 'right',
+            lineBreak: false,
+          });
+          doc.text(item.unit, M + col.uom, y + 5, {
+            width: CW * 0.13 - 8,
+            align: 'left',
             lineBreak: false,
           });
           doc.text(item.unitPrice === null ? '' : num(item.unitPrice), M + col.price, y + 5, {
@@ -431,7 +441,7 @@ export function renderReceiptPdf(
           .font('Helvetica-Bold')
           .fontSize(9)
           .text(
-            `THIS RECEIPT WAS REVERSED${has(receipt.reversedOn) ? ` ON ${receipt.reversedOn}` : ''} AND IS NO LONGER VALID AS PROOF OF PAYMENT.`,
+            `THIS RECEIPT WAS REVERSED${usable(receipt.reversedOn) ? ` ON ${receipt.reversedOn}` : ''} AND IS NO LONGER VALID AS PROOF OF PAYMENT.`,
             M,
             footerY - 18,
             { width: CW, lineBreak: false },
@@ -447,4 +457,4 @@ export function renderReceiptPdf(
 }
 
 const orName = (c: ReceiptDocument['company']): string =>
-  has(c.tradingName) ? c.tradingName : c.legalName;
+  usable(c.tradingName) ? c.tradingName : c.legalName;

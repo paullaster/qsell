@@ -28,3 +28,15 @@ describe('reading basket lines from the browser', () => {
     expect(line(undefined)?.package).toEqual({ picks: [{ slotId: 's', optionId: 'o', count: 1 }] });
   });
 });
+
+describe('a line in a unit', () => {
+  const UNIT = '0b0e7a52-4d86-4a49-9a37-8b3d3d1b7c11';
+  it('reads the unit and a whole count, and drops what else it says', () => {
+    expect(readBasketItem({ productId: 'p', unitId: UNIT, quantity: 3, price: 1, qtyPerUnit: 1 })).toEqual({ productId: 'p', unitId: UNIT, quantity: 3 });
+  });
+  it('refuses a unit that is not an id, a fraction of a unit, and a unit on a package line', () => {
+    for (const bad of [{ productId: 'p', unitId: 'carton', quantity: 1 }, { productId: 'p', unitId: UNIT, quantity: 1.5 }, { productId: 'p', unitId: 7, quantity: 1 }, { productId: 'p', unitId: UNIT, quantity: 1, package: { picks: [] } }]) {
+      expect(readBasketItem(bad)).toBeNull();
+    }
+  });
+});

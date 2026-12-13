@@ -49,7 +49,7 @@ function Body({ first }: { first: RepsPage }) {
     list.reload();
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Sales reps"
         intro="The people who sell outside: from a van, by taking orders, or both. Each has limits for what they may do on their own, such as the most discount they may give and the most credit in a day."

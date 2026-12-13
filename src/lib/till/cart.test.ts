@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToCart, discountWords, guideTotal, readDiscount, removeLine, setDiscount, setPrice, setQuantity, stepLine, unitCount, type Cart } from './cart';
+import { addToCart, changeUnit, discountWords, guideTotal, readDiscount, removeLine, setDiscount, setLot, setPrice, setQuantity, stepLine, unitCount, type Cart } from './cart';
 
 const item = (id: string, price: number | null = 100) => ({ productId: id, name: id, listPrice: price, imageUrl: '' });
 
@@ -71,5 +71,64 @@ describe('a discount typed on a line', () => {
   it('says it in words', () => {
     expect(discountWords({ kind: 'percent', value: 10 })).toBe('10% off');
     expect(discountWords({ kind: 'amount', value: 50 })).toMatch(/50\.00 off each/);
+  });
+});
+
+describe('ringing a line up in another unit', () => {
+  const box = { id: 'u-box', code: 'BOX', name: 'Box', size: 12, price: 1100 };
+  const pack = { id: 'u-pack', code: 'PK', name: 'Pack', size: 6, price: null };
+  const choices = { basePrice: 100, baseCode: 'PCS', units: [pack, box] };
+  const start = (): Cart => addToCart([], { ...item('a'), choices }, 'k1');
+
+  it('lists the line at the box price, keeps the count, and goes back to the pieces', () => {
+    let cart = changeUnit(start(), 'k1', 'u-box');
+    expect(cart[0]).toMatchObject({ quantity: 1, listPrice: 1100, unit: { id: 'u-box', code: 'BOX', size: 12 } });
+    cart = changeUnit(cart, 'k1', null);
+    expect(cart[0]?.unit).toBeUndefined();
+    expect(cart[0]?.listPrice).toBe(100);
+  });
+
+  it('counts a unit with no price of its own as the pieces it holds', () => {
+    expect(changeUnit(start(), 'k1', 'u-pack')[0]?.listPrice).toBe(600);
+  });
+
+  it('drops a price or a discount typed for the old unit', () => {
+    let cart = setPrice(start(), 'k1', 90);
+    cart = setDiscount(cart, 'k1', { kind: 'amount', value: 5 });
+    const changed = changeUnit(cart, 'k1', 'u-box')[0];
+    expect(changed?.price).toBeUndefined();
+    expect(changed?.discount).toBeUndefined();
+  });
+
+  it('joins the line to one already in that unit', () => {
+    let cart = start();
+    cart = addToCart(cart, { ...item('a'), choices, unit: { id: 'u-box', code: 'BOX', size: 12 }, listPrice: 1100 }, 'k2');
+    cart = changeUnit(cart, 'k1', 'u-box');
+    expect(cart).toHaveLength(1);
+    expect(cart[0]).toMatchObject({ key: 'k2', quantity: 2 });
+  });
+
+  it('does nothing for an unknown unit, an item with no other units, or the unit it is already in', () => {
+    const cart = start();
+    expect(changeUnit(cart, 'k1', 'u-nope')).toBe(cart);
+    expect(changeUnit(cart, 'k1', null)).toBe(cart);
+    const plain = addToCart([], item('b'), 'k9');
+    expect(changeUnit(plain, 'k9', 'u-box')).toBe(plain);
+  });
+});
+
+describe('a batch asked for on a till line', () => {
+  it('keeps a line that asks for a batch apart from a plain tap, and lets the box be cleared again', () => {
+    let cart: Cart = addToCart([], { ...item('juice'), tracksBatches: true }, 'k1');
+    cart = setLot(cart, 'k1', { id: 'lot-late', code: 'LATE' });
+    expect(cart[0]?.lot).toEqual({ id: 'lot-late', code: 'LATE' });
+    // Tapping the item again rings a separate plain line: the one that asked for a batch is not topped up with whatever comes first.
+    cart = addToCart(cart, { ...item('juice'), tracksBatches: true }, 'k2');
+    expect(cart.map((l) => [l.key, l.quantity, l.lot?.code ?? null])).toEqual([['k1', 1, 'LATE'], ['k2', 1, null]]);
+    cart = addToCart(cart, { ...item('juice'), tracksBatches: true }, 'k3');
+    expect(cart.map((l) => [l.key, l.quantity])).toEqual([['k1', 1], ['k2', 2]]);
+    cart = setLot(cart, 'k1', null);
+    expect(cart[0]?.lot).toBeUndefined();
+    expect(setLot(cart, 'nope', { id: 'x', code: 'X' })).toEqual(cart);
   });
 });

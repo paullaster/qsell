@@ -147,6 +147,23 @@ describe.skipIf(!has(url))('purchase returns (database)', () => {
   }
   const poStatus = async (id: string) => required((await c.purchaseOrders.get(companyId, id))).po.status;
 
+  it('takes goods bought in a case back out of stock in pieces', async () => {
+    const v = await approvedVendor();
+    const prod = await product(0, '10');
+    const [cs] = await db.insert(schema.unitsOfMeasure).values({ code: `CS${run}${String(++seq)}`.toUpperCase(), name: `Case ${run} ${String(seq)}`, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id, code: schema.unitsOfMeasure.code });
+    await db.insert(schema.productUnits).values({ productId: prod, unitId: required(cs).id, qtyPerBase: '6' });
+    const order = await sentOrder(v, [stockLine(prod, { quantity: '5', unit: required(cs).code, unitPrice: '60', discountPercent: '0', taxRate: '0' })]);
+    const got = await receive(order.id, [rl(required(order.lines[0]), '5')]);
+    expect(await stockOf(prod)).toMatchObject({ stockQuantity: 30 });
+    const [line] = await db.select().from(schema.rgnLines).where(eq(schema.rgnLines.rgnId, got.id));
+    // Two cases go back: twelve pieces leave stock, and the order shows three cases received.
+    const out = await c.purchaseReturns.saveDraft(staff('storeman'), null, got.id, retHeader(), [retLine(required(line).id, '2')]);
+    await c.purchaseReturns.post(staff('boss'), out.id);
+    expect(await stockOf(prod)).toMatchObject({ stockQuantity: 18 });
+    const [pl] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.id, required(order.lines[0])));
+    expect(required(pl).receivedQuantity).toBe('3.000');
+  });
+
   it('takes returned goods out of stock at cost, lowers what is received on the order, and is posted by another person', async () => {
     const r = await received('10');
     expect(await stockOf(r.prod)).toMatchObject({ stockQuantity: 10 });

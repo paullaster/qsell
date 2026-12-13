@@ -1,3 +1,4 @@
+import { lineKey } from '@/lib/shop-units';
 import { eq } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { users } from '@/server/db/drizzle/schema';
@@ -33,9 +34,14 @@ export async function sendCartReminder(userId: string, updatedAt: Date, now: Dat
   }
   const lines = await ShopCartService.get(userId);
   const names = await ShopCartService.namesOf(lines.map((line) => line.productId));
+  const unitWords = await ShopCartService.unitWords(lines);
   const items = lines.flatMap((line) => {
     const name = names.get(line.productId);
-    return name === undefined ? [] : [{ name, quantity: String(line.quantity) }];
+    if (name === undefined) return [];
+    const unit = unitWords.get(lineKey(line.productId, line.unitId));
+    // A carton that is no longer offered is not written about.
+    if (line.unitId !== undefined && unit === undefined) return [];
+    return [{ name, quantity: unit === undefined ? String(line.quantity) : `${String(line.quantity)} ${unit}` }];
   });
   if (items.length === 0) {
     await ShopCartService.markReminded(userId, updatedAt, now);

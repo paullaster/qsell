@@ -21,7 +21,7 @@ export function ApproversClient({ peoplePromise, groupsPromise }: Props) {
   const uid = useId();
   const [tab, setTab] = useState<'people' | 'groups'>('people');
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Approvers">
         Set who is above whom, who covers while someone is away, and how much each person may approve for each kind of document. Changes apply to approvals that have not been asked yet;
         ones already waiting are not touched.

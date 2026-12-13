@@ -84,7 +84,7 @@ function DropRow({ drop, screen, atCustomer, run }: { drop: DropView; screen: Da
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1 basis-48">
           <p className="text-sm font-semibold text-fg-strong">{drop.orderNumber} · {drop.customerName}</p>
-          <p className="text-xs text-fg-muted">{drop.lines.map((l) => `${String(l.quantity)} × ${l.name}`).join(', ')} · {kes(drop.total)}</p>
+          <p className="text-xs text-fg-muted">{drop.lines.map((l) => [l.name, String(l.quantity), l.unit].filter((x) => x !== '').join(' ')).join(', ')} · {kes(drop.total)}</p>
           {drop.reason === null ? null : <p className="text-xs text-fg-muted">Because: {drop.reason}</p>}
         </div>
         <Chip tone={STATE_TONE[drop.state]}>{drop.stateWords}</Chip>

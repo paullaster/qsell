@@ -43,7 +43,7 @@ function SeriesScreen({ initial }: { initial: SeriesDetailView }) {
 
   const { series } = data;
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <Link href="/admin/settings/number-series" className="inline-flex min-h-10 items-center text-xs font-semibold text-indigo-500 underline">
         ← All number series
       </Link>

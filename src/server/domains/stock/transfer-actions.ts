@@ -1,5 +1,6 @@
 'use server';
 
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { decisionLog, stockDocuments, stockLocations, stockSettings, users } from '@/server/db/drizzle/schema';
@@ -35,6 +36,8 @@ export interface TransferLineView {
   writtenOffQuantity: number;
   returnedQuantity: number;
   inTransit: number;
+  /** The unit of measure the quantities are in, for its own column. */
+  unit: string;
 }
 
 export interface TransferStep {
@@ -132,6 +135,7 @@ export async function stockTransferAction(id: unknown) {
     const place = (pid: string | null) => places.find((p) => p.id === pid) ?? { id: pid ?? '', code: '?', name: 'Unknown location' };
     const log = await drizzleDb.select().from(decisionLog).where(and(eq(decisionLog.companyId, ctx.companyId), eq(decisionLog.subjectType, 'stock_transfer'), eq(decisionLog.subjectId, doc.id))).orderBy(decisionLog.occurredAt);
     const names = await namesOf([doc.createdBy, ...log.map((l) => l.actorId)]);
+    const units = await baseUnitCodes(drizzleDb, view.lines.map((l) => l.productId));
     const [settings] = await drizzleDb.select({ approval: stockSettings.transferRequiresApproval }).from(stockSettings).where(eq(stockSettings.companyId, ctx.companyId)).limit(1);
     const [request, approve, ship, receive] = await Promise.all([canPermission('stock:transfer_request'), canPermission('stock:transfer_approve'), canPermission('stock:transfer_ship'), canPermission('stock:transfer_receive')]);
     return {
@@ -143,7 +147,7 @@ export async function stockTransferAction(id: unknown) {
       toLocation: place(doc.toLocationId),
       note: doc.note,
       createdAt: doc.createdAt.toISOString(),
-      lines: view.lines.map((l) => ({ id: l.id, productId: l.productId, productName: l.productName, quantity: l.quantity, shippedQuantity: l.shippedQuantity, receivedQuantity: l.receivedQuantity, writtenOffQuantity: l.writtenOffQuantity, returnedQuantity: l.returnedQuantity, inTransit: l.inTransit })),
+      lines: view.lines.map((l) => ({ id: l.id, productId: l.productId, productName: l.productName, quantity: l.quantity, shippedQuantity: l.shippedQuantity, receivedQuantity: l.receivedQuantity, writtenOffQuantity: l.writtenOffQuantity, returnedQuantity: l.returnedQuantity, inTransit: l.inTransit, unit: units.get(l.productId) ?? '' })),
       steps: log.map((l) => ({ at: l.occurredAt.toISOString(), what: WORDS[l.action.replace('stock.transfer.', '')] ?? l.action, from: l.fromState, to: l.toState, reason: l.reasonText, by: names.get(l.actorId ?? '') ?? l.actorId ?? 'The system' })),
       cancelReason: doc.cancelReason,
       approvalRequired: settings?.approval === true,

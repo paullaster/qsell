@@ -206,7 +206,8 @@ export function BulkAddDialog({
                     <tr>
                       <th className="p-2">Line</th>
                       <th className="p-2">Product</th>
-                      <th className="p-2 text-right">Qty</th>
+                      <th className="p-2 text-right">Quantity</th>
+                      <th className="p-2">Unit</th>
                       <th className="p-2 text-right">Price</th>
                       <th className="p-2 text-right">Disc %</th>
                     </tr>
@@ -220,6 +221,7 @@ export function BulkAddDialog({
                           <span className="text-fg-muted">{row.product.sku}</span>
                         </td>
                         <td className="p-2 text-right font-mono">{row.entry.quantity}</td>
+                        <td className="p-2 text-fg-muted">{row.product.baseUnitCode}</td>
                         <td className="p-2 text-right font-mono">
                           {row.entry.unitPrice ?? <span className="text-fg-muted">usual</span>}
                         </td>

@@ -21,6 +21,7 @@ import { fromCents, toCents } from '@/lib/vendor-payment';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '@/server/domains/finance/engine';
+import { UnreconciledReceipts } from '@/server/domains/finance/receivables/unreconciled-receipts';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 
@@ -134,6 +135,9 @@ export class VendorRefundService {
       if (fs?.base !== r.currency) throw new FinanceError('FOREIGN_CURRENCY', 'Refunds in another currency than the books’ own are not supported yet.');
       const cents = toCents(r.amount);
       const number = (await this.numbering.assign('vendor_refund', { companyId: ctx.companyId, branchId: null, date: today, document: { kind: 'vendor_refund', id } }, tx)).number;
+      // Money into a bank or mobile-money account waits in the group's unreconciled receipts account until the statement shows it.
+      const unreconciled = new UnreconciledReceipts(this.engine);
+      const held = await unreconciled.holdAccount(tx, ctx.companyId, method.balancingBankAccountId, r.currency);
       const description = `Refund from ${vendor.legalName}: ${r.creditNo}, ${receipt.reference.trim()}`.slice(0, 200);
       const { registerId } = await this.engine.post(
         {
@@ -147,7 +151,7 @@ export class VendorRefundService {
           rate: '1',
           rateSource: 'base',
           lines: [
-            { accountId: method.glAccountId, debit: r.amount, credit: '0', description, sourceLedger: 'bank', sourceEntryId: method.balancingBankAccountId },
+            { accountId: held ?? method.glAccountId, debit: r.amount, credit: '0', description, sourceLedger: 'bank', sourceEntryId: method.balancingBankAccountId },
             { accountId: credited, debit: '0', credit: r.amount, description, sourceLedger: 'vendor', sourceEntryId: r.vendorId },
           ],
           chainKey: 'general',
@@ -162,6 +166,9 @@ export class VendorRefundService {
       await this.ledger.addEntry(tx, { id: entryId, companyId: ctx.companyId, vendorId: r.vendorId, documentType: 'refund', documentNo: number, documentId: id, description, amountCents: cents, currency: r.currency, postingDate: receipt.receivedOn, registerId, idempotencyKey: `vendor-refund:${id}`, createdBy: ctx.actor.id });
       await this.ledger.apply(tx, { companyId: ctx.companyId, vendorId: r.vendorId, creditEntryId: r.creditEntryId, invoiceEntryId: entryId, amountCents: cents, postingDate: receipt.receivedOn, registerId, createdBy: ctx.actor.id });
       const [bank] = await tx.insert(bankLedgerEntries).values({ companyId: ctx.companyId, bankAccountId: method.balancingBankAccountId, glAccountId: method.glAccountId, postingDate: receipt.receivedOn, documentType: 'vendor_refund', documentNo: number, documentId: id, description, amount: r.amount, currency: r.currency, registerId, createdBy: ctx.actor.id }).returning({ id: bankLedgerEntries.id });
+      if (held !== null && bank !== undefined) {
+        await unreconciled.record(tx, { companyId: ctx.companyId, bankEntryId: bank.id, bankAccountId: method.balancingBankAccountId, heldGlAccountId: held, bankGlAccountId: method.glAccountId, amount: r.amount, currency: r.currency, rate: '1', sourceType: 'vendor_refund', sourceId: id, postingDate: receipt.receivedOn });
+      }
       await tx.update(vendorRefunds).set({ status: 'posted', number, reference: receipt.reference.trim().slice(0, 120), receivedOn: receipt.receivedOn, postedBy: ctx.actor.id, postedAt: now, registerId, ledgerEntryId: entryId, bankLedgerEntryId: bank?.id ?? null, updatedAt: now }).where(eq(vendorRefunds.id, id));
       await this.event(tx, ctx, id, 'posted', { data: { number, reference: receipt.reference.trim(), registerId } });
       return { number, registerId, vendorId: r.vendorId, amount: r.amount, currency: r.currency, reference: receipt.reference.trim() };
@@ -180,6 +187,17 @@ export class VendorRefundService {
       if (r.status !== 'posted' || r.registerId === null || r.ledgerEntryId === null) throw new FinanceError('NOT_POSTED', 'Only a booked refund can be reversed.');
       const today = businessDate(now);
       await this.ledger.unapplyAll(tx, { companyId: ctx.companyId, entryId: r.ledgerEntryId, postingDate: today, reasonText: text.slice(0, 500), createdBy: ctx.actor.id });
+      await new UnreconciledReceipts(this.engine).void(tx, 'vendor_refund', id);
+      // Moves made when the statement showed the money come first, newest first, then the refund's own posting.
+      const moves = await tx.execute<{ id: string }>(sql`
+        SELECT id FROM ledger_registers
+        WHERE company_id = ${ctx.companyId}::uuid AND source_type = 'vendor_refund' AND source_id = ${id} AND id <> ${r.registerId}::uuid
+          AND reversal_of_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM register_reversals rr WHERE rr.original_id = ledger_registers.id)
+        ORDER BY seq DESC`);
+      for (const move of moves) {
+        await this.engine.reverse({ companyId: ctx.companyId, registerId: move.id, postingDate: today, reasonCode: 'vendor_refund_reversed', reasonText: text.slice(0, 500), origin: ctx.origin, permissions: ENGINE, tx });
+      }
       const reversal = await this.engine.reverse({ companyId: ctx.companyId, registerId: r.registerId, postingDate: today, reasonCode: 'vendor_refund_reversed', reasonText: text.slice(0, 500), origin: ctx.origin, permissions: ENGINE, tx });
       await this.ledger.reverseEntry(tx, { companyId: ctx.companyId, entryId: r.ledgerEntryId, postingDate: today, reasonText: text.slice(0, 500), registerId: reversal.registerId, createdBy: ctx.actor.id });
       const [orig] = await tx.select().from(bankLedgerEntries).where(eq(bankLedgerEntries.id, r.bankLedgerEntryId ?? -1));

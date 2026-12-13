@@ -1,7 +1,8 @@
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { OrderStages, type OrderFields } from '@/server/domains/orders/stages';
 import type { StageSource } from '@/lib/order-stages';
-import { companySettings, paymentAttempts, paymentProviderConfigs, providerTransactions, type BranchRow } from '@/server/db/drizzle/schema';
+import type { PaymentChannel } from '@/lib/payment-channels';
+import { companySettings, orders, paymentAttempts, paymentProviderConfigs, providerTransactions, type BranchRow } from '@/server/db/drizzle/schema';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { newSecret } from './engine/redact';
 import type { PaymentEngine } from './engine/payment-engine';
@@ -118,8 +119,8 @@ export class PaymentService implements AttemptSettler {
    * method of the branch, or of every branch, whose provider is switched on. A branch that has no
    * method for the service yet still gets the provider that was configured for it the older way.
    */
-  async resolveCheckout(branch: BranchRow, providerCode: PaymentProviderCode) {
-    const candidates = await this.configs.checkoutCandidates(branch.companyId, branch.id);
+  async resolveCheckout(branch: BranchRow, providerCode: PaymentProviderCode, channel: PaymentChannel = 'web_shop') {
+    const candidates = await this.configs.checkoutCandidates(branch.companyId, branch.id, channel);
     const hit = candidates.find((c) => c.providerCode === providerCode);
     if (hit) {
       const provider = await this.configs.getById(hit.providerId);
@@ -158,8 +159,10 @@ export class PaymentService implements AttemptSettler {
     /** Where the payment was started from, for the order's timeline. */
     stageSource?: StageSource;
     description?: string;
+    /** Where the payment is taken, which decides the methods and the provider set-up it goes through. The web shop when left out. */
+    channel?: PaymentChannel;
   }) {
-    const resolved = await this.resolveCheckout(params.branch, params.providerCode);
+    const resolved = await this.resolveCheckout(params.branch, params.providerCode, params.channel);
     if (resolved?.provider.isEnabled !== true) {
       throw new Error(`Payment provider ${params.providerCode} is not enabled for this branch`);
     }
@@ -296,6 +299,12 @@ export class PaymentService implements AttemptSettler {
   }
 
   /** Has a verified transaction already been counted for this attempt? */
+  /** A sale rung up at the till: its payment is counted by the till itself, not by the web-shop steps in `succeed` and `fail`. */
+  private async isCounterSale(orderId: string): Promise<boolean> {
+    const [row] = await this.db.select({ module: orders.salesModule }).from(orders).where(eq(orders.id, orderId)).limit(1);
+    return row?.module === 'pos_cash_sale';
+  }
+
   async isSettled(attemptId: string): Promise<boolean> {
     const [row] = await this.db
       .select({ id: providerTransactions.id })
@@ -318,6 +327,11 @@ export class PaymentService implements AttemptSettler {
       .where(and(eq(paymentAttempts.id, attemptId), ne(paymentAttempts.status, 'cancelled')));
     // A checkout id is not a receipt. The platform confirmed the payment, so the order is paid; the ledger credit
     // needs the platform's own transaction number and waits for it (the reconcile screen lists it) if none came.
+    // A till sale is finished by the till: the payment is recorded as one of its tenders, with the stock, the receipt and the books.
+    if (await this.isCounterSale(attempt.orderId)) {
+      void getContainer().counterPrompts.paid(attemptId, has(input.reference) && !input.reference.startsWith('ws_CO_') ? input.reference : null).catch((error: unknown) => console.error('[payments] the till sale was not finished', attemptId, error));
+      return { settled: true };
+    }
     const real = has(input.reference) && !input.reference.startsWith('ws_CO_') ? input.reference : null;
     const receiptProviders = attempt.providerCode === 'mpesa_daraja' || attempt.providerCode === 'kcb_buni';
     // Without a receipt the order is still paid and moves on; the reference is added by a person (or the
@@ -414,7 +428,8 @@ export class PaymentService implements AttemptSettler {
       message: input.reason,
       detail: { provider: attempt.providerCode },
     });
-    await InventoryReservationService.releaseOrder(attempt.orderId, 'payment_callback_failed', `payment:${attempt.providerCode}`);
+    // A prompt at the till that did not go through leaves the sale open for another try: the goods stay held for it.
+    if (!(await this.isCounterSale(attempt.orderId))) await InventoryReservationService.releaseOrder(attempt.orderId, 'payment_callback_failed', `payment:${attempt.providerCode}`);
     return { settled: true };
   }
 }

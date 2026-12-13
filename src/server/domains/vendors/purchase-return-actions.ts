@@ -75,7 +75,7 @@ export async function saveStockReturnAction(returnId: string | null, header: unk
   return await run('purchase_returns:create', { surface: 'purchase_returns', action: returnId === null ? 'stock-create' : 'stock-update' }, async (ctx) => {
     const h = obj(header);
     const clean = { vendorId: id(h.vendorId), returnDate: str(h.returnDate, 12), reason: str(h.reason, 30), vendorReference: str(h.vendorReference, 100), notes: str(h.notes, 600) };
-    const rows = (Array.isArray(lines) ? lines : []).slice(0, 201).map((l) => ({ productId: str(obj(l).productId, 100), quantity: str(obj(l).quantity, 20), unitCost: str(obj(l).unitCost, 20) }));
+    const rows = (Array.isArray(lines) ? lines : []).slice(0, 201).map((l) => ({ productId: str(obj(l).productId, 100), quantity: str(obj(l).quantity, 20), unitCost: str(obj(l).unitCost, 20), lotCode: str(obj(l).lotCode, 60) }));
     return await getContainer().stockReturns.saveDraft(ctx, returnId === null ? null : id(returnId), clean, rows);
   }, PATHS);
 }

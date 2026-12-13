@@ -26,6 +26,10 @@ export const RATE_RULES = {
   /** Payment prompts sent to a phone at checkout: per address, and per number so nobody's phone can be flooded. */
   payment_prompt_ip: { limit: 20, seconds: 900 },
   payment_prompt_phone: { limit: 4, seconds: 900 },
+  /** A cashier asking for prompts at the till: per person, so one login cannot be used to flood phones. */
+  till_prompt_user: { limit: 40, seconds: 900 },
+  /** A cashier giving M-Pesa codes that have not come in: each one is a question to Safaricom, so a guessed code costs the guesser. */
+  till_code_user: { limit: 20, seconds: 900 },
   /** A shopper giving the code of a payment they already made: per order and per address, since a code is a guess at someone's money. */
   payment_claim_order: { limit: 6, seconds: 600 },
   payment_claim_ip: { limit: 20, seconds: 600 },

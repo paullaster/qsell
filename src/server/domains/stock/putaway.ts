@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { underPath } from './bin-paths';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   products,
@@ -197,7 +198,7 @@ export async function suggestPutawayIn(
         and(
           eligible,
           eq(stockBinTypes.allowsPutaway, true),
-          sql`(${stockBins.path} = ${prefix} OR (${stockBins.path} >= ${`${prefix}/`} AND ${stockBins.path} < ${`${prefix}0`}))`,
+          underPath(stockBins.path, prefix),
         ),
       )
       .orderBy(

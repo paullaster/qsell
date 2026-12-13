@@ -27,7 +27,7 @@ function Body({ initial }: { initial: RegistersScreen }) {
     setNotice({ kind: 'ok', text });
   };
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Registers" intro="The tills of each branch, where cash sales are rung up in a shift. A person opens a shift on a till with the float counted and closes it with the cash counted; a till that is out by more than the limit below can only be closed by a supervisor." />
       <Message notice={notice} />
       <section className="space-y-3" aria-label="Tills">

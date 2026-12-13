@@ -96,7 +96,7 @@ function ValuesView({ dimension, first, may }: { dimension: Dimension; first: Fi
   const filters = { dimension: parentValueDimension(dimension), ...(editingId === null ? {} : { exclude: editingId }) };
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <Link href="/admin/settings/dimensions" className="inline-flex min-h-10 items-center text-xs text-fg-subtle hover:text-indigo-500">
         ← All dimensions
       </Link>

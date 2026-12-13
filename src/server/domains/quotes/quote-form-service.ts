@@ -110,6 +110,8 @@ export class QuoteFormService {
             quantity: unit.quantity,
             ...(unit.unitPrice === undefined ? {} : { unitPrice: unit.unitPrice }),
             ...(unit.enteredUnitPrice !== null && unit.enteredQuantity !== null ? { exactAmount: unit.enteredUnitPrice * unit.enteredQuantity } : {}),
+            // A unit with a price set on the item and none typed on the line comes to that price for each of it.
+            ...(unit.enteredUnitPrice === null && unit.enteredQuantity !== null && unit.unit?.price != null ? { exactAmount: unit.unit.price * unit.enteredQuantity } : {}),
           };
         }),
       },

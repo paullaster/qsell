@@ -1,3 +1,4 @@
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import { buildContext, factsOf, type AnalysisContext } from '../analysis/context';
@@ -114,12 +115,14 @@ function itemCutBuild(
       read.impact(ctx.period),
       read.impact(ctx.period.previous),
     ]);
+    const unitOf = cut === 'product' ? await baseUnitCodes(db, current.map((r) => r.key)) : undefined;
     return buildCutReport({
       facts: factsOf(ctx),
       seesCost: ctx.seesCost,
       entity,
       cut,
       basis: 'items',
+      ...(unitOf === undefined ? {} : { unitOf }),
       current,
       previous,
       totals,
@@ -216,6 +219,7 @@ const returnsBuild: Build = async (db, ctx) => {
     facts: factsOf(ctx),
     byProduct,
     byReason,
+    unitOf: await baseUnitCodes(db, byProduct.map((r) => r.key)),
     previousTotal: previousReasons.reduce((a, r) => a + r.amount, 0),
     sales: totals.total,
     title: 'Sales returns',

@@ -61,7 +61,7 @@ function Screen({ initial }: { initial: Settings }) {
   }, []);
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Door payments" intro="Cash riders collect when a delivery is paid at the door. It is held by the rider until they hand it in, and the sale is booked through the payment method you choose here." />
       <Message notice={notice} />
       <MethodPanel

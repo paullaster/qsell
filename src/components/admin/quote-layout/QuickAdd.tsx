@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useId, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { QuantityInput } from './QuantityInput';
 import type { CatalogueEntry } from '@/lib/quote-layout';
 import {
@@ -19,6 +20,18 @@ const RESULTS = 8;
 const money = (value: number, currency: string) =>
   `${currency} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/** The columns of the row: the search, the quantity, then only the boxes in use, then Add. Whole class names, so the stylesheet finds them. */
+const ROW = {
+  'units price discount': 'md:grid-cols-[minmax(0,1fr)_8rem_9rem_7rem_5.5rem_auto]',
+  'units price': 'md:grid-cols-[minmax(0,1fr)_8rem_9rem_7rem_auto]',
+  'units discount': 'md:grid-cols-[minmax(0,1fr)_8rem_9rem_5.5rem_auto]',
+  units: 'md:grid-cols-[minmax(0,1fr)_8rem_9rem_auto]',
+  'price discount': 'md:grid-cols-[minmax(0,1fr)_8.5rem_7rem_5.5rem_auto]',
+  price: 'md:grid-cols-[minmax(0,1fr)_8.5rem_7rem_auto]',
+  discount: 'md:grid-cols-[minmax(0,1fr)_8.5rem_5.5rem_auto]',
+  none: 'md:grid-cols-[minmax(0,1fr)_8.5rem_auto]',
+} as const;
+
 const field =
   'mt-1 block min-h-10 w-full rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-fg-strong focus-visible:outline-2 focus-visible:outline-indigo-500';
 
@@ -33,6 +46,9 @@ export function QuickAdd({
   destination,
   countHere,
   quantityHere,
+  withUnits = false,
+  allowPrice = true,
+  allowDiscount = true,
   onAdd,
 }: {
   index: CatalogueIndexEntry[];
@@ -43,6 +59,11 @@ export function QuickAdd({
   countHere: () => number;
   /** How much of the product the place already holds, or null. */
   quantityHere: (productId: string) => number | null;
+  /** The destination's lines can be in a unit other than the base unit, so the item offers its units after the quantity. */
+  withUnits?: boolean;
+  /** The person may type a price, or give a discount; where not, the box is not shown. */
+  allowPrice?: boolean;
+  allowDiscount?: boolean;
   onAdd: (entry: Omit<CatalogueEntry, 'sectionId'>) => void;
 }) {
   const uid = useId();
@@ -109,7 +130,9 @@ export function QuickAdd({
 
   return (
     <div className="space-y-2 border-b border-line bg-surface p-3">
-      <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_8.5rem_7rem_5.5rem_auto] md:items-end">
+      <div
+        className={`grid gap-2 ${ROW[([withUnits ? 'units' : '', allowPrice ? 'price' : '', allowDiscount ? 'discount' : ''].filter((x) => x !== '').join(' ') || 'none') as keyof typeof ROW]} md:items-end`}
+      >
         <label className="text-xs font-medium text-fg">
           Quick add to {destination}
           <input
@@ -165,35 +188,81 @@ export function QuickAdd({
             />
           </div>
         </div>
-        <label className="text-xs font-medium text-fg">
-          Price
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={draft.price}
-            placeholder={chosen?.price == null ? '' : String(chosen.price)}
-            onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-            onKeyDown={onEnter}
-            className={field}
-          />
-        </label>
-        <label className="text-xs font-medium text-fg">
-          Disc %
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="100"
-            step="0.1"
-            value={draft.discount}
-            placeholder="0"
-            onChange={(e) => setDraft({ ...draft, discount: e.target.value })}
-            onKeyDown={onEnter}
-            className={field}
-          />
-        </label>
+        {withUnits ? (
+          <div className="text-xs font-medium text-fg">
+            Unit
+            <div className="mt-1">
+              {chosen !== null && chosen.baseUnitId !== '' ? (
+                <ChoicePicker
+                  label={`Unit of ${chosen.name}`}
+                  hideLabel
+                  source="product-units"
+                  filters={{ product: chosen.id }}
+                  choice={{
+                    id: draft.unit?.id ?? chosen.baseUnitId,
+                    label: draft.unit?.code ?? chosen.baseUnitCode,
+                  }}
+                  onChoice={(choice) =>
+                    setDraft({
+                      ...draft,
+                      unit:
+                        choice === null || choice.id === chosen.baseUnitId
+                          ? null
+                          : {
+                              id: choice.id,
+                              code: choice.meta?.code ?? choice.label.split(' · ')[0] ?? '',
+                              perUnit: Number(choice.meta?.qtyPerUnit ?? 1),
+                            },
+                    })
+                  }
+                  clearable={false}
+                  placeholder="Unit"
+                />
+              ) : (
+                <p className="flex min-h-10 items-center text-sm text-fg-muted">
+                  {chosen?.baseUnitCode ?? ''}
+                </p>
+              )}
+            </div>
+          </div>
+        ) : null}
+        {allowPrice ? (
+          <label className="text-xs font-medium text-fg">
+            Price
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={draft.price}
+              placeholder={
+                chosen?.price == null
+                  ? ''
+                  : String(Math.round(chosen.price * (draft.unit?.perUnit ?? 1) * 1e4) / 1e4)
+              }
+              onChange={(e) => setDraft({ ...draft, price: e.target.value })}
+              onKeyDown={onEnter}
+              className={field}
+            />
+          </label>
+        ) : null}
+        {allowDiscount ? (
+          <label className="text-xs font-medium text-fg">
+            Disc %
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="100"
+              step="0.1"
+              value={draft.discount}
+              placeholder="0"
+              onChange={(e) => setDraft({ ...draft, discount: e.target.value })}
+              onKeyDown={onEnter}
+              className={field}
+            />
+          </label>
+        ) : null}
         <button
           type="button"
           onClick={add}

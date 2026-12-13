@@ -27,6 +27,12 @@ export interface SaleTender {
   methodId: string;
   amount: number;
   reference: string;
+  /** An M-Pesa prompt sent to the customer for this sale. */
+  promptId?: string;
+  /** An M-Pesa payment made to the till that Safaricom confirmed. */
+  paymentId?: string;
+  /** Closed on a code that could not be confirmed (the server asks for the person's permission). */
+  unverified?: boolean;
 }
 
 export interface SaleInput {
@@ -82,7 +88,11 @@ function readTenders(raw: unknown): { ok: true; tenders: SaleTender[] } | { ok: 
     const amount = typeof x.amount === 'number' ? x.amount : Number(x.amount);
     if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Each payment must be more than nothing.' };
     const reference = typeof x.reference === 'string' ? x.reference.trim().slice(0, 60) : '';
-    tenders.push({ methodId: x.methodId, amount: money(amount), reference });
+    const sent = (v: unknown): boolean => v !== undefined && v !== '';
+    if ((sent(x.promptId) && !isId(x.promptId)) || (sent(x.paymentId) && !isId(x.paymentId))) return { ok: false, error: 'An M-Pesa payment could not be read.' };
+    const promptId = isId(x.promptId) ? x.promptId : undefined;
+    const paymentId = isId(x.paymentId) ? x.paymentId : undefined;
+    tenders.push({ methodId: x.methodId, amount: money(amount), reference, ...(promptId === undefined ? {} : { promptId }), ...(paymentId === undefined ? {} : { paymentId }), ...(x.unverified === true ? { unverified: true } : {}) });
   }
   return { ok: true, tenders };
 }

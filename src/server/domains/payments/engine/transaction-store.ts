@@ -12,6 +12,7 @@ export interface ClaimInput {
   currency?: string;
   payerMasked?: string | null;
   payerHash?: string | null;
+  payerName?: string | null;
   shortcode?: string | null;
   accountReference?: string | null;
   occurredAt?: Date | null;
@@ -38,6 +39,7 @@ export class ProviderTransactionStore {
         currency: input.currency ?? 'KES',
         payerMasked: input.payerMasked ?? null,
         payerHash: input.payerHash ?? null,
+        payerName: input.payerName ?? null,
         shortcode: input.shortcode ?? null,
         accountReference: input.accountReference ?? null,
         occurredAt: input.occurredAt ?? null,

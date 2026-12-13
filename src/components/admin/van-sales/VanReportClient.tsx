@@ -48,7 +48,7 @@ function Body({ first }: { first: VanReport }) {
     URL.revokeObjectURL(url);
   };
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Van sales report" intro="What the vans and the reps sold, ordered, collected and brought back, for the days that went out in the period." />
       <form aria-label="Period" className={`${cardClass} flex flex-wrap items-end gap-3`} onSubmit={(e) => { e.preventDefault(); void run(); }}>
         <Field id={`${uid}-from`} label="From"><input id={`${uid}-from`} type="date" className={fieldClass} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>

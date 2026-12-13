@@ -13,7 +13,8 @@ import type { PrequalLifecycle } from './prequal-lifecycle';
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
 const HOUR = 3_600_000;
-const MAX_LINES = 200;
+import { DOCUMENT_LINES_MAX, insertInChunks } from './chunks';
+const MAX_LINES = DOCUMENT_LINES_MAX;
 const MAX_INVITEES = 50;
 
 /** A buyer's local `YYYY-MM-DDTHH:mm` becomes an instant. The server's own zone is the company's, as everywhere else here. */
@@ -102,8 +103,38 @@ export class RfqService {
         await tx.delete(rfqLines).where(eq(rfqLines.rfqId, id));
         rfqId = id;
       }
-      await tx.insert(rfqLines).values(lines.map((l, i) => ({ rfqId, position: i, productId: trimToNull(l.productId), description: l.description.trim(), specification: trimToNull(l.specification), quantity: l.quantity.trim(), unit: l.unit.trim(), requiredDate: trimToNull(l.requiredDate) })));
+      await insertInChunks(tx, rfqLines, lines.map((l, i) => ({ rfqId, position: i, productId: trimToNull(l.productId), description: l.description.trim(), specification: trimToNull(l.specification), quantity: l.quantity.trim(), unit: l.unit.trim(), requiredDate: trimToNull(l.requiredDate) })));
       return { id: rfqId };
+    });
+  }
+
+  /**
+   * Writes the details of a request and nothing of its lines (those are kept as they are written, a page at a time): a new one is made as a
+   * draft with no lines, an existing draft is changed.
+   */
+  async saveHeader(ctx: FinanceContext, id: string | null, header: RfqHeaderForm): Promise<{ id: string }> {
+    const first = Object.values(checkRfqHeader(header))[0];
+    if (has(first)) throw new FinanceError('INVALID', first);
+    const deadline = parseDeadline(header.deadline);
+    if (Number.isNaN(deadline.getTime())) throw new FinanceError('INVALID', 'Choose the date and time quotes are due.');
+    return await this.db.transaction(async (tx) => {
+      const [cat] = await tx.select({ status: procurementCategories.status }).from(procurementCategories).where(and(eq(procurementCategories.companyId, ctx.companyId), eq(procurementCategories.id, header.categoryId)));
+      if (cat === undefined || cat.status === 'archived') throw new FinanceError('NOT_FOUND', 'That category does not exist or is archived.');
+      const values = {
+        title: header.title.trim(), categoryId: header.categoryId, description: trimToNull(header.description), terms: trimToNull(header.terms), requiredBy: trimToNull(header.requiredBy), deadline,
+        validityDays: Number(header.validityDays), currency: header.currency.trim().toUpperCase(), sealed: header.sealed, allowPartial: header.allowPartial, allowAlternatives: header.allowAlternatives,
+        estimatedValue: trimToNull(header.estimatedValue), updatedAt: new Date(),
+      };
+      if (id === null) {
+        const [made] = await tx.insert(rfqs).values({ companyId: ctx.companyId, ...values, buyerId: ctx.actor.id, createdBy: ctx.actor.id }).returning({ id: rfqs.id });
+        if (made === undefined) throw new FinanceError('NOT_SAVED', 'The request could not be saved.');
+        await this.event(tx, ctx, made.id, 'created');
+        return { id: made.id };
+      }
+      const r = await this.lock(tx, ctx.companyId, id);
+      if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be edited. Send an addendum to change an issued request.');
+      await tx.update(rfqs).set(values).where(eq(rfqs.id, id));
+      return { id };
     });
   }
 
@@ -287,11 +318,12 @@ export class RfqService {
     return { rows: page.map((x) => ({ ...x.r, categoryName: x.category, invited: x.invited })), next: found.length > limit && last !== undefined ? { createdAt: last.stamp, id: last.r.id } : null };
   }
 
-  async get(companyId: string, rfqId: string) {
+  /** A request with its details. `lines` limits how many lines come with it (a request may hold ten thousand; a screen reads them a page at a time). */
+  async get(companyId: string, rfqId: string, opts: { lines?: number } = {}) {
     const [head] = await this.db.select({ r: rfqs, category: procurementCategories.name }).from(rfqs).innerJoin(procurementCategories, eq(procurementCategories.id, rfqs.categoryId)).where(and(eq(rfqs.companyId, companyId), eq(rfqs.id, rfqId)));
     if (head === undefined) return null;
     const [lines, invitations, addenda, questions, events] = await Promise.all([
-      this.db.select().from(rfqLines).where(eq(rfqLines.rfqId, rfqId)).orderBy(asc(rfqLines.position)),
+      this.db.select().from(rfqLines).where(eq(rfqLines.rfqId, rfqId)).orderBy(asc(rfqLines.position)).limit(opts.lines ?? DOCUMENT_LINES_MAX),
       this.db.select({ i: rfqInvitations, name: vendors.legalName, number: vendors.number }).from(rfqInvitations).innerJoin(vendors, eq(vendors.id, rfqInvitations.vendorId)).where(eq(rfqInvitations.rfqId, rfqId)).orderBy(asc(vendors.legalName)),
       this.db.select().from(rfqAddenda).where(eq(rfqAddenda.rfqId, rfqId)).orderBy(asc(rfqAddenda.number)),
       this.db.select({ q: rfqQuestions, name: vendors.legalName }).from(rfqQuestions).innerJoin(vendors, eq(vendors.id, rfqQuestions.vendorId)).where(eq(rfqQuestions.rfqId, rfqId)).orderBy(asc(rfqQuestions.createdAt)),

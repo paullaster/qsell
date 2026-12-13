@@ -71,6 +71,16 @@ describe.skipIf(url === undefined || url === '')('sales orders taken by staff (d
     expect(page.rows[0]).toMatchObject({ customerName: buyer.name, total: 300, approvalStatus: 'none' });
   });
 
+  it('prices an order with what the goods cost, so the screen can show the margin', async () => {
+    const tea = await product({ price: '100', costPrice: '40' });
+    const buyer = await customer();
+    const priced = await c.salesOrders.price(companyId, who(), input(buyer.id, [{ productId: tea, quantity: 3 }]), 'sales_order');
+    expect(priced.ok).toBe(true);
+    if (!priced.ok) return;
+    expect(priced.subtotal).toBeCloseTo(300, 1);
+    expect(priced.cost).toBeCloseTo(120, 1);
+  });
+
   it('sells a package chosen by slot name and part, found again as today\'s slots and options', async () => {
     const lunch = await product({ name: 'SO lunch', price: '500', inventoryKind: 'non_inventory', stockQuantity: 0 });
     const small = await product({ name: 'SO small fish', price: '200' });

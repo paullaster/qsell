@@ -31,3 +31,21 @@ describe('credit note accounting', () => {
     expect(suggestedDisposition('returned_goods')).toBe('return_to_stock');
   });
 });
+
+describe('credit note returns shared over posting groups', () => {
+  const accounts = { salesReturns: 'ret-default', outputTax: 'tax', receivables: 'debtors' };
+  it('shares the returns over the groups of the items, to the cent, and still balances against the debtor', () => {
+    const lines = creditNoteLines({ netCents: 1000, taxCents: 160 }, { ...accounts, salesReturnsParts: [{ accountId: 'ret-a', weight: 2 }, { accountId: 'ret-b', weight: 1 }] }, 'CN-1');
+    expect(lines.filter((l) => l.debitCents > 0 && l.accountId.startsWith('ret-')).map((l) => [l.accountId, l.debitCents])).toEqual([['ret-a', 667], ['ret-b', 333]]);
+    const debit = lines.reduce((n, l) => n + l.debitCents, 0);
+    const credit = lines.reduce((n, l) => n + l.creditCents, 0);
+    expect(debit).toBe(credit);
+    expect(credit).toBe(1160);
+  });
+  it('is the one returns line it always was with no parts, and the group\'s own account with a single part', () => {
+    const none = creditNoteLines({ netCents: 1000, taxCents: 0 }, accounts, 'CN-2');
+    expect(none.filter((l) => l.debitCents > 0).map((l) => [l.accountId, l.debitCents])).toEqual([['ret-default', 1000]]);
+    const one = creditNoteLines({ netCents: 1000, taxCents: 0 }, { ...accounts, salesReturnsParts: [{ accountId: 'ret-a', weight: 5 }] }, 'CN-3');
+    expect(one.filter((l) => l.debitCents > 0).map((l) => [l.accountId, l.debitCents])).toEqual([['ret-a', 1000]]);
+  });
+});

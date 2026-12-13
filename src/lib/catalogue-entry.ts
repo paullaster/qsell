@@ -27,6 +27,7 @@ export type CatalogueProduct = Pick<
   | 'baseUnitId'
   | 'baseUnitCode'
   | 'baseUnitName'
+  | 'tracking'
 >;
 
 /** A sellable product with its searchable text worked out once, so each keystroke only filters. */
@@ -74,6 +75,8 @@ export interface Draft {
   quantity: string;
   price: string;
   discount: string;
+  /** A unit other than the base unit, once one is chosen. */
+  unit?: { id: string; code: string; perUnit: number } | null;
 }
 export const blankDraft: Draft = { quantity: '1', price: '', discount: '' };
 
@@ -98,7 +101,13 @@ export function readDraft(
     return { error: 'Discount must be between 0 and 100.' };
   }
   return {
-    entry: { productId: product.id, quantity, unitPrice: price, discountPercent: discount },
+    entry: {
+      productId: product.id,
+      quantity,
+      unitPrice: price,
+      discountPercent: discount,
+      ...(draft.unit == null ? {} : { unit: draft.unit }),
+    },
   };
 }
 

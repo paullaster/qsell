@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzleDb, type DrizzleDb } from '@/server/db/drizzle/client';
-import { products, shopCarts } from '@/server/db/drizzle/schema';
+import { productUnits, products, shopCarts, unitsOfMeasure } from '@/server/db/drizzle/schema';
+import { lineKey } from '@/lib/shop-units';
 import { cleanCartLines, mergeCartLines, REMINDER_GAP_DAYS, REMINDER_IDLE_MINUTES, REMINDER_MAX_AGE_DAYS, sameCartLines, type ServerCartLine } from '@/lib/shop-cart';
 
 const newToken = (): string => randomBytes(32).toString('base64url');
@@ -96,5 +97,17 @@ export const ShopCartService = {
     if (ids.length === 0) return new Map();
     const rows = await db.select({ id: products.id, name: products.name }).from(products).where(and(inArray(products.id, [...ids]), eq(products.isActive, true), eq(products.isSellable, true), eq(products.showOnWebShop, true), sql`${products.deletedAt} is null`));
     return new Map(rows.map((row) => [row.id, row.name]));
+  },
+
+  /** What a line in a unit is called for a reader ("BOX of 12"), by the line's key (`lineKey`); lines in the base unit have none. */
+  async unitWords(lines: readonly ServerCartLine[], db: DrizzleDb = drizzleDb): Promise<Map<string, string>> {
+    const inUnits = lines.filter((line) => line.unitId !== undefined);
+    if (inUnits.length === 0) return new Map();
+    const rows = await db
+      .select({ productId: productUnits.productId, unitId: productUnits.unitId, qty: productUnits.qtyPerBase, code: unitsOfMeasure.code })
+      .from(productUnits)
+      .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+      .where(and(inArray(productUnits.productId, inUnits.map((line) => line.productId)), eq(productUnits.soldOnWebShop, true)));
+    return new Map(rows.map((row) => [lineKey(row.productId, row.unitId), `${row.code} of ${String(Number(row.qty))}`]));
   },
 };

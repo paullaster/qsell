@@ -140,6 +140,50 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
   });
 
   describe('writing and approving', () => {
+    it('takes a unit from the units of measure, by code or name, and refuses one that is not there', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const draft = (unit: string) => orders.saveDraft(staff('buyer'), null, header(v, cat), lines({ unit }), false);
+      expect((await draft('DOZ')).id).toBeDefined();
+      expect((await draft('dozen')).id).toBeDefined();
+      expect(await codeOf(draft('boxes of nonsense'))).toBe('INVALID');
+      // A unit already on the order stays, so an older order can still be saved.
+      const old = await draft('PCS');
+      await db.update(schema.purchaseOrderLines).set({ unit: 'each' }).where(eq(schema.purchaseOrderLines.poId, old.id));
+      expect((await orders.saveDraft(staff('buyer'), old.id, header(v, cat), lines({ unit: 'each' }), false)).id).toBe(old.id);
+    });
+
+    it('reads the tax from the company’s tax rule, never from what the screen sends, and turns a discount in money into its percentage', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const tag = Math.random().toString(36).slice(2, 8).toUpperCase();
+      await db.insert(schema.taxCategories).values([
+        { id: `po-vat-${tag}`, name: `VAT ${tag}`, code: `POV-${tag}`, rate: '16', type: 'vat' },
+        { id: `po-incl-${tag}`, name: `Included ${tag}`, code: `POI-${tag}`, rate: '8', type: 'vat', isInclusive: true },
+      ]);
+      const one = (over: Partial<PoLineForm>) => [{ ...emptyPoLine(), description: 'Inverter 5kW', quantity: '10', unitPrice: '1000', unit: 'PCS', ...over }];
+      const draft = (l: PoLineForm[]) => orders.saveDraft(staff('buyer'), null, header(v, cat), l, false);
+      // A tax is chosen; the rate typed beside it is ignored.
+      const made = await draft(one({ taxCategoryId: `po-vat-${tag}`, taxRate: '99', discountPercent: '5' }));
+      const got = required(await orders.get(companyId, made.id));
+      expect(got.lines[0]).toMatchObject({ taxRate: '16.00', taxCategoryId: `po-vat-${tag}`, taxName: `VAT ${tag}` });
+      expect(got.po).toMatchObject({ subtotal: '9500.00', taxTotal: '1520.00', total: '11020.00' });
+      // The same 500 off, given as money: the order keeps the amount and its percentage, and the total agrees to the cent.
+      const byAmount = required(await orders.get(companyId, (await draft(one({ taxCategoryId: `po-vat-${tag}`, discountAmount: '500' }))).id));
+      expect(byAmount.lines[0]).toMatchObject({ discountAmount: '500.00', discountPercent: '5.0000' });
+      expect(byAmount.po.total).toBe('11020.00');
+      // An amount that does not divide evenly still totals exactly what was typed.
+      const odd = required(await orders.get(companyId, (await draft(one({ quantity: '3', unitPrice: '7', taxCategoryId: `po-vat-${tag}`, discountAmount: '1' }))).id));
+      expect(odd.po.subtotal).toBe('20.00');
+      // Refused: more off than the line, a tax that is included in the price, one that does not exist, and a stated rate that no tax has.
+      expect(await codeOf(draft(one({ taxCategoryId: `po-vat-${tag}`, discountAmount: '10001' })))).toBe('INVALID');
+      expect(await codeOf(draft(one({ taxCategoryId: `po-incl-${tag}` })))).toBe('INVALID');
+      expect(await codeOf(draft(one({ taxCategoryId: 'no-such-tax' })))).toBe('INVALID');
+      expect(await codeOf(draft(one({ taxRate: '7.5' })))).toBe('INVALID');
+      // A line with no tax at all has none.
+      expect(required(await orders.get(companyId, (await draft(one({}))).id)).po.taxTotal).toBe('0.00');
+    });
+
     it('works out the totals itself, needs a reason without a request for quotation, and only a flagging person sets the advance flag', async () => {
       const v = await approvedVendor();
       const cat = await qualifiedIn(v);
@@ -174,6 +218,38 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       expect(await codeOf(db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id)))).toBe('23001');
       expect(await codeOf(db.update(schema.purchaseOrders).set({ approvedBy: 'buyer' }).where(eq(schema.purchaseOrders.id, id)))).toBe('23514');
       expect(await codeOf(db.delete(schema.purchaseOrderVersions).where(eq(schema.purchaseOrderVersions.poId, id)))).toBe('23001');
+    });
+
+    it('takes a step on several orders at once, each under the same rules as on its own, one refusal never stopping the rest', async () => {
+      const { runBulkStep } = await import('./po-bulk');
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const waiting = async (writer: string) => {
+        const { id } = await orders.saveDraft(staff(writer), null, header(v, cat), lines(), true);
+        await orders.submit(staff(writer), id, NO);
+        return id;
+      };
+      const mine = await waiting('boss');
+      const theirs1 = await waiting('buyer');
+      const theirs2 = await waiting('buyer');
+      const held = new Set([theirs2]);
+      // The boss approves two of the buyer's orders; their own is refused by the four-eyes rule; the one an approval workflow covers is left to it.
+      const approved = await runBulkStep(db, orders, staff('boss'), 'approve', [theirs1, mine, theirs2, randomUUID()], '', held);
+      expect(approved.map((r) => r.ok)).toEqual([true, false, false, false]);
+      expect(approved[1]?.error).toMatch(/someone else|another|four|wrote/i);
+      expect(approved[2]?.error).toMatch(/workflow/);
+      expect(approved[3]?.error).toMatch(/does not exist/);
+      expect(required(await orders.get(companyId, theirs1)).po.status).toBe('approved');
+      expect(required(await orders.get(companyId, mine)).po.status).toBe('pending_approval');
+      // Sending reaches only what is approved; a step the status does not allow is refused, not forced.
+      const sent = await runBulkStep(db, orders, staff('boss'), 'send', [theirs1, mine], '', new Set());
+      expect(sent.map((r) => r.ok)).toEqual([true, false]);
+      expect(required(await orders.get(companyId, theirs1)).po.status).toBe('sent');
+      // Cancelling takes the one reason for all of them.
+      const cancelled = await runBulkStep(db, orders, staff('boss'), 'cancel', [theirs1, mine], 'Supplier closed', new Set());
+      expect(cancelled.every((r) => r.ok)).toBe(true);
+      expect(required(await orders.get(companyId, mine)).po.status).toBe('cancelled');
+      expect(required(await orders.get(companyId, theirs1)).po.cancelReason).toBe('Supplier closed');
     });
 
     it('can be sent back or reopened, and a reopened order keeps the number it was given', async () => {

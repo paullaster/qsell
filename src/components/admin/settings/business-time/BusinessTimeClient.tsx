@@ -43,7 +43,7 @@ function Body({ initial }: { initial: BusinessTimeView }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Business time zone"
         intro="The time zone the business works in. It decides which day a sale or a posting belongs to, when quiet hours for text messages start and end, the hours of a delivery window or a visit, and where a report’s day begins and ends."

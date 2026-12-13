@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  answerRfqQuestionAction, cancelRfqAction, closeRfqEarlyAction, eligibleVendorsAction, extendRfqAction, issueRfqAction, rfqAddendumAction, saveRfqAction, setRfqInviteesAction, type rfqAction,
+  answerRfqQuestionAction, cancelRfqAction, closeRfqEarlyAction, eligibleVendorsAction, extendRfqAction, issueRfqAction, rfqAddendumAction, saveRfqHeaderAction, setRfqInviteesAction, type rfqAction,
 } from '@/server/domains/vendors/rfq-actions';
+import { RfqLinesWorkspace } from '@/components/admin/vendors/RfqLinesWorkspace';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { emptyRfqHeader, emptyRfqLine, RFQ_STATUS, type RfqHeaderForm, type RfqLineForm } from '@/lib/rfq';
 import type { Choice } from '@/lib/payment-options';
@@ -50,7 +51,6 @@ function Editor({ view }: { view: View | null }) {
   const [f, setF] = useState<RfqHeaderForm>(view?.form ?? emptyRfqHeader());
   const [category, setCategory] = useState<Choice | null>(view?.category ?? null);
   const [currency, setCurrency] = useState<Choice | null>(view === null || view.form.currency === '' ? null : { id: view.form.currency, label: view.form.currency });
-  const [lines, setLines] = useState<(RfqLineForm & { k: string })[]>(() => (view === null || view.lines.length === 0 ? [emptyRfqLine()] : view.lines).map((l) => ({ ...emptyRfqLine(), ...l, k: crypto.randomUUID() })));
   const [eligible, setEligible] = useState<Eligible | null>(null);
   const [invited, setInvited] = useState<string[]>(view?.invitations.map((i) => i.vendorId) ?? []);
   const [busy, setBusy] = useState(false);
@@ -88,7 +88,7 @@ function Editor({ view }: { view: View | null }) {
   const save = async () => {
     setBusy(true);
     setNotice(null);
-    const res = await attempt(saveRfqAction(id, header(), lines.map(({ k: _k, ...l }) => l)));
+    const res = await attempt(saveRfqHeaderAction(id, header()));
     if (!res.ok) {
       setBusy(false);
       setNotice({ kind: 'error', text: res.error });
@@ -114,10 +114,9 @@ function Editor({ view }: { view: View | null }) {
   };
 
   const status = view === null ? RFQ_STATUS.draft : (RFQ_STATUS[view.status] ?? { label: view.status, tone: 'gray' as const });
-  const patchLine = (i: number, p: Partial<RfqLineForm>) => setLines((l) => l.map((x, j) => (j === i ? { ...x, ...p } : x)));
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={view?.number ?? (view === null ? 'New request for quotation' : 'Draft request')}
         intro={<span className="flex flex-wrap items-center gap-2">{f.title === '' ? 'Not named yet' : f.title}<Chip tone={status.tone}>{status.label}</Chip></span>}
@@ -145,23 +144,16 @@ function Editor({ view }: { view: View | null }) {
           <Check id={`${uid}-pp`} label="Accept partial quotes" hint="A vendor may offer less than the quantity asked." checked={f.allowPartial} onChange={(v) => set('allowPartial', v)} disabled={!draft} />
           <Check id={`${uid}-al`} label="Accept alternative offers" checked={f.allowAlternatives} onChange={(v) => set('allowAlternatives', v)} disabled={!draft} />
         </fieldset>
-        {draft ? <button type="submit" className={buttonClass} disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button> : null}
+        {draft ? <button type="submit" className={buttonClass} disabled={busy}>{busy ? 'Saving…' : view === null ? 'Save and add lines' : 'Save draft'}</button> : null}
       </form>
 
       <section className={`${cardClass} space-y-3`} aria-label="Lines">
         <h3 className="text-sm font-bold text-fg-strong">What you want to buy</h3>
-        {lines.map((l, i) => (
-          <fieldset key={l.k} className="grid grid-cols-1 gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" disabled={!draft}>
-            <legend className="px-1 text-xs font-semibold text-fg-muted">Line {i + 1}</legend>
-            <div className="sm:col-span-4"><Field id={`${uid}-l${String(i)}d`} label="Description"><input id={`${uid}-l${String(i)}d`} value={l.description} onChange={(e) => patchLine(i, { description: e.target.value })} className={fieldClass} maxLength={300} autoComplete="off" /></Field></div>
-            <Field id={`${uid}-l${String(i)}q`} label="Quantity"><input id={`${uid}-l${String(i)}q`} inputMode="decimal" value={l.quantity} onChange={(e) => patchLine(i, { quantity: e.target.value })} className={fieldClass} /></Field>
-            <Field id={`${uid}-l${String(i)}u`} label="Unit"><input id={`${uid}-l${String(i)}u`} value={l.unit} onChange={(e) => patchLine(i, { unit: e.target.value })} className={fieldClass} maxLength={20} autoComplete="off" /></Field>
-            <Field id={`${uid}-l${String(i)}r`} label="Needed by"><input id={`${uid}-l${String(i)}r`} type="date" value={l.requiredDate} onChange={(e) => patchLine(i, { requiredDate: e.target.value })} className={fieldClass} /></Field>
-            <div className="flex items-end">{draft && lines.length > 1 ? <button type="button" className={buttonClass} onClick={() => setLines((x) => x.filter((_, j) => j !== i))} aria-label={`Remove line ${String(i + 1)}`}>Remove</button> : null}</div>
-            <div className="sm:col-span-4"><Field id={`${uid}-l${String(i)}s`} label="Specification (optional)"><input id={`${uid}-l${String(i)}s`} value={l.specification} onChange={(e) => patchLine(i, { specification: e.target.value })} className={fieldClass} maxLength={2000} autoComplete="off" /></Field></div>
-          </fieldset>
-        ))}
-        {draft ? <button type="button" className={buttonClass} onClick={() => setLines((x) => [...x, { ...emptyRfqLine(), k: crypto.randomUUID() }])}>Add a line</button> : null}
+        {view === null ? (
+          <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Save the details first. The lines are added next, and each is kept as it is written, so nothing is lost and a very long request is no trouble.</p>
+        ) : (
+          <RfqLinesWorkspace id={view.id} editable={draft} />
+        )}
       </section>
 
       {view === null ? <p className="text-sm text-fg-muted">Save the draft to choose who to invite.</p> : (

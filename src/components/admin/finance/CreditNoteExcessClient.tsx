@@ -55,7 +55,7 @@ function CreditNoteExcessView({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Credit note excess"
         intro="A credit note can be bigger than what the customer still owes on the invoice (it was already paid, or paid at the sale). The difference is owed to them, and stays on this list until someone decides what to do with it."

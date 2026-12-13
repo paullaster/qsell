@@ -63,6 +63,7 @@ export async function paymentSetupAction() {
         requiresEvidence: r.method.requiresEvidence,
         requiresCounterparty: r.method.requiresCounterparty,
         usableFor: r.method.usableFor,
+        channels: r.method.channels,
         limits: r.method.limits,
         refundDestination: r.method.refundDestination,
         legacyCodes: r.method.legacyCodes,

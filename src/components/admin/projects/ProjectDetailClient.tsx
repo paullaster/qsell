@@ -177,7 +177,7 @@ function ProjectScreen({ initial }: { initial: View }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={project.name}
         intro={`${project.number} · ${customerWords(project.customerName)}`}

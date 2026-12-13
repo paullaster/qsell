@@ -1,3 +1,4 @@
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { counterReturns, creditNotes, orders, paymentMethods, refundRequests, returnReceiptLines } from '@/server/db/drizzle/schema';
@@ -60,7 +61,7 @@ export class CounterReturnService {
   ) {}
 
   /** What a sale still lets be returned (lines not yet credited) and whether it can be returned at all. */
-  async returnable(_companyId: string, orderId: string): Promise<{ ok: true; orderNumber: string; customerName: string; lines: { productId: string; description: string; unitPrice: number; soldQuantity: number; remainingQuantity: number }[] } | { ok: false; error: string }> {
+  async returnable(_companyId: string, orderId: string): Promise<{ ok: true; orderNumber: string; customerName: string; lines: { productId: string; description: string; unitPrice: number; soldQuantity: number; remainingQuantity: number; unit: string }[] } | { ok: false; error: string }> {
     const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (order?.salesModule !== 'pos_cash_sale') return { ok: false, error: 'That counter sale could not be found.' };
     if (!['paid', 'reconciled', 'partially_refunded', 'refunded'].includes(order.paymentStatus)) return { ok: false, error: 'Only a counter sale that was paid can be returned.' };
@@ -68,7 +69,8 @@ export class CounterReturnService {
     try {
       const creditable = await c.creditNotes.creditableForOrder(orderId);
       if (!creditable.hasTaxInvoice) return { ok: false, error: 'This sale has no receipt yet, so it cannot be returned. Finish its payment first.' };
-      const lines = creditable.lines.filter((l) => l.remainingQuantity > 0).map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, soldQuantity: l.soldQuantity, remainingQuantity: l.remainingQuantity }));
+      const units = await baseUnitCodes(this.db, creditable.lines.map((l) => l.productId));
+      const lines = creditable.lines.filter((l) => l.remainingQuantity > 0).map((l) => ({ productId: l.productId, description: l.description, unitPrice: l.unitPrice, soldQuantity: l.soldQuantity, remainingQuantity: l.remainingQuantity, unit: units.get(l.productId) ?? '' }));
       if (lines.length === 0) return { ok: false, error: 'Everything on this sale has already been returned.' };
       return { ok: true, orderNumber: order.orderNumber, customerName: order.customerName, lines };
     } catch (error) {

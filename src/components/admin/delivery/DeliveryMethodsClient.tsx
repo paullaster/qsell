@@ -26,7 +26,7 @@ function MethodsView({ first, may }: { first: FirstPage; may: boolean }) {
   });
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery methods" intro="How each branch gets an order to the customer. A method a branch does not offer is not offered for the orders that branch processes. The time is the least it takes from the order to the goods being ready or on their way." />
       <Message notice={notice} />
       <div className="max-w-sm">

@@ -5,6 +5,10 @@ import { drizzleDb } from '@/server/db/drizzle/client';
 import { stockLocations } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
 import { has } from '@/lib/values';
+import { UTF8_BOM, toCsv } from '@/lib/csv';
+import { safeText } from '@/server/domains/reports/export/sanitize';
+import { isBinReportCode } from './bin-reports';
+import { StockError } from './errors';
 import { idOf, objectOf, runStock } from './action-support';
 import type { BinNodeView } from './bins';
 
@@ -443,6 +447,7 @@ export async function moveBinStockAction(locationId: unknown, input: unknown) {
           fromBinId: i.fromBinId,
           toBinId: i.toBinId,
           quantity: i.quantity,
+          lotId: i.lotId,
           note: i.note,
         },
         ctx.userId,
@@ -641,4 +646,141 @@ export async function simulatePutawayAction(locationId: unknown, input: unknown)
       },
     );
   });
+}
+
+/** Which stock goes first when it is taken out: the removal rules, in the order they run. */
+export async function removalRulesAction(input: unknown) {
+  return await runStock('stock:bins_view', async (ctx) => {
+    const i = objectOf(input);
+    return { rules: await getContainer().stockRemovalRules.list(ctx.companyId, typeof i.state === 'string' ? i.state : null) };
+  });
+}
+
+export async function saveRemovalRuleAction(id: unknown, input: unknown) {
+  return await runStock(
+    'stock:bins_rules',
+    async (ctx) => await getContainer().stockRemovalRules.saveDraft(ctx.companyId, typeof id === 'string' && id !== '' ? idOf(id, 'rule') : null, objectOf(input), ctx.userId),
+    PATHS,
+  );
+}
+
+export async function publishRemovalRuleAction(id: unknown) {
+  return await runStock(
+    'stock:bins_rules',
+    async (ctx) => {
+      await getContainer().stockRemovalRules.publish(ctx.companyId, idOf(id, 'rule'), ctx.userId);
+      return { done: true };
+    },
+    PATHS,
+  );
+}
+
+export async function retireRemovalRuleAction(id: unknown, reason: unknown) {
+  return await runStock(
+    'stock:bins_rules',
+    async (ctx) => {
+      await getContainer().stockRemovalRules.retire(ctx.companyId, idOf(id, 'rule'), reason, ctx.userId);
+      return { done: true };
+    },
+    PATHS,
+  );
+}
+
+export async function copyRemovalRuleToDraftAction(id: unknown) {
+  return await runStock('stock:bins_rules', async (ctx) => await getContainer().stockRemovalRules.copyToDraft(ctx.companyId, idOf(id, 'rule'), ctx.userId), PATHS);
+}
+
+/** The bin each category of product goes to when it has no bin of its own. */
+export async function categoryBinsAction(locationId: unknown) {
+  return await runStock('stock:bins_view', async (ctx) => ({ lines: await getContainer().stockBinAssignments.categoryBins(ctx.companyId, idOf(locationId, 'location')) }));
+}
+
+export async function setCategoryBinAction(locationId: unknown, input: unknown) {
+  return await runStock(
+    'stock:bins_manage',
+    async (ctx) => {
+      const i = objectOf(input);
+      return await getContainer().stockBinAssignments.setCategoryBin(ctx.companyId, idOf(locationId, 'location'), i.categoryId, i.binId, ctx.userId);
+    },
+    PATHS,
+  );
+}
+
+export async function removeCategoryBinAction(id: unknown) {
+  return await runStock(
+    'stock:bins_manage',
+    async (ctx) => {
+      await getContainer().stockBinAssignments.removeCategoryBin(ctx.companyId, idOf(id, 'line'), ctx.userId);
+      return { done: true };
+    },
+    PATHS,
+  );
+}
+
+/** The newest check of the bin ledgers, and a new one on request. */
+export async function lastBinCheckAction() {
+  return await runStock('stock:bins_view', async (ctx) => ({ check: await getContainer().stockBinIntegrity.last(ctx.companyId) }));
+}
+
+export async function runBinCheckAction() {
+  return await runStock('stock:bins_manage', async (ctx) => ({ check: await getContainer().stockBinIntegrity.run(ctx.companyId, 'manual', ctx.userId) }), PATHS);
+}
+
+/** Switches a location between Track (the system chooses bins) and Directed (job lists tell people where to go). */
+export async function binSetDirectedAction(locationId: unknown, on: unknown, reason: unknown) {
+  return await runStock(
+    'stock:bins_golive',
+    async (ctx) => await getContainer().stockBinModes.setDirected(ctx.companyId, idOf(locationId, 'location'), on === true, reason, ctx.userId),
+    [...PATHS, '/admin/inventory/by-location'],
+  );
+}
+
+/** One of the warehouse reports, for the screen. */
+export async function binReportAction(code: unknown, input: unknown) {
+  return await runStock('stock:read', async (ctx) => {
+    if (!isBinReportCode(code)) throw new StockError('That report could not be found.', 'NOT_FOUND');
+    const i = objectOf(input);
+    return { report: await getContainer().stockBinReports.run(ctx.companyId, code, reportParams(i)) };
+  });
+}
+
+/** The same report as a CSV file: text made safe against spreadsheet formulas, numbers written plainly. */
+export async function binReportCsvAction(code: unknown, input: unknown) {
+  return await runStock('stock:read', async (ctx) => {
+    if (!isBinReportCode(code)) throw new StockError('That report could not be found.', 'NOT_FOUND');
+    const report = await getContainer().stockBinReports.run(ctx.companyId, code, { ...reportParams(objectOf(input)), exportAll: true });
+    const cell = (v: string | number | null, kind: string): string => {
+      if (v === null) return '';
+      if (typeof v === 'string') return safeText(v);
+      return kind === 'money' ? v.toFixed(2) : String(v);
+    };
+    const rows: string[][] = [report.columns.map((c) => safeText(c.label)), ...report.rows.map((r) => report.columns.map((c) => cell(r[c.key] ?? null, c.kind)))];
+    if (report.totals !== null) rows.push(report.columns.map((c) => cell(report.totals?.[c.key] ?? null, c.kind)));
+    rows.push([], ...report.notes.map((n) => [safeText(n)]));
+    return { filename: `${code.replace(/_/g, '-')}.csv`, content: UTF8_BOM + toCsv(rows) };
+  });
+}
+
+function reportParams(i: Record<string, unknown>) {
+  return {
+    ...(typeof i.locationId === 'string' && i.locationId !== '' ? { locationId: i.locationId } : {}),
+    ...(typeof i.from === 'string' ? { from: i.from } : {}),
+    ...(typeof i.to === 'string' ? { to: i.to } : {}),
+    ...(typeof i.group === 'string' ? { group: i.group } : {}),
+    ...(typeof i.lotCode === 'string' ? { lotCode: i.lotCode.slice(0, 60) } : {}),
+    ...(typeof i.productId === 'string' ? { productId: i.productId.slice(0, 100) } : {}),
+  };
+}
+
+/** What sales speed each product would get from the last N days of sales, without changing anything. */
+export async function velocityPreviewAction(days: unknown) {
+  return await runStock('stock:bins_rules', async () => {
+    const r = await getContainer().stockVelocity.preview(Number(days));
+    return { counts: r.counts, products: r.products, since: r.since };
+  });
+}
+
+/** Sets the sales speed of products from the last N days of sales. Products that already have a class keep it unless told otherwise. */
+export async function velocityApplyAction(days: unknown, overwrite: unknown) {
+  return await runStock('stock:bins_rules', async (ctx) => await getContainer().stockVelocity.apply(ctx.companyId, Number(days), overwrite === true, ctx.userId), PATHS);
 }

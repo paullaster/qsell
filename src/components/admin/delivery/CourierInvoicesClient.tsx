@@ -37,7 +37,7 @@ function Screen({ initial }: { initial: Data }) {
     if (r.ok) setUnbilled(r.data.unbilled);
   };
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Courier invoices" intro="Type in an invoice a courier sent, then match it to the charges we kept for that courier's parcels. It shows whether the two agree, and by how much they differ. Matching changes no charge and posts nothing; paying the invoice is done in the usual way." />
       <Message notice={notice} />
       <Unbilled rows={unbilled} />

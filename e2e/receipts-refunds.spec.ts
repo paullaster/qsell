@@ -88,9 +88,9 @@ test.describe('receipts', () => {
     await pick(page, page.getByRole('combobox', { name: 'Payment method' }), 'E2E', /E2E Cash/);
     await page.getByLabel(/^Amount/).fill(amount);
     // Three ways to apply it: the oldest invoices, nowhere yet, or the invoices the person names.
-    await expect(page.getByRole('radio', { name: /oldest unpaid invoices first/ })).toBeChecked();
-    await expect(page.getByRole('radio', { name: /Leave it unapplied/ })).toBeVisible();
-    await page.getByRole('radio', { name: /choose which invoices/ }).check();
+    await expect(page.getByRole('radio', { name: /Oldest invoices first/ })).toBeChecked();
+    await expect(page.getByRole('radio', { name: /Keep it on the account/ })).toBeVisible();
+    await page.getByRole('radio', { name: /I choose the invoices/ }).check();
     const invoices = page.getByRole('list', { name: 'Unpaid invoices' });
     await expect(invoices).toBeVisible({ timeout: 30_000 });
     // The invoice is named by its invoice number, with the order beside it and the lines sold: never the order number alone.
@@ -100,7 +100,8 @@ test.describe('receipts', () => {
     await expect(invoices.getByText(/Fish kg Shop/).first()).toBeVisible();
     await noHorizontalScroll(page);
     await expect(page.locator('select')).toHaveCount(0);
-    // Posting with nothing typed against an invoice is refused before anything is saved.
+    // With the rest of the money sent to the oldest invoices switched off, posting with nothing typed against an invoice is refused before anything is saved.
+    await page.getByRole('checkbox', { name: /what is left of the receipt/ }).uncheck();
     await page.getByRole('button', { name: 'Save and post' }).click();
     await expect(page.getByText(/Type an amount against at least one invoice/)).toBeVisible();
     await page.getByLabel(`Amount to apply to Invoice E2E-TI-${label.toUpperCase()}`).fill(amount);

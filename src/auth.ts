@@ -90,6 +90,7 @@ const PUBLIC_VENDOR_PATHS = new Set(['/vendor/register', '/vendor/invitations/ac
 const RIDER_MANIFEST_PATH = '/rider/manifest.webmanifest';
 /** The rep app's manifest is open for the same reason. */
 const REP_MANIFEST_PATH = '/rep/manifest.webmanifest';
+const WAREHOUSE_MANIFEST_PATH = '/warehouse/manifest.webmanifest';
 /** The rider app's own sign-in (phone number and PIN) and where a rider chooses their own PIN. */
 export const RIDER_SIGN_IN_PATH = '/rider/sign-in';
 export const RIDER_PIN_PATH = '/rider/pin';
@@ -207,6 +208,15 @@ const authConfig = {
       if ((path === '/rep' || path.startsWith('/rep/')) && path !== REP_MANIFEST_PATH) {
         // A rep signs in as themselves; the pages and actions decide whether they are set up as a rep. Not signed in goes to the sign-in, and back here after it.
         if (person === undefined) return false;
+        if (person.mustChangePassword) {
+          const target = new URL('/change-password', request.nextUrl);
+          target.searchParams.set('callbackUrl', `${path}${request.nextUrl.search}`);
+          return Response.redirect(target);
+        }
+      }
+      if ((path === '/warehouse' || path.startsWith('/warehouse/')) && path !== WAREHOUSE_MANIFEST_PATH) {
+        // The warehouse app is for staff, signed in as themselves; the actions decide what each may do. Not signed in goes to the sign-in, and back here after it.
+        if (person?.isStaff !== true) return false;
         if (person.mustChangePassword) {
           const target = new URL('/change-password', request.nextUrl);
           target.searchParams.set('callbackUrl', `${path}${request.nextUrl.search}`);

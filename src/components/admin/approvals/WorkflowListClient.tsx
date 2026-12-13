@@ -55,7 +55,7 @@ function Workflows({ first }: { first: FirstPage }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Approval workflows"
         actions={

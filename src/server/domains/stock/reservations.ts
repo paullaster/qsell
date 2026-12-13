@@ -1,11 +1,14 @@
 import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { givenForIssue, hasConfirmedPick } from './pick-issue';
+import { batchRoomAt, namedBatchesFor } from './sale-batches';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { inventoryMovements, products, stockBalances, stockLocations, stockReservations } from '@/server/db/drizzle/schema';
+import { inventoryMovements, orders, products, stockBalances, stockLocations, stockReservations } from '@/server/db/drizzle/schema';
 import { planSourcing, mergeLines, type SourcingLine } from '@/lib/stock-sourcing';
 import type { SalesChannel } from '@/lib/stock';
 import type { StockLedger } from './ledger';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
 import { StockError } from './errors';
+import { businessDate } from '@/server/kernel/numbering/business-date';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 const round = (n: number): number => Math.round(n * 1000) / 1000;
@@ -233,21 +236,7 @@ export class StockReservations {
         .limit(1);
       const issue = Math.min(left, Math.max(0, b?.onHand ?? 0));
       if (issue > 0) {
-        const [p] = await tx.select({ cost: products.costPrice }).from(products).where(eq(products.id, h.productId)).limit(1);
-        await this.ledger.post(tx, {
-          companyId: input.companyId,
-          productId: h.productId,
-          locationId: h.locationId,
-          shard: h.shard,
-          type: 'sale_issue',
-          quantity: -issue,
-          unitCost: Number(p?.cost ?? 0),
-          documentType: input.refType,
-          documentId: input.refId,
-          documentLineId: h.refLineId,
-          actor: { type: 'system', id: input.actor.slice(0, 200) },
-          note: `Issued ${String(issue)} for ${input.refType} ${input.refId}`,
-        });
+        await this.issueSale(tx, input, h, issue, h.refLineId, `Issued ${String(issue)} for ${input.refType} ${input.refId}`);
       }
       await tx
         .update(stockBalances)
@@ -270,6 +259,52 @@ export class StockReservations {
    * A product the document holds nothing of (its stock was issued already, for example when it was paid) issues nothing. `covered`
    * is how much of what was asked the holds covered; the shelf can still have less than that, as with a whole issue.
    */
+  /**
+   * Takes `issue` of a held product out of its place for a sale. A line that named a batch is filled from that batch first (as much as
+   * it has to sell), and the rest is taken as the removal rules choose. When the pick for the document has been confirmed, the picked
+   * bins are issued as they are, since the pick already honoured the batch.
+   */
+  private async issueSale(tx: Tx, input: SettleInput, h: typeof stockReservations.$inferSelect, issue: number, lineId: string, note: string): Promise<void> {
+    const [p] = await tx.select({ cost: products.costPrice }).from(products).where(eq(products.id, h.productId)).limit(1);
+    // Who the stock is for, so the customer's shortest shelf life and the channel's removal rule apply when no pick chose the bins.
+    const [who] = input.refType === 'order' ? await tx.select({ customerId: orders.tradeCustomerId, channel: orders.salesModule }).from(orders).where(eq(orders.id, input.refId)).limit(1) : [];
+    const removal = who === undefined ? undefined : { customerId: who.customerId, channel: who.channel, deliveryOn: businessDate() };
+    const post = async (quantity: number, line: string, fromLot?: string): Promise<void> => {
+      await this.ledger.post(tx, {
+        companyId: input.companyId,
+        productId: h.productId,
+        locationId: h.locationId,
+        shard: h.shard,
+        type: 'sale_issue',
+        quantity: -quantity,
+        unitCost: Number(p?.cost ?? 0),
+        documentType: input.refType,
+        documentId: input.refId,
+        documentLineId: line,
+        actor: { type: 'system', id: input.actor.slice(0, 200) },
+        note: fromLot === undefined ? note : `${note}, from batch ${fromLot}`,
+        ...(fromLot === undefined ? {} : { fromLot }),
+        ...(removal === undefined ? {} : { removal }),
+        binsFor: (q) => givenForIssue(q, { companyId: input.companyId, locationId: h.locationId, refType: input.refType, refId: input.refId, productId: h.productId, quantity }),
+      });
+    };
+    let rest = issue;
+    if (input.refType === 'order') {
+      const [place] = await tx.select({ binMode: stockLocations.binMode }).from(stockLocations).where(eq(stockLocations.id, h.locationId)).limit(1);
+      const picked = place?.binMode === 'off' ? true : await hasConfirmedPick(tx, { companyId: input.companyId, locationId: h.locationId, refType: input.refType, refId: input.refId, productId: h.productId });
+      if (!picked) {
+        for (const named of await namedBatchesFor(tx, input.refId, h.productId)) {
+          if (rest <= 0) break;
+          const take = round(Math.min(named.quantity, rest, await batchRoomAt(tx, h.locationId, h.productId, named.lotId)));
+          if (take <= 0) continue;
+          await post(take, `${lineId}:batch:${named.code}`, named.code);
+          rest = round(rest - take);
+        }
+      }
+    }
+    if (rest > 0) await post(rest, lineId);
+  }
+
   async consumePartIn(tx: Tx, input: SettleInput & { key: string }, wanted: ReadonlyMap<string, number>): Promise<{ issued: number; covered: number; coveredBy: Map<string, number> }> {
     const holds = await this.openHolds(tx, input.refType, input.refId);
     const remaining = new Map(wanted);
@@ -290,21 +325,7 @@ export class StockReservations {
         .limit(1);
       const issue = Math.min(take, Math.max(0, b?.onHand ?? 0));
       if (issue > 0) {
-        const [p] = await tx.select({ cost: products.costPrice }).from(products).where(eq(products.id, h.productId)).limit(1);
-        await this.ledger.post(tx, {
-          companyId: input.companyId,
-          productId: h.productId,
-          locationId: h.locationId,
-          shard: h.shard,
-          type: 'sale_issue',
-          quantity: -issue,
-          unitCost: Number(p?.cost ?? 0),
-          documentType: input.refType,
-          documentId: input.refId,
-          documentLineId: `${h.id}:${input.key}`,
-          actor: { type: 'system', id: input.actor.slice(0, 200) },
-          note: `Issued ${String(issue)} for ${input.refType} ${input.refId} (${input.key})`,
-        });
+        await this.issueSale(tx, input, h, issue, `${h.id}:${input.key}`, `Issued ${String(issue)} for ${input.refType} ${input.refId} (${input.key})`);
       }
       await tx
         .update(stockBalances)

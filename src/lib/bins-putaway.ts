@@ -360,7 +360,7 @@ function choose(
       if (first !== undefined)
         return { picks: [{ bin: first.bin, take: need }], what: 'the bin that fits it best' };
       const picks = spread(
-        [...cands].sort((a, b) => b.room - a.room),
+        ordered(cands, tie).sort((a, b) => b.room - a.room),
         unmilli(need),
       );
       return picks.length === 0 ? null : { picks, what: 'the roomiest bins, one after another' };

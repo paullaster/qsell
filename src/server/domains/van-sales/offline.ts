@@ -207,7 +207,7 @@ export class VanOfflineService {
       maySellOnCredit: own.limits.maySellOnCredit,
       visits,
       products: units,
-      methods: await this.cashSales.tenderMethods(companyId, own.d.branchId),
+      methods: await this.cashSales.tenderMethods(companyId, own.d.branchId, 'van_sales'),
       refundMethods: own.vanLocationId === null ? [] : refundChoices.filter((m) => m.kind === 'cash').map((m) => ({ id: m.id, name: m.name })),
       returnReasons: reasonRows,
     };

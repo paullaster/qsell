@@ -21,6 +21,8 @@ export interface BillingLineView {
   left: number;
   unitPrice: number;
   decimals: number;
+  /** The unit of measure the line was sold in, for its own column. */
+  unit: string;
 }
 
 export interface PartInvoiceRow {
@@ -83,9 +85,9 @@ export class PartialBillingService {
 
   // ── What an order has, and what is left ────────────────────────────────
 
-  private async billable(db: Pick<DrizzleDb, 'select'>, orderId: string): Promise<{ lines: BillableLine[]; unitPrice: Map<string, number> }> {
+  private async billable(db: Pick<DrizzleDb, 'select'>, orderId: string): Promise<{ lines: BillableLine[]; unitPrice: Map<string, number>; units: Map<string, string> }> {
     const items = await db
-      .select({ item: orderItems, decimals: unitsOfMeasure.decimals })
+      .select({ item: orderItems, decimals: unitsOfMeasure.decimals, baseCode: unitsOfMeasure.code })
       .from(orderItems)
       .leftJoin(products, eq(products.id, orderItems.productId))
       .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId))
@@ -98,12 +100,14 @@ export class PartialBillingService {
       .groupBy(orderBillingLines.orderItemId);
     const byItem = new Map(taken.map((t) => [t.itemId, t]));
     const unitPrice = new Map<string, number>();
-    const lines = items.map(({ item, decimals }): BillableLine => {
+    const units = new Map<string, string>();
+    const lines = items.map(({ item, decimals, baseCode }): BillableLine => {
       const t = byItem.get(item.id);
       unitPrice.set(item.id, Number(item.unitPrice));
+      units.set(item.id, item.unitCode ?? baseCode ?? '');
       return { orderItemId: item.id, productId: item.productId, description: item.productName, quantity: item.quantity, invoicedQuantity: round3(Number(t?.quantity ?? 0)), amountCents: cents(item.totalPrice), invoicedCents: cents(t?.amount ?? 0), decimals: decimals ?? 3 };
     });
-    return { lines, unitPrice };
+    return { lines, unitPrice, units };
   }
 
   /** The order as the billing screen shows it: lines with what is invoiced and left, the part invoices, and what may be done next. */
@@ -111,7 +115,7 @@ export class PartialBillingService {
     const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (order === undefined) return null;
     const enabled = (await this.settings(companyId)).enabled;
-    const { lines, unitPrice } = await this.billable(this.db, orderId);
+    const { lines, unitPrice, units } = await this.billable(this.db, orderId);
     const invoices = await this.db.select().from(orderBillings).where(eq(orderBillings.orderId, orderId)).orderBy(orderBillings.sequence);
     const [whole] = await this.db.select({ id: invoiceDocuments.id }).from(invoiceDocuments).where(and(eq(invoiceDocuments.orderId, orderId), eq(invoiceDocuments.documentType, 'tax_invoice'))).limit(1);
     const apart = await invoicePlanFor(this.db, companyId, orderId, 'tax_invoice').then((p) => p.plan.deliveryInvoice !== null, () => false);
@@ -123,7 +127,7 @@ export class PartialBillingService {
       canPart: state.canPart && !complete,
       canRest: state.canRest && !complete,
       reason: complete ? 'This order is invoiced in full.' : state.reason,
-      lines: lines.map((l) => ({ orderItemId: l.orderItemId, productId: l.productId, description: l.description, ordered: l.quantity, invoiced: l.invoicedQuantity, left: left.get(l.orderItemId)?.quantity ?? 0, unitPrice: unitPrice.get(l.orderItemId) ?? 0, decimals: l.decimals })),
+      lines: lines.map((l) => ({ orderItemId: l.orderItemId, productId: l.productId, description: l.description, ordered: l.quantity, invoiced: l.invoicedQuantity, left: left.get(l.orderItemId)?.quantity ?? 0, unitPrice: unitPrice.get(l.orderItemId) ?? 0, unit: units.get(l.orderItemId) ?? '', decimals: l.decimals })),
       invoices: invoices.map((i) => ({ id: i.id, sequence: i.sequence, invoiceNumber: i.invoiceNumber, goods: Number(i.goodsAmount), remainder: Number(i.remainderAmount), tax: Number(i.taxAmount), total: Number(i.totalAmount), finishesOrder: i.finishesOrder, kraStatus: i.kraStatus, createdAt: i.createdAt.toISOString() })),
       complete,
     };

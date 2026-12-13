@@ -12,10 +12,9 @@ async function search(page: Page, field: Locator, text: string): Promise<void> {
     await field.click();
     await field.fill('');
     await field.fill(text);
-    await expect(page.getByRole('listbox')).toHaveAttribute('aria-busy', 'false', { timeout: 4000 });
-    // Give the typed text's search time to come back (it is sent after a short pause).
-    await page.waitForTimeout(1200);
-    await expect(page.getByRole('listbox')).toHaveAttribute('aria-busy', 'false', { timeout: 4000 });
+    // The list is made from the catalogue read when the screen opened, so it says nothing until that has arrived.
+    await expect(page.getByText('Loading the catalogue…')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByRole('listbox')).toBeVisible({ timeout: 4000 });
   }).toPass({ timeout: 120_000 });
 }
 
@@ -54,7 +53,7 @@ test.describe('where a product is offered', () => {
         await page.getByRole('button', { name: 'New sales order' }).click();
         await expect(page.getByRole('form', { name: 'New sales order' })).toBeVisible({ timeout: 3000 });
       }).toPass({ timeout: 150_000 });
-      return page.getByRole('combobox', { name: 'Add a product' });
+      return page.getByRole('combobox', { name: /Quick add to/ });
     };
 
     // Offered everywhere to begin with: a sales order finds it.
@@ -66,7 +65,7 @@ test.describe('where a product is offered', () => {
     await setOffered(page, made.id, false);
     const second = await openForm();
     await search(page, second, made.name);
-    await expect(page.getByText('No matches').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/No product matches/).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('option', { name: new RegExp(made.name) })).toHaveCount(0);
     await noHorizontalScroll(page);
 

@@ -11,7 +11,7 @@ import { maskedPhone } from '@/lib/phone';
 import { OrderProgress } from '@/components/store/OrderProgress';
 import { CollectionPanel } from '@/components/store/CollectionPanel';
 import { useCollection } from '@/components/store/useCollection';
-import { has } from '@/lib/values';
+import { has, usable } from '@/lib/values';
 
 /** The order as the shop has it (read again from the server after payment), with the invoice to keep. */
 export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false }: { order: Order; receipt: string | null; onAccount: boolean; payOnDelivery?: boolean }) {
@@ -74,7 +74,7 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
         {collected ? null : (
           <div className="rounded-xl border border-line bg-surface p-4 sm:col-span-2">
             <dt className="mb-1 flex items-center gap-2 text-xs font-semibold tracking-wider text-fg-muted uppercase"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />Delivering to</dt>
-            <dd className="text-sm text-fg-strong">{order.shippingAddress.street}, {order.shippingAddress.city}, {order.shippingAddress.countyOrState}</dd>
+            <dd className="text-sm text-fg-strong">{[order.shippingAddress.street, order.shippingAddress.city, order.shippingAddress.countyOrState].filter(usable).join(', ')}</dd>
           </div>
         )}
         <div className="rounded-xl border border-line bg-surface p-4 sm:col-span-2">

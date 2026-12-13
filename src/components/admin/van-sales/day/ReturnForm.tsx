@@ -47,7 +47,7 @@ export function ReturnForm({ screen, sales, visitId, customer, run, onDone, onCa
       <ul className="space-y-2" aria-label="What can be returned">
         {(sale?.lines ?? []).map((l) => (
           <li key={l.productId} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface p-2">
-            <span className="min-w-0 flex-1 basis-40 text-sm"><span className="font-semibold text-fg-strong">{l.description}</span> <span className="text-xs text-fg-muted">up to {String(l.remainingQuantity)} at {kes(l.unitPrice)}</span></span>
+            <span className="min-w-0 flex-1 basis-40 text-sm"><span className="font-semibold text-fg-strong">{l.description}</span> <span className="text-xs text-fg-muted">up to {String(l.remainingQuantity)}</span> <span className="text-xs font-semibold text-fg">{l.unit}</span> <span className="text-xs text-fg-muted">at {kes(l.unitPrice)}</span></span>
             <input className="min-h-10 w-24 rounded-lg border border-line bg-surface px-3 text-sm" inputMode="decimal" value={counts[l.productId] ?? ''} onChange={(e) => setCounts((c) => ({ ...c, [l.productId]: e.target.value }))} aria-label={`Quantity of ${l.description} returned`} placeholder="0" />
           </li>
         ))}

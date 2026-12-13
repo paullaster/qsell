@@ -5,11 +5,18 @@ import { FIELD_KEYS, type TemplateContent, type TemplateDefinition } from './typ
 /** The label and value rows a message shows in a box under its words. They come from the system, never from the template. */
 export type DetailRows = readonly (readonly [label: string, value: string])[];
 
+/** Lines the system adds under the words as a table of their own: each column has a name, and the rows are plain text. */
+export interface EmailTable {
+  columns: readonly { label: string; align: 'left' | 'right' }[];
+  rows: readonly (readonly string[])[];
+}
+
 /** What a sender gives the templates module: which template, and the values to put in it. */
 export interface TemplateInput {
   key: string;
   vars: Record<string, string>;
   details?: DetailRows;
+  table?: EmailTable;
 }
 
 /**

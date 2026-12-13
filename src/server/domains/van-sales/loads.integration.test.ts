@@ -152,7 +152,7 @@ describe.skipIf(url === undefined || url === '')('loading a van (database)', () 
       const made = await load(s.day.id, [[p, 20]]);
       expect(made).toMatchObject({ kind: 'load', state: 'requested', stateWords: 'Asked for', signedAt: null, cancelledAt: null, steps: { approve: false, ship: true, sign: false, cancel: true } });
       expect(made?.number).toMatch(/^TRF|^ST|-/);
-      expect(made?.lines).toEqual([{ productId: p, productName: expect.any(String) as string, asked: 20, shipped: 0, received: 0, inTransit: 0 }]);
+      expect(made?.lines).toEqual([{ productId: p, productName: expect.any(String) as string, asked: 20, shipped: 0, received: 0, inTransit: 0, unit: expect.any(String) as string }]);
       const detail = await c.vanDays.find(companyId, s.day.id);
       expect(detail?.day.status).toBe('loading');
       expect(detail?.events.map((e) => e.action)).toEqual(['day.planned', 'day.loading', 'day.load_created']);

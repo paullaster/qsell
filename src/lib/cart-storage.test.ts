@@ -72,3 +72,13 @@ describe('parseSavedCart', () => {
     expect(parseSavedCart(JSON.stringify(many))).toHaveLength(100);
   });
 });
+
+describe('a carton in the saved cart', () => {
+  const UNIT = '0b0e7a52-4d86-4a49-9a37-8b3d3d1b7c11';
+  it('keeps the unit, keeps pieces and cartons of one product apart, and drops a unit that is not an id', () => {
+    const raw = JSON.stringify([{ productId: 'a', quantity: 2, price: 100 }, { productId: 'a', unitId: UNIT, quantity: 1, price: 1300 }, { productId: 'a', unitId: UNIT, quantity: 5, price: 1 }, { productId: 'a', unitId: 'x', quantity: 1, price: 1 }]);
+    const lines = parseSavedCart(raw);
+    expect(lines).toEqual([{ productId: 'a', quantity: 2, price: 100 }, { productId: 'a', unitId: UNIT, quantity: 1, price: 1300 }]);
+    expect(parseSavedCart(serializeCart(lines.slice(0, 2)))).toEqual(lines.slice(0, 2));
+  });
+});

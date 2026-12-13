@@ -48,7 +48,7 @@ const bySequence = (a: ResolverBin, b: ResolverBin): number => {
 };
 
 /**
- * The bin that stock arriving goes into: the product's default bin, then its preferred bin, then (for goods coming back from a
+ * The bin that stock arriving goes into: the product's default bin, then its preferred bin, then its category's bin, then (for goods coming back from a
  * customer) a returns bin, then a receiving bin, and last the unassigned bin, which is always there. A bin that is blocked for
  * putting stock in is never chosen.
  */
@@ -57,6 +57,8 @@ export function chooseReceiptBin(input: {
   bins: readonly ResolverBin[];
   defaultBinId: string | null;
   preferredBinId: string | null;
+  /** The bin set for the product's category, the step after the product's own. */
+  categoryBinId?: string | null;
 }): { binId: string; why: string } | null {
   const open = input.bins.filter((b) => !b.blockInbound).sort(bySequence);
   const find = (id: string | null) => (id === null ? undefined : open.find((b) => b.id === id));
@@ -68,6 +70,7 @@ export function chooseReceiptBin(input: {
     ],
     [find(input.defaultBinId), "the product's default bin"],
     [find(input.preferredBinId), "the product's preferred bin"],
+    [find(input.categoryBinId ?? null), "the category's bin"],
     [first('receiving'), 'the receiving bin'],
     [open.find((b) => b.isSystem), 'no better place was set, so the unassigned bin'],
   ];

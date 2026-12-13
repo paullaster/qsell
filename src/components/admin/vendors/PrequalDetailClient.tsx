@@ -101,7 +101,7 @@ function Detail({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={view.vendorName}
         intro={<span className="flex flex-wrap items-center gap-2">{view.categoryName}<Chip tone={state.tone}>{state.label}</Chip>{view.validUntil === null ? null : <span>Qualified until {view.validUntil}</span>}</span>}

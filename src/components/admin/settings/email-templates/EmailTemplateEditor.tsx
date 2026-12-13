@@ -18,7 +18,7 @@ interface Loaded {
 
 export function EmailTemplateEditor({ firstPromise }: { firstPromise: Promise<First> }) {
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="this email" />}>
         <Opened firstPromise={firstPromise} />
       </Suspense>

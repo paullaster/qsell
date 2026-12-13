@@ -1,4 +1,5 @@
 import { inArray } from 'drizzle-orm';
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { computeCheckoutTotals } from '@/lib/checkoutPricing';
 import { priceItemFor } from '@/server/domains/pricing/service';
 import { expandKits } from '@/server/domains/pricing/kit-service';
@@ -10,6 +11,8 @@ import { drizzleDb } from '@/server/db/drizzle/client';
 import { products as productsTable } from '@/server/db/drizzle/schema';
 import { firstFilled, nth, orElse } from '@/lib/values';
 import { lineAmounts } from './write-service';
+import { cartonWeightWay, resolveShopUnits } from './shop-units';
+import { cartonLineWeightKg } from '@/lib/unit-prices';
 import { inventoryStockLines } from '@/lib/inventory-kind';
 
 export interface BasketPromotions {
@@ -17,7 +20,7 @@ export interface BasketPromotions {
   discount: number;
   /** The promotions that gave it, by name, and the codes that were used. */
   applied: { name: string; code: string }[];
-  gifts: { name: string; quantity: number }[];
+  gifts: { name: string; quantity: number; unit: string }[];
   /** Promo codes that cannot be used, with why. The order is refused while one is typed. */
   couponProblems: { code: string; reason: string }[];
 }
@@ -44,7 +47,11 @@ export type BasketPreview =
  * authority; if anything here differs, the order's own charge differs and the shopper is told before paying.
  */
 export async function previewShopBasket(rawItems: readonly BasketItem[], customerId: string | null, options: { couponCodes?: readonly string[]; paymentMethod?: string | null } = {}): Promise<BasketPreview> {
-  const items = rawItems;
+  // A line in a carton is checked against what the server knows of the unit and turned into base units; everything below counts base units.
+  const resolvedBasket = await resolveShopUnits(rawItems);
+  if (!resolvedBasket.ok) return { ok: false, error: resolvedBasket.error };
+  const items = resolvedBasket.items;
+  const unitOfLine = resolvedBasket.units;
   const { companySettings, organizations, branches, pricing, kits, discounts, packageOrders } = getContainer();
   const company = await companySettings.ensureSeeded();
   const { branch } = await organizations.ensureDefaultOrgAndBranch(company.id, orElse(firstFilled(company.tradingName, company.legalName), 'Company'));
@@ -64,10 +71,11 @@ export async function previewShopBasket(rawItems: readonly BasketItem[], custome
   const priced = await pricing.priceLines(
     company.id,
     { customerId, branchId: sellingBranch.id, salesType: 'cash', channel: 'ecommerce' },
-    sellable.map((i) => {
+    sellable.map((i, n) => {
       const product = found.get(i.productId);
       if (product === undefined) throw new Error('product vanished');
-      return priceItemFor(product, i.quantity);
+      const unit = unitOfLine.get(n);
+      return priceItemFor(product, i.quantity, unit === undefined ? undefined : { id: unit.id, code: unit.code, qtyPerBase: unit.qtyPerBase, price: unit.price });
     }),
   );
 
@@ -99,10 +107,11 @@ export async function previewShopBasket(rawItems: readonly BasketItem[], custome
       l.total = b.lineTotalAfter;
     }
   });
+  const giftUnits = await baseUnitCodes(drizzleDb, discounted.gifts.map((g) => g.productId));
   const promotions: BasketPromotions = {
     discount: discounted.totalDiscount,
     applied: discounted.applications.map((a) => ({ name: a.couponCode ?? a.code, code: a.code })),
-    gifts: discounted.gifts.map((g) => ({ name: g.productName, quantity: g.quantity })),
+    gifts: discounted.gifts.map((g) => ({ name: g.productName, quantity: g.quantity, unit: giftUnits.get(g.productId) ?? '' })),
     couponProblems: discounted.couponProblems,
   };
 
@@ -127,6 +136,7 @@ export async function previewShopBasket(rawItems: readonly BasketItem[], custome
   }
 
   const totals = computeCheckoutTotals(taxed);
+  const weightWay = unitOfLine.size === 0 ? 'own' : await cartonWeightWay(company.id);
   const productFacts = await drizzleDb.select({ id: productsTable.id, weight: productsTable.weight, inventoryKind: productsTable.inventoryKind }).from(productsTable).where(inArray(productsTable.id, [...new Set(stock.map((s) => s.productId))]));
   const factsById = new Map(productFacts.map((product) => [product.id, { weightKg: Number(product.weight ?? 0), inventoryKind: product.inventoryKind }]));
   const inventoryLines = inventoryStockLines(stock, new Map(productFacts.map((product) => [product.id, product.inventoryKind])));
@@ -135,10 +145,17 @@ export async function previewShopBasket(rawItems: readonly BasketItem[], custome
     subtotal: totals.subtotal,
     tax: totals.tax,
     goodsTotal: totals.subtotal + totals.tax,
-    weightKg: stock.reduce((kg, line) => {
-      const facts = factsById.get(line.productId);
-      return facts?.inventoryKind === 'service' ? kg : kg + (facts?.weightKg ?? 0) * line.quantity;
-    }, 0),
+    weightKg:
+      stock.reduce((kg, line) => {
+        const facts = factsById.get(line.productId);
+        return facts?.inventoryKind === 'service' ? kg : kg + (facts?.weightKg ?? 0) * line.quantity;
+      }, 0) +
+      // A carton weighs its own written weight when the company works weights that way: the difference from its pieces is added.
+      [...unitOfLine.entries()].reduce((extra, [n, unit]) => {
+        const facts = factsById.get(items[n]?.productId ?? '');
+        if (facts === undefined || facts.inventoryKind === 'service') return extra;
+        return extra + cartonLineWeightKg(weightWay, unit.count, unit.qtyPerBase, unit.weightKg, facts.weightKg) - unit.count * unit.qtyPerBase * facts.weightKg;
+      }, 0),
     stockLines: inventoryLines,
     promotions,
     currency: 'KES',

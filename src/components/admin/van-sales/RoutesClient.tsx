@@ -38,7 +38,7 @@ function Body({ first }: { first: RoutesPage }) {
   });
   const on = vanSalesOn(first.modes);
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Routes"
         intro="A route is a round of customers: who is visited, on which days and how often, in what order, and the stock the van should start with."

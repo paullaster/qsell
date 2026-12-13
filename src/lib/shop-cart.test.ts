@@ -72,3 +72,18 @@ describe('cartReminderContent', () => {
     expect(c.body).toContain('some items');
   });
 });
+
+describe('a carton in the server cart', () => {
+  const UNIT = '0b0e7a52-4d86-4a49-9a37-8b3d3d1b7c11';
+  it('is a line apart from the same product in pieces, and a bad unit is dropped', () => {
+    expect(cleanCartLines([{ productId: 'a', quantity: 2 }, { productId: 'a', unitId: UNIT, quantity: 3 }, { productId: 'a', unitId: UNIT, quantity: 9 }, { productId: 'a', unitId: 'carton', quantity: 1 }])).toEqual([{ productId: 'a', quantity: 2 }, { productId: 'a', unitId: UNIT, quantity: 3 }]);
+  });
+  it('is merged line by line, by the larger count, and the same cart joined twice is unchanged', () => {
+    const account = [{ productId: 'a', quantity: 2 }, { productId: 'a', unitId: UNIT, quantity: 1 }];
+    const browser = [{ productId: 'a', unitId: UNIT, quantity: 4 }];
+    const merged = mergeCartLines(account, browser);
+    expect(merged).toEqual([{ productId: 'a', quantity: 2 }, { productId: 'a', unitId: UNIT, quantity: 4 }]);
+    expect(sameCartLines(mergeCartLines(merged, merged), merged)).toBe(true);
+    expect(sameCartLines(merged, [{ productId: 'a', quantity: 2 }, { productId: 'a', quantity: 4 }])).toBe(false);
+  });
+});

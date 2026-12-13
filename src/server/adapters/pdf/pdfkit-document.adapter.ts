@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { has } from '@/lib/values';
+import { usable } from '@/lib/values';
 import { isSlipPaper } from '@/lib/print-profiles';
 import { A4_OPTIONS, markEachPage, pageSizePt, type PrintOptions } from './print-options';
 import { renderSlipPdf, type SlipModel } from './pdfkit-slip.adapter';
@@ -65,28 +65,37 @@ export function renderDocumentPdf(model: SlipModel, options: PrintOptions = A4_O
       y += 16;
 
       if (model.items.length > 0) {
-        const col = { qty: CW * 0.55, amount: CW * 0.78 };
+        // Quantity, unit of measure and price are columns of their own, in that order, then the amount; a document with no unit keeps detail and amount.
+        const separate = model.items.some((i) => i.unit !== undefined);
+        const priced = model.items.some((i) => i.price !== undefined);
+        const col = separate
+          ? { item: CW * 0.4, qty: CW * 0.4, qtyW: CW * 0.1, uom: CW * 0.52, uomW: CW * 0.1, price: CW * 0.62, priceW: CW * 0.18, amount: CW * 0.8, amountW: CW * 0.2 }
+          : { item: CW * 0.55, qty: CW * 0.55, qtyW: CW * 0.23, uom: 0, uomW: 0, price: 0, priceW: 0, amount: CW * 0.78, amountW: CW * 0.22 };
         const head = () => {
           doc.rect(M, y, CW, 20).fill(primary);
           doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
           doc.text('ITEM', M + 8, y + 6, { lineBreak: false });
-          doc.text((model.columns?.detail ?? 'DETAIL').toUpperCase(), M + col.qty, y + 6, { width: CW * 0.23 - 8, align: 'right', lineBreak: false });
-          doc.text((model.columns?.amount ?? 'AMOUNT').toUpperCase(), M + col.amount, y + 6, { width: CW * 0.22 - 8, align: 'right', lineBreak: false });
+          doc.text((model.columns?.detail ?? (separate ? 'QTY' : 'DETAIL')).toUpperCase(), M + col.qty, y + 6, { width: col.qtyW - 8, align: 'right', lineBreak: false });
+          if (separate) doc.text('UNIT', M + col.uom + 8, y + 6, { width: col.uomW - 8, lineBreak: false });
+          if (separate && priced) doc.text('UNIT PRICE', M + col.price, y + 6, { width: col.priceW - 8, align: 'right', lineBreak: false });
+          doc.text((model.columns?.amount ?? 'AMOUNT').toUpperCase(), M + col.amount, y + 6, { width: col.amountW - 8, align: 'right', lineBreak: false });
           y += 20;
         };
         head();
         for (const [i, item] of model.items.entries()) {
           doc.font('Helvetica').fontSize(9);
-          const height = Math.max(doc.heightOfString(item.description, { width: CW * 0.55 - 16 }), 11) + 10;
+          const height = Math.max(doc.heightOfString(item.description, { width: col.item - 16 }), 11) + 10;
           if (y + height > H - 110) {
             doc.addPage();
             y = 30;
             head();
           }
           if (i % 2 === 0) doc.rect(M, y, CW, height).fill('#F9FAFB');
-          doc.fillColor(INK).text(item.description, M + 8, y + 5, { width: CW * 0.55 - 16 });
-          doc.text(item.quantity, M + col.qty, y + 5, { width: CW * 0.23 - 8, align: 'right', lineBreak: false });
-          doc.text(item.amount, M + col.amount, y + 5, { width: CW * 0.22 - 8, align: 'right', lineBreak: false });
+          doc.fillColor(INK).text(item.description, M + 8, y + 5, { width: col.item - 16 });
+          doc.text(item.quantity, M + col.qty, y + 5, { width: col.qtyW - 8, align: 'right', lineBreak: false });
+          if (separate) doc.text(item.unit ?? '', M + col.uom + 8, y + 5, { width: col.uomW - 8, lineBreak: false });
+          if (separate && priced) doc.text(item.price ?? '', M + col.price, y + 5, { width: col.priceW - 8, align: 'right', lineBreak: false });
+          doc.text(item.amount, M + col.amount, y + 5, { width: col.amountW - 8, align: 'right', lineBreak: false });
           y += height;
         }
         doc.moveTo(M, y).lineTo(M + CW, y).strokeColor(LINE).lineWidth(1).stroke();
@@ -102,7 +111,7 @@ export function renderDocumentPdf(model: SlipModel, options: PrintOptions = A4_O
         doc.text(value, M + CW * 0.78, y, { width: CW * 0.22 - 8, align: 'right', lineBreak: false });
         y += 16;
       }
-      for (const note of model.notes.filter(has)) {
+      for (const note of model.notes.filter(usable)) {
         y += 8;
         if (y + 40 > H - 80) {
           doc.addPage();
@@ -111,7 +120,7 @@ export function renderDocumentPdf(model: SlipModel, options: PrintOptions = A4_O
         doc.fillColor(INK).font('Helvetica').fontSize(9).text(note, M, y, { width: CW, lineGap: 2 });
         y = doc.y;
       }
-      if (has(model.footer)) {
+      if (usable(model.footer)) {
         doc.moveTo(M, H - 60).lineTo(M + CW, H - 60).strokeColor(LINE).lineWidth(0.5).stroke();
         doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(model.footer, M, H - 52, { width: CW });
       }

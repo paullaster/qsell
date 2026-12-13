@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
+import { receivedTool } from './support/received-fixtures';
 import { makeProduct } from './support/storefront-fixtures';
 import { amountOf, closeCart, closeShiftRight, openCart, openShiftOnNewTill, tapProduct } from './support/till-kit';
 
@@ -116,10 +117,13 @@ test.describe('the till screen', () => {
     await expect(page.getByTestId('pay-amount')).toHaveValue('100');
     await page.getByTestId('pay-add').click();
     await expect(page.getByTestId('pay-state')).toContainText('Still to pay');
+    // M-Pesa is never taken on a typed code: the payment Safaricom confirmed is picked from what came in.
+    const payer = `Payer ${tag}`;
+    const sent = receivedTool('pay', (priceOfTwo - 100).toFixed(2), payer);
     await page.getByTestId('pay-method').filter({ hasText: 'M-Pesa' }).click();
-    await page.getByTestId('pay-full').click();
-    // (The e2e M-Pesa method does not ask for a code; a method that does shows the field and holds Complete until it is filled.)
-    if ((await page.getByTestId('pay-reference').count()) > 0) await page.getByTestId('pay-reference').fill('QWE123RTY4');
+    await expect(page.getByTestId('pay-full')).toHaveCount(0);
+    await page.getByTestId('received-item').filter({ hasText: payer }).click({ timeout: 30_000 });
+    await expect(page.getByTestId('payment-confirmed')).toContainText(payer);
     await expect(page.getByTestId('pay-state')).toContainText('Paid in full');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
@@ -128,6 +132,7 @@ test.describe('the till screen', () => {
     await expect(receipt).toContainText('Receipt RCT-', { timeout: 60_000 });
     await expect(receipt).toContainText('M-Pesa');
     await expect(page.getByTestId('receipt-change')).toContainText('0.00');
+    expect(receivedTool('state', sent.code)).toMatchObject({ state: 'consumed', consumedType: 'counter_sale' });
     // What is printed is its own slip: the shop, the items and the total, not the page.
     const slip = page.getByTestId('receipt-print');
     await expect(slip).toHaveCount(1);

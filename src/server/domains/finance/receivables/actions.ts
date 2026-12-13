@@ -26,7 +26,7 @@ import { renderCustomerStatementPdf } from '@/server/adapters/pdf/pdfkit-custome
 import { isChequeCountsMode } from '@/lib/order-payment';
 import { parseAllocationRequest, type AllocationRequest } from '@/lib/allocation-request';
 import { invoiceTitle, lineText, printableLines } from '@/lib/invoice-reference';
-import { has } from '@/lib/values';
+import { has, usable } from '@/lib/values';
 import { displayedAvailableCredit } from '@/lib/customer-credit-settings';
 
 const fin = () => getContainer().finance;
@@ -400,7 +400,7 @@ export async function receiptDetailAction(id: string) {
           order: named.order,
           orderId: ref.orderId ?? null,
           invoiceIssued: has(ref.invoiceNo ?? undefined),
-          lines: shown.map((l) => ({ text: lineText(l), total: l.total })),
+          lines: shown.map((l) => ({ text: lineText(l), total: l.total, name: l.name, sku: l.sku, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, gift: l.gift })),
           moreLines: more,
           amount: a.amount,
           at: a.at,
@@ -622,7 +622,7 @@ export async function receiptApplyOptionsAction(customerId: string) {
           entryId: i.id,
           documentNo: named.title,
           order: named.order,
-          lines: shown.map((l) => ({ text: lineText(l), total: l.total })),
+          lines: shown.map((l) => ({ text: lineText(l), total: l.total, name: l.name, sku: l.sku, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, gift: l.gift })),
           moreLines: more,
           remaining: i.remainingAmount,
           amount: i.amount,
@@ -757,7 +757,7 @@ export async function customerStatementDownloadAction(
         customerName: card.name,
         customerNumber: card.number,
         customerKraPin: card.buyerKraPin ?? '',
-        customerAddress: [card.street, [card.city, card.countyOrState, card.postalCode].filter(has).join(', '), card.country].filter((part): part is string => has(part)),
+        customerAddress: [card.street, [card.city, card.countyOrState, card.postalCode].filter(usable).join(', '), card.country].filter(usable),
         paymentTerms: card.accountType === 'credit' ? `Credit (on account), ${String(card.paymentTermDays)} days` : 'Cash',
         creditLimit: card.accountType === 'credit' ? card.creditLimit : '',
         currency: currencies.join(', '),

@@ -104,14 +104,32 @@ export function PartInvoicePanel({ orderId, currency, onIssued }: { orderId: str
       {view.reason === null ? null : <p className="text-sm text-fg-muted" data-testid="part-invoice-reason">{view.reason}</p>}
       {!view.canPart && !view.canRest ? null : (
         <>
-          <ul className="space-y-2" data-testid="part-lines">
-            {view.lines.map((l) => (
-              <li key={l.orderItemId} className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-2" data-testid="part-line">
-                <span className="min-w-0 flex-1 break-words text-fg-strong">{l.description}<span className="block text-xs text-fg-muted">ordered {l.ordered} · invoiced {l.invoiced} · left {l.left} · {money(currency, l.unitPrice)} each</span></span>
-                {view.canPart && l.left > 0 ? <input aria-label={`Quantity of ${l.description} to invoice`} type="number" inputMode="decimal" min={0} max={l.left} step="any" className={`${fieldClass} w-24`} value={counts[l.orderItemId] ?? ''} onChange={(e) => setCounts((c) => ({ ...c, [l.orderItemId]: e.target.value }))} /> : null}
-              </li>
-            ))}
-          </ul>
+          <div role="table" aria-label="Lines to invoice" className="overflow-hidden rounded-xl border border-line bg-surface" data-testid="part-lines">
+            <div role="row" className="hidden grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_4rem_6.5rem_6.5rem] items-center gap-x-3 border-b border-line bg-surface-sunken/60 px-3 py-2 text-[11px] font-semibold tracking-wide text-fg-subtle uppercase lg:grid">
+              <span role="columnheader">Item</span>
+              <span role="columnheader" className="text-right">Ordered</span>
+              <span role="columnheader" className="text-right">Invoiced</span>
+              <span role="columnheader" className="text-right">Left</span>
+              <span role="columnheader">Unit</span>
+              <span role="columnheader" className="text-right">Unit price</span>
+              <span role="columnheader" className="text-right">Invoice now</span>
+            </div>
+            <div role="rowgroup" className="divide-y divide-line">
+              {view.lines.map((l) => (
+                <div key={l.orderItemId} role="row" className="grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_4rem_6.5rem_6.5rem]" data-testid="part-line">
+                  <span role="cell" className="col-span-2 min-w-0 font-semibold break-words text-fg-strong lg:col-span-1">{l.description}</span>
+                  <span role="cell" className="text-sm tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Ordered </span>{l.ordered}</span>
+                  <span role="cell" className="text-sm tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Invoiced </span>{l.invoiced}</span>
+                  <span role="cell" className="text-sm tabular-nums text-fg-strong lg:text-right"><span className="text-xs lg:hidden">Left </span>{l.left}</span>
+                  <span role="cell" className="text-sm text-fg-muted"><span className="text-xs lg:hidden">Unit </span>{l.unit}</span>
+                  <span role="cell" className="text-sm tabular-nums text-fg-muted lg:text-right">{money(currency, l.unitPrice)}</span>
+                  <span role="cell" className="col-span-2 lg:col-span-1 lg:text-right">
+                    {view.canPart && l.left > 0 ? <input aria-label={`Quantity of ${l.description} to invoice`} type="number" inputMode="decimal" min={0} max={l.left} step="any" className={`${fieldClass} w-24`} value={counts[l.orderItemId] ?? ''} onChange={(e) => setCounts((c) => ({ ...c, [l.orderItemId]: e.target.value }))} /> : null}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
           <PreviewLine shown={shown} currency={currency} />
           {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="part-problem">{problem}</p>}
           <div className="flex flex-wrap gap-2">

@@ -397,7 +397,7 @@ export class RouteService {
       .where(and(eq(routeParLevels.companyId, companyId), eq(routeParLevels.routeId, routeId)))
       .orderBy(asc(products.name), asc(routeParLevels.productId))
       .limit(500);
-    return rows.map((r) => ({ productId: r.productId, productName: r.name, sku: r.sku, unitName: r.unitName ?? 'unit', decimals: r.decimals ?? 3, quantity: r.quantity }));
+    return rows.map((r) => ({ productId: r.productId, productName: r.name, sku: r.sku, unitName: r.unitName ?? '', decimals: r.decimals ?? 3, quantity: r.quantity }));
   }
 
   /** Replaces the usual stock of a route with the list given (each product once, a quantity that fits its unit). */

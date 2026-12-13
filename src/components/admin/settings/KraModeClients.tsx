@@ -17,7 +17,7 @@ export function KraCompanyModeClient({ companyPromise, embedded = false, onSaved
   if (!res.ok) return <LoadFailed error={res.error} />;
   const intro = 'Used for every branch that does not act independently. If no company mode is configured and enabled, KRA transmission is refused for those branches.';
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       {embedded ? <p className="text-sm text-fg-muted">{intro}</p> : <PageHeader title="Company mode" intro={intro} />}
       <div className={embedded ? '' : cardClass}>
         <KraConfigForm scope="company" initial={res.data.company} label="Company" onSave={saveCompanyKraConfigAction} onSaved={onSaved} />
@@ -53,7 +53,7 @@ function BranchModes({ first, company, embedded, onSaved, branchesHref }: { firs
   const companyMode = company?.mode ?? null;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       {embedded ? <p className="text-sm text-fg-muted">{intro}</p> : <PageHeader title="Branch modes" intro={intro} />}
       <div className="max-w-sm">
         <label htmlFor="kra-branch-search" className="sr-only">

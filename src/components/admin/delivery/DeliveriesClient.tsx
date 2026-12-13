@@ -43,7 +43,7 @@ export function DeliveriesClient() {
   });
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Deliveries" intro="What is being got ready and sent to customers. Make a delivery from an order; it can carry all of the order or only what is ready, and the rest goes on another." />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[16rem_1fr]">
         <ChoicePicker label="State" source="delivery-statuses" choice={status} onChoice={setStatus} placeholder="All states" clearable />

@@ -16,6 +16,10 @@ export interface CollectInput {
   reference: string;
   /** One key for one attempt: a retry finds the receipt already made. */
   key: string;
+  /** An M-Pesa payment made to the till that Safaricom confirmed, picked from what came in or found by its code. */
+  paymentId?: string;
+  /** Taken on a code that could not be confirmed (the server asks for the person's permission). */
+  unverified?: boolean;
 }
 
 function amountOf(raw: unknown): number {
@@ -34,15 +38,17 @@ export function readCollect(raw: unknown): { ok: true; collect: CollectInput } |
   if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) return { ok: false, error: 'An amount has at most two decimals.' };
   if (typeof r.key !== 'string' || !UUID.test(r.key)) return { ok: false, error: 'This payment could not be told apart from another. Start it again.' };
   const reference = typeof r.reference === 'string' ? r.reference.trim().slice(0, 80) : '';
-  return { ok: true, collect: { visitId: r.visitId, methodId: r.methodId, amount: money(amount), reference, key: r.key } };
+  if (r.paymentId !== undefined && r.paymentId !== '' && !isId(r.paymentId)) return { ok: false, error: 'That M-Pesa payment could not be read.' };
+  const paymentId = isId(r.paymentId) ? r.paymentId : undefined;
+  return { ok: true, collect: { visitId: r.visitId, methodId: r.methodId, amount: money(amount), reference, key: r.key, ...(paymentId === undefined ? {} : { paymentId }), ...(r.unverified === true ? { unverified: true } : {}) } };
 }
 
 /** Why money cannot be collected now, or null: the customer owes something, and no more than that is taken. */
-export function collectProblem(f: { dayStatus: string; visitStatus: string; customerName: string; owed: number; amount: number; offline?: boolean }): string | null {
+export function collectProblem(f: { dayStatus: string; visitStatus: string; customerName: string; owed: number; amount: number; offline?: boolean; /** The company takes more than is owed (the default): the extra is held on the customer's account and flagged. */ acceptExtra?: boolean }): string | null {
   if (f.dayStatus !== 'out') return 'Money is collected while the day is out on the route.';
   if (f.visitStatus !== 'arrived') return `Arrive at ${f.customerName} before collecting from them.`;
   // Money already handed over with no signal is taken in whatever the customer owes now; the difference is flagged, not refused.
-  if (f.offline === true) return null;
+  if (f.offline === true || f.acceptExtra === true) return null;
   if (f.owed <= 0) return `${f.customerName} owes nothing, so there is nothing to collect.`;
   if (f.amount > f.owed + 1e-9) return `${f.customerName} owes ${String(money(f.owed))}: you cannot collect more than that.`;
   return null;

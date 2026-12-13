@@ -71,3 +71,18 @@ export async function closeShiftRight(page: Page): Promise<void> {
   await close.getByRole('button', { name: 'Close shift' }).click();
   await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
 }
+
+/** Turns selling other units (a box, a pack) at the counter on or off in the Cash Sales settings, and waits until it is saved. */
+export async function sellOtherUnits(page: Page, on: boolean): Promise<void> {
+  await gotoAdmin(page, '/admin/settings/sales/cash-sales', 'Cash Sales');
+  const choice = page.getByRole('radio', { name: on ? 'Pieces and other units' : 'Pieces only' });
+  await expect(choice).toBeVisible({ timeout: 60_000 });
+  if (await choice.isChecked()) return;
+  await expect(async () => {
+    await page.locator('label', { hasText: on ? 'Pieces and other units' : 'Pieces only' }).click({ timeout: 3000 });
+    const save = page.locator('section').filter({ has: page.getByRole('heading', { name: 'How the counter is shown' }) }).getByRole('button', { name: 'Save', exact: true });
+    await expect(save).toBeEnabled({ timeout: 3000 });
+    await save.click();
+    await expect(page.getByText(/Saved\. Tills show this/)).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
+}

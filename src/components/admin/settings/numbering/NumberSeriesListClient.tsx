@@ -63,7 +63,7 @@ function SeriesList({ first, may }: { first: FirstPage; may: boolean }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Number series"
         intro="A series decides how documents are numbered: the pattern, the range, when it restarts, and whether gaps are allowed. Tax invoices, credit notes and receipts must be gap-free."

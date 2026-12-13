@@ -61,6 +61,7 @@ export function toCategory(row: CategoryRow, productCount?: number): Category {
     isActive: row.isActive,
     displayOrder: row.displayOrder,
     parentId: row.parentId ?? null,
+    hsCode: row.hsCode ?? null,
     productCount,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
@@ -130,6 +131,7 @@ export function toProduct(row: ProductJoined): Product {
     // products whose category was deleted still render correctly.
     category: row.categoryLabel ?? row.categoryName,
     brand: row.brand ?? undefined,
+    hsCode: row.hsCode ?? null,
     itemTypeId: row.itemTypeId,
     // Defensive: the FK guarantees a match, but a null here would be a data
     // integrity failure worth surfacing rather than rendering as "undefined".
@@ -152,6 +154,7 @@ export function toProduct(row: ProductJoined): Product {
     volumeLitres: optionalNum(row.volumeLitres),
     baseUnitId: row.baseUnitId,
     baseUnitCode: row.baseUnitCode ?? '',
+    tracking: row.tracking,
     baseUnitName: row.baseUnitName ?? '',
     baseUnitDecimals: row.baseUnitDecimals ?? 0,
     specifications: row.specifications ?? [],
@@ -265,6 +268,7 @@ export function productToRow(product: Product): ProductInsert {
     categoryId: null,
     categoryName: product.category,
     brand: product.brand ?? null,
+    hsCode: product.hsCode ?? null,
     itemTypeId: product.itemTypeId,
     isSellable: product.isSellable,
     showOnWebShop: product.showOnWebShop,

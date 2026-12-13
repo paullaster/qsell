@@ -1,3 +1,4 @@
+import { heldUnreconciled } from './unreconciled-receipts';
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { bankAccounts, bankLedgerEntries, bankReconciliations, bankStatementLines, glAccountBalances } from '@/server/db/drizzle/schema';
@@ -87,6 +88,8 @@ export class BankReconciliationService {
       outstandingNet: out?.n ?? '0',
       outstandingCount: out?.c ?? 0,
       glBalance: gl?.n ?? '0',
+      // Received and in the books, but held in the unreconciled receipts account until the statement shows it.
+      heldUnreconciled: await heldUnreconciled(this.db, bankAccountId, statementDate),
     };
   }
 

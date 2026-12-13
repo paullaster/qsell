@@ -31,7 +31,7 @@ function TransfersView({ first, may }: { first: FirstPage; may: boolean }) {
   });
 
   return (
-    <div className="max-w-6xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Stock transfers"
         intro="Moving stock from one location to another. The stock leaves the sender when the transfer is sent, is on its way until it is received, and what does not arrive is written off or sent back. The company owns the same stock throughout, except for a loss."

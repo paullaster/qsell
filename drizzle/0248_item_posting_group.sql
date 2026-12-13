@@ -1,0 +1,3 @@
+ALTER TABLE "products" ADD COLUMN "product_posting_group_id" uuid;--> statement-breakpoint
+ALTER TABLE "products" ADD CONSTRAINT "products_product_posting_group_id_product_posting_groups_id_fk" FOREIGN KEY ("product_posting_group_id") REFERENCES "public"."product_posting_groups"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "products_posting_group_idx" ON "products" USING btree ("product_posting_group_id") WHERE "products"."product_posting_group_id" IS NOT NULL;

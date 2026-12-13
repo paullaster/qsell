@@ -95,6 +95,7 @@ export function OfflineSellForm({ pack, visit, stock, creditRoom, customer, onWr
               <input className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} aria-label="Payment reference" autoComplete="off" />
             </label>
           ) : null}
+          {method?.kind === 'mobile_money' ? <p className="text-xs text-fg-muted">The code is checked with Safaricom when it is sent. A code that cannot be confirmed is charged to you if the till&apos;s bank statement does not have it.</p> : null}
           {Number.isFinite(paid) && paid > state.total ? <p className="text-sm text-fg-muted" data-testid="offline-change">Change to give {kes(round2(paid - state.total))}</p> : null}
         </div>
       ) : null}

@@ -31,7 +31,7 @@ function Floats({ data }: { data: Data }) {
     else router.refresh();
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Petty cash" intro="Cash kept for small payments. Each float has one person looking after it, limits, and a level it is topped back up to." actions={data.can.manage ? <button type="button" className={primaryClass} onClick={() => setEditing(true)}>New float</button> : undefined} />
       <Message notice={notice} />
       {editing ? <FloatForm onDone={() => { setEditing(false); router.refresh(); }} /> : null}

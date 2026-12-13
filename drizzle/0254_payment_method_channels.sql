@@ -1,0 +1,1 @@
+ALTER TABLE "payment_methods" ADD COLUMN "channels" jsonb DEFAULT '["cash_sale","web_shop","van_sales","delivery_door","back_office"]'::jsonb NOT NULL;

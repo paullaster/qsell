@@ -40,6 +40,7 @@ export function OfflineCollectForm({ pack, owed, customer, onWrite, onCancel }: 
           <input className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} aria-label="Payment reference" autoComplete="off" />
         </label>
       ) : null}
+      {method?.kind === 'mobile_money' ? <p className="text-xs text-fg-muted">The code is checked with Safaricom when it is sent. A code that cannot be confirmed is charged to you if the till&apos;s bank statement does not have it.</p> : null}
       {amount.trim() !== '' && problem !== null ? <p role="alert" className="text-sm text-red-700">{problem}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy || problem !== null}>Take the payment</button>

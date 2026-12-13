@@ -70,11 +70,11 @@ describe.skipIf(url === undefined || url === '')('selling from the van (database
   };
 
   /** A day that is out with 20 on the van, two customers (a cash one and one with a credit account), and the rep standing at the first. */
-  const outDay = async (over: { limits?: Partial<typeof noLimits>; mode?: string; arrive?: boolean; stock?: number } = {}) => {
+  const outDay = async (over: { limits?: Partial<typeof noLimits>; mode?: string; arrive?: boolean; stock?: number; maxCash?: number } = {}) => {
     const mode = over.mode ?? 'van_sell';
     const user = await person();
     const rep = await c.salesReps.create(companyId, actor, { userId: user.id, phone: '', homeBranchId: null, modes: ['van_sell', 'pre_sell'], limits: { ...noLimits, ...over.limits } });
-    const van = mode === 'pre_sell' ? null : await c.vans.create(companyId, actor, { name: name('SVan'), branchId, vehicleId: null, cashAccountId: null, maxCash: null });
+    const van = mode === 'pre_sell' ? null : await c.vans.create(companyId, actor, { name: name('SVan'), branchId, vehicleId: null, cashAccountId: null, maxCash: over.maxCash ?? null });
     const route = await c.salesRoutes.create(companyId, actor, { code: `S${tag}${String(next())}`.toUpperCase(), name: name('SRoute'), branchId, mode, defaultVanId: van?.id ?? null, defaultRepId: rep.id });
     const a = await customer();
     const b = await customer({ accountType: 'credit', creditLimit: '100000', paymentTermDays: 30, email: `sl-${randomUUID().slice(0, 8)}@sale.test`, phone: '0711000777', street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'Kenya' });
@@ -381,6 +381,22 @@ describe.skipIf(url === undefined || url === '')('selling from the van (database
       expect(await bad("kind = 'barter'")).toContain('van_day_orders_kind_chk');
       expect(await bad('total = -1')).toContain('van_day_orders_total_chk');
       expect(await refusedBy(db.insert(schema.vanDayOrders).values({ companyId, dayId: s.day.id, visitId: s.v1?.id ?? '', orderId: made.orderId, kind: 'cash', total: '1', createdBy: 'x' }))).toContain('van_day_orders_order_uidx');
+    });
+  });
+
+  describe('the van\'s cash limit', () => {
+    it('lets a cash sale go over the limit when the company only warns, and refuses it when the company stops sales', async () => {
+      const s = await outDay({ maxCash: 250 });
+      const before = await c.vanSalesSettings.screen(companyId);
+      await sell(s, { tenders: pay(200) });
+      const stop = await c.vanSalesSettings.save(companyId, actor, { ...before.settings, cashLimitRule: 'stop' }, before.version, reason);
+      try {
+        const float = (await c.vanCash.forDay(companyId, s.day.id))?.cash ?? 0;
+        const room = 250 - float;
+        await expect(sell(s, { tenders: pay(Math.max(room, 0) + 100) })).rejects.toThrow('over its limit');
+      } finally {
+        await c.vanSalesSettings.save(companyId, actor, { ...stop.settings, cashLimitRule: 'warn' }, stop.version, reason);
+      }
     });
   });
 });

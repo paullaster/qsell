@@ -16,7 +16,7 @@ const CHANNEL_WORDS: Record<string, string> = { print: 'Printed', download: 'Dow
 
 export function PrintHistoryClient({ firstPromise }: { firstPromise: Promise<FirstPage> }) {
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the printouts" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>

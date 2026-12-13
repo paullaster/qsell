@@ -1709,6 +1709,279 @@
       "when": 1796392542941,
       "tag": "0243_email_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1796448159186,
+      "tag": "0244_item_card_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1796452339407,
+      "tag": "0245_item_barcodes",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1796490820348,
+      "tag": "0246_item_replenishment",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1796494456861,
+      "tag": "0247_item_document_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1796497150888,
+      "tag": "0248_item_posting_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1796502617043,
+      "tag": "0249_credit_note_line_product_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1796533339077,
+      "tag": "0250_unit_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1796535131417,
+      "tag": "0251_price_list_unit_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1796547537205,
+      "tag": "0252_shop_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1796591412996,
+      "tag": "0253_hs_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1796592312630,
+      "tag": "0254_payment_method_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1796592651606,
+      "tag": "0255_counter_prompts",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1796615865255,
+      "tag": "0256_till_other_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1796617257989,
+      "tag": "0257_received_payment_payer_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1796619004061,
+      "tag": "0258_staff_debtors_and_unverified_mpesa",
+      "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1796647122881,
+      "tag": "0259_unverified_for_collections_and_offline",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1796647340659,
+      "tag": "0260_van_cash_and_payment_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1796652229996,
+      "tag": "0261_stock_adjustments",
+      "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1796671229975,
+      "tag": "0262_posting_group_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1796695976552,
+      "tag": "0263_receiving_worksheet",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1796699222951,
+      "tag": "0264_receiving_rules_and_approvals",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796700461025,
+      "tag": "0265_receiving_charges_and_bond",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796701029803,
+      "tag": "0266_excise_stamps_and_containers",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1796710833870,
+      "tag": "0267_receiving_evidence_and_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1796711314067,
+      "tag": "0268_bank_posting_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1796714091266,
+      "tag": "0269_unreconciled_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1796721514459,
+      "tag": "0270_bank_group_exchange_difference",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1796724873027,
+      "tag": "0271_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1796732999380,
+      "tag": "0272_proforma_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1796733801202,
+      "tag": "0273_po_line_tax_and_discount",
+      "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1796759630072,
+      "tag": "0274_proforma_document_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1796787008017,
+      "tag": "0275_po_line_unit_size",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1797110511615,
+      "tag": "0276_bin_path_collation",
+      "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797112828009,
+      "tag": "0277_bin_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797114601546,
+      "tag": "0278_count_two_person",
+      "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1797115833806,
+      "tag": "0279_return_lot",
+      "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1797147723361,
+      "tag": "0280_sale_line_batch",
+      "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "7",
+      "when": 1797158825016,
+      "tag": "0281_handling_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1797160096460,
+      "tag": "0282_access_grant_steps",
+      "breakpoints": true
     }
   ]
 }

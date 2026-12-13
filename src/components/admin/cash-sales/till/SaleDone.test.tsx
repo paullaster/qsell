@@ -23,7 +23,7 @@ const sale: SaleSummary = {
   changeDue: 0,
   customerName: 'Walk-in',
   at: '2026-11-25T08:00:00Z',
-  lines: [{ name: 'Cable', quantity: 1, unitPrice: 500, total: 500, discount: 0 }],
+  lines: [{ name: 'Cable', quantity: 1, unitPrice: 500, total: 500, discount: 0, sold: { quantity: 1, unit: 'M', unitPrice: 500 } }],
   discount: 0,
   tenders: [],
 };
@@ -69,6 +69,16 @@ describe('the printed till receipt', () => {
     expect(logo?.compareDocumentPosition(printed().querySelector('h1') as Node)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it('shows each item, and under it the quantity, the unit it was sold in, the price per unit and the line total, with no cross between them', () => {
+    const boxed: SaleSummary = { ...sale, lines: [{ name: 'Cable', quantity: 24, unitPrice: 20.83, total: 500, discount: 0, sold: { quantity: 2, unit: 'BOX', unitPrice: 250 } }, { name: 'Tape', quantity: 1, unitPrice: 100, total: 100, discount: 0, sold: { quantity: 1, unit: '', unitPrice: 100 } }] };
+    render(<SaleDone sale={boxed} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
+    const rows = Array.from(printed().querySelectorAll('.row')).map((r) => r.textContent);
+    expect(rows[0]).toMatch(/^2 BOX KES\s?250(\.00)?KES\s?500(\.00)?$/);
+    expect(rows[1]).toMatch(/^1 KES\s?100(\.00)?KES\s?100(\.00)?$/);
+    expect(printed().textContent).not.toMatch(/ x /);
+    expect(printed().textContent).not.toContain('×');
   });
 
   it('leaves the customer line off for the walk-in customer and shows a named customer', () => {

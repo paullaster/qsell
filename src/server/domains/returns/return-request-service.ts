@@ -1,3 +1,4 @@
+import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { orders, returnRequests } from '@/server/db/drizzle/schema';
@@ -19,7 +20,7 @@ export interface ReturnRequestRow {
   orderNumber: string;
   customerName: string;
   at: string;
-  lines: { productId: string; description: string; quantity: number }[];
+  lines: { productId: string; description: string; quantity: number; /** The unit of measure of the item, for its own column. */ unit: string }[];
   reasonCode: string;
   note: string | null;
   status: string;
@@ -41,14 +42,15 @@ export class ReturnRequestService {
   ) {}
 
   /** What a customer may ask to send back from this order now, and the requests already made on it. Null when the order cannot be returned at all. */
-  async formFor(orderId: string): Promise<{ eligible: boolean; why: string | null; lines: { productId: string; description: string; remaining: number; unitPrice: number }[]; requests: ReturnRequestRow[] }> {
+  async formFor(orderId: string): Promise<{ eligible: boolean; why: string | null; lines: { productId: string; description: string; remaining: number; unitPrice: number; unit: string }[]; requests: ReturnRequestRow[] }> {
     const requests = await this.ofOrder(orderId);
     const [order] = await this.db.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId)).limit(1);
     if (order === undefined) return { eligible: false, why: 'This order was not found.', lines: [], requests };
     if (!ORDER_STATES_THAT_MAY_RETURN.includes(order.status)) return { eligible: false, why: 'Goods can be sent back once the order is on its way to you.', lines: [], requests };
     const view = await this.credits().creditableForOrder(orderId);
     if (!view.hasTaxInvoice) return { eligible: false, why: 'This order has no invoice yet.', lines: [], requests };
-    const lines = view.lines.filter((l) => l.remainingQuantity > 0).map((l) => ({ productId: l.productId, description: l.description, remaining: l.remainingQuantity, unitPrice: l.unitPrice }));
+    const units = await baseUnitCodes(this.db, view.lines.map((l) => l.productId));
+    const lines = view.lines.filter((l) => l.remainingQuantity > 0).map((l) => ({ productId: l.productId, description: l.description, remaining: l.remainingQuantity, unitPrice: l.unitPrice, unit: l.unit?.code ?? units.get(l.productId) ?? '' }));
     if (lines.length === 0) return { eligible: false, why: 'Everything on this order has already been returned.', lines: [], requests };
     if (requests.some((r) => r.status === 'requested')) return { eligible: false, why: 'Your request is with the shop. You can withdraw it below.', lines, requests };
     return { eligible: true, why: null, lines, requests };
@@ -108,7 +110,8 @@ export class ReturnRequestService {
       const sold = await this.db.execute<{ order_id: string; product_id: string; name: string }>(sql`SELECT order_id, product_id, product_name AS name FROM order_items WHERE order_id IN (${sql.join(orderIds.map((i) => sql`${i}`), sql`, `)})`);
       for (const n of sold) names.set(`${n.order_id}:${n.product_id}`, n.name);
     }
-    return [...found].map((r) => ({ id: r.id, orderId: r.order_id, orderNumber: r.order_number, customerName: r.customer_name ?? '', at: r.at, lines: r.lines.map((l) => ({ productId: l.productId, description: names.get(`${r.order_id}:${l.productId}`) ?? names.get(l.productId) ?? 'An item', quantity: l.quantity })), reasonCode: r.reason_code, note: r.note, status: r.status, decisionNote: r.decision_note, creditNoteNo: r.credit_note_no }));
+    const units = await baseUnitCodes(this.db, ids);
+    return [...found].map((r) => ({ id: r.id, orderId: r.order_id, orderNumber: r.order_number, customerName: r.customer_name ?? '', at: r.at, lines: r.lines.map((l) => ({ productId: l.productId, description: names.get(`${r.order_id}:${l.productId}`) ?? names.get(l.productId) ?? 'An item', quantity: l.quantity, unit: units.get(l.productId) ?? '' })), reasonCode: r.reason_code, note: r.note, status: r.status, decisionNote: r.decision_note, creditNoteNo: r.credit_note_no }));
   }
 
   /** The shop accepts: the credit note is issued with the goods expected back. A credit that needs an approver waits for one, and the request says so. */

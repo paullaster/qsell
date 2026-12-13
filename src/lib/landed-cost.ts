@@ -3,6 +3,7 @@
 export const LANDED_KINDS = [
   { id: 'freight', label: 'Freight' },
   { id: 'duty', label: 'Import duty' },
+  { id: 'excise', label: 'Excise duty' },
   { id: 'insurance', label: 'Insurance' },
   { id: 'handling', label: 'Clearing and handling' },
   { id: 'other', label: 'Another charge' },
@@ -14,12 +15,37 @@ export const LANDED_STATUS: Record<'draft' | 'posted' | 'cancelled', { label: st
   cancelled: { label: 'Cancelled', tone: 'gray' },
 };
 
+export type LandedMethod = 'value' | 'quantity' | 'weight' | 'volume';
+
+export const LANDED_METHODS: readonly { id: LandedMethod; label: string; short: string }[] = [
+  { id: 'value', label: 'By the value of the goods', short: 'Their value' },
+  { id: 'quantity', label: 'By the quantity of the goods', short: 'Their quantity' },
+  { id: 'weight', label: 'By the weight of the goods', short: 'Their weight' },
+  { id: 'volume', label: 'By the volume of the goods', short: 'Their volume' },
+];
+
+export const isLandedMethod = (v: unknown): v is LandedMethod => LANDED_METHODS.some((m) => m.id === v);
+
+/** What each line counts for when a charge is spread: its value, its quantity, its weight (kg) or its volume (litres), all from the base unit. */
+export function shareWeight(method: LandedMethod, l: { quantity: number; unitCost: number; weightKg: number | null; volumeLitres: number | null }): number {
+  if (method === 'quantity') return l.quantity;
+  if (method === 'weight') return l.quantity * (l.weightKg ?? 0);
+  if (method === 'volume') return l.quantity * (l.volumeLitres ?? 0);
+  return l.quantity * l.unitCost;
+}
+
+/** Why a charge cannot be spread that way: no item on the note has a weight or volume to spread it by. Null when it can. */
+export function spreadProblem(method: LandedMethod, weights: readonly number[]): string | null {
+  if ((method === 'weight' || method === 'volume') && !weights.some((w) => w > 0)) return `None of the goods on this note has a ${method === 'weight' ? 'weight' : 'volume'} set on its item card, so a charge cannot be spread by ${method}. Spread it by value or quantity, or set it first.`;
+  return null;
+}
+
 export interface LandedCostForm {
   kind: string;
   description: string;
   reference: string;
   amount: string;
-  method: 'value' | 'quantity';
+  method: LandedMethod;
 }
 
 export function checkLandedCost(f: LandedCostForm): Record<string, string> {

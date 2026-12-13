@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeSalesOrder, makeTradeCustomer } from './support/storefront-fixtures';
+import { quickAdd } from './support/selling-kit';
 
 /** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
 async function pick(page: Page, field: Locator, text: string): Promise<void> {
@@ -52,13 +53,13 @@ test.describe('sales invoices', () => {
     await expect(detail.getByTestId('invoice-summary')).toContainText('Balance due');
     await expect(detail.getByTestId('invoice-summary')).toContainText('Invoice total');
     if (testInfo.project.name === 'desktop') {
-      for (const name of ['Item', 'Quantity', 'Unit price', 'Line total']) await expect(detail.getByRole('columnheader', { name })).toBeVisible();
+      for (const name of ['Item', 'Quantity', 'Unit price', 'Amount']) await expect(detail.getByRole('columnheader', { name })).toBeVisible();
     }
     const invoiceLine = detail.getByTestId('invoice-line').first();
     await expect(invoiceLine).toContainText(productName);
-    await expect(invoiceLine).toContainText('Quantity');
-    await expect(invoiceLine).toContainText('Unit price');
-    await expect(invoiceLine).toContainText('Line total');
+    // Each line carries its quantity, its price and its amount; the column names are on the header (desktop) and the line reads "2 PCS × price" on a phone.
+    await expect(invoiceLine).toContainText(/\d+(\.\d+)?\s*\S*/);
+    await expect(invoiceLine).toContainText(/KES\s*[\d,]+\.\d\d/);
     await expect(detail.getByTestId('invoice-totals')).toContainText('Total');
     await expect(detail.getByTestId('invoice-balance')).toContainText(/KES\s*[\d,]+\.\d\d/);
     await expect(page.getByRole('link', { name: `Open order ${orderNumber}` })).toBeVisible();
@@ -78,7 +79,9 @@ test.describe('sales invoices', () => {
 
     // The order has its invoice now: it is no longer offered, and a kind with none shows nothing.
     await expect(page.getByRole('combobox', { name: 'Order to invoice' })).toBeVisible();
-    await page.locator('label').filter({ hasText: /^Proforma$/ }).click();
+    // A proforma invoice is not an invoice of an order, so the list has no such kind.
+    await expect(page.locator('label').filter({ hasText: /^Proforma$/ })).toHaveCount(0);
+    await page.locator('label').filter({ hasText: /^Delivery$/ }).click();
     await expect(page.getByTestId('invoices-empty')).toBeVisible({ timeout: 30_000 });
     await noNativeSelect(page);
   });
@@ -99,7 +102,7 @@ test.describe('sales invoices', () => {
     const form = page.getByRole('form', { name: 'New sales invoice' });
     await pick(page, form.getByRole('combobox', { name: /Customer/ }), customer);
     await expect(form.getByTestId('credit-position')).toContainText('credit account on 14 days', { timeout: 30_000 });
-    await pick(page, form.getByRole('combobox', { name: 'Add a product' }), productName);
+    await quickAdd(form, productName);
     await form.getByLabel(`Quantity of ${productName}`).fill('2');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
@@ -122,7 +125,7 @@ test.describe('sales invoices', () => {
     const second = page.getByRole('form', { name: 'New sales invoice' });
     await pick(page, second.getByRole('combobox', { name: /Customer/ }), small);
     await expect(second.getByTestId('credit-position')).toContainText('Limit', { timeout: 30_000 });
-    await pick(page, second.getByRole('combobox', { name: 'Add a product' }), productName);
+    await quickAdd(second, productName);
     await second.getByLabel(`Quantity of ${productName}`).fill('3');
     await second.getByRole('button', { name: 'Issue invoice' }).click();
     await expect(second.getByTestId('order-problem')).toContainText('would exceed the credit limit', { timeout: 60_000 });

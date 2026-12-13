@@ -28,12 +28,14 @@ import {
   statusChoice,
 } from '@/lib/order-admin';
 import { has, orElse } from '@/lib/values';
+import { confirmationRefusal } from '@/lib/invoice-gate';
 import { nationalPhone, sameMobile } from '@/lib/phone';
-import { lineDisplay, lineFromRow, quantityWords } from '@/lib/unit-rules';
+import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { shownPaymentReference } from '@/lib/paymentReference';
 import type { Choice } from '@/lib/payment-options';
 import type { Order, OrderStatus } from '@/types/index';
 import { OrderStatusBadge } from './OrderStatusBadge';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useWhen } from '@/components/business-time';
 
 export interface FulfilmentChange {
@@ -55,7 +57,7 @@ interface Props {
   notice: string | null;
   onClose: () => void;
   onPreview: () => void;
-  onInvoice: (action: 'download' | 'email', type: 'tax_invoice' | 'proforma' | 'delivery_invoice') => void;
+  onInvoice: (action: 'download' | 'email', type: 'tax_invoice' | 'delivery_invoice') => void;
   onSave: (change: FulfilmentChange) => void;
   onCancel: (reason: string) => void;
   /** Something in the panels below changed the order's money or approval: the list is read again. */
@@ -135,6 +137,8 @@ export function OrderDetailsModal({
   const [notes, setNotes] = useState(order.internalNotes ?? '');
   const [cancelReason, setCancelReason] = useState('Customer requested order cancellation');
   const held = heldForApproval(order);
+  // No tax invoice before the sale is confirmed, whatever the channel. A cancelled order's earlier invoice stays readable; the server decides.
+  const invoiceRefusal = confirmationRefusal(order, order.status === 'cancelled' || order.status === 'failed');
   // Delivery billed apart from the goods has an invoice of its own; the buttons for it show only then.
   const [deliveryInvoice, setDeliveryInvoice] = useState(false);
   useEffect(() => {
@@ -273,62 +277,20 @@ export function OrderDetailsModal({
         <section id="order-items" aria-labelledby="order-items-title" className="scroll-mt-16 space-y-3">
           <h3 id="order-items-title" className="text-base font-bold text-fg-strong">What was bought</h3>
         <section className="space-y-2" aria-label="Line items">
-          <h4 className="text-xs font-bold tracking-wider text-fg-strong uppercase">
-            Itemized Line Items ({order.items.length})
-          </h4>
-          <ul className="space-y-2 sm:hidden">
-            {order.items.map((item) => (
-              <li
-                key={`${item.productId}:${item.unitId ?? ''}:${String(item.quantity)}`}
-                className="rounded-xl border border-line bg-surface p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-medium text-fg-strong">{item.productName}</div>
-                  <ProductEditLink productId={item.productId} name={item.productName} canEdit={canEditProducts} />
-                </div>
-                <div className="font-mono text-[10px] text-fg-muted">{item.sku}</div>
-                <div className="mt-1 font-mono">
-                  {quantityWords(lineFromRow(item))} ×{' '}
-                  {money(lineDisplay(lineFromRow(item)).unitPrice, order.currency)} ={' '}
-                  <strong>{money(item.totalPrice, order.currency)}</strong>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="hidden overflow-hidden rounded-xl border border-line bg-surface sm:block">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-line bg-surface-raised text-fg-muted">
-                <tr>
-                  <th className="px-4 py-2.5">Item &amp; SKU</th>
-                  <th className="px-4 py-2.5 text-right">Unit Price</th>
-                  <th className="px-4 py-2.5 text-center">Qty</th>
-                  <th className="px-4 py-2.5 text-right">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line text-fg">
-                {order.items.map((item) => (
-                  <tr key={`${item.productId}:${item.unitId ?? ''}:${String(item.quantity)}`}>
-                    <td className="px-4 py-3 font-medium text-fg-strong">
-                      <div className="flex items-start justify-between gap-2">
-                        <span>{item.productName}</span>
-                        <ProductEditLink productId={item.productId} name={item.productName} canEdit={canEditProducts} />
-                      </div>
-                      <div className="font-mono text-[10px] text-fg-muted">{item.sku}</div>
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono">
-                      {money(lineDisplay(lineFromRow(item)).unitPrice, order.currency)}
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono font-bold">
-                      {quantityWords(lineFromRow(item))}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-fg-strong">
-                      {money(item.totalPrice, order.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DocumentLines
+            label="What was bought"
+            money={(n) => money(n, order.currency)}
+            lines={order.items.map((item) => ({
+              name: item.productName,
+              sku: item.sku,
+              quantity: quantityParts(lineFromRow(item)).quantity,
+              unit: quantityParts(lineFromRow(item)).unit,
+              unitPrice: lineDisplay(lineFromRow(item)).unitPrice,
+              total: item.totalPrice,
+              aside: <ProductEditLink productId={item.productId} name={item.productName} canEdit={canEditProducts} />,
+              testId: 'order-line',
+            }))}
+          />
         </section>
 
         </section>
@@ -432,6 +394,7 @@ export function OrderDetailsModal({
         </section>
         <section id="order-documents" aria-labelledby="order-documents-title" className="scroll-mt-16 space-y-3">
           <h3 id="order-documents-title" className="text-base font-bold text-fg-strong">Invoices and documents</h3>
+        {invoiceRefusal === null ? (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Invoices">
           <button
             type="button"
@@ -442,17 +405,6 @@ export function OrderDetailsModal({
             <Printer className="h-3.5 w-3.5" aria-hidden />
             {invoiceBusy ? 'Generating…' : 'Tax Invoice PDF'}
           </button>
-          {isOrderPaid(order) ? null : (
-            <button
-              type="button"
-              disabled={invoiceBusy}
-              onClick={() => onInvoice('download', 'proforma')}
-              className={`${linkButton} bg-amber-600/20 text-amber-800 hover:bg-amber-600/30`}
-            >
-              <Printer className="h-3.5 w-3.5" aria-hidden />
-              Proforma PDF
-            </button>
-          )}
           <button
             type="button"
             disabled={invoiceBusy}
@@ -462,17 +414,6 @@ export function OrderDetailsModal({
             <Mail className="h-3.5 w-3.5" aria-hidden />
             Email Tax Invoice
           </button>
-          {isOrderPaid(order) ? null : (
-            <button
-              type="button"
-              disabled={invoiceBusy}
-              onClick={() => onInvoice('email', 'proforma')}
-              className={`${linkButton} bg-amber-600/10 text-amber-800 hover:bg-amber-600/20`}
-            >
-              <Mail className="h-3.5 w-3.5" aria-hidden />
-              Email Proforma
-            </button>
-          )}
           {deliveryInvoice ? (
             <>
               <button
@@ -504,6 +445,9 @@ export function OrderDetailsModal({
             Preview
           </button>
         </div>
+        ) : (
+          <p className="text-sm text-fg-muted" data-testid="invoice-not-yet">{invoiceRefusal}</p>
+        )}
 
         <OrderDocumentsPanel key={`docs-${order.id}`} orderId={order.id} />
         <OrderCreditNotesPanel key={`cn-${order.id}`} orderId={order.id} />

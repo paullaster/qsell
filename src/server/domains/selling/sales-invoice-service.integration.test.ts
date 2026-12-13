@@ -116,7 +116,9 @@ describe.skipIf(url === undefined || url === '')('sales invoices (database)', ()
     const second = await c.salesInvoices.page({ query: owner.name, cursor: first.nextCursor });
     expect(second.rows.map((r) => r.invoiceNumber)).toEqual([numbers[0]]);
     expect(second.nextCursor).toBeNull();
-    expect((await c.salesInvoices.page({ query: owner.name, kind: 'proforma' })).rows).toEqual([]);
+    expect((await c.salesInvoices.page({ query: owner.name, kind: 'delivery_invoice' })).rows).toEqual([]);
+    // A proforma is not a kind of invoice of an order, so asking for it narrows nothing instead of listing legacy rows.
+    expect((await c.salesInvoices.page({ query: owner.name, kind: 'proforma' as never })).rows.every((r) => r.kind !== 'proforma')).toBe(true);
     if (last === null) throw new Error('no order');
     const send = vi.spyOn(c.email, 'send').mockResolvedValue({ ok: true } as never);
     try {

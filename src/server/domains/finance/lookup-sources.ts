@@ -1,7 +1,7 @@
-import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { APPLIES_ANYWHERE } from '@/server/kernel/reason-codes/lookup-sources';
 import { LIMIT_MODES } from '@/lib/refund-limits-form';
-import { bankAccounts, customers, glAccounts, paymentMethods, paymentProviderConfigs, reasonCodes } from '@/server/db/drizzle/schema';
+import { bankAccounts, bankPostingGroups, customerPostingGroups, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, products, reasonCodes, staffPostingGroups, users, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
 import { ADJUSTMENT_STATUS, CHEQUE_STATUS, RECEIPT_STATUS, REFUND_FILE_STATUS, REFUND_STATUS, statusChoices } from '@/lib/finance-statuses';
 import { METHOD_KINDS, labelOf } from '@/lib/payment-options';
 import { AUTO_APPLY_MODES, CREDIT_NOTE_MODES, OVERPAYMENT_MODES } from '@/lib/wallet-policy';
@@ -81,6 +81,7 @@ const methodSource = (key: string, permission: PermissionKey, usedFor: 'customer
         bankOpen,
         sql`${paymentMethods.usableFor} @> ${JSON.stringify([usedFor])}::jsonb`,
         ...(manualRefundOnly ? [eq(paymentMethods.refundDestination, 'manual')] : []),
+        ...(usedFor === 'customer_receipt' ? [sql`${paymentMethods.channels} @> '["back_office"]'::jsonb`] : []),
       ];
     },
     toOption: (row) => {
@@ -390,13 +391,31 @@ const glPostingAccounts = (key: string, permission: PermissionKey, extra: (compa
     }),
   });
 
+/** The product posting groups of the company: what an item can be given on its card so its sales and stock post to that group's accounts. */
+const productPostingGroupSource = tableSource({
+  key: 'product-posting-groups',
+  permission: 'posting_setup:edit',
+  table: productPostingGroups,
+  id: productPostingGroups.id,
+  label: productPostingGroups.name,
+  searchColumns: [productPostingGroups.name, productPostingGroups.code],
+  select: { code: productPostingGroups.code },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(productPostingGroups.companyId, companyId)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+});
+
 export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
+  productPostingGroupSource,
   fixedChoices('gl-account-types', 'gl_accounts:read', ACCOUNT_TYPES),
   fixedChoices('gl-account-categories', 'gl_accounts:read', ACCOUNT_CATEGORIES),
   fixedChoices('gl-normal-balances', 'gl_accounts:read', NORMAL_BALANCES),
   fixedChoices('gl-dimension-rules', 'gl_accounts:read', DIMENSION_RULES),
   fixedChoices('fiscal-calendar-shapes', 'fiscal_calendar:edit', CALENDAR_SHAPES),
   glPostingAccounts('gl-accounts', 'gl_entries:read', () => []),
+  glPostingAccounts('pg-gl-accounts', 'posting_groups:assign_bank', () => []),
   glPostingAccounts('journal-accounts', 'journals:edit_draft', () => [eq(glAccounts.blocked, false)]),
   glPostingAccounts('setup-gl-accounts', 'posting_setup:edit', () => [eq(glAccounts.blocked, false)]),
   glPostingAccounts('liability-gl-accounts', 'finance_settings:edit', () => [eq(glAccounts.blocked, false), eq(glAccounts.category, 'liabilities')]),
@@ -447,6 +466,176 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   reasons('refund-return-reasons', 'refunds:record_return'),
   reasons('refund-file-reasons', 'refund_files:cancel'),
   methodSource('gift-card-methods', 'pricing:manage', 'customer_receipt', false),
+  methodSource('staff-repay-methods', 'staff_debtors:manage', 'customer_receipt', false),
+  tableSource({
+    key: 'staff-members',
+    permission: 'staff_debtors:manage',
+    table: users,
+    id: users.id,
+    label: users.name,
+    searchColumns: [users.name, users.email],
+    select: {},
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [sql`${users.role} <> 'customer'`];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+  }),
+  tableSource({
+    key: 'staff-posting-groups',
+    permission: 'staff_debtors:manage',
+    table: staffPostingGroups,
+    id: staffPostingGroups.id,
+    label: staffPostingGroups.name,
+    searchColumns: [staffPostingGroups.name, staffPostingGroups.code],
+    select: {},
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(staffPostingGroups.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+  }),
+  customerSource('pg-customers', 'posting_groups:assign'),
+  tableSource({
+    key: 'pg-vendors',
+    permission: 'posting_groups:assign',
+    table: vendors,
+    id: vendors.id,
+    label: vendors.legalName,
+    searchColumns: [vendors.legalName],
+    select: {},
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(vendors.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+  }),
+  tableSource({
+    key: 'pg-items',
+    permission: 'posting_groups:assign',
+    table: products,
+    id: products.id,
+    label: products.name,
+    searchColumns: [products.name, products.sku],
+    select: { sku: products.sku },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [isNull(products.deletedAt)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.sku), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-staff',
+    permission: 'posting_groups:assign',
+    table: users,
+    id: users.id,
+    label: users.name,
+    searchColumns: [users.name, users.email],
+    select: {},
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [sql`${users.role} <> 'customer'`];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+  }),
+  tableSource({
+    key: 'pg-customer-groups',
+    permission: 'posting_groups:assign',
+    table: customerPostingGroups,
+    id: customerPostingGroups.code,
+    label: customerPostingGroups.name,
+    searchColumns: [customerPostingGroups.name, customerPostingGroups.code],
+    select: { code: customerPostingGroups.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(customerPostingGroups.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-vendor-groups',
+    permission: 'posting_groups:assign',
+    table: vendorPostingGroups,
+    id: vendorPostingGroups.id,
+    label: vendorPostingGroups.name,
+    searchColumns: [vendorPostingGroups.name, vendorPostingGroups.code],
+    select: { code: vendorPostingGroups.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(vendorPostingGroups.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-item-groups',
+    permission: 'posting_groups:assign',
+    table: productPostingGroups,
+    id: productPostingGroups.id,
+    label: productPostingGroups.name,
+    searchColumns: [productPostingGroups.name, productPostingGroups.code],
+    select: { code: productPostingGroups.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(productPostingGroups.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-staff-groups',
+    permission: 'posting_groups:assign',
+    table: staffPostingGroups,
+    id: staffPostingGroups.id,
+    label: staffPostingGroups.name,
+    searchColumns: [staffPostingGroups.name, staffPostingGroups.code],
+    select: { code: staffPostingGroups.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(staffPostingGroups.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-bank-accounts',
+    permission: 'posting_groups:assign_bank',
+    table: bankAccounts,
+    id: bankAccounts.id,
+    label: bankAccounts.name,
+    searchColumns: [bankAccounts.name, bankAccounts.code],
+    select: { code: bankAccounts.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(bankAccounts.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-payment-methods',
+    permission: 'posting_groups:assign_bank',
+    table: paymentMethods,
+    id: paymentMethods.id,
+    label: paymentMethods.name,
+    searchColumns: [paymentMethods.name, paymentMethods.code],
+    select: { code: paymentMethods.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(paymentMethods.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
+  tableSource({
+    key: 'pg-bank-groups',
+    permission: 'posting_groups:assign_bank',
+    table: bankPostingGroups,
+    id: bankPostingGroups.id,
+    label: bankPostingGroups.name,
+    searchColumns: [bankPostingGroups.name, bankPostingGroups.code],
+    select: { code: bankPostingGroups.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(bankPostingGroups.companyId, companyId), eq(bankPostingGroups.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
   methodSource('refund-replacement-methods', 'refunds:record_return', 'customer_refund', true),
   fixedChoices('fx-currencies', 'exchange_rates:read', [
     ['USD', 'US dollar'], ['EUR', 'Euro'], ['GBP', 'Pound sterling'], ['UGX', 'Ugandan shilling'], ['TZS', 'Tanzanian shilling'], ['RWF', 'Rwandan franc'],

@@ -9,19 +9,27 @@ import {
   convertToOrderAction,
   convertToRfqAction,
   rejectRequisitionAction,
-  saveRequisitionAction,
+  saveRequisitionHeaderAction,
   submitRequisitionAction,
+  requisitionLineDefaultsAction,
   type requisitionAction,
 } from '@/server/domains/vendors/requisition-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { REQUISITION_STATUS, emptyRequisitionLine, estimatedTotalCents, type RequisitionLineForm } from '@/lib/purchase-requisition';
 import { fromCents } from '@/lib/vendor-payment';
 import type { Choice } from '@/lib/payment-options';
+import { RequisitionLines } from '@/components/admin/vendors/RequisitionLines';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
 type Data = Extract<Awaited<ReturnType<typeof requisitionAction>>, { ok: true }>['data'];
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
+/** A line as the screen holds it: the form, how many of the item's own unit one of its unit holds (known once a unit is chosen from the item's list), and its key. */
+type Row = { key: number; line: RequisitionLineForm; per: string | null };
+const cellBase = 'min-w-0 xl:table-cell xl:px-2 xl:py-2 xl:align-top';
+const headCell = 'xl:bg-surface-sunken xl:px-2 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
+const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
+const num = `${fieldClass} h-11 text-right font-mono tabular-nums`;
 const EVENT_WORDS: Record<string, string> = { created: 'Written', submitted: 'Sent for approval', approved: 'Approved', sent_back: 'Sent back', rejected: 'Refused', cancelled: 'Cancelled', converted: 'Turned into a document' };
 
 export function RequisitionClient({ viewPromise }: { viewPromise: ReturnType<typeof requisitionAction> }) {
@@ -42,9 +50,7 @@ function View({ data }: { data: Data }) {
   const [category, setCategory] = useState<Choice | null>(r === null ? null : { id: r.categoryId, label: r.category });
   const [currency, setCurrency] = useState<Choice | null>(r === null ? null : { id: r.currency, label: r.currency });
   const [neededBy, setNeededBy] = useState(r?.neededBy ?? '');
-  const [rows, setRows] = useState<{ key: number; line: RequisitionLineForm }[]>((found === null ? [emptyRequisitionLine()] : found.lines.map((l) => ({ productId: l.productId ?? '', description: l.description, specification: l.specification, quantity: l.quantity, unit: l.unit, estimatedUnitPrice: Number(l.estimatedUnitPrice) === 0 ? '' : l.estimatedUnitPrice }))).map((line, key) => ({ key, line })));
-  const [nextKey, setNextKey] = useState(rows.length);
-  const lines = rows.map((x) => x.line);
+  const [branch, setBranch] = useState<Choice | null>(r?.branchId == null ? null : { id: r.branchId, label: r.branch ?? '' });
   const [text, setText] = useState('');
   const [deadline, setDeadline] = useState('');
   const [vendor, setVendor] = useState<Choice | null>(null);
@@ -63,11 +69,13 @@ function View({ data }: { data: Data }) {
     if (to !== undefined) router.push(to(res.data));
     else router.refresh();
   };
-  const form = () => ({ title, purpose, categoryId: category?.id ?? '', currency: currency?.id ?? '', neededBy });
+  const form = () => ({ title, purpose, categoryId: category?.id ?? '', currency: currency?.id ?? '', neededBy, branchId: branch?.id ?? '' });
+  const [total, setTotal] = useState(r?.estimatedTotal ?? '0');
+  // The details are saved on their own; the items were saved as they were written. A new requisition is made as a draft first, then opens ready for items.
   const save = async (andSend: boolean) => {
     setBusy(true);
     setNotice(null);
-    const res = await attempt(saveRequisitionAction(r?.id ?? null, form(), lines));
+    const res = await attempt(saveRequisitionHeaderAction(r?.id ?? null, form()));
     if (!res.ok) {
       setBusy(false);
       setNotice({ kind: 'error', text: res.error });
@@ -75,52 +83,59 @@ function View({ data }: { data: Data }) {
     }
     if (andSend) {
       const sent = await attempt(submitRequisitionAction(res.data.id));
-      if (!sent.ok) setNotice({ kind: 'error', text: sent.error });
-    }
+      if (!sent.ok) {
+        setBusy(false);
+        setNotice({ kind: 'error', text: sent.error });
+        if (r === null) router.push(`/admin/vendors/requisitions/${res.data.id}`);
+        return;
+      }
+    } else if (r !== null) setNotice({ kind: 'ok', text: 'The details are saved.' });
     setBusy(false);
     if (r === null) router.push(`/admin/vendors/requisitions/${res.data.id}`);
-    else router.refresh();
-  };
-  const setLine = (i: number, patch: Partial<RequisitionLineForm>) => setRows((p) => p.map((x, k) => (k === i ? { ...x, line: { ...x.line, ...patch } } : x)));
-  const addLine = () => {
-    setRows((p) => [...p, { key: nextKey, line: emptyRequisitionLine() }]);
-    setNextKey((n) => n + 1);
+    else if (andSend) router.refresh();
   };
   const status = r === null ? null : REQUISITION_STATUS[r.status];
   const iWrote = r !== null && r.requesterId === data.me;
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={r === null ? 'New purchase requisition' : `Requisition ${r.number ?? '(draft)'}`} intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}{found === null ? null : <span>Asked by {found.requesterName ?? 'someone'}</span>}</span>} actions={<Link href="/admin/vendors/requisitions" className={buttonClass}>All requisitions</Link>} />
       <Message notice={notice} />
       {r?.rejectReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">{r.status === 'rejected' ? 'Refused' : 'Sent back'}: {r.rejectReason}</p>}
       <form className={`${cardClass} space-y-4`} aria-label="Requisition" onSubmit={(e) => e.preventDefault()}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Field id={`${uid}-t`} label="What is it for (a short title)"><input id={`${uid}-t`} value={title} maxLength={150} disabled={!editing} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-          <Field id={`${uid}-n`} label="Needed by (optional)"><input id={`${uid}-n`} type="date" value={neededBy} disabled={!editing} onChange={(e) => setNeededBy(e.target.value)} className={fieldClass} /></Field>
           <ChoicePicker label="Kind of purchase" source="procurement-categories" choice={category} onChoice={setCategory} disabled={!editing} required clearable={false} placeholder="Choose the category…" />
           <ChoicePicker label="Currency" source="rfq-currencies" choice={currency} onChoice={setCurrency} disabled={!editing} required clearable={false} placeholder="Choose the currency…" />
-        </div>
-        <Field id={`${uid}-p`} label="Why it is needed"><input id={`${uid}-p`} value={purpose} maxLength={1000} disabled={!editing} onChange={(e) => setPurpose(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-semibold text-fg">What is wanted</legend>
-          {rows.map(({ key, line: l }, i) => (
-            <div key={key} className="grid grid-cols-1 gap-2 rounded-lg border border-line p-2 sm:grid-cols-6">
-              <div className="sm:col-span-3"><Field id={`${uid}-d${String(i)}`} label={`Item ${String(i + 1)}`}><input id={`${uid}-d${String(i)}`} value={l.description} maxLength={300} disabled={!editing} onChange={(e) => setLine(i, { description: e.target.value })} className={fieldClass} autoComplete="off" /></Field></div>
-              <Field id={`${uid}-q${String(i)}`} label={`Quantity ${String(i + 1)}`}><input id={`${uid}-q${String(i)}`} inputMode="decimal" value={l.quantity} disabled={!editing} onChange={(e) => setLine(i, { quantity: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              <Field id={`${uid}-u${String(i)}`} label={`Unit ${String(i + 1)}`}><input id={`${uid}-u${String(i)}`} value={l.unit} maxLength={20} disabled={!editing} onChange={(e) => setLine(i, { unit: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              <Field id={`${uid}-e${String(i)}`} label={`Estimated price each ${String(i + 1)}`}><input id={`${uid}-e${String(i)}`} inputMode="decimal" value={l.estimatedUnitPrice} disabled={!editing} onChange={(e) => setLine(i, { estimatedUnitPrice: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              {editing && rows.length > 1 ? <button type="button" className={`${buttonClass} sm:col-span-6`} onClick={() => setRows((p) => p.filter((_, k) => k !== i))}>Remove item {i + 1}</button> : null}
-            </div>
-          ))}
-          {editing ? <button type="button" className={buttonClass} onClick={addLine}>Add an item</button> : null}
-          <p className="text-sm text-fg">Estimated total: <span className="font-semibold tabular-nums">{fromCents(estimatedTotalCents(lines.filter((l) => /^\d/.test(l.quantity))))} {currency?.id ?? ''}</span></p>
-        </fieldset>
-        {editing ? (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={primaryClass} disabled={busy} onClick={() => void save(true)}>Send for approval</button>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void save(false)}>Save as a draft</button>
+          <Field id={`${uid}-n`} label="Needed by (optional)"><input id={`${uid}-n`} type="date" value={neededBy} disabled={!editing} onChange={(e) => setNeededBy(e.target.value)} className={fieldClass} /></Field>
+          <ChoicePicker label="For which branch (optional)" source="requisition-branches" choice={branch} onChoice={setBranch} disabled={!editing} placeholder="The whole company" clearable />
+          <div className="sm:col-span-2 xl:col-span-3">
+            <Field id={`${uid}-p`} label="Why it is needed"><textarea id={`${uid}-p`} value={purpose} maxLength={1000} rows={2} disabled={!editing} onChange={(e) => setPurpose(e.target.value)} className={`${fieldClass} min-h-[2.75rem] resize-y`} /></Field>
           </div>
-        ) : null}
+        </div>
+
+        <section className="space-y-3" aria-label="What is wanted">
+          <h3 className="text-sm font-bold text-fg-strong">What is wanted</h3>
+          {r === null ? (
+            <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Save the details first. The items are added next, and each is kept as it is written, so nothing is lost and a very long list is no trouble.</p>
+          ) : (
+            <RequisitionLines id={r.id} editable={editing} money={(t) => t} onTotal={(t) => setTotal(t)} />
+          )}
+        </section>
+
+        <div className="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5" data-testid="requisition-footer">
+          <p className="text-sm text-fg" aria-live="polite">Estimated total <span className="ml-1 font-mono text-xl font-bold tabular-nums text-fg-strong">{Number(total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> <span className="text-fg-muted">{currency?.id ?? ''}</span></p>
+          {editing ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="max-w-sm text-xs text-fg-muted">Someone other than you approves it before it can become a request for quotation or an order.</p>
+              {r === null ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void save(false)}>Save the details</button>}
+              {r === null ? (
+                <button type="button" className={`${primaryClass} min-h-11 px-6`} disabled={busy} onClick={() => void save(false)}>{busy ? 'Saving…' : 'Save and add items'}</button>
+              ) : (
+                <button type="button" className={`${primaryClass} min-h-11 px-6`} disabled={busy} onClick={() => void save(true)}>{busy ? 'Saving…' : 'Send for approval'}</button>
+              )}
+            </div>
+          ) : null}
+        </div>
       </form>
 
       {r?.status === 'submitted' && data.can.approve ? (
@@ -147,7 +162,7 @@ function View({ data }: { data: Data }) {
           ) : null}
           {data.can.toOrder ? (
             <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-64"><ChoicePicker label="Order from" source="vendors" createHref="/admin/vendors/new" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={setVendor} placeholder="Search by name or number" /></div>
+              <div className="min-w-64"><ChoicePicker label="Order from" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={setVendor} placeholder="Search by name or number" /></div>
               <button type="button" className={buttonClass} disabled={busy || vendor === null} onClick={() => void act(convertToOrderAction(r.id, vendor?.id ?? ''), 'The order is written as a draft.', (d) => `/admin/vendors/orders/${(d as { orderId: string }).orderId}`)}>An order</button>
             </div>
           ) : null}

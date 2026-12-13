@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeTradeCustomer, setManualDiscount } from './support/storefront-fixtures';
+import { quickAdd } from './support/selling-kit';
 
 async function pick(page: Page, field: Locator, text: string): Promise<void> {
   await expect(async () => {
@@ -37,12 +38,15 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
         }).toPass({ timeout: 60_000 });
         const form = page.getByRole('form', { name: doc.open });
         await pick(page, form.getByRole('combobox', { name: /Customer/ }), customer);
-        await pick(page, form.getByRole('combobox', { name: 'Add a product' }), productName);
+        await quickAdd(form, productName);
         return form;
       };
 
       // The line says what each number is, and the server's price for this customer and the total are shown.
       let form = await openForm();
+      // Rule 20: the screen uses 95% of the width beside the menu, not a narrow column in the middle.
+      const share = await form.evaluate((el) => { const main = el.closest('main'); return main === null ? 0 : el.getBoundingClientRect().width / (main.parentElement?.clientWidth ?? 1); });
+      expect(share).toBeGreaterThanOrEqual(0.9);
       const line = form.getByTestId('order-line');
       await expect(line).toHaveCount(1);
       await expect(line.getByLabel(`Quantity of ${productName}`)).toHaveValue('1');
@@ -68,16 +72,14 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       await expect(form.getByTestId('discount-edit')).toHaveCount(0);
       await expect(form.getByTestId('discount-off-note')).toContainText('switched off');
 
-      // However many lines there are, the lines scroll in their own box and the totals and Place order stay in view.
-      for (let n = 0; n < 7; n += 1) await pick(page, form.getByRole('combobox', { name: 'Add a product' }), productName);
-      await expect(form.getByTestId('order-line')).toHaveCount(8);
+      // The same item added again joins its line instead of making a second one, and the totals and the button stay in view.
+      const before = Number(await line.getByTestId('line-quantity').inputValue());
+      await quickAdd(form, productName);
+      await expect(form.getByTestId('order-line')).toHaveCount(1);
+      await expect(line.getByTestId('line-quantity')).toHaveValue(String(before + 1));
       await expect(form.getByRole('button', { name: doc.place })).toBeInViewport();
       await expect(form.getByTestId('order-total')).toBeInViewport();
-      expect(await form.getByTestId('lines-box').evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
-      await form.getByTestId('lines-box').evaluate((box) => { box.scrollTo(0, box.scrollHeight); });
-      await expect(form.getByRole('button', { name: doc.place })).toBeInViewport();
-      for (let n = 7; n >= 1; n -= 1) await form.getByRole('button', { name: /^Remove / }).last().click();
-      await expect(form.getByTestId('order-line')).toHaveCount(1);
+      await line.getByTestId('line-quantity').fill(String(before));
 
       // The price is changed in its own box; the line total follows, and the list price can be brought back.
       const higher = Math.round(unit * 1.05 * 100) / 100;

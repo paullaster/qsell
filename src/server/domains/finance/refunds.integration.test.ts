@@ -332,7 +332,7 @@ describe.skipIf(!has(url))('refunds (database)', () => {
       try {
         const o = await owed();
         const ref = code();
-        const rc = await fin.receipts.create(ctx, { customerId: o.customer.id, paymentMethodId: methodId.MPESA, amount: '250', paymentDate: today, externalReference: ref });
+        const rc = await fin.receipts.create(ctx, { customerId: o.customer.id, paymentMethodId: methodId.MPESA, amount: '250', paymentDate: today, externalReference: ref, source: 'pos' });
         await fin.receipts.post(ctx, rc.id, { allocate: 'none' });
         await db.insert(schema.providerTransactions).values({ companyId, providerId: m.providerId, methodId: methodId.MPESA, kind: 'c2b', platformReference: ref, amount: '250', state: 'consumed', consumedType: 'customer_receipt', consumedId: rc.id, shortcode: '174379' });
         const r = await request(o.customer.id, 'receipt_unapplied', rc.id, '250', { paymentMethodId: methodId.MPESA, payoutDetails: { phone: required(o.customer.phone) } });

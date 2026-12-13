@@ -375,6 +375,69 @@ export const stockShadowCheck = async (_payload: unknown, helpers: JobHelpers) =
   else helpers.logger.info(`Stock ledger agrees for ${String(report.products)} products`);
 };
 
+/** Worker cron task: proves the bin ledgers agree with the location ledgers, keeps the result, and says so loudly when they do not. */
+export const binIntegrityCheck = async (_payload: unknown, helpers: JobHelpers) => {
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const result = await container.stockBinIntegrity.run(company.id, 'nightly', null);
+  if (!result.ok) helpers.logger.error(`Bin ledger findings: ${JSON.stringify(result.findings.slice(0, 10))}`);
+  else helpers.logger.info('The bin ledgers agree');
+};
+
+/** Worker cron task: goods waiting in the receiving bin of a location that works from job lists get a put-away list, once. */
+export const binPutAwaySweep = async (_payload: unknown, helpers: JobHelpers) => {
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const { stockLocations } = await import('@/server/db/drizzle/schema');
+  const { and, eq } = await import('drizzle-orm');
+  const places = await drizzleDb.select({ id: stockLocations.id, code: stockLocations.code }).from(stockLocations).where(and(eq(stockLocations.companyId, company.id), eq(stockLocations.binMode, 'directed')));
+  for (const place of places) {
+    try {
+      const made = await container.stockTasks.createPutAwayList(company.id, place.id, 'system');
+      if (made !== null) helpers.logger.info(`Put-away list ${made.number} made for ${place.code}: ${String(made.tasks)} jobs`);
+    } catch (error) {
+      helpers.logger.error(`Put-away list for ${place.code} could not be made: ${String(error)}`);
+    }
+  }
+};
+
+/** Worker cron task: pick faces that have run below their minimum get a refill list, once, in the places that work from job lists. */
+export const binReplenishScan = async (_payload: unknown, helpers: JobHelpers) => {
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const { stockLocations } = await import('@/server/db/drizzle/schema');
+  const { and, eq } = await import('drizzle-orm');
+  const places = await drizzleDb.select({ id: stockLocations.id, code: stockLocations.code }).from(stockLocations).where(and(eq(stockLocations.companyId, company.id), eq(stockLocations.binMode, 'directed')));
+  for (const place of places) {
+    try {
+      const r = await container.stockReplenishment.scan(company.id, 'system', { locationId: place.id });
+      for (const l of r.lists) helpers.logger.info(`Refill list ${l.number} made for ${place.code}: ${String(l.tasks)} jobs`);
+      if (r.short.length > 0) helpers.logger.warn(`Refill short in ${place.code}: ${String(r.short.length)} faces cannot be filled from the reserve`);
+    } catch (error) {
+      helpers.logger.error(`Refill scan for ${place.code} failed: ${String(error)}`);
+    }
+  }
+};
+
+/** Worker cron task: the cycle counts that have come due are opened, once each, for the people who count. */
+export const binCountSchedule = async (_payload: unknown, helpers: JobHelpers) => {
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const r = await container.stockCountSchedules.runDue(company.id, 'system');
+  if (r.opened.length > 0) helpers.logger.info(`Counts opened: ${r.opened.map((o) => `${o.number} (${o.schedule})`).join(', ')}`);
+  for (const f of r.failed) helpers.logger.warn(`Count schedule "${f.schedule}" could not open: ${f.error}`);
+};
+
+/** Worker cron task: batches whose date has passed are marked expired, and the stock in them leaves what can be sold. */
+export const binExpirySweep = async (_payload: unknown, helpers: JobHelpers) => {
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const { expired } = await container.stockLots.expireDue(company.id, 500);
+  if (expired > 0) helpers.logger.info(`Batches expired: ${String(expired)}`);
+};
+
 /** Worker cron task: orders that waited too long in a stage are recorded, mailed, escalated, and closed when they move on. */
 export const orderSlaSweep = async (_payload: unknown, helpers: JobHelpers) => {
   const container = getContainer();
@@ -561,6 +624,11 @@ export const tasks = {
   'order-sla-sweep': orderSlaSweep,
   'stock-backfill': stockBackfill,
   'stock-shadow-check': stockShadowCheck,
+  'bin-integrity-check': binIntegrityCheck,
+  'bin-expiry-sweep': binExpirySweep,
+  'bin-put-away-sweep': binPutAwaySweep,
+  'bin-replenish-scan': binReplenishScan,
+  'bin-count-schedule': binCountSchedule,
   'stock-reservation-expiry': stockReservationExpiry,
   'sweep-overdue-approvals': sweepOverdueApprovals,
   'expire-loyalty-points': expireLoyaltyPoints,

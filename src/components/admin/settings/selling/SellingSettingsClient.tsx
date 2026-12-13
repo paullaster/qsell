@@ -35,7 +35,7 @@ function Body({ initial }: { initial: SellingTypeView[] }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Selling documents" intro="Choose how each kind of sale behaves: whether credit is checked and for how many days, when the stock leaves, whether it needs approval, and when the invoice is made. Until you change one, it works as built in." />
       <Message notice={notice} />
       <ul className="space-y-3">

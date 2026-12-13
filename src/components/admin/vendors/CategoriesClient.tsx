@@ -43,7 +43,7 @@ function CategoriesView({ rows }: { rows: Rows }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Procurement categories"
         intro="What a vendor can be qualified for. Set the questions and documents a vendor must provide, then open the category for applications."

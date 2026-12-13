@@ -619,12 +619,13 @@ function SectionTemplateEditor({
                 setCatalogOpen(true);
               }}
               lineName={(line) => productById.get(line.productId)?.name ?? 'item'}
-              minWidth={760}
-              columns={6}
+              minWidth={840}
+              columns={7}
               head={
                 <>
                   <th className="p-3 text-left">Product</th>
                   <th className="p-3">Qty</th>
+                  <th className="p-3">Unit</th>
                   <th className="p-3">Price source</th>
                   <th className="p-3">Fixed price</th>
                   <th className="p-3">Discount %</th>
@@ -655,6 +656,7 @@ function SectionTemplateEditor({
                         onChange={(value) => patchLine(index, { quantity: Number(value) })}
                       />
                     </td>
+                    <td className="p-3 text-sm text-fg">{product?.baseUnitCode ?? ''}</td>
                     <td className="p-3">
                       <SegmentedChoice
                         label={`Price source of ${name}`}

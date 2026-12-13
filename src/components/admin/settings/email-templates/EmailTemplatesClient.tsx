@@ -12,7 +12,7 @@ type Item = Extract<First, { ok: true }>['data'][number];
 
 export function EmailTemplatesClient({ firstPromise }: { firstPromise: Promise<First> }) {
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="the emails" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>

@@ -5,6 +5,7 @@ import { profilesPageAction } from '@/server/domains/customers/manage-actions';
 import { defaultCreditProfile, profileChoice } from '@/lib/customer-card';
 import { createCustomerAction, type CreatedCustomer } from '@/server/domains/customers/create-action';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import { PostingGroupChoice, placeNewInGroup } from '@/components/admin/finance/PostingGroupChoice';
 import { attempt, buttonClass, Field, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { accountTypeOf, emptyCustomerForm, labelOfAccountType, newCustomerPayload, type CustomerForm } from '@/lib/customer-forms';
 import { metaValue } from '@/lib/receipt-form';
@@ -33,6 +34,8 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
   const [form, setForm] = useState<CustomerForm>(emptyCustomerForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [group, setGroup] = useState<Choice | null>(null);
+  const [made, setMade] = useState<CreatedCustomer | null>(null);
   const set = <K extends keyof CustomerForm>(key: K, value: CustomerForm[K]) => setForm((prev) => ({ ...prev, [key]: value }));
   const credit = form.accountType === 'credit';
 
@@ -60,6 +63,10 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
 
   const submit = async (e: React.SyntheticEvent) => {
     e.preventDefault();
+    if (made !== null) {
+      onSaved(made);
+      return;
+    }
     const checked = newCustomerPayload(form);
     if (!checked.ok) {
       setError(checked.error);
@@ -68,9 +75,16 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
     setBusy(true);
     setError(null);
     const res = await attempt(createCustomerAction(form));
-    setBusy(false);
     if (!res.ok) {
+      setBusy(false);
       setError(res.error);
+      return;
+    }
+    const why = await placeNewInGroup('customer', res.data.id, group);
+    setBusy(false);
+    if (why !== null) {
+      setMade(res.data);
+      setError(`The customer was saved, but the posting group was not set: ${why} Set it from the customer's page. Press the button again to carry on.`);
       return;
     }
     onSaved(res.data);
@@ -98,6 +112,7 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
         <ChoicePicker label="Customer profile" source="customer-profiles" choice={form.profileId === '' ? null : { id: form.profileId, label: form.profileLabel }} onChoice={chooseProfile} placeholder="No profile" />
         <ChoicePicker label="Account type" source="customer-account-types" choice={{ id: form.accountType, label: labelOfAccountType(form.accountType) }} onChoice={(c) => set('accountType', accountTypeOf(c?.id))} clearable={false} />
       </div>
+      <PostingGroupChoice kind="customer" choice={group} onChoice={setGroup} />
       {credit ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field id={`${uid}-limit`} label="Credit limit">

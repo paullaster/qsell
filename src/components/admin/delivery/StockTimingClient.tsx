@@ -36,7 +36,7 @@ function Screen({ initial }: { initial: Extract<Loaded, { ok: true }>['data'] })
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Stock timing" intro="When the stock of an order that is delivered leaves the shelf. Collected orders always leave when they are paid." />
       <Message notice={notice} />
       {initial.byLocation ? null : (

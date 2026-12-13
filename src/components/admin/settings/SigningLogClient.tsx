@@ -35,7 +35,7 @@ function SigningLog({ first }: { first: FirstPage }) {
   });
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Signing log" intro="Every document that was considered for signing with KRA, the settings that applied, and why. A document that was not signed is recorded the same way as one that was." />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

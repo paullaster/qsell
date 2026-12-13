@@ -29,10 +29,14 @@ export interface MovementInput {
   shard?: number;
   /** For a location with bins on: the bins this movement goes into or comes out of. Left out, the rules choose them. */
   bins?: GivenBin[];
+  /** Asked only when the location has bins on and `bins` is not given: the bins a confirmed pick names for this issue. */
+  binsFor?: (tx: Queryable) => Promise<GivenBin[] | undefined>;
   /** The batch received, for a product that is followed by batch in a location with bins on. Ignored otherwise. */
   lot?: LotInput;
   /** For a movement that takes stock out of a location with bins: take it from this batch only, by its number. */
   fromLot?: string;
+  /** Who the stock is for and when it will arrive, so the removal rule and the customer's shortest shelf life can be applied. */
+  removal?: { channel?: string | null; customerId?: string | null; minDaysLeft?: number | null; deliveryOn?: string | null };
 }
 
 export interface PostResult {
@@ -68,7 +72,7 @@ export class StockLedger {
     if (!isMovementType(m.type)) throw new StockError('That kind of stock movement is not known.', 'BAD_TYPE');
     if (!isWhole(m.quantity) || (m.quantity === 0 && m.type !== 'cost_revaluation')) throw new StockError('A stock movement needs a quantity that is not zero, to at most three decimals.', 'BAD_QUANTITY');
     if (m.documentLineId !== undefined && m.documentType === undefined) throw new StockError('A document line needs its document type.', 'BAD_DOCUMENT');
-    const [product] = await tx.select({ id: products.id, inventoryKind: products.inventoryKind, tracking: products.tracking, shelfLifeDays: products.shelfLifeDays }).from(products).where(eq(products.id, m.productId)).limit(1);
+    const [product] = await tx.select({ id: products.id, inventoryKind: products.inventoryKind, tracking: products.tracking, shelfLifeDays: products.shelfLifeDays, categoryId: products.categoryId }).from(products).where(eq(products.id, m.productId)).limit(1);
     if (product === undefined) throw new StockError('That product could not be found.', 'NOT_FOUND');
     if (product.inventoryKind !== 'inventory') throw new StockError('Stock movements can only be posted for inventory-managed products.', 'NOT_INVENTORY');
     const shard = m.shard ?? 0;
@@ -121,7 +125,7 @@ export class StockLedger {
 
     // A location with bins off is untouched by anything below. One with bins on has the movement split over its bins in this same
     // transaction, and the part of the stock that cannot be sold moves with it, in the same statement as the quantity.
-    const plan = location.binMode === 'off' ? null : await this.bins.plan(tx, location, m, m.bins, product);
+    const plan = location.binMode === 'off' ? null : await this.bins.plan(tx, location, m, m.bins ?? (await m.binsFor?.(tx)), product);
     await tx
       .update(stockBalances)
       .set({

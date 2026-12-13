@@ -44,7 +44,7 @@ function CashCountsView({ view }: { view: View }) {
   const [notice, setNotice] = useState<Notice>(null);
   const router = useRouter();
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Cash counts"
         intro="Count the cash in a drawer or safe against what the books say it holds. A difference is written to the books at once, with the reason, and every count is kept for good. A mistake is answered by counting again."

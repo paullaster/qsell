@@ -1,3 +1,4 @@
+import { resolveShopUnits } from './shop-units';
 import { orElse } from '@/lib/values';
 import type { CheckoutRefusal } from '@/lib/order-stages';
 import type { DeliveryInput } from '@/lib/checkout-input';
@@ -34,7 +35,7 @@ export class OrdersService {
       postalCode?: string;
       country: string;
     };
-    items: { productId: string; quantity: number; package?: { picks: { slotId: string; optionId: string; count: number }[]; note?: string } }[];
+    items: { productId: string; quantity: number; /** In one of the item's own units offered on the web shop (a carton): `quantity` is then the count of that unit. */ unitId?: string; package?: { picks: { slotId: string; optionId: string; count: number }[]; note?: string } }[];
     paymentMethod: PaymentProvider;
     couponCodes?: string[];
     delivery?: DeliveryInput;
@@ -60,6 +61,10 @@ export class OrdersService {
     );
     const sellingBranch = (await branches.getDefault(company.id)) ?? branch;
 
+    // A line in a carton is checked and turned into base units here, from what the server reads, before the order is priced.
+    const resolved = await resolveShopUnits(params.items);
+    if (!resolved.ok) throw new CheckoutRefused(resolved.error, 'invalid_quantity');
+
     const requestedBy = session?.user.id;
     const result = await OrderWriteService.createOrder({
       userId: params.userId ?? session?.user.customerStoreId ?? session?.user.id ?? null,
@@ -76,7 +81,7 @@ export class OrdersService {
       paymentPhone: params.paymentPhone,
       buyerKraPin: params.buyerKraPin,
       shippingAddress: params.shippingAddress,
-      items: params.items,
+      items: resolved.items,
       currency: params.currency ?? 'KES',
       paymentMethod: params.paymentMethod,
       ...(params.couponCodes === undefined ? {} : { couponCodes: params.couponCodes }),

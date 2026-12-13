@@ -28,7 +28,7 @@ function Screen({ initial }: { initial: Report }) {
   };
   const losing = Number(report.margin) < 0;
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Delivery report" intro="What delivery earned and what it cost over the days you choose. A delivery counts on the day it was delivered; the customer's delivery charge (before tax) counts once for an order." />
       <Message notice={notice} />
       <form

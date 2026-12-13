@@ -45,7 +45,7 @@ function MapsView({ page, may }: { page: Extract<Page, { ok: true }>; may: boole
   };
 
   return (
-    <div className="max-w-7xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Map service" intro="Which map service finds addresses, measures delivery distances and draws the map where customers drop a pin. Compare them on what matters, with your own numbers, then choose. Delivery never stops if a service fails: it falls back to a built-in estimate." />
       <Message notice={notice} />
 

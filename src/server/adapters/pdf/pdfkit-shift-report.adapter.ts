@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { has, orElse } from '@/lib/values';
+import { orElse, usable } from '@/lib/values';
 import type { ShiftReportDocument } from '@/server/domains/selling/shifts/shift-report-document';
 import { resolveLocalLogoPath } from './pdfkit-invoice.adapter';
 
@@ -26,8 +26,8 @@ export function renderShiftReportPdf(report: ShiftReportDocument): Promise<Buffe
     const H = doc.page.height;
     const M = 46;
     const CW = W - M * 2;
-    const accent = has(company.accentColor) ? company.accentColor : '#4F46E5';
-    const primary = has(company.primaryColor) ? company.primaryColor : INK;
+    const accent = usable(company.accentColor) ? company.accentColor : '#4F46E5';
+    const primary = usable(company.primaryColor) ? company.primaryColor : INK;
     doc.rect(0, 0, W, 6).fill(accent);
 
     let brandX = M;
@@ -41,7 +41,7 @@ export function renderShiftReportPdf(report: ShiftReportDocument): Promise<Buffe
       }
     }
     doc.fillColor(primary).font('Helvetica-Bold').fontSize(16).text(orElse(company.tradingName, company.legalName), brandX, 30, { width: CW * 0.55, lineBreak: false });
-    doc.fillColor(MUTED).font('Helvetica').fontSize(8).text([company.city, company.countyOrState].filter(has).join(', '), brandX, 52, { width: CW * 0.55, lineBreak: false });
+    doc.fillColor(MUTED).font('Helvetica').fontSize(8).text([company.city, company.countyOrState].filter(usable).join(', '), brandX, 52, { width: CW * 0.55, lineBreak: false });
     doc.fillColor(accent).font('Helvetica-Bold').fontSize(20).text(report.title, M + CW * 0.5, 28, { width: CW * 0.5, align: 'right', lineBreak: false });
     doc.fillColor(INK).font('Helvetica-Bold').fontSize(11).text(`${report.number}  ·  ${report.status}`, M + CW * 0.5, 54, { width: CW * 0.5, align: 'right', lineBreak: false });
     let y = 88;

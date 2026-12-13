@@ -1,4 +1,4 @@
-import { has, labelled } from '@/lib/values';
+import { labelled, usable } from '@/lib/values';
 import PDFDocument from 'pdfkit';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -18,7 +18,7 @@ function money(amount: number, currency: string): string {
 }
 
 function nonEmpty(parts: (string | null | undefined)[]): string[] {
-  return parts.filter((p): p is string => typeof p === 'string' && p.trim().length > 0);
+  return parts.filter(usable);
 }
 
 export function resolveLocalLogoPath(logoUrl?: string | null): string | null {
@@ -50,14 +50,15 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
     }
     return new Promise((resolve, reject) => {
       const isProforma = payload.documentType !== 'tax_invoice';
-      const isQuote = payload.documentType === 'sales_quote';
+      const isQuotation = payload.documentType === 'sales_quote';
+      const isQuote = isQuotation || payload.quoteLayout === true;
       const layout = resolveDocumentLayouts(
         payload.company.documentLayouts,
         payload.company.invoiceFooterNote ?? '',
       )[isQuote ? 'quote' : 'invoice'];
-      let title = has(payload.documentTitle) ? payload.documentTitle.toUpperCase() : 'TAX INVOICE';
+      let title = usable(payload.documentTitle) ? payload.documentTitle.toUpperCase() : 'TAX INVOICE';
       let docLabel = 'Invoice No.';
-      if (isQuote) {
+      if (isQuotation) {
         title = 'SALES QUOTATION';
         docLabel = 'Quote No.';
       } else if (isProforma) {
@@ -89,8 +90,8 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
       const PAGE_H = doc.page.height;
       const M = Math.round(Math.min(42, PAGE_W * 0.07));
       const CONTENT_W = PAGE_W - M * 2;
-      const primary = has(payload.company.primaryColor) ? payload.company.primaryColor : '#111827';
-      const accent = has(payload.company.accentColor) ? payload.company.accentColor : '#4F46E5';
+      const primary = usable(payload.company.primaryColor) ? payload.company.primaryColor : '#111827';
+      const accent = usable(payload.company.accentColor) ? payload.company.accentColor : '#4F46E5';
       const muted = '#6B7280';
       const ink = '#111827';
       const line = '#E5E7EB';
@@ -128,7 +129,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           .font('Helvetica-Bold')
           .fontSize(16)
           .text(
-            has(payload.company.tradingName)
+            usable(payload.company.tradingName)
               ? payload.company.tradingName
               : payload.company.legalName,
             brandX,
@@ -139,7 +140,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             },
           );
 
-        if (has(payload.company.tagline)) {
+        if (usable(payload.company.tagline)) {
           doc
             .fillColor(muted)
             .font('Helvetica')
@@ -158,7 +159,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             : null,
           payload.company.streetAddress,
           [payload.company.city, payload.company.countyOrState, payload.company.postalCode]
-            .filter(Boolean)
+            .filter(usable)
             .join(', '),
           payload.company.country,
           payload.company.locationLabel,
@@ -192,10 +193,10 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           ],
           ...(isQuote
             ? [
-                ...(has(payload.validUntil)
+                ...(usable(payload.validUntil)
                   ? [['Valid Until', payload.validUntil] as [string, string]]
                   : []),
-                ...(has(payload.customerReference)
+                ...(usable(payload.customerReference)
                   ? [['Customer Reference', payload.customerReference] as [string, string]]
                   : []),
               ]
@@ -272,7 +273,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             payload.billingInformation?.email ?? payload.customer.email,
             payload.billingInformation?.phone ?? payload.customer.phone,
             payload.billingInformation?.address ?? null,
-            has(payload.billingInformation?.taxId)
+            usable(payload.billingInformation?.taxId)
               ? `Tax PIN: ${payload.billingInformation.taxId}`
               : null,
           ]);
@@ -296,7 +297,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
                 payload.customer.shippingAddress.countyOrState,
                 payload.customer.shippingAddress.postalCode,
               ]
-                .filter(Boolean)
+                .filter(usable)
                 .join(', '),
               payload.customer.shippingAddress.country,
               payload.customer.phone,
@@ -316,10 +317,12 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
 
         // Column widths follow the width of the paper, so the same table fits A4, A5 and anything wider than a slip.
         const colScale = CONTENT_W / 511;
+        // Quantity, unit of measure and unit price are three columns of their own, in that order.
         const cols = {
-          desc: { x: M, w: 282 * colScale },
-          qty: { x: M + 282 * colScale, w: 36 * colScale },
-          unit: { x: M + 318 * colScale, w: 90 * colScale },
+          desc: { x: M, w: 234 * colScale },
+          qty: { x: M + 234 * colScale, w: 42 * colScale },
+          uom: { x: M + 276 * colScale, w: 48 * colScale },
+          unit: { x: M + 324 * colScale, w: 84 * colScale },
           amount: { x: M + 408 * colScale, w: CONTENT_W - 408 * colScale },
         };
 
@@ -333,6 +336,11 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           doc.text('QTY', cols.qty.x, atY + 7, {
             width: cols.qty.w,
             align: 'right',
+            lineBreak: false,
+          });
+          doc.text('UNIT', cols.uom.x + 8, atY + 7, {
+            width: cols.uom.w - 8,
+            align: 'left',
             lineBreak: false,
           });
           doc.text('UNIT PRICE', cols.unit.x, atY + 7, {
@@ -388,16 +396,17 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           doc.text(row.name, cols.desc.x + 6 + indent, textY, {
             width: cols.desc.w - 8 - indent,
           });
-          doc.text(
-            has(row.unit) ? `${String(row.quantity)} ${row.unit}` : String(row.quantity),
-            cols.qty.x,
-            textY,
-            {
-              width: cols.qty.w,
-              align: 'right',
+          doc.text(String(row.quantity), cols.qty.x, textY, {
+            width: cols.qty.w,
+            align: 'right',
+            lineBreak: false,
+          });
+          if (usable(row.unit))
+            doc.text(row.unit, cols.uom.x + 8, textY, {
+              width: cols.uom.w - 8,
+              align: 'left',
               lineBreak: false,
-            },
-          );
+            });
           doc.text(money(row.unitPrice, payload.currency), cols.unit.x, textY, {
             width: cols.unit.w,
             align: 'right',
@@ -426,7 +435,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
               .font('Helvetica-Bold')
               .fontSize(10)
               .text(item.name, M + 8, y + 7, { width: CONTENT_W * 0.67, lineBreak: false });
-            if (has(item.sectionDescription)) {
+            if (usable(item.sectionDescription)) {
               doc
                 .fillColor(muted)
                 .font('Helvetica')
@@ -531,7 +540,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
         }
 
         // Payment / bank instructions — proforma and quote documents.
-        if (isQuote && has(payload.paymentDetails)) {
+        if (isQuote && usable(payload.paymentDetails)) {
           if (y > PAGE_H - 160) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -546,7 +555,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             .text(payload.paymentDetails, M, y, { width: CONTENT_W });
           y = doc.y + 10;
         }
-        if (isProforma && !isQuote) {
+        if (isProforma && !isQuotation) {
           if (y > PAGE_H - 160) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -562,15 +571,15 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
 
           const paymentLines = nonEmpty([
             `Preferred method: ${payload.paymentMethod.replace(/_/g, ' ')}`,
-            has(payload.paymentReference) ? `Reference: ${payload.paymentReference}` : null,
-            has(payload.company.bankName) ? `Bank: ${payload.company.bankName}` : null,
-            has(payload.company.bankAccountName)
+            usable(payload.paymentReference) ? `Reference: ${payload.paymentReference}` : null,
+            usable(payload.company.bankName) ? `Bank: ${payload.company.bankName}` : null,
+            usable(payload.company.bankAccountName)
               ? `Account name: ${payload.company.bankAccountName}`
               : null,
-            has(payload.company.bankAccountNumber)
+            usable(payload.company.bankAccountNumber)
               ? `Account number: ${payload.company.bankAccountNumber}`
               : null,
-            has(payload.company.bankBranch) ? `Branch: ${payload.company.bankBranch}` : null,
+            usable(payload.company.bankBranch) ? `Branch: ${payload.company.bankBranch}` : null,
           ]);
 
           doc.fillColor(ink).font('Helvetica').fontSize(8);
@@ -581,7 +590,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
           y += 10;
         }
 
-        if (isQuote && has(payload.paymentTerms)) {
+        if (isQuote && usable(payload.paymentTerms)) {
           if (y > PAGE_H - 140) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -596,7 +605,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
             .text(payload.paymentTerms, M, y, { width: CONTENT_W });
           y = doc.y + 10;
         }
-        if (isQuote && has(payload.termsAndConditions)) {
+        if (isQuote && usable(payload.termsAndConditions)) {
           if (y > PAGE_H - 140) {
             doc.addPage();
             doc.rect(0, 0, PAGE_W, 6).fill(accent);
@@ -630,16 +639,16 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
 
         let footerNote =
           'This is a computer-generated tax invoice. Keep for your records and KRA compliance.';
-        if (isQuote) {
+        if (isQuotation) {
           footerNote =
             'This quotation is subject to the stated validity and terms. It is not a tax invoice or confirmation of payment.';
         } else if (isProforma) {
           footerNote =
-            'This proforma invoice is a quotation for payment. It is not a tax invoice and does not confirm receipt of funds.';
+            'This proforma invoice is a request for payment. It is not a tax invoice and does not confirm receipt of funds. The tax invoice is issued once the sale is confirmed.';
         }
         if (customFooter === '') {
           doc.fillColor(muted).font('Helvetica').fontSize(8);
-          const invoiceNote = has(payload.company.invoiceFooterNote)
+          const invoiceNote = usable(payload.company.invoiceFooterNote)
             ? payload.company.invoiceFooterNote
             : footerNote;
           doc.text(isQuote ? footerNote : invoiceNote, M, y, {
@@ -678,7 +687,7 @@ export class PdfKitInvoiceAdapter implements InvoicePdfPort {
                 ? customFooter
                 : [
                     payload.company.tradingName,
-                    has(payload.company.kraPin) ? `KRA PIN ${payload.company.kraPin}` : null,
+                    usable(payload.company.kraPin) ? `KRA PIN ${payload.company.kraPin}` : null,
                     title,
                   ]
                     .filter(Boolean)

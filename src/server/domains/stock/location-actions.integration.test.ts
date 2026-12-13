@@ -47,7 +47,7 @@ describe.skipIf(!has(url))('stock location actions (database)', () => {
     if (!r.ok) throw new Error(r.error);
     return r.data;
   };
-  const search = (filters: Record<string, string> = {}, query = '', limit = 50) => sources.STOCK_LOOKUP_SOURCES[0]?.search({ companyId, query, limit, after: null, filters }) ?? Promise.reject(new Error('no source'));
+  const search = (filters: Record<string, string> = {}, query = '', limit = 50) => sources.STOCK_LOOKUP_SOURCES.find((x) => x.key === 'stock-locations')?.search({ companyId, query, limit, after: null, filters }) ?? Promise.reject(new Error('no source'));
 
   beforeAll(async () => {
     const mod = await import('@/server/di/container');

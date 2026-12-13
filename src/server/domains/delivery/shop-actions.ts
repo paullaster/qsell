@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { auth } from '@/auth';
 import { getContainer } from '@/server/di/container';
-import { readBasketItems, type BasketItem } from '@/lib/basket-items';
+import { readBasketItems } from '@/lib/basket-items';
 import { previewShopBasket } from '@/server/domains/orders/basket-preview';
 import { parseCouponCodes } from '@/lib/checkout-input';
 import { readGeoPoint, type GeoPoint } from '@/lib/geo';
@@ -153,7 +153,7 @@ export interface ShopDeliveryQuote {
   caution: string | null;
 }
 
-type ShopPlanned = { ok: true; plan: Extract<Awaited<ReturnType<ReturnType<typeof getContainer>['deliveryPlans']['plan']>>, { ok: true }>; method: 'own_fleet' | 'courier' | 'pickup'; companyId: string; lines: BasketItem[] } | { ok: false; error: string };
+type ShopPlanned = { ok: true; plan: Extract<Awaited<ReturnType<ReturnType<typeof getContainer>['deliveryPlans']['plan']>>, { ok: true }>; method: 'own_fleet' | 'courier' | 'pickup'; companyId: string; lines: { productId: string; quantity: number }[] } | { ok: false; error: string };
 
 /** What the basket and place the browser sent come to on the server: the branch, the charge and the goods. Shared by the price and the delivery times. */
 async function planShopDelivery(raw: unknown): Promise<ShopPlanned> {
@@ -193,7 +193,7 @@ async function planShopDelivery(raw: unknown): Promise<ShopPlanned> {
     orderValue: basket.goodsTotal,
   });
   if (!plan.ok) return { ok: false, error: plan.message };
-  return { ok: true, plan, method, companyId: company.id, lines };
+  return { ok: true, plan, method, companyId: company.id, lines: basket.stockLines };
 }
 
 /**

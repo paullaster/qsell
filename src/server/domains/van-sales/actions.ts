@@ -23,6 +23,7 @@ import { REPORT_GROUPS, defaultPeriod, reportCsv, type ReportGroup } from '@/lib
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { OfflineLimits } from '@/lib/van-sales/offline';
 import { goOutProblem } from '@/lib/van-sales/run';
+import { parseMpesaLookup } from '@/server/domains/selling/cash-sales/cash-sale-input';
 import type { ParView, RouteView, StopView } from './routes';
 import type { VanView } from './vans';
 import { VAN_SALES_DEFAULTS, type VanSalesSettings } from '@/lib/van-sales/settings';
@@ -305,6 +306,10 @@ export interface DayScreen {
   sales: DaySales;
   /** The ways the rep can take payment, and what the rep may do alone (only for the rep). */
   tenders: TenderChoice[];
+  /** This person may close a sale or a collection on an M-Pesa code that could not be confirmed. */
+  canCloseUnverified: boolean;
+  /** This person may count a cash drop in at the other end. */
+  mayWitnessCash: boolean;
   repLimits: { maxDiscountPercent: number; maxCreditPerDay: number; mayOverridePrice: boolean; maySellOnCredit: boolean } | null;
   /** Set only on the answer to a sale: what was just sold, to show the rep. */
   lastSale?: VanSaleView;
@@ -352,7 +357,11 @@ async function dayScreen(companyId: string, id: string, userId: string): Promise
   const selling = day.status === 'out' && isRep && maySell;
   const [sales, tenders, drops, cash, owing, collections, returnable, refundMethods, returns, usual, endFacts, backProblem, offlineSettings, mayReconcile, mayApprove, mayClose, mayCloseTill] = await Promise.all([c.vanSales.forDay(companyId, id), selling ? c.vanSales.tenderChoices(companyId, day.branchId) : Promise.resolve([]), c.vanDrops.forDay(companyId, id), c.vanCash.forDay(companyId, id), c.vanCollections.owing(companyId, id), c.vanCollections.forDay(companyId, id), c.vanReturns.returnable(companyId, id), selling ? c.vanReturns.refundMethods(companyId) : Promise.resolve([]), c.vanReturns.forDay(companyId, id), c.repApp.usual(companyId, id), c.vanLoads.endFacts(companyId, id), c.vanRun.backProblemOf(companyId, id), c.vanOffline.settings(companyId), canPermission('van_sales:reconcile'), canPermission('van_sales:manage'), canPermission('shifts:close'), canPermission('shifts:supervise')]);
   const loadSigned = loads.some((l) => l.kind === 'load' && l.cancelledAt === null && l.signedAt !== null);
-  return { detail, canPlan, loads, onVan, suggestion, isRep, maySell, sales, tenders, drops, cash, owing, collections, returnable, refundMethods, returns, usual, end: { backProblem, ...endFacts }, offlineEnabled: offlineSettings.enabled, mayReconcile, mayApprove, mayCloseTill: mayClose || mayCloseTill, settle: day.status === 'reconciling' || day.status === 'closed' ? await c.vanSettle.view(companyId, id) : null, canAddDrops: canPlan && settings.preSell && day.vanId !== null && day.mode === 'both' && (day.status === 'planned' || day.status === 'loading'), ordersAllowed: settings.preSell && day.mode !== 'van_sell', repLimits: isRep ? { maxDiscountPercent: rep.maxDiscountPercent, maxCreditPerDay: rep.maxCreditPerDay, mayOverridePrice: rep.mayOverridePrice, maySellOnCredit: rep.maySellOnCredit } : null, outProblem: goOutProblem({ status: day.status, mode: day.mode, loadSigned }), offRouteAllowed: settings.offRoute === 'allow' };
+  const branch = selling ? await c.branches.getById(day.branchId) : null;
+  const prompting = branch !== null && tenders.some((m) => m.kind === 'mobile_money') && (await c.payments.resolveCheckout(branch, 'mpesa_daraja', 'van_sales')) !== null;
+  const checked = await c.cashSales.checkedMethods(companyId, tenders.map((m) => m.id));
+  const richTenders = tenders.map((m) => ({ ...m, ...(prompting && m.kind === 'mobile_money' ? { canPrompt: true } : {}), ...(checked.has(m.id) ? { verifiedPayments: true } : {}) }));
+  return { detail, canPlan, loads, onVan, suggestion, isRep, maySell, sales, tenders: richTenders, canCloseUnverified: await canPermission('cash_sales:close_unverified'), mayWitnessCash: await canPermission('van_sales:cash_drops'), drops, cash, owing, collections, returnable, refundMethods, returns, usual, end: { backProblem, ...endFacts }, offlineEnabled: offlineSettings.enabled, mayReconcile, mayApprove, mayCloseTill: mayClose || mayCloseTill, settle: day.status === 'reconciling' || day.status === 'closed' ? await c.vanSettle.view(companyId, id) : null, canAddDrops: canPlan && settings.preSell && day.vanId !== null && day.mode === 'both' && (day.status === 'planned' || day.status === 'loading'), ordersAllowed: settings.preSell && day.mode !== 'van_sell', repLimits: isRep ? { maxDiscountPercent: rep.maxDiscountPercent, maxCreditPerDay: rep.maxCreditPerDay, mayOverridePrice: rep.mayOverridePrice, maySellOnCredit: rep.maySellOnCredit } : null, outProblem: goOutProblem({ status: day.status, mode: day.mode, loadSigned }), offRouteAllowed: settings.offRoute === 'allow' };
 }
 
 export async function dayScreenAction(id: unknown) {
@@ -507,11 +516,65 @@ export async function sellVanAction(raw: unknown) {
     'van_sales:read',
     async ({ companyId, userId }): Promise<DayScreen> => {
       const dayId = typeof i.dayId === 'string' ? i.dayId : '';
-      const sale = await getContainer().vanSales.sell(companyId, { type: 'user', id: userId }, dayId, i, await canPermission('van_sales:sell'));
+      const sale = await getContainer().vanSales.sell(companyId, { type: 'user', id: userId }, dayId, i, await canPermission('van_sales:sell'), await canPermission('cash_sales:close_unverified'));
       return { ...(await dayScreen(companyId, dayId, userId)), lastSale: sale };
     },
     { paths: PATHS, friendly },
   );
+}
+
+/** The rep: M-Pesa payments made to the till for exactly this amount and not used yet, to pick from. */
+export async function receivedVanMpesaAction(raw: unknown) {
+  const i = obj(raw);
+  return await runSetting(
+    'van_sales:read',
+    async ({ companyId, userId }) => {
+      const read = parseMpesaLookup({ methodId: i.methodId, amount: i.amount, code: '' });
+      if (!read.ok) throw new VanSalesError(read.error);
+      const c = getContainer();
+      await c.vanSales.assertOwnDay(companyId, { type: 'user', id: userId }, text(i.dayId) ?? '', await canPermission('van_sales:sell'));
+      const found = await c.tillMpesa.received(companyId, { userId, branchId: null }, read.lookup, new Date(), 'van_sales', i.purpose === 'collect' ? 'atLeast' : 'exact');
+      if (!found.ok) throw new VanSalesError(found.error);
+      return found.payments;
+    },
+    { friendly },
+  );
+}
+
+/** The rep: checks an M-Pesa code from the customer's message against what came in and Safaricom, for this amount and this till. */
+export async function checkVanMpesaCodeAction(raw: unknown) {
+  const i = obj(raw);
+  return await runSetting(
+    'van_sales:read',
+    async ({ companyId, userId }) => {
+      const read = parseMpesaLookup({ methodId: i.methodId, amount: i.amount, code: i.code });
+      if (!read.ok) throw new VanSalesError(read.error);
+      const c = getContainer();
+      await c.vanSales.assertOwnDay(companyId, { type: 'user', id: userId }, text(i.dayId) ?? '', await canPermission('van_sales:sell'));
+      return await c.tillMpesa.check(companyId, { userId, branchId: null }, read.lookup, await canPermission('cash_sales:close_unverified'), 'van_sales', i.purpose === 'collect' ? 'atLeast' : 'exact');
+    },
+    { friendly },
+  );
+}
+
+/** The rep: asks the customer's phone for M-Pesa for a sale at this visit. */
+export async function sendVanPromptAction(raw: unknown) {
+  const i = obj(raw);
+  return await runSetting(
+    'van_sales:read',
+    async ({ companyId, userId }) => {
+      const sent = await getContainer().vanSales.promptCustomer(companyId, { type: 'user', id: userId }, text(i.dayId) ?? '', i, await canPermission('van_sales:sell'));
+      if (!sent.ok) throw new VanSalesError(sent.error);
+      return { status: sent.status, message: sent.message };
+    },
+    { friendly },
+  );
+}
+
+/** The rep: where the M-Pesa prompts of this sale stand. */
+export async function vanPromptStatusAction(raw: unknown) {
+  const i = obj(raw);
+  return await runSetting('van_sales:read', async ({ companyId, userId }) => await getContainer().vanSales.promptStatus(companyId, { type: 'user', id: userId }, text(i.dayId) ?? '', i.saleKey, await canPermission('van_sales:sell')), { friendly });
 }
 
 /** Takes an order at a visit, for delivery later. Answers with the day and the order taken. */
@@ -563,7 +626,16 @@ export async function cashDropAction(raw: unknown) {
 /** The rep collects money from the customer they are at, against what they owe. */
 export async function collectAction(raw: unknown) {
   const i = obj(raw);
-  return await runDay(i.dayId, async (c, companyId, actor, dayId, maySell) => await c.vanCollections.collect(companyId, actor, dayId, i, maySell));
+  return await runDay(i.dayId, async (c, companyId, actor, dayId, maySell) => await c.vanCollections.collect(companyId, actor, dayId, i, maySell, false, await canPermission('cash_sales:close_unverified')));
+}
+
+/** Someone other than the rep counts a cash drop in at the other end. */
+export async function witnessCashDropAction(raw: unknown) {
+  const i = obj(raw);
+  return await runSetting('van_sales:cash_drops', async ({ companyId, userId }) => {
+    await getContainer().vanCash.witness(companyId, { type: 'user', id: userId }, i.id);
+    return await dayScreen(companyId, typeof i.dayId === 'string' ? i.dayId : '', userId);
+  }, { paths: PATHS, friendly });
 }
 
 /** The rep takes goods back from the customer they are at, and pays them back. */

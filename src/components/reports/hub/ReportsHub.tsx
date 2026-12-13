@@ -17,7 +17,7 @@ import { EmptyPanel, FailedPanel, PanelSkeleton } from '../kit/Panel';
  */
 export function ReportsHub({ listPromise }: { listPromise: Promise<ListReportsResult> }) {
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-5">
+    <div className="w-full space-y-5 p-3 sm:p-5">
       <header className="space-y-1">
         <h2 className="text-xl font-bold text-fg-strong sm:text-2xl">Reports</h2>
       </header>

@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { vanCashDrops, vanDays, vans } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
@@ -9,6 +9,7 @@ import { isId } from '@/lib/van-sales/people';
 import { recordDayEvent } from './day-events';
 import { VanSalesError } from './errors';
 import { ownDay } from './own-day';
+import type { VanSalesSettingsService } from './settings-service';
 
 export interface CashDropView {
   id: string;
@@ -45,6 +46,7 @@ export class VanCashService {
     private readonly db: DrizzleDb,
     private readonly decisions: DecisionLog,
     private readonly shifts: ShiftService,
+    private readonly settings: VanSalesSettingsService,
   ) {}
 
   /** The cash on the van now against its limit, and the drops made. Null for a day with no van till. */
@@ -61,6 +63,32 @@ export class VanCashService {
       return { id: r.id, amount: Number(r.amount), destination, destinationWords: DROP_DESTINATION_WORDS[destination], note: r.note, at: r.createdAt.toISOString(), witnessed: r.witnessedAt !== null };
     });
     return { cash: report.expectedCash, limit, state: cashState(report.expectedCash, limit), words: cashWords(report.expectedCash, limit), drops, dropped: round(drops.reduce((n, d) => n + d.amount, 0)) };
+  }
+
+  /**
+   * Why more cash cannot be taken on the van now, or null. Only where the company's rule is to stop: the van would hold more than its limit, so
+   * cash is taken off first. A sale written with no signal has already happened, so it is never refused here: it is taken in and the cash shows over.
+   */
+  async limitProblem(companyId: string, dayId: string, incoming: number): Promise<string | null> {
+    if (incoming <= 0 || (await this.settings.current(companyId)).cashLimitRule !== 'stop') return null;
+    const view = await this.forDay(companyId, dayId);
+    if (view?.limit === null || view === null) return null;
+    if (view.cash + incoming <= view.limit + 1e-9) return null;
+    return `The van would hold ${String(round(view.cash + incoming))} in cash, over its limit of ${String(view.limit)}. Take cash off the van with a cash drop first.`;
+  }
+
+  /**
+   * Counts a cash drop in at the other end: someone other than the rep who made it confirms it reached the safe, the bank run or the office. A
+   * person never counts in their own drop.
+   */
+  async witness(companyId: string, actor: Actor, dropId: unknown): Promise<void> {
+    if (!isId(dropId)) throw new VanSalesError('That cash drop could not be found.');
+    const [drop] = await this.db.select().from(vanCashDrops).where(and(eq(vanCashDrops.id, dropId), eq(vanCashDrops.companyId, companyId))).limit(1);
+    if (drop === undefined) throw new VanSalesError('That cash drop could not be found.');
+    if (drop.createdBy === actor.id) throw new VanSalesError('Someone other than the rep who took the cash off the van must count it in.');
+    const done = await this.db.update(vanCashDrops).set({ witnessedBy: actor.id ?? 'system', witnessedAt: new Date() }).where(and(eq(vanCashDrops.id, dropId), isNull(vanCashDrops.witnessedAt))).returning({ id: vanCashDrops.id });
+    if (done.length === 0) throw new VanSalesError('That cash drop was already counted in.');
+    await this.db.transaction(async (tx) => await recordDayEvent(tx, this.decisions, companyId, drop.dayId, actor, 'day.cash_witnessed', { detail: { amount: Number(drop.amount), destination: drop.destination } }));
   }
 
   /** Takes cash off the van to the safe, a bank run or the office. */

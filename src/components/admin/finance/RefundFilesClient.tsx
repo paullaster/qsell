@@ -46,7 +46,7 @@ function RefundFilesView({ files, candidates }: { files: Files; candidates: Cand
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Bank payment files"
         intro="Approved refunds paid by bank transfer go into one file that you upload to the bank. When the bank has paid it, someone else records the whole file as paid at once."

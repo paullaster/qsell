@@ -103,7 +103,7 @@ const productUnitList = staticSource({
       label: `${p.unitCode} · ${p.unitName}`,
       description:
         `1 ${p.unitCode} = ${trimmedDecimal(parseDecimal(p.qtyPerBase) ?? 0n)} ${base?.code ?? ''}`.trim(),
-      meta: { code: p.unitCode, qtyPerUnit: trimmedDecimal(parseDecimal(p.qtyPerBase) ?? 0n) },
+      meta: { code: p.unitCode, qtyPerUnit: trimmedDecimal(parseDecimal(p.qtyPerBase) ?? 0n), ...(p.price === null ? {} : { price: String(p.price) }) },
     }));
     return base === undefined
       ? options

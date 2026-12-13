@@ -96,7 +96,7 @@ function Body({ initial }: { initial: CustomerCreditSettingsActionView }) {
   };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title="Customer credit"
         intro="Choose what the credit figure shows. Order and checkout checks always use the customer's set credit limit less what they owe."

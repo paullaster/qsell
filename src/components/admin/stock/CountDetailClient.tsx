@@ -9,12 +9,14 @@ import {
   cancelStockCountAction,
   postStockCountAction,
   recordBinCountAction,
+  recordSecondBinCountAction,
   recordStockCountAction,
   reopenStockCountAction,
   submitStockCountAction,
   type stockCountAction,
   type CountDetail,
 } from '@/server/domains/stock/count-actions';
+import type { BarcodeHit } from '@/lib/barcodes';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import {
   Field,
@@ -30,6 +32,9 @@ import {
   type Notice,
 } from '@/components/ui/screen-kit';
 import { COUNT_STATE_WORDS, isCountState } from '@/lib/stock-documents';
+import { addScanned, scanTarget } from '@/lib/scan-lines';
+import { ScanBox } from '@/components/admin/item-card/ScanBox';
+import { figure } from '@/lib/item-card';
 import type { Choice } from '@/lib/payment-options';
 
 const MODE_WORDS: Record<string, string> = {
@@ -57,8 +62,16 @@ function Detail({ c }: { c: CountDetail }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [reason, setReason] = useState('');
   // What is typed per product; only a figure that differs from the saved one is sent, so saving again does not re-stamp a line.
+  // On a count that needs two people, whoever has not yet counted a line when someone else has is the second person. Each sees only their own figure.
+  const [second, setSecond] = useState<boolean>(() => {
+    if (!c.twoPerson) return false;
+    if (c.lines.some((l) => l.secondById === c.viewerId)) return true;
+    if (c.lines.some((l) => l.countedById === c.viewerId)) return false;
+    return c.lines.some((l) => l.countedById !== null);
+  });
+  const mine = (l: (typeof c.lines)[number]): number | null => (second ? l.second : l.counted);
   const [typed, setTyped] = useState<Record<string, string>>(() =>
-    Object.fromEntries(c.lines.map((l) => [l.id, l.counted === null ? '' : String(l.counted)])),
+    Object.fromEntries(c.lines.map((l) => [l.id, (second ? l.second : l.counted) === null ? '' : String(second ? l.second : l.counted)])),
   );
   const [extra, setExtra] = useState<Choice | null>(null);
   const [extraQuantity, setExtraQuantity] = useState('');
@@ -88,7 +101,7 @@ function Detail({ c }: { c: CountDetail }) {
   };
   const changed = c.lines.flatMap((l) => {
     const text = (typed[l.id] ?? '').trim();
-    const saved = l.counted === null ? '' : String(l.counted);
+    const saved = mine(l) === null ? '' : String(mine(l));
     return text === saved || text === ''
       ? []
       : [
@@ -102,8 +115,34 @@ function Detail({ c }: { c: CountDetail }) {
         ];
   });
 
+  const addExtra = () => {
+    if (!byBin) return recordStockCountAction(c.id, [{ productId: extra?.id ?? '', quantity: Number(extraQuantity.trim()) }]);
+    const entry = [{ productId: extra?.id ?? '', binId: extraBin?.id ?? '', lotCode: extraLot, expiresOn: extraExpiry, quantity: Number(extraQuantity.trim()) }];
+    return second ? recordSecondBinCountAction(c.id, entry) : recordBinCountAction(c.id, entry);
+  };
+  const saveFigures = () => {
+    if (!byBin) return recordStockCountAction(c.id, changed.map((x) => ({ productId: x.productId, quantity: x.quantity })));
+    return second ? recordSecondBinCountAction(c.id, changed) : recordBinCountAction(c.id, changed);
+  };
+
+  // A scan adds what the code stands for to the one line of that item: a carton code adds a whole carton in the base unit. An item
+  // that is not on the sheet is offered as "another product", which the person confirms; an item on several lines (a bin each) is left
+  // for the person to count on the line they mean.
+  const scanned = (hit: BarcodeHit): string | null => {
+    const target = scanTarget(c.lines, hit.productId);
+    if (target.kind === 'one') {
+      setTyped((t) => ({ ...t, [target.id]: addScanned(t[target.id] ?? '', hit.qtyPerBase) }));
+      return `Counted ${figure(hit.qtyPerBase)} more of ${hit.name}${hit.unitCode === null ? '' : ` (one ${hit.unitCode})`}. Save the figures when you are done.`;
+    }
+    if (target.kind === 'many') return `${hit.name} is on ${String(target.count)} lines of this count, one for each bin. Count it on the line you mean.`;
+    if (byBin) return `${hit.name} is not on this count. Add it below, with its bin.`;
+    setExtra({ id: hit.productId, label: hit.name });
+    setExtraQuantity(String(hit.qtyPerBase));
+    return `${hit.name} is not on this count. It is filled in below: check the figure and add it.`;
+  };
+
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Count ${c.number}`}
         intro={
@@ -124,6 +163,25 @@ function Detail({ c }: { c: CountDetail }) {
       />
       <Message notice={notice} />
       {c.note === '' ? null : <p className="text-sm text-fg">{c.note}</p>}
+      {c.twoPerson ? (
+        <section className={`${cardClass} space-y-2`} aria-label="Two people count this">
+          <p className="text-sm text-fg">
+            Two people count this, each on their own: you are counting as the <strong>{second ? 'second' : 'first'}</strong> person, and you will not see the other person&apos;s figures. It can be handed in once the two counts agree.
+          </p>
+          {counting && c.may.count && !c.lines.some((l) => l.countedById === c.viewerId || l.secondById === c.viewerId) ? (
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => {
+                setSecond(!second);
+                setTyped({});
+              }}
+            >
+              Count as the {second ? 'first' : 'second'} person instead
+            </button>
+          ) : null}
+        </section>
+      ) : null}
       {c.blind && counting && c.lines.every((l) => l.expected === null) ? (
         <p className="text-sm text-fg-muted">
           This is a blind count: what each product should hold is not shown while you count.
@@ -151,6 +209,7 @@ function Detail({ c }: { c: CountDetail }) {
                 )}
                 <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
                   {l.expected === null ? null : <span>Should hold {l.expected}</span>}
+                  <span>Unit <span className="font-semibold text-fg">{l.unit}</span></span>
                   {l.movedSince === null || l.movedSince === 0 ? null : (
                     <span>Moved meanwhile {signed(l.movedSince)}</span>
                   )}
@@ -180,7 +239,7 @@ function Detail({ c }: { c: CountDetail }) {
               ) : (
                 <div className="text-right text-sm">
                   <p className="font-semibold text-fg-strong">
-                    {l.counted === null ? 'Not counted' : `Counted ${String(l.counted)}`}
+                    {l.counted === null ? 'Not counted' : <>Counted <span className="tabular-nums">{String(l.counted)}</span> <span className="font-normal text-fg-muted">{l.unit}</span></>}
                   </p>
                   {l.variance === null ? null : (
                     <p
@@ -200,6 +259,7 @@ function Detail({ c }: { c: CountDetail }) {
 
       {counting && c.may.count ? (
         <section className={`${cardClass} space-y-3`} aria-label="Enter the count">
+          <ScanBox label="Scan an item to count it" disabled={busy} onHit={scanned} />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -207,12 +267,7 @@ function Detail({ c }: { c: CountDetail }) {
               disabled={busy || changed.length === 0}
               onClick={() =>
                 void run(
-                  byBin
-                    ? recordBinCountAction(c.id, changed)
-                    : recordStockCountAction(
-                        c.id,
-                        changed.map((x) => ({ productId: x.productId, quantity: x.quantity })),
-                      ),
+                  saveFigures(),
                   'Saved the figures you entered.',
                 )
               }
@@ -313,22 +368,7 @@ function Detail({ c }: { c: CountDetail }) {
                 (byBin && extraBin === null)
               }
               onClick={() =>
-                void run(
-                  byBin
-                    ? recordBinCountAction(c.id, [
-                        {
-                          productId: extra?.id ?? '',
-                          binId: extraBin?.id ?? '',
-                          lotCode: extraLot,
-                          expiresOn: extraExpiry,
-                          quantity: Number(extraQuantity.trim()),
-                        },
-                      ])
-                    : recordStockCountAction(c.id, [
-                        { productId: extra?.id ?? '', quantity: Number(extraQuantity.trim()) },
-                      ]),
-                  'Added to the count.',
-                )
+                void run(addExtra(), 'Added to the count.')
               }
             >
               Add to the count

@@ -282,6 +282,53 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
       await db.update(schema.generalPostingSetup).set({ salesReturnsAccountId: acct['4200'] }).where(eq(schema.generalPostingSetup.companyId, companyId));
     });
 
+    it('debits the returns of the goods that came back to their posting group\'s account, and to the default one for the rest', async () => {
+      const business = required((await fin.postingSetup.overview(companyId)).business.find((b) => b.code === 'DOMESTIC'));
+      const code = `FD${run}`.toUpperCase();
+      await fin.postingSetup.addGroup(ctx, 'product', code, 'Food');
+      const food = required((await fin.postingSetup.overview(companyId)).product.find((g) => g.code === code));
+      await fin.postingSetup.saveGeneral(ctx, {
+        businessGroupId: business.id,
+        productGroupId: food.id,
+        effectiveFrom: '2000-01-01',
+        accounts: { sales: acct['4400'], sales_returns: acct['4300'], sales_discount: acct['4300'], cogs: acct['5200'], inventory_adjustment: acct['5100'], inventory: acct['1310'], inventory_clearing: acct['2130'] },
+      });
+      const foodId = `prod_${randomUUID()}`;
+      const [plain] = await db.select().from(schema.products).where(eq(schema.products.id, productId));
+      await db.insert(schema.products).values({ id: foodId, sku: `CF-${run}`.toUpperCase(), stockCode: `CFS-${run}`.toUpperCase(), name: 'Food widget', slug: `cf-${randomUUID()}`, itemTypeId: required(plain).itemTypeId, price: '580', costPrice: '300', stockQuantity: 10, taxRate: '16', isTaxInclusive: true, productPostingGroupId: food.id });
+      const mixed = async () => {
+        seq += 1;
+        const [cust] = await db.insert(schema.customers).values({ companyId, number: `CM${run}${seq}`, name: `CM customer ${seq}`, accountType: 'credit', creditLimit: '10000000', paymentTermDays: 30 }).returning();
+        const id = `cm_${run}_${seq}`;
+        await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
+          VALUES (${id}, ${`CMO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 160, 0, 1160, 'on_account', ${cust.id}::uuid)`);
+        for (const [pid, name] of [[productId, 'Widget'], [foodId, 'Food widget']] as const) {
+          await db.insert(schema.orderItems).values({ orderId: id, productId: pid, productName: name, sku: 'W', quantity: 1, unitPrice: '580.00', totalPrice: '580.00', imageUrl: '', unitCost: '300.0000' });
+          await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: pid, productName: name, changeAmount: 0, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });
+        }
+        await master.postInvoice({ customer: cust, orderId: id, orderNumber: `CMO-${run}-${seq}`, amount: 1160, currency: 'KES' });
+        await db.insert(schema.invoiceDocuments).values({ orderId: id, orderNumber: `CMO-${run}-${seq}`, invoiceNumber: `TI-${run}-m${seq}`, documentType: 'tax_invoice', customerEmail: 'e@x.io', customerName: 'n', currency: 'KES', subtotal: '1000', tax: '160', shippingFee: '0', totalAmount: '1160', pdfStorageKey: 'x.pdf', emailStatus: 'not_sent', meta: {} });
+        await fin.salesPosting.processDue();
+        return id;
+      };
+      const credit = (orderId: string, ids: string[]) =>
+        c.creditNotes.issueForOrder({ orderId, lines: ids.map((pid) => ({ productId: pid, quantity: 1 })), reason: { code: 'returned_goods' }, issuedBy: 'tester' });
+
+      // The goods in the group come back: their returns account is debited, not the default one.
+      const a = await mixed();
+      const foodNote = await credit(a, [foodId]);
+      expect(await glOf(required((await accounting(foodNote.id)).registerId))).toEqual([['1210', 0, 580], ['2310', 80, 0], ['4300', 500, 0]]);
+      // The goods with no group of their own come back: the default returns account, as before.
+      const b = await mixed();
+      const plainNote = await credit(b, [productId]);
+      expect(await glOf(required((await accounting(plainNote.id)).registerId))).toEqual([['1210', 0, 580], ['2310', 80, 0], ['4200', 500, 0]]);
+      // Both come back on one credit note: each group is debited its own share, and the debtor is credited the whole.
+      const d = await mixed();
+      const bothNote = await credit(d, [productId, foodId]);
+      expect(await glOf(required((await accounting(bothNote.id)).registerId))).toEqual([['1210', 0, 1160], ['2310', 160, 0], ['4200', 500, 0], ['4300', 500, 0]]);
+      expect((await fin.salesPosting.reconciliation(companyId)).rows.map((r) => r.diffCents)).toEqual([0]);
+    });
+
     it('nothing drifts and the books balance', async () => {
       expect(await fin.customerLedger.drift(companyId)).toEqual([]);
       const r = await fin.maintenance.checkIntegrity(companyId);

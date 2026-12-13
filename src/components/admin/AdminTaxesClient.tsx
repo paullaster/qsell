@@ -68,7 +68,7 @@ function Taxes({ first, initialSummary }: { first: FirstPage; initialSummary: Su
 
   const def = summary.defaultRule;
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Tax & compliance management"
         intro="Define tax rules for catalog pricing and checkout. Add only the schedules your business uses."
@@ -88,7 +88,7 @@ function Taxes({ first, initialSummary }: { first: FirstPage; initialSummary: Su
       </section>
 
       {editing === null ? null : (
-        <div className={`${cardClass} max-w-xl`}>
+        <div className={cardClass}>
           <h3 className="mb-3 text-base font-bold text-fg-strong">{editing === 'new' ? 'Create tax schedule & category' : 'Edit tax schedule'}</h3>
           <TaxCategoryForm
             key={editing === 'new' ? 'new' : editing.id}

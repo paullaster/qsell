@@ -195,6 +195,11 @@ export class VendorNotifier {
     await this.send(addresses, 'vendor_po_sent', { number }, '/vendor/orders', [['Order', number], ['Total', `${total} ${currency}`], ['Expected delivery', expected ?? 'to be agreed']]);
   }
 
+  async deliveryNotice(vendorId: string, number: string, order: string, deliveryNote: string, lines: string[]): Promise<void> {
+    const { addresses } = await this.vendorAddresses(vendorId);
+    await this.send(addresses, 'vendor_delivery_notice', { number, order, deliveryNote }, '/vendor/orders', lines.slice(0, 8).map((t, i) => [`Difference ${String(i + 1)}`, t] as const));
+  }
+
   async poAmended(vendorId: string, number: string, version: number, changes: string[], reason: string): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
     await this.send(addresses, 'vendor_po_amended', { number, version: String(version), reason }, '/vendor/orders', changes.slice(0, 8).map((c, i) => [`Change ${String(i + 1)}`, c] as const));

@@ -7,6 +7,7 @@ import { cancelReturnAction, postReturnAction, type returnAction } from '@/serve
 import { RETURN_REASONS, RETURN_STATUS } from '@/lib/purchase-return';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type Data = Extract<Awaited<ReturnType<typeof returnAction>>, { ok: true }>['data'];
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
@@ -39,7 +40,7 @@ function View({ data }: { data: Data }) {
   };
   const iWrote = data.me !== null && data.me === r.createdBy;
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`Return ${r.number ?? '(not posted yet)'}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{data.vendor}</span></span>} actions={<Link href="/admin/vendors/returns" className={buttonClass}>All returns</Link>} />
       <Message notice={notice} />
       <section className={`${cardClass} space-y-2`} aria-label="The return">
@@ -52,9 +53,12 @@ function View({ data }: { data: Data }) {
         {r.vendorReference === null ? null : <p className="text-sm text-fg">The vendor’s reference: {r.vendorReference}</p>}
         {r.notes === null ? null : <p className="text-sm text-fg">{r.notes}</p>}
         {r.cancelReason === null ? null : <p className="text-sm text-fg">Cancelled: {r.cancelReason}</p>}
-        <ul className="divide-y divide-line text-sm" aria-label="Goods going back">
-          {data.lines.map((l) => <li key={l.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{l.description}</span><span className="tabular-nums">{l.quantity} {l.unit}{l.unitCost === null ? '' : ` at ${l.unitCost}`}</span></li>)}
-        </ul>
+        <DocumentLines
+          label="Goods going back"
+          numbered={false}
+          money={(n) => n.toFixed(2)}
+          lines={data.lines.map((l) => ({ name: l.description, quantity: String(l.quantity), unit: l.unit, ...(l.unitCost === null ? {} : { unitPrice: Number(l.unitCost) }) }))}
+        />
         {r.status === 'posted' ? <p className="text-xs text-fg-muted">The vendor’s credit memo settles the money: record it under Credit memos from vendors.</p> : null}
       </section>
       {r.status === 'draft' && data.can.post ? (

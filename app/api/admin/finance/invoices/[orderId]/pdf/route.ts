@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** What the invoice service says in plain words about why an invoice cannot be issued yet; anything else stays out of the screen. */
-const SAYABLE = /^(A tax invoice cannot be issued|Proforma invoice is not available)/;
+const SAYABLE = /^A tax invoice cannot be issued/;
 
 /**
  * GET the tax invoice of an order that is in this company's customer ledger. Needs `orders:read`; an order with no invoice

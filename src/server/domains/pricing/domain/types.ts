@@ -119,7 +119,34 @@ export interface PriceItemInput {
   lineTaxInclusive: boolean;
   /** The basis the standard price is held in. */
   standardTaxInclusive: boolean;
+  /** Set when the line is in a unit other than the base unit: `quantity` is still in base units, and the unit says how the price of one of it is found. */
+  unit?: UnitFacts;
 }
+
+/** A unit of an item, and the price set for it on the item (null: priced as the base price times `qtyPerBase`). */
+export interface UnitFacts {
+  id: string;
+  code: string;
+  /** How many of the base unit one of this unit holds. */
+  qtyPerBase: number;
+  price: number | null;
+}
+
+/** How the price of a line in a unit was found, kept on the trace. */
+export interface UnitTrace {
+  id: string;
+  code: string;
+  qtyPerBase: number;
+  /** derived: the pieces' price times the count. set: the price set on the item. scaled: that price, moved by the share the lists' piece prices and breaks gave the pieces. list: a price list names the unit itself. */
+  how: 'derived' | 'set' | 'scaled' | 'list';
+  /** The price set on the item for one of the unit, when there is one. */
+  price: number | null;
+  /** For 'scaled': what share of the standard piece price the pieces were priced at. */
+  share?: number;
+}
+
+/** What a company has chosen for units that have a price of their own. */
+export type UnitBreaks = 'none' | 'piece_breaks';
 
 export type CandidateOutcome = 'won' | 'lost' | 'not_applicable';
 
@@ -156,6 +183,8 @@ export interface PriceTrace {
   /** Plain-language steps, in order, ending in the price. */
   steps: string[];
   source: 'price_list' | 'standard' | 'none';
+  /** Set when the line is in a unit other than the base unit: how the price of one of it was found. */
+  unit?: UnitTrace;
   /** Set when a price list line won. */
   winner?: {
     listId: string;

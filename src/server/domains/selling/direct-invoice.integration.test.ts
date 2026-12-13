@@ -63,6 +63,18 @@ describe.skipIf(url === undefined || url === '')('sales invoices issued directly
     await db.delete(schema.sellingDocumentSettings).where(eq(schema.sellingDocumentSettings.companyId, companyId));
   });
 
+  it('leaves a cash customer\'s invoice open, so a receipt can be applied to it', async () => {
+    const tea = await product();
+    const buyer = await customer({ accountType: 'cash', creditLimit: '0' });
+    const placed = await issue(buyer.id, tea, 2);
+    if (!placed.ok) throw new Error(placed.error);
+    const open = await c.finance.customerLedger.openItems(companyId, buyer.id);
+    const invoice = open.find((e) => e.documentType === 'invoice' && e.orderId === placed.orderId);
+    expect(invoice).toBeDefined();
+    expect(Number(invoice?.remainingAmount)).toBeGreaterThan(0);
+    expect(Number(invoice?.remainingAmount)).toBe(Number(invoice?.amount));
+  });
+
   it('issues the invoice with the document: its order is a sales invoice, the tax invoice is made at once, the stock leaves, and it falls due on the customer\'s terms', async () => {
     const tea = await product();
     const buyer = await customer();

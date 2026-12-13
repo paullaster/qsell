@@ -27,7 +27,7 @@ export interface OfflineSnapshot {
   /** What this shift has already sold offline, so the till knows the room left. */
   soldSoFar: number;
   serverTime: string;
-  products: { id: string; sku: string; name: string; price: number; decimals: number }[];
+  products: { id: string; sku: string; name: string; price: number; decimals: number; /** The unit the item is sold in at the counter; empty when none is recorded. */ unit: string }[];
   methods: { id: string; name: string; kind: string; requiresReference: boolean }[];
 }
 
@@ -109,7 +109,7 @@ export class OfflineSaleService {
     const open = await this.shifts.openForSale(companyId, userId);
     if (!open.ok) return open;
     const rows = await this.db
-      .select({ id: products.id, sku: products.sku, name: products.name, price: products.price, taxRate: products.taxRate, inclusive: products.isTaxInclusive, decimals: unitsOfMeasure.decimals })
+      .select({ id: products.id, sku: products.sku, name: products.name, price: products.price, taxRate: products.taxRate, inclusive: products.isTaxInclusive, decimals: unitsOfMeasure.decimals, unit: unitsOfMeasure.code })
       .from(products)
       .leftJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId))
       .where(and(eq(products.isActive, true), eq(products.isSellable, true), sql`${products.deletedAt} IS NULL`, eq(products.soldOnlyInPackages, false), sql`'pos_cash_sale' = ANY(${products.offeredIn})`, sql`${products.id} NOT IN (SELECT ${productPackages.productId} FROM ${productPackages} WHERE ${productPackages.isActive})`, sql`${products.price} > 0`))
@@ -123,7 +123,7 @@ export class OfflineSaleService {
         limits: settings.limits,
         soldSoFar: await this.soldSoFar(open.shiftId),
         serverTime: new Date().toISOString(),
-        products: rows.map((r) => ({ id: r.id, sku: r.sku, name: r.name, price: money(r.inclusive !== false ? Number(r.price) : Number(r.price) * (1 + Number(r.taxRate ?? 0) / 100)), decimals: r.decimals ?? 0 })),
+        products: rows.map((r) => ({ id: r.id, sku: r.sku, name: r.name, price: money(r.inclusive !== false ? Number(r.price) : Number(r.price) * (1 + Number(r.taxRate ?? 0) / 100)), decimals: r.decimals ?? 0, unit: r.unit ?? '' })),
         methods: await this.cashSales.tenderMethods(companyId, open.branchId),
       },
     };

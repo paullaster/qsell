@@ -4,7 +4,7 @@ import { canPermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
-import type { LandedCostForm } from '@/lib/landed-cost';
+import { isLandedMethod, type LandedCostForm } from '@/lib/landed-cost';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -22,7 +22,7 @@ export async function landedCostsAction() {
 /** How a charge would be spread over a note's stock lines, to see before saving. */
 export async function landedPreviewAction(rgnId: string, amount: string, method: string) {
   return await run('landed_costs:create', { surface: 'landed_costs', action: 'preview' }, async (ctx) => {
-    const found = await getContainer().landedCosts.preview(ctx.companyId, id(rgnId), str(amount, 20), method === 'quantity' ? 'quantity' : 'value');
+    const found = await getContainer().landedCosts.preview(ctx.companyId, id(rgnId), str(amount, 20), isLandedMethod(method) ? method : 'value');
     if (found === null) throw new FinanceError('NOT_FOUND', 'That received goods note does not exist.');
     return found;
   });
@@ -31,7 +31,7 @@ export async function landedPreviewAction(rgnId: string, amount: string, method:
 export async function saveLandedCostAction(landedId: string | null, rgnId: string, form: unknown) {
   return await run('landed_costs:create', { surface: 'landed_costs', action: landedId === null ? 'create' : 'update' }, async (ctx) => {
     const f = obj(form);
-    const clean: LandedCostForm = { kind: str(f.kind, 20), description: str(f.description, 300), reference: str(f.reference, 100), amount: str(f.amount, 20), method: f.method === 'quantity' ? 'quantity' : 'value' };
+    const clean: LandedCostForm = { kind: str(f.kind, 20), description: str(f.description, 300), reference: str(f.reference, 100), amount: str(f.amount, 20), method: isLandedMethod(f.method) ? f.method : 'value' };
     return await getContainer().landedCosts.saveDraft(ctx, landedId === null ? null : id(landedId), id(rgnId), clean);
   }, PATHS);
 }

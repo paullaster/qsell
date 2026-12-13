@@ -42,7 +42,7 @@ function ExpiringView({ initial }: { initial: Page }) {
   };
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Expiring vendor documents" intro="Documents that have expired or are about to, soonest first. Vendors are reminded automatically; chase the ones that matter." actions={<Link href="/admin/vendors" className="text-sm font-semibold text-indigo-600 hover:underline">All vendors</Link>} />
       <div className={`${cardClass} max-w-xs`}>
         <ChoicePicker label="Show" source="vendor-expiry-windows" choice={window} onChoice={(c) => { if (c !== null) { setWindow(c); void load(c.id, null, false); } }} clearable={false} />

@@ -57,7 +57,7 @@ function Editor({ view }: { view: View }) {
   const statusWords: Record<string, string> = { draft: 'Draft', open: 'Open for applications', closed: 'Closed', archived: 'Archived' };
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={f.name === '' ? view.code : f.name}
         intro={<span className="flex flex-wrap items-center gap-2">{view.code}<Chip tone={view.status === 'open' ? 'green' : 'gray'}>{statusWords[view.status] ?? view.status}</Chip></span>}

@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { underPath } from './bin-paths';
 import { products, stockBins, stockDocumentLines, stockDocuments, stockLocations, stockLots, stockSettings, type StockDocumentLineRow, type StockDocumentRow, type StockLocationRow } from '@/server/db/drizzle/schema';
 import { COUNT_MODES, MAX_DOCUMENT_LINES, checkBinCountEntries, checkCountEntries, countNeedsApproval, countVariance, varianceValue, type CountMode } from '@/lib/stock-documents';
 import type { TrackingKind } from '@/lib/lots';
@@ -6,6 +7,16 @@ import { StockError } from './errors';
 import { cleanReason, documentLines, journalChange, lockDocument, logStep, mustBe, nextNumber, productFacts, requireLedger, touch, unitProblem, type DocActor, type DocumentDeps, type Tx } from './documents';
 
 const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
+
+/** On a two-person count still being counted, a person sees only their own figure for a line, never the other's. */
+function unseen(doc: StockDocumentRow, line: StockDocumentLineRow, viewerId: string | undefined): StockDocumentLineRow {
+  if (!doc.twoPerson || doc.state !== 'counting' || viewerId === undefined) return line;
+  return {
+    ...line,
+    countedQuantity: line.countedBy === viewerId ? line.countedQuantity : null,
+    secondQuantity: line.secondBy === viewerId ? line.secondQuantity : null,
+  };
+}
 /** A whole-location count lists every product with stock there; more than this should be counted in parts (cycle counts). */
 export const MAX_FULL_COUNT_LINES = 5000;
 
@@ -17,6 +28,12 @@ export interface CountInput {
   productIds?: unknown;
   /** A count by bin: limit it to this container or bin. Empty means the whole location. */
   scopeBinId?: unknown;
+  /** A count by bin of products of one sales speed (A, B or C) only. */
+  velocityClass?: unknown;
+  /** A second person counts the same lines blind and the two figures must agree. */
+  twoPerson?: boolean;
+  /** What made the count, such as a count schedule, so one is not opened while its last is still open. */
+  source?: { type: string; id: string };
   note?: string;
 }
 
@@ -79,7 +96,13 @@ export class CountService {
       if (loc === undefined) throw new StockError('That location could not be found.', 'NOT_FOUND');
       if (!loc.isActive || loc.kind === 'transit') throw new StockError(`${loc.name} cannot be counted.`, 'INACTIVE');
       const snapshot = Number([...(await tx.execute<{ id: string }>(sql`SELECT COALESCE(max(id), 0) AS id FROM stock_movements`))][0]?.id ?? 0);
-      if (mode === 'bin') return await this.openBins(tx, companyId, actor, loc, input, note, snapshot);
+      if (mode === 'bin') {
+        const made = await this.openBins(tx, companyId, actor, loc, input, note, snapshot);
+        if (input.twoPerson === true || input.source !== undefined) {
+          await tx.update(stockDocuments).set({ twoPerson: input.twoPerson === true, sourceType: input.source?.type ?? null, sourceId: input.source?.id ?? null }).where(eq(stockDocuments.id, made.id));
+        }
+        return made;
+      }
 
       let productIds: string[];
       if (mode === 'full') {
@@ -117,11 +140,13 @@ export class CountService {
     if (loc.binMode === 'off') throw new StockError(`${loc.name} does not use bins. Count it by product, or switch bins on first.`, 'BINS_OFF');
     let scope = sql`true`;
     let scopeBinId: string | null = null;
+    const speed = input.velocityClass === 'A' || input.velocityClass === 'B' || input.velocityClass === 'C' ? input.velocityClass : null;
+    if (input.velocityClass !== undefined && input.velocityClass !== null && input.velocityClass !== '' && speed === null) throw new StockError('Sales speed is A, B or C.', 'BAD_CLASS');
     if (typeof input.scopeBinId === 'string' && input.scopeBinId !== '') {
       const [node] = await tx.select({ id: stockBins.id, path: stockBins.path }).from(stockBins).where(and(eq(stockBins.id, input.scopeBinId), eq(stockBins.locationId, loc.id), eq(stockBins.companyId, companyId))).limit(1);
       if (node === undefined) throw new StockError('That place to count could not be found in this location.', 'NOT_FOUND');
       scopeBinId = node.id;
-      scope = sql`(b.path = ${node.path} OR (b.path >= ${`${node.path}/`} AND b.path < ${`${node.path}0`}))`;
+      scope = underPath(sql.raw('b.path'), node.path);
     }
     const binSnapshot = Number([...(await tx.execute<{ id: string }>(sql`SELECT COALESCE(max(id), 0) AS id FROM stock_bin_movements`))][0]?.id ?? 0);
     const found = [
@@ -132,6 +157,7 @@ export class CountService {
         JOIN products p ON p.id = bm.product_id AND p.deleted_at IS NULL AND p.inventory_kind = 'inventory'
         LEFT JOIN stock_lots l ON l.id = bm.lot_id
         WHERE bm.location_id = ${loc.id}::uuid AND bm.id <= ${binSnapshot} AND NOT b.block_count AND ${scope}
+          ${speed === null ? sql`` : sql`AND p.velocity_class = ${speed}`}
         GROUP BY bm.product_id, bm.bin_id, l.code, l.expires_on, b.pick_sequence, b.full_code
         HAVING sum(bm.quantity) <> 0
         ORDER BY b.pick_sequence NULLS LAST, b.full_code, bm.product_id, l.code
@@ -183,7 +209,45 @@ export class CountService {
           const expected = await this.binExpected(tx, doc, e.productId, e.binId, e.lotCode);
           await tx.insert(stockDocumentLines).values({ documentId: id, lineNo: next, productId: e.productId, binId: e.binId, lotCode: e.lotCode, lotExpiresOn: e.expiresOn, expectedQuantity: expected, countedQuantity: e.quantity, countedBy: actor.id, countedAt: sql`now()` });
         } else {
+          if (doc.twoPerson && existing.secondBy === actor.id) throw new StockError('You counted this line as the second person. The first count has to be someone else.', 'SAME_PERSON');
           await tx.update(stockDocumentLines).set({ countedQuantity: e.quantity, countedBy: actor.id, countedAt: sql`now()` }).where(eq(stockDocumentLines.id, existing.id));
+        }
+      }
+      await touch(tx, id, {});
+      return { counted: checked.entries.length };
+    });
+  }
+
+  /**
+   * The second person's count of a count by bin that needs two. It is kept apart from the first and neither sees the other's figure
+   * until the count is handed in. The second person cannot be the first. Where the two differ the count cannot be handed in until
+   * one of them counts again.
+   */
+  async recordSecond(companyId: string, actor: DocActor, id: string, entries: unknown): Promise<{ counted: number }> {
+    const checked = checkBinCountEntries(entries);
+    if (!checked.ok) throw new StockError(checked.error, 'BAD_LINES');
+    return await this.deps.db.transaction(async (tx) => {
+      const doc = await lockDocument(tx, companyId, id, 'count');
+      mustBe(doc, ['counting'], 'counted into');
+      if (doc.countMode !== 'bin' || !doc.twoPerson) throw new StockError('This count does not need a second person.', 'NOT_TWO_PERSON');
+      const lines = await documentLines(tx, id);
+      const facts = await productFacts(tx, checked.entries.map((e) => e.productId));
+      const key = (productId: string, binId: string | null, lot: string | null) => `${productId}|${binId ?? ''}|${(lot ?? '').toLowerCase()}`;
+      const have = new Map(lines.map((l) => [key(l.productId, l.binId, l.lotCode), l]));
+      let next = lines.reduce((m, l) => Math.max(m, l.lineNo), 0);
+      for (const e of checked.entries) {
+        const f = facts.get(e.productId);
+        if (f === undefined || f.deleted) throw new StockError('A counted product could not be found.', 'NO_PRODUCT');
+        const problem = unitProblem(f, e.quantity, 'The counted quantity');
+        if (problem !== null) throw new StockError(problem, 'BAD_QUANTITY');
+        const existing = have.get(key(e.productId, e.binId, e.lotCode));
+        if (existing === undefined) {
+          next += 1;
+          const expected = await this.binExpected(tx, doc, e.productId, e.binId, e.lotCode);
+          await tx.insert(stockDocumentLines).values({ documentId: id, lineNo: next, productId: e.productId, binId: e.binId, lotCode: e.lotCode, lotExpiresOn: e.expiresOn, expectedQuantity: expected, secondQuantity: e.quantity, secondBy: actor.id, secondAt: sql`now()` });
+        } else {
+          if (existing.countedBy === actor.id) throw new StockError('You counted this line first. The second count has to be someone else.', 'SAME_PERSON');
+          await tx.update(stockDocumentLines).set({ secondQuantity: e.quantity, secondBy: actor.id, secondAt: sql`now()` }).where(eq(stockDocumentLines.id, existing.id));
         }
       }
       await touch(tx, id, {});
@@ -241,6 +305,15 @@ export class CountService {
       mustBe(doc, ['counting'], 'handed in');
       const lines = await documentLines(tx, id);
       if (!lines.some((l) => l.countedQuantity !== null)) throw new StockError('Count at least one product before handing the count in.', 'NOTHING_COUNTED');
+      if (doc.twoPerson) {
+        const touched = lines.filter((l) => l.countedQuantity !== null || l.secondQuantity !== null);
+        const once = touched.filter((l) => l.countedQuantity === null || l.secondQuantity === null).length;
+        const differ = touched.filter((l) => l.countedQuantity !== null && l.secondQuantity !== null && Math.round(l.countedQuantity * 1000) !== Math.round(l.secondQuantity * 1000)).length;
+        if (once > 0 || differ > 0) {
+          const parts = [once > 0 ? `${String(once)} line${once === 1 ? ' was' : 's were'} counted by one person only` : '', differ > 0 ? `${String(differ)} line${differ === 1 ? '' : 's'} where the two counts differ` : ''].filter((x) => x !== '');
+          throw new StockError(`This count needs two people to agree: ${parts.join(' and ')}. Count those again.`, 'COUNTS_DIFFER');
+        }
+      }
       await touch(tx, id, { state: 'counted' });
       await logStep(this.deps, tx, doc, 'handed_in', actor, 'counting', 'counted', { outcome: { counted: lines.filter((l) => l.countedQuantity !== null).length } });
     });
@@ -298,7 +371,7 @@ export class CountService {
   }
 
   /** The count with its differences. A blind count shows its counter no expected figures until it is handed in. */
-  async get(companyId: string, id: string, options: { asCounter?: boolean } = {}): Promise<CountView> {
+  async get(companyId: string, id: string, options: { asCounter?: boolean; viewerId?: string } = {}): Promise<CountView> {
     return await this.deps.db.transaction(async (tx) => {
       const [doc] = await tx.select().from(stockDocuments).where(and(eq(stockDocuments.id, id), eq(stockDocuments.companyId, companyId), eq(stockDocuments.kind, 'count'))).limit(1);
       if (doc === undefined) throw new StockError('That count could not be found.', 'NOT_FOUND');
@@ -310,7 +383,7 @@ export class CountService {
       const value = varianceValue(worked.filter((w) => w.variance !== null).map((w) => ({ variance: w.variance ?? 0, unitCost: w.cost })));
       return {
         document: doc,
-        lines: worked.map((w) => ({ line: w.line, productName: names.get(w.line.productId)?.name ?? w.productName, expected: hide ? null : w.line.expectedQuantity, movedSince: hide ? null : w.movedSince, variance: hide ? null : w.variance })),
+        lines: worked.map((w) => ({ line: unseen(doc, w.line, options.viewerId), productName: names.get(w.line.productId)?.name ?? w.productName, expected: hide ? null : w.line.expectedQuantity, movedSince: hide ? null : w.movedSince, variance: hide ? null : w.variance })),
         varianceValue: value,
         needsApproval: countNeedsApproval(value, limit),
       };

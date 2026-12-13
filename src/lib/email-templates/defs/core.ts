@@ -161,8 +161,29 @@ export const QUOTE_TEMPLATES = [
     defaults: {
       subject: '{{tradingName}} quotation {{quoteNumber}}',
       heading: '{{tradingName}}',
-      body: 'Your quotation {{quoteNumber}} totals {{currency}} {{total}}.\n\n{{#if validUntil}}Valid until {{validUntil}}.\n\n{{/if}}{{#if notes}}{{notes}}\n\n{{/if}}{{#if contacts}}Questions? Contact {{contacts}}.\n\n{{/if}}This proforma quotation is not a tax invoice and does not confirm receipt of funds.',
+      body: 'Your quotation {{quoteNumber}} totals {{currency}} {{total}}.\n\n{{#if validUntil}}Valid until {{validUntil}}.\n\n{{/if}}{{#if notes}}{{notes}}\n\n{{/if}}{{#if contacts}}Questions? Contact {{contacts}}.\n\n{{/if}}This quotation is not a tax invoice and does not confirm receipt of funds.',
       cta: '{{#if acceptUrl}}Review and respond to this quote{{/if}}',
+    },
+  }),
+  template({
+    key: 'proforma_send',
+    domain: 'quotes',
+    name: 'A proforma invoice for the customer',
+    when: 'To the customer when staff email the proforma invoice of a quote. It goes to the same people as the quotation (Email, Routing).',
+    variables: [
+      v('proformaNumber', 'The proforma invoice number', 'PRO-26-0000000012'),
+      v('quoteNumber', 'The number of the quote it was made from, empty for a proforma invoice raised on its own', 'QT-000045'),
+      v('currency', 'The currency', 'KES'),
+      v('total', 'The amount to pay', '12,400.00'),
+      v('validUntil', 'The date it stands until, empty when none', '30 December 2026'),
+      v('contacts', 'The business emails shown on the document, empty when none', 'sales@example.co.ke'),
+    ],
+    adds: 'The proforma invoice as a PDF attachment, with the bank details to pay into.',
+    defaults: {
+      subject: '{{tradingName}} proforma invoice {{proformaNumber}}',
+      heading: '{{tradingName}}',
+      body: 'Please find attached proforma invoice {{proformaNumber}}{{#if quoteNumber}} for quotation {{quoteNumber}}{{/if}}. The amount to pay is {{currency}} {{total}}.\n\n{{#if validUntil}}It stands until {{validUntil}}.\n\n{{/if}}{{#if contacts}}Questions? Contact {{contacts}}.\n\n{{/if}}This is not a tax invoice. Your tax invoice follows once your order is confirmed.',
+      cta: '',
     },
   }),
   template({

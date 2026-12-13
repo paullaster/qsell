@@ -30,7 +30,7 @@ function ListView({ initial }: { initial: Page }) {
     setPage((cur) => ({ ...res.data, rows: append ? [...cur.rows, ...res.data.rows] : res.data.rows }));
   };
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Withholding tax certificates" intro="Proof of the tax withheld from vendor payments, by month, for the tax return." actions={<Link href="/admin/vendors/payment-rules" className={buttonClass}>Payment rules</Link>} />
       <Message notice={notice} />
       <div className={`${cardClass} max-w-xs`}>

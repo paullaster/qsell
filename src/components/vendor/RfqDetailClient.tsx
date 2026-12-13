@@ -8,6 +8,7 @@ import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { blankQuoteLine, quoteTotals, VENDOR_STAGE, type QuoteLineInput } from '@/lib/rfq';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
+import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type View = Extract<Awaited<ReturnType<typeof vendorRfqAction>>, { ok: true }>['data'];
 type Result = { ok: true } | { ok: false; error: string; problems?: Record<string, string> };
@@ -59,6 +60,7 @@ function Detail({ view }: { view: View }) {
   const quote = () => ({ ...header, lines: rows.map(({ k: _k, ...l }) => l) });
   const totals = quoteTotals(rows);
   const p = (row: Row, field: string): string | undefined => problems[`${row.rfqLineId}${row.isAlternative ? ':alt' : ''}.${field}`];
+  const lineUnit = (id: string): string => view.lines.find((l) => l.id === id)?.unit ?? '';
   const lineName = (id: string) => view.lines.find((l) => l.id === id)?.description ?? '';
 
   return (
@@ -80,9 +82,12 @@ function Detail({ view }: { view: View }) {
         </dl>
         {view.description === null ? null : <p className="whitespace-pre-line text-sm text-fg">{view.description}</p>}
         {view.terms === null ? null : <div><h3 className="text-xs font-bold uppercase text-fg-muted">Terms</h3><p className="whitespace-pre-line text-sm text-fg">{view.terms}</p></div>}
-        <ol className="divide-y divide-line text-sm" aria-label="Lines">
-          {view.lines.map((l, i) => <li key={l.id} className="py-2"><span className="font-semibold text-fg-strong">{i + 1}. {l.description}</span> — {l.quantity} {l.unit}{l.requiredDate === null ? '' : `, by ${l.requiredDate}`}{l.specification === null ? null : <span className="block text-xs text-fg-muted">{l.specification}</span>}</li>)}
-        </ol>
+        <DocumentLines
+          label="Lines"
+          money={(n) => n.toFixed(2)}
+          extraColumns={['Needed by']}
+          lines={view.lines.map((l) => ({ name: l.description, quantity: l.quantity, unit: l.unit, note: l.specification, extras: [l.requiredDate ?? ''] }))}
+        />
         {view.addenda.length === 0 ? null : <div><h3 className="text-xs font-bold uppercase text-fg-muted">Clarifications from the buyer</h3><ol className="mt-1 space-y-1 text-sm">{view.addenda.map((a) => <li key={a.number}>{a.number}. {a.body}{a.deadlineAfter === null ? '' : ` New deadline: ${when(a.deadlineAfter)}.`}</li>)}</ol></div>}
       </section>
 
@@ -104,8 +109,9 @@ function Detail({ view }: { view: View }) {
                   <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg sm:col-span-3"><input type="checkbox" className="h-5 w-5" checked={r.noBid} onChange={(e) => patch(r.k, { noBid: e.target.checked })} />Not bidding on this line</label>
                   {r.noBid ? null : (
                     <>
-                      <Field id={`${uid}-p-${r.k}`} label="Price for one unit" hint={p(r, 'unitPrice')}><input id={`${uid}-p-${r.k}`} inputMode="decimal" value={r.unitPrice} onChange={(e) => patch(r.k, { unitPrice: e.target.value })} className={fieldClass} aria-invalid={p(r, 'unitPrice') !== undefined} /></Field>
                       <Field id={`${uid}-q-${r.k}`} label="Quantity you offer" hint={p(r, 'quantity')}><input id={`${uid}-q-${r.k}`} inputMode="decimal" value={r.quantity} onChange={(e) => patch(r.k, { quantity: e.target.value })} className={fieldClass} aria-invalid={p(r, 'quantity') !== undefined} /></Field>
+                      <div className="text-sm font-medium text-fg">Unit<p className="mt-1 flex min-h-10 items-center text-fg-muted">{lineUnit(r.rfqLineId)}</p></div>
+                      <Field id={`${uid}-p-${r.k}`} label="Price for one unit" hint={p(r, 'unitPrice')}><input id={`${uid}-p-${r.k}`} inputMode="decimal" value={r.unitPrice} onChange={(e) => patch(r.k, { unitPrice: e.target.value })} className={fieldClass} aria-invalid={p(r, 'unitPrice') !== undefined} /></Field>
                       <Field id={`${uid}-t-${r.k}`} label="Tax (%)" hint={p(r, 'taxRate')}><input id={`${uid}-t-${r.k}`} inputMode="decimal" value={r.taxRate} onChange={(e) => patch(r.k, { taxRate: e.target.value })} className={fieldClass} /></Field>
                       <Field id={`${uid}-l-${r.k}`} label="Lead time (days)" hint={p(r, 'leadTimeDays')}><input id={`${uid}-l-${r.k}`} inputMode="numeric" value={r.leadTimeDays} onChange={(e) => patch(r.k, { leadTimeDays: e.target.value })} className={fieldClass} /></Field>
                       <Field id={`${uid}-b-${r.k}`} label="Brand or model"><input id={`${uid}-b-${r.k}`} value={r.brand} onChange={(e) => patch(r.k, { brand: e.target.value })} className={fieldClass} maxLength={120} autoComplete="off" /></Field>

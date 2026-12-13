@@ -1,6 +1,8 @@
 import { and, asc, ilike, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { drizzleDb } from '@/server/db/drizzle/client';
+import { products } from '@/server/db/drizzle/schema';
+import { scannedBarcode } from './barcode-search';
 import type { LookupOption, LookupPage } from '@/lib/lookup';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import { encodeCursor, escapeLike, type ParsedLookupRequest } from './request';
@@ -78,7 +80,7 @@ export function tableSource(config: TableSourceConfig): LookupSource {
         ...config.scope(input),
         input.query === ''
           ? undefined
-          : or(...config.searchColumns.map((column) => ilike(column, pattern))),
+          : or(...config.searchColumns.map((column) => ilike(column, pattern)), config.table === products ? scannedBarcode(config.id, input.companyId, input.query) : undefined),
         input.after === null
           ? undefined
           : sql`(${config.label}, ${config.id}) > (${input.after.k}, ${input.after.id})`,

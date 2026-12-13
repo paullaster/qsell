@@ -123,8 +123,8 @@ describe.skipIf(url === undefined || url === '')('the till screen (database)', (
     const found = await c.counterCatalogue.page({ categoryId: null, query: `Haircut ${tag}`, after: null });
     expect(found.tiles.map((t) => t.id)).toEqual([service]);
     const [row] = await db.select({ sku: schema.products.sku }).from(schema.products).where(eq(schema.products.id, tea));
-    expect((await c.counterCatalogue.byCode(row?.sku.toLowerCase() ?? ''))?.id).toBe(tea);
-    expect(await c.counterCatalogue.byCode('NO-SUCH-CODE')).toBeNull();
+    expect((await c.counterCatalogue.byCode(companyId, row?.sku.toLowerCase() ?? ''))?.tile.id).toBe(tea);
+    expect(await c.counterCatalogue.byCode(companyId, 'NO-SUCH-CODE')).toBeNull();
     // A search that has a wildcard in it is taken as plain text.
     expect((await c.counterCatalogue.page({ categoryId: null, query: '%', after: null })).tiles).toHaveLength(0);
   });
@@ -165,6 +165,21 @@ describe.skipIf(url === undefined || url === '')('the till screen (database)', (
     expect(back.lines[0]?.name).toContain('Held A');
     await expect(c.heldSales.recall(companyId, person.id, held.id)).rejects.toThrow('no longer on hold');
     expect(await c.heldSales.list(companyId, person.id)).toEqual([]);
+  });
+
+  it('brings a held sale back with the unit each line was in, the carton as well as the item\u2019s own unit', async () => {
+    const person = await user('unit-holder');
+    await shiftFor(person);
+    const item = await product('Held Unit');
+    const [base] = await db.insert(schema.unitsOfMeasure).values({ code: `PC${tag}`, name: `Piece ${tag}`, kind: 'count', symbol: 'pc' } as never).returning({ id: schema.unitsOfMeasure.id });
+    const [box] = await db.insert(schema.unitsOfMeasure).values({ code: `BX${tag}`, name: `Box ${tag}`, kind: 'count', symbol: 'bx' } as never).returning({ id: schema.unitsOfMeasure.id });
+    await db.update(schema.products).set({ baseUnitId: base?.id ?? '' }).where(eq(schema.products.id, item));
+    await db.insert(schema.productUnits).values({ productId: item, unitId: box?.id ?? '', qtyPerBase: '12' });
+    const held = await c.heldSales.hold(companyId, person.id, { label: '', sale: { customerId: '', lines: [{ productId: item, quantity: 2 }, { productId: item, quantity: 1, unitId: box?.id ?? '' }] } });
+    const back = await c.heldSales.recall(companyId, person.id, held.id);
+    expect(back.lines[0]).toMatchObject({ unitCode: `PC${tag}` });
+    expect(back.lines[0]?.unit).toBeUndefined();
+    expect(back.lines[1]).toMatchObject({ unitCode: `PC${tag}`, unit: { id: box?.id, code: `BX${tag}`, size: 12 } });
   });
 
   it('refuses an empty or unreadable sale, a missing shift, and more than ten on hold; and gives one up', async () => {

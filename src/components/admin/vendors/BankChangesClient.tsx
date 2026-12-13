@@ -25,7 +25,7 @@ export function BankChangesClient({ initialPromise }: { initialPromise: ReturnTy
 
 function BankChangesView({ page }: { page: Page }) {
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Vendor bank changes" intro="A vendor asked to add or replace a bank account. The change is never used until you phone the vendor on the number in our own records, a second person approves, and the cool-off has passed." />
       {page.rows.length === 0 ? <p className={`${cardClass} text-sm text-fg-muted`}>No bank changes are waiting.</p> : (
         <ul className="space-y-3" aria-label="Bank changes waiting">

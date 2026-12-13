@@ -14,7 +14,7 @@ export function VanSalesHomeClient({ firstPromise }: { firstPromise: ReturnType<
   const { settings, vans, reps, routes, days, canSettings } = res.data;
   const on = vanSalesOn(settings);
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Van sales" intro="Sell from a loaded van, take orders on a route, or both. Set up your vans and your sales reps here." />
       {on ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">

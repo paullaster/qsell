@@ -1,0 +1,1 @@
+ALTER TABLE "cash_sale_settings" ADD COLUMN "sell_other_units" boolean DEFAULT false NOT NULL;

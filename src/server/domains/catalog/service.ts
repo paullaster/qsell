@@ -21,6 +21,7 @@ import { inventoryKindQuantityProblem, isInventoryKind, type InventoryKind } fro
 import { productSellability } from '@/lib/product-sellability';
 import { itemTypeChangeView, type ItemTypeChangeView } from '@/lib/item-type-impact';
 import { limitsProblem } from '@/lib/quantity-limits';
+import { normalizeHsCode } from '@/lib/hs-code';
 import { productSpecificationsProblem, visibleSpecifications } from '@/lib/product-specifications';
 import { optionalAmount, standardPriceProblem } from './commercial-rules';
 import { toCategory, toItemType, toProduct, toPublicProduct, productToRow } from './mappers';
@@ -215,6 +216,7 @@ export class CatalogService {
       throw new SettingsError('Cost of goods is required');
     }
     CatalogService.checkVolume(productData.volumeLitres);
+    const hsCode = CatalogService.checkedHsCode(productData.hsCode);
 
     // The least and most that may be bought at once, and the price the pricing engine starts from. All three may be empty.
     const minOrderQty = optionalAmount(productData.minOrderQty);
@@ -231,6 +233,7 @@ export class CatalogService {
     const now = new Date().toISOString();
     const newProduct: Product = {
       ...fields,
+      hsCode,
       specifications: visibleSpecifications(productData.specifications),
       id,
       slug: await resolveUniqueSlug(productData.slug === '' ? productData.name : productData.slug),
@@ -441,6 +444,7 @@ export class CatalogService {
     }
     if (updates.costPrice !== undefined) updates.costPrice = nextCost;
     CatalogService.checkVolume(updates.volumeLitres);
+    if (updates.hsCode !== undefined) updates.hsCode = CatalogService.checkedHsCode(updates.hsCode);
 
     // Quantity limits are checked together and in the unit the product will be counted in after this save.
     const nextMin =
@@ -553,6 +557,13 @@ export class CatalogService {
     void broadcastRealtime('inventory_update', { type: 'product_updated', productId: id });
     const updated = await catalog.getProductById(id);
     return updated ? toProduct(updated) : merged;
+  }
+
+  /** The HS code as stored (digits only), null when left empty. A wrong one is refused in words. */
+  static checkedHsCode(raw: string | null | undefined): string | null {
+    const result = normalizeHsCode(raw);
+    if (!result.ok) throw new SettingsError(result.error);
+    return result.value;
   }
 
   /** The space one base unit takes, in litres: empty, or more than nothing and at most a million. */
@@ -685,6 +696,7 @@ export class CatalogService {
       name: data.name,
       slug: data.slug === '' ? slugify(data.name) : data.slug,
       description: data.description,
+      hsCode: CatalogService.checkedHsCode(data.hsCode),
       imageUrl: data.imageUrl ?? null,
       isActive: data.isActive,
       displayOrder: data.displayOrder,
@@ -712,6 +724,7 @@ export class CatalogService {
       ...(updates.name !== undefined ? { name: updates.name } : {}),
       ...(updates.slug !== undefined ? { slug: updates.slug } : {}),
       ...(updates.description !== undefined ? { description: updates.description } : {}),
+      ...(updates.hsCode !== undefined ? { hsCode: CatalogService.checkedHsCode(updates.hsCode) } : {}),
       ...(updates.imageUrl !== undefined ? { imageUrl: updates.imageUrl ?? null } : {}),
       ...(updates.isActive !== undefined ? { isActive: updates.isActive } : {}),
       ...(updates.displayOrder !== undefined ? { displayOrder: updates.displayOrder } : {}),

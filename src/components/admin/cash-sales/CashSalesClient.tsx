@@ -3,7 +3,7 @@
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, Receipt as ReceiptIcon } from 'lucide-react';
-import { finishReturnAction, cashSaleReceiptAction, cashSalesMoreAction, cashSalePackageBuilderAction, cashSalesScreenAction, completeCashSaleAction, priceCashSaleAction, type CashSalesScreen, type SaleRow } from '@/server/domains/selling/cash-sales/cash-sale-actions';
+import { finishReturnAction, cashSaleReceiptAction, cashSalesMoreAction, cashSalePackageBuilderAction, cashSalesScreenAction, completeCashSaleAction, priceCashSaleAction, sendTillPromptAction, tillPromptStatusAction, receivedMpesaAction, checkMpesaCodeAction, type CashSalesScreen, type SaleRow } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import { discardHeldSaleAction, holdSaleAction, recallHeldSaleAction, tillStartAction, type TillStart } from '@/server/domains/selling/cash-sales/till-actions';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import type { CounterTile } from '@/server/domains/selling/cash-sales/counter-catalogue-service';
@@ -21,7 +21,8 @@ import { Chip, LoadFailed, PageHeader, PageSkeleton, buttonClass, cardClass } fr
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { useMediaQuery } from '@/components/ui/useMediaQuery';
 import { QuotePackageDialog, type PackageDialogSource } from '@/components/admin/quotes/QuotePackageDialog';
-import { addToCart, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
+import { unitListPrice, type TileUnit } from '@/lib/till/units';
+import { addToCart, changeUnit, setLot, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
 import { kes } from '@/lib/till/tile-style';
 import type { Choice } from '@/lib/payment-options';
 
@@ -34,7 +35,7 @@ const PACKAGES = { source: 'cash-sale-packages', load: cashSalePackageBuilderAct
 
 export function CashSalesClient({ firstPromise }: { firstPromise: Promise<First> }) {
   return (
-    <div className="mx-auto max-w-[110rem] space-y-5 p-3 sm:p-5">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the counter" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>
@@ -48,7 +49,7 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
   return <Counter initial={first.data} />;
 }
 
-function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
+function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   if (start !== null) return <ProductPane start={start} inCart={inCart} onPick={onPick} searchRef={searchRef} />;
   if (problem !== null) return <p role="alert" className="text-sm text-red-700">{problem}</p>;
   return <p className="py-10 text-center text-sm text-fg-muted" role="status">Loading the products…</p>;
@@ -103,7 +104,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     };
   }, [canSell]);
 
-  const payload = { customerId: customer?.id ?? '', lines: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.price === undefined ? {} : { unitPrice: l.price }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }) })) };
+  const payload = { customerId: customer?.id ?? '', lines: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.lot === undefined ? {} : { lotId: l.lot.id }), ...(l.unit === undefined ? {} : { unitId: l.unit.id }), ...(l.price === undefined ? {} : { unitPrice: l.price }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }) })) };
   const asked = cart.length > 0 ? JSON.stringify(payload) : '';
   const wanted = useDebouncedValue(asked, 300);
   useEffect(() => {
@@ -143,15 +144,18 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     setPaying(false);
     setCartOpen(false);
   };
-  const pick = (tile: CounterTile) => {
+  const pick = (tile: CounterTile, quantity = 1, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => {
     if (tile.isPackage) {
       setChoosingPackage(tile.id);
       return;
     }
-    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice: tile.price, imageUrl: tile.imageUrl }, nextKey()));
+    // A carton is a line of its own, listed at the carton's price when one is set, else as its pieces: the server prices the sale either way.
+    const listPrice = unit === undefined ? tile.price : unitListPrice(tile.price, unit);
+    const choices = tile.units.length === 0 ? {} : { choices: { basePrice: tile.price, baseCode: tile.baseUnitCode, units: tile.units } };
+    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(tile.tracksBatches ? { tracksBatches: true } : {}), ...(tile.baseUnitCode === null ? {} : { unitCode: tile.baseUnitCode }), ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
     setProblem(null);
   };
-  const complete = async (tenders: { methodId: string; amount: number; reference: string }[]) => {
+  const complete = async (tenders: { methodId: string; amount: number; reference: string; promptId?: string }[]) => {
     setBusy(true);
     setProblem(null);
     const r = await completeCashSaleAction({ ...payload, saleKey, tenders });
@@ -190,7 +194,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
       return;
     }
     setHeld((h) => h.filter((x) => x.id !== id));
-    setCart(r.data.lines.reduce<Cart>((acc, l) => addToCart(acc, { productId: l.productId, name: l.name, listPrice: null, imageUrl: '', ...(l.unitPrice === undefined ? {} : { price: l.unitPrice }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }), quantity: l.quantity }, nextKey()), []));
+    setCart(r.data.lines.reduce<Cart>((acc, l) => addToCart(acc, { productId: l.productId, name: l.name, listPrice: null, imageUrl: '', ...(l.unitPrice === undefined ? {} : { price: l.unitPrice }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }), ...(l.unitCode === undefined ? {} : { unitCode: l.unitCode }), ...(l.unit === undefined ? {} : { unit: l.unit }), ...(l.tracksBatches === true ? { tracksBatches: true } : {}), ...(l.lot === undefined ? {} : { lot: l.lot }), quantity: l.quantity }, nextKey()), []));
     setSaleKey(crypto.randomUUID());
     setHolding(false);
   };
@@ -234,6 +238,8 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
       heldCount={held.length}
       busy={busy}
       onStep={(key, step) => setCart((c) => stepLine(c, key, step))}
+      onUnit={(key, unitId) => setCart((c) => changeUnit(c, key, unitId))}
+      onLot={(key, lot) => setCart((c) => setLot(c, key, lot))}
       onQuantity={(key, q) => setCart((c) => setQuantity(c, key, q))}
       canPrice={data.canPrice}
       onPrice={(key, price) => setCart((c) => setPrice(c, key, price))}
@@ -279,7 +285,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
         ) : null}
         {fullscreen ? null : salesBlock}
         {canSell && !desktop && cartOpen ? <Modal title="The sale" onClose={() => setCartOpen(false)}><div className="flex max-h-[70dvh] flex-col overflow-hidden rounded-xl border border-line">{cartPane}</div></Modal> : null}
-        {canSell && paying && priced !== null && start !== null ? <PayDialog total={priced.total} methods={start.methods} busy={busy} problem={problem} unfinished={unfinished} onPay={(t) => void complete(t)} onClose={() => { if (!busy) setPaying(false); }} /> : null}
+        {canSell && paying && priced !== null && start !== null ? <PayDialog total={priced.total} methods={start.methods} busy={busy} problem={problem} unfinished={unfinished} prompts={{ customerPhone: customer?.meta?.phone ?? '', send: (p) => sendTillPromptAction({ ...payload, saleKey, ...p }), poll: () => tillPromptStatusAction(saleKey) }} received={{ received: receivedMpesaAction, check: checkMpesaCodeAction }} canCloseUnverified={start.canCloseUnverified} onPay={(t) => void complete(t)} onClose={() => { if (!busy) setPaying(false); }} /> : null}
         {holding ? <HeldDialog rows={held} busy={busy} problem={heldProblem} onRecall={(id) => void recall(id)} onDiscard={(id) => void giveUp(id)} onClose={() => setHolding(false)} /> : null}
         {receipt === null ? null : <SaleDone sale={receipt} brand={data.receiptBrand} receiptDiscount={data.receiptDiscount} printAfterSale={data.printAfterSale} onClose={() => { setReceipt(null); searchRef.current?.focus(); }} />}
         {reprint === null ? null : <ReceiptPrinter sale={reprint} brand={data.receiptBrand} receiptDiscount={data.receiptDiscount} onDone={reprinted} />}

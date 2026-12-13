@@ -34,7 +34,7 @@ function Body({ initial }: { initial: OfflineSellingScreen }) {
     } else setNotice({ kind: 'error', text: r.error });
   };
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Offline selling" intro="Whether a till can keep ringing up cash sales when the connection drops, and bring them in safely when it returns. Only people given this permission can change it." />
       <Message notice={notice} />
       <form aria-label="Offline selling" className={`${cardClass} space-y-4`} onSubmit={(e) => { e.preventDefault(); void save(); }}>

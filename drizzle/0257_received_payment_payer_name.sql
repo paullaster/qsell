@@ -1,0 +1,1 @@
+ALTER TABLE "provider_transactions" ADD COLUMN "payer_name" text;

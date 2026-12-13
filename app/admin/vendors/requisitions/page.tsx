@@ -1,13 +1,13 @@
 import { Suspense } from 'react';
-import { requisitionsAction } from '@/server/domains/vendors/requisition-actions';
-import { RequisitionListClient } from '@/components/admin/vendors/RequisitionListClient';
+import { requisitionRegisterAction } from '@/server/domains/vendors/requisition-actions';
+import { RequisitionRegisterClient } from '@/components/admin/vendors/RequisitionRegisterClient';
 import { PageSkeleton } from '@/components/ui/screen-kit';
 
 export default function Page() {
-  const initial = requisitionsAction();
+  const first = requisitionRegisterAction({});
   return (
     <Suspense fallback={<PageSkeleton label="requisitions" />}>
-      <RequisitionListClient initialPromise={initial} />
+      <RequisitionRegisterClient firstPage={first} />
     </Suspense>
   );
 }
