@@ -203,25 +203,26 @@ test.describe('the item card', () => {
     await noInnerHorizontalScroll(page);
   });
 
-  test('gives the item a posting group and takes it back to the default', async ({ page }) => {
+  test('shows the posting group the item posts under and opens the form that changes it from a date', async ({ page }) => {
     test.slow();
     await open(page, '/admin/products', 'Product Catalog Master');
     const link = page.getByRole('link', { name: 'Open the item card of Card tea 250g' });
     await clickUntilVisible(link, page.getByRole('heading', { name: 'Card tea 250g', level: 2 }));
     const box = page.locator('[data-box="ic-posting"]');
-    await expect(box).toContainText('default group', { timeout: 60_000 });
+    await expect(box.getByTestId('posting-group-name')).toBeVisible({ timeout: 60_000 });
+    await expect(box).toContainText('Default');
     await noNativeSelect(page);
 
-    await pick(page, box.getByRole('combobox', { name: 'Posting group' }), 'Goods', /Goods/);
-    await expect(box).toContainText('Posts under Goods', { timeout: 30_000 });
-    await expect(box.getByText('Saved.')).toBeVisible();
+    // The group is changed from a date, so the form asks for one and can be put away without changing anything.
+    await box.getByRole('button', { name: 'Change' }).click();
+    const form = box.getByRole('form', { name: /posting group/ });
+    await expect(form.getByRole('combobox', { name: 'New group' })).toBeVisible();
+    await expect(form.getByLabel('From')).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
-
-    await box.getByRole('button', { name: 'Use the default posting group' }).click();
-    await box.getByRole('button', { name: 'Confirm: Use the default posting group' }).click();
-    await expect(box).toContainText('default group', { timeout: 30_000 });
-    await expect(box).not.toContainText('Posts under Goods');
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(form).toHaveCount(0);
+    await expect(box).toContainText('Default');
   });
 
   test('makes a code of the shop\'s own and prints labels with its bars', async ({ page }) => {
@@ -470,7 +471,7 @@ test.describe('the item card', () => {
     await page.goto('/checkout');
     await expect(page.getByRole('heading', { name: 'Checkout', level: 1 })).toBeVisible({ timeout: 30_000 });
     const summary = page.getByRole('list', { name: 'Items in your order' });
-    await expect(summary).toContainText(/\b2\b.*of 12/, { timeout: 30_000 });
+    await expect(summary).toContainText(/2\s+Box of 12/, { timeout: 30_000 });
     await expect(summary).toContainText('2,600');
     await noHorizontalScroll(page);
 

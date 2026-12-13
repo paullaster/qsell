@@ -300,9 +300,10 @@ test.describe('credit notes in the unit the goods were sold in', () => {
     );
     const form = panel.getByRole('form', { name: 'Issue credit note' });
     // What was sold is shown in crates, with the price for one crate.
-    await expect(form).toContainText('3 E2ECRATE sold');
-    await expect(form).toContainText('3 E2ECRATE left');
-    await expect(form).toContainText('6,000.00 per E2ECRATE');
+    await expect(form).toContainText(/Sold\s*3/);
+    await expect(form).toContainText(/Left\s*3/);
+    await expect(form).toContainText(/Unit\s*E2ECRATE/);
+    await expect(form).toContainText(/Price\s*KES 6,000\.00/);
     const credit = form.getByLabel('Credit (E2ECRATE)');
     await expect(credit).toHaveAttribute('step', '0.001');
 

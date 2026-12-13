@@ -30,6 +30,10 @@ export async function openShiftOnNewTill(page: Page, testInfo: TestInfo, tag: st
   await expect(page.getByText('Till added.')).toBeVisible({ timeout: 30_000 });
   await gotoAdmin(page, '/admin/shifts', 'Shifts');
   const open = page.getByRole('form', { name: 'Open a shift' });
+  // Another spec may have left this person's shift open; it is closed first, so this one starts from nothing.
+  const left = page.getByRole('form', { name: 'Close the shift' });
+  await expect(open.or(left)).toBeVisible({ timeout: 60_000 });
+  if (await left.isVisible()) await closeShiftRight(page);
   await expect(open).toBeVisible({ timeout: 60_000 });
   await pick(page, open.getByRole('combobox', { name: /Till/ }), tillName);
   await open.getByLabel('How many 1000 shilling notes').fill('5');

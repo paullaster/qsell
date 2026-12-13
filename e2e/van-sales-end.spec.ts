@@ -88,7 +88,7 @@ test.describe('van sales: the end of the day', () => {
     const settle = page.getByRole('region', { name: 'Settling the day', exact: true });
     const shortages = settle.getByRole('list', { name: 'Shortages' }).getByRole('listitem');
     await expect(shortages).toHaveCount(1);
-    await expect(shortages.first()).toContainText('1 missing');
+    await expect(shortages.first()).toContainText(/missing 1\s*PCS/);
     await expect(settle.getByTestId('close-problem')).toContainText('1 shortage is still to be decided');
     await expect(settle.getByRole('button', { name: 'Close the day' })).toBeDisabled();
     // The rep never decides the shortages of their own van: the screen says who does, and the office decides.

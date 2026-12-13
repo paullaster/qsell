@@ -1,6 +1,6 @@
 'use server';
 
-import { requirePermission } from '@/server/domains/access-control/guard';
+import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { runSetting } from '@/server/domains/settings/action-runner';
 import { ReasonError } from '@/server/kernel/reason-codes/service';
@@ -28,7 +28,8 @@ const readAsks = (raw: unknown): { ok: true; asks: { orderItemId: string; quanti
 
 /** Staff: an order as the billing screen shows it (lines with what is invoiced and left, its part invoices, what may be done next). */
 export async function orderBillingViewAction(orderId: unknown): Promise<{ ok: true; data: OrderBillingView | null } | { ok: false; error: string }> {
-  await requirePermission('sales_invoices:read');
+  // Every order screen asks, so a person without invoice rights is told so as data, not by a thrown refusal.
+  if (!(await canPermission('sales_invoices:read'))) return { ok: false, error: 'You may not see the invoices of orders.' };
   if (typeof orderId !== 'string' || !ORDER_ID.test(orderId)) return { ok: true, data: null };
   try {
     const c = getContainer();

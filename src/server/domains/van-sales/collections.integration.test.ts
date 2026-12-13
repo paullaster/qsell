@@ -182,7 +182,8 @@ describe.skipIf(url === undefined || url === '')('collections from the van (data
     it('takes M-Pesa without touching the till, and asks for its code', async () => {
       const x = await outAtCustomer({ owes: 1000 });
       await expect(collect(x, { methodId: mpesaMethod, amount: 400 })).rejects.toThrow('needs its reference');
-      await collect(x, { methodId: mpesaMethod, amount: 400, reference: `QK${randomUUID().slice(0, 8).toUpperCase()}` });
+      // Written with no signal a code is taken as a claim and kept unverified; online it must be a payment the provider confirmed.
+      await c.vanCollections.collect(companyId, as(x.s.user), x.s.day.id, { visitId: x.visit?.id, methodId: mpesaMethod, amount: 400, reference: `QK${randomUUID().slice(0, 8).toUpperCase()}`, key: randomUUID() }, true, true);
       const [row] = await c.vanCollections.forDay(companyId, x.s.day.id);
       expect(row).toMatchObject({ amount: 400, methodKind: 'mobile_money' });
       expect((await c.vanCash.forDay(companyId, x.s.day.id))?.cash).toBe(1000);

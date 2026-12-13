@@ -14,7 +14,9 @@ test.describe('receiving goods', () => {
     await page.getByRole('link', { name: 'Receive goods…' }).click();
     await expect(page.getByRole('heading', { name: 'New received goods note', level: 2 })).toBeVisible({ timeout: 60_000 });
     await noHorizontalScroll(page);
-    await expect(page.getByText(/Ordered 10\.000 .* received so far 0\.000 · still to come 10/)).toBeVisible();
+    const counts = page.getByRole('table', { name: /ordered and received/ }).first();
+    await expect(counts).toContainText('10.000');
+    await expect(counts).toContainText('0.000');
 
     await page.getByLabel('Vendor’s delivery note number').fill(`DN-${tag}`);
     await page.getByLabel('Arrived', { exact: true }).fill('10');

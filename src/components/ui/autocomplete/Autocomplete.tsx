@@ -280,7 +280,7 @@ export function Autocomplete({
               {hasMore && <li ref={sentinelRef} role="presentation" className="h-px" aria-hidden />}
             </ul>
             <div className="border-t border-line px-3 py-2 text-xs text-fg-muted">
-              <p id={statusId} role="status" aria-live="polite">
+              <p id={statusId} role="status" aria-live="polite" data-quiet>
                 {status}
               </p>
               {state.phase === 'error' && (

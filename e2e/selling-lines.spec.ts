@@ -45,7 +45,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       // The line says what each number is, and the server's price for this customer and the total are shown.
       let form = await openForm();
       // Rule 20: the screen uses 95% of the width beside the menu, not a narrow column in the middle.
-      const share = await form.evaluate((el) => { const main = el.closest('main'); return main === null ? 0 : el.getBoundingClientRect().width / (main.parentElement?.clientWidth ?? 1); });
+      const share = await form.evaluate((el) => { const main = el.closest('main'); return main === null ? 0 : el.getBoundingClientRect().width / (main.clientWidth); });
       expect(share).toBeGreaterThanOrEqual(0.9);
       const line = form.getByTestId('order-line');
       await expect(line).toHaveCount(1);

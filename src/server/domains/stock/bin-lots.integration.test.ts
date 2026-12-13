@@ -320,15 +320,20 @@ describe.skipIf(!has(url))('batches and expiry (database)', () => {
     });
 
     it('lists what is near its date, in the product’s own window', async () => {
+      // Other tests and earlier runs share this database, so the batches get codes of this run only and only they are counted.
+      const run = randomUUID().slice(0, 6).toUpperCase();
+      const one = `N1${run}`;
+      const two = `N2${run}`;
+      const own = (c: string | null) => c === one || c === two;
       const loc = await place();
       const p = await product();
-      await post(loc, p, 'receipt', 1, { code: 'N1', expiresOn: day(10) });
-      await post(loc, p, 'receipt', 1, { code: 'N2', expiresOn: day(100) });
+      await post(loc, p, 'receipt', 1, { code: one, expiresOn: day(10) });
+      await post(loc, p, 'receipt', 1, { code: two, expiresOn: day(100) });
       expect((await lots(p, 'near')).map((l) => l.code)).toEqual([]);
-      expect((await lots('N', 'near')).map((l) => l.code)).toEqual(['N1']);
+      expect((await lots('N', 'near')).map((l) => l.code).filter(own)).toEqual([one]);
       ok(await actions.setProductTrackingAction(p, { tracking: 'lot_expiry', nearExpiryDays: 5 }));
-      expect((await lots('N', 'near')).map((l) => l.code)).toEqual([]);
-      expect((await lots('N')).map((l) => l.code)).toEqual(['N1', 'N2']);
+      expect((await lots('N', 'near')).map((l) => l.code).filter(own)).toEqual([]);
+      expect((await lots('N')).map((l) => l.code).filter(own)).toEqual([one, two]);
     });
   });
 

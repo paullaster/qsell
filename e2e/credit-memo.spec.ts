@@ -38,7 +38,9 @@ test.describe('credit notes from vendors', () => {
       await page.getByRole('link', { name: new RegExp(`Their number ${creditNo}`) }).click();
       await expect(page.getByRole('heading', { name: /^Credit memo VCM-\d{4}-\d{5} from /, level: 2 })).toBeVisible({ timeout: 60_000 });
       await noHorizontalScroll(page);
-      await expect(page.getByText(/Credits 1\.000 .* at 100\.00/)).toBeVisible();
+      const credited = page.getByRole('table', { name: 'Lines credited' }).getByRole('row').nth(1);
+      await expect(credited).toContainText('1.000');
+      await expect(credited).toContainText('100.00');
       await page.getByRole('button', { name: 'Pick up this credit memo' }).dispatchEvent('click');
       await expect(page.getByText('You picked this credit memo up, so another person has to approve it.')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
