@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, use, useId, useState } from 'react';
+import { Suspense, use, useEffect, useId, useState } from 'react';
 import { bankGroupsAction, changeBankGroupAccountsAction, createBankGroupAction } from '@/server/domains/finance/posting-group-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import type { Choice } from '@/lib/payment-options';
@@ -23,10 +23,15 @@ const none: Picks = { bankGlAccountId: null, feeGlAccountId: null, varianceGlAcc
 
 /** The bank groups: their accounts, who is in each, and making one or changing its accounts from a date. */
 export function BankGroupsPanel({ onDone }: { onDone: (text: string) => void }) {
-  const [promise, setPromise] = useState(() => bankGroupsAction());
+  // Read after the panel is on the screen: a server function may not be called while a page is first drawn.
+  const [promise, setPromise] = useState<ReturnType<typeof bankGroupsAction> | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => setPromise(bankGroupsAction()), 0);
+    return () => window.clearTimeout(t);
+  }, []);
   return (
     <Suspense fallback={<p className="text-sm text-fg-muted">Loading the groups…</p>}>
-      <Body promise={promise} reload={() => setPromise(bankGroupsAction())} onDone={onDone} />
+      {promise === null ? null : <Body promise={promise} reload={() => setPromise(bankGroupsAction())} onDone={onDone} />}
     </Suspense>
   );
 }
