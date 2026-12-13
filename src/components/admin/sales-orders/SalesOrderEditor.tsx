@@ -165,6 +165,11 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
     const price = Number(choice.meta?.price);
     return changeLineUnit(l, size === 1 ? null : { id: choice.id, code: choice.meta?.code ?? choice.label.split(' · ')[0] ?? '', size, price: Number.isFinite(price) ? price : null });
   }));
+  const setLot = (key: string, choice: Choice | null) => setLines((current) => current.map((l) => {
+    if (l.key !== key) return l;
+    const { lot: _was, ...rest } = l;
+    return choice === null ? rest : { ...rest, lot: { id: choice.id, code: choice.label } };
+  }));
   const setQuantity = (key: string, quantity: string) => setLines((current) => current.map((l) => (l.key === key ? { ...l, quantity } : l)));
   const setPrice = (key: string, price: number | null) => setLines((current) => current.map((l) => {
     if (l.key !== key) return l;
@@ -257,7 +262,7 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
           <button type="button" className={`${buttonClass} self-end`} onClick={() => setChoosing(true)}><Package className="mr-1 h-4 w-4" aria-hidden="true" />Add a package</button>
         </div>
         {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Search for a product above to add the first line.</p> : (
-          <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
+          <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onLot={setLot} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
         {pricing.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="pricing-problem">{pricing.problem}</p>}
       </section>

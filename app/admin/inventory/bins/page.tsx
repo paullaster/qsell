@@ -13,6 +13,7 @@ export default function BinsPage() {
   const canMove = canPermission('stock:bins_move');
   const canGoLive = canPermission('stock:bins_golive');
   const canRules = canPermission('stock:bins_rules');
+  const canTasks = canPermission('stock:tasks_manage');
   const canLots = Promise.all([
     canPermission('stock:lots_manage'),
     canPermission('stock:lots_hold'),
@@ -26,6 +27,7 @@ export default function BinsPage() {
         canGoLive={canGoLive}
         canLots={canLots}
         canRules={canRules}
+        canTasks={canTasks}
       />
     </SettingsFrame>
   );

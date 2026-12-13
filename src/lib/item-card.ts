@@ -51,6 +51,10 @@ export interface BinStockRow {
   binId: string;
   binCode: string;
   locationId: string;
+  locationCode: string;
+  locationName: string;
+  /** The branch the place belongs to; null for stock that belongs to the company as a whole. */
+  branchName: string | null;
   lotCode: string | null;
   onHand: number;
   allocated: number;

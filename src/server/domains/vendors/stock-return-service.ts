@@ -57,7 +57,7 @@ export class StockReturnService {
         await tx.delete(vendorStockReturnLines).where(eq(vendorStockReturnLines.returnId, id));
       }
       if (returnId === null) throw new FinanceError('FAILED', 'The return could not be saved.');
-      await tx.insert(vendorStockReturnLines).values(lines.map((l) => ({ returnId, productId: l.productId, quantity: String(Math.round(Number(l.quantity) * 1000) / 1000), unitCost: l.unitCost.trim() })));
+      await tx.insert(vendorStockReturnLines).values(lines.map((l) => ({ returnId, productId: l.productId, quantity: String(Math.round(Number(l.quantity) * 1000) / 1000), unitCost: l.unitCost.trim(), lotCode: trimToNull(l.lotCode ?? '') })));
       return { id: returnId };
     });
   }
@@ -91,7 +91,7 @@ export class StockReturnService {
         const [p] = await tx.select({ stock: products.stockQuantity, name: products.name }).from(products).where(eq(products.id, l.productId)).for('update');
         if (p === undefined) throw new FinanceError('NOT_FOUND', 'A product of this return no longer exists.');
         if (p.stock < qty) throw new FinanceError('STOCK_GONE', `Only ${String(p.stock)} of ${p.name} is in stock, so ${String(qty)} cannot go back.`);
-        await applyStockDelta(tx, { productId: l.productId, delta: -qty, changeType: 'stock_return_to_vendor', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Stock returned to the vendor on ${number}: ${String(qty)}.` });
+        await applyStockDelta(tx, { productId: l.productId, delta: -qty, changeType: 'stock_return_to_vendor', referenceId: number, actor: ctx.actor.id ?? 'system', note: `Stock returned to the vendor on ${number}: ${String(qty)}${l.lotCode === null ? '' : `, batch ${l.lotCode}`}.`, ...(l.lotCode === null ? {} : { fromLot: l.lotCode }) });
       }
       await tx.update(vendorStockReturns).set({ status: 'posted', number, postedBy: ctx.actor.id, postedAt: now, updatedAt: now }).where(eq(vendorStockReturns.id, id));
       return { number, vendorId: r.vendorId, reason: r.reason };

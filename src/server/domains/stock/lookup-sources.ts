@@ -1,9 +1,11 @@
-import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, ne, notInArray, sql, type SQL } from 'drizzle-orm';
 import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
-import { products, productUnits, stockAdjustmentReasons, stockBins, stockBinTypes, stockLocations, unitsOfMeasure } from '@/server/db/drizzle/schema';
+import { categories, users, products, productUnits, stockAdjustmentReasons, stockBins, stockBinTypes, stockLocations, stockLots, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { ADJUSTMENT_STATES, ADJUSTMENT_STATE_WORDS } from '@/lib/stock-adjustments';
 import { TRACKING_KINDS, TRACKING_WORDS } from '@/lib/lots';
 import { PUTAWAY_METHODS, PUTAWAY_METHOD_WORDS } from '@/lib/bins-putaway';
+import { REMOVAL_METHODS, REMOVAL_METHOD_WORDS } from '@/lib/bins-removal';
+import { TASK_KINDS, TASK_KIND_WORDS } from '@/lib/bins-tasks';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import {
   ASSIGNMENT_ROLES,
@@ -488,6 +490,69 @@ const putawayMethods = staticSource({
   },
 });
 
+const removalMethods = staticSource({
+  key: 'stock-removal-methods',
+  permission: 'stock:bins_view',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return REMOVAL_METHODS.map((m) => ({ id: m, label: REMOVAL_METHOD_WORDS[m].label, description: REMOVAL_METHOD_WORDS[m].hint }));
+  },
+});
+
+const taskKinds = staticSource({
+  key: 'stock-task-kinds',
+  permission: 'stock:bins_view',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return TASK_KINDS.map((k) => ({ id: k, label: TASK_KIND_WORDS[k], description: null }));
+  },
+});
+
+const speedClasses = staticSource({
+  key: 'stock-speed-classes',
+  permission: 'stock:bins_view',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [
+      { id: 'A', label: 'A: sells fastest', description: 'About the top 80% of picks' },
+      { id: 'B', label: 'B: sells steadily', description: 'The next 15%' },
+      { id: 'C', label: 'C: sells slowly', description: 'The rest' },
+    ];
+  },
+});
+
+/** The item categories a category's default bin can be set for. */
+const stockCategories = tableSource({
+  key: 'stock-categories',
+  permission: 'stock:bins_view',
+  table: categories,
+  id: categories.id,
+  label: categories.name,
+  searchColumns: [categories.name],
+  select: {},
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [eq(categories.isActive, true)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+});
+
+/** Staff who can be given a job list: active, and not a customer, vendor or rider. */
+const stockStaff = tableSource({
+  key: 'stock-staff',
+  permission: 'stock:tasks_manage',
+  table: users,
+  id: users.id,
+  label: users.name,
+  searchColumns: [users.name, users.email],
+  select: { email: users.email },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [and(eq(users.status, 'active'), eq(users.isActive, true), ne(users.role, 'customer'), notInArray(users.role, ['vendor', 'rider'])) ?? sql`false`];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
+});
+
 const trackingKinds = staticSource({
   key: 'stock-tracking-kinds',
   permission: 'stock:bins_view',
@@ -507,7 +572,41 @@ const moveKinds = staticSource({
   },
 });
 
+/**
+ * The batches of one product that can be sold now: good, not expired, with some in bins that are for sale. A sale line that asks for a
+ * batch picks from this list; the server checks the choice again when the order is saved. The `product` filter names the product.
+ */
+const saleBatches = tableSource({
+  key: 'stock-sale-batches',
+  permission: 'products:read',
+  table: stockLots,
+  id: stockLots.id,
+  label: stockLots.code,
+  searchColumns: [stockLots.code],
+  select: {
+    expiresOn: stockLots.expiresOn,
+    // Written with the table's own name: in a one-table select the column would be printed without it and read as the inner table's.
+    room: sql`coalesce((SELECT sum(b.on_hand - b.allocated) FROM stock_bin_balances b WHERE b.lot_id = stock_lots.id AND NOT b.unavailable), 0)`,
+  },
+  scope: ({ filters }) => {
+    const { product, ...rest } = filters;
+    if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the product first.');
+    return [
+      eq(stockLots.productId, product),
+      eq(stockLots.state, 'ok'),
+      sql`(${stockLots.expiresOn} IS NULL OR ${stockLots.expiresOn} >= current_date)`,
+      sql`EXISTS (SELECT 1 FROM stock_bin_balances b WHERE b.lot_id = ${stockLots.id} AND NOT b.unavailable AND b.on_hand > b.allocated)`,
+    ];
+  },
+  toOption: (row) => {
+    const room = Number(row.room);
+    const expires = typeof row.expiresOn === 'string' ? row.expiresOn : null;
+    return { id: text(row.id), label: text(row.label), description: `${expires === null ? 'No expiry' : `Expires ${expires}`} · ${String(room)} to sell`, badge: null };
+  },
+});
+
 export const STOCK_LOOKUP_SOURCES: LookupSource[] = [
+  saleBatches,
   moveKinds,
   locations,
   kinds,
@@ -529,6 +628,11 @@ export const STOCK_LOOKUP_SOURCES: LookupSource[] = [
   countBins,
   countPlaces,
   putawayMethods,
+  removalMethods,
+  taskKinds,
+  speedClasses,
+  stockCategories,
+  stockStaff,
   adjustBins,
   adjustmentStates,
   adjustmentReasons,

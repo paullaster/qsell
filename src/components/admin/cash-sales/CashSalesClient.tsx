@@ -22,7 +22,7 @@ import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { useMediaQuery } from '@/components/ui/useMediaQuery';
 import { QuotePackageDialog, type PackageDialogSource } from '@/components/admin/quotes/QuotePackageDialog';
 import { unitListPrice, type TileUnit } from '@/lib/till/units';
-import { addToCart, changeUnit, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
+import { addToCart, changeUnit, setLot, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
 import { kes } from '@/lib/till/tile-style';
 import type { Choice } from '@/lib/payment-options';
 
@@ -35,7 +35,7 @@ const PACKAGES = { source: 'cash-sale-packages', load: cashSalePackageBuilderAct
 
 export function CashSalesClient({ firstPromise }: { firstPromise: Promise<First> }) {
   return (
-    <div className="mx-auto max-w-[110rem] space-y-5 p-3 sm:p-5">
+    <div className="w-full space-y-5">
       <Suspense fallback={<PageSkeleton label="Loading the counter" />}>
         <Loaded firstPromise={firstPromise} />
       </Suspense>
@@ -104,7 +104,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     };
   }, [canSell]);
 
-  const payload = { customerId: customer?.id ?? '', lines: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.unit === undefined ? {} : { unitId: l.unit.id }), ...(l.price === undefined ? {} : { unitPrice: l.price }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }) })) };
+  const payload = { customerId: customer?.id ?? '', lines: cart.map((l) => ({ productId: l.productId, quantity: l.quantity, ...(l.lot === undefined ? {} : { lotId: l.lot.id }), ...(l.unit === undefined ? {} : { unitId: l.unit.id }), ...(l.price === undefined ? {} : { unitPrice: l.price }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }) })) };
   const asked = cart.length > 0 ? JSON.stringify(payload) : '';
   const wanted = useDebouncedValue(asked, 300);
   useEffect(() => {
@@ -152,7 +152,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
     // A carton is a line of its own, listed at the carton's price when one is set, else as its pieces: the server prices the sale either way.
     const listPrice = unit === undefined ? tile.price : unitListPrice(tile.price, unit);
     const choices = tile.units.length === 0 ? {} : { choices: { basePrice: tile.price, baseCode: tile.baseUnitCode, units: tile.units } };
-    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(tile.baseUnitCode === null ? {} : { unitCode: tile.baseUnitCode }), ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
+    setCart((c) => addToCart(c, { productId: tile.id, name: tile.name, listPrice, imageUrl: tile.imageUrl, quantity, ...choices, ...(tile.tracksBatches ? { tracksBatches: true } : {}), ...(tile.baseUnitCode === null ? {} : { unitCode: tile.baseUnitCode }), ...(unit === undefined ? {} : { unit: { id: unit.id, code: unit.code, size: unit.size } }) }, nextKey()));
     setProblem(null);
   };
   const complete = async (tenders: { methodId: string; amount: number; reference: string; promptId?: string }[]) => {
@@ -194,7 +194,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
       return;
     }
     setHeld((h) => h.filter((x) => x.id !== id));
-    setCart(r.data.lines.reduce<Cart>((acc, l) => addToCart(acc, { productId: l.productId, name: l.name, listPrice: null, imageUrl: '', ...(l.unitPrice === undefined ? {} : { price: l.unitPrice }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }), ...(l.unitCode === undefined ? {} : { unitCode: l.unitCode }), ...(l.unit === undefined ? {} : { unit: l.unit }), quantity: l.quantity }, nextKey()), []));
+    setCart(r.data.lines.reduce<Cart>((acc, l) => addToCart(acc, { productId: l.productId, name: l.name, listPrice: null, imageUrl: '', ...(l.unitPrice === undefined ? {} : { price: l.unitPrice }), ...(l.discount === undefined ? {} : { discount: l.discount }), ...(l.package === undefined ? {} : { package: { picks: l.package.picks, note: l.package.note } }), ...(l.unitCode === undefined ? {} : { unitCode: l.unitCode }), ...(l.unit === undefined ? {} : { unit: l.unit }), ...(l.tracksBatches === true ? { tracksBatches: true } : {}), ...(l.lot === undefined ? {} : { lot: l.lot }), quantity: l.quantity }, nextKey()), []));
     setSaleKey(crypto.randomUUID());
     setHolding(false);
   };
@@ -239,6 +239,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
       busy={busy}
       onStep={(key, step) => setCart((c) => stepLine(c, key, step))}
       onUnit={(key, unitId) => setCart((c) => changeUnit(c, key, unitId))}
+      onLot={(key, lot) => setCart((c) => setLot(c, key, lot))}
       onQuantity={(key, q) => setCart((c) => setQuantity(c, key, q))}
       canPrice={data.canPrice}
       onPrice={(key, price) => setCart((c) => setPrice(c, key, price))}

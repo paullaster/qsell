@@ -267,11 +267,22 @@ export class DeliveryDocuments {
   // ── The steps ────────────────────────────────────────────────────────────────────────────────────────────────────
 
   async release(actor: DocActor, id: string, expectedVersion?: number) {
-    return await this.step(actor, id, 'release', expectedVersion, (_tx, ctx) => {
+    const released = await this.step(actor, id, 'release', expectedVersion, (_tx, ctx) => {
       const problem = orderReadinessProblem(ctx.order, { paidAtDoor: ctx.row.doorAmount !== null });
       if (problem !== null) return Promise.resolve(fail('order_not_ready', problem.message));
       return Promise.resolve({ set: { releasedAt: new Date() } });
     });
+    if (released.ok) {
+      // Where the stock is kept on job lists, releasing for picking makes the pick list. The delivery does not wait on it, and a
+      // list that could not be made is made again from the Tasks screen.
+      try {
+        const { getContainer } = await import('@/server/di/container');
+        await getContainer().stockPicking.createForDelivery(actor.companyId, id, actor.userId);
+      } catch (error) {
+        console.error('[delivery] the pick list could not be made', error);
+      }
+    }
+    return released;
   }
 
   async startPicking(actor: DocActor, id: string, expectedVersion?: number) {

@@ -8,6 +8,7 @@ import {
   SALES_REPORTS,
 } from './analysis';
 import { LEGACY_REPORTS } from './legacy';
+import { WAREHOUSE_REPORTS } from './warehouse';
 
 export type { ReportDefinition } from './definition';
 export { FAMILY_CODES, FAMILY_LABELS, type FamilyCode } from './families';
@@ -73,6 +74,7 @@ export const REPORTS: readonly ReportDefinition[] = [
   ...FINANCIAL_REPORTS,
   ...INVENTORY_REPORTS,
   ...LEGACY_REPORTS,
+  ...WAREHOUSE_REPORTS,
 ];
 
 const BY_CODE: ReadonlyMap<string, ReportDefinition> = new Map(REPORTS.map((r) => [r.code, r]));

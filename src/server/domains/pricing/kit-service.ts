@@ -48,6 +48,8 @@ export interface SaleLine {
   imageUrl: string;
   priceTrace?: PriceTrace | null;
   isGift?: boolean;
+  /** The batch the line asks for; two lines that ask for different batches stay two lines. */
+  lotId?: string | null;
 }
 
 /** The tax that applies to a line: its own rate and whether the amount includes it. */
@@ -89,7 +91,8 @@ export function expandKits(
         o.productId === line.productId &&
         o.taxRate === line.taxRate &&
         o.isTaxInclusive === line.isTaxInclusive &&
-        Boolean(o.isGift) === Boolean(line.isGift),
+        Boolean(o.isGift) === Boolean(line.isGift) &&
+        (o.lotId ?? null) === (line.lotId ?? null),
     );
     if (!same) return void out.push(line);
     // Folded from more than one source (alone and in a kit, or in two kits): the line is the product, so it is named as the product.

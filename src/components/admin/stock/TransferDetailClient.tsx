@@ -16,6 +16,7 @@ import {
   type TransferDetail,
 } from '@/server/domains/stock/transfer-actions';
 import { TransferForm } from './TransferForm';
+import { makeTransferPickListAction } from '@/server/domains/stock/task-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Field, LoadFailed, Message, PageHeader, Chip, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { TRANSFER_STATE_WORDS, isTransferState } from '@/lib/stock-documents';
@@ -51,6 +52,18 @@ function Detail({ t }: { t: TransferDetail }) {
   const waitingToSend = t.state === 'requested' || t.state === 'approved';
   const needsApprovalFirst = t.approvalRequired && t.state === 'requested';
 
+  const pickList = async () => {
+    setBusy(true);
+    setNotice(null);
+    const res = await attempt(makeTransferPickListAction(t.id));
+    setBusy(false);
+    if (!res.ok) {
+      setNotice({ kind: 'error', text: res.error });
+      return;
+    }
+    const first = res.data.lists[0];
+    setNotice({ kind: first === undefined ? 'error' : 'ok', text: first === undefined ? `${t.fromLocation.code} does not work from job lists, so the system chooses the bins when the stock is sent.` : `${first.number} was made for ${String(first.tasks)} jobs.${first.short > 0 ? ` ${String(first.short)} line${first.short === 1 ? '' : 's'} could not be covered from the bins.` : ''}` });
+  };
   const run = async (call: Promise<{ ok: boolean; error?: string }>, success: string) => {
     setBusy(true);
     setNotice(null);
@@ -140,6 +153,9 @@ function Detail({ t }: { t: TransferDetail }) {
               </Field>
             ))}
           </div>
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void pickList()}>
+            Make the pick list
+          </button>
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void run(shipStockTransferAction(t.id, t.lines.map((l) => ({ lineId: l.id, quantity: number(ship[l.id] ?? '') }))), 'Sent. The stock is on its way.')}>
             Send the stock
           </button>

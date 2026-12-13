@@ -154,6 +154,7 @@ export function toProduct(row: ProductJoined): Product {
     volumeLitres: optionalNum(row.volumeLitres),
     baseUnitId: row.baseUnitId,
     baseUnitCode: row.baseUnitCode ?? '',
+    tracking: row.tracking,
     baseUnitName: row.baseUnitName ?? '',
     baseUnitDecimals: row.baseUnitDecimals ?? 0,
     specifications: row.specifications ?? [],

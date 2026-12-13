@@ -40,7 +40,12 @@ export interface CountLineView {
   movedSince: number | null;
   counted: number | null;
   countedByName: string | null;
+  countedById: string | null;
   countedAt: string | null;
+  /** A two-person count: the second person's figure and who gave it. Each person sees only their own until it is handed in. */
+  second: number | null;
+  secondByName: string | null;
+  secondById: string | null;
   variance: number | null;
   /** The unit of measure the quantities are counted in, for its own column. */
   unit: string;
@@ -61,6 +66,10 @@ export interface CountDetail {
   state: string;
   mode: string;
   blind: boolean;
+  /** Two people count the same lines and the figures must agree. */
+  twoPerson: boolean;
+  /** The person looking at it, so the screen knows which count is theirs. */
+  viewerId: string;
   note: string;
   location: { id: string; code: string; name: string };
   /** A count by bin limited to one container or bin: its code. Empty when it covers the whole location. */
@@ -135,11 +144,11 @@ export async function stockCountAction(id: unknown) {
   return await runStock('stock:read', async (ctx): Promise<CountDetail> => {
     const [count, approve] = await Promise.all([canPermission('stock:count'), canPermission('stock:count_approve')]);
     // A blind count keeps its expected figures from those who only count; people who approve may see them.
-    const view = await getContainer().stockCounts.get(ctx.companyId, idOf(id, 'count'), { asCounter: !approve });
+    const view = await getContainer().stockCounts.get(ctx.companyId, idOf(id, 'count'), { asCounter: !approve, viewerId: ctx.userId });
     const doc = view.document;
     const [place] = await drizzleDb.select({ id: stockLocations.id, code: stockLocations.code, name: stockLocations.name }).from(stockLocations).where(eq(stockLocations.id, doc.fromLocationId ?? ''));
     const log = await drizzleDb.select().from(decisionLog).where(and(eq(decisionLog.companyId, ctx.companyId), eq(decisionLog.subjectType, 'stock_count'), eq(decisionLog.subjectId, doc.id))).orderBy(decisionLog.occurredAt);
-    const names = await namesOf([...log.map((l) => l.actorId), ...view.lines.map((l) => l.line.countedBy)]);
+    const names = await namesOf([...log.map((l) => l.actorId), ...view.lines.map((l) => l.line.countedBy), ...view.lines.map((l) => l.line.secondBy)]);
     const binIds = [...new Set([...view.lines.flatMap((l) => (l.line.binId === null ? [] : [l.line.binId])), ...(doc.scopeBinId === null ? [] : [doc.scopeBinId])])];
     const binRows = binIds.length === 0 ? [] : await drizzleDb.select({ id: stockBins.id, code: stockBins.fullCode }).from(stockBins).where(inArray(stockBins.id, binIds));
     const units = await baseUnitCodes(drizzleDb, view.lines.map((l) => l.line.productId));
@@ -150,6 +159,8 @@ export async function stockCountAction(id: unknown) {
       state: doc.state,
       mode: doc.countMode ?? 'cycle',
       blind: doc.blind,
+      twoPerson: doc.twoPerson,
+      viewerId: ctx.userId,
       note: doc.note,
       location: place ?? { id: doc.fromLocationId ?? '', code: '?', name: 'Unknown location' },
       scope: binCode(doc.scopeBinId),
@@ -166,7 +177,11 @@ export async function stockCountAction(id: unknown) {
         movedSince: l.movedSince,
         counted: l.line.countedQuantity,
         countedByName: l.line.countedBy === null ? null : (names.get(l.line.countedBy) ?? l.line.countedBy),
+        countedById: l.line.countedBy,
         countedAt: l.line.countedAt?.toISOString() ?? null,
+        second: l.line.secondQuantity,
+        secondByName: l.line.secondBy === null ? null : (names.get(l.line.secondBy) ?? l.line.secondBy),
+        secondById: l.line.secondBy,
         variance: l.variance,
         unit: units.get(l.line.productId) ?? '',
       })),
@@ -188,6 +203,8 @@ export async function openStockCountAction(input: unknown) {
       blind: i.blind === true,
       productIds: i.productIds,
       scopeBinId: i.scopeBinId,
+      velocityClass: i.velocityClass,
+      twoPerson: i.twoPerson === true,
       note: typeof i.note === 'string' ? i.note : '',
     });
   }, [ROOT]);
@@ -208,6 +225,37 @@ export async function recordBinCountAction(id: unknown, entries: unknown) {
       : [];
     return await getContainer().stockCounts.recordBins(ctx.companyId, { id: ctx.userId }, idOf(id, 'count'), lines);
   }, [ROOT]);
+}
+
+/** The second person's figures on a two-person count by bin. */
+export async function recordSecondBinCountAction(id: unknown, entries: unknown) {
+  return await runStock('stock:count', async (ctx) => {
+    const lines = Array.isArray(entries)
+      ? entries.map((e) => ({ productId: objectOf(e).productId, binId: objectOf(e).binId, lotCode: objectOf(e).lotCode, expiresOn: objectOf(e).expiresOn, quantity: objectOf(e).quantity }))
+      : [];
+    return await getContainer().stockCounts.recordSecond(ctx.companyId, { id: ctx.userId }, idOf(id, 'count'), lines);
+  }, [ROOT]);
+}
+
+/** When each part of a location is counted again. */
+export async function countSchedulesAction(locationId: unknown) {
+  return await runStock('stock:read', async (ctx) => ({ schedules: await getContainer().stockCountSchedules.list(ctx.companyId, typeof locationId === 'string' && locationId !== '' ? idOf(locationId, 'location') : undefined) }));
+}
+
+export async function saveCountScheduleAction(locationId: unknown, id: unknown, input: unknown) {
+  return await runStock('stock:tasks_manage', async (ctx) => await getContainer().stockCountSchedules.save(ctx.companyId, typeof id === 'string' && id !== '' ? idOf(id, 'schedule') : null, idOf(locationId, 'location'), objectOf(input), ctx.userId), [ROOT]);
+}
+
+export async function setCountScheduleActiveAction(id: unknown, active: unknown) {
+  return await runStock('stock:tasks_manage', async (ctx) => {
+    await getContainer().stockCountSchedules.setActive(ctx.companyId, idOf(id, 'schedule'), active === true, ctx.userId);
+    return { done: true };
+  }, [ROOT]);
+}
+
+/** Opens the counts that are due now, without waiting for the nightly job. */
+export async function runCountSchedulesAction() {
+  return await runStock('stock:tasks_manage', async (ctx) => await getContainer().stockCountSchedules.runDue(ctx.companyId, ctx.userId), [ROOT]);
 }
 
 export async function submitStockCountAction(id: unknown) {

@@ -79,6 +79,16 @@ const SEED_ROLES: SeedRole[] = [
       'stock:adjust',
       'stock:adjust_approve',
       'stock:adjust_manage',
+      'stock:bins_view',
+      'stock:bins_manage',
+      'stock:bins_move',
+      'stock:bins_rules',
+      'stock:bins_golive',
+      'stock:bins_putaway',
+      'stock:bins_pick',
+      'stock:tasks_manage',
+      'stock:lots_manage',
+      'stock:lots_hold',
       'stock:cutover',
       'deliveries:manage',
       'deliveries:fulfil',
@@ -207,6 +217,23 @@ const SEED_ROLES: SeedRole[] = [
     ],
   },
   {
+    key: 'warehouse',
+    name: 'Warehouse',
+    description: 'Staff on the warehouse floor: put goods away, pick orders, move stock between bins and count. Supervisors also give out the lists.',
+    priority: 300,
+    isSystem: false,
+    isStaff: true,
+    grants: [
+      'stock:read',
+      'stock:bins_view',
+      'stock:bins_move',
+      'stock:bins_putaway',
+      'stock:bins_pick',
+      'stock:count',
+      'inventory:read',
+    ],
+  },
+  {
     key: 'vendor',
     name: 'Vendor',
     description: 'A supplier who signs in to the vendor portal. Never staff; has no back-office permissions.',
@@ -234,6 +261,9 @@ const SEED_ROLES: SeedRole[] = [
     grants: ['dashboard:read'],
   },
 ];
+
+/** Grants that came after the built-in roles were first made: the keys matching are taken from each role's own seed list. */
+const GRANT_STEPS: readonly { key: string; matches: RegExp }[] = [{ key: 'bins-lots-tasks-2026-12', matches: /^stock:(bins_|lots_|tasks_)/ }];
 
 interface SeedResult {
   rolesCreated: string[];
@@ -309,6 +339,22 @@ async function seedWithin(repo: AccessControlRepository): Promise<SeedResult> {
       console.warn(`[access-control] role '${seed.key}' had no permissions; restoring defaults`);
       await repo.setRolePermissions(role.id, grants);
     }
+  }
+
+  // Permissions added to the built-in roles after they were first made: given once to roles that already existed, and never again,
+  // so a company that later takes one away keeps it taken away.
+  const steps = await repo.appliedGrantSteps();
+  for (const step of GRANT_STEPS) {
+    if (steps.has(step.key)) continue;
+    const grants: { roleId: string; permissionKeys: string[] }[] = [];
+    for (const seed of SEED_ROLES) {
+      if (seed.key === 'super_admin' || rolesCreated.includes(seed.key)) continue;
+      const role = await repo.findRoleByKey(seed.key);
+      if (role === null) continue;
+      const keys = seed.grants.map((g) => (typeof g === 'string' ? g : g.key)).filter((k) => step.matches.test(k));
+      grants.push({ roleId: role.id, permissionKeys: keys });
+    }
+    await repo.applyGrantStep(step.key, grants);
   }
 
   return { rolesCreated, permissionsSynced: catalog.length };

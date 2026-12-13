@@ -173,6 +173,7 @@ export class OrderRepository {
             enteredQuantity: item.enteredQuantity ?? null,
             qtyPerUnit: item.qtyPerUnit ?? null,
             enteredUnitPrice: item.enteredUnitPrice == null ? null : item.enteredUnitPrice.toFixed(4),
+            lotId: item.lotId ?? null,
           })),
         );
       }
@@ -374,5 +375,6 @@ function toItem(r: typeof orderItems.$inferSelect): OrderItem {
     enteredQuantity: r.enteredQuantity,
     qtyPerUnit: r.qtyPerUnit,
     enteredUnitPrice: r.enteredUnitPrice == null ? null : Number(r.enteredUnitPrice),
+    lotId: r.lotId,
   };
 }

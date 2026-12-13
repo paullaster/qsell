@@ -33,6 +33,8 @@ export function CountFormPage() {
     label: 'Cycle count: some products',
   });
   const [blind, setBlind] = useState(false);
+  const [twoPerson, setTwoPerson] = useState(false);
+  const [speed, setSpeed] = useState<Choice | null>(null);
   const [note, setNote] = useState('');
   const [next, setNext] = useState(2);
   const [lines, setLines] = useState<Line[]>([{ key: 1, product: null }]);
@@ -50,6 +52,7 @@ export function CountFormPage() {
         locationId: place?.id ?? '',
         mode: mode?.id ?? '',
         blind,
+        ...(byBin ? { twoPerson, ...(speed === null ? {} : { velocityClass: speed.id }) } : {}),
         note,
         productIds: cycle ? lines.flatMap((l) => (l.product === null ? [] : [l.product.id])) : [],
         scopeBinId: byBin ? (scope?.id ?? '') : '',
@@ -106,6 +109,15 @@ export function CountFormPage() {
               A full count lists every product the place holds. Anything else found on the shelf can
               be added while counting.
             </p>
+          ) : null}
+          {byBin ? (
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+              <label className="flex min-h-10 items-center gap-2 text-sm text-fg">
+                <input type="checkbox" checked={twoPerson} onChange={(e) => setTwoPerson(e.target.checked)} />
+                Two people count it, and the two counts must agree
+              </label>
+              <ChoicePicker label="Only products that sell" source="stock-speed-classes" choice={speed} onChoice={setSpeed} placeholder="Every speed" clearable />
+            </div>
           ) : null}
           {byBin ? (
             <div className="space-y-2">

@@ -235,24 +235,83 @@ export function BatchesBox({ answer, today }: { answer: Answer<BatchRow[]>; toda
 export function BinsBox({ answer }: { answer: Answer<BinStockRow[]> }) {
   const result = use(answer);
   if (!result.ok) return <LoadFailed error={result.error} />;
-  if (result.data.length === 0) return <Quiet>This item is not held in any bin.</Quiet>;
+  const rows = result.data;
+  if (rows.length === 0) return <Quiet>This item is not held in any bin.</Quiet>;
+  // Quantities are in the item's own unit, so one total says how much sits in bins in all.
+  const total = Math.round(rows.reduce((n, r) => n + r.onHand, 0) * 1000) / 1000;
+  const promised = Math.round(rows.reduce((n, r) => n + r.allocated, 0) * 1000) / 1000;
+  const unit = rows[0]?.unit ?? '';
   return (
-    <ul className="divide-y divide-line" aria-label="Bins holding this item">
-      {result.data.map((b) => (
-        <li key={`${b.binId}-${b.lotCode ?? ''}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2 text-sm" data-bin={b.binCode}>
-          <div>
-            <span className="font-mono font-medium text-fg-strong">{b.binCode}</span>
-            {b.lotCode === null ? null : <span className="text-fg-muted"> · batch {b.lotCode}</span>}
-          </div>
-          <p className="tabular-nums">
-            <span className="font-semibold">{figure(b.onHand)}</span>
-            <span className="ml-1.5 text-fg-muted">{b.unit}</span>
-            {b.allocated > 0 ? <span className="ml-2 text-xs text-amber-700">{figure(b.allocated)} promised</span> : null}
-            {b.unavailable ? <span className="ml-2"><Chip tone="amber">Cannot be sold</Chip></span> : null}
-          </p>
+    <>
+      <div className="hidden md:block">
+        <table className="w-full text-sm" aria-label="Bins holding this item">
+          <thead>
+            <tr className="text-left text-xs text-fg-muted">
+              <th scope="col" className="border-b border-line py-1.5 pr-2">Branch</th>
+              <th scope="col" className="border-b border-line p-1.5">Location</th>
+              <th scope="col" className="border-b border-line p-1.5">Bin</th>
+              <th scope="col" className="border-b border-line p-1.5">Batch</th>
+              <th scope="col" className="border-b border-line p-1.5">Expires</th>
+              <th scope="col" className="border-b border-line p-1.5 text-right">On hand</th>
+              <th scope="col" className="border-b border-line p-1.5 text-right">Promised</th>
+              <th scope="col" className="border-b border-line p-1.5">Unit</th>
+              <th scope="col" className="border-b border-line py-1.5 pl-1.5">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((b) => (
+              <tr key={`${b.binId}-${b.lotCode ?? ''}`} data-bin={b.binCode}>
+                <td className="border-b border-line py-2 pr-2">{b.branchName ?? ''}</td>
+                <td className="border-b border-line p-1.5">
+                  <span className="font-medium text-fg-strong">{b.locationName}</span>
+                  <span className="ml-2 font-mono text-[11px] text-fg-muted">{b.locationCode}</span>
+                </td>
+                <td className="border-b border-line p-1.5 font-mono font-medium text-fg-strong">{b.binCode === 'UNASSIGNED' ? 'Unassigned' : b.binCode}</td>
+                <td className="border-b border-line p-1.5">{b.lotCode ?? ''}</td>
+                <td className="border-b border-line p-1.5 tabular-nums">{b.expiresOn ?? ''}</td>
+                <td className="border-b border-line p-1.5 text-right font-semibold tabular-nums">{figure(b.onHand)}</td>
+                <td className="border-b border-line p-1.5 text-right tabular-nums">{b.allocated > 0 ? figure(b.allocated) : ''}</td>
+                <td className="border-b border-line p-1.5">{b.unit}</td>
+                <td className="border-b border-line py-1.5 pl-1.5">{b.unavailable ? <Chip tone="amber">Cannot be sold</Chip> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-semibold text-fg-strong">
+              <th scope="row" colSpan={5} className="py-2 pr-2 text-left">Total in bins</th>
+              <td className="p-1.5 text-right tabular-nums" data-testid="bins-total">{figure(total)}</td>
+              <td className="p-1.5 text-right tabular-nums">{promised > 0 ? figure(promised) : ''}</td>
+              <td className="p-1.5">{unit}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <ul className="space-y-2 md:hidden" aria-label="Bins holding this item">
+        {rows.map((b) => (
+          <li key={`${b.binId}-${b.lotCode ?? ''}`} className="rounded-lg border border-line p-3" data-bin={b.binCode}>
+            <p className="text-sm font-semibold break-words text-fg-strong">
+              <span className="font-mono">{b.binCode === 'UNASSIGNED' ? 'Unassigned' : b.binCode}</span>
+              <span className="font-normal text-fg-muted"> · {b.locationName}{b.branchName === null ? '' : `, ${b.branchName}`}</span>
+            </p>
+            <dl className="mt-1 grid grid-cols-2 gap-x-3 text-xs">
+              <dt className="text-fg-muted">On hand</dt>
+              <dd className="text-right font-semibold tabular-nums">{figure(b.onHand)}</dd>
+              <dt className="text-fg-muted">Unit</dt>
+              <dd className="text-right">{b.unit}</dd>
+              {b.allocated > 0 ? (<><dt className="text-fg-muted">Promised</dt><dd className="text-right tabular-nums">{figure(b.allocated)}</dd></>) : null}
+              {b.lotCode === null ? null : (<><dt className="text-fg-muted">Batch</dt><dd className="text-right">{b.lotCode}</dd></>)}
+              {b.expiresOn === null ? null : (<><dt className="text-fg-muted">Expires</dt><dd className="text-right tabular-nums">{b.expiresOn}</dd></>)}
+            </dl>
+            {b.unavailable ? <p className="mt-1.5"><Chip tone="amber">Cannot be sold</Chip></p> : null}
+          </li>
+        ))}
+        <li className="flex justify-between rounded-lg bg-surface-sunken px-3 py-2 text-sm font-semibold text-fg-strong">
+          <span>Total in bins</span>
+          <span className="tabular-nums">{figure(total)} {unit}</span>
         </li>
-      ))}
-    </ul>
+      </ul>
+    </>
   );
 }
 

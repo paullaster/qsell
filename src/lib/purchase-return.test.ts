@@ -22,3 +22,14 @@ describe('purchase returns', () => {
     expect(checkReturnLines([], room).any).toBe(false);
   });
 });
+
+describe('a stock return that names batches', () => {
+  const line = (over: Partial<{ productId: string; quantity: string; unitCost: string; lotCode: string }> = {}) => ({ productId: 'p1', quantity: '2', unitCost: '10', ...over });
+  it('lets the same product go back from two batches, and refuses the same product and batch twice', async () => {
+    const { stockReturnLinesProblem } = await import('./purchase-return');
+    expect(stockReturnLinesProblem([line({ lotCode: 'K1' }), line({ lotCode: 'K2' })])).toBeNull();
+    expect(stockReturnLinesProblem([line({ lotCode: 'K1' }), line({ lotCode: ' k1 ' })])).toMatch(/product and batch is on the return twice/);
+    expect(stockReturnLinesProblem([line(), line()])).toMatch(/product is on the return twice/);
+    expect(stockReturnLinesProblem([line({ lotCode: 'x'.repeat(61) })])).toMatch(/at most 60 characters/);
+  });
+});

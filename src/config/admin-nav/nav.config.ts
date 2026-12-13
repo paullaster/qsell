@@ -625,6 +625,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'stock:bins_view',
       },
       {
+        id: 'stock-tasks',
+        title: 'Warehouse jobs',
+        name: 'stock-tasks',
+        href: '/admin/inventory/tasks',
+        description: 'The put-away, pick, refill and move lists for the floor, who has them and how far they have got',
+        icon: 'ClipboardCheck',
+        permission: 'stock:bins_view',
+      },
+      {
         id: 'stock-transfers',
         title: 'Stock transfers',
         name: 'stock-transfers',

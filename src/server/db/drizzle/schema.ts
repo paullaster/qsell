@@ -3516,6 +3516,9 @@ export const customers = pgTable(
     profileId: uuid('profile_id').references(() => customerProfiles.id, {
       onDelete: 'set null',
     }),
+    /** The least shelf life a batch must have left to be sent to this customer: a share of its whole life, or a number of days. Empty means any. */
+    minShelfLifePercent: integer('min_shelf_life_percent'),
+    minShelfLifeDays: integer('min_shelf_life_days'),
     number: text('number').notNull(),
     /** The company's one walk-in customer: who a counter sale is to when the buyer gives no details. It can never be put on credit. */
     isWalkIn: boolean('is_walk_in').notNull().default(false),
@@ -3556,6 +3559,7 @@ export const customers = pgTable(
     index('customers_company_idx').on(t.companyId),
     index('customers_company_email_idx').on(t.companyId, t.email),
     index('customers_profile_idx').on(t.profileId),
+    check('customers_min_shelf_life_chk', sql`(${t.minShelfLifePercent} IS NULL OR ${t.minShelfLifePercent} BETWEEN 1 AND 100) AND (${t.minShelfLifeDays} IS NULL OR ${t.minShelfLifeDays} >= 0)`),
   ],
 );
 
@@ -3699,9 +3703,12 @@ export const orderItems = pgTable(
     qtyPerUnit: numeric('qty_per_unit', { precision: 24, scale: 10 }),
     /** The price per one of that unit, exactly as typed or worked out: the line's amount is this times the entered quantity. */
     enteredUnitPrice: numeric('entered_unit_price', { precision: 14, scale: 4 }),
+    /** The batch the person who made the line asked for, for a product followed by batch. Left empty, the removal rules choose. */
+    lotId: uuid('lot_id').references(() => stockLots.id, { onDelete: 'restrict' }),
   },
   (t) => [
     index('order_items_order_idx').on(t.orderId),
+    index('order_items_lot_idx').on(t.lotId).where(sql`${t.lotId} IS NOT NULL`),
     index('order_items_unit_idx').on(t.unitId),
     index('order_items_product_idx').on(t.productId),
     // A place on an order is used once, and is a real place.
@@ -4791,7 +4798,7 @@ export const stockBins = pgTable(
     uniqueIndex('stock_bins_one_system_uidx')
       .on(t.locationId)
       .where(sql`${t.isSystem}`),
-    index('stock_bins_path_idx').using('btree', t.locationId, sql`${t.path} text_pattern_ops`),
+    index('stock_bins_path_idx').using('btree', t.locationId, sql`${t.path} COLLATE "C"`),
     index('stock_bins_parent_idx').on(t.parentId),
     // The search for an empty place to put stock away (used from the put-away rules on).
     index('stock_bins_empty_search_idx')
@@ -5035,6 +5042,8 @@ export const stockDocuments = pgTable(
     }),
     countMode: text('count_mode'),
     blind: boolean('blind').notNull().default(false),
+    /** A second person counts the same lines without seeing the first count, and the two figures must agree before it is handed in. */
+    twoPerson: boolean('two_person').notNull().default(false),
     /** The last movement in the ledger when a count was opened; what is "expected" is the ledger up to it. */
     snapshotMovementId: bigint('snapshot_movement_id', { mode: 'number' }),
     /** For a count by bin: the last line of the bin ledger when it opened. */
@@ -5108,6 +5117,10 @@ export const stockDocumentLines = pgTable(
     unitCost: numeric('unit_cost', { precision: 14, scale: 4 }).notNull().default('0'),
     expectedQuantity: quantity('expected_quantity'),
     countedQuantity: quantity('counted_quantity'),
+    /** The second person's figure on a two-person count, kept apart from the first. */
+    secondQuantity: quantity('second_quantity'),
+    secondBy: text('second_by'),
+    secondAt: timestamp('second_at', { withTimezone: true }),
     countedBy: text('counted_by'),
     countedAt: timestamp('counted_at', { withTimezone: true }),
     varianceQuantity: quantity('variance_quantity'),
@@ -5521,12 +5534,192 @@ export const stockBinRules = pgTable(
       'stock_bin_rules_method_chk',
       sql`${t.kind} <> 'put_away' OR ${t.method} IN ('pick_face','default_bin','same_product_same_lot','same_product','empty_bin','bulk_by_capacity','nearest_to_dock','fixed_bin')`,
     ),
+    check(
+      'stock_bin_rules_removal_method_chk',
+      sql`${t.kind} <> 'removal' OR ${t.method} IN ('fefo','fifo','lifo','fewest_bins','pick_face_first','nearest','whole_pallet_first')`,
+    ),
     check('stock_bin_rules_published_chk', sql`${t.state} = 'draft' OR ${t.publishedAt} IS NOT NULL`),
     check(
       'stock_bin_rules_reason_chk',
       sql`(${t.respectCapacity} AND ${t.respectClass} AND ${t.respectMixing}) OR (${t.constraintReason} IS NOT NULL AND ${t.constraintReason} <> '')`,
     ),
   ],
+);
+
+/**
+ * The bin a category's products go to when a receipt names no bin and the product has none of its own (the second step of the
+ * default-bin ladder). One per category and location. Design: §4.5.
+ */
+export const stockCategoryBins = pgTable(
+  'stock_category_bins',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'cascade' }),
+    categoryId: text('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    binId: uuid('bin_id')
+      .notNull()
+      .references(() => stockBins.id, { onDelete: 'restrict' }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('stock_category_bins_uidx').on(t.locationId, t.categoryId), index('stock_category_bins_bin_idx').on(t.binId)],
+);
+
+/**
+ * A list of jobs for the people on the warehouse floor: put goods away, pick an order, refill a pick face, move stock, count a bin.
+ * Numbered from its own series. Design: §4.10.
+ */
+export const stockTaskLists = pgTable(
+  'stock_task_lists',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'restrict' }),
+    number: text('number').notNull(),
+    kind: text('kind').notNull(),
+    state: text('state').notNull().default('open'),
+    /** What the list was made for: a delivery, an order, a transfer, a van load or a count. */
+    sourceType: text('source_type'),
+    sourceId: text('source_id'),
+    assigneeUserId: text('assignee_user_id'),
+    priority: integer('priority').notNull().default(0),
+    note: text('note').notNull().default(''),
+    /** What the removal rule needs to know about who the goods are for: the customer, the day of delivery, the channel. */
+    context: jsonb('context').$type<Record<string, unknown>>().notNull().default({}),
+    createdBy: text('created_by').notNull(),
+    assignedAt: timestamp('assigned_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledReason: text('cancelled_reason'),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_task_lists_number_uidx').on(t.companyId, t.number),
+    index('stock_task_lists_open_idx').on(t.companyId, t.kind, t.state, t.createdAt),
+    index('stock_task_lists_assignee_idx').on(t.assigneeUserId, t.state),
+    index('stock_task_lists_source_idx').on(t.sourceType, t.sourceId),
+    check('stock_task_lists_kind_chk', sql`${t.kind} IN ('put_away','pick','replenish','move','count')`),
+    check('stock_task_lists_state_chk', sql`${t.state} IN ('open','assigned','in_progress','done','partly_done','cancelled')`),
+    check('stock_task_lists_cancel_chk', sql`${t.state} <> 'cancelled' OR (${t.cancelledReason} IS NOT NULL AND ${t.cancelledReason} <> '')`),
+  ],
+);
+
+/** One job on a list: take this much of this product (this batch) from here and put it there, in walking order. */
+export const stockTasks = pgTable(
+  'stock_tasks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    listId: uuid('list_id')
+      .notNull()
+      .references(() => stockTaskLists.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    lotId: uuid('lot_id').references(() => stockLots.id, { onDelete: 'restrict' }),
+    /** Either end may be empty: goods taken off a truck have no bin yet, goods sent out have none after. */
+    fromBinId: uuid('from_bin_id').references(() => stockBins.id, { onDelete: 'restrict' }),
+    toBinId: uuid('to_bin_id').references(() => stockBins.id, { onDelete: 'restrict' }),
+    quantity: quantity('quantity').notNull(),
+    quantityDone: quantity('quantity_done').notNull().default(0),
+    /** For a pick: how much of what was picked has left the location, so stock that is issued is not issued twice. */
+    quantityIssued: quantity('quantity_issued').notNull().default(0),
+    state: text('state').notNull().default('open'),
+    sourceLineId: text('source_line_id'),
+    ruleId: uuid('rule_id').references(() => stockBinRules.id, { onDelete: 'set null' }),
+    /** Why here, in plain words: which rule, which tie-break, what was free. */
+    trace: text('trace').notNull().default(''),
+    doneBy: text('done_by'),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    /** Where it was really put, when the person chose another bin than the one suggested. */
+    doneToBinId: uuid('done_to_bin_id').references(() => stockBins.id, { onDelete: 'restrict' }),
+    overrideReason: text('override_reason'),
+    shortReason: text('short_reason'),
+    /** The phone's clock when it was confirmed, kept beside the server time and never used for order. */
+    deviceTime: timestamp('device_time', { withTimezone: true }),
+    /** Sent by the phone so a confirmation that is sent twice changes nothing. */
+    clientKey: text('client_key'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_tasks_list_seq_uidx').on(t.listId, t.sequence),
+    uniqueIndex('stock_tasks_client_key_uidx').on(t.companyId, t.clientKey).where(sql`${t.clientKey} IS NOT NULL`),
+    index('stock_tasks_from_open_idx').on(t.fromBinId, t.productId).where(sql`${t.state} = 'open'`),
+    index('stock_tasks_to_open_idx').on(t.toBinId).where(sql`${t.state} = 'open'`),
+    index('stock_tasks_source_idx').on(t.companyId, t.sourceLineId),
+    index('stock_tasks_product_idx').on(t.companyId, t.productId, t.state),
+    check('stock_tasks_state_chk', sql`${t.state} IN ('open','done','short','skipped','cancelled')`),
+    check('stock_tasks_quantity_chk', sql`${t.quantity} > 0 AND ${t.quantityDone} >= 0 AND ${t.quantityDone} <= ${t.quantity} AND ${t.quantityIssued} >= 0 AND ${t.quantityIssued} <= ${t.quantityDone}`),
+    check('stock_tasks_short_chk', sql`${t.state} <> 'short' OR (${t.shortReason} IS NOT NULL AND ${t.shortReason} <> '')`),
+  ],
+);
+
+/** When each part of a location is counted again: by zone, by how fast the products move, every so many days. */
+export const stockCountSchedules = pgTable(
+  'stock_count_schedules',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Limits the count to one container or bin; empty means the whole location. */
+    scopeBinId: uuid('scope_bin_id').references(() => stockBins.id, { onDelete: 'restrict' }),
+    /** Only products of this velocity class (A, B or C); empty means all. */
+    velocityClass: text('velocity_class'),
+    everyDays: integer('every_days').notNull(),
+    nextDueOn: date('next_due_on').notNull(),
+    blind: boolean('blind').notNull().default(true),
+    /** A second person counts the same bins without seeing the first count, and the two must agree. */
+    twoPerson: boolean('two_person').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    lastRunOn: date('last_run_on'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('stock_count_schedules_due_idx').on(t.companyId, t.nextDueOn).where(sql`${t.isActive}`),
+    check('stock_count_schedules_days_chk', sql`${t.everyDays} BETWEEN 1 AND 366`),
+    check('stock_count_schedules_class_chk', sql`${t.velocityClass} IS NULL OR ${t.velocityClass} IN ('A','B','C')`),
+  ],
+);
+
+/** The result of each check of the bin ledgers against the location ledgers (I1 to I6 and the extra findings), kept so a person can see when it last passed. */
+export const stockBinChecks = pgTable(
+  'stock_bin_checks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    ranAt: timestamp('ran_at', { withTimezone: true }).notNull().defaultNow(),
+    trigger: text('trigger').notNull(),
+    ok: boolean('ok').notNull(),
+    findings: jsonb('findings').$type<Record<string, unknown>[]>().notNull().default([]),
+    ranBy: text('ran_by'),
+  },
+  (t) => [index('stock_bin_checks_company_idx').on(t.companyId, t.ranAt), check('stock_bin_checks_trigger_chk', sql`${t.trigger} IN ('manual','nightly')`)],
 );
 
 export type StockLocationRow = typeof stockLocations.$inferSelect;
@@ -13674,9 +13867,11 @@ export const vendorStockReturnLines = pgTable(
     quantity: numeric('quantity', { precision: 16, scale: 3 }).notNull(),
     /** What the goods cost per unit: typed by the writer, starting from the product's cost. */
     unitCost: numeric('unit_cost', { precision: 14, scale: 4 }).notNull(),
+    /** For a product followed by batch: the batch the goods are taken from. Empty means the batch the rules choose. */
+    lotCode: text('lot_code'),
   },
   (t) => [
-    uniqueIndex('vendor_stock_return_lines_uidx').on(t.returnId, t.productId),
+    uniqueIndex('vendor_stock_return_lines_uidx').on(t.returnId, t.productId, sql`coalesce(lower(${t.lotCode}), '')`),
     index('vendor_stock_return_lines_product_idx').on(t.productId),
     check('vendor_stock_return_lines_qty_chk', sql`${t.quantity} > 0`),
     check('vendor_stock_return_lines_cost_chk', sql`${t.unitCost} >= 0`),
@@ -14526,3 +14721,71 @@ export const emailTemplateRevisions = pgTable(
   ],
 );
 export type EmailTemplateRow = typeof emailTemplates.$inferSelect;
+
+/**
+ * A pallet, case or cage: a scannable container with a code of its own that sits in one bin and holds named amounts of products and
+ * batches. The stock itself is always the bin's (`stock_bin_balances`); a handling unit says which part of a bin's stock travels
+ * together, so a whole pallet moves in one scan. Lines never claim more than the bin holds. Design: B-8.
+ */
+export const stockHandlingUnits = pgTable(
+  'stock_handling_units',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => stockLocations.id, { onDelete: 'restrict' }),
+    /** What the label prints and a scan reads, for example `HU-0000123`. Never reused. */
+    code: text('code').notNull(),
+    kind: text('kind').notNull().default('pallet'),
+    /** The bin it sits in. Empty once it has been taken apart. */
+    binId: uuid('bin_id').references(() => stockBins.id, { onDelete: 'restrict' }),
+    state: text('state').notNull().default('active'),
+    note: text('note').notNull().default(''),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    dissolvedAt: timestamp('dissolved_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('stock_handling_units_code_uidx').on(t.companyId, sql`lower(${t.code})`),
+    index('stock_handling_units_bin_idx').on(t.binId).where(sql`${t.state} = 'active'`),
+    index('stock_handling_units_place_idx').on(t.companyId, t.locationId, t.state),
+    check('stock_handling_units_kind_chk', sql`${t.kind} IN ('pallet','case','cage')`),
+    check('stock_handling_units_state_chk', sql`${t.state} IN ('active','dissolved')`),
+    check('stock_handling_units_bin_chk', sql`${t.state} <> 'active' OR ${t.binId} IS NOT NULL`),
+  ],
+);
+
+export const stockHandlingUnitLines = pgTable(
+  'stock_handling_unit_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    unitId: uuid('unit_id')
+      .notNull()
+      .references(() => stockHandlingUnits.id, { onDelete: 'cascade' }),
+    productId: text('product_id')
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    lotId: uuid('lot_id').references(() => stockLots.id, { onDelete: 'restrict' }),
+    quantity: quantity('quantity').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('stock_handling_unit_lines_key_uidx').on(
+      t.unitId,
+      t.productId,
+      sql`coalesce(${t.lotId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+    ),
+    index('stock_handling_unit_lines_product_idx').on(t.productId, t.lotId),
+    check('stock_handling_unit_lines_qty_chk', sql`${t.quantity} > 0`),
+  ],
+);
+
+/** Grants that were added to the built-in roles after they were first made, each applied once so a later change by an admin is kept. */
+export const accessGrantSteps = pgTable('access_grant_steps', {
+  stepKey: text('step_key').primaryKey(),
+  appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
+});

@@ -22,6 +22,10 @@ export interface CartLine {
   unitCode?: string;
   /** What the line can be changed to: the item's price in its base unit, the base unit's code and the other units it is sold in. Only an item that has other units carries it. */
   choices?: { basePrice: number | null; baseCode: string | null; units: TileUnit[] };
+  /** The item is followed by batch, so the line may ask for one. */
+  tracksBatches?: boolean;
+  /** The batch asked for. Left empty, the removal rules choose. */
+  lot?: { id: string; code: string };
 }
 
 export interface LineDiscount {
@@ -40,11 +44,20 @@ const clamp = (n: number): number => Math.min(Math.max(Math.round(n * 1000) / 10
 export function addToCart(cart: Cart, item: Omit<CartLine, 'key' | 'quantity'> & { quantity?: number }, key: string): Cart {
   const quantity = item.quantity ?? 1;
   if (item.package === undefined) {
-    const same = cart.find((l) => l.productId === item.productId && l.package === undefined && l.unit?.id === item.unit?.id);
+    const same = cart.find((l) => l.productId === item.productId && l.package === undefined && l.lot === undefined && l.unit?.id === item.unit?.id);
     if (same !== undefined) return cart.map((l) => (l.key === same.key ? { ...l, quantity: clamp(l.quantity + quantity) } : l));
   }
   if (cart.length >= MAX_LINES) return cart;
   return [...cart, { ...item, key, quantity: clamp(quantity) }];
+}
+
+/** Asks for a batch of the line's item, or (with nothing) lets the removal rules choose. A line that asks for a batch stays a line of its own. */
+export function setLot(cart: Cart, key: string, lot: { id: string; code: string } | null): Cart {
+  return cart.map((l) => {
+    if (l.key !== key) return l;
+    const { lot: _was, ...rest } = l;
+    return lot === null ? rest : { ...rest, lot };
+  });
 }
 
 /**

@@ -433,6 +433,24 @@ export const PERMISSIONS = {
     category: 'Products & Inventory',
     description: 'Move stock from one bin to another inside a location',
   },
+  'stock:bins_putaway': {
+    resource: 'stock',
+    action: 'bins_putaway',
+    category: 'Products & Inventory',
+    description: 'Do put-away jobs: take goods from the receiving bin to the bin chosen for them',
+  },
+  'stock:bins_pick': {
+    resource: 'stock',
+    action: 'bins_pick',
+    category: 'Products & Inventory',
+    description: 'Do pick jobs: take goods out of their bins for an order, a delivery or a transfer',
+  },
+  'stock:tasks_manage': {
+    resource: 'stock',
+    action: 'tasks_manage',
+    category: 'Products & Inventory',
+    description: 'Make, give out, re-order and cancel the warehouse job lists, and set when counts and refills run',
+  },
   'stock:bins_golive': {
     resource: 'stock',
     action: 'bins_golive',

@@ -6,6 +6,7 @@ import type { PublicProduct, ShopUnit } from '@/types/index';
 import { unitLabel } from '@/lib/shop-units';
 import { cartQuantityWords } from '@/lib/cart-quantity';
 import { productHref } from '@/lib/product-link';
+import { dayWords } from '@/components/store/product/BestBeforeChoice';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { useToast } from '@/components/store/ToastProvider';
 
@@ -16,15 +17,16 @@ export function useCartActions() {
   const router = useRouter();
 
   const addToCart = useCallback(
-    (product: PublicProduct, quantity = 1, unit?: ShopUnit): boolean => {
+    (product: PublicProduct, quantity = 1, unit?: ShopUnit, batch?: { id: string; expiresOn: string }): boolean => {
       // A package is built from choices, so it is never added as it stands: the shopper goes to its page to choose.
       if (product.isPackage === true) {
         toast({ type: 'info', title: 'Choose your options', message: `${product.name} is made to order. Pick what you want on its page.` });
         router.push(productHref(product));
         return false;
       }
-      const outcome = cart.add(product, quantity, unit);
-      const what = unit === undefined ? product.name : `${product.name} (${unitLabel(unit)})`;
+      const outcome = cart.add(product, quantity, unit, batch);
+      const base = unit === undefined ? product.name : `${product.name} (${unitLabel(unit)})`;
+      const what = batch === undefined ? base : `${base}, best before ${dayWords(batch.expiresOn)}`;
       const most = (n: number): string => (unit === undefined ? cartQuantityWords(n, product) : String(Math.floor(n / unit.qtyPerBase + 1e-9)));
       if (outcome === 'sold_out') {
         toast({ type: 'error', title: 'Sold out', message: `${what} is out of stock right now.` });
@@ -49,9 +51,9 @@ export function useCartActions() {
   );
 
   const buyNow = useCallback(
-    (product: PublicProduct, quantity = 1, unit?: ShopUnit) => {
+    (product: PublicProduct, quantity = 1, unit?: ShopUnit, batch?: { id: string; expiresOn: string }) => {
       // Straight to checkout, where the cart is shown in full before anything is paid.
-      if (addToCart(product, quantity, unit)) router.push('/checkout');
+      if (addToCart(product, quantity, unit, batch)) router.push('/checkout');
     },
     [addToCart, router],
   );

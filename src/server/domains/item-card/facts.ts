@@ -129,12 +129,15 @@ export class ItemFacts {
   /** What sits in each bin (and batch) for one item, for the places that use bins. Capped: a long list is a report, not a card. */
   async bins(companyId: string, productId: string, limit = 200): Promise<BinStockRow[]> {
     const rows = await this.db.execute<Row>(sql`
-      SELECT sb.bin_id, bn.full_code, sb.location_id, l.code AS lot_code, sb.on_hand, sb.allocated, sb.unavailable, sb.expires_on
+      SELECT sb.bin_id, bn.full_code, sb.location_id, loc.code AS loc_code, loc.name AS loc_name, br.name AS branch_name,
+             l.code AS lot_code, sb.on_hand, sb.allocated, sb.unavailable, sb.expires_on
       FROM stock_bin_balances sb
       JOIN stock_bins bn ON bn.id = sb.bin_id
+      JOIN stock_locations loc ON loc.id = sb.location_id
+      LEFT JOIN branches br ON br.id = loc.branch_id
       LEFT JOIN stock_lots l ON l.id = sb.lot_id
       WHERE sb.company_id = ${companyId}::uuid AND sb.product_id = ${productId} AND sb.on_hand > 0
-      ORDER BY sb.expires_on NULLS LAST, bn.full_code
+      ORDER BY br.name NULLS LAST, loc.name, sb.expires_on NULLS LAST, bn.full_code
       LIMIT ${Math.min(Math.max(1, limit), 500)}`);
     const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
     return [...rows].map((r) => ({
@@ -142,6 +145,9 @@ export class ItemFacts {
       binId: String(r.bin_id),
       binCode: String(r.full_code),
       locationId: String(r.location_id),
+      locationCode: String(r.loc_code),
+      locationName: String(r.loc_name),
+      branchName: text(r.branch_name),
       lotCode: text(r.lot_code),
       onHand: num(r.on_hand),
       allocated: num(r.allocated),

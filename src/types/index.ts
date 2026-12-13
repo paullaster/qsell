@@ -105,6 +105,8 @@ export interface Product {
   baseUnitName: string;
   /** Digits after the point a quantity of this product may have. */
   baseUnitDecimals: number;
+  /** Whether the product is followed by batch, and whether its batches expire. Absent on a product made before batches. */
+  tracking?: 'none' | 'lot' | 'lot_expiry';
   specifications?: ProductSpecification[];
   stockQuantity: number;
   reservedQuantity: number;
@@ -338,6 +340,8 @@ export interface OrderItem {
   enteredQuantity?: number | null;
   qtyPerUnit?: string | null;
   enteredUnitPrice?: number | null;
+  /** The batch the line asked for; absent when the removal rules choose. */
+  lotId?: string | null;
 }
 
 export interface Order {

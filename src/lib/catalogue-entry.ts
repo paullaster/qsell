@@ -27,6 +27,7 @@ export type CatalogueProduct = Pick<
   | 'baseUnitId'
   | 'baseUnitCode'
   | 'baseUnitName'
+  | 'tracking'
 >;
 
 /** A sellable product with its searchable text worked out once, so each keystroke only filters. */

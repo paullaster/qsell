@@ -3,11 +3,13 @@
 import { useWhen } from '@/components/business-time';
 import { useEffect, useId, useState } from 'react';
 import { Boxes } from 'lucide-react';
+import { makeOrderPickListAction } from '@/server/domains/stock/task-actions';
 import { orderStockAction, resourceOrderStockAction, type OrderStockLine, type OrderStockView } from '@/server/domains/stock/order-stock-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { attempt, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import type { Choice } from '@/lib/payment-options';
 
+const LIST_WORDS: Record<string, string> = { done: 'done', partly_done: 'done in part', cancelled: 'cancelled' };
 const STATE_WORDS: Record<string, string> = { held: 'Held', partly_consumed: 'Partly issued', consumed: 'Issued', released: 'Given back', expired: 'Ran out' };
 
 /**
@@ -24,6 +26,19 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const makeList = async () => {
+    setBusy(true);
+    setError(null);
+    setDone(null);
+    const res = await attempt(makeOrderPickListAction(orderId));
+    setBusy(false);
+    if (res.ok) {
+      setDone(`${res.data.lists.map((l) => l.number).join(', ')} made. The loaders find it in the warehouse app.`);
+      setVersion((v) => v + 1);
+    } else {
+      setError(res.error);
+    }
+  };
 
   // Read again after a move: bumping this asks the effect below to fetch afresh.
   const [version, setVersion] = useState(0);
@@ -87,6 +102,16 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
       )}
       {view === null && error === null ? <p role="status" className="text-xs text-fg-muted">Loading the stock…</p> : null}
       {view !== null && !view.ledgerOn ? <p className="text-xs text-fg-muted">Where the stock for each line is held is recorded once the new stock ledger is switched on.</p> : null}
+      {view?.ledgerOn === true && view.lists.length > 0 ? (
+        <p className="text-xs text-fg-muted">
+          Pick lists: {view.lists.map((l) => `${l.number} (${LIST_WORDS[l.state] ?? 'open'})`).join(', ')}
+        </p>
+      ) : null}
+      {view?.ledgerOn === true && view.may.pick && view.canMakeList ? (
+        <div>
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void makeList()}>Make the pick list</button>
+        </div>
+      ) : null}
       {view?.ledgerOn === true ? (
         <ul className="space-y-3">
           {view.lines.map((line) => {
@@ -100,6 +125,7 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
                     {line.unit === '' ? '' : <span> · Unit {line.unit}</span>}
                   </span>
                 </p>
+                {line.batch === null ? null : <p className="text-xs text-fg-muted">Asked for batch <span className="font-mono">{line.batch}</span></p>}
                 {line.holds.length === 0 ? <p className="text-xs text-fg-muted">Nothing is held for this line.</p> : null}
                 <ul className="space-y-1">
                   {line.holds.map((h) => (

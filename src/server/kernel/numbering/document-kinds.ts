@@ -205,6 +205,36 @@ export const DOCUMENT_KINDS = {
     fiscal: false,
     suggested: { code: 'CNT', prefix: 'CNT-{YY}-', digits: 8, reset: 'yearly', blockSize: 20 },
   },
+  stock_put_away_list: {
+    label: 'Put-away list',
+    fiscal: false,
+    suggested: { code: 'PUT', prefix: 'PUT-{YY}-', digits: 6, reset: 'yearly', blockSize: 20 },
+  },
+  stock_handling_unit: {
+    label: 'Pallet or case',
+    fiscal: false,
+    suggested: { code: 'HU', prefix: 'HU-', digits: 7, reset: 'never', blockSize: 20 },
+  },
+  stock_pick_list: {
+    label: 'Pick list',
+    fiscal: false,
+    suggested: { code: 'PCK', prefix: 'PCK-{YY}-', digits: 6, reset: 'yearly', blockSize: 20 },
+  },
+  stock_replenish_list: {
+    label: 'Refill list',
+    fiscal: false,
+    suggested: { code: 'RPL', prefix: 'RPL-{YY}-', digits: 6, reset: 'yearly', blockSize: 20 },
+  },
+  stock_move_list: {
+    label: 'Move list',
+    fiscal: false,
+    suggested: { code: 'MOV', prefix: 'MOV-{YY}-', digits: 6, reset: 'yearly', blockSize: 20 },
+  },
+  stock_count_list: {
+    label: 'Count list',
+    fiscal: false,
+    suggested: { code: 'CTL', prefix: 'CTL-{YY}-', digits: 6, reset: 'yearly', blockSize: 20 },
+  },
   stock_transfer: {
     label: 'Stock transfer',
     fiscal: false,

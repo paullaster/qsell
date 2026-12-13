@@ -121,6 +121,7 @@ export function StockInBinsPanel({
                   {r.allocated > 0 ? (
                     <Chip tone="gray">{String(r.allocated)} held for picking</Chip>
                   ) : null}
+                  {r.lotCode === null ? null : <Chip tone="gray">Batch {r.lotCode}</Chip>}
                   {r.expiresOn === null ? null : <Chip tone="gray">Expires {r.expiresOn}</Chip>}
                 </p>
               </div>
@@ -189,6 +190,7 @@ function MoveForm({
         fromBinId: from.binId,
         toBinId: to?.id,
         quantity,
+        ...(from.lotId === null ? {} : { lotId: from.lotId }),
         note,
       }),
     );

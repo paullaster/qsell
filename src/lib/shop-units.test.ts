@@ -31,3 +31,21 @@ describe('words and sizes', () => {
     expect(orderLineQuantity({ quantity: 36, enteredQuantity: 3, unitCode: 'BOX', qtyPerUnit: 'abc' })).toBe('36');
   });
 });
+
+describe('a line that asks for a best-before date', () => {
+  it('is a line apart from the same item as it comes, and from another date', async () => {
+    const { lineKey, readDay, readLotId } = await import('./shop-units');
+    const lot = '11111111-1111-4111-8111-111111111111';
+    const other = '22222222-2222-4222-8222-222222222222';
+    expect(lineKey('p')).toBe('p');
+    expect(lineKey('p', undefined, undefined)).toBe('p');
+    expect(lineKey('p', undefined, lot)).not.toBe(lineKey('p'));
+    expect(lineKey('p', undefined, lot)).not.toBe(lineKey('p', undefined, other));
+    expect(lineKey('p', 'u', lot)).not.toBe(lineKey('p', undefined, lot));
+    expect(readLotId(lot)).toBe(lot);
+    expect(readLotId('batch-7')).toBeUndefined();
+    expect(readLotId(7)).toBeUndefined();
+    expect(readDay('2027-03-12')).toBe('2027-03-12');
+    expect(readDay('12/03/2027')).toBeUndefined();
+  });
+});

@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
+  accessGrantSteps,
   accessPolicies,
   auditLogs,
   permissions,
@@ -383,6 +384,25 @@ export class AccessControlRepository {
   }
 
 /** Replace a role's entire permission grant set. */
+  /** The grant steps already applied, so each is made once. */
+  async appliedGrantSteps(): Promise<Set<string>> {
+    const rows = await this.db.select({ k: accessGrantSteps.stepKey }).from(accessGrantSteps);
+    return new Set(rows.map((r) => r.k));
+  }
+
+  /** Gives a role these permissions where it does not have them (an allow or a deny already there is left as it is), and records the step. */
+  async applyGrantStep(step: string, grants: { roleId: string; permissionKeys: string[] }[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      for (const g of grants) {
+        if (g.permissionKeys.length === 0) continue;
+        const permRows = await tx.select().from(permissions).where(inArray(permissions.key, g.permissionKeys));
+        if (permRows.length === 0) continue;
+        await tx.insert(rolePermissions).values(permRows.map((p) => ({ roleId: g.roleId, permissionId: p.id, effect: 'allow' as const }))).onConflictDoNothing();
+      }
+      await tx.insert(accessGrantSteps).values({ stepKey: step }).onConflictDoNothing();
+    });
+  }
+
   async countRolePermissions(roleId: string): Promise<number> {
     const rows = await this.db
       .select({ id: rolePermissions.id })

@@ -2,6 +2,7 @@
 
 import { keyOfLine, priceOfLine, type CartLine } from '@/lib/cart-lines';
 import { unitLabel } from '@/lib/shop-units';
+import { dayWords } from '@/components/store/product/BestBeforeChoice';
 import { roundQty } from '@/lib/decimal';
 import { cartTaxRows, cartTotals } from '@/lib/cartMoney';
 import { AppImage } from '@/components/ui/AppImage';
@@ -41,7 +42,7 @@ export function OrderSummary({ lines, packages = [], basket = null, delivery = n
               <div className="min-w-0">
                 <div className="truncate font-medium text-fg-strong" title={product.name}>{product.name}</div>
                 <div className="text-xs text-fg-muted">
-                  {[String(roundQty(quantity)), unit === undefined ? product.baseUnitCode : unitLabel(unit), money(price)].filter((part) => part !== '').join('  ')}
+                  {[String(roundQty(quantity)), unit === undefined ? product.baseUnitCode : unitLabel(unit), money(price), line.batch === undefined ? '' : `best before ${dayWords(line.batch.expiresOn)}`].filter((part) => part !== '').join('  ')}
                 </div>
               </div>
             </div>

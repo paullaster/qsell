@@ -21,6 +21,8 @@ export interface CounterTile {
   units: TileUnit[];
   /** The code of the base unit, for naming a piece ("PCS"). Null when it has none. */
   baseUnitCode: string | null;
+  /** The item is followed by batch: the line may ask for one. */
+  tracksBatches: boolean;
 }
 
 /** What a typed or scanned code found: the tile, how many to add, and the unit named. A code for a unit of the item (a carton) adds one of that unit, and `unit` says what it is and what one of it is listed at; a piece or an own code adds one of the base unit. */
@@ -52,12 +54,13 @@ interface TileRow {
   reserved: number;
   low: number;
   isPackage: boolean;
+  tracking?: string | null;
   baseUnitCode?: string | null;
 }
 
 function toTile(r: TileRow): CounterTile {
   const free = r.kind === 'inventory' ? Math.max(r.stock - r.reserved, 0) : null;
-  return { id: r.id, name: r.name, sku: r.sku, price: r.price === null ? null : Number(r.price), imageUrl: r.imageUrl, categoryId: r.categoryId, isPackage: r.isPackage, inStock: free, lowStock: free !== null && r.low > 0 && free <= r.low, units: [], baseUnitCode: r.baseUnitCode ?? null };
+  return { id: r.id, name: r.name, sku: r.sku, price: r.price === null ? null : Number(r.price), imageUrl: r.imageUrl, categoryId: r.categoryId, isPackage: r.isPackage, inStock: free, lowStock: free !== null && r.low > 0 && free <= r.low, units: [], baseUnitCode: r.baseUnitCode ?? null, tracksBatches: r.tracking !== undefined && r.tracking !== null && r.tracking !== 'none' };
 }
 
 /** What the counter may sell: the same rule as the Add-a-product list, so a tile is never something the sale would refuse. */
@@ -102,6 +105,7 @@ export class CounterCatalogueService {
         stock: products.stockQuantity,
         reserved: products.reservedQuantity,
         low: products.lowStockThreshold,
+        tracking: products.tracking,
         isPackage: sql<boolean>`EXISTS (SELECT 1 FROM product_packages pp WHERE pp.product_id = "products"."id" AND pp.is_active)`,
       })
       .from(products)
@@ -128,7 +132,7 @@ export class CounterCatalogueService {
     if (top.length === 0) return [];
     const ids = top.map((t) => t.productId);
     const rows = await this.db
-      .select({ id: products.id, name: products.name, sku: products.sku, price: products.price, imageUrl: products.imageUrl, categoryId: products.categoryId, kind: products.inventoryKind, stock: products.stockQuantity, reserved: products.reservedQuantity, low: products.lowStockThreshold, isPackage: sql<boolean>`EXISTS (SELECT 1 FROM product_packages pp WHERE pp.product_id = "products"."id" AND pp.is_active)` })
+      .select({ id: products.id, name: products.name, sku: products.sku, price: products.price, imageUrl: products.imageUrl, categoryId: products.categoryId, kind: products.inventoryKind, stock: products.stockQuantity, reserved: products.reservedQuantity, low: products.lowStockThreshold, tracking: products.tracking, isPackage: sql<boolean>`EXISTS (SELECT 1 FROM product_packages pp WHERE pp.product_id = "products"."id" AND pp.is_active)` })
       .from(products)
       .where(and(sellable(), inArray(products.id, ids)));
     const order = new Map(ids.map((id, n) => [id, n]));

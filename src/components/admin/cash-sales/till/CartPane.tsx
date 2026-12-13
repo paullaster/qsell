@@ -25,6 +25,7 @@ export function CartPane({
   busy,
   onStep,
   onUnit,
+  onLot,
   onQuantity,
   canPrice,
   onPrice,
@@ -45,6 +46,8 @@ export function CartPane({
   busy: boolean;
   onStep: (key: string, step: 1 | -1) => void;
   onUnit: (key: string, unitId: string | null) => void;
+  /** Asks for a batch of an item followed by batch, or lets the rules choose. Left out where the till cannot ask the server (no signal). */
+  onLot?: (key: string, lot: { id: string; code: string } | null) => void;
   onQuantity: (key: string, quantity: number) => void;
   /** The person may change an item's price while selling. */
   canPrice: boolean;
@@ -153,6 +156,11 @@ export function CartPane({
                       ))}
                     </div>
                   )}
+                  {l.tracksBatches === true && onLot !== undefined ? (
+                    <div className="max-w-xs" data-testid="line-batch-picker">
+                      <ChoicePicker label={`Batch of ${l.name}`} source="stock-sale-batches" filters={{ product: l.productId }} choice={l.lot === undefined ? null : { id: l.lot.id, label: l.lot.code }} onChoice={(c) => onLot(l.key, c === null ? null : { id: c.id, code: c.label })} placeholder="Soonest expiry first" />
+                    </div>
+                  ) : null}
                   {canDiscount && l.package === undefined ? <DiscountEditor name={l.name} discount={l.discount} onChange={(next) => onDiscount(l.key, next)} /> : null}
                 </li>
               );

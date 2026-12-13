@@ -6,7 +6,7 @@ import { attempt, buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import { qrSvg } from '@/lib/qr';
 import { printElement } from '@/lib/print/print-element';
 
-type Size = 'large' | 'small';
+type Size = 'large' | 'small' | 'slip';
 interface Label {
   id: string;
   fullCode: string;
@@ -20,9 +20,12 @@ const SHEETS: Record<
 > = {
   large: { cols: 2, rows: 6, w: 90, h: 44, code: 22, qr: 34, words: '12 on a sheet' },
   small: { cols: 3, rows: 8, w: 60, h: 33, code: 15, qr: 25, words: '24 on a sheet' },
+  // A receipt or label printer: one label under another on a roll 80 mm wide.
+  slip: { cols: 1, rows: 500, w: 74, h: 34, code: 20, qr: 28, words: 'one under another, for a thermal printer' },
 };
 
 const SHEET_ID = 'bin-label-sheet';
+const SIZE_WORDS: Record<Size, string> = { large: 'Large', small: 'Small', slip: 'Roll' };
 
 /** What a label scans to. It names the label, not the code, so a label stays right when a bin is renamed. */
 export const labelPayload = (labelCode: string): string => `qsell:bin:${labelCode}`;
@@ -120,7 +123,7 @@ export function BinLabels({
 
   const print = async () => {
     setPrinting(true);
-    await printElement(SHEET_ID, { title: `Bin labels ${locationCode}`, paper: 'a4' });
+    await printElement(SHEET_ID, { title: `Bin labels ${locationCode}`, paper: size === 'slip' ? 'slip' : 'a4' });
     setPrinting(false);
   };
 
@@ -128,7 +131,7 @@ export function BinLabels({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-fg">Label size</span>
-        {(['large', 'small'] as const).map((s) => (
+        {(['large', 'small', 'slip'] as const).map((s) => (
           <button
             key={s}
             type="button"
@@ -136,7 +139,7 @@ export function BinLabels({
             className={size === s ? primaryClass : buttonClass}
             onClick={() => setSize(s)}
           >
-            {s === 'large' ? 'Large' : 'Small'}, {SHEETS[s].words}
+            {SIZE_WORDS[s]}, {SHEETS[s].words}
           </button>
         ))}
       </div>
@@ -156,8 +159,7 @@ export function BinLabels({
       {state !== null && state.labels.length > 0 ? (
         <>
           <p className="text-sm text-fg">
-            {state.labels.length} label{state.labels.length === 1 ? '' : 's'} on {pages.length}{' '}
-            sheet{pages.length === 1 ? '' : 's'}
+            {state.labels.length} label{state.labels.length === 1 ? '' : 's'}{size === 'slip' ? '' : ` on ${String(pages.length)} sheet${pages.length === 1 ? '' : 's'}`}
             {state.scope === null ? '' : `, from ${state.scope}`}.
             {state.more
               ? ' There are more bins than this; open a container to print the rest in parts.'

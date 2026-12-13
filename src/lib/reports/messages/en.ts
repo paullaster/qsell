@@ -123,6 +123,48 @@ export const EN = {
   'report.vendor_scorecards.title': 'Vendor scorecards',
   'report.vendor_scorecards.question':
     'Which suppliers deliver on time, with good quality and stable prices?',
+  'report.warehouse_stock_by_bin.title': 'Stock by bin',
+  'report.warehouse_stock_by_bin.question':
+    'What is in each bin, zone or class of bin, and how much of it is not for sale?',
+  'report.warehouse_expiry_ageing.title': 'Expiry ageing',
+  'report.warehouse_expiry_ageing.question':
+    'How much stock expires within 30, 60 and 90 days, and what is it worth?',
+  'report.warehouse_bin_utilisation.title': 'Bin utilisation',
+  'report.warehouse_bin_utilisation.question':
+    'How full is each zone, which bins are empty, and which are over their capacity?',
+  'report.warehouse_put_away_performance.title': 'Put-away performance',
+  'report.warehouse_put_away_performance.question':
+    'How long does it take to put goods away, and how often is the suggested bin not used?',
+  'report.warehouse_pick_performance.title': 'Pick performance',
+  'report.warehouse_pick_performance.question':
+    'How many lines does each person pick, and how many come up short?',
+  'report.warehouse_count_accuracy.title': 'Count accuracy',
+  'report.warehouse_count_accuracy.question':
+    'Which bins and which counters have the most differences?',
+  'report.warehouse_slotting.title': 'Slotting suggestions',
+  'report.warehouse_slotting.question':
+    'Which fast sellers sit far from dispatch, and which slow ones sit near it?',
+  'report.warehouse_shrinkage.title': 'Shrinkage',
+  'report.warehouse_shrinkage.question':
+    'Where and by whom is stock being written down?',
+  'report.warehouse_lot_trace.title': 'Batch trace',
+  'report.warehouse_lot_trace.question':
+    'Where did a batch come from, where did it go, and where is it now?',
+  'report.warehouse_putaway_overrides.title': 'Put-away overrides',
+  'report.warehouse_putaway_overrides.question':
+    'When was goods put in a different bin than the one suggested, by whom, and why?',
+  'report.warehouse_bin_ledger.title': 'Bin ledger',
+  'report.warehouse_bin_ledger.question':
+    'Every change of what is in a bin, in order, for a period.',
+  'report.warehouse_unsellable_stock.title': 'Stock that cannot be sold',
+  'report.warehouse_unsellable_stock.question':
+    'What is in the bins but cannot be sold, why, and what is it worth?',
+  'report.warehouse_idle_stock.title': 'Stock that has not moved',
+  'report.warehouse_idle_stock.question':
+    'Which bins hold stock that nobody has touched for a long time?',
+  'report.warehouse_job_lists.title': 'Warehouse work',
+  'report.warehouse_job_lists.question':
+    'Which job lists are open or were made in a period, who has them, and how far along are they?',
   'report.van_sales.title': 'Van sales',
   'report.van_sales.question':
     'What did each rep, van and route sell, order, collect and bring back, and how many calls turned into a sale?',
