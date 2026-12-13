@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeDestination,
+  formDefaults,
   numberOf,
   allStatuses, checkBanks, checkBusiness, checkContacts, checkDirectors, checkProfile, emptyBusiness, emptyFinancial, emptyProfile,
   mayEditProfile, mayEditProfileNow, mayEditSection, missingIn, profileComplete, sectionStatus, type ProfileState,
@@ -135,5 +136,23 @@ describe('M-Pesa destinations', () => {
     expect(numberOf({ kind: 'bank', accountNumber: '01 23-ab' })).toBe('0123AB');
     expect(describeDestination('mpesa_paybill', 'M-Pesa', 'Paybill', '0200')).toBe('M-Pesa paybill ending 0200');
     expect(describeDestination('bank', 'KCB', 'Moi Avenue', '6789')).toBe('KCB, Moi Avenue account ending 6789');
+  });
+});
+
+describe('formDefaults', () => {
+  const v = { email: 'buyer-added@acme.test', phone: '0711222333', paymentTermDays: 45 };
+  it('shows what staff entered where the vendor has written nothing yet', () => {
+    const r = formDefaults(v, { name: 'Wanjiru Kamau' }, { financial: { offeredPaymentTermDays: '' }, contacts: [] });
+    expect(r.offeredPaymentTermDays).toBe('45');
+    expect(r.contacts).toEqual([{ name: 'Wanjiru Kamau', role: 'management', email: 'buyer-added@acme.test', phone: '0711222333', isPrimary: true }]);
+  });
+  it('never overwrites what the vendor gave', () => {
+    const mine = [{ name: 'Otieno', role: 'sales', email: 'o@acme.test', phone: '0700', isPrimary: true }];
+    const r = formDefaults(v, { name: 'Wanjiru Kamau' }, { financial: { offeredPaymentTermDays: '14' }, contacts: mine });
+    expect(r.offeredPaymentTermDays).toBe('14');
+    expect(r.contacts).toEqual(mine);
+  });
+  it('leaves the phone out when staff gave none', () => {
+    expect(formDefaults({ ...v, phone: null }, { name: 'A' }, { financial: { offeredPaymentTermDays: '' }, contacts: [] }).contacts[0]?.phone).toBe('');
   });
 });

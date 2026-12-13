@@ -31,7 +31,7 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Purchase orders" intro="Orders sent to you. Confirm each one to accept it." actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
       <Message notice={notice} />
       {rows.length === 0 ? <p className="text-sm text-fg-muted">You have no purchase orders yet.</p> : (

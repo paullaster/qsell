@@ -42,7 +42,7 @@ function Overview({ view }: { view: View }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Prequalification" intro="Apply to be qualified for the kinds of work you do. You can choose several categories at once; each is decided on its own." actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
       <Message notice={notice} />
       {view.notActive ? <p role="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">You can apply once your business profile is approved.</p> : null}

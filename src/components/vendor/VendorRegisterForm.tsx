@@ -45,7 +45,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
         <MailCheck className="h-8 w-8 text-indigo-500" aria-hidden="true" />
         <h1 className="text-xl font-bold text-fg-strong">Vendor business registered</h1>
         <p className="text-sm text-fg-muted">{businessName} is linked to your existing qsell login. Sign out and sign in again to refresh your vendor portal access. Your password and customer account stay the same.</p>
-        <form action={logoutAction}><input type="hidden" name="returnTo" value="/login" /><button type="submit" className={primaryClass}>Sign out and sign in</button></form>
+        <form action={logoutAction}><input type="hidden" name="returnTo" value="/vendor/login" /><button type="submit" className={primaryClass}>Sign out and sign in</button></form>
       </section>
     );
   }
@@ -59,7 +59,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
           If {sentTo} is new to qsell, a confirmation link is on its way. Open it to activate the new vendor login. If you already have a qsell account, sign in first and register the vendor business with that account.
         </p>
         <p className="text-xs text-fg-muted">If a buyer invited you, accept their invitation link so your login is linked to the correct vendor business.</p>
-        <Link href="/login?callbackUrl=%2Fvendor" className={primaryClass}>Go to sign in</Link>
+        <Link href="/vendor/login" className={primaryClass}>Go to sign in</Link>
       </section>
     );
   }

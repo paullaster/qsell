@@ -11078,6 +11078,12 @@ export const vendors = pgTable(
     physicalCity: text('physical_city'),
     physicalCounty: text('physical_county'),
     physicalPostalCode: text('physical_postal_code'),
+    /** What the vendor typed when its county, town or city, or postal code, is not on the company's places lists; the list column is then left empty. */
+    physicalCountyOther: text('physical_county_other'),
+    physicalCityOther: text('physical_city_other'),
+    physicalTown: text('physical_town'),
+    physicalTownOther: text('physical_town_other'),
+    physicalPostalCodeOther: text('physical_postal_code_other'),
     postalAddress: text('postal_address'),
     registrationDate: date('registration_date', { mode: 'string' }),
     employeeCount: integer('employee_count'),

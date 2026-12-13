@@ -52,6 +52,8 @@ export function acceptFilters(
 interface TableSourceConfig {
   key: string;
   permission: PermissionKey;
+  /** See {@link LookupSource.vendorPortal}. */
+  vendorPortal?: boolean;
   table: PgTable;
   id: AnyPgColumn;
   /** The column the list is ordered by and the cursor is built on. */
@@ -74,6 +76,7 @@ export function tableSource(config: TableSourceConfig): LookupSource {
   return {
     key: config.key,
     permission: config.permission,
+    vendorPortal: config.vendorPortal,
     async search(input) {
       const pattern = `%${escapeLike(input.query)}%`;
       const conditions: (SQL | undefined)[] = [

@@ -33,7 +33,7 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Requests for quotation" intro="Every request you were invited to, in every stage." actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
       <Message notice={notice} />
       {rows.length === 0 ? <p className="text-sm text-fg-muted">You have not been invited to any request yet. Being qualified for a category in Prequalification makes you eligible.</p> : (

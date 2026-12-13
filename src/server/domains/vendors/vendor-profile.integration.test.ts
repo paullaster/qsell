@@ -44,7 +44,7 @@ describe.skipIf(!has(url))('vendor profile, documents and review (database)', ()
     return { vendorId, userId: required(u).id, portalRole: role };
   }
 
-  const profile = (): ProfileData => ({ ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: 'Nairobi', phone: '+254 700 000 000' });
+  const profile = (): ProfileData => ({ ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: '', physicalCityOther: 'Nairobi', phone: '+254 700 000 000' });
   const business = (taxId: string) => ({ ...emptyBusiness(), registrationNo: 'CPR/2012/12345', registrationDate: '2012-03-04', taxId });
 
   /** Fills every section and uploads every required document. */

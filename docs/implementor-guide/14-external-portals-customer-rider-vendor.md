@@ -138,6 +138,13 @@ graph LR
 
 ### Part C: Vendor Self-Service Portal (`/vendor`)
 
+#### 0. Signing in and out (`/vendor/login`)
+- **The vendor portal has its own sign-in.** Asking for any page of the portal while signed out leads to **Vendor sign-in**, and back to that page after signing in. **Sign out** from the portal returns to the same screen, so a supplier never ends up on the shop's sign-in. Signing in there always opens the portal, never the shop.
+- **Only vendor accounts get in.** A shopper's account, or a member of staff, who signs in here is told why (*This account is not linked to a vendor business…* or *This is the vendor sign-in. Staff sign in from the main sign-in page*) and is signed out again at once; nothing is left signed in on the wrong side.
+- **Forgotten password.** *Forgot password?* on the vendor sign-in asks for the reset link and, when done, offers **Back to vendor sign-in**. After the new password is saved the button reads **Go to the vendor sign-in** for a vendor account (and **Sign in** for anyone else); the screen knows whose account it was from the reset link itself.
+- **The main sign-in** (`/login`) still sends a vendor account to the portal, and offers **Vendor sign-in** and **Register your business** for suppliers.
+- **Your profile** shows how many of its five sections are complete, and a card for each with its own button: **Start** or **Edit** where the person's role and the account's status allow a change, **View** where they do not (with the reason written on the card, for example that the profile is with the reviewer, or that verified registration and payment details are locked and are changed through the buyer).
+
 #### 1. Registration & Prequalification (`/vendor/register`, `/vendor/prequalification`)
 - Supplier onboarding:
   - Complete legal business profile, KRA PIN, physical address, and bank wire details.

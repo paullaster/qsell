@@ -50,6 +50,11 @@ export interface ProfileData {
   physicalCity: string;
   physicalCounty: string;
   physicalPostalCode: string;
+  physicalCountyOther: string;
+  physicalCityOther: string;
+  physicalTown: string;
+  physicalTownOther: string;
+  physicalPostalCodeOther: string;
   postalAddress: string;
   phone: string;
 }
@@ -135,7 +140,7 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 
 export const isRealDate = (value: string): boolean => DATE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
-export const emptyProfile = (): ProfileData => ({ vendorType: 'company', tradingName: '', country: '', description: '', yearEstablished: '', website: '', physicalStreet: '', physicalCity: '', physicalCounty: '', physicalPostalCode: '', postalAddress: '', phone: '' });
+export const emptyProfile = (): ProfileData => ({ vendorType: 'company', tradingName: '', country: '', description: '', yearEstablished: '', website: '', physicalStreet: '', physicalCity: '', physicalCounty: '', physicalPostalCode: '', physicalCountyOther: '', physicalCityOther: '', physicalTown: '', physicalTownOther: '', physicalPostalCodeOther: '', postalAddress: '', phone: '' });
 export const emptyBusiness = (): BusinessData => ({ registrationNo: '', registrationDate: '', taxId: '', vatNo: '', employeeCount: '', taxExempt: false });
 export const emptyFinancial = (): FinancialData => ({ offeredPaymentTermDays: '', turnoverBand: '', mobileMoneyNumber: '' });
 
@@ -148,7 +153,7 @@ export function checkProfile(d: ProfileData): Problems {
   if (about.length < 20) p.description = 'Describe what you supply in a sentence or two (at least 20 characters).';
   if (about.length > 2000) p.description = 'The description is too long (2000 characters at most).';
   if (d.physicalStreet.trim().length < 2) p.physicalStreet = 'Enter the street or building where you are.';
-  if (d.physicalCity.trim().length < 2) p.physicalCity = 'Enter the town or city.';
+  if (d.physicalCity.trim().length < 2 && d.physicalCityOther.trim().length < 2) p.physicalCity = 'Choose the town or city, or choose Other and write it.';
   if (!PHONE.test(d.phone.trim())) p.phone = 'Enter a phone number with 7 to 20 digits.';
   if (has(d.yearEstablished)) {
     const year = Number(d.yearEstablished);
@@ -370,3 +375,19 @@ export function numberOf(b: Pick<BankInput, 'accountNumber' | 'kind'>): string {
 
 /** The label for a destination's number, whatever kind a form currently holds (a bank account when it holds none we know). */
 export const numberLabel = (kind: string): string => NUMBER_LABELS[DESTINATION_KINDS.find((k) => k.id === kind)?.id ?? 'bank'];
+
+/**
+ * What a form shows before the vendor has written anything of its own, taken from what the buyer's staff already entered when they
+ * added the vendor: the payment days agreed, and the business email and phone as the first contact person. Nothing here is saved until
+ * the vendor saves the form; a value the vendor has already given always wins.
+ */
+export function formDefaults(
+  v: { email: string; phone: string | null; paymentTermDays: number },
+  who: { name: string },
+  state: { financial: { offeredPaymentTermDays: string }; contacts: readonly ContactInput[] },
+): { offeredPaymentTermDays: string; contacts: ContactInput[] } {
+  return {
+    offeredPaymentTermDays: state.financial.offeredPaymentTermDays !== '' ? state.financial.offeredPaymentTermDays : String(v.paymentTermDays),
+    contacts: state.contacts.length > 0 ? [...state.contacts] : [{ name: who.name, role: 'management', email: v.email, phone: v.phone ?? '', isPrimary: true }],
+  };
+}
