@@ -23,10 +23,15 @@ test.describe('staff write and issue a request', () => {
     await pick(page, page.getByRole('combobox', { name: 'Category' }), cat.categoryName.slice(-10), new RegExp(cat.categoryName));
     await pick(page, page.getByRole('combobox', { name: 'Currency' }), 'KES', /KES/);
     await page.getByLabel('Quotes are due').fill(localIn(72));
-    await page.getByLabel('Description').first().fill('Inverter 5kW');
-    await page.getByLabel('Quantity', { exact: true }).first().fill('4');
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    await page.getByRole('button', { name: 'Save and add lines' }).click();
     await expect(page.getByRole('heading', { name: 'Draft request', level: 2 })).toBeVisible({ timeout: 60_000 });
+    // Each line is kept as it is added.
+    const free = page.getByRole('form', { name: 'Add something that is not a stock item' });
+    await free.getByLabel('Something that is not a stock item').fill('Inverter 5kW');
+    await free.getByLabel('Quantity', { exact: true }).fill('4');
+    await pick(page, free.getByRole('combobox', { name: 'Unit' }), 'PCS', /PCS/);
+    await free.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByText('Inverter 5kW added.')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
 
     // Only vendors qualified in the category can be invited.

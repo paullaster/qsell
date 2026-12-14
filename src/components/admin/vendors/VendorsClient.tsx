@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { use, useEffect, useState } from 'react';
+import { onCreated } from '@/components/ui/autocomplete/created-events';
 import { listVendorsAction } from '@/server/domains/vendors/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { VENDOR_STATUS, VENDOR_BLOCK } from '@/lib/vendor-forms';
@@ -29,6 +31,9 @@ function Chips({ row }: { row: Row }) {
 }
 
 function VendorsView({ initial }: { initial: Page }) {
+  const router = useRouter();
+  // A vendor added from this list is opened at once.
+  useEffect(() => onCreated('vendor', (vendor) => router.push(`/admin/vendors/${vendor.id}`)), [router]);
   const [rows, setRows] = useState<Row[]>(initial.rows);
   const [next, setNext] = useState(initial.next);
   const [status, setStatus] = useState<Choice | null>(null);
