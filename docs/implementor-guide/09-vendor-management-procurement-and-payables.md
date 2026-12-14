@@ -173,6 +173,15 @@ Under **Vendor Management**, **Vendors** is a group of its own (it opens a page 
 ### 8. What We Owe / Payables Ageing (`/admin/vendors/payables`)
 - Accounts Payable ageing report: Current, 1-30 days, 31-60 days, 61-90 days, 90+ days overdue, with printable vendor statements.
 
+### 8A. Supplier Statement (`/admin/vendors/payables/<vendor>`, the vendor card, and Reports)
+- **Where it is:** on every vendor card (for people with *Vendor payments: read*), on a page of its own from the payables screens, and in the Reports menu under Vendors and purchasing as *Supplier statement*, where you choose the vendor first.
+- **What it shows:** the statement of account with one supplier for a period and a currency. **Balance brought forward**, **invoices and other charges** (they increase what is owed), **payments and credits** (they reduce it), and the **closing balance owed**, which always equals brought forward plus charges less payments. A balance with a minus sign is the supplier owing the business (an advance or a credit not yet used).
+- **Open invoices by how late they are**, as at the statement date: not yet due, 1-30, 31-60, 61-90 and over 90 days late, counted from the due date.
+- **Transactions** with the document type and our number, the supplier's own invoice number, the details, the due date, the amount in the charges or payments column, and the balance owed after each line. The screen shows the newest first and can be turned round; the PDF and CSV always run from the oldest to the newest and end on the closing balance.
+- **Period and currency:** this month, last month, this quarter, this year (the default) and all time, or any two dates. A supplier with entries in more than one currency has a switch for the currency; currencies are never added together.
+- **Downloads:** *PDF* (the business's heading, the supplier's name, number, tax ID, address and contact, the summary, the ageing and every transaction over as many pages as it needs, with page numbers) and *CSV* (opens in Excel). A statement that does not add up is never produced, and a period of more than 5,000 transactions must be narrowed before it is downloaded; the figures on the screen are always complete.
+- **Go-live check:** post two invoices and a payment for a test supplier in one currency, open the statement for the month, and confirm the closing balance equals the supplier's balance on the vendor card; download the PDF and CSV and read them against the screen; post one in another currency and confirm it appears under its own currency switch and never in the first.
+
 ### 9. Vendor Scorecards (`/admin/reports/vendor-scorecards`)
 - Automated supplier rating based on: Delivery on-time %, quality acceptance rate (% goods rejected at RGN), and price stability.
 

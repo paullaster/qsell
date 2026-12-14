@@ -6,6 +6,8 @@ import { canPermission } from '@/server/domains/access-control/guard';
 import { VendorTermsPanel } from '@/components/admin/vendors/VendorTermsPanel';
 import { VendorDetailClient } from '@/components/admin/vendors/VendorDetailClient';
 import { VendorReviewSection } from '@/components/admin/vendors/VendorReviewPanel';
+import { SupplierStatement } from '@/components/admin/vendors/SupplierStatement';
+import { startStatement } from '@/server/domains/vendors/statement-page';
 import { PageSkeleton } from '@/components/ui/screen-kit';
 import { MissingAs404 } from '@/components/ui/missing-record';
 
@@ -17,11 +19,21 @@ export default function Page({ params, searchParams }: { params: Promise<{ id: s
   const idOf = params.then(({ id }) => id);
   const terms = params.then(({ id }) => vendorTermsAction(id));
   const canEditTerms = canPermission('vendor_payments:manage_terms');
+  const statement = startStatement(idOf);
   return (
     <Suspense fallback={<PageSkeleton label="the vendor" />}>
       <MissingAs404 result={view}>
-        <VendorDetailClient viewPromise={view} fromPromise={from} reviewSlot={<ReviewSlot idPromise={idOf} reviewPromise={review} />} termsSlot={<TermsSlot idPromise={idOf} termsPromise={terms} canEditPromise={canEditTerms} />} />
+        <VendorDetailClient viewPromise={view} fromPromise={from} reviewSlot={<ReviewSlot idPromise={idOf} reviewPromise={review} />} statementSlot={<StatementSlot idPromise={idOf} today={statement.today} first={statement.first} />} termsSlot={<TermsSlot idPromise={idOf} termsPromise={terms} canEditPromise={canEditTerms} />} />
       </MissingAs404>
+    </Suspense>
+  );
+}
+
+async function StatementSlot({ idPromise, today, first }: { idPromise: Promise<string>; today: string; first: ReturnType<typeof startStatement>['first'] }) {
+  const id = await idPromise;
+  return (
+    <Suspense fallback={<PageSkeleton label="the statement" />}>
+      <SupplierStatement vendorId={id} today={today} initialPromise={first} />
     </Suspense>
   );
 }

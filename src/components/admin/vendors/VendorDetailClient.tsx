@@ -8,19 +8,19 @@ import type { vendorDetailAction } from '@/server/domains/vendors/actions';
 import { VENDOR_BLOCK, VENDOR_STATUS, VENDOR_TYPES } from '@/lib/vendor-forms';
 import { VendorPeoplePanel } from './VendorPeoplePanel';
 import { VendorStandingPanel } from './VendorStandingPanel';
-import { Chip, LoadFailed, PageHeader, buttonClass, cardClass, money } from '@/components/ui/screen-kit';
+import { Chip, LoadFailed, PageHeader, buttonClass, cardClass } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
 type View = Extract<Awaited<ReturnType<typeof vendorDetailAction>>, { ok: true }>['data'];
 
-export function VendorDetailClient({ viewPromise, fromPromise, reviewSlot, termsSlot }: { viewPromise: ReturnType<typeof vendorDetailAction>; fromPromise: Promise<string | undefined>; reviewSlot: ReactNode; termsSlot: ReactNode }) {
+export function VendorDetailClient({ viewPromise, fromPromise, reviewSlot, statementSlot, termsSlot }: { viewPromise: ReturnType<typeof vendorDetailAction>; fromPromise: Promise<string | undefined>; reviewSlot: ReactNode; statementSlot: ReactNode; termsSlot: ReactNode }) {
   const res = use(viewPromise);
   const back = backFromVendor(use(fromPromise));
-  return res.ok ? <VendorDetailView view={res.data} back={back} reviewSlot={reviewSlot} termsSlot={termsSlot} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <VendorDetailView view={res.data} back={back} reviewSlot={reviewSlot} statementSlot={statementSlot} termsSlot={termsSlot} /> : <LoadFailed error={res.error} />;
 }
 
 
-function VendorDetailView({ view, back, reviewSlot, termsSlot }: { view: View; back: { href: string; label: string }; reviewSlot: ReactNode; termsSlot: ReactNode }) {
+function VendorDetailView({ view, back, reviewSlot, statementSlot, termsSlot }: { view: View; back: { href: string; label: string }; reviewSlot: ReactNode; statementSlot: ReactNode; termsSlot: ReactNode }) {
   const when = useWhen();
   const v = view.vendor;
   const state = VENDOR_STATUS[v.status] ?? { label: v.status, tone: 'gray' as const };
@@ -62,14 +62,7 @@ function VendorDetailView({ view, back, reviewSlot, termsSlot }: { view: View; b
 
       {reviewSlot}
 
-      {view.canSeeLedger ? (
-        <section aria-label="What we owe" className={cardClass}>
-          <h3 className="text-sm font-bold text-fg-strong">What we owe this vendor</h3>
-          {view.balances.length === 0 ? <p className="mt-1 text-sm text-fg-muted">Nothing is owed: no invoices have been posted for this vendor yet.</p> : (
-            <ul className="mt-2 space-y-1 text-sm">{view.balances.map((b) => <li key={b.currency} className="tabular-nums"><span className="font-semibold">{b.currency} {money(b.owed)}</span></li>)}</ul>
-          )}
-        </section>
-      ) : null}
+      {view.canSeeLedger ? statementSlot : null}
 
       {termsSlot}
 
