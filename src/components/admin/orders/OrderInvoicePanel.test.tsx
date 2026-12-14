@@ -13,7 +13,7 @@ vi.mock('@/server/domains/selling/sales-invoice-actions', () => ({
 
 import { OrderInvoicePanel } from './OrderInvoicePanel';
 
-const answer = (s: OrderInvoiceState, canRaise = true) => state.mockResolvedValue({ ok: true, data: { state: s, orderNumber: 'ORD-1', canRaise } });
+const answer = (s: OrderInvoiceState, canRaise = true) => state.mockResolvedValue({ ok: true, data: { state: s, orderNumber: 'ORD-1', canRaise, billing: null } });
 const show = (fallback: string | null = null, onChanged = vi.fn()) => {
   render(<OrderInvoicePanel orderId="ord_1" fallbackReason={fallback} onChanged={onChanged} />);
   return onChanged;

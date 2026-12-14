@@ -20,8 +20,8 @@ function PreviewLine({ shown, currency }: { shown: { plan: PlannedBilling | null
   return <p className="text-sm font-semibold text-fg-strong" data-testid="part-preview">This invoice: {money(currency, shown.plan.totalCents / 100)}{extra}{shown.plan.finishesOrder ? ' · finishes the order' : ''}</p>;
 }
 
-export function PartInvoicePanel({ orderId, currency, onIssued }: { orderId: string; currency: string; onIssued: (text: string) => void }) {
-  const [view, setView] = useState<OrderBillingView | null>(null);
+export function PartInvoicePanel({ orderId, currency, onIssued, initialView = null }: { orderId: string; currency: string; onIssued: (text: string) => void; /** The table as the server already sent it with the answer the screen asked for, so it is not asked for again. */ initialView?: OrderBillingView | null }) {
+  const [view, setView] = useState<OrderBillingView | null>(initialView);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ for: string; plan: PlannedBilling | null; error: string | null } | null>(null);
@@ -38,9 +38,10 @@ export function PartInvoicePanel({ orderId, currency, onIssued }: { orderId: str
     }
   }, [orderId]);
   useEffect(() => {
+    if (initialView !== null) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount: state is set when the answer arrives
     void load();
-  }, [load]);
+  }, [load, initialView]);
 
   const asks = view === null ? [] : view.lines.flatMap((l) => (Number(counts[l.orderItemId]) > 0 ? [{ orderItemId: l.orderItemId, quantity: Number(counts[l.orderItemId]) }] : []));
   const wanted = useDebouncedValue(asks.length === 0 ? '' : JSON.stringify({ asks }), 400);

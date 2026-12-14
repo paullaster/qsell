@@ -15,7 +15,8 @@ vi.mock('@/server/domains/selling/register-actions', () => ({
   invoiceRegisterTotalsAction: (raw: unknown) => totalsAction('sales_invoice', raw),
 }));
 vi.mock('@/server/domains/selling/sales-invoice-actions', () => ({ sendSalesInvoicesBulkAction: (raw: unknown) => sendBulk(raw) }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/admin/sales-orders', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+let address = '';
+vi.mock('next/navigation', () => ({ usePathname: () => '/admin/sales-orders', useRouter: () => ({ replace: vi.fn(), push: vi.fn() }), useSearchParams: () => new URLSearchParams(address) }));
 vi.mock('next/link', () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock('@/components/business-time', () => ({ useDate: () => (iso: string) => iso.slice(0, 10) }));
 vi.mock('@/components/admin/sales-invoices/SalesInvoiceDetail', () => ({ SalesInvoiceDetail: () => null }));
@@ -32,13 +33,14 @@ import { SellingRegisterClient } from './SellingRegisterClient';
 const row = (n: number, over: Partial<OrderRegisterRow> = {}): OrderRegisterRow => ({ id: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, customerId: null, branch: 'Main', createdAt: `2026-12-0${String(n)}T08:00:00.000Z`, status: 'pending', paymentStatus: 'unpaid', approvalStatus: 'none', total: n * 100, currency: 'KES', invoiceNumber: null, ...over });
 const page = (rows: OrderRegisterRow[], canCreate = true) => ({ ok: true, data: { rows, nextCursor: null, can: { create: canCreate, export: true, send: false } } });
 
-const show = async (placed: { number: string; invoiceNumber: string | null; waitingForApproval: boolean } | null = null, can = true) => {
+const show = async (placed: string | null = null, can = true) => {
+  address = placed ?? '';
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   const first = Promise.resolve(page([row(3), row(2), row(1)], can)) as never;
   await act(() => {
     render(
       <Suspense fallback={null}>
-        <SellingRegisterClient kind="sales_order" first={first} placed={placed} />
+        <SellingRegisterClient kind="sales_order" first={first} />
       </Suspense>,
     );
     return Promise.resolve();
@@ -47,6 +49,7 @@ const show = async (placed: { number: string; invoiceNumber: string | null; wait
 
 describe('the register of sales orders', () => {
   beforeEach(() => {
+    address = '';
     orderAction.mockResolvedValue(page([row(1), row(2), row(3)]));
     totalsAction.mockResolvedValue({ ok: true, data: { count: 3, byCurrency: [{ currency: 'KES', total: 600, unpaid: 600 }], attention: 0, open: 3 } });
   });
@@ -71,7 +74,7 @@ describe('the register of sales orders', () => {
   });
 
   it('says once what was placed, where the person came from the screen that made it', async () => {
-    await show({ number: 'ORD-9', invoiceNumber: null, waitingForApproval: true });
+    await show('placed=ORD-9&waiting=1');
     expect(screen.getByTestId('order-placed').textContent).toBe('Sales order ORD-9 was placed. It is waiting for approval.');
   });
 
@@ -123,7 +126,7 @@ const showInvoices = async (send = true) => {
   await act(() => {
     render(
       <Suspense fallback={null}>
-        <SellingRegisterClient kind="sales_invoice" first={first} placed={null} />
+        <SellingRegisterClient kind="sales_invoice" first={first} />
       </Suspense>,
     );
     return Promise.resolve();

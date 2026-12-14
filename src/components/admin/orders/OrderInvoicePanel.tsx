@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { orderInvoiceStateAction, raiseSalesInvoiceAction } from '@/server/domains/selling/sales-invoice-actions';
 import type { OrderInvoiceState } from '@/server/domains/selling/domain/order-invoice-state';
+import type { OrderBillingView } from '@/server/domains/selling/partial-billing-service';
 import { Chip, buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import { PartInvoicePanel } from '@/components/admin/sales-invoices/PartInvoicePanel';
 
@@ -10,6 +11,7 @@ interface Read {
   state: OrderInvoiceState;
   orderNumber: string;
   canRaise: boolean;
+  billing: OrderBillingView | null;
 }
 
 /**
@@ -98,6 +100,7 @@ export function OrderInvoicePanel({ orderId, currency = 'KES', fallbackReason, o
           key={`${orderId}-${state.state}`}
           orderId={orderId}
           currency={currency}
+          initialView={read.billing}
           onIssued={(text) => {
             setResult({ kind: 'ok', text });
             void load();
