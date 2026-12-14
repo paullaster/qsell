@@ -10,6 +10,7 @@
  *   tsx e2e/support/stock-fixtures.ts stockup <product name> <quantity>   receive this much of a seeded product at the default place
  *   tsx e2e/support/stock-fixtures.ts timing payment|dispatch|delivery    when stock leaves the shelf for delivered orders (needs the ledger on)
  *   tsx e2e/support/stock-fixtures.ts backfill                              bring every product across to the new ledger (the worker does this in a running shop)
+ *   tsx e2e/support/stock-fixtures.ts differences                            the products the old counters and the new ledger disagree about, by name
  *   tsx e2e/support/stock-fixtures.ts forget                               remove the products these fixtures made, so a check of the whole company is not about them
  *   tsx e2e/support/stock-fixtures.ts receive <product id> <quantity> <place code>  more stock of a product at a place
  *   tsx e2e/support/stock-fixtures.ts order <tag> <product id> <quantity>  an order for a product, placed the way the shop places it (the stock is held)
@@ -109,6 +110,16 @@ async function backfill(): Promise<Record<string, string>> {
   return { finished: finished ? 'yes' : 'no' };
 }
 
+/** The products the old counters and the new ledger disagree about, by name, so a failed check says which. Empty when they agree. */
+async function differences(): Promise<Record<string, string>> {
+  const { c, db } = await container();
+  const report = await c.stockShadow.compare({ journal: true });
+  const ids = [...new Set(report.sample.map((p) => p.productId))];
+  const names = ids.length === 0 ? [] : [...(await db.execute<{ id: string; name: string }>(sql`SELECT id, name FROM products WHERE id IN (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})`))];
+  const name = (id: string) => names.find((n) => n.id === id)?.name ?? id;
+  return { list: report.sample.map((p) => `${p.kind}: ${name(p.productId)} expected ${String(p.expected)} found ${String(p.found)}`).join('; ') };
+}
+
 async function forget(): Promise<Record<string, string>> {
   const { db } = await container();
   await db.execute(sql`DELETE FROM products WHERE id LIKE 'prod_stk_%'`);
@@ -179,6 +190,7 @@ async function main(): Promise<void> {
   else if (command === 'journal' && a !== undefined && b !== undefined) result = await journal(a, b);
   else if (command === 'drop-holds') result = await dropHolds();
   else if (command === 'forget') result = await forget();
+  else if (command === 'differences') result = await differences();
   else if (command === 'receive' && a !== undefined && b !== undefined && d !== undefined) result = await receive(a, b, d);
   else if (command === 'order' && a !== undefined && b !== undefined && d !== undefined) result = await order(a, b, d);
   else throw new Error('usage: stock-fixtures ledger on|off | product <tag> <quantity> [<place>] | place <code> <name> | at <product name> <place>');
@@ -200,6 +212,7 @@ export const stockedProduct = (tag: string, quantity: number, place = ''): { nam
 };
 export const makePlace = (code: string, name: string): string => stockTool('place', code, name).id ?? '';
 export const backfillStock = (): void => void stockTool('backfill');
+export const stockDifferences = (): string => stockTool('differences').list ?? '';
 export const forgetStockFixtures = (): void => void stockTool('forget');
 export const receiveStock = (productId: string, quantity: number, place: string): void => void stockTool('receive', productId, String(quantity), place);
 export const placeOrder = (tag: string, productId: string, quantity: number): string => stockTool('order', tag, productId, String(quantity)).orderNumber ?? '';

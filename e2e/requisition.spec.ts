@@ -31,7 +31,7 @@ test.describe('purchase requisitions', () => {
     await pick(page, free.getByRole('combobox', { name: 'Unit' }), 'PCS', /PCS/);
     await free.getByLabel('Estimated price each').fill('4500');
     await free.getByRole('button', { name: 'Add' }).click();
-    const line = page.getByTestId('lines-table').locator('[data-line]:visible').first();
+    const line = page.locator('[data-line]:visible').first();
     await expect(line).toBeVisible({ timeout: 30_000 });
     await expect(line).toContainText('36,000.00');
     await expect(page.getByTestId('requisition-footer')).toContainText('36,000.00');

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
-import { backfillStock, dropStockHolds, forgetStockFixtures, setLedger } from './support/stock-fixtures';
+import { backfillStock, dropStockHolds, forgetStockFixtures, setLedger, stockDifferences } from './support/stock-fixtures';
 
 // The steps change a company-wide setting, so they run one after another, from the old way, and leave it as they found it.
 test.describe.configure({ mode: 'serial' });
@@ -37,6 +37,8 @@ test.describe('moving the company to the new stock ledger', () => {
     await page.getByRole('button', { name: 'Check now' }).click();
     await expect(page.getByText('Checked.')).toBeVisible({ timeout: 60_000 });
     const check = page.getByRole('region', { name: 'Latest check' });
+    // Names the product when the two sides disagree, so a failure points at the cause.
+    expect(stockDifferences()).toBe('');
     await expect(check).toContainText('Everything agrees', { timeout: 30_000 });
     await expect(check).toContainText('checked by hand');
     await noHorizontalScroll(page);
