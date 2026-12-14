@@ -31,15 +31,15 @@ test.describe('a vendor completes its profile', () => {
     await noHorizontalScroll(page);
 
     // Vendor profile.
-    await page.getByRole('link', { name: 'Vendor profile', exact: true }).click();
+    await page.getByRole('link', { name: 'Edit Vendor profile', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Vendor profile', level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('select')).toHaveCount(0);
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: /country|sentence|street|town|phone/i })).toBeVisible();
-    await pick(page, page.getByLabel('Country'), 'Kenya', /^Kenya/);
+    await expect(page.getByRole('alert').filter({ hasText: /country|sentence|street|town|phone/i }).first()).toBeVisible();
+    await pick(page, page.getByRole('combobox', { name: 'Country' }), 'Kenya', /^Kenya/);
     await page.getByLabel('What you supply').fill('We supply solar panels and inverters to businesses.');
     await page.getByLabel('Street or building').fill('1 Mombasa Road');
-    await pick(page, page.getByLabel('City', { exact: true }), 'Other', /^Other/);
+    await pick(page, page.getByRole('combobox', { name: 'City', exact: true }), 'Other', /^Other/);
     await page.getByLabel('Your city').fill('Nairobi');
     await page.getByLabel('Business phone').fill('+254 700 000 000');
     await page.getByRole('button', { name: 'Save' }).click();
@@ -223,7 +223,7 @@ test.describe('staff review a vendor', () => {
       const v = vendorWindow.page;
       await signInAsVendor(v, vendor);
       await v.goto('/vendor/profile');
-      await expect(v.getByText('We asked for changes')).toBeVisible({ timeout: 60_000 });
+      await expect(v.getByText('We asked for changes to your profile')).toBeVisible({ timeout: 60_000 });
       await expect(v.getByText('The account name must match your certificate')).toBeVisible();
       await v.getByRole('link', { name: 'Financial information' }).click();
       await expect(v.getByText('We asked you to fix:')).toBeVisible({ timeout: 60_000 });

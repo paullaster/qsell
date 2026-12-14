@@ -134,11 +134,11 @@ test.describe('invitations', () => {
     await expect(page.getByRole('heading', { name: invite.legalName })).toBeVisible();
     await page.getByRole('navigation', { name: 'Vendor portal' }).getByRole('link', { name: 'My profile' }).click();
     await expect(page.getByRole('heading', { name: 'Your profile' })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('link', { name: 'Vendor profile', exact: true }).click();
-    await pick(page, page.getByLabel('Country'), 'Kenya', /^Kenya/);
+    await page.getByRole('link', { name: 'Edit Vendor profile', exact: true }).click();
+    await pick(page, page.getByRole('combobox', { name: 'Country' }), 'Kenya', /^Kenya/);
     await page.getByLabel('What you supply').fill('We supply transport services and related logistics.');
     await page.getByLabel('Street or building').fill('1 Mombasa Road');
-    await pick(page, page.getByLabel('City', { exact: true }), 'Other', /^Other/);
+    await pick(page, page.getByRole('combobox', { name: 'City', exact: true }), 'Other', /^Other/);
     await page.getByLabel('Your city').fill('Nairobi');
     await page.getByLabel('Business phone').fill('+254 700 000 000');
     await page.getByRole('button', { name: 'Save' }).click();
