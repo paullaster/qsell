@@ -455,15 +455,33 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
     it('names a person only if they already hold the permission, and refuses a customer or someone unknown', async () => {
       const cat = await openCategory();
       const allowed = await person('super_admin', 'Allowed');
-      const lacking = await person('rider', 'Lacking');
+      const bare = `bare_${run}`;
+      await db.insert(schema.roles).values({ key: bare, name: `Bare ${run}`, isStaff: true });
+      const lacking = await person(bare, 'Lacking');
       const customer = await person('customer', 'Customer');
+      const portal = await person('vendor', 'Portal');
       expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'evaluator', [lacking.id], null))).toBe('NOT_PERMITTED');
       expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'approver', [customer.id], null))).toBe('NOT_FOUND');
+      expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'approver', [portal.id], null))).toBe('NOT_FOUND');
       expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'approver', [randomUUID()], null))).toBe('NOT_FOUND');
       expect(await codeOf(c.prequalPanel.set(randomUUID(), cat.id, 'evaluator', [allowed.id], null))).toBe('NOT_FOUND');
       expect(await c.prequalPanel.panel(companyId, cat.id)).toHaveLength(0);
       await c.prequalPanel.set(companyId, cat.id, 'evaluator', [allowed.id], 'staff-1');
       expect(await c.prequalPanel.panel(companyId, cat.id)).toMatchObject([{ userId: allowed.id, role: 'evaluator', allowed: true }]);
+    });
+
+    it('offers only back-office staff who hold the permission: never customers, vendor users or riders', async () => {
+      const staffUser = await person('super_admin', 'Offered');
+      const customer = await person('customer', 'NotOfferedCustomer');
+      const portal = await person('vendor', 'NotOfferedVendor');
+      const rider = await person('rider', 'NotOfferedRider');
+      const bare = `bare2_${run}`;
+      await db.insert(schema.roles).values({ key: bare, name: `Bare2 ${run}`, isStaff: true });
+      const lacking = await person(bare, 'NotOfferedLacking');
+      const offered = (await c.prequalPanel.candidates('evaluator', run)).map((u) => u.id);
+      expect(offered).toContain(staffUser.id);
+      for (const u of [customer, portal, rider, lacking]) expect(offered).not.toContain(u.id);
+      expect((await c.prequalPanel.candidates('approver', `Offered ${run}`)).map((u) => u.id)).toEqual([staffUser.id]);
     });
 
     it('lets only the named evaluators take an application, and anyone when nobody is named', async () => {

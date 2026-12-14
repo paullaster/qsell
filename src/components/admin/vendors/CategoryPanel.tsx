@@ -58,6 +58,8 @@ function Job({ categoryId, role, people }: { categoryId: string; role: Role; peo
     <div className="space-y-2 rounded-xl border border-line p-3">
       <h4 className="text-sm font-semibold text-fg-strong">{job.title}</h4>
       <Message notice={notice} />
+      {/* The picker comes first so it stays where it is however long the list below it grows. */}
+      <ChoicePicker key={pickerKey} label={`Name ${role === 'evaluator' ? 'an evaluator' : 'an approver'}`} source="prequal-staff" filters={{ job: role }} choice={null} onChoice={(c) => { if (c !== null && !people.some((p) => p.userId === c.id)) void save([...people.map((p) => p.userId), c.id], `${c.label} is now named.`); }} placeholder="Search by name or email…" disabled={busy} />
       {people.length === 0 ? <p className="text-xs text-fg-muted">{job.open}</p> : null}
       {people.length === 0 ? null : (
         <DataList
@@ -73,7 +75,6 @@ function Job({ categoryId, role, people }: { categoryId: string; role: Role; peo
         />
       )}
       {people.some((p) => !p.allowed) ? <p className="text-xs text-red-700">Someone named here no longer holds “{job.permission}”, so they cannot act until a role gives it back.</p> : null}
-      <ChoicePicker key={pickerKey} label={`Name ${role === 'evaluator' ? 'an evaluator' : 'an approver'}`} source="prequal-staff" choice={null} onChoice={(c) => { if (c !== null && !people.some((p) => p.userId === c.id)) void save([...people.map((p) => p.userId), c.id], `${c.label} is now named.`); }} placeholder="Search by name or email…" disabled={busy} />
     </div>
   );
 }

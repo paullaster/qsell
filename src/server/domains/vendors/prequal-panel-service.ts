@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { prequalCategoryPeople, procurementCategories, users } from '@/server/db/drizzle/schema';
+import { prequalCategoryPeople, procurementCategories, roles, users } from '@/server/db/drizzle/schema';
 import type { AccessControlService } from '@/server/domains/access-control/engine';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -34,6 +34,24 @@ export class PrequalPanelService {
     private readonly access: AccessControlService,
   ) {}
 
+  /**
+   * People who can be named for a job: signed-in back-office staff (a user whose primary role is a staff role) who also hold the permission
+   * for it now. Customers, vendor portal users, riders and anyone else are never offered. Filtered by a typed search, a page's worth.
+   */
+  async candidates(role: PanelRole, search: string, limit = 200): Promise<{ id: string; name: string; email: string }[]> {
+    const like = `%${search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const staff = await this.db
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .innerJoin(roles, eq(roles.key, users.role))
+      .where(and(eq(users.isActive, true), eq(roles.isActive, true), or(eq(roles.isStaff, true), eq(roles.key, 'super_admin')), search.trim() === '' ? undefined : or(ilike(users.name, like), ilike(users.email, like))))
+      .orderBy(asc(users.name))
+      .limit(limit);
+    const out: { id: string; name: string; email: string }[] = [];
+    for (const u of staff) if (await this.access.can(u.id, PANEL_PERMISSION[role])) out.push(u);
+    return out;
+  }
+
   async panel(companyId: string, categoryId: string): Promise<PanelPerson[]> {
     const rows = await this.db
       .select({ userId: users.id, name: users.name, email: users.email, role: prequalCategoryPeople.role })
@@ -52,8 +70,8 @@ export class PrequalPanelService {
     const [cat] = await this.db.select({ id: procurementCategories.id }).from(procurementCategories).where(and(eq(procurementCategories.id, categoryId), eq(procurementCategories.companyId, companyId)));
     if (cat === undefined) throw new FinanceError('NOT_FOUND', 'That category does not exist.');
     if (ids.length > 0) {
-      const found = await this.db.select({ id: users.id, name: users.name }).from(users).where(and(inArray(users.id, ids), ne(users.role, 'customer'), eq(users.isActive, true)));
-      if (found.length !== ids.length) throw new FinanceError('NOT_FOUND', 'One of those people is not a staff member who can sign in.');
+      const found = await this.db.select({ id: users.id, name: users.name }).from(users).innerJoin(roles, eq(roles.key, users.role)).where(and(inArray(users.id, ids), eq(users.isActive, true), eq(roles.isActive, true), or(eq(roles.isStaff, true), eq(roles.key, 'super_admin'))));
+      if (found.length !== ids.length) throw new FinanceError('NOT_FOUND', 'One of those people is not a member of staff who can sign in to the back office.');
       const lacking: string[] = [];
       for (const u of found) if (!(await this.access.can(u.id, PANEL_PERMISSION[role]))) lacking.push(u.name);
       if (lacking.length > 0) {

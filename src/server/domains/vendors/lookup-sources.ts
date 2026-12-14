@@ -653,20 +653,19 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       ),
     ]
   ),
-  /** Staff who can be named as evaluators or approvers of a category; whether they hold the permission is checked when they are named. */
-  tableSource({
+  /**
+   * Who can be named as an evaluator or an approver of a category: back-office staff who already hold the permission for that job. Nobody
+   * else is offered, whatever their account type.
+   */
+  staticSource({
     key: 'prequal-staff',
     permission: 'prequalification:manage',
-    table: users,
-    id: users.id,
-    label: users.name,
-    searchColumns: [users.name, users.email],
-    select: { email: users.email },
-    scope: ({ filters }) => {
-      acceptFilters(filters, {});
-      return [ne(users.role, 'customer'), eq(users.isActive, true)];
+    items: async ({ filters, query }) => {
+      const { job } = acceptFilters(filters, { job: ['evaluator', 'approver'] });
+      if (job !== 'evaluator' && job !== 'approver') throw new LookupFilterError('Choose evaluators or approvers.');
+      const { getContainer } = await import('@/server/di/container');
+      return (await getContainer().prequalPanel.candidates(job, query)).map((u) => ({ id: u.id, label: u.name, description: u.email }));
     },
-    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email) === '' ? null : text(row.email), badge: null }),
   }),
   staticSource({
     key: 'vendor-types',
