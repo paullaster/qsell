@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useId, useState } from 'react';
+import { Suspense, use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { addQuestionAction, removeQuestionAction, saveCategoryAction, setCategoryDocumentsAction, setCategoryStatusAction, type categoryAction } from '@/server/domains/vendors/prequal-actions';
+import { CategoryPanel } from './CategoryPanel';
+import { addQuestionAction, type categoryPanelAction, removeQuestionAction, saveCategoryAction, setCategoryDocumentsAction, setCategoryStatusAction, type categoryAction } from '@/server/domains/vendors/prequal-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { emptyQuestion, QUESTION_KINDS, type CategoryForm, type QuestionForm } from '@/lib/prequalification';
@@ -13,9 +14,9 @@ import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, car
 type View = Extract<Awaited<ReturnType<typeof categoryAction>>, { ok: true }>['data'];
 type Result = { ok: true } | { ok: false; error: string };
 
-export function CategoryEditorClient({ viewPromise }: { viewPromise: ReturnType<typeof categoryAction> }) {
+export function CategoryEditorClient({ viewPromise, panelPromise }: { viewPromise: ReturnType<typeof categoryAction>; panelPromise: ReturnType<typeof categoryPanelAction> }) {
   const res = use(viewPromise);
-  return res.ok ? <Editor view={res.data} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Editor view={res.data} panelPromise={panelPromise} /> : <LoadFailed error={res.error} />;
 }
 
 function Check({ id, label, hint, checked, onChange, disabled }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
@@ -27,7 +28,13 @@ function Check({ id, label, hint, checked, onChange, disabled }: { id: string; l
   );
 }
 
-function Editor({ view }: { view: View }) {
+/** What to say under the four-eyes box: why it cannot be changed here, or what switching it off means. */
+const fourEyesHint = (on: boolean, may: boolean): string | undefined => {
+  if (!may) return 'Changing this needs its own permission: “Switch on or off the rule that someone who evaluated an application may not decide it”.';
+  return on ? undefined : 'Off: the same person may evaluate and decide an application. Use this only for a small team.';
+};
+
+function Editor({ view, panelPromise }: { view: View; panelPromise: ReturnType<typeof categoryPanelAction> }) {
   const uid = useId();
   const router = useRouter();
   const [f, setF] = useState<CategoryForm>(view.form);
@@ -78,7 +85,7 @@ function Editor({ view }: { view: View }) {
         </div>
         <fieldset className="space-y-1">
           <legend className="text-sm font-semibold text-fg-strong">Who decides, and what vendors see</legend>
-          <Check id={`${uid}-4e`} label="Someone who did not evaluate must decide" checked={f.fourEyes} onChange={(v) => set('fourEyes', v)} disabled={locked} />
+          <Check id={`${uid}-4e`} label="Someone who did not evaluate must decide" hint={fourEyesHint(f.fourEyes, view.mayChangeDecisionRule)} checked={f.fourEyes} onChange={(v) => set('fourEyes', v)} disabled={!view.mayChangeDecisionRule} />
           <p className="text-xs text-fg-muted">The decision and its reason are always shown to the vendor. Choose what else:</p>
           <Check id={`${uid}-s1`} label="Their total score" checked={f.showTotalScore} onChange={(v) => set('showTotalScore', v)} />
           <Check id={`${uid}-s2`} label="The pass mark" checked={f.showPassMark} onChange={(v) => set('showPassMark', v)} />
@@ -87,6 +94,10 @@ function Editor({ view }: { view: View }) {
         </fieldset>
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>
       </form>
+
+      <Suspense fallback={null}>
+        <CategoryPanel categoryId={view.id} panelPromise={panelPromise} />
+      </Suspense>
 
       <section className={`${cardClass} space-y-3`} aria-label="Required documents">
         <h3 className="text-sm font-bold text-fg-strong">Documents the vendor must hold</h3>

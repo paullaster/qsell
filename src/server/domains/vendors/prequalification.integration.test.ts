@@ -218,6 +218,26 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
       expect(await codeOf(c.prequalReview.reject(staff('boss'), entry, { code: 'PQ_NOT_RELEVANT' }))).toBe('NOT_SUBMITTED');
     });
 
+    it('the four-eyes rule can be switched at any time, even on an open category, while the pass mark stays fixed', async () => {
+      const cat = await openCategory({ fourEyes: true, passMarkPercent: '60' });
+      const [before] = await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id));
+      await c.categories.save(companyId, cat.id, { ...emptyCategory(), code: required(before).code, name: required(before).name, fourEyes: false, passMarkPercent: '10', validityMonths: '99' });
+      const [after] = await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id));
+      expect(after).toMatchObject({ fourEyes: false, passMarkPercent: required(before).passMarkPercent, validityMonths: required(before).validityMonths });
+    });
+
+    it('changing the four-eyes rule needs its own permission, while saving everything else does not', async () => {
+      const cat = await openCategory({ fourEyes: true });
+      const [row] = await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id));
+      const form = { ...emptyCategory(), code: required(row).code, name: required(row).name, description: 'A new description' };
+      await c.categories.save(companyId, cat.id, { ...form, fourEyes: true }, { mayChangeDecisionRule: false });
+      expect(await codeOf(c.categories.save(companyId, cat.id, { ...form, fourEyes: false }, { mayChangeDecisionRule: false }))).toBe('NOT_PERMITTED');
+      expect((await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id)))[0]).toMatchObject({ fourEyes: true, description: 'A new description' });
+      expect(await codeOf(c.categories.save(companyId, null, { ...emptyCategory(), code: `NOPERM_${run}`.toUpperCase(), name: 'No permission', fourEyes: false }, { mayChangeDecisionRule: false }))).toBe('NOT_PERMITTED');
+      await c.categories.save(companyId, cat.id, { ...form, fourEyes: false }, { mayChangeDecisionRule: true });
+      expect((await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id)))[0]?.fourEyes).toBe(false);
+    });
+
     it('four eyes can be switched off for a category; a required document must be verified; the decision records why', async () => {
       const cat = await openCategory({ fourEyes: false, passMarkPercent: '' }, ['INSURANCE']);
       const a = await approvedVendor();
@@ -423,6 +443,62 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
       const rows = await c.categories.list(companyId);
       expect(required(rows.find((r) => r.id === withDocument.id))).toMatchObject({ questions: 3, documents: 1, waiting: 0, qualified: 0 });
       expect(required(rows.find((r) => r.id === plain.id))).toMatchObject({ questions: 3, documents: 0, waiting: 1, qualified: 0 });
+    });
+  });
+
+  describe('named evaluators and approvers', () => {
+    const person = async (role: string, label: string) => {
+      const [u] = await db.insert(schema.users).values({ email: `${label}.${randomUUID().slice(0, 6)}@panel.test`, passwordHash: 'x', name: `${label} ${run}`, role }).returning();
+      return required(u);
+    };
+
+    it('names a person only if they already hold the permission, and refuses a customer or someone unknown', async () => {
+      const cat = await openCategory();
+      const allowed = await person('super_admin', 'Allowed');
+      const lacking = await person('rider', 'Lacking');
+      const customer = await person('customer', 'Customer');
+      expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'evaluator', [lacking.id], null))).toBe('NOT_PERMITTED');
+      expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'approver', [customer.id], null))).toBe('NOT_FOUND');
+      expect(await codeOf(c.prequalPanel.set(companyId, cat.id, 'approver', [randomUUID()], null))).toBe('NOT_FOUND');
+      expect(await codeOf(c.prequalPanel.set(randomUUID(), cat.id, 'evaluator', [allowed.id], null))).toBe('NOT_FOUND');
+      expect(await c.prequalPanel.panel(companyId, cat.id)).toHaveLength(0);
+      await c.prequalPanel.set(companyId, cat.id, 'evaluator', [allowed.id], 'staff-1');
+      expect(await c.prequalPanel.panel(companyId, cat.id)).toMatchObject([{ userId: allowed.id, role: 'evaluator', allowed: true }]);
+    });
+
+    it('lets only the named evaluators take an application, and anyone when nobody is named', async () => {
+      const cat = await openCategory();
+      const named = await person('super_admin', 'Named');
+      const entry = await submitted(await approvedVendor(), cat);
+      const open = await submitted(await approvedVendor(), cat);
+      await c.prequalPanel.set(companyId, cat.id, 'evaluator', [named.id], null);
+      expect(await codeOf(c.prequalReview.take(staff('someone-else'), entry))).toBe('NOT_ON_PANEL');
+      await c.prequalReview.take(staff(named.id), entry);
+      expect(await c.prequalPanel.permits(cat.id, named.id, 'evaluator')).toBe(true);
+      expect(await c.prequalPanel.permits(cat.id, randomUUID(), 'evaluator')).toBe(false);
+      const result = await c.prequalReview.takeMany(staff('someone-else'), [open]);
+      expect(result).toMatchObject({ done: 0, failed: [{ id: open }] });
+      await c.prequalPanel.set(companyId, cat.id, 'evaluator', [], null);
+      await c.prequalReview.take(staff('someone-else'), open);
+    });
+
+    it('lets only the named approvers decide or change a qualification, on top of the four-eyes rule', async () => {
+      const cat = await openCategory({ passMarkPercent: '' });
+      const approver = await person('super_admin', 'Approver');
+      const entry = await submitted(await approvedVendor(), cat);
+      await c.prequalReview.take(staff('eva'), entry);
+      await c.prequalPanel.set(companyId, cat.id, 'approver', [approver.id], null);
+      expect(await codeOf(c.prequalReview.reject(staff('boss'), entry, { code: 'PQ_NOT_RELEVANT' }))).toBe('NOT_ON_PANEL');
+      expect(await codeOf(c.prequalReview.approve(staff('boss'), entry, { maxOrderValue: '', note: '' }, TODAY))).toBe('NOT_ON_PANEL');
+      await c.prequalReview.reject(staff(approver.id), entry, { code: 'PQ_NOT_RELEVANT' });
+      expect((await db.select().from(schema.prequalEntries).where(eq(schema.prequalEntries.id, entry)))[0]?.status).toBe('rejected');
+    });
+
+    it('keeps a person on the list when they no longer hold the permission, marked as unable to act', async () => {
+      const cat = await openCategory();
+      const p = await person('rider', 'Fading');
+      await db.insert(schema.prequalCategoryPeople).values({ categoryId: cat.id, userId: p.id, role: 'approver' });
+      expect(await c.prequalPanel.panel(companyId, cat.id)).toMatchObject([{ userId: p.id, role: 'approver', allowed: false }]);
     });
   });
 });

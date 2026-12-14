@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { categoryDocuments, categoryQuestions, prequalAnswers, prequalEntries, prequalEvaluators, prequalScores, procurementCategories, reasonCodes, users, vendorDocumentTypes, vendorEvents, vendors, type PrequalStatus } from '@/server/db/drizzle/schema';
+import { categoryDocuments, categoryQuestions, prequalAnswers, prequalCategoryPeople, prequalEntries, prequalEvaluators, prequalScores, procurementCategories, reasonCodes, users, vendorDocumentTypes, vendorEvents, vendors, type PrequalStatus } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { passes, scoreTotals, validUntil } from '@/lib/prequalification';
 import { EXPIRING_DAYS, VIEW_STATUSES, type PrequalSort, type PrequalView } from '@/lib/prequal-register';
@@ -203,11 +203,21 @@ export class PrequalReviewService {
     };
   }
 
+  /** Anyone holding the permission may do a job when nobody is named for it on the category; once people are named, only they may. */
+  private async onPanel(tx: Tx | DrizzleDb, categoryId: string, userId: string | null, role: 'evaluator' | 'approver'): Promise<boolean> {
+    const [named] = await tx
+      .select({ n: sql<number>`count(*)::int`, me: sql<number>`count(*) FILTER (WHERE ${prequalCategoryPeople.userId}::text = ${userId ?? ''})::int` })
+      .from(prequalCategoryPeople)
+      .where(and(eq(prequalCategoryPeople.categoryId, categoryId), eq(prequalCategoryPeople.role, role)));
+    return named === undefined || named.n === 0 || named.me > 0;
+  }
+
   /** The caller takes the application to evaluate; several people may. */
   async take(ctx: FinanceContext, entryId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
-      const { e } = await this.lock(tx, ctx, entryId);
+      const { e, c } = await this.lock(tx, ctx, entryId);
       if (e.status !== 'submitted' && e.status !== 'in_review') throw new FinanceError('NOT_SUBMITTED', 'This application is not waiting for evaluation.');
+      if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'evaluator'))) throw new FinanceError('NOT_ON_PANEL', 'Only the evaluators named for this category can take its applications.');
       await tx.insert(prequalEvaluators).values({ entryId, userId: ctx.actor.id ?? '' }).onConflictDoNothing();
       if (e.status === 'submitted') {
         await tx.update(prequalEntries).set({ status: 'in_review', updatedAt: new Date() }).where(eq(prequalEntries.id, entryId));
@@ -255,8 +265,9 @@ export class PrequalReviewService {
     });
   }
 
-  private async assertMayDecide(tx: Tx, ctx: FinanceContext, entryId: string, e: { status: PrequalStatus }, c: { fourEyes: boolean }): Promise<void> {
+  private async assertMayDecide(tx: Tx, ctx: FinanceContext, entryId: string, e: { status: PrequalStatus }, c: { id: string; fourEyes: boolean }): Promise<void> {
     if (e.status !== 'submitted' && e.status !== 'in_review') throw new FinanceError('NOT_SUBMITTED', 'This application is not waiting for a decision.');
+    if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'approver'))) throw new FinanceError('NOT_ON_PANEL', 'Only the approvers named for this category can decide its applications.');
     if (c.fourEyes) {
       const [mine] = await tx.select().from(prequalEvaluators).where(and(eq(prequalEvaluators.entryId, entryId), eq(prequalEvaluators.userId, ctx.actor.id ?? '')));
       if (mine !== undefined) throw new FinanceError('FOUR_EYES', 'Someone who did not evaluate this application must decide it.');
@@ -324,6 +335,7 @@ export class PrequalReviewService {
     })();
     const done = await this.db.transaction(async (tx) => {
       const { e, c } = await this.lock(tx, ctx, entryId);
+      if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'approver'))) throw new FinanceError('NOT_ON_PANEL', 'Only the approvers named for this category can decide on its qualifications.');
       if (!from.includes(e.status)) throw new FinanceError('NOT_ALLOWED', `A qualification that is ${e.status.replace(/_/g, ' ')} cannot be ${outcome}.`);
       await tx.update(prequalEntries).set({ status: to, suspendedBecause: to === 'suspended' ? (checked?.text ?? checked?.code ?? 'staff') : null, updatedAt: new Date() }).where(eq(prequalEntries.id, entryId));
       await this.event(tx, ctx, e.vendorId, event, e.status, to, { reasonCode: checked?.code ?? null, reasonText: checked?.text ?? null, data: { entryId, category: c.name } });

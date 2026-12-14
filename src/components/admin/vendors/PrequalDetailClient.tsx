@@ -163,6 +163,8 @@ function Detail({ view }: { view: View }) {
               </>
             ) : null}
             {decidable && view.can.decide && !view.can.decideNow ? <p className="text-sm text-fg-muted">You evaluated this application, so someone else must decide it.</p> : null}
+            {(view.status === 'submitted' || view.status === 'in_review') && view.notNamed.evaluate ? <p className="text-sm text-fg-muted">Only the evaluators named for this category can take its applications: {view.named.evaluators.join(', ')}.</p> : null}
+            {decidable && view.notNamed.decide ? <p className="text-sm text-fg-muted">Only the approvers named for this category can decide: {view.named.approvers.join(', ')}.</p> : null}
             {view.status === 'approved' && view.can.decide ? (
               <>
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => open('suspend')}>Suspend…</button>

@@ -2010,6 +2010,13 @@
       "when": 1797206564960,
       "tag": "0286_vendor_review_request_files",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1797218657332,
+      "tag": "0287_prequal_category_people",
+      "breakpoints": true
     }
   ]
 }

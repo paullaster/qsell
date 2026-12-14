@@ -45,6 +45,7 @@ export async function categoryAction(categoryId: string) {
       code: c.code,
       status: c.status,
       locked: c.status !== 'draft',
+      mayChangeDecisionRule: await canPermission('prequalification:change_decision_rule'),
       form: {
         code: c.code,
         name: c.name,
@@ -90,7 +91,8 @@ const formOf = (raw: unknown): CategoryForm => {
 
 export async function saveCategoryAction(categoryId: string | null, form: unknown) {
   return await run('prequalification:manage', { surface: 'prequalification/categories', action: categoryId === null ? 'create' : 'update' }, async (ctx) => {
-    return await getContainer().categories.save(ctx.companyId, categoryId === null ? null : id(categoryId), formOf(form));
+    const mayChangeDecisionRule = await canPermission('prequalification:change_decision_rule');
+    return await getContainer().categories.save(ctx.companyId, categoryId === null ? null : id(categoryId), formOf(form), { mayChangeDecisionRule });
   }, ['/admin/vendors/categories']);
 }
 
@@ -153,7 +155,10 @@ export async function prequalDetailAction(entryId: string) {
     await container.prequalReview.ensureReasons(ctx.companyId);
     const d = await container.prequalReview.detail(ctx.companyId, id(entryId));
     if (d === null) throw new FinanceError('NOT_FOUND', 'That application does not exist.');
-    const [evaluate, decide] = await Promise.all([canPermission('prequalification:evaluate'), canPermission('prequalification:decide')]);
+    const [evaluate, decide, people] = await Promise.all([canPermission('prequalification:evaluate'), canPermission('prequalification:decide'), container.prequalPanel.panel(ctx.companyId, d.category.id)]);
+    const named = (role: 'evaluator' | 'approver') => people.filter((p) => p.role === role);
+    // With people named for a job, only they may do it (and they must still hold the permission); with nobody named, anyone holding it may.
+    const onPanel = (role: 'evaluator' | 'approver') => named(role).length === 0 || named(role).some((p) => p.userId === ctx.actor.id);
     const e = d.entry;
     const mine = d.evaluators.some((x) => x.userId === ctx.actor.id);
     return {
@@ -177,7 +182,9 @@ export async function prequalDetailAction(entryId: string) {
       evaluators: d.evaluators.map((x) => x.name),
       totals: d.totals,
       me: { isEvaluator: mine },
-      can: { evaluate, decide, decideNow: decide && !(d.category.fourEyes && mine) },
+      named: { evaluators: named('evaluator').map((p) => p.name), approvers: named('approver').map((p) => p.name) },
+      notNamed: { evaluate: evaluate && !onPanel('evaluator'), decide: decide && !onPanel('approver') },
+      can: { evaluate: evaluate && onPanel('evaluator'), decide: decide && onPanel('approver'), decideNow: decide && onPanel('approver') && !(d.category.fourEyes && mine) },
     };
   });
 }
@@ -242,4 +249,20 @@ export async function revokeEntryAction(entryId: string, reason: unknown) {
   return await run('prequalification:decide', { surface: 'prequalification/entry', action: 'revoke' }, async (ctx) => {
     await getContainer().prequalReview.revoke(ctx, id(entryId), reasonOf(reason));
   }, ['/admin/vendors/prequalification']);
+}
+
+/** The people named to evaluate and to approve a category's applications, and whether each still holds the permission. */
+export async function categoryPanelAction(categoryId: string) {
+  return await run('prequalification:manage', { surface: 'prequalification/categories', action: 'panel' }, async (ctx) => {
+    return await getContainer().prequalPanel.panel(ctx.companyId, id(categoryId));
+  });
+}
+
+/** Replaces the people named for one job on a category; an empty list gives the job back to anyone who holds the permission. */
+export async function setCategoryPanelAction(categoryId: string, role: unknown, userIds: unknown) {
+  return await run('prequalification:manage', { surface: 'prequalification/categories', action: 'set_panel' }, async (ctx) => {
+    if (role !== 'evaluator' && role !== 'approver') throw new FinanceError('INVALID', 'Choose evaluators or approvers.');
+    const ids = Array.isArray(userIds) ? userIds.map(id) : [];
+    await getContainer().prequalPanel.set(ctx.companyId, id(categoryId), role, ids, ctx.actor.id);
+  }, ['/admin/vendors/categories']);
 }

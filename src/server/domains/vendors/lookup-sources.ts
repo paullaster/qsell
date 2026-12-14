@@ -653,6 +653,21 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       ),
     ]
   ),
+  /** Staff who can be named as evaluators or approvers of a category; whether they hold the permission is checked when they are named. */
+  tableSource({
+    key: 'prequal-staff',
+    permission: 'prequalification:manage',
+    table: users,
+    id: users.id,
+    label: users.name,
+    searchColumns: [users.name, users.email],
+    select: { email: users.email },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [ne(users.role, 'customer'), eq(users.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email) === '' ? null : text(row.email), badge: null }),
+  }),
   staticSource({
     key: 'vendor-types',
     permission: 'vendors:read',

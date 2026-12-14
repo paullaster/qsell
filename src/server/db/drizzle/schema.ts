@@ -11816,6 +11816,30 @@ export const prequalAnswers = pgTable(
   (t) => [primaryKey({ columns: [t.entryId, t.questionId] })],
 );
 
+/**
+ * The people named for a category: who may evaluate its applications and who may decide them. A category with nobody named in a role
+ * lets anyone holding the permission do that job; with people named, only they may, and each must also hold the permission.
+ */
+export const prequalCategoryPeople = pgTable(
+  'prequal_category_people',
+  {
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => procurementCategories.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<'evaluator' | 'approver'>().notNull(),
+    addedBy: text('added_by'),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.categoryId, t.userId, t.role] }),
+    index('prequal_category_people_role_idx').on(t.categoryId, t.role),
+    check('prequal_category_people_role_chk', sql`${t.role} IN ('evaluator', 'approver')`),
+  ],
+);
+
 export const prequalEvaluators = pgTable(
   'prequal_evaluators',
   {
