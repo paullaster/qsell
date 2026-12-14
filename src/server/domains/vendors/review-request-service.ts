@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { vendorEvents, vendorFiles, vendorReviewRequestFiles, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
+import { reasonCodes, vendorEvents, vendorFiles, vendorReviewRequestFiles, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { has, trimToNull } from '@/lib/values';
+import { buildJourney, type JourneyItem } from '@/lib/vendor-journey';
 import type { VendorNotifier } from './notifier';
 import { FileRejected, type VendorFileStore } from './file-store';
 
@@ -53,6 +54,22 @@ export class VendorReviewRequestService {
       .where(inArray(vendorReviewRequestFiles.requestId, rows.map((r) => r.id)))
       .orderBy(vendorFiles.createdAt);
     return rows.map((r) => ({ ...r, files: attached.filter((f) => f.requestId === r.id).map(({ id, fileName, sizeBytes }) => ({ id, fileName, sizeBytes })) }));
+  }
+
+  /** The vendor's application as it reads to the vendor: every decision with its reason, and what the vendor did in between. */
+  async journey(companyId: string, vendorId: string): Promise<JourneyItem[]> {
+    const events = await this.db
+      .select({ id: vendorEvents.id, event: vendorEvents.event, at: vendorEvents.createdAt, reasonCode: vendorEvents.reasonCode, reasonText: vendorEvents.reasonText, data: vendorEvents.data })
+      .from(vendorEvents)
+      .where(and(eq(vendorEvents.vendorId, vendorId), inArray(vendorEvents.event, ['registered', 'created_by_staff', 'profile_submitted', 'revision_requested', 'rejected', 'review_requested', 'review_reopened', 'review_upheld', 'activated'])))
+      .orderBy(asc(vendorEvents.id));
+    const codes = [...new Set(events.map((e) => e.reasonCode).filter((c): c is string => c !== null))];
+    const described = codes.length === 0 ? [] : await this.db.select({ code: reasonCodes.code, description: reasonCodes.description }).from(reasonCodes).where(and(eq(reasonCodes.companyId, companyId), inArray(reasonCodes.code, codes)));
+    const requests = (await this.forVendor(vendorId)).reverse();
+    return buildJourney(
+      events.map((e) => ({ id: e.id, event: e.event, at: e.at.toISOString(), reasonText: e.reasonText, reasonLabel: described.find((d) => d.code === e.reasonCode)?.description ?? null, data: e.data })),
+      requests.map((r) => ({ message: r.message, files: r.files.map((f) => ({ id: f.id, fileName: f.fileName })) })),
+    );
   }
 
   /** The vendors (of this company) that have a request waiting, for the review queue. */

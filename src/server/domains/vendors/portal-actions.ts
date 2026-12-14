@@ -11,6 +11,7 @@ import { has } from '@/lib/values';
 import { clientAddress, waitMessage } from '@/lib/rate-limit';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { PortalAccessError } from './portal-session';
+import { latestRejection } from '@/lib/vendor-journey';
 import { portal } from './portal-runner';
 import { auth } from '@/auth';
 import { UserRepository } from '@/server/domains/auth/user-repository';
@@ -127,6 +128,7 @@ export async function portalOverviewAction() {
     const company = await container.companySettings.ensureSeeded();
     const standing = await container.vendorLifecycle.standing(me.companyId, me.vendorId);
     const [latest] = await container.vendorReviewRequests.forVendor(me.vendorId);
+    const journey = await container.vendorReviewRequests.journey(me.companyId, me.vendorId);
     return {
       legalName: found.legalName,
       status: found.status,
@@ -137,6 +139,8 @@ export async function portalOverviewAction() {
       supportEmail: company.email,
       standingReason: standing?.reasonText ?? null,
       sections: profile?.statuses ?? null,
+      journey,
+      rejection: latestRejection(journey),
       reviewRequest: latest === undefined ? null : { status: latest.status, message: latest.message, requestedAt: latest.requestedAt.toISOString(), decidedAt: latest.decidedAt?.toISOString() ?? null, decisionNote: latest.decisionNote, files: latest.files },
     };
   });

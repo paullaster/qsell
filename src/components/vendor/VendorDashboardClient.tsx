@@ -5,6 +5,7 @@ import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useModalKeys } from '@/components/ui/useModalKeys';
 import { useWhen } from '@/components/business-time';
+import { Timeline } from '@/components/ui/Timeline';
 import type { portalOverviewAction } from '@/server/domains/vendors/portal-actions';
 import { VENDOR_BLOCK, VENDOR_STATUS } from '@/lib/vendor-forms';
 import { SECTIONS } from '@/lib/vendor-profile';
@@ -50,6 +51,7 @@ export function VendorDashboardClient({ overviewPromise }: { overviewPromise: Re
       />
       {closed ? null : <p className="text-sm text-fg">{NEXT_STEP[v.status] ?? 'Your account is being reviewed.'}</p>}
       {closed ? <ClosedApplication v={v} /> : null}
+      <ApplicationJourney v={v} />
       {!closed && (v.block !== 'none' || v.status === 'suspended') ? (
         <section aria-label="Account access status" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
           <h2 className="text-sm font-bold text-fg-strong">Some vendor actions are paused</h2>
@@ -159,6 +161,8 @@ function ClosedApplication({ v }: { v: Overview }) {
   const [notice, setNotice] = useState<Notice>(null);
   const dialogRef = useModalKeys<HTMLElement>(() => setOpen(false));
   const asked = v.reviewRequest;
+  const reason = v.rejection?.reason ?? v.standingReason;
+  const comment = v.rejection?.comment ?? null;
   const waiting = asked?.status === 'open';
   const canAsk = v.status === 'rejected' && v.yourRole === 'owner' && !waiting;
   const addFiles = (picked: FileList | null) => {
@@ -200,7 +204,8 @@ function ClosedApplication({ v }: { v: Overview }) {
   return (
     <section aria-label="Your application" className="space-y-3 rounded-xl border border-red-500/30 bg-red-500/5 p-4">
       <h2 className="text-sm font-bold text-fg-strong">{v.status === 'rejected' ? 'Your application was not accepted' : 'This vendor account is closed'}</h2>
-      {v.standingReason === null ? null : <p className="text-sm text-fg">{v.standingReason}</p>}
+      {reason === null ? null : <p className="text-sm text-fg">{reason}</p>}
+      {comment === null ? null : <blockquote className="border-l-2 border-red-500/40 pl-3 text-sm text-fg-muted">{comment}</blockquote>}
       {asked === null ? null : (
         <div className="rounded-lg border border-line bg-surface-raised p-3 text-sm" role={waiting ? undefined : 'status'}>
           <p className="font-semibold text-fg-strong">
@@ -222,7 +227,7 @@ function ClosedApplication({ v }: { v: Overview }) {
           <section ref={dialogRef} role="dialog" aria-modal="true" aria-label="Ask for a review" className="w-full max-w-2xl overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl">
             <header className="border-b border-line p-4"><h2 className="font-semibold text-fg-strong">Ask for a review</h2></header>
             <form onSubmit={(e) => { e.preventDefault(); void send(); }} noValidate className="space-y-4 p-4" aria-label="Ask for a review">
-              {v.standingReason === null ? null : <p className="rounded-lg bg-surface-sunken p-3 text-sm text-fg"><span className="font-semibold">Why it was not accepted: </span>{v.standingReason}</p>}
+              {reason === null ? null : <p className="rounded-lg bg-surface-sunken p-3 text-sm text-fg"><span className="font-semibold">Why it was not accepted: </span>{reason}{comment === null ? '' : ` ${comment}`}</p>}
               <Message notice={notice} />
               <div>
                 <label htmlFor="review-message" className="block text-xs font-semibold text-fg-muted">What has changed, or what did we get wrong?</label>
@@ -268,3 +273,18 @@ const answerFor = (status: 'open' | 'reopened' | 'upheld', sentOn: string): stri
   if (status === 'open') return `You asked for a review on ${sentOn}. We will reply here and by email.`;
   return status === 'upheld' ? 'We looked again and kept our decision.' : 'We opened your application again. Update your profile and send it for review.';
 };
+
+/** Everything that has happened to the application, with the reasons, so a second refusal never hides the first. */
+function ApplicationJourney({ v }: { v: Overview }) {
+  const when = useWhen();
+  if (v.journey.length < 2) return null;
+  return (
+    <section aria-label="Your application so far" className={cardClass}>
+      <h2 className="mb-3 text-sm font-bold text-fg-strong">Your application so far</h2>
+      <Timeline
+        label="Your application so far"
+        items={v.journey.map((j) => ({ id: j.id, at: j.at, when: when(j.at), title: j.title, tone: j.tone, detail: j.detail, quote: j.quote, links: j.files.map((f) => ({ href: `/api/vendor/files/${f.id}`, label: f.fileName })) }))}
+      />
+    </section>
+  );
+}

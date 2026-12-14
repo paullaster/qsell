@@ -214,4 +214,26 @@ describe.skipIf(!has(url))('a rejected vendor asks for a second look (database)'
     const { eq } = await import('drizzle-orm');
     expect(await db.select({ id: schema.vendorFiles.id }).from(schema.vendorFiles).where(eq(schema.vendorFiles.vendorId, vendorId))).toHaveLength(0);
   });
+  it('keeps both refusals with their reasons, and what the vendor did between them', async () => {
+    const { vendorId, me } = await rejectedVendor();
+    await c.vendorReview.ensureRejectionReasons(companyId);
+    const event = async (name: string, over: { reasonCode?: string; reasonText?: string; data?: Record<string, unknown> } = {}) => {
+      await db.insert(schema.vendorEvents).values({ vendorId, event: name, reasonCode: over.reasonCode ?? null, reasonText: over.reasonText ?? null, data: over.data ?? {}, actorType: 'user', actorId: 'staff-1', origin: {} });
+    };
+    await event('profile_submitted', { data: { version: 1 } });
+    await event('rejected', { reasonCode: 'VENDOR_FAILED_CHECKS', reasonText: 'The tax number does not match.' });
+    await c.vendorReviewRequests.submit(me, 'The number was a typing mistake.', [pdf('certificate.pdf')]);
+    const id = required((await c.vendorReviewRequests.forVendor(vendorId))[0]).id;
+    await c.vendorReviewRequests.decide(ctx(), vendorId, id, 'reopen', 'Fix the tax number.');
+    await event('profile_submitted', { data: { version: 2 } });
+    await event('rejected', { reasonText: 'Still the wrong number.' });
+    const items = await c.vendorReviewRequests.journey(companyId, vendorId);
+    const titles = items.map((i) => i.title);
+    expect(titles.filter((t) => t === 'Your application was not accepted')).toHaveLength(2);
+    expect(titles).toEqual(expect.arrayContaining(['You asked for a second look', 'We opened your application again']));
+    const first = items.find((i) => i.title === 'Your application was not accepted');
+    expect(first).toMatchObject({ detail: 'The business failed our verification checks', quote: 'The tax number does not match.' });
+    expect(items.find((i) => i.title === 'You asked for a second look')).toMatchObject({ quote: 'The number was a typing mistake.', files: [{ fileName: 'certificate.pdf' }] });
+    expect(items.at(-1)).toMatchObject({ title: 'Your application was not accepted', detail: 'Still the wrong number.' });
+  });
 });
