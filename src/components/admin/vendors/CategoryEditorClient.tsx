@@ -28,6 +28,12 @@ function Check({ id, label, hint, checked, onChange, disabled }: { id: string; l
   );
 }
 
+/** What to say under the four-eyes box: why it cannot be changed here, or what switching it off means. */
+const fourEyesHint = (on: boolean, may: boolean): string | undefined => {
+  if (!may) return 'Changing this needs its own permission: “Switch on or off the rule that someone who evaluated an application may not decide it”.';
+  return on ? undefined : 'Off: the same person may evaluate and decide an application. Use this only for a small team.';
+};
+
 function Editor({ view, panelPromise }: { view: View; panelPromise: ReturnType<typeof categoryPanelAction> }) {
   const uid = useId();
   const router = useRouter();
@@ -78,7 +84,8 @@ function Editor({ view, panelPromise }: { view: View; panelPromise: ReturnType<t
           <Field id={`${uid}-wt`} label="Applications close after"><input id={`${uid}-wt`} type="date" value={f.windowTo} onChange={(e) => set('windowTo', e.target.value)} className={fieldClass} /></Field>
         </div>
         <fieldset className="space-y-1">
-          <legend className="text-sm font-semibold text-fg-strong">What vendors see</legend>
+          <legend className="text-sm font-semibold text-fg-strong">Who decides, and what vendors see</legend>
+          <Check id={`${uid}-4e`} label="Someone who did not evaluate must decide" hint={fourEyesHint(f.fourEyes, view.mayChangeDecisionRule)} checked={f.fourEyes} onChange={(v) => set('fourEyes', v)} disabled={!view.mayChangeDecisionRule} />
           <p className="text-xs text-fg-muted">The decision and its reason are always shown to the vendor. Choose what else:</p>
           <Check id={`${uid}-s1`} label="Their total score" checked={f.showTotalScore} onChange={(v) => set('showTotalScore', v)} />
           <Check id={`${uid}-s2`} label="The pass mark" checked={f.showPassMark} onChange={(v) => set('showPassMark', v)} />
@@ -89,7 +96,7 @@ function Editor({ view, panelPromise }: { view: View; panelPromise: ReturnType<t
       </form>
 
       <Suspense fallback={null}>
-        <CategoryPanel categoryId={view.id} panelPromise={panelPromise} fourEyes={view.form.fourEyes} mayChangeDecisionRule={view.mayChangeDecisionRule} />
+        <CategoryPanel categoryId={view.id} panelPromise={panelPromise} />
       </Suspense>
 
       <section className={`${cardClass} space-y-3`} aria-label="Required documents">

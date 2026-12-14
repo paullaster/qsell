@@ -7,7 +7,6 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { emptyCategory, emptyQuestion, QUESTION_KINDS, type CategoryForm, type QuestionForm } from '@/lib/prequalification';
 import { has } from '@/lib/values';
-import { DECISION_RULE_WORDS } from './category-service';
 import { readSort, readView } from '@/lib/prequal-register';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -250,15 +249,6 @@ export async function revokeEntryAction(entryId: string, reason: unknown) {
   return await run('prequalification:decide', { surface: 'prequalification/entry', action: 'revoke' }, async (ctx) => {
     await getContainer().prequalReview.revoke(ctx, id(entryId), reasonOf(reason));
   }, ['/admin/vendors/prequalification']);
-}
-
-/** Switches the rule that someone who evaluated an application may not also decide it; needs its own permission. */
-export async function setFourEyesAction(categoryId: string, on: unknown) {
-  return await run('prequalification:manage', { surface: 'prequalification/categories', action: 'set_four_eyes' }, async (ctx) => {
-    if (typeof on !== 'boolean') throw new FinanceError('INVALID', 'Choose on or off.');
-    if (!(await canPermission('prequalification:change_decision_rule'))) throw new FinanceError('NOT_PERMITTED', DECISION_RULE_WORDS);
-    await getContainer().categories.setFourEyes(ctx.companyId, id(categoryId), on);
-  }, ['/admin/vendors/categories']);
 }
 
 /** The people named to evaluate and to approve a category's applications, and whether each still holds the permission. */

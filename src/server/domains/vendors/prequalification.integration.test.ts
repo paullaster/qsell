@@ -218,25 +218,24 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
       expect(await codeOf(c.prequalReview.reject(staff('boss'), entry, { code: 'PQ_NOT_RELEVANT' }))).toBe('NOT_SUBMITTED');
     });
 
-    it('the four-eyes rule is switched on its own, at any time, even on an open category, while the pass mark stays fixed', async () => {
+    it('the four-eyes rule can be switched at any time, even on an open category, while the pass mark stays fixed', async () => {
       const cat = await openCategory({ fourEyes: true, passMarkPercent: '60' });
       const [before] = await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id));
-      await c.categories.setFourEyes(companyId, cat.id, false);
-      await c.categories.save(companyId, cat.id, { ...emptyCategory(), code: required(before).code, name: required(before).name, fourEyes: true, passMarkPercent: '10', validityMonths: '99' });
+      await c.categories.save(companyId, cat.id, { ...emptyCategory(), code: required(before).code, name: required(before).name, fourEyes: false, passMarkPercent: '10', validityMonths: '99' });
       const [after] = await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id));
       expect(after).toMatchObject({ fourEyes: false, passMarkPercent: required(before).passMarkPercent, validityMonths: required(before).validityMonths });
-      expect(await codeOf(c.categories.setFourEyes(randomUUID(), cat.id, true))).toBe('NOT_FOUND');
-      await c.categories.setFourEyes(companyId, cat.id, true);
-      expect((await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id)))[0]?.fourEyes).toBe(true);
     });
 
-    it('a save of a category never changes the four-eyes rule, and a new category cannot start with it off without the permission', async () => {
+    it('changing the four-eyes rule needs its own permission, while saving everything else does not', async () => {
       const cat = await openCategory({ fourEyes: true });
       const [row] = await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id));
-      await c.categories.save(companyId, cat.id, { ...emptyCategory(), code: required(row).code, name: required(row).name, description: 'A new description', fourEyes: false });
+      const form = { ...emptyCategory(), code: required(row).code, name: required(row).name, description: 'A new description' };
+      await c.categories.save(companyId, cat.id, { ...form, fourEyes: true }, { mayChangeDecisionRule: false });
+      expect(await codeOf(c.categories.save(companyId, cat.id, { ...form, fourEyes: false }, { mayChangeDecisionRule: false }))).toBe('NOT_PERMITTED');
       expect((await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id)))[0]).toMatchObject({ fourEyes: true, description: 'A new description' });
       expect(await codeOf(c.categories.save(companyId, null, { ...emptyCategory(), code: `NOPERM_${run}`.toUpperCase(), name: 'No permission', fourEyes: false }, { mayChangeDecisionRule: false }))).toBe('NOT_PERMITTED');
-      await c.categories.save(companyId, null, { ...emptyCategory(), code: `PERM_${run}`.toUpperCase(), name: 'With permission', fourEyes: false }, { mayChangeDecisionRule: true });
+      await c.categories.save(companyId, cat.id, { ...form, fourEyes: false }, { mayChangeDecisionRule: true });
+      expect((await db.select().from(schema.procurementCategories).where(eq(schema.procurementCategories.id, cat.id)))[0]?.fourEyes).toBe(false);
     });
 
     it('four eyes can be switched off for a category; a required document must be verified; the decision records why', async () => {
