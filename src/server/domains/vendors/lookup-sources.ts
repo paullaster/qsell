@@ -667,6 +667,22 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       return (await getContainer().prequalPanel.candidates(job, query)).map((u) => ({ id: u.id, label: u.name, description: u.email }));
     },
   }),
+  /** The taxes a vendor may choose on a quote line: the company's own rules that are added to a price. The rate is read from the rule when the quote is saved. */
+  tableSource({
+    key: 'quote-taxes',
+    permission: 'vendors:read',
+    vendorPortal: true,
+    table: taxCategories,
+    id: taxCategories.id,
+    label: taxCategories.name,
+    searchColumns: [taxCategories.name, taxCategories.code],
+    select: { rate: taxCategories.rate },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} (${String(Number(row.rate))}%)`, description: null, badge: null, meta: { rate: Number(row.rate).toFixed(2) } }),
+  }),
   staticSource({
     key: 'vendor-types',
     permission: 'vendors:read',

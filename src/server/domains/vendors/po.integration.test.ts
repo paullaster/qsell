@@ -1,7 +1,7 @@
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -480,8 +480,10 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       await c.rfqs.issue(staff('buyer'), id);
       const got = required(await c.rfqs.get(companyId, id));
       const [la, lb] = got.lines;
+      const [vat] = await db.select({ id: schema.taxCategories.id }).from(schema.taxCategories).where(sql`${schema.taxCategories.isActive} AND NOT ${schema.taxCategories.isInclusive} AND ${schema.taxCategories.rate} = 16`).limit(1);
+      const vatId = required(vat).id;
       for (const [i, v] of vendors.entries()) {
-        await c.rfqPortal.saveDraft(v, id, { paymentTerms: '45 days', deliveryTerms: 'DAP Nairobi', validUntil: businessDate(new Date(Date.now() + 45 * 86_400_000)), notes: '', lines: [{ ...blankQuoteLine(required(la).id, 4), unitPrice: String(1000 - i * 50), taxRate: '16', leadTimeDays: '14' }, { ...blankQuoteLine(required(lb).id, 100), unitPrice: '2.5' }] });
+        await c.rfqPortal.saveDraft(v, id, { paymentTerms: '45 days', deliveryTerms: 'DAP Nairobi', validUntil: businessDate(new Date(Date.now() + 45 * 86_400_000)), notes: '', lines: [{ ...blankQuoteLine(required(la).id, 4), unitPrice: String(1000 - i * 50), taxCategoryId: vatId, leadTimeDays: '14' }, { ...blankQuoteLine(required(lb).id, 100), unitPrice: '2.5', taxCategoryId: vatId }] });
         await c.rfqPortal.submit(v, id, companyId);
       }
       await db.update(schema.rfqs).set({ deadline: new Date(Date.now() - 60_000), opensAt: new Date(Date.now() - 60_000) }).where(eq(schema.rfqs.id, id));

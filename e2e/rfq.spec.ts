@@ -52,7 +52,7 @@ test.describe('a vendor quotes', () => {
     try {
       const v = w.page;
       await signInAsVendor(v, vendor);
-      await v.getByRole('link', { name: 'Open my requests' }).click();
+      await v.getByRole('link', { name: 'Requests for quotation', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Requests for quotation', level: 2 })).toBeVisible({ timeout: 60_000 });
       const row = v.getByRole('link', { name: new RegExp(rfq.title ?? '') });
       await expect(row.getByText('New')).toBeVisible({ timeout: 30_000 });

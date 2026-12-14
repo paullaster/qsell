@@ -91,7 +91,7 @@ test.describe('approving, sending and confirming', () => {
     try {
       const v = w.page;
       await signInAsVendor(v, vendor);
-      await v.getByRole('link', { name: 'Open my orders' }).click();
+      await v.getByRole('link', { name: 'Purchase orders', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Purchase orders', level: 2 })).toBeVisible({ timeout: 60_000 });
       await expect(v.getByText('Please confirm')).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(v);

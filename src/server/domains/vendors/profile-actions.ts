@@ -43,6 +43,7 @@ export async function profileOverviewAction() {
       complete: found.complete,
       canSubmit: found.complete && submitVerdict === 'yes' && (v.status === 'registered' || v.status === 'profile_in_progress' || v.status === 'revision_requested' || v.status === 'rejected'),
       submitBlockedBecause: submitVerdict === 'yes' ? null : submitVerdict,
+      journey: await container.vendorReviewRequests.journey(me.companyId, me.vendorId),
     };
   });
 }

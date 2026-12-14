@@ -20,6 +20,8 @@ import {
   type Notice,
 } from '@/components/ui/screen-kit';
 import type { SectionStatus } from '@/lib/vendor-profile';
+import { Timeline } from '@/components/ui/Timeline';
+import { useWhen } from '@/components/business-time';
 
 const TONE = { not_started: 'gray', draft: 'amber', complete: 'green' } as const;
 const WORDS: Record<SectionStatus, string> = {
@@ -62,11 +64,15 @@ export function ProfileOverviewClient({
   return <Overview view={res.data} />;
 }
 
-function Overview({
-  view,
-}: {
-  view: Extract<Awaited<ReturnType<typeof profileOverviewAction>>, { ok: true }>['data'];
-}) {
+/** What the button on a section says: start it, edit it, or only look at it. */
+const sectionVerb = (canEdit: boolean, status: string): string => {
+  if (!canEdit) return 'View';
+  return status === 'not_started' ? 'Start' : 'Edit';
+};
+
+type View = Extract<Awaited<ReturnType<typeof profileOverviewAction>>, { ok: true }>['data'];
+
+function Overview({ view }: { view: View }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -193,7 +199,7 @@ function Overview({
                   ) : (
                     <Eye className="size-4" aria-hidden />
                   )}
-                  {s.canEdit ? (s.status === 'not_started' ? 'Start' : 'Edit') : 'View'}
+                  {sectionVerb(s.canEdit, s.status)}
                 </Link>
               </div>
             </li>
@@ -205,6 +211,22 @@ function Overview({
           Nothing here can be changed right now. The reason is under each section.
         </p>
       )}
+      <ApplicationHistory journey={view.journey} />
     </div>
+  );
+}
+
+/** The story of the application: what was sent, decided and asked, with the reasons. Newest first, and it can be turned round. */
+function ApplicationHistory({ journey }: { journey: View['journey'] }) {
+  const when = useWhen();
+  if (journey.length < 2) return null;
+  return (
+    <section aria-label="Application history" className={cardClass}>
+      <h2 className="mb-3 text-sm font-bold text-fg-strong">Application history</h2>
+      <Timeline
+        label="Application history"
+        items={journey.map((j) => ({ id: j.id, at: j.at, when: when(j.at), title: j.title, tone: j.tone, detail: j.detail, quote: j.quote, links: j.files.map((f) => ({ href: `/api/vendor/files/${f.id}`, label: f.fileName })) }))}
+      />
+    </section>
   );
 }

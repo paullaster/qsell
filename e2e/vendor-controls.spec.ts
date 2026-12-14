@@ -135,10 +135,11 @@ test.describe('invitations', () => {
     await page.getByRole('navigation', { name: 'Vendor portal' }).getByRole('link', { name: 'My profile' }).click();
     await expect(page.getByRole('heading', { name: 'Your profile' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('link', { name: 'Vendor profile', exact: true }).click();
-    await page.getByLabel('Country').fill('Kenya');
+    await pick(page, page.getByLabel('Country'), 'Kenya', /^Kenya/);
     await page.getByLabel('What you supply').fill('We supply transport services and related logistics.');
     await page.getByLabel('Street or building').fill('1 Mombasa Road');
-    await page.getByLabel('Town or city').fill('Nairobi');
+    await pick(page, page.getByLabel('City', { exact: true }), 'Other', /^Other/);
+    await page.getByLabel('Your city').fill('Nairobi');
     await page.getByLabel('Business phone').fill('+254 700 000 000');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
@@ -309,7 +310,8 @@ test.describe('vendor worklists and settings', () => {
     await open(page, '/admin/vendors/review', 'Vendor review queue');
     const row = page.getByRole('link', { name: new RegExp(vendor.legalName) });
     await expect(row).toBeVisible({ timeout: 60_000 });
-    await expect(row.getByText('Waiting for a reviewer')).toBeVisible();
+    // The status is in the same table row (or card) as the vendor's name, not inside the link.
+    await expect(row.locator('xpath=ancestor::*[self::tr or self::li or self::article][1]').getByText('Not picked up')).toBeVisible();
     await noHorizontalScroll(page);
     await row.click();
     await expect(page.getByRole('heading', { name: vendor.legalName, level: 2 })).toBeVisible({ timeout: 60_000 });

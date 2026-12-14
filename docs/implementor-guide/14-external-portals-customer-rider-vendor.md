@@ -274,6 +274,12 @@ When an application is not accepted, the vendor's Home page shows the reason and
 
 **Go-live check:** reject a test vendor, sign in as its owner, send a request, confirm the buyer's mail arrives, answer it both ways on two test vendors, and confirm the vendor sees each answer.
 
+### Vendor Home (`/vendor`)
+- **An approved vendor** lands on what needs doing, not on its onboarding story. Five tiles show the counts of what is waiting, each opening its list: *Requests to answer* (with how soon the nearest closes, in red inside two days), *Orders to confirm*, *Invoices sent back*, *Documents to renew* (documents about to expire within 60 days, or not accepted, with the first to lapse named) and *Prequalification to finish* (with the number of categories the business can still apply for). A tile with nothing waiting is drawn quiet. When all are empty the heading says "Nothing is waiting for you".
+- **Money:** *Owed to you* per currency (open invoices, how many, and the first due date) and the *Last payment*. They appear only when there is something to show.
+- **Two short lists:** the requests closing soonest and the orders waiting for confirmation, each row opening the item.
+- **The header** shows the vendor number, the Active mark and the approval date. The long history of the application is no longer on Home; it is on **My profile** under *Application history*, newest first, and it still appears on Home while an application is waiting, has changes asked for, or was refused.
+
 ### Prequalification table (`/vendor/prequalification`)
 - One table lists every category: the ones the business can apply for now come first, then its own applications and qualifications, newest first. Each row says where it stands (*You can apply*, *Sent, waiting for an evaluator*, *Qualified* and so on), how long a qualification lasts or when it runs until, and, for a category not yet applied for, which documents the business will need.
 - *Apply* in a row starts an application and opens it. Tick several categories and press *Apply for N categories* to start them together. Only the owner or the sales person can apply, and only once the business profile is approved.

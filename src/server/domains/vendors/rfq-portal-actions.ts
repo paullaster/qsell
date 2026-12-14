@@ -1,5 +1,6 @@
 'use server';
 
+import { readRfqSort, readRfqView } from '@/lib/vendor-lists';
 import { getContainer } from '@/server/di/container';
 import type { QuoteLineInput } from '@/lib/rfq';
 import { portal } from './portal-runner';
@@ -13,10 +14,10 @@ const idOf = (value: unknown): string => {
 const str = (value: unknown, max = 500): string => (typeof value === 'string' ? value.slice(0, max) : '');
 const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
 
-export async function vendorRfqsAction(before: { issuedAt: string; id: string } | null = null) {
+export async function vendorRfqsAction(filter: { view?: string; sort?: string; search?: string; before?: { key: string; id: string } | null } = {}) {
   return await portal('rfq_list', async (me) => {
-    const cursor = before !== null && typeof before === 'object' && UUID.test(before.id) && before.issuedAt.length <= 40 ? { issuedAt: before.issuedAt, id: before.id } : null;
-    return await getContainer().rfqPortal.list(me.vendorId, cursor);
+    const before = filter.before !== undefined && filter.before !== null && typeof filter.before === 'object' && UUID.test(filter.before.id) && /^[0-9T:. +-]{10,40}$/.test(filter.before.key) ? filter.before : null;
+    return await getContainer().rfqPortal.register(me.vendorId, { view: readRfqView(filter.view), sort: readRfqSort(filter.sort), search: typeof filter.search === 'string' ? filter.search.slice(0, 80) : undefined, before, now: new Date() });
   });
 }
 
@@ -34,7 +35,9 @@ const quoteOf = (raw: unknown) => {
       isAlternative: l.isAlternative === true,
       unitPrice: str(l.unitPrice, 20),
       quantity: str(l.quantity, 20),
-      taxRate: str(l.taxRate, 8),
+      taxCategoryId: str(l.taxCategoryId, 80),
+      // The rate is read from the chosen tax on the server; whatever the browser sends here is not used.
+      taxRate: '0',
       leadTimeDays: str(l.leadTimeDays, 6),
       brand: str(l.brand, 150),
       warranty: str(l.warranty, 150),

@@ -7,7 +7,7 @@ export default function VendorRfqsPage() {
   const initial = vendorRfqsAction();
   return (
     <Suspense fallback={<PageSkeleton label="your requests" />}>
-      <RfqsListClient initialPromise={initial} />
+      <RfqsListClient initialPromise={initial} now={new Date().toISOString()} />
     </Suspense>
   );
 }

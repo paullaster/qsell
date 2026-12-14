@@ -12,6 +12,7 @@ import { clientAddress, waitMessage } from '@/lib/rate-limit';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { PortalAccessError } from './portal-session';
 import { latestRejection } from '@/lib/vendor-journey';
+import { businessDate } from '@/server/kernel/numbering/business-date';
 import { portal } from './portal-runner';
 import { auth } from '@/auth';
 import { UserRepository } from '@/server/domains/auth/user-repository';
@@ -141,6 +142,8 @@ export async function portalOverviewAction() {
       sections: profile?.statuses ?? null,
       journey,
       rejection: latestRejection(journey),
+      home: found.status === 'active' || found.status === 'suspended' ? await container.vendorHome.summary(me.companyId, me.vendorId, new Date(), businessDate()) : null,
+      now: new Date().toISOString(),
       reviewRequest: latest === undefined ? null : { status: latest.status, message: latest.message, requestedAt: latest.requestedAt.toISOString(), decidedAt: latest.decidedAt?.toISOString() ?? null, decisionNote: latest.decisionNote, files: latest.files },
     };
   });

@@ -1,57 +1,96 @@
 'use client';
 
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import { vendorRfqsAction } from '@/server/domains/vendors/rfq-portal-actions';
+import { DataList } from '@/components/ui/data-list/DataList';
+import { FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, type Notice } from '@/components/ui/screen-kit';
+import { deadlineWords, isUrgent } from '@/lib/vendor-home';
+import { RFQ_SORTS, RFQ_VIEWS } from '@/lib/vendor-lists';
 import { VENDOR_STAGE } from '@/lib/rfq';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
-type Page = Extract<Awaited<ReturnType<typeof vendorRfqsAction>>, { ok: true }>['data'];
+type Answer = Awaited<ReturnType<typeof vendorRfqsAction>>;
+type Data = Extract<Answer, { ok: true }>['data'];
+type Row = Data['rows'][number];
 
-export function RfqsListClient({ initialPromise }: { initialPromise: ReturnType<typeof vendorRfqsAction> }) {
+export function RfqsListClient({ initialPromise, now }: { initialPromise: Promise<Answer>; now: string }) {
   const res = use(initialPromise);
-  return res.ok ? <ListView initial={res.data} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <ListView first={res.data} now={now} /> : <LoadFailed error={res.error} />;
 }
 
-function ListView({ initial }: { initial: Page }) {
+const emptyWords = (search: string, all: number): string => {
+  if (search !== '') return 'No request matches.';
+  return all === 0 ? 'You have not been invited to any request yet. Being qualified for a category in Prequalification makes you eligible.' : 'Nothing here.';
+};
+
+/** What the vendor does next about a request, in a word for the button in the row. */
+const actionFor = (r: Row): string => {
+  if (r.stage === 'new' || r.stage === 'in_progress' || r.stage === 'revision_requested') return r.stage === 'new' ? 'Answer' : 'Continue';
+  return 'Open';
+};
+
+/**
+ * Every request the business was invited to: the ones to answer first, with how long is left in words (red inside two days), then what was
+ * sent, won and closed. Newest first, closing soonest a tap away, a search, and a page at a time.
+ */
+function ListView({ first, now }: { first: Data; now: string }) {
   const when = useWhen();
-  const [rows, setRows] = useState(initial.rows);
-  const [next, setNext] = useState(initial.next);
+  const [data, setData] = useState<Data>(first);
+  const [view, setView] = useState('answer');
+  const [sort, setSort] = useState('newest');
+  const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const more = async () => {
-    if (next === null) return;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const load = async (next: { view: string; sort: string; search: string }, append: boolean) => {
     setBusy(true);
-    const res = await attempt(vendorRfqsAction(next));
+    setNotice(null);
+    const res = await attempt(vendorRfqsAction({ ...next, before: append ? data.next : null }));
     setBusy(false);
     if (!res.ok) {
       setNotice({ kind: 'error', text: res.error });
       return;
     }
-    setRows((r) => [...r, ...res.data.rows]);
-    setNext(res.data.next);
+    setData((d) => (append ? { ...res.data, rows: [...d.rows, ...res.data.rows] } : res.data));
   };
+  const change = (patch: Partial<{ view: string; sort: string; search: string }>, wait = false) => {
+    const next = { view, sort, search, ...patch };
+    if (patch.view !== undefined) setView(patch.view);
+    if (patch.sort !== undefined) setSort(patch.sort);
+    if (patch.search !== undefined) setSearch(patch.search);
+    if (timer.current !== null) clearTimeout(timer.current);
+    if (wait) timer.current = setTimeout(() => void load(next, false), 300);
+    else void load(next, false);
+  };
+
   return (
-    <div className="w-full space-y-5">
-      <PageHeader title="Requests for quotation" intro="Every request you were invited to, in every stage." actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
+    <div className="w-full space-y-4">
+      <PageHeader title="Requests for quotation" actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
+      <QuickViews views={RFQ_VIEWS.map((v) => ({ id: v.id, label: `${v.label} (${String(data.counts[v.id])})` }))} active={view} onPick={(v) => change({ view: v })} />
+      <FilterPanel search={search} onSearch={(v) => change({ search: v }, true)} searchPlaceholder="Request, its number or category" inUse={0} onClear={() => change({ search: '' })} />
+      <QuickViews views={RFQ_SORTS.map((s) => ({ id: s.id, label: s.label }))} active={sort} onPick={(s) => change({ sort: s })} />
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">You have not been invited to any request yet. Being qualified for a category in Prequalification makes you eligible.</p> : (
-        <ul className="space-y-2" aria-label="Requests">
-          {rows.map((r) => {
-            const s = VENDOR_STAGE[r.stage];
-            return (
-              <li key={r.id}>
-                <Link href={`/vendor/rfqs/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                  <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.number ?? ''} · {r.title}</span><span className="block text-xs text-fg-muted">{r.category} · due {when(r.deadline)}</span></span>
-                  <Chip tone={s.tone}>{s.label}</Chip>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {next === null ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void more()}>Show older requests</button>}
+      <div aria-busy={busy} className={busy ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+        <DataList
+          label="Requests"
+          rows={data.rows}
+          rowKey={(r) => r.id}
+          href={(r) => `/vendor/rfqs/${r.id}`}
+          empty={emptyWords(search, data.counts.all)}
+          onMore={data.next === null ? undefined : () => void load({ view, sort, search }, true)}
+          moreBusy={busy}
+          columns={[
+            { id: 'title', header: 'Request', card: 'title', cell: (r) => <span><span className="font-semibold">{r.title}</span>{r.number === null ? null : <span className="block text-xs text-fg-muted">{r.number}</span>}</span> },
+            { id: 'category', header: 'Category', width: 'w-[16%]', card: 'subtitle', cell: (r) => r.category },
+            { id: 'closes', header: 'Closes', width: 'w-[20%]', card: 'detail', cell: (r) => <span><span className={isUrgent(r.deadline, now) && (r.stage === 'new' || r.stage === 'in_progress') ? 'font-semibold text-red-700' : ''}>{deadlineWords(r.deadline, now)}</span><span className="block text-xs text-fg-muted">{when(r.deadline)}</span></span> },
+            { id: 'stage', header: 'Status', width: 'w-[16%]', card: 'status', cell: (r) => { const s = VENDOR_STAGE[r.stage]; return <Chip tone={s.tone}>{s.label}</Chip>; } },
+            { id: 'action', header: 'Next', width: 'w-[10%]', align: 'right', card: 'detail', cell: (r) => <span className="font-semibold text-indigo-600">{actionFor(r)}</span> },
+          ]}
+        />
+      </div>
     </div>
   );
 }

@@ -109,6 +109,7 @@ import { VendorFileStore } from '@/server/domains/vendors/file-store';
 import { VendorProfileService } from '@/server/domains/vendors/profile-service';
 import { VendorReviewService } from '@/server/domains/vendors/review-service';
 import { VendorNotifier } from '@/server/domains/vendors/notifier';
+import { VendorHomeService } from '@/server/domains/vendors/vendor-home-service';
 import { PrequalPanelService } from '@/server/domains/vendors/prequal-panel-service';
 import { VendorReviewRequestService } from '@/server/domains/vendors/review-request-service';
 import { OrderSlaService } from '@/server/domains/orders/sla-service';
@@ -347,6 +348,7 @@ export interface AppContainer {
   prequal: PrequalService;
   prequalReview: PrequalReviewService;
   prequalPanel: PrequalPanelService;
+  vendorHome: VendorHomeService;
   prequalLifecycle: PrequalLifecycle;
   /** Requests for quotation: the document, the vendor's side, and the buyer's comparison and award. */
   rfqs: RfqService;
@@ -954,6 +956,7 @@ export function getContainer(): AppContainer {
     prequal: new PrequalService(drizzleDb, vendorNotifier),
     prequalReview: new PrequalReviewService(drizzleDb, reasonCodes, vendorNotifier),
     prequalPanel: new PrequalPanelService(drizzleDb, accessControl),
+    vendorHome: new VendorHomeService(drizzleDb),
     prequalLifecycle,
     rfqs: rfqService,
     rfqPortal: new RfqPortalService(drizzleDb, prequalLifecycle, vendorNotifier),

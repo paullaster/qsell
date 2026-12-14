@@ -108,7 +108,7 @@ export function VendorPeoplePanel({ vendorId, people, canInvite, archived }: { v
                   <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(resendVendorInvitationAction(vendorId, u.id), u.status === 'expired' || u.expired === true ? 'A new invitation was sent.' : 'Invitation resent.')} aria-label={`${u.status === 'expired' || u.expired === true ? 'Send a new invitation to' : 'Resend the invitation to'} ${u.email}`}>
                     {u.status === 'expired' || u.expired === true ? 'Send again' : 'Resend'}
                   </button>
-                  {pending && u.expired !== true ? <InlineConfirm label={`Cancel the invitation to ${u.email}`} action="Cancel invitation" confirm="Yes, cancel it" busy={busy} onConfirm={() => void act(cancelVendorInvitationAction(vendorId, u.id), 'The invitation was cancelled.')} /> : null}
+                  {pending && u.expired !== true ? <InlineConfirm label={`Cancel the invitation to ${u.email}`} action="Cancel invitation" confirm="Yes, cancel it" busy={busy} onConfirm={() => void act(cancelVendorInvitationAction(vendorId, u.id), 'The invitation is cancelled.')} /> : null}
                 </span>
               );
             },
