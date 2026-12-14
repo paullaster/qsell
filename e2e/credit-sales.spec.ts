@@ -1,8 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
-import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeTradeCustomer } from './support/storefront-fixtures';
-import { quickAdd } from './support/selling-kit';
+import { openNewDocument, quickAdd, startNewFromList } from './support/selling-kit';
 
 /** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
 async function pick(page: Page, field: Locator, text: string): Promise<void> {
@@ -21,15 +20,9 @@ test.describe('credit sales', () => {
     const small = makeTradeCustomer(`${tag}s`, '500', 30);
     const productName = makeProduct(tag);
 
-    await gotoAdmin(page, '/admin/credit-sales', 'Credit sales');
-    await expect(page.getByLabel('Find a credit sale')).toBeVisible({ timeout: 60_000 });
+    const form = await openNewDocument(page, '/admin/credit-sales', 'New credit sale');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
-    await expect(async () => {
-      await page.getByRole('button', { name: 'New credit sale' }).click();
-      await expect(page.getByRole('form', { name: 'New credit sale' })).toBeVisible({ timeout: 3000 });
-    }).toPass({ timeout: 60_000 });
-    const form = page.getByRole('form', { name: 'New credit sale' });
 
     // Only customers with a credit account are offered, and their position shows; there is no payment to choose.
     await pick(page, form.getByRole('combobox', { name: /Customer/ }), customer);
@@ -42,17 +35,17 @@ test.describe('credit sales', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
     await form.getByRole('button', { name: 'Place credit sale' }).click();
+    await expect(page).toHaveURL(/\/admin\/credit-sales\?placed=/, { timeout: 60_000 });
     const placed = page.getByTestId('order-placed');
     await expect(placed).toContainText('Credit sale', { timeout: 60_000 });
     await expect(placed).toContainText('with invoice');
-    const number = /Credit sale (\S+) placed/.exec((await placed.textContent()) ?? '')?.[1] ?? '';
+    const number = /Credit sale (\S+) was placed/.exec((await placed.textContent()) ?? '')?.[1] ?? '';
     expect(number).not.toBe('');
     await expect(page.getByTestId('sales-order').first()).toContainText(number, { timeout: 30_000 });
     await expect(page.getByTestId('sales-order').first()).toContainText(customer);
 
     // A sale over a small limit is refused in words and nothing is placed.
-    await page.getByRole('button', { name: 'New credit sale' }).click();
-    const second = page.getByRole('form', { name: 'New credit sale' });
+    const second = await startNewFromList(page, 'New credit sale');
     await pick(page, second.getByRole('combobox', { name: /Customer/ }), small);
     await expect(second.getByTestId('credit-position')).toContainText('Limit', { timeout: 30_000 });
     await quickAdd(second, productName);

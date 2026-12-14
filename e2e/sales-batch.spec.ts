@@ -1,8 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
-import { gotoAdmin } from './support/quotes';
 import { makeTradeCustomer } from './support/storefront-fixtures';
-import { quickAdd } from './support/selling-kit';
+import { openNewDocument, quickAdd, startNewFromList } from './support/selling-kit';
 import { batchItem, forgetWarehouse, orderBatches } from './support/warehouse-fixtures';
 
 /** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
@@ -25,12 +24,7 @@ test.describe('a sales line that asks for a batch', () => {
     const item = batchItem(tag);
     const customer = makeTradeCustomer(tag, '1000000', 21);
 
-    await gotoAdmin(page, '/admin/sales-orders', 'Sales orders');
-    await expect(async () => {
-      await page.getByRole('button', { name: 'New sales order' }).click();
-      await expect(page.getByRole('form', { name: 'New sales order' })).toBeVisible({ timeout: 3000 });
-    }).toPass({ timeout: 60_000 });
-    const form = page.getByRole('form', { name: 'New sales order' });
+    const form = await openNewDocument(page, '/admin/sales-orders', 'New sales order');
     await pick(page, form.getByRole('combobox', { name: /Customer/ }), customer);
     await expect(form.getByTestId('credit-position')).toContainText('credit account', { timeout: 30_000 });
 
@@ -52,15 +46,15 @@ test.describe('a sales line that asks for a batch', () => {
     await noInnerHorizontalScroll(page);
 
     await form.getByRole('button', { name: 'Place order' }).click();
+    await expect(page).toHaveURL(/\/admin\/sales-orders\?placed=/, { timeout: 60_000 });
     const placed = page.getByTestId('order-placed');
-    await expect(placed).toContainText('placed', { timeout: 60_000 });
-    const number = /Sales order (\S+) placed/.exec((await placed.textContent()) ?? '')?.[1] ?? '';
+    await expect(placed).toContainText('was placed', { timeout: 60_000 });
+    const number = /Sales order (\S+) was placed/.exec((await placed.textContent()) ?? '')?.[1] ?? '';
     expect(number).not.toBe('');
     expect(orderBatches(number)).toEqual([item.late]);
 
     // Asking for more than the batch has is refused in words, and nothing is placed.
-    await page.getByRole('button', { name: 'New sales order' }).click();
-    const second = page.getByRole('form', { name: 'New sales order' });
+    const second = await startNewFromList(page, 'New sales order');
     await pick(page, second.getByRole('combobox', { name: /Customer/ }), customer);
     await expect(second.getByTestId('credit-position')).toContainText('credit account', { timeout: 30_000 });
     await quickAdd(second, item.name);

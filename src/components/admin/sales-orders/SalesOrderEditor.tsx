@@ -12,8 +12,9 @@ import type { Choice } from '@/lib/payment-options';
 import { SellingLines } from '@/components/admin/selling/SellingLines';
 import { SellingEntry, type EntryBatch } from '@/components/admin/selling/SellingEntry';
 import { addEntry } from '@/lib/selling/catalogue';
-import { changeLineUnit, listEstimate, payloadLine, quantityOf, readyToPlace, type DocLine, type Priced } from '@/lib/selling/lines';
+import { changeLineUnit, heldLinesOf, listEstimate, payloadLine, quantityOf, readyToPlace, type DocLine, type Priced } from '@/lib/selling/lines';
 import type { LineDiscount } from '@/lib/till/cart';
+import type { PlacedNote } from '@/lib/selling-placed';
 
 /** The two documents this editor takes: an order for later, or a sale invoiced directly. Each has its own pickers and builder (behind the permission of taking it). */
 const VARIANTS = {
@@ -116,7 +117,25 @@ function CreditCard({ credit }: { credit: CreditPosition }) {
 }
 
 /** Taking a sales order for a customer: who it is for, what they buy (products and packages), when they need it, and how they will pay. The server prices it and applies the company's settings. */
-export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }: { onCancel: () => void; onPlaced: (text: string) => void; variant?: EditorVariant }) {
+/** The small heading over the lines: on the screen of its own the step heading already says "What they buy", so only the count is left. */
+function linesHeading(page: boolean, count: number): string {
+  const counted = `${String(count)} ${count === 1 ? 'line' : 'lines'}`;
+  if (count === 0) return page ? '' : 'What they buy';
+  return page ? counted : `What they buy · ${counted}`;
+}
+
+/** A numbered heading for a step of the dedicated screen: who it is for, then what they buy. */
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <header className="flex items-center gap-3">
+      <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">{n}</span>
+      <h2 className="text-base font-bold text-fg-strong">{children}</h2>
+    </header>
+  );
+}
+
+export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order', layout = 'card' }: { onCancel: () => void; onPlaced: (note: PlacedNote) => void; variant?: EditorVariant; /** `page` is the screen of its own: two numbered cards and a floating foot. `card` is one card with a title, for where it sits among other things. */ layout?: 'card' | 'page' }) {
+  const page = layout === 'page';
   const id = useId();
   const v = VARIANTS[variant];
   const [customer, setCustomer] = useState<Choice | null>(null);
@@ -214,29 +233,31 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
     if (variant === 'credit_sale') {
       const r = await placeCreditSaleAction(payload);
       setBusy(false);
-      if (r.ok) onPlaced(`Credit sale ${r.data.orderNumber} placed${r.data.invoiceNumber === null ? '' : ` with invoice ${r.data.invoiceNumber}`}${r.data.waitingForApproval ? ' and waiting for approval' : ''}.`);
+      if (r.ok) onPlaced({ number: r.data.orderNumber, invoiceNumber: r.data.invoiceNumber, waitingForApproval: r.data.waitingForApproval });
       else setProblem(r.error);
       return;
     }
     if (variant === 'sales_invoice') {
       const r = await issueSalesInvoiceAction(payload);
       setBusy(false);
-      if (r.ok) onPlaced(`${r.data.invoiceNumber === null ? `Sales invoice for order ${r.data.orderNumber} issued without an invoice number yet` : `Invoice ${r.data.invoiceNumber} issued for order ${r.data.orderNumber}`}${r.data.waitingForApproval ? ' and waiting for approval' : ''}.`);
+      if (r.ok) onPlaced({ number: r.data.orderNumber, invoiceNumber: r.data.invoiceNumber, waitingForApproval: r.data.waitingForApproval });
       else setProblem(r.error);
       return;
     }
     const r = await placeSalesOrderAction(payload);
     setBusy(false);
-    if (r.ok) onPlaced(`Sales order ${r.data.orderNumber} placed${r.data.waitingForApproval ? ' and waiting for approval' : ''}.`);
+    if (r.ok) onPlaced({ number: r.data.orderNumber, invoiceNumber: null, waitingForApproval: r.data.waitingForApproval });
     else setProblem(r.error);
   };
   const ready = readyToPlace(customer !== null, lines);
   const guide = listEstimate(lines);
 
   return (
-    <form aria-label={v.title} className={`${cardClass} space-y-4`} onSubmit={(e) => { e.preventDefault(); if (ready) void place(); }}>
-      <h2 className="text-base font-bold text-fg-strong">{v.title}</h2>
+    <form aria-label={v.title} className={page ? 'space-y-5' : `${cardClass} space-y-4`} onSubmit={(e) => { e.preventDefault(); if (ready) void place(); }}>
+      {page ? null : <h2 className="text-base font-bold text-fg-strong">{v.title}</h2>}
 
+      <section aria-label="Who it is for" className={page ? `${cardClass} space-y-4` : 'space-y-4'}>
+      {page ? <Step n={1}>Who it is for</Step> : null}
       <div className="grid gap-3 md:grid-cols-3">
         <ChoicePicker label="Customer" source={`${v.prefix}-customers`} choice={customer} onChoice={chooseCustomer} placeholder="Search customers…" required />
         {v.showPayment ? <ChoicePicker label="Expected payment" source={`${v.prefix}-payment-methods`} clearable={false} choice={payment} onChoice={(c) => c !== null && setPayment(c)} /> : <p className="self-end pb-2 text-sm text-fg-muted">Paid by the customer on their account terms.</p>}
@@ -251,13 +272,15 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
           Hold the stock until this order is paid
         </label>
       ) : null}
+      </section>
 
-      <section className="space-y-2" aria-label="What they buy">
+      <section className={page ? `${cardClass} space-y-3` : 'space-y-2'} aria-label="What they buy">
+        {page ? <Step n={2}>What they buy</Step> : null}
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h3 className="text-sm font-bold tracking-wider text-fg-subtle uppercase">What they buy{lines.length === 0 ? '' : ` · ${String(lines.length)} ${lines.length === 1 ? 'line' : 'lines'}`}</h3>
+          {linesHeading(page, lines.length) === '' ? <span /> : <h3 className="text-sm font-bold tracking-wider text-fg-subtle uppercase">{linesHeading(page, lines.length)}</h3>}
           {rights.discountSwitchedOff ? <p className="text-xs text-fg-muted" data-testid="discount-off-note">Discounts are switched off for your branch. They are turned on in Settings, Sales, Selling documents.</p> : null}
         </div>
-        <SellingEntry document={variant} noun={v.noun} canPrice={rights.canPrice} canDiscount={rights.canDiscount} held={(productId) => { const q = lines.filter((l) => l.productId === productId && l.package === undefined).reduce((sum, l) => sum + quantityOf(l), 0); return q > 0 ? q : null; }} onEntries={addEntries} onPackage={() => setChoosing(true)} />
+        <SellingEntry document={variant} noun={v.noun} canPrice={rights.canPrice} canDiscount={rights.canDiscount} held={(productId) => { const q = lines.filter((l) => l.productId === productId && l.package === undefined).reduce((sum, l) => sum + quantityOf(l), 0); return q > 0 ? q : null; }} heldLines={(productId) => heldLinesOf(lines, productId)} onEntries={addEntries} onPackage={() => setChoosing(true)} />
         {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Type a name or code above, or browse the catalogue.</p> : (
           <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onLot={setLot} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
@@ -265,7 +288,7 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order' }
       </section>
 
       {/* The totals and the buttons stay at the foot of the screen however long the lines are. */}
-      <div className="sticky bottom-0 z-20 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5" data-testid="order-footer">
+      <div className={page ? 'sticky bottom-3 z-20 space-y-2 rounded-xl border border-line bg-surface-raised/95 px-4 py-3 shadow-lg backdrop-blur sm:px-5' : 'sticky bottom-0 z-20 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5'} data-testid="order-footer">
         <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="order-problem">{problem}</p>}</div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <OrderTotals empty={lines.length === 0} priced={shownPrices} guide={guide} reason={whyNoPrice(customer !== null, pricing.busy)} />

@@ -29,6 +29,7 @@ import {
 } from '@/lib/order-admin';
 import { has, orElse } from '@/lib/values';
 import { confirmationRefusal } from '@/lib/invoice-gate';
+import { OrderInvoicePanel } from './OrderInvoicePanel';
 import { nationalPhone, sameMobile } from '@/lib/phone';
 import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { shownPaymentReference } from '@/lib/paymentReference';
@@ -394,6 +395,7 @@ export function OrderDetailsModal({
         </section>
         <section id="order-documents" aria-labelledby="order-documents-title" className="scroll-mt-16 space-y-3">
           <h3 id="order-documents-title" className="text-base font-bold text-fg-strong">Invoices and documents</h3>
+        <OrderInvoicePanel orderId={order.id} currency={order.currency} fallbackReason={invoiceRefusal} onChanged={onChanged} />
         {invoiceRefusal === null ? (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Invoices">
           <button
@@ -445,9 +447,7 @@ export function OrderDetailsModal({
             Preview
           </button>
         </div>
-        ) : (
-          <p className="text-sm text-fg-muted" data-testid="invoice-not-yet">{invoiceRefusal}</p>
-        )}
+        ) : null}
 
         <OrderDocumentsPanel key={`docs-${order.id}`} orderId={order.id} />
         <OrderCreditNotesPanel key={`cn-${order.id}`} orderId={order.id} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeLineUnit, lineShown, listEstimate, payloadLine, pricedFor, quantityOf, readTypedPrice, readyToPlace, type DocLine } from './lines';
+import { changeLineUnit, heldLinesOf, lineShown, listEstimate, payloadLine, pricedFor, quantityOf, readTypedPrice, readyToPlace, type DocLine } from './lines';
 
 const line = (over: Partial<DocLine> = {}): DocLine => ({ key: 'a', productId: 'p1', name: 'Solar panel', quantity: '2', listPrice: 1000, ...over });
 
@@ -98,5 +98,23 @@ describe('a line in a unit of the item', () => {
     const [answer] = pricedFor(priced, [line]);
     expect(answer?.lineTotal).toBe(3900);
     expect(lineShown(line, answer ?? null)).toMatchObject({ unit: 1300, total: 3900 });
+  });
+});
+
+describe('heldLinesOf', () => {
+  it('lists the lines of one item with the unit each is in, leaving out packages, other items and empty quantities', () => {
+    const carton = { id: 'u-ctn', code: 'CTN', size: 12 };
+    const lines = [
+      line({ key: 'a', quantity: '2', unit: carton }),
+      line({ key: 'b', quantity: '5' }),
+      line({ key: 'c', quantity: '', unit: carton }),
+      line({ key: 'd', productId: 'p2', quantity: '9' }),
+      line({ key: 'e', quantity: '1', package: { picks: [], note: '', summary: 'A package' } }),
+    ];
+    expect(heldLinesOf(lines, 'p1')).toEqual([
+      { quantity: 2, unit: { id: 'u-ctn', code: 'CTN', perUnit: 12 } },
+      { quantity: 5, unit: null },
+    ]);
+    expect(heldLinesOf(lines, 'p3')).toEqual([]);
   });
 });
