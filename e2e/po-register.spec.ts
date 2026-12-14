@@ -62,7 +62,7 @@ test.describe('the purchase order register', () => {
     await page.locator('[data-row]:visible').first().getByRole('link').first().click();
     await expect(page.getByTestId('po-summary')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('list', { name: 'Where the order stands' })).toBeVisible();
-    await expect(page.getByTestId('lines-table').locator('[data-line]').first()).toBeVisible();
+    await expect(page.getByTestId('lines-table').locator('[data-line]:visible').first()).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
   });
