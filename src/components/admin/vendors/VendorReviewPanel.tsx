@@ -77,20 +77,16 @@ function VendorReviewPanel({ vendorId, view }: { vendorId: string; view: View })
   return (
     <div className="space-y-4">
       {view.requests.length === 0 ? null : <ReviewRequests vendorId={vendorId} requests={view.requests} canDecide={view.can.review} canView={view.can.viewDocuments} />}
-      <section aria-label="Application" className={cardClass}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-fg-strong">Application</h3>
-          <span className="text-xs text-fg-muted">{view.submittedAt === null ? 'The vendor has not sent its profile yet.' : `Sent ${when(view.submittedAt)}`}</span>
+      {panel === null ? <Message notice={notice} /> : null}
+      {waiting ? (
+      <section aria-label="Application" className={`${cardClass} flex flex-wrap items-center justify-between gap-x-4 gap-y-3`}>
+        <p className="text-sm font-bold text-fg-strong">Application{view.submittedAt === null ? '' : <span className="ml-2 text-xs font-normal text-fg-muted">sent {when(view.submittedAt)}</span>}</p>
+        <div className="flex flex-wrap gap-2">
+          {view.status === 'profile_submitted' && view.can.review ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(startReviewAction(vendorId), 'You have taken this profile for review.')}>Take for review</button> : null}
+          {view.can.approve ? <button type="button" className={primaryClass} disabled={busy} onClick={() => setPanel('approve')}>Approve</button> : null}
+          {view.can.requestRevision ? <button type="button" className={buttonClass} disabled={busy} onClick={() => setPanel('revision')}>Send back for revision</button> : null}
+          {view.can.reject ? <button type="button" className={dangerClass} disabled={busy} onClick={() => setPanel('reject')}>Refuse</button> : null}
         </div>
-        {panel === null ? <Message notice={notice} /> : null}
-        {waiting ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {view.status === 'profile_submitted' && view.can.review ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(startReviewAction(vendorId), 'You have taken this profile for review.')}>Take for review</button> : null}
-            {view.can.approve ? <button type="button" className={primaryClass} disabled={busy} onClick={() => setPanel('approve')}>Approve</button> : null}
-            {view.can.requestRevision ? <button type="button" className={buttonClass} disabled={busy} onClick={() => setPanel('revision')}>Send back for revision</button> : null}
-            {view.can.reject ? <button type="button" className={dangerClass} disabled={busy} onClick={() => setPanel('reject')}>Refuse</button> : null}
-          </div>
-        ) : null}
         {panel === 'approve' ? (
           <DecisionDialog title="Approve this vendor" label="Approve this vendor" onClose={() => setPanel(null)} busy={busy} notice={notice}>
             <p className="text-sm text-fg">Approving makes the vendor active, gives it a vendor number and puts its bank accounts into use.</p>
@@ -133,6 +129,8 @@ function VendorReviewPanel({ vendorId, view }: { vendorId: string; view: View })
           </DecisionDialog>
         ) : null}
       </section>
+      ) : null}
+      {!waiting && view.submittedAt === null && view.versions.length === 0 ? <p className="text-sm text-fg-muted">The vendor has not sent its profile yet.</p> : null}
 
       {view.submittedAt === null && view.versions.length === 0 ? null : (
         <>
