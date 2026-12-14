@@ -41,7 +41,6 @@ export const LISTS_NOT_YET_ON_DATALIST: readonly string[] = [
   'src/components/admin/proforma/ProformaList.tsx',
   'src/components/admin/projects/ProjectsClient.tsx',
   'src/components/admin/quotes/QuotesTable.tsx',
-  'src/components/admin/sales-invoices/SalesInvoicesClient.tsx',
   'src/components/admin/sales-returns/SalesReturnsClient.tsx',
   'src/components/admin/settings/AdminBranchesClient.tsx',
   'src/components/admin/settings/AdminDimensionValuesClient.tsx',

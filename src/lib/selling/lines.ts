@@ -1,4 +1,5 @@
 import type { LineDiscount } from '@/lib/till/cart';
+import type { HeldLine } from '@/lib/catalogue-entry';
 
 /** One line of a sales order, credit sale or sales invoice as the screen holds it. Prices here are for showing; the server prices the document. */
 export interface DocLine {
@@ -138,4 +139,12 @@ export function changeLineUnit(line: DocLine, to: { id: string; code: string; si
   if (to === null || to.size === 1) return { ...rest, listPrice: base };
   const listPrice = to.price ?? (base === null ? null : cents(base * to.size));
   return { ...rest, unit: { id: to.id, code: to.code, size: to.size }, listPrice };
+}
+
+/** What the document holds of one item, line by line, each in the unit it was added in (a package line is its own thing and does not count). */
+export function heldLinesOf(lines: readonly DocLine[], productId: string): HeldLine[] {
+  return lines
+    .filter((l) => l.productId === productId && l.package === undefined)
+    .map((l) => ({ quantity: quantityOf(l), unit: l.unit === undefined ? null : { id: l.unit.id, code: l.unit.code, perUnit: l.unit.size } }))
+    .filter((h) => h.quantity > 0);
 }

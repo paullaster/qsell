@@ -17,6 +17,8 @@ import { SalesQuoteService, type QuoteInput, type QuoteTemplateInput } from './s
 import { readSources } from '@/server/domains/email-routing/email-routes';
 import type { LabelledSource } from '@/server/domains/email-routing/email-route-service';
 import { SectionTemplateService } from './section-template-service';
+import { alternateUnits } from '@/server/domains/units/product-units';
+import { drizzleDb } from '@/server/db/drizzle/client';
 
 /** Product ids are text keys (`prod_<uuid>`), not bare UUIDs; this only keeps absurd input from reaching the lookup. */
 const PRODUCT_ID = /^[\w-]{1,100}$/;
@@ -122,7 +124,13 @@ export async function getSalesQuoteEditorDataAction() {
   ]);
   // Only what the editors use: descriptions, specifications and media would make a long catalogue
   // slow to open, and nothing on the screen shows them.
-  const slim = products.filter((p) => p.soldOnlyInPackages !== true && isOfferedIn(p.offeredIn, 'quote')).map(toCatalogueProduct);
+  const offered = products.filter((p) => p.soldOnlyInPackages !== true && isOfferedIn(p.offeredIn, 'quote')).map(toCatalogueProduct);
+  // The units each item is also sold in, so a unit already on a line is offered again by its size.
+  const units = await alternateUnits(drizzleDb, offered.map((p) => p.id));
+  const slim = offered.map((p) => {
+    const own = units.get(p.id);
+    return own === undefined ? p : { ...p, units: own };
+  });
   return { products: slim, settings, kits };
 }
 

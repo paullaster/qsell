@@ -3,6 +3,10 @@ import type { Product } from '@/types/index';
 import {
   blankDraft,
   buildCatalogueIndex,
+  draftFor,
+  heldInWords,
+  heldUnitOf,
+  unitHeldFirst,
   parseBulkList,
   readDraft,
   searchCatalogue,
@@ -117,5 +121,24 @@ describe('parseBulkList', () => {
   });
   it('does not treat a first line that is a real code as a header', () => {
     expect(parseBulkList('PAN-550,1', index).rows).toHaveLength(1);
+  });
+});
+
+describe('what a document already holds of an item', () => {
+  const carton = { id: 'u-ctn', code: 'CTN', perUnit: 12 };
+  it('is said in each unit it is held in, the base unit by its own code', () => {
+    expect(heldInWords([{ quantity: 2, unit: carton }, { quantity: 5, unit: null }, { quantity: 1, unit: carton }], 'PC')).toBe('3 CTN, 5 PC');
+    expect(heldInWords([], 'PC')).toBe('');
+  });
+  it('starts the next entry in the unit the document holds the item in, else in the base unit', () => {
+    expect(unitHeldFirst([{ quantity: 1, unit: null }, { quantity: 2, unit: carton }])).toEqual(carton);
+    expect(unitHeldFirst([{ quantity: 1, unit: null }])).toBeNull();
+    expect(draftFor([{ quantity: 2, unit: carton }])).toEqual({ ...blankDraft, unit: carton });
+    expect(draftFor([])).toEqual(blankDraft);
+  });
+  it('reads a line\'s unit size from the units the catalogue carries for the item', () => {
+    expect(heldUnitOf({ units: [carton] }, 'u-ctn', 'ctn')).toEqual(carton);
+    expect(heldUnitOf({ units: [carton] }, 'u-other', 'BX')).toEqual({ id: 'u-other', code: 'BX', perUnit: 1 });
+    expect(heldUnitOf({}, null, null)).toBeNull();
   });
 });

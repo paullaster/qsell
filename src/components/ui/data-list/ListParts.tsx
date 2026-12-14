@@ -230,6 +230,11 @@ export function BulkBar({
         </p>
       )}
       {result}
+      {count === 0 && result !== undefined ? (
+        <button type="button" className={buttonClass} onClick={onClear}>
+          Close
+        </button>
+      ) : null}
     </section>
   );
 }

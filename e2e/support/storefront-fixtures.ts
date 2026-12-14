@@ -51,6 +51,35 @@ async function product(tag: string): Promise<Record<string, string>> {
   return { name };
 }
 
+/** A new product for sale that is also sold by the box of 12 (the standard BOX unit); its name is returned. */
+async function productByTheBox(tag: string): Promise<Record<string, string>> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const { productUnits } = await import('@/server/db/drizzle/schema');
+  const made = await product(tag);
+  const [box] = await db.execute<{ id: string }>(sql`SELECT id FROM units_of_measure WHERE code = 'BOX' LIMIT 1`);
+  if (box === undefined) throw new Error('e2e fixture: the standard BOX unit is missing');
+  await db.insert(productUnits).values({ productId: `prod_rv_${tag}`, unitId: box.id, qtyPerBase: '12' });
+  return made;
+}
+
+/** Raises the tax invoice of an order, the way staff do from the order; its number is returned. */
+async function raiseInvoice(orderNumber: string): Promise<Record<string, string>> {
+  const { getContainer } = await import('@/server/di/container');
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const [order] = await db.execute<{ id: string }>(sql`SELECT id FROM orders WHERE order_number = ${orderNumber} LIMIT 1`);
+  if (order === undefined) throw new Error(`e2e fixture: no order ${orderNumber}`);
+  const made = await getContainer().salesInvoices.raise(order.id);
+  if (!made.ok) throw new Error(`e2e fixture: ${made.error}`);
+  return { invoiceNumber: made.invoiceNumber };
+}
+
+/** Holds an order until someone approves it, as an order of a company that asks for approval would be. */
+async function holdForApproval(orderNumber: string): Promise<Record<string, string>> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  await db.execute(sql`UPDATE orders SET approval_status = 'pending' WHERE order_number = ${orderNumber}`);
+  return { orderNumber };
+}
+
 /** A trade customer with a credit account (the limit and the days given), found by its name. */
 async function tradeCustomer(tag: string, limit: string, days: string): Promise<Record<string, string>> {
   const { getContainer } = await import('@/server/di/container');
@@ -383,6 +412,9 @@ async function main(): Promise<void> {
   if (command === 'reviewer' && a !== undefined && b !== undefined) result = await reviewer(a, b);
   else if (command === 'product' && a !== undefined) result = await product(a);
   else if (command === 'sales-order' && a !== undefined && b !== undefined) result = await salesOrder(a, b);
+  else if (command === 'product-by-the-box' && a !== undefined) result = await productByTheBox(a);
+  else if (command === 'hold-for-approval' && a !== undefined) result = await holdForApproval(a);
+  else if (command === 'raise-invoice' && a !== undefined) result = await raiseInvoice(a);
   else if (command === 'trade-customer' && a !== undefined && b !== undefined && process.argv[5] !== undefined) result = await tradeCustomer(a, b, process.argv[5]);
   else if (command === 'limited-product' && a !== undefined && b !== undefined && process.argv[5] !== undefined) result = await limitedProduct(a, b, process.argv[5]);
   else if (command === 'package' && a !== undefined) result = await lunchPackage(a, b);
@@ -413,6 +445,21 @@ export function storefrontTool(...args: string[]): Record<string, string> {
 /** A sales order taken for a named trade customer (two of a named product), with no invoice yet; its number is returned. */
 export function makeSalesOrder(customerName: string, productName: string): string {
   return storefrontTool('sales-order', customerName, productName).orderNumber ?? '';
+}
+
+/** A new product for sale that is also sold by the box of 12; its name is returned. */
+export function makeProductByTheBox(tag: string): string {
+  return storefrontTool('product-by-the-box', tag).name ?? '';
+}
+
+/** Raises the tax invoice of an order; the invoice number is returned. */
+export function raiseOrderInvoice(orderNumber: string): string {
+  return storefrontTool('raise-invoice', orderNumber).invoiceNumber ?? '';
+}
+
+/** Holds an order for approval, so it cannot be invoiced yet. */
+export function holdOrderForApproval(orderNumber: string): void {
+  storefrontTool('hold-for-approval', orderNumber);
 }
 
 /** A trade customer with a credit account of the limit and days given; its name is returned. */

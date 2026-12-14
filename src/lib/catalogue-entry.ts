@@ -28,7 +28,31 @@ export type CatalogueProduct = Pick<
   | 'baseUnitCode'
   | 'baseUnitName'
   | 'tracking'
->;
+> & {
+  /** The units the item is sold in besides its base unit, so a unit already on a document can be offered again by its size. */
+  units?: { id: string; code: string; perUnit: number }[];
+};
+
+/** What a document already holds of one item: how many, and in which unit (null is the item's own base unit). */
+export interface HeldLine {
+  quantity: number;
+  unit: { id: string; code: string; perUnit: number } | null;
+}
+
+/** What the document holds of an item, in words and in the units it is held in: "2 BOX, 5 PCS". Empty when it holds none. */
+export function heldInWords(held: readonly HeldLine[], baseUnitCode: string): string {
+  const totals = new Map<string, number>();
+  for (const h of held) {
+    const code = h.unit?.code ?? baseUnitCode;
+    totals.set(code, Math.round(((totals.get(code) ?? 0) + h.quantity) * 1000) / 1000);
+  }
+  return [...totals].map(([code, n]) => `${String(n)} ${code}`.trim()).join(', ');
+}
+
+/** The unit a line added now should start in: the unit the document already holds the item in, so the same item is not counted two ways. Null: the base unit. */
+export function unitHeldFirst(held: readonly HeldLine[]): { id: string; code: string; perUnit: number } | null {
+  return held.find((h) => h.unit !== null)?.unit ?? null;
+}
 
 /** A sellable product with its searchable text worked out once, so each keystroke only filters. */
 export interface CatalogueIndexEntry {
@@ -79,6 +103,19 @@ export interface Draft {
   unit?: { id: string; code: string; perUnit: number } | null;
 }
 export const blankDraft: Draft = { quantity: '1', price: '', discount: '' };
+
+/** A fresh entry for an item the document already holds: it starts in the unit the document holds it in, so the same item is not counted two ways. */
+export const draftFor = (held: readonly HeldLine[]): Draft => {
+  const unit = unitHeldFirst(held);
+  return unit === null ? blankDraft : { ...blankDraft, unit };
+};
+
+/** How an item sits on a document in a unit: the size comes from the units the catalogue carries for the item (the base unit when the id is not one of them). */
+export const heldUnitOf = (product: Pick<CatalogueProduct, 'units'>, unitId: string | null | undefined, unitCode: string | null | undefined): HeldLine['unit'] => {
+  if (unitId === null || unitId === undefined || unitId === '') return null;
+  const known = product.units?.find((u) => u.id === unitId);
+  return { id: unitId, code: known?.code ?? unitCode ?? '', perUnit: known?.perUnit ?? 1 };
+};
 
 /** The values typed for one item, or what is wrong with them. */
 export function readDraft(
