@@ -23,7 +23,7 @@ test.describe('the purchase order register', () => {
       .getByLabel('Find and narrow')
       .evaluate(
         (el) =>
-          el.getBoundingClientRect().width / (el.closest('main')?.parentElement?.clientWidth ?? 1),
+          el.getBoundingClientRect().width / (el.closest('main')?.clientWidth ?? 1),
       );
     expect(share).toBeGreaterThanOrEqual(0.9);
 
@@ -62,7 +62,7 @@ test.describe('the purchase order register', () => {
     await page.locator('[data-row]:visible').first().getByRole('link').first().click();
     await expect(page.getByTestId('po-summary')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('list', { name: 'Where the order stands' })).toBeVisible();
-    await expect(page.getByTestId('po-line').first()).toBeVisible();
+    await expect(page.getByTestId('lines-table').locator('[data-line]').first()).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
   });

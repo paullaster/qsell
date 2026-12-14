@@ -53,7 +53,7 @@ test.describe('a line for a stock item', () => {
     const caseCode = `CS${tag}`.toUpperCase().slice(0, 20);
     await open(page, '/admin/vendors/orders/new', 'New purchase order');
     await pick(page, page.getByRole('combobox', { name: 'Vendor' }), vendor.legalName.slice(-10), new RegExp(vendor.legalName));
-    await pick(page, page.getByRole('combobox', { name: 'Category' }), po.categoryName ?? 'x', new RegExp(po.categoryName ?? 'x'));
+    await pick(page, page.getByRole('combobox', { name: 'Category' }), po.categoryName, new RegExp(po.categoryName));
     await page.getByLabel('Why this order is not from a request for quotation').fill('Urgent repair');
     await page.getByRole('button', { name: 'Save and add lines' }).click();
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
@@ -97,7 +97,7 @@ test.describe('approving, sending and confirming', () => {
       await noHorizontalScroll(v);
       await v.getByRole('link', { name: /PO-\d{4}-\d{5}/ }).click();
       await expect(v.getByRole('heading', { name: /Order PO-/, level: 2 })).toBeVisible({ timeout: 60_000 });
-      await expect(v.getByText('Inverter 5kW').first()).toBeVisible();
+      await expect(v.getByText('Inverter 5kW').locator('visible=true').first()).toBeVisible();
       await expect(v.getByText(/^Total: 4,?890\.00 KES/)).toBeVisible();
       await v.getByRole('button', { name: 'Confirm this order' }).click();
       await expect(v.getByText('Thank you. The order is confirmed.')).toBeVisible({ timeout: 30_000 });
@@ -195,8 +195,8 @@ test.describe('making orders from an award', () => {
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/Made from request RFQ-/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel('What line 1 is')).toHaveValue('Inverter 5kW');
-    await expect(page.getByLabel('Unit price').first()).toHaveValue('950.00');
-    await expect(page.getByLabel('Quantity').first()).toHaveValue('4.000');
+    await expect(page.getByLabel(/^Unit price of line 1/)).toHaveValue('950.00');
+    await expect(page.getByLabel('Quantity of line 1')).toHaveValue('4.000');
     await noHorizontalScroll(page);
   });
 });

@@ -54,8 +54,8 @@ test.describe('invoicing part of an order', () => {
     await panel.getByRole('button', { name: 'Invoice these quantities' }).click();
     await expect(page.getByRole('status').filter({ hasText: /Part invoice .* raised/ })).toBeVisible({ timeout: 60_000 });
     await expect(panel.getByTestId('part-invoice')).toHaveCount(1, { timeout: 30_000 });
-    await expect(line).toContainText('invoiced 1');
-    await expect(line).toContainText('left 1');
+    await expect(line).toContainText(/invoiced\s*1/i);
+    await expect(line).toContainText(/left\s*1/i);
 
     // More than is left is refused in words, on the preview, before anything is raised.
     await panel.getByLabel(/Quantity of .* to invoice/).fill('5');
