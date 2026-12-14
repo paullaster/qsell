@@ -56,6 +56,7 @@ export function ChangePasswordForm({
   return (
     <div className="mx-auto w-full max-w-md space-y-3">
       <form
+        method="post"
         onSubmit={onSubmit}
         className="space-y-4 rounded-2xl border border-line bg-surface-raised p-6"
         aria-describedby={hintId}

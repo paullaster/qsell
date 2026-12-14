@@ -93,7 +93,7 @@ async function stockup(name: string, quantity: string): Promise<Record<string, s
   const [row] = await db.execute<{ id: string }>(sql`SELECT id FROM products WHERE name = ${name} AND deleted_at IS NULL LIMIT 1`);
   if (row === undefined) throw new Error(`e2e fixture: no product ${name}`);
   const target = (await c.stockLocations.ensureDefault(companyId)).id;
-  await db.transaction((tx) => c.stockLedger.post(tx, { companyId, productId: row.id, locationId: target ?? '', type: 'receipt', quantity: Number(quantity), unitCost: 10, documentType: 'e2e', documentId: randomUUID(), actor: { type: 'job' } }));
+  await db.transaction((tx) => c.stockLedger.post(tx, { companyId, productId: row.id, locationId: target, type: 'receipt', quantity: Number(quantity), unitCost: 10, documentType: 'e2e', documentId: randomUUID(), actor: { type: 'job' } }));
   return { id: row.id };
 }
 
