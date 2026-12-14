@@ -30,7 +30,7 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Withholding tax certificates" intro="When we withhold tax from a payment to you, this is your proof for your own tax return." actions={<Link href="/vendor/payments" className={buttonClass}>Payments</Link>} />
       <Message notice={notice} />
       {rows.length === 0 ? <p className="text-sm text-fg-muted">No tax has been withheld from your payments.</p> : (

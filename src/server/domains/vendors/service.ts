@@ -221,7 +221,7 @@ export class VendorService {
    * A vendor business signs up: the login (role `vendor`, email not yet verified), the business and its owner link are
    * created together, so there is never a login without a business. The caller creates the user first and passes its id.
    */
-  async registerBusiness(input: { companyId: string; userId: string; legalName: string; email: string; phone: string | null }): Promise<string> {
+  async registerBusiness(input: { companyId: string; userId: string; legalName: string; tradingName?: string | null; email: string; phone: string | null }): Promise<string> {
     const postingGroupId = await this.defaultPostingGroupId(input.companyId);
     return await this.db.transaction(async (tx) => {
       const [made] = await tx
@@ -230,6 +230,7 @@ export class VendorService {
           companyId: input.companyId,
           status: 'registered',
           legalName: input.legalName.trim(),
+          tradingName: has(input.tradingName) ? (input.tradingName ?? '').trim() : null,
           email: input.email.trim().toLowerCase(),
           phone: input.phone,
           postingGroupId,

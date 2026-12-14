@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { vendorCardHref } from '@/lib/vendor-back';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { approveBankChangeAction, recordBankCallbackAction, rejectBankChangeAction, type bankChangesAction } from '@/server/domains/vendors/admin-actions';
@@ -65,7 +66,7 @@ function ChangeCard({ row, page }: { row: Row; page: Page }) {
   return (
     <article className={`${cardClass} space-y-2`} aria-label={`Bank change for ${row.vendorName}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-fg-strong"><Link href={`/admin/vendors/${row.vendorId}`} className="text-indigo-600 hover:underline">{row.vendorName}</Link>{row.vendorNumber === null ? '' : ` · ${row.vendorNumber}`}</h3>
+        <h3 className="text-sm font-bold text-fg-strong"><Link href={vendorCardHref(row.vendorId, 'bank-changes')} className="text-indigo-600 hover:underline">{row.vendorName}</Link>{row.vendorNumber === null ? '' : ` · ${row.vendorNumber}`}</h3>
         <Chip tone={stage.tone}>{stage.text}</Chip>
       </div>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">

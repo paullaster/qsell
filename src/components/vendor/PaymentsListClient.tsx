@@ -30,7 +30,7 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Payments" intro="What we have paid you. Each payment is your remittance advice." actions={<><Link href="/vendor" className={buttonClass}>Back</Link><Link href="/vendor/certificates" className={buttonClass}>Tax certificates</Link></>} />
       <Message notice={notice} />
       {rows.length === 0 ? <p className="text-sm text-fg-muted">We have not paid you yet through the portal.</p> : (

@@ -55,8 +55,8 @@ test.describe('credit notes from vendors', () => {
       await expect(page.getByText(/Booked on /)).toBeVisible({ timeout: 60_000 });
 
       await open(page, `/admin/vendors/payables/${vendor.vendorId}`, /^Statement:/);
-      await expect(page.getByText(/Credit memo VCM-/).first()).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByText('open 348.00').first()).toBeVisible();
+      await expect(page.getByText(/Credit note VCM-/).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('348.00').first()).toBeVisible();
 
       await w.page.reload();
       await expect(w.page.getByText('Booked', { exact: true }).first()).toBeVisible({ timeout: 60_000 });

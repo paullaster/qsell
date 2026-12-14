@@ -16,13 +16,20 @@ const MAX_QUESTIONS = 40;
 export class CategoryService {
   constructor(private readonly db: DrizzleDb) {}
 
+  /** Counts are subqueries that name the outer table in full: a bare column in a one-table query loses its table and would read the inner table's own id. */
   async list(companyId: string) {
     const rows = await this.db
-      .select({ c: procurementCategories, live: sql<number>`(SELECT count(*)::int FROM prequal_entries e WHERE e.category_id = ${procurementCategories.id} AND e.status = 'approved')` })
+      .select({
+        c: procurementCategories,
+        live: sql<number>`(SELECT count(*)::int FROM prequal_entries e WHERE e.category_id = procurement_categories.id AND e.status = 'approved')`,
+        waiting: sql<number>`(SELECT count(*)::int FROM prequal_entries e WHERE e.category_id = procurement_categories.id AND e.status IN ('submitted', 'in_review'))`,
+        questions: sql<number>`(SELECT count(*)::int FROM category_questions q WHERE q.category_id = procurement_categories.id)`,
+        documents: sql<number>`(SELECT count(*)::int FROM category_documents d WHERE d.category_id = procurement_categories.id)`,
+      })
       .from(procurementCategories)
       .where(eq(procurementCategories.companyId, companyId))
       .orderBy(asc(procurementCategories.name));
-    return rows.map((r) => ({ ...r.c, qualified: r.live }));
+    return rows.map((r) => ({ ...r.c, qualified: r.live, waiting: r.waiting, questions: r.questions, documents: r.documents }));
   }
 
   async get(companyId: string, id: string) {
@@ -51,10 +58,18 @@ export class CategoryService {
     return parentId;
   }
 
-  async save(companyId: string, id: string | null, f: CategoryForm): Promise<{ id: string }> {
+  /**
+   * Creates or updates a category. `mayChangeDecisionRule` says whether the caller holds the permission to set the four-eyes rule; the
+   * rule is left as it is, or refused when it is being set to something other than what it is, for a caller who does not.
+   */
+  async save(companyId: string, id: string | null, f: CategoryForm, opts: { mayChangeDecisionRule?: boolean } = {}): Promise<{ id: string }> {
     const problems = checkCategory(f, id === null);
     const first = Object.values(problems)[0];
     if (has(first)) throw new FinanceError('INVALID', first);
+    if (opts.mayChangeDecisionRule === false) {
+      const [current] = id === null ? [] : await this.db.select({ fourEyes: procurementCategories.fourEyes }).from(procurementCategories).where(and(eq(procurementCategories.companyId, companyId), eq(procurementCategories.id, id)));
+      if (f.fourEyes !== (current?.fourEyes ?? true)) throw new FinanceError('NOT_PERMITTED', 'Changing who may decide needs its own permission: “Switch on or off the rule that someone who evaluated an application may not decide it”. Ask the person who manages roles.');
+    }
     const parentId = await this.ensureParent(companyId, id, f.parentId);
     const values = {
       name: f.name.trim(),
@@ -79,8 +94,9 @@ export class CategoryService {
       }
       const [row] = await this.db.select({ status: procurementCategories.status }).from(procurementCategories).where(and(eq(procurementCategories.companyId, companyId), eq(procurementCategories.id, id)));
       if (row === undefined) throw new FinanceError('NOT_FOUND', 'That category does not exist.');
-      // What a vendor applied under is fixed: the pass mark and validity move only while nobody can have applied.
-      const terms = row.status === 'draft' ? {} : { validityMonths: undefined, passMarkPercent: undefined, fourEyes: undefined };
+      // What a vendor applied under is fixed: the pass mark and validity move only while nobody can have applied. Who may decide is the
+      // buyer's own control and can be changed at any time.
+      const terms = row.status === 'draft' ? {} : { validityMonths: undefined, passMarkPercent: undefined };
       await this.db.update(procurementCategories).set({ ...values, ...terms }).where(eq(procurementCategories.id, id));
       return { id };
     } catch (error) {

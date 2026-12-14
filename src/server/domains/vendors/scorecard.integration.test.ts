@@ -38,7 +38,7 @@ describe.skipIf(!has(url))('vendor scorecards (database)', () => {
     const vendorId = await c.vendors.registerBusiness({ companyId, userId: required(u).id, legalName: `Score Vendor ${run} ${String(seq)}`, email: `sc${String(seq)}.${run}@example.test`, phone: null });
     const a: PortalActor = { vendorId, userId: required(u).id, portalRole: 'owner' };
     const p = c.vendorProfile;
-    const profile: ProfileData = { ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: 'Nairobi', phone: '+254 700 000 000' };
+    const profile: ProfileData = { ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: '', physicalCityOther: 'Nairobi', phone: '+254 700 000 000' };
     await p.saveProfile(a, profile);
     await p.saveBusiness(a, { ...emptyBusiness(), registrationNo: 'CPR/2012/12345', registrationDate: '2012-03-04', taxId: `G${String(Date.now()).slice(-9)}${String(seq % 10)}` });
     await p.addDirector(a, { name: 'Wanjiru Kamau', idType: 'national_id', idNumber: '12345678', sharePercent: '100' });

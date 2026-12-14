@@ -66,14 +66,14 @@ export function VendorInvitationAcceptClient({ token }: { token: string }) {
     <section className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-6">
       <h1 className="text-xl font-bold text-fg-strong">Invitation unavailable</h1>
       <p role="alert" className="text-sm text-fg-muted">{error ?? 'This invitation is invalid or expired. Ask the buyer to send a fresh invitation.'}</p>
-      <Link href="/login?callbackUrl=%2Fvendor" className={buttonClass}>Go to vendor sign in</Link>
+      <Link href="/vendor/login" className={buttonClass}>Go to vendor sign in</Link>
     </section>
   );
   if (view === 'accepted') return (
     <section className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-6">
       <h1 className="text-xl font-bold text-fg-strong">You have joined {invitation?.businessName ?? 'the vendor business'}</h1>
       <p className="text-sm text-fg-muted">{acceptedExistingAccount ? 'Your existing qsell account is now linked to the vendor portal.' : `Your vendor portal access is ready. Sign in with ${invitation?.email ?? 'your invited email'} to see your next steps.`}</p>
-      {acceptedExistingAccount && linkedCurrentSession ? <form action={logoutAction}><input type="hidden" name="returnTo" value="/login" /><button type="submit" className={primaryClass}>Sign out and refresh vendor access</button></form> : <Link href="/login?callbackUrl=%2Fvendor" className={primaryClass}>Sign in to the vendor portal</Link>}
+      {acceptedExistingAccount && linkedCurrentSession ? <form action={logoutAction}><input type="hidden" name="returnTo" value="/vendor/login" /><button type="submit" className={primaryClass}>Sign out and refresh vendor access</button></form> : <Link href="/vendor/login" className={primaryClass}>Sign in to the vendor portal</Link>}
     </section>
   );
   if (invitation === null) return null;

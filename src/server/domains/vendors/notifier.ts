@@ -60,6 +60,21 @@ export class VendorNotifier {
     await this.send(await this.staffAddress(), 'vendor_application_received', { legalName, version: String(version) }, '/admin/vendors/review');
   }
 
+  async reviewRequested(vendorId: string, message: string): Promise<void> {
+    const { legalName } = await this.vendorAddresses(vendorId);
+    await this.send(await this.staffAddress(), 'vendor_review_requested', { legalName, message }, `/admin/vendors/${vendorId}?from=review`);
+  }
+
+  async reviewReopened(vendorId: string, note: string): Promise<void> {
+    const { addresses } = await this.vendorAddresses(vendorId);
+    await this.send(addresses, 'vendor_review_reopened', { note }, '/vendor/profile');
+  }
+
+  async reviewUpheld(vendorId: string, note: string): Promise<void> {
+    const { addresses } = await this.vendorAddresses(vendorId);
+    await this.send(addresses, 'vendor_review_upheld', { note }, '/vendor');
+  }
+
   async revisionRequested(vendorId: string, notes: Partial<Record<string, string>>, comment: string | null): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId);
     const details = Object.entries(notes).map(([k, v]) => [sectionLabel(k), v ?? ''] as const);

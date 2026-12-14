@@ -242,7 +242,7 @@ export function AuthForm({ mode = 'login' }: { mode?: 'login' | 'register' }) {
               Continue as guest
             </Link>
           </p>
-          <p className="text-center text-xs text-fg-muted">A supplier? <Link href="/vendor/register" className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-300">Register your vendor business</Link> or use your invitation link.</p>
+          <p className="text-center text-xs text-fg-muted">A supplier? <Link href="/vendor/login" className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-300">Vendor sign-in</Link> or <Link href="/vendor/register" className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-300">Register your vendor business</Link> or use your invitation link.</p>
         </div>
       )}
     </form>

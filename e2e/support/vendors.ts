@@ -18,7 +18,7 @@ export interface VendorFixture {
 }
 
 /** A vendor made for this test alone (see vendor-fixture.ts). A new tag each time makes a retried test start clean. */
-export function makeVendor(tag: string, mode: 'new' | 'submitted' | 'approved' | 'expiring' | 'bankpending' | 'bankready' | 'staffadded' | 'invitation' | 'invitation-existing'): VendorFixture {
+export function makeVendor(tag: string, mode: 'new' | 'submitted' | 'approved' | 'expiring' | 'bankpending' | 'bankready' | 'staffadded' | 'staffprefilled' | 'invitation' | 'invitation-existing'): VendorFixture {
   const output = execFileSync('pnpm', ['exec', 'tsx', 'e2e/support/vendor-fixture.ts', tag, mode], { env: { ...process.env, ...e2eEnvironment() }, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
   const line = output.split('\n').find((l) => l.startsWith('FIXTURE '));
   if (line === undefined) throw new Error(`the vendor fixture printed nothing usable: ${output.slice(-500)}`);

@@ -64,7 +64,7 @@ function Detail({ view }: { view: View }) {
   const lineName = (id: string) => view.lines.find((l) => l.id === id)?.description ?? '';
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`${view.number ?? ''} ${view.title}`} intro={<span className="flex flex-wrap items-center gap-2">{view.category}<Chip tone={stage.tone}>{stage.label}</Chip><span>Due {when(view.deadline)}</span></span>} actions={<Link href="/vendor/rfqs" className={buttonClass}>All requests</Link>} />
       <Message notice={notice} />
 

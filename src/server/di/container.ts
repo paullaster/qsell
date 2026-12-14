@@ -109,6 +109,8 @@ import { VendorFileStore } from '@/server/domains/vendors/file-store';
 import { VendorProfileService } from '@/server/domains/vendors/profile-service';
 import { VendorReviewService } from '@/server/domains/vendors/review-service';
 import { VendorNotifier } from '@/server/domains/vendors/notifier';
+import { PrequalPanelService } from '@/server/domains/vendors/prequal-panel-service';
+import { VendorReviewRequestService } from '@/server/domains/vendors/review-request-service';
 import { OrderSlaService } from '@/server/domains/orders/sla-service';
 import { StockLocationService } from '@/server/domains/stock/locations';
 import { BinService } from '@/server/domains/stock/bins';
@@ -333,6 +335,7 @@ export interface AppContainer {
   vendorReview: VendorReviewService;
   vendorFiles: VendorFileStore;
   vendorNotifier: VendorNotifier;
+  vendorReviewRequests: VendorReviewRequestService;
   /** Changes to an approved vendor's bank details, under change control. */
   vendorBank: VendorBankChangeService;
   vendorLifecycle: VendorLifecycleService;
@@ -343,6 +346,7 @@ export interface AppContainer {
   categories: CategoryService;
   prequal: PrequalService;
   prequalReview: PrequalReviewService;
+  prequalPanel: PrequalPanelService;
   prequalLifecycle: PrequalLifecycle;
   /** Requests for quotation: the document, the vendor's side, and the buyer's comparison and award. */
   rfqs: RfqService;
@@ -938,6 +942,7 @@ export function getContainer(): AppContainer {
     places: new PlacesService(drizzleDb),
     vendorProfile: vendorProfileService,
     vendorReview: new VendorReviewService(drizzleDb, vendors, reasonCodes, vendorNotifier),
+    vendorReviewRequests: new VendorReviewRequestService(drizzleDb, vendorFiles, vendorNotifier),
     vendorFiles,
     vendorNotifier,
     vendorBank: new VendorBankChangeService(drizzleDb, vendorNotifier),
@@ -948,6 +953,7 @@ export function getContainer(): AppContainer {
     categories: new CategoryService(drizzleDb),
     prequal: new PrequalService(drizzleDb, vendorNotifier),
     prequalReview: new PrequalReviewService(drizzleDb, reasonCodes, vendorNotifier),
+    prequalPanel: new PrequalPanelService(drizzleDb, accessControl),
     prequalLifecycle,
     rfqs: rfqService,
     rfqPortal: new RfqPortalService(drizzleDb, prequalLifecycle, vendorNotifier),

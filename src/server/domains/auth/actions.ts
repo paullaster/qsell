@@ -410,7 +410,7 @@ export async function verifyEmailAction(input: { token: string }): Promise<Actio
 export async function resetPasswordAction(input: {
   token: string;
   password: string;
-}): Promise<ActionResult> {
+}): Promise<{ ok: true; area: SignInArea } | { ok: false; error: string }> {
   const token = typeof input.token === 'string' ? input.token : '';
   const password = typeof input.password === 'string' ? input.password : '';
   const passwordProblem = validatePassword(password);
@@ -418,14 +418,15 @@ export async function resetPasswordAction(input: {
     return { ok: false, error: passwordProblem };
   }
   try {
-    const outcome = await getContainer().accounts.resetPassword(token, password);
+    const { outcome, userId } = await getContainer().accounts.resetPasswordFor(token, password);
     if (outcome === 'invalid') {
       return {
         ok: false,
         error: 'This reset link is invalid, has expired, or was already used. Request a new one.',
       };
     }
-    return { ok: true };
+    // Where the person signs in next is decided by who they are, so a vendor goes back to the vendor portal.
+    return { ok: true, area: userId === null ? 'shop' : await signInAreaOf(userId) };
   } catch (error) {
     const requestId = randomUUID();
     Sentry.captureException(error, {
@@ -489,6 +490,47 @@ export async function changeOwnPasswordAction(input: {
   }
 }
 
+/** Which sign-in an account belongs to: the vendor portal, the back office (staff), or the shop. */
+export type SignInArea = 'vendor' | 'staff' | 'shop';
+
+async function signInAreaOf(userId: string): Promise<SignInArea> {
+  try {
+    const repo = new UserRepository();
+    const user = await repo.findById(userId);
+    if (user === null) return 'shop';
+    if (await repo.isStaffRoleKey(user.role)) return 'staff';
+    if ((user.role === 'vendor' || user.role === 'customer') && (await findPortalAccess(user.id)) !== null) return 'vendor';
+    return 'shop';
+  } catch {
+    return 'shop';
+  }
+}
+
+/**
+ * Signing in at the vendor portal. Only an account that belongs to a vendor business gets in; anyone else is signed out again at once and told
+ * why, so a shopper or a member of staff is never left signed in on the wrong side by this door.
+ */
+export async function vendorLoginAction(input: { email: string; password: string }): Promise<
+  | { ok: true; mustChangePassword: boolean }
+  | { ok: false; error: string; code?: 'EMAIL_NOT_VERIFIED' }
+> {
+  const res = await loginAction(input);
+  if (!res.ok) return res;
+  if (res.vendorId !== null && !res.isStaff) return { ok: true, mustChangePassword: res.mustChangePassword };
+  try {
+    await signOut({ redirect: false });
+  } catch {
+    /* the cookies are expired directly below */
+  }
+  await expireSessionCookies();
+  return {
+    ok: false,
+    error: res.isStaff
+      ? 'This is the vendor sign-in. Staff sign in from the main sign-in page.'
+      : 'This account is not linked to a vendor business. Ask the buyer to invite you, or sign in to the shop from the main sign-in page.',
+  };
+}
+
 export async function logoutAction(formData?: FormData): Promise<void> {
   try {
     await signOut({ redirect: false });
@@ -515,7 +557,7 @@ export async function logoutAction(formData?: FormData): Promise<void> {
   const target = typeof asked === 'string' ? asked : '';
   const inviteReturn = /^\/vendor\/invitations\/accept\?token=[A-Za-z0-9_-]{43}$/.test(target);
   // Only these places may be asked for: a fixed list, so the form cannot be used to send someone to another site.
-  redirect(target === '/login' || target === '/rider/sign-in' || inviteReturn ? target : '/');
+  redirect(target === '/login' || target === '/vendor/login' || target === '/rider/sign-in' || inviteReturn ? target : '/');
 }
 
 /**

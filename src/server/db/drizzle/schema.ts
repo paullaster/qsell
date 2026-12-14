@@ -11078,6 +11078,12 @@ export const vendors = pgTable(
     physicalCity: text('physical_city'),
     physicalCounty: text('physical_county'),
     physicalPostalCode: text('physical_postal_code'),
+    /** What the vendor typed when its county, town or city, or postal code, is not on the company's places lists; the list column is then left empty. */
+    physicalCountyOther: text('physical_county_other'),
+    physicalCityOther: text('physical_city_other'),
+    physicalTown: text('physical_town'),
+    physicalTownOther: text('physical_town_other'),
+    physicalPostalCodeOther: text('physical_postal_code_other'),
     postalAddress: text('postal_address'),
     registrationDate: date('registration_date', { mode: 'string' }),
     employeeCount: integer('employee_count'),
@@ -11213,6 +11219,45 @@ export const vendorEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('vendor_events_vendor_idx').on(t.vendorId, t.id)],
+);
+
+/** A rejected vendor's request to have its application looked at again, and what the buyer decided. One may be open per vendor. */
+export const vendorReviewRequests = pgTable(
+  'vendor_review_requests',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    vendorId: uuid('vendor_id')
+      .notNull()
+      .references(() => vendors.id, { onDelete: 'restrict' }),
+    message: text('message').notNull(),
+    /** open until the buyer decides, then reopened (the vendor may edit and send again) or upheld (the rejection stands). */
+    status: text('status').$type<'open' | 'reopened' | 'upheld'>().notNull().default('open'),
+    requestedBy: text('requested_by').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: text('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+  },
+  (t) => [
+    index('vendor_review_requests_vendor_idx').on(t.vendorId, t.requestedAt),
+    uniqueIndex('vendor_review_requests_one_open_uidx').on(t.vendorId).where(sql`${t.status} = 'open'`),
+    check('vendor_review_requests_text_chk', sql`char_length(${t.message}) BETWEEN 10 AND 2000 AND (${t.decisionNote} IS NULL OR char_length(${t.decisionNote}) <= 1000)`),
+    check('vendor_review_requests_decision_chk', sql`(${t.status} = 'open') = (${t.decidedAt} IS NULL)`),
+  ],
+);
+
+/** The evidence a vendor attached to a request for a second look. */
+export const vendorReviewRequestFiles = pgTable(
+  'vendor_review_request_files',
+  {
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => vendorReviewRequests.id, { onDelete: 'restrict' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => vendorFiles.id, { onDelete: 'restrict' }),
+  },
+  (t) => [primaryKey({ columns: [t.requestId, t.fileId] })],
 );
 
 export type VendorLedgerDocumentType = 'invoice' | 'credit_memo' | 'payment' | 'advance' | 'refund';
@@ -11423,6 +11468,8 @@ export const vendorBankAccounts = pgTable(
     accountLast4: text('account_last4').notNull(),
     accountHash: text('account_hash').notNull(),
     swift: text('swift'),
+    /** The bank's own code (the clearing or sort code), shown beside the SWIFT code. */
+    bankCode: text('bank_code'),
     status: text('status').$type<VendorBankStatus>().notNull().default('draft'),
     createdBy: text('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -11767,6 +11814,30 @@ export const prequalAnswers = pgTable(
     value: text('value').notNull(),
   },
   (t) => [primaryKey({ columns: [t.entryId, t.questionId] })],
+);
+
+/**
+ * The people named for a category: who may evaluate its applications and who may decide them. A category with nobody named in a role
+ * lets anyone holding the permission do that job; with people named, only they may, and each must also hold the permission.
+ */
+export const prequalCategoryPeople = pgTable(
+  'prequal_category_people',
+  {
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => procurementCategories.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<'evaluator' | 'approver'>().notNull(),
+    addedBy: text('added_by'),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.categoryId, t.userId, t.role] }),
+    index('prequal_category_people_role_idx').on(t.categoryId, t.role),
+    check('prequal_category_people_role_chk', sql`${t.role} IN ('evaluator', 'approver')`),
+  ],
 );
 
 export const prequalEvaluators = pgTable(

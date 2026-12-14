@@ -120,6 +120,9 @@ export const EN = {
   'report.vendor_reports.title': 'Vendor reports',
   'report.vendor_reports.question':
     'What have we committed to buy, how do suppliers perform, what have we bought and which suppliers need watching?',
+  'report.supplier_statement.title': 'Supplier statement',
+  'report.supplier_statement.question':
+    'What do we owe this supplier, what was invoiced and paid in the period, and which invoices are late?',
   'report.vendor_scorecards.title': 'Vendor scorecards',
   'report.vendor_scorecards.question':
     'Which suppliers deliver on time, with good quality and stable prices?',

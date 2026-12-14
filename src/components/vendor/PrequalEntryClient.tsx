@@ -82,7 +82,7 @@ function Entry({ view }: { view: View }) {
   const missing = view.documents.filter((d) => d.held === null);
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={view.categoryName} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={state.tone}>{state.label}</Chip>{r.validUntil === null ? null : <span>Qualified until {r.validUntil}</span>}</span>} actions={<Link href="/vendor/prequalification" className={buttonClass}>Back</Link>} />
       <Message notice={notice} />
       {view.description === null ? null : <p className="text-sm text-fg">{view.description}</p>}

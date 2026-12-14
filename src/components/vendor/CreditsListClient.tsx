@@ -31,7 +31,7 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Credit notes" intro="If you billed too much on an invoice, send a credit note for it. We check it and take it off what we owe you." actions={<><Link href="/vendor" className={buttonClass}>Back</Link><Link href="/vendor/credits/new" className={primaryClass}>New credit note</Link></>} />
       <Message notice={notice} />
       {rows.length === 0 ? <p className="text-sm text-fg-muted">You have not made a credit note yet.</p> : (

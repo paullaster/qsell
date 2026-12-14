@@ -253,3 +253,13 @@ This binds every person, agent, session and tool that works here, whichever mode
 4. **A failing test is never worked around.** It is fixed at its cause: the code if the code is wrong, the test if the screen was deliberately changed. A test is never skipped, loosened until it passes, or deleted to get green, and a change of a test says why.
 5. **Tests do not depend on each other or on what earlier runs left behind.** They make their own data with names of their own and look only at it, so they pass alone, in parallel and on a shared database.
 6. **The whole suite stays green.** Unit, integration, API and browser tests are run in full before a branch is pushed for review, and a red run on the branch is fixed before new work is added.
+
+## 25. Newest first by default, and the person may change it (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
+
+1. **Everything that is in an order is listed newest first by default**: lists of records, histories, audit trails, timelines, activity, notes, files, messages, requests and decisions. The thing a person most likely came to see is at the top without scrolling.
+2. **On an interactive screen the person can change the order.** Sortable heads on a list (`DataList`), and a plain "Newest first / Oldest first" control on a timeline or history (`Timeline`). The choice is the person's; the default returns on the next visit unless the screen keeps it for them.
+3. **Exports and downloads follow what is on the screen**, and a printed or emailed history is newest first unless it is a ledger that must read from the start (a statement, a journal), where the document says so in its title.
+4. **Documents with lines are the exception that proves the rule**: the lines of an order, an invoice or a count keep the order the person entered them in; what is newest-first is the list of those documents.
+5. **New screens are not finished** until their default order is newest first and, where the screen is interactive, the order can be changed. A screen found ordered the other way is brought up to this when it is touched.

@@ -28,7 +28,7 @@ export function VendorPortalNavigation({ role }: { role: VendorPortalRole }) {
   const visible = LINKS.filter((link) => link.roles === undefined || link.roles.includes(role));
   return (
     <nav aria-label="Vendor portal" className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-6xl flex-wrap gap-1 px-3 py-2 sm:px-4">
+      <div className="mx-auto flex w-[95%] flex-wrap gap-1 py-2">
         {visible.map((link) => {
           const active = link.href === '/vendor' ? pathname === link.href : pathname === link.href || pathname.startsWith(`${link.href}/`);
           return (

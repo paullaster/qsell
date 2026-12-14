@@ -1,0 +1,1 @@
+ALTER TABLE "vendor_bank_accounts" ADD COLUMN IF NOT EXISTS "bank_code" text;

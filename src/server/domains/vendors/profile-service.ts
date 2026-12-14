@@ -1,6 +1,10 @@
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
+  cities,
+  countries,
+  regions,
+  towns,
   vendorBankAccounts,
   vendorContacts,
   vendorDirectors,
@@ -140,6 +144,11 @@ export class VendorProfileService {
         physicalCity: v.physicalCity ?? '',
         physicalCounty: v.physicalCounty ?? '',
         physicalPostalCode: v.physicalPostalCode ?? '',
+        physicalCountyOther: v.physicalCountyOther ?? '',
+        physicalCityOther: v.physicalCityOther ?? '',
+        physicalTown: v.physicalTown ?? '',
+        physicalTownOther: v.physicalTownOther ?? '',
+        physicalPostalCodeOther: v.physicalPostalCodeOther ?? '',
         postalAddress: v.postalAddress ?? '',
         phone: v.phone ?? '',
       },
@@ -207,6 +216,80 @@ export class VendorProfileService {
     }
   }
 
+  /** The ids behind the names the vendor saved, so the form can narrow each list by the one above it. */
+  async placeContext(country: string, county: string, city: string): Promise<{ countryCode: string; regionId: string; cityId: string }> {
+    const none = { countryCode: '', regionId: '', cityId: '' };
+    const [c] = country.trim() === '' ? [] : await this.db.select({ code: countries.code }).from(countries).where(and(sql`lower(${countries.name}) = lower(${country.trim()})`, eq(countries.isActive, true)));
+    if (c === undefined) return none;
+    const [r] = county.trim() === '' ? [] : await this.db.select({ id: regions.id }).from(regions).where(and(eq(regions.countryCode, c.code), sql`lower(${regions.name}) = lower(${county.trim()})`, eq(regions.isActive, true)));
+    const [ci] = city.trim() === '' ? [] : await this.db.select({ id: cities.id }).from(cities).where(and(eq(cities.countryCode, c.code), sql`lower(${cities.name}) = lower(${city.trim()})`, eq(cities.isActive, true), r === undefined ? undefined : eq(cities.regionId, r.id))).limit(1);
+    return { countryCode: c.code, regionId: r?.id ?? '', cityId: ci?.id ?? '' };
+  }
+
+  /**
+   * The address must be the company's own places, the way Setup > Places keeps them: the country, then a county of it, a city of it (in that
+   * county when one is chosen), a town of that city, and a postal code of that city's towns. Where nothing on the lists fits, the vendor writes
+   * its own and it is kept in a column of its own, with the list column left empty. What the vendor already had and did not change is left
+   * alone, so an older entry never blocks an unrelated save.
+   */
+  private async checkedPlaces(
+    tx: Tx,
+    d: ProfileData,
+    was: { country: string | null; county: string | null; city: string | null; town: string | null; postal: string | null },
+  ) {
+    const same = (a: string, b: string | null) => b !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
+    const problems: Record<string, string> = {};
+    const country0 = d.country.trim();
+    const [c] = await tx.select({ code: countries.code, name: countries.name }).from(countries).where(and(sql`lower(${countries.name}) = lower(${country0})`, eq(countries.isActive, true)));
+    if (c === undefined && !same(country0, was.country)) problems.country = 'Choose the country from the list.';
+    const country = c?.name ?? country0;
+    // A value from the list wins; "Other" is kept only when nothing was chosen from the list, and the list column is then left empty.
+    const pick = (listed: string, other: string): { listed: string | null; other: string | null } => {
+      const l = listed.trim();
+      const o = other.trim();
+      if (l !== '') return { listed: l, other: null };
+      return { listed: null, other: o === '' ? null : o };
+    };
+    let county = pick(d.physicalCounty, d.physicalCountyOther);
+    let city = pick(d.physicalCity, d.physicalCityOther);
+    let town = pick(d.physicalTown, d.physicalTownOther);
+    let postal = pick(d.physicalPostalCode, d.physicalPostalCodeOther);
+    if (c !== undefined) {
+      let regionId: string | null = null;
+      let cityId: string | null = null;
+      if (county.listed !== null) {
+        const listed = county.listed;
+        const [m] = await tx.select({ id: regions.id, name: regions.name }).from(regions).where(and(eq(regions.countryCode, c.code), eq(regions.isActive, true), sql`lower(${regions.name}) = lower(${listed})`));
+        if (m !== undefined) {
+          county = { listed: m.name, other: null };
+          regionId = m.id;
+        } else if (!same(listed, was.county)) problems.physicalCounty = 'Choose the county from the list, or choose Other and write it.';
+      }
+      if (city.listed !== null) {
+        const listed = city.listed;
+        const [m] = await tx.select({ id: cities.id, name: cities.name }).from(cities).where(and(eq(cities.countryCode, c.code), eq(cities.isActive, true), sql`lower(${cities.name}) = lower(${listed})`, regionId === null ? undefined : eq(cities.regionId, regionId))).limit(1);
+        if (m !== undefined) {
+          city = { listed: m.name, other: null };
+          cityId = m.id;
+        } else if (!same(listed, was.city)) problems.physicalCity = 'Choose the city from the list, or choose Other and write it.';
+      }
+      if (town.listed !== null) {
+        const listed = town.listed;
+        const [m] = cityId === null ? [] : await tx.select({ name: towns.name }).from(towns).where(and(eq(towns.cityId, cityId), eq(towns.isActive, true), sql`lower(${towns.name}) = lower(${listed})`));
+        if (m !== undefined) town = { listed: m.name, other: null };
+        else if (!same(listed, was.town)) problems.physicalTown = 'Choose the town from the list, or choose Other and write it.';
+      }
+      if (postal.listed !== null) {
+        const listed = postal.listed;
+        const [m] = cityId === null ? [] : await tx.select({ code: towns.postalCode }).from(towns).where(and(eq(towns.cityId, cityId), eq(towns.isActive, true), sql`lower(${towns.postalCode}) = lower(${listed})`)).limit(1);
+        if (m !== undefined) postal = { listed: m.code, other: null };
+        else if (!same(listed, was.postal)) problems.physicalPostalCode = 'Choose the postal code from the list, or choose Other and write it.';
+      }
+    }
+    if (Object.keys(problems).length > 0) throw new ProfileError('INVALID', Object.values(problems)[0] ?? 'Check the address.', problems);
+    return { country, county: county.listed, city: city.listed, town: town.listed, postal: postal.listed, countyOther: county.other, cityOther: city.other, townOther: town.other, postalOther: postal.other };
+  }
+
   async saveProfile(actor: PortalActor, d: ProfileData): Promise<void> {
     const problems = checkProfile(d);
     if (Object.keys(problems).length > 0) throw new ProfileError('INVALID', Object.values(problems)[0] ?? 'Check the form.', problems);
@@ -215,19 +298,25 @@ export class VendorProfileService {
         if ((v.status === 'active' || v.status === 'suspended') && d.vendorType !== v.vendorType) {
           throw new ProfileError('NOT_EDITABLE', 'Your business type was verified during onboarding. Contact the buyer to change it.');
         }
+        const place = await this.checkedPlaces(tx, d, { country: v.country, county: v.physicalCounty, city: v.physicalCity, town: v.physicalTown, postal: v.physicalPostalCode });
         await tx
         .update(vendors)
         .set({
           vendorType: d.vendorType,
           tradingName: t(d.tradingName),
-          country: d.country.trim(),
+          country: place.country,
           description: d.description.trim(),
           yearEstablished: n(d.yearEstablished),
           website: t(d.website),
           physicalStreet: d.physicalStreet.trim(),
-          physicalCity: d.physicalCity.trim(),
-          physicalCounty: t(d.physicalCounty),
-          physicalPostalCode: t(d.physicalPostalCode),
+          physicalCity: place.city,
+          physicalCounty: place.county,
+          physicalPostalCode: place.postal,
+          physicalCityOther: place.cityOther,
+          physicalTown: place.town,
+          physicalTownOther: place.townOther,
+          physicalCountyOther: place.countyOther,
+          physicalPostalCodeOther: place.postalOther,
           postalAddress: t(d.postalAddress),
           phone: d.phone.trim(),
         })
@@ -332,6 +421,7 @@ export class VendorProfileService {
         accountLast4: number.slice(-4),
         accountHash: fingerprintSecret(number),
         swift: kind === 'bank' ? (t(b.swift)?.toUpperCase() ?? null) : null,
+        bankCode: kind === 'bank' ? (t(b.bankCode ?? '')?.toUpperCase() ?? null) : null,
         status: 'draft',
         createdBy: actor.userId,
       });

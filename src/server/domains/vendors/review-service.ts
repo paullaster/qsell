@@ -1,6 +1,6 @@
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { reasonCodes, vendorBankAccounts, vendorDocuments, vendorDocumentTypes, vendorEvents, vendorProfileVersions, vendors } from '@/server/db/drizzle/schema';
+import { reasonCodes, users, vendorBankAccounts, vendorDocuments, vendorDocumentTypes, vendorEvents, vendorProfileVersions, vendors } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { isSection, sectionLabel, type Section } from '@/lib/vendor-profile';
 import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
@@ -84,6 +84,31 @@ export class VendorReviewService {
     });
   }
 
+  /**
+   * Checks many of one vendor's documents in one step (a vendor may send hundreds). Each is its own decision with its own history line;
+   * one that cannot be decided (already replaced, expired) is reported by id and never stops the rest.
+   */
+  async verifyMany(ctx: FinanceContext, vendorId: string, documentIds: string[], verdict: 'valid' | 'invalid', note: string): Promise<{ done: number; failed: { id: string; reason: string }[] }> {
+    const ids = [...new Set(documentIds)];
+    if (ids.length === 0) throw new FinanceError('INVALID', 'Choose at least one document.');
+    if (ids.length > 500) throw new FinanceError('INVALID', 'Check 500 documents at most at once.');
+    if (verdict === 'invalid' && !has(trimToNull(note))) throw new FinanceError('NOTE_REQUIRED', 'Say what is wrong with the documents, so the vendor can replace them.');
+    const own = await this.db.select({ id: vendorDocuments.id }).from(vendorDocuments).innerJoin(vendors, eq(vendors.id, vendorDocuments.vendorId)).where(and(eq(vendors.companyId, ctx.companyId), eq(vendorDocuments.vendorId, vendorId), inArray(vendorDocuments.id, ids)));
+    const ours = new Set(own.map((d) => d.id));
+    const failed: { id: string; reason: string }[] = ids.filter((id) => !ours.has(id)).map((id) => ({ id, reason: 'That document does not belong to this vendor.' }));
+    let done = 0;
+    for (const id of ids.filter((x) => ours.has(x))) {
+      try {
+        await this.verifyDocument(ctx, id, verdict, note);
+        done += 1;
+      } catch (error) {
+        if (!(error instanceof FinanceError)) throw error;
+        failed.push({ id, reason: error.message });
+      }
+    }
+    return { done, failed };
+  }
+
   /** Makes the vendor active: every required document must be verified, the vendor gets its number, and its bank accounts go live. */
   async approve(ctx: FinanceContext, vendorId: string): Promise<{ number: string }> {
     const done = await this.db.transaction(async (tx) => {
@@ -139,13 +164,51 @@ export class VendorReviewService {
     await this.notify?.refused(vendorId, checked.text ?? REJECTION_REASONS.find((r) => r.code === checked.code)?.description ?? 'Not accepted');
   }
 
+  /** The names of the people who decided, in one query, for screens that say who. A person who no longer exists is simply left out. */
+  async names(ids: readonly (string | null)[]): Promise<Map<string, string>> {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const wanted = [...new Set(ids.filter((i): i is string => i !== null && uuid.test(i)))];
+    if (wanted.length === 0) return new Map();
+    const rows = await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, wanted));
+    return new Map(rows.map((r) => [r.id, r.name]));
+  }
+
+  /** The words of each reason code the company uses, so a screen never shows VENDOR_FAILED_CHECKS. */
+  async reasonWords(companyId: string, codes: readonly (string | null)[]): Promise<Map<string, string>> {
+    const wanted = [...new Set(codes.filter((c): c is string => c !== null))];
+    if (wanted.length === 0) return new Map();
+    const rows = await this.db.select({ code: reasonCodes.code, description: reasonCodes.description }).from(reasonCodes).where(and(eq(reasonCodes.companyId, companyId), inArray(reasonCodes.code, wanted)));
+    return new Map(rows.map((r) => [r.code, r.description]));
+  }
+
   /** Vendors waiting for a person: submitted and under review, oldest submission first. */
   async queue(companyId: string) {
-    return await this.db
-      .select({ id: vendors.id, legalName: vendors.legalName, status: vendors.status, submittedAt: vendors.submittedAt, reviewerId: vendors.reviewerId })
+    const rows = await this.db
+      .select({
+        id: vendors.id,
+        legalName: vendors.legalName,
+        tradingName: vendors.tradingName,
+        vendorType: vendors.vendorType,
+        country: vendors.country,
+        email: vendors.email,
+        status: vendors.status,
+        submittedAt: vendors.submittedAt,
+        reviewerId: vendors.reviewerId,
+      })
       .from(vendors)
-      .where(and(eq(vendors.companyId, companyId), or(eq(vendors.status, 'profile_submitted'), eq(vendors.status, 'under_review'))))
-      .orderBy(vendors.submittedAt)
-      .limit(100);
+      .where(and(eq(vendors.companyId, companyId), or(eq(vendors.status, 'profile_submitted'), eq(vendors.status, 'under_review'), and(eq(vendors.status, 'rejected'), sql`exists (select 1 from vendor_review_requests r where r.vendor_id = ${vendors.id} and r.status = 'open')`))))
+      .orderBy(desc(vendors.submittedAt))
+      .limit(500);
+    // How far each document check has got, in one query for the whole queue.
+    const counts =
+      rows.length === 0
+        ? []
+        : await this.db
+            .select({ vendorId: vendorDocuments.vendorId, total: sql<number>`count(*)::int`, verified: sql<number>`count(*) filter (where ${vendorDocuments.status} = 'valid')::int` })
+            .from(vendorDocuments)
+            .where(and(inArray(vendorDocuments.vendorId, rows.map((r) => r.id)), ne(vendorDocuments.status, 'replaced')))
+            .groupBy(vendorDocuments.vendorId);
+    const byVendor = new Map(counts.map((c) => [c.vendorId, c]));
+    return rows.map((r) => ({ ...r, documents: byVendor.get(r.id)?.total ?? 0, verified: byVendor.get(r.id)?.verified ?? 0 }));
   }
 }
