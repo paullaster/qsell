@@ -13,6 +13,8 @@ const MAX_QUESTIONS = 40;
  * The categories vendors can be qualified for, with their questions and required documents (design doc §7.1). Questions and
  * documents can change only while a category is a draft (the database refuses it otherwise): vendors apply under those terms.
  */
+export const DECISION_RULE_WORDS = 'Changing who may decide needs its own permission: “Switch on or off the rule that someone who evaluated an application may not decide it”. Ask the person who manages roles.';
+
 export class CategoryService {
   constructor(private readonly db: DrizzleDb) {}
 
@@ -59,17 +61,14 @@ export class CategoryService {
   }
 
   /**
-   * Creates or updates a category. `mayChangeDecisionRule` says whether the caller holds the permission to set the four-eyes rule; the
-   * rule is left as it is, or refused when it is being set to something other than what it is, for a caller who does not.
+   * Creates or updates a category. An update never touches the four-eyes rule (that is set on its own, see `setFourEyes`); a new category
+   * takes the rule from the form unless `mayChangeDecisionRule` is false, in which case it may only start with the rule on.
    */
   async save(companyId: string, id: string | null, f: CategoryForm, opts: { mayChangeDecisionRule?: boolean } = {}): Promise<{ id: string }> {
     const problems = checkCategory(f, id === null);
     const first = Object.values(problems)[0];
     if (has(first)) throw new FinanceError('INVALID', first);
-    if (opts.mayChangeDecisionRule === false) {
-      const [current] = id === null ? [] : await this.db.select({ fourEyes: procurementCategories.fourEyes }).from(procurementCategories).where(and(eq(procurementCategories.companyId, companyId), eq(procurementCategories.id, id)));
-      if (f.fourEyes !== (current?.fourEyes ?? true)) throw new FinanceError('NOT_PERMITTED', 'Changing who may decide needs its own permission: “Switch on or off the rule that someone who evaluated an application may not decide it”. Ask the person who manages roles.');
-    }
+    if (id === null && opts.mayChangeDecisionRule === false && !f.fourEyes) throw new FinanceError('NOT_PERMITTED', DECISION_RULE_WORDS);
     const parentId = await this.ensureParent(companyId, id, f.parentId);
     const values = {
       name: f.name.trim(),
@@ -96,13 +95,19 @@ export class CategoryService {
       if (row === undefined) throw new FinanceError('NOT_FOUND', 'That category does not exist.');
       // What a vendor applied under is fixed: the pass mark and validity move only while nobody can have applied. Who may decide is the
       // buyer's own control and can be changed at any time.
-      const terms = row.status === 'draft' ? {} : { validityMonths: undefined, passMarkPercent: undefined };
+      const terms = row.status === 'draft' ? { fourEyes: undefined } : { validityMonths: undefined, passMarkPercent: undefined, fourEyes: undefined };
       await this.db.update(procurementCategories).set({ ...values, ...terms }).where(eq(procurementCategories.id, id));
       return { id };
     } catch (error) {
       if (isUniqueViolation(error)) throw new FinanceError('DUPLICATE', 'A category with this code already exists.');
       throw error;
     }
+  }
+
+  /** Switches the four-eyes rule on or off. The caller must hold the permission for it, which the action checks. */
+  async setFourEyes(companyId: string, categoryId: string, on: boolean): Promise<void> {
+    const [row] = await this.db.update(procurementCategories).set({ fourEyes: on, updatedAt: new Date() }).where(and(eq(procurementCategories.companyId, companyId), eq(procurementCategories.id, categoryId))).returning({ id: procurementCategories.id });
+    if (row === undefined) throw new FinanceError('NOT_FOUND', 'That category does not exist.');
   }
 
   private async draft(companyId: string, categoryId: string): Promise<void> {
