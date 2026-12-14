@@ -27,6 +27,8 @@ async function signInAndChoosePassword(page: Page, email: string, first: string,
   await page.getByLabel('Password', { exact: true }).fill(first);
   await page.getByRole('button', { name: /^Sign in/ }).click();
   await expect(page).toHaveURL(/change-password/, { timeout: 90_000 });
+  // Filled only once the form is alive: sent before that, the browser would submit it as a plain page request.
+  await expect.poll(() => page.getByLabel('Temporary password').evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))).catch(() => false), { timeout: 90_000 }).toBe(true);
   await page.getByLabel('Temporary password').fill(first);
   await page.getByLabel('New password', { exact: true }).fill(own);
   await page.getByLabel('Confirm new password').fill(own);

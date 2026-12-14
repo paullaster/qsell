@@ -32,7 +32,7 @@ test.describe('posting groups', () => {
     await again.getByLabel('Code').fill(code);
     await again.getByLabel('Name').fill('Same code again');
     await again.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('alert')).toContainText('already a group');
+    await expect(page.locator('p[role="alert"]').first()).toContainText('already a group');
     await noHorizontalScroll(page);
   });
 });
