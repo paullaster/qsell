@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { use, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { use, useEffect, useRef, useState } from 'react';
 import { onCreated } from '@/components/ui/autocomplete/created-events';
 import { listVendorsAction } from '@/server/domains/vendors/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -32,8 +32,17 @@ function Chips({ row }: { row: Row }) {
 
 function VendorsView({ initial }: { initial: Page }) {
   const router = useRouter();
-  // A vendor added from this list is opened at once.
-  useEffect(() => onCreated('vendor', (vendor) => router.push(`/admin/vendors/${vendor.id}`)), [router]);
+  const pathname = usePathname();
+  const added = useRef<string | null>(null);
+  useEffect(() => onCreated('vendor', (vendor) => { added.current = vendor.id; }), []);
+  // A vendor added from this list is opened once the window that made it has closed over the list.
+  useEffect(() => {
+    if (added.current !== null && pathname === '/admin/vendors') {
+      const id = added.current;
+      added.current = null;
+      router.push(`/admin/vendors/${id}`);
+    }
+  }, [pathname, router]);
   const [rows, setRows] = useState<Row[]>(initial.rows);
   const [next, setNext] = useState(initial.next);
   const [status, setStatus] = useState<Choice | null>(null);

@@ -17,7 +17,7 @@ test.describe('opening an order', () => {
     await page.getByLabel('Find a sales order').fill(number);
     const row = page.getByTestId('sales-order').filter({ hasText: number });
     await expect(row).toHaveCount(1, { timeout: 30_000 });
-    const open = row.getByRole('link', { name: `Open order ${number}` });
+    const open = row.locator('a[href^="/admin/orders/view/"]').first();
     const href = (await open.getAttribute('href')) ?? '';
     expect(href).toMatch(/^\/admin\/orders\/view\/[\w-]+$/);
     await expect(async () => {

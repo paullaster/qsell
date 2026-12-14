@@ -142,10 +142,6 @@ function NewReceiptView({ baseCurrency, presetCustomer, wallet }: { baseCurrency
         </section>
 
         <section aria-label="Where the money goes" className={`${cardClass} space-y-3`}>
-          {deposit ? (
-            <p className="text-sm text-fg-muted">An advance deposit is kept whole on the customer&apos;s account. It settles no invoice.</p>
-          ) : (
-            <>
               <div role="radiogroup" aria-label="How to settle invoices" className={`grid grid-cols-1 gap-2 sm:grid-cols-2 ${modes.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
                 {modes.map((m) => (
                   <label key={m.id} className={`flex min-h-10 cursor-pointer flex-col gap-0.5 rounded-xl border px-3 py-2 text-left ${picked === m.id ? 'border-indigo-500 bg-indigo-500/10' : 'border-line bg-surface hover:bg-hover'}`}>
@@ -158,8 +154,9 @@ function NewReceiptView({ baseCurrency, presetCustomer, wallet }: { baseCurrency
                 ))}
               </div>
 
-              {allocate === 'choose' && customer === null ? <p className="text-sm text-fg-muted">Choose the customer first.</p> : null}
-              {allocate === 'choose' && customer !== null ? (
+              {deposit ? <p className="text-sm text-fg-muted">An advance deposit is kept whole on the customer&apos;s account. It settles no invoice.</p> : null}
+              {!deposit && allocate === 'choose' && customer === null ? <p className="text-sm text-fg-muted">Choose the customer first.</p> : null}
+              {!deposit && allocate === 'choose' && customer !== null ? (
                 <div className="space-y-3">
                   <label className="flex min-h-10 items-center gap-2 text-sm text-fg">
                     <input type="checkbox" checked={restOldest} onChange={(e) => setRestOldest(e.target.checked)} className="h-4 w-4" />
@@ -168,8 +165,6 @@ function NewReceiptView({ baseCurrency, presetCustomer, wallet }: { baseCurrency
                   <InvoiceAllocator customerId={customer.id} available={amount === '' ? '0' : amount} currency={currency} amounts={typed} onAmounts={setTyped} onLoaded={setOpen} auto={plan.auto} scrollList compact />
                 </div>
               ) : null}
-            </>
-          )}
 
           {traits?.requiresEvidence === true ? (
             <p className="flex items-start gap-2 text-sm text-amber-700">

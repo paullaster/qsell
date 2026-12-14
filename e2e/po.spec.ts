@@ -27,7 +27,7 @@ test.describe('staff write an order', () => {
     await pick(page, free.getByRole('combobox', { name: 'Unit' }), 'PCS', /PCS/);
     await free.getByLabel('Unit price').fill('1000');
     await free.getByRole('button', { name: 'Add' }).click();
-    const line = page.getByTestId('lines-table').locator('[data-line]').first();
+    const line = page.getByTestId('lines-table').locator('[data-line]:visible').first();
     await expect(line).toBeVisible({ timeout: 30_000 });
     // The tax is one of the company's own, chosen from a list; nothing is typed for it.
     await pick(page, line.getByRole('combobox', { name: 'Tax of line 1' }), 'VAT', /16/);
@@ -59,7 +59,7 @@ test.describe('a line for a stock item', () => {
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
     // The item is found by its name or code; its unit, the price last paid and its tax come with it.
     await pick(page, page.getByRole('combobox', { name: 'Add a stock item' }), po.productName ?? '', new RegExp(po.productName ?? ''));
-    const line = page.getByTestId('lines-table').locator('[data-line]').first();
+    const line = page.getByTestId('lines-table').locator('[data-line]:visible').first();
     const unit = line.getByRole('combobox', { name: 'Unit of line 1' });
     await expect(line.getByLabel(/Unit price of line 1/)).toHaveValue('10.00', { timeout: 30_000 });
     // Only this item's units are offered; a case of 5 costs five times as much once the price follows.
@@ -97,7 +97,7 @@ test.describe('approving, sending and confirming', () => {
       await noHorizontalScroll(v);
       await v.getByRole('link', { name: /PO-\d{4}-\d{5}/ }).click();
       await expect(v.getByRole('heading', { name: /Order PO-/, level: 2 })).toBeVisible({ timeout: 60_000 });
-      await expect(v.getByText('Inverter 5kW').locator('visible=true').first()).toBeVisible();
+      await expect(v.getByText('Inverter 5kW').filter({ visible: true }).first()).toBeVisible();
       await expect(v.getByText(/^Total: 4,?890\.00 KES/)).toBeVisible();
       await v.getByRole('button', { name: 'Confirm this order' }).click();
       await expect(v.getByText('Thank you. The order is confirmed.')).toBeVisible({ timeout: 30_000 });
@@ -195,8 +195,8 @@ test.describe('making orders from an award', () => {
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(/Made from request RFQ-/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByLabel('What line 1 is')).toHaveValue('Inverter 5kW');
-    await expect(page.getByLabel(/^Unit price of line 1/)).toHaveValue('950.00');
-    await expect(page.getByLabel('Quantity of line 1')).toHaveValue('4.000');
+    await expect(page.getByLabel(/^Unit price of line 1/).filter({ visible: true })).toHaveValue('950.00');
+    await expect(page.getByLabel('Quantity of line 1').filter({ visible: true })).toHaveValue('4.000');
     await noHorizontalScroll(page);
   });
 });

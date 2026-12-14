@@ -117,8 +117,11 @@ async function main(): Promise<void> {
     costPrice: '120',
     taxRate: '0',
     isTaxInclusive: true,
-    stockQuantity: 0,
+    stockQuantity: 40,
   });
+  // The old counter and its journal say 40 too, as they would for stock that was received: a check of the whole company finds the
+  // old and the new side agreeing about this item.
+  await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: cardItemId, productName: 'Card tea 250g', changeAmount: 40, previousStock: 0, newStock: 40, changeType: 'restock', referenceId: 'card-tea' });
   // A box of 12 for the carton price tests (the standard units include BOX).
   const boxUnit = (await db.select().from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.code, 'BOX'))).at(0);
   if (boxUnit === undefined) throw new Error('e2e seed: the standard units are missing');

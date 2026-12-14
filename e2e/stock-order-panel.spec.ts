@@ -52,7 +52,7 @@ test.describe('where an order’s stock is held', () => {
     await expect(panel.getByText(new RegExp(`The stock for ${product.name} is now held at`))).toBeVisible({ timeout: 30_000 });
 
     // The history of the line shows both holds.
-    await expect(line.locator('li[data-state="released"]')).toContainText('Given back 3 at MAIN', { timeout: 30_000 });
+    await expect(line.locator('li[data-state="released"]')).toContainText(/Given back 3\s*PCS at MAIN/, { timeout: 30_000 });
     await expect(line.locator('li[data-state="released"]')).toContainText('re-sourced: The customer collects from there');
     await expect(line.locator('li[data-state="held"]')).toContainText(new RegExp(`Held 3\\s*PCS at ${otherCode}`));
     await expect(line.locator('li[data-state="held"]')).toContainText('Moved here by a person, from MAIN: The customer collects from there');
