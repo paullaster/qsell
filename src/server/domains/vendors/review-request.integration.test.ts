@@ -196,4 +196,22 @@ describe.skipIf(!has(url))('a rejected vendor asks for a second look (database)'
       ),
     ).toBe('NOT_FOUND');
   });
+  const pdf = (name: string) => ({ originalName: name, data: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n') });
+
+  it('keeps the evidence with the request, and refuses a bad file or too many without leaving a request behind', async () => {
+    const { vendorId, me } = await rejectedVendor();
+    expect(await refused(c.vendorReviewRequests.submit(me, 'We renewed the tax certificate last week.', [{ originalName: 'notes.txt', data: Buffer.from('not a document') }]))).toBe('FILE_REJECTED');
+    expect(await refused(c.vendorReviewRequests.submit(me, 'We renewed the tax certificate last week.', Array.from({ length: 6 }, (_, i) => pdf(`f${String(i)}.pdf`))))).toBe('INVALID');
+    expect(await c.vendorReviewRequests.forVendor(vendorId)).toHaveLength(0);
+    await c.vendorReviewRequests.submit(me, 'We renewed the tax certificate last week.', [pdf('certificate.pdf'), pdf('letter.pdf')]);
+    const [row] = await c.vendorReviewRequests.forVendor(vendorId);
+    expect(row?.files.map((f) => f.fileName).sort()).toEqual(['certificate.pdf', 'letter.pdf']);
+  });
+
+  it('does not keep files when the request itself is refused', async () => {
+    const { vendorId, me } = await rejectedVendor('registered');
+    expect(await refused(c.vendorReviewRequests.submit(me, 'We renewed the tax certificate last week.', [pdf('certificate.pdf')]))).toBe('NOT_REJECTED');
+    const { eq } = await import('drizzle-orm');
+    expect(await db.select({ id: schema.vendorFiles.id }).from(schema.vendorFiles).where(eq(schema.vendorFiles.vendorId, vendorId))).toHaveLength(0);
+  });
 });

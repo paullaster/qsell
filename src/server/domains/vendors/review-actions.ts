@@ -53,7 +53,7 @@ export async function vendorReviewAction(vendorId: string) {
         }),
       versions: loaded.versions.map((x) => ({ version: x.version, submittedAt: x.submittedAt.toISOString(), decision: x.decision, decidedAt: x.decidedAt?.toISOString() ?? null, reasonCode: x.reasonCode, comment: x.comment, sectionNotes: x.sectionNotes })),
       sections: SECTIONS.map((s) => ({ id: s.id, label: s.label })),
-      requests: (await container.vendorReviewRequests.forVendor(vid)).map((r) => ({ id: r.id, message: r.message, status: r.status, requestedAt: r.requestedAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null, decisionNote: r.decisionNote })),
+      requests: (await container.vendorReviewRequests.forVendor(vid)).map((r) => ({ id: r.id, message: r.message, status: r.status, requestedAt: r.requestedAt.toISOString(), decidedAt: r.decidedAt?.toISOString() ?? null, decisionNote: r.decisionNote, files: r.files })),
       can: { review: canReview, approve: canApprove, reject: canReject, requestRevision: canRevise, verify: canVerify, viewDocuments: canView },
     };
   });

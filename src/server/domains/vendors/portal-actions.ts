@@ -11,8 +11,6 @@ import { has } from '@/lib/values';
 import { clientAddress, waitMessage } from '@/lib/rate-limit';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { PortalAccessError } from './portal-session';
-import { FinanceError } from '@/server/domains/finance/errors';
-import { ProfileError } from './profile-service';
 import { portal } from './portal-runner';
 import { auth } from '@/auth';
 import { UserRepository } from '@/server/domains/auth/user-repository';
@@ -139,19 +137,8 @@ export async function portalOverviewAction() {
       supportEmail: company.email,
       standingReason: standing?.reasonText ?? null,
       sections: profile?.statuses ?? null,
-      reviewRequest: latest === undefined ? null : { status: latest.status, message: latest.message, requestedAt: latest.requestedAt.toISOString(), decidedAt: latest.decidedAt?.toISOString() ?? null, decisionNote: latest.decisionNote },
+      reviewRequest: latest === undefined ? null : { status: latest.status, message: latest.message, requestedAt: latest.requestedAt.toISOString(), decidedAt: latest.decidedAt?.toISOString() ?? null, decisionNote: latest.decisionNote, files: latest.files },
     };
   });
 }
 
-/** A rejected vendor asks for its application to be looked at again. */
-export async function requestReviewAction(message: unknown) {
-  return await portal('request_review', async (me) => {
-    try {
-      await getContainer().vendorReviewRequests.submit(me, typeof message === 'string' ? message : '');
-    } catch (error) {
-      if (error instanceof FinanceError) throw new ProfileError(error.code, error.message);
-      throw error;
-    }
-  }, 'vendor_submit');
-}

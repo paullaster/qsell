@@ -11246,6 +11246,20 @@ export const vendorReviewRequests = pgTable(
   ],
 );
 
+/** The evidence a vendor attached to a request for a second look. */
+export const vendorReviewRequestFiles = pgTable(
+  'vendor_review_request_files',
+  {
+    requestId: uuid('request_id')
+      .notNull()
+      .references(() => vendorReviewRequests.id, { onDelete: 'restrict' }),
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => vendorFiles.id, { onDelete: 'restrict' }),
+  },
+  (t) => [primaryKey({ columns: [t.requestId, t.fileId] })],
+);
+
 export type VendorLedgerDocumentType = 'invoice' | 'credit_memo' | 'payment' | 'advance' | 'refund';
 
 /**

@@ -94,7 +94,7 @@ function VendorReviewPanel({ vendorId, view }: { vendorId: string; view: View })
 
   return (
     <div className="space-y-4">
-      {view.requests.length === 0 ? null : <ReviewRequests vendorId={vendorId} requests={view.requests} canDecide={view.can.review} />}
+      {view.requests.length === 0 ? null : <ReviewRequests vendorId={vendorId} requests={view.requests} canDecide={view.can.review} canView={view.can.viewDocuments} />}
       <section aria-label="Application" className={cardClass}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-fg-strong">Application</h3>
@@ -206,7 +206,7 @@ function VendorReviewPanel({ vendorId, view }: { vendorId: string; view: View })
 type Requests = View['requests'];
 
 /** What a rejected vendor wrote when it asked for a second look, with the two answers the buyer can give. */
-function ReviewRequests({ vendorId, requests, canDecide }: { vendorId: string; requests: Requests; canDecide: boolean }) {
+function ReviewRequests({ vendorId, requests, canDecide, canView }: { vendorId: string; requests: Requests; canDecide: boolean; canView: boolean }) {
   const when = useWhen();
   const uid = useId();
   const router = useRouter();
@@ -236,6 +236,11 @@ function ReviewRequests({ vendorId, requests, canDecide }: { vendorId: string; r
           <li key={r.id} className="rounded-lg border border-line p-3">
             <p className="text-xs text-fg-muted">Asked {when(r.requestedAt)}{r.decidedAt === null ? '' : ` · ${r.status === 'reopened' ? 'Opened again' : 'Rejection kept'} ${when(r.decidedAt)}`}</p>
             <p className="mt-1 whitespace-pre-line text-fg">{r.message}</p>
+            {r.files.length === 0 ? null : (
+              <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Evidence attached">
+                {r.files.map((f) => <li key={f.id}>{canView ? <a href={`/api/admin/vendors/files/${f.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 hover:underline">{f.fileName}</a> : f.fileName}</li>)}
+              </ul>
+            )}
             {r.decisionNote === null ? null : <p className="mt-1 text-fg-muted">Our reply: {r.decisionNote}</p>}
           </li>
         ))}

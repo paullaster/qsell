@@ -940,7 +940,7 @@ export function getContainer(): AppContainer {
     places: new PlacesService(drizzleDb),
     vendorProfile: vendorProfileService,
     vendorReview: new VendorReviewService(drizzleDb, vendors, reasonCodes, vendorNotifier),
-    vendorReviewRequests: new VendorReviewRequestService(drizzleDb, vendorNotifier),
+    vendorReviewRequests: new VendorReviewRequestService(drizzleDb, vendorFiles, vendorNotifier),
     vendorFiles,
     vendorNotifier,
     vendorBank: new VendorBankChangeService(drizzleDb, vendorNotifier),

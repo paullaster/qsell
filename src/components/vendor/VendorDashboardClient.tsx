@@ -5,10 +5,10 @@ import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useModalKeys } from '@/components/ui/useModalKeys';
 import { useWhen } from '@/components/business-time';
-import { requestReviewAction, type portalOverviewAction } from '@/server/domains/vendors/portal-actions';
+import type { portalOverviewAction } from '@/server/domains/vendors/portal-actions';
 import { VENDOR_BLOCK, VENDOR_STATUS } from '@/lib/vendor-forms';
 import { SECTIONS } from '@/lib/vendor-profile';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { Chip, LoadFailed, Message, PageHeader, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 const TONE = { not_started: 'gray', draft: 'amber', complete: 'green' } as const;
 const WORDS = { not_started: 'Not started', draft: 'In progress', complete: 'Complete' } as const;
@@ -154,24 +154,48 @@ function ClosedApplication({ v }: { v: Overview }) {
   const when = useWhen();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const dialogRef = useModalKeys<HTMLElement>(() => setOpen(false));
   const asked = v.reviewRequest;
   const waiting = asked?.status === 'open';
   const canAsk = v.status === 'rejected' && v.yourRole === 'owner' && !waiting;
+  const addFiles = (picked: FileList | null) => {
+    if (picked === null) return;
+    const next = [...files];
+    let refused: string | null = null;
+    for (const f of Array.from(picked)) {
+      if (!EVIDENCE_TYPES.has(f.type)) refused = `${f.name}: use a PDF, or a JPEG, PNG or WebP picture.`;
+      else if (f.size > EVIDENCE_MAX) refused = `${f.name} is larger than 10 MB.`;
+      else if (next.length >= EVIDENCE_COUNT) refused = `Attach ${String(EVIDENCE_COUNT)} files at most.`;
+      else next.push(f);
+    }
+    setFiles(next);
+    setNotice(refused === null ? null : { kind: 'error', text: refused });
+  };
   const send = async () => {
     setBusy(true);
     setNotice(null);
-    const res = await attempt(requestReviewAction(message));
-    setBusy(false);
-    if (!res.ok) {
-      setNotice({ kind: 'error', text: res.error });
-      return;
+    const body = new FormData();
+    body.set('message', message);
+    for (const f of files) body.append('files', f);
+    try {
+      const response = await fetch('/api/vendor/review-request', { method: 'POST', body });
+      const result = (await response.json()) as { ok: boolean; error?: string };
+      if (!result.ok) {
+        setNotice({ kind: 'error', text: result.error ?? 'The request could not be sent. Please try again.' });
+        return;
+      }
+      setOpen(false);
+      setMessage('');
+      setFiles([]);
+      router.refresh();
+    } catch {
+      setNotice({ kind: 'error', text: 'The request could not be sent. Check your connection and try again.' });
+    } finally {
+      setBusy(false);
     }
-    setOpen(false);
-    setMessage('');
-    router.refresh();
   };
   return (
     <section aria-label="Your application" className="space-y-3 rounded-xl border border-red-500/30 bg-red-500/5 p-4">
@@ -184,6 +208,11 @@ function ClosedApplication({ v }: { v: Overview }) {
           </p>
           {asked.decisionNote === null ? null : <p className="mt-1 text-fg">{asked.decisionNote}</p>}
           <p className="mt-1 text-xs text-fg-muted">You wrote: {asked.message}</p>
+          {asked.files.length === 0 ? null : (
+            <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Files you attached">
+              {asked.files.map((f) => <li key={f.id}><a href={`/api/vendor/files/${f.id}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 hover:underline">{f.fileName}</a></li>)}
+            </ul>
+          )}
         </div>
       )}
       {canAsk ? <div><button type="button" className={primaryClass} onClick={() => { setNotice(null); setOpen(true); }}>{asked === null ? 'Ask for a review' : 'Ask again'}</button></div> : null}
@@ -200,6 +229,24 @@ function ClosedApplication({ v }: { v: Overview }) {
                 <textarea id="review-message" value={message} onChange={(e) => setMessage(e.target.value)} rows={5} maxLength={2000} className={fieldClass} />
                 <p className="mt-1 text-xs text-fg-muted">{message.trim().length} of 2000</p>
               </div>
+              <div>
+                <label htmlFor="review-files" className="block text-xs font-semibold text-fg-muted">Evidence (optional)</label>
+                <label htmlFor="review-files" className="mt-1 flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line p-3 text-center text-sm hover:border-indigo-400" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
+                  <span className="font-semibold text-fg-strong">Drop files here or choose them</span>
+                  <span className="text-xs text-fg-muted">A renewed certificate, a letter, a screenshot. PDF, JPEG, PNG or WebP, up to 10 MB each, 5 files at most.</span>
+                  <input id="review-files" type="file" multiple accept={EVIDENCE_ACCEPT} className="sr-only" aria-label="Attach evidence" onChange={(e) => { const input = e.currentTarget; addFiles(input.files); input.value = ''; }} />
+                </label>
+                {files.length === 0 ? null : (
+                  <ul className="mt-2 divide-y divide-line text-sm" aria-label="Files to send">
+                    {files.map((f) => (
+                      <li key={`${f.name}-${String(f.size)}-${String(f.lastModified)}`} className="flex items-center justify-between gap-2 py-1">
+                        <span className="min-w-0 truncate">{f.name}</span>
+                        <button type="button" className={buttonClass} disabled={busy} onClick={() => setFiles((l) => l.filter((x) => x !== f))} aria-label={`Remove ${f.name}`}>Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
                 <button type="submit" className={primaryClass} disabled={busy || message.trim().length < 10}>{busy ? 'Sending…' : 'Send'}</button>
@@ -211,6 +258,11 @@ function ClosedApplication({ v }: { v: Overview }) {
     </section>
   );
 }
+
+const EVIDENCE_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
+const EVIDENCE_TYPES = new Set(EVIDENCE_ACCEPT.split(','));
+const EVIDENCE_MAX = 10 * 1024 * 1024;
+const EVIDENCE_COUNT = 5;
 
 const answerFor = (status: 'open' | 'reopened' | 'upheld', sentOn: string): string => {
   if (status === 'open') return `You asked for a review on ${sentOn}. We will reply here and by email.`;

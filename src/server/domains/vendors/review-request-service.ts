@@ -1,13 +1,20 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { vendorEvents, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
+import { vendorEvents, vendorFiles, vendorReviewRequestFiles, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { has, trimToNull } from '@/lib/values';
 import type { VendorNotifier } from './notifier';
+import { FileRejected, type VendorFileStore } from './file-store';
 
 export const REVIEW_MESSAGE_MIN = 10;
 export const REVIEW_MESSAGE_MAX = 2000;
+export const REVIEW_FILES_MAX = 5;
+
+export interface EvidenceUpload {
+  originalName: string;
+  data: Buffer;
+}
 
 export interface ReviewRequestRow {
   id: string;
@@ -16,6 +23,7 @@ export interface ReviewRequestRow {
   requestedAt: Date;
   decidedAt: Date | null;
   decisionNote: string | null;
+  files: { id: string; fileName: string; sizeBytes: number }[];
 }
 
 /**
@@ -25,17 +33,26 @@ export interface ReviewRequestRow {
 export class VendorReviewRequestService {
   constructor(
     private readonly db: DrizzleDb,
+    private readonly files: VendorFileStore,
     private readonly notify?: VendorNotifier,
   ) {}
 
   /** The vendor's requests, newest first. */
   async forVendor(vendorId: string): Promise<ReviewRequestRow[]> {
-    return await this.db
+    const rows = await this.db
       .select({ id: vendorReviewRequests.id, message: vendorReviewRequests.message, status: vendorReviewRequests.status, requestedAt: vendorReviewRequests.requestedAt, decidedAt: vendorReviewRequests.decidedAt, decisionNote: vendorReviewRequests.decisionNote })
       .from(vendorReviewRequests)
       .where(eq(vendorReviewRequests.vendorId, vendorId))
       .orderBy(desc(vendorReviewRequests.requestedAt))
       .limit(20);
+    if (rows.length === 0) return [];
+    const attached = await this.db
+      .select({ requestId: vendorReviewRequestFiles.requestId, id: vendorFiles.id, fileName: vendorFiles.fileName, sizeBytes: vendorFiles.sizeBytes })
+      .from(vendorReviewRequestFiles)
+      .innerJoin(vendorFiles, eq(vendorFiles.id, vendorReviewRequestFiles.fileId))
+      .where(inArray(vendorReviewRequestFiles.requestId, rows.map((r) => r.id)))
+      .orderBy(vendorFiles.createdAt);
+    return rows.map((r) => ({ ...r, files: attached.filter((f) => f.requestId === r.id).map(({ id, fileName, sizeBytes }) => ({ id, fileName, sizeBytes })) }));
   }
 
   /** The vendors (of this company) that have a request waiting, for the review queue. */
@@ -49,24 +66,45 @@ export class VendorReviewRequestService {
     return new Set(rows.map((r) => r.vendorId));
   }
 
-  /** The vendor asks for a second look. Only the owner may, only while the application stands rejected, and only one request at a time. */
-  async submit(me: { companyId: string; vendorId: string; userId: string; portalRole: string }, message: string): Promise<void> {
+  /** The vendor asks for a second look, with up to five files as evidence. Only the owner may, only while the application stands rejected, and only one request at a time. */
+  async submit(me: { companyId: string; vendorId: string; userId: string; portalRole: string }, message: string, evidence: EvidenceUpload[] = []): Promise<void> {
     const text = trimToNull(message) ?? '';
     if (text.length < REVIEW_MESSAGE_MIN) throw new FinanceError('INVALID', `Tell us what has changed or what we got wrong (at least ${String(REVIEW_MESSAGE_MIN)} characters).`);
     if (text.length > REVIEW_MESSAGE_MAX) throw new FinanceError('INVALID', `That is too long (${String(REVIEW_MESSAGE_MAX)} characters at most).`);
+    if (evidence.length > REVIEW_FILES_MAX) throw new FinanceError('INVALID', `Attach ${String(REVIEW_FILES_MAX)} files at most.`);
     if (me.portalRole !== 'owner') throw new FinanceError('FORBIDDEN', 'Only the owner of the account can ask for a review.');
+    // Checked before any file is kept, so a request that cannot be made leaves nothing behind.
+    await this.assertMayAsk(me);
+    const stored: string[] = [];
+    for (const f of evidence) {
+      try {
+        stored.push((await this.files.put({ companyId: me.companyId, vendorId: me.vendorId, originalName: f.originalName, data: f.data, createdBy: me.userId })).id);
+      } catch (error) {
+        if (error instanceof FileRejected) throw new FinanceError('FILE_REJECTED', `${f.originalName}: ${error.message}`);
+        throw error;
+      }
+    }
     try {
       await this.db.transaction(async (tx) => {
         const [v] = await tx.select({ status: vendors.status }).from(vendors).where(and(eq(vendors.companyId, me.companyId), eq(vendors.id, me.vendorId))).for('update');
         if (v?.status !== 'rejected') throw new FinanceError('NOT_REJECTED', 'Only an application that was not accepted can be sent back for review.');
-        await tx.insert(vendorReviewRequests).values({ vendorId: me.vendorId, message: text, requestedBy: me.userId });
-        await tx.insert(vendorEvents).values({ vendorId: me.vendorId, event: 'review_requested', fromStatus: 'rejected', toStatus: 'rejected', reasonText: text, actorType: 'user', actorId: me.userId, origin: { surface: 'vendor/home', action: 'request_review' } });
+        const [made] = await tx.insert(vendorReviewRequests).values({ vendorId: me.vendorId, message: text, requestedBy: me.userId }).returning({ id: vendorReviewRequests.id });
+        if (made === undefined) throw new FinanceError('INVALID', 'The request could not be saved.');
+        if (stored.length > 0) await tx.insert(vendorReviewRequestFiles).values(stored.map((fileId) => ({ requestId: made.id, fileId })));
+        await tx.insert(vendorEvents).values({ vendorId: me.vendorId, event: 'review_requested', fromStatus: 'rejected', toStatus: 'rejected', reasonText: text, data: { files: stored.length }, actorType: 'user', actorId: me.userId, origin: { surface: 'vendor/home', action: 'request_review' } });
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw new FinanceError('ALREADY_OPEN', 'You have already asked for a review. We will reply as soon as it has been looked at.');
       throw error;
     }
     await this.notify?.reviewRequested(me.vendorId, text);
+  }
+
+  private async assertMayAsk(me: { companyId: string; vendorId: string }): Promise<void> {
+    const [v] = await this.db.select({ status: vendors.status }).from(vendors).where(and(eq(vendors.companyId, me.companyId), eq(vendors.id, me.vendorId)));
+    if (v?.status !== 'rejected') throw new FinanceError('NOT_REJECTED', 'Only an application that was not accepted can be sent back for review.');
+    const [open] = await this.db.select({ id: vendorReviewRequests.id }).from(vendorReviewRequests).where(and(eq(vendorReviewRequests.vendorId, me.vendorId), eq(vendorReviewRequests.status, 'open'))).limit(1);
+    if (open !== undefined) throw new FinanceError('ALREADY_OPEN', 'You have already asked for a review. We will reply as soon as it has been looked at.');
   }
 
   /** The buyer's answer: reopen the application, or keep the rejection (which needs a note saying why). */
