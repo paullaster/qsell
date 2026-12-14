@@ -25,6 +25,16 @@ describe.skipIf(!has(url))('places: countries, counties, cities and towns (datab
       return isRecord(e) && 'code' in e ? readText(e.code) : `OTHER:${(e as Error).message}`;
     }
   };
+  /** A country under a code nobody has: the standard list holds most two-letter codes, so a random one is tried again when it is taken. */
+  const newCountry = async (country: { name: string; nationality: string; phoneCode: string; currencyCode: string }): Promise<string> => {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const code = letters(2);
+      const outcome = await codeOf(c.places.saveCountry(null, { code, alpha3: `${code}${letters(1)}`, ...country }));
+      if (outcome === 'OK') return code;
+      if (outcome !== 'DUPLICATE') throw new Error(`the country was not made: ${outcome}`);
+    }
+    throw new Error('no free country code was found');
+  };
 
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
@@ -50,8 +60,7 @@ describe.skipIf(!has(url))('places: countries, counties, cities and towns (datab
   });
 
   it('builds a country, a county, a city and a town, each below the one above, and pages the list by name', async () => {
-    const code = letters(2);
-    await c.places.saveCountry(null, { code, alpha3: `${code}${letters(1)}`, name: `Land ${run}`, nationality: `Landish ${run}`, phoneCode: '999', currencyCode: 'ZZZ' });
+    const code = await newCountry({ name: `Land ${run}`, nationality: `Landish ${run}`, phoneCode: '999', currencyCode: 'ZZZ' });
     const region = await c.places.saveRegion(null, { countryCode: code, code: '1', name: `Province ${run}` });
     const city = await c.places.saveCity(null, { countryCode: code, regionId: region.id, name: `City ${run}` });
     const town = await c.places.saveTown(null, { cityId: city.id, name: `Area ${run}`, postalCode: '00100' });
@@ -75,8 +84,7 @@ describe.skipIf(!has(url))('places: countries, counties, cities and towns (datab
   });
 
   it('keeps a country that vendors are recorded in under its name, and switches off what is no longer used', async () => {
-    const code = letters(2);
-    await c.places.saveCountry(null, { code, alpha3: `${code}${letters(1)}`, name: `Used ${run}`, nationality: 'Usedish', phoneCode: '', currencyCode: '' });
+    const code = await newCountry({ name: `Used ${run}`, nationality: 'Usedish', phoneCode: '', currencyCode: '' });
     await c.vendors.createByStaff(ctx, { ...emptyVendorCreation(), legalName: `Vendor ${run}`, email: `p.${run}@example.test`, country: `used ${run}` }, false);
     const [v] = await db.select({ country: schema.vendors.country }).from(schema.vendors).where(await import('drizzle-orm').then(({ eq }) => eq(schema.vendors.legalName, `Vendor ${run}`)));
     expect(v?.country).toBe(`Used ${run}`);

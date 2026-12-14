@@ -27,7 +27,7 @@ test.describe('staff write an order', () => {
     await pick(page, free.getByRole('combobox', { name: 'Unit' }), 'PCS', /PCS/);
     await free.getByLabel('Unit price').fill('1000');
     await free.getByRole('button', { name: 'Add' }).click();
-    const line = page.getByTestId('lines-table').locator('[data-line]:visible').first();
+    const line = page.locator('[data-line]:visible').first();
     await expect(line).toBeVisible({ timeout: 30_000 });
     // The tax is one of the company's own, chosen from a list; nothing is typed for it.
     await pick(page, line.getByRole('combobox', { name: 'Tax of line 1' }), 'VAT', /16/);
@@ -59,7 +59,7 @@ test.describe('a line for a stock item', () => {
     await expect(page.getByRole('heading', { name: 'Draft order', level: 2 })).toBeVisible({ timeout: 60_000 });
     // The item is found by its name or code; its unit, the price last paid and its tax come with it.
     await pick(page, page.getByRole('combobox', { name: 'Add a stock item' }), po.productName ?? '', new RegExp(po.productName ?? ''));
-    const line = page.getByTestId('lines-table').locator('[data-line]:visible').first();
+    const line = page.locator('[data-line]:visible').first();
     const unit = line.getByRole('combobox', { name: 'Unit of line 1' });
     await expect(line.getByLabel(/Unit price of line 1/)).toHaveValue('10.00', { timeout: 30_000 });
     // Only this item's units are offered; a case of 5 costs five times as much once the price follows.
