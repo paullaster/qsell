@@ -169,11 +169,12 @@ test.describe('staff review a vendor', () => {
     await page.getByRole('button', { name: 'Take for review' }).click();
     await expect(page.getByText('You have taken this profile for review.')).toBeVisible({ timeout: 30_000 });
 
-    // Approving before the documents are checked is refused, in words.
+    // Approving before the documents are checked is not offered: the window lists what is outstanding.
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.getByRole('button', { name: 'Approve this vendor' }).click();
-    await expect(page.getByText(/Verify the vendor’s .* first/)).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Not yet' }).click();
+    const approving = page.getByRole('dialog', { name: 'Approve this vendor' });
+    await expect(approving.getByText(/Required documents: 0 of \d+ marked valid/)).toBeVisible({ timeout: 30_000 });
+    await expect(approving.getByRole('button', { name: 'Approve this vendor' })).toBeDisabled();
+    await approving.getByRole('button', { name: 'Not yet' }).click();
 
     // The file opens for staff, and each document is marked valid.
     const open1 = await page.request.get(`/api/admin/vendors/files/${vendor.fileIds?.[0] ?? ''}`);
@@ -183,11 +184,11 @@ test.describe('staff review a vendor', () => {
     expect(total).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < total; i += 1) {
       await valid.first().click();
-      await expect(page.getByText('The document is marked valid.')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('1 document marked valid.')).toBeVisible({ timeout: 30_000 });
       await expect(valid).toHaveCount(total - i - 1, { timeout: 30_000 });
     }
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.getByRole('button', { name: 'Approve this vendor' }).click();
+    await page.getByRole('dialog', { name: 'Approve this vendor' }).getByRole('button', { name: 'Approve this vendor' }).click();
     await expect(page.getByText('The vendor is approved and active.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Vendor V-\d{6}/)).toBeVisible({ timeout: 30_000 });
 
@@ -236,8 +237,13 @@ test.describe('staff review a vendor', () => {
       await vendorWindow.close();
     }
     await page.reload();
-    await expect(page.getByText('Version 2 · Waiting for a decision')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('Version 1 · Sent back for revision')).toBeVisible();
+    const rounds = page.getByRole('region', { name: 'Submissions' });
+    const rows = rounds.getByRole('row');
+    await expect(rows.nth(1)).toContainText('Version 2', { timeout: 60_000 });
+    await expect(rows.nth(1)).toContainText('Waiting for a decision');
+    await expect(rows.nth(2)).toContainText('Version 1');
+    await expect(rows.nth(2)).toContainText('Sent back for changes');
+    await expect(rows.nth(2)).toContainText('The account name must match your certificate');
   });
 
   test('an application is refused with a reason from the list, and the vendor sees it is not accepted', async ({ page, browser }, testInfo) => {
@@ -258,7 +264,9 @@ test.describe('staff review a vendor', () => {
     try {
       await signInAsVendor(vendorWindow.page, vendor);
       await expect(vendorWindow.page.getByText('Rejected', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
-      await expect(vendorWindow.page.getByText(/was not accepted/)).toBeVisible();
+      await expect(vendorWindow.page.getByText(/was not accepted/).first()).toBeVisible();
+      await expect(vendorWindow.page.getByText('We do not buy from this kind of business').first()).toBeVisible();
+      await expect(vendorWindow.page.getByText('The business is not one we can buy from').first()).toBeVisible();
     } finally {
       await vendorWindow.close();
     }
