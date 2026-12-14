@@ -16,13 +16,20 @@ const MAX_QUESTIONS = 40;
 export class CategoryService {
   constructor(private readonly db: DrizzleDb) {}
 
+  /** Counts are subqueries that name the outer table in full: a bare column in a one-table query loses its table and would read the inner table's own id. */
   async list(companyId: string) {
     const rows = await this.db
-      .select({ c: procurementCategories, live: sql<number>`(SELECT count(*)::int FROM prequal_entries e WHERE e.category_id = ${procurementCategories.id} AND e.status = 'approved')` })
+      .select({
+        c: procurementCategories,
+        live: sql<number>`(SELECT count(*)::int FROM prequal_entries e WHERE e.category_id = procurement_categories.id AND e.status = 'approved')`,
+        waiting: sql<number>`(SELECT count(*)::int FROM prequal_entries e WHERE e.category_id = procurement_categories.id AND e.status IN ('submitted', 'in_review'))`,
+        questions: sql<number>`(SELECT count(*)::int FROM category_questions q WHERE q.category_id = procurement_categories.id)`,
+        documents: sql<number>`(SELECT count(*)::int FROM category_documents d WHERE d.category_id = procurement_categories.id)`,
+      })
       .from(procurementCategories)
       .where(eq(procurementCategories.companyId, companyId))
       .orderBy(asc(procurementCategories.name));
-    return rows.map((r) => ({ ...r.c, qualified: r.live }));
+    return rows.map((r) => ({ ...r.c, qualified: r.live, waiting: r.waiting, questions: r.questions, documents: r.documents }));
   }
 
   async get(companyId: string, id: string) {

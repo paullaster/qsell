@@ -274,6 +274,11 @@ When an application is not accepted, the vendor's Home page shows the reason and
 
 **Go-live check:** reject a test vendor, sign in as its owner, send a request, confirm the buyer's mail arrives, answer it both ways on two test vendors, and confirm the vendor sees each answer.
 
+### Prequalification table (`/vendor/prequalification`)
+- One table lists every category: the ones the business can apply for now come first, then its own applications and qualifications, newest first. Each row says where it stands (*You can apply*, *Sent, waiting for an evaluator*, *Qualified* and so on), how long a qualification lasts or when it runs until, and, for a category not yet applied for, which documents the business will need.
+- *Apply* in a row starts an application and opens it. Tick several categories and press *Apply for N categories* to start them together. Only the owner or the sales person can apply, and only once the business profile is approved.
+- *Open* in a row opens the application to answer the questions, send it, or read the decision.
+
 ### Strict Vendor Data Isolation
 - Vendor Portal users are cryptographically restricted to their own corporate entity:
   - Every database query automatically applies `WHERE vendor_id = session.vendor_id`.

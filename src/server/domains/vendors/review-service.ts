@@ -197,7 +197,7 @@ export class VendorReviewService {
       })
       .from(vendors)
       .where(and(eq(vendors.companyId, companyId), or(eq(vendors.status, 'profile_submitted'), eq(vendors.status, 'under_review'), and(eq(vendors.status, 'rejected'), sql`exists (select 1 from vendor_review_requests r where r.vendor_id = ${vendors.id} and r.status = 'open')`))))
-      .orderBy(vendors.submittedAt)
+      .orderBy(desc(vendors.submittedAt))
       .limit(500);
     // How far each document check has got, in one query for the whole queue.
     const counts =

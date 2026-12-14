@@ -7,6 +7,7 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { emptyCategory, emptyQuestion, QUESTION_KINDS, type CategoryForm, type QuestionForm } from '@/lib/prequalification';
 import { has } from '@/lib/values';
+import { readSort, readView } from '@/lib/prequal-register';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -27,7 +28,7 @@ export async function categoriesAction() {
   return await run('prequalification:manage', { surface: 'prequalification/categories', action: 'list' }, async (ctx) => {
     const rows = await getContainer().categories.list(ctx.companyId);
     const names = new Map(rows.map((r) => [r.id, r.name]));
-    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status, parent: r.parentId === null ? null : (names.get(r.parentId) ?? null), validityMonths: r.validityMonths, qualified: r.qualified }));
+    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, status: r.status, parent: r.parentId === null ? null : (names.get(r.parentId) ?? null), validityMonths: r.validityMonths, qualified: r.qualified, waiting: r.waiting, questions: r.questions, documents: r.documents }));
   });
 }
 
@@ -131,6 +132,21 @@ export async function prequalQueueAction(filter: { status?: string; categoryId?:
   });
 }
 
+/** The register of prequalification applications: a view, a category, a search, an order and a page; with the figures of every view. */
+export async function prequalRegisterAction(filter: { view?: string; sort?: string; categoryId?: string; search?: string; before?: { key: string; id: string } | null } = {}) {
+  return await run('vendors:read', { surface: 'prequalification/queue', action: 'list' }, async (ctx) => {
+    const before = filter.before !== undefined && filter.before !== null && UUID.test(filter.before.id) && /^[0-9T:. +-]{10,40}$/.test(filter.before.key) ? filter.before : null;
+    return await getContainer().prequalReview.register(ctx.companyId, {
+      view: readView(filter.view),
+      sort: readSort(filter.sort),
+      categoryId: has(filter.categoryId) && UUID.test(filter.categoryId) ? filter.categoryId : undefined,
+      search: has(filter.search) ? str(filter.search, 80) : undefined,
+      before,
+      asOf: businessDate(),
+    });
+  });
+}
+
 export async function prequalDetailAction(entryId: string) {
   return await run('vendors:read', { surface: 'prequalification/entry', action: 'view' }, async (ctx) => {
     const container = getContainer();
@@ -169,6 +185,14 @@ export async function prequalDetailAction(entryId: string) {
 export async function takeEntryAction(entryId: string) {
   return await run('prequalification:evaluate', { surface: 'prequalification/entry', action: 'take' }, async (ctx) => {
     await getContainer().prequalReview.take(ctx, id(entryId));
+  }, ['/admin/vendors/prequalification']);
+}
+
+/** Takes several applications to evaluate in one step. */
+export async function takeEntriesAction(entryIds: unknown) {
+  return await run('prequalification:evaluate', { surface: 'prequalification/queue', action: 'take_many' }, async (ctx) => {
+    const ids = Array.isArray(entryIds) ? entryIds.map(id) : [];
+    return await getContainer().prequalReview.takeMany(ctx, ids);
   }, ['/admin/vendors/prequalification']);
 }
 

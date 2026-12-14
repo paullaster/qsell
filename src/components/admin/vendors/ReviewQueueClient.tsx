@@ -38,6 +38,7 @@ function ReviewQueueView({ page }: { page: Page }) {
   const when = useWhen();
   const [view, setView] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const [order, setOrder] = useState('newest');
   const asOf = Date.parse(page.asOf);
   const rows = page.rows;
   const needle = search.trim().toLowerCase();
@@ -47,6 +48,11 @@ function ReviewQueueView({ page }: { page: Page }) {
     if (view === 'review' && r.status !== 'under_review') return false;
     if (view === 'late' && days <= 3) return false;
     return needle === '' || `${r.legalName} ${r.tradingName} ${r.email} ${r.country}`.toLowerCase().includes(needle);
+  });
+  const ordered = [...shown].sort((a, b) => {
+    const at = a.submittedAt ?? '';
+    const bt = b.submittedAt ?? '';
+    return order === 'longest' ? at.localeCompare(bt) : bt.localeCompare(at);
   });
   const oldest = rows.reduce<number | null>((m, r) => Math.max(m ?? 0, waited(r, asOf) ?? 0), null);
   const pickedUp = rows.filter((r) => r.status === 'under_review').length;
@@ -64,10 +70,11 @@ function ReviewQueueView({ page }: { page: Page }) {
         ]}
       />
       <QuickViews views={VIEWS} active={view} onPick={setView} />
+      <QuickViews views={[{ id: 'newest', label: 'Newest first' }, { id: 'longest', label: 'Longest waiting' }]} active={order} onPick={setOrder} />
       <FilterPanel search={search} onSearch={setSearch} searchPlaceholder="Name, email or country" inUse={0} onClear={() => { setSearch(''); setView('all'); }} />
       <DataList
         label="Applications waiting"
-        rows={shown}
+        rows={ordered}
         rowKey={(r) => r.id}
         href={(r) => vendorCardHref(r.id, 'review')}
         empty={rows.length === 0 ? 'Nothing is waiting. New applications appear here when a vendor sends its profile.' : 'No application matches.'}

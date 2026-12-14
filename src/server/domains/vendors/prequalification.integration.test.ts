@@ -366,4 +366,63 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
       expect(await codeOf(c.prequal.apply(await approvedVendor(), companyId, [cat.id], TODAY))).toBe('CLOSED');
     });
   });
+
+  describe('the staff register of applications', () => {
+    const view = (v: 'waiting' | 'review' | 'approved' | 'expiring' | 'rejected' | 'suspended' | 'all', over: { sort?: 'newest' | 'longest'; categoryId?: string; search?: string; before?: { key: string; id: string } | null; limit?: number } = {}) =>
+      c.prequalReview.register(companyId, { view: v, sort: over.sort ?? 'newest', asOf: TODAY, categoryId: over.categoryId, search: over.search, before: over.before, limit: over.limit });
+
+    it('shows each view with its count, newest first or longest waiting first, narrowed by category and search', async () => {
+      const cat = await openCategory();
+      const first = await approvedVendor();
+      const second = await approvedVendor();
+      const e1 = await submitted(first, cat);
+      const e2 = await submitted(second, cat);
+      const waiting = await view('waiting', { categoryId: cat.id });
+      expect(waiting.rows.map((r) => r.id)).toEqual([e2, e1]);
+      expect(waiting.figures).toMatchObject({ waiting: 2, review: 0, all: 2 });
+      expect((await view('waiting', { categoryId: cat.id, sort: 'longest' })).rows.map((r) => r.id)).toEqual([e1, e2]);
+      expect((await view('waiting', { categoryId: cat.id, search: `PQ Vendor ${run} ${String(seq)}` })).rows.map((r) => r.id)).toEqual([e2]);
+      expect((await view('waiting', { categoryId: cat.id, search: '100%_no_such' })).rows).toHaveLength(0);
+      await c.prequalReview.take(staff('eva'), e1);
+      const after = await view('all', { categoryId: cat.id });
+      expect(after.figures).toMatchObject({ waiting: 1, review: 1, all: 2 });
+      expect((await view('review', { categoryId: cat.id })).rows).toMatchObject([{ id: e1, status: 'in_review' }]);
+    });
+
+    it('pages by keyset in either order without repeating or missing a row', async () => {
+      const cat = await openCategory();
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i += 1) ids.push(await submitted(await approvedVendor(), cat));
+      for (const sort of ['newest', 'longest'] as const) {
+        const one = await view('waiting', { categoryId: cat.id, sort, limit: 2 });
+        expect(one.rows).toHaveLength(2);
+        const next = required(one.next);
+        const two = await view('waiting', { categoryId: cat.id, sort, limit: 2, before: next });
+        expect(two.next).toBeNull();
+        expect([...one.rows, ...two.rows].map((r) => r.id).sort()).toEqual([...ids].sort());
+      }
+    });
+
+    it('takes several applications at once and reports the one that is no longer waiting', async () => {
+      const cat = await openCategory();
+      const a = await submitted(await approvedVendor(), cat);
+      const b = await submitted(await approvedVendor(), cat);
+      await c.prequalReview.take(staff('eva'), b);
+      await c.prequalReview.reject(staff('boss'), b, { code: 'PQ_NOT_RELEVANT' });
+      const result = await c.prequalReview.takeMany(staff('eva'), [a, b]);
+      expect(result.done).toBe(1);
+      expect(result.failed).toMatchObject([{ id: b }]);
+      expect(await codeOf(c.prequalReview.takeMany(staff('eva'), []))).toBe('INVALID');
+      expect((await view('rejected', { categoryId: cat.id })).rows.map((r) => r.id)).toEqual([b]);
+    });
+
+    it('counts a category’s questions, documents and waiting applications for the categories screen', async () => {
+      const withDocument = await openCategory({}, ['INSURANCE']);
+      const plain = await openCategory();
+      await submitted(await approvedVendor(), plain);
+      const rows = await c.categories.list(companyId);
+      expect(required(rows.find((r) => r.id === withDocument.id))).toMatchObject({ questions: 3, documents: 1, waiting: 0, qualified: 0 });
+      expect(required(rows.find((r) => r.id === plain.id))).toMatchObject({ questions: 3, documents: 0, waiting: 1, qualified: 0 });
+    });
+  });
 });
