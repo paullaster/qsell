@@ -135,7 +135,7 @@ function Detail({ view }: { view: View }) {
   const messages = Object.values(problems);
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Invoice ${view.vendorInvoiceNo}`}
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={state.tone}>{state.label}</Chip>{view.number === null ? null : <span>Our number {view.number}</span>}<span>Order {view.orderNumber}</span>{view.revision > 1 ? <span>Version {view.revision}</span> : null}</span>}

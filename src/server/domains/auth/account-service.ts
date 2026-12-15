@@ -101,20 +101,25 @@ export class AccountService {
 
   /** Caller must have validated `password` against the shared password policy. */
   async resetPassword(token: string, password: string): Promise<TokenRedemption> {
+    return (await this.resetPasswordFor(token, password)).outcome;
+  }
+
+  /** The same, and whose account it was (so the screen can send the person back to the sign-in they came from). */
+  async resetPasswordFor(token: string, password: string): Promise<{ outcome: TokenRedemption; userId: string | null }> {
     if (!TOKEN_SHAPE.test(token)) {
-      return 'invalid';
+      return { outcome: 'invalid', userId: null };
     }
     return await this.deps.db.transaction(async (tx) => {
       const userId = await this.deps.tokens.consume(token, 'password_reset', tx);
       if (userId === null) {
-        return 'invalid';
+        return { outcome: 'invalid' as const, userId: null };
       }
       const [user] = await tx.select({ isActive: users.isActive }).from(users).where(eq(users.id, userId)).for('update');
-      if (user?.isActive !== true) return 'invalid';
+      if (user?.isActive !== true) return { outcome: 'invalid' as const, userId: null };
       await this.deps.users.setPassword(userId, password, { verifyEmail: true, executor: tx });
       // Receiving the reset mail proved inbox control, so pending verification links are moot.
       await this.deps.tokens.revokeOutstanding(userId, 'email_verification', tx);
-      return 'ok';
+      return { outcome: 'ok' as const, userId };
     });
   }
 

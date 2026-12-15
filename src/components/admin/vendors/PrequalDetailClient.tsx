@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { vendorCardHref } from '@/lib/vendor-back';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { approveEntryAction, reinstateEntryAction, rejectEntryAction, reviseEntryAction, revokeEntryAction, saveScoresAction, suspendEntryAction, takeEntryAction, type prequalDetailAction } from '@/server/domains/vendors/prequal-actions';
@@ -105,7 +106,7 @@ function Detail({ view }: { view: View }) {
       <PageHeader
         title={view.vendorName}
         intro={<span className="flex flex-wrap items-center gap-2">{view.categoryName}<Chip tone={state.tone}>{state.label}</Chip>{view.validUntil === null ? null : <span>Qualified until {view.validUntil}</span>}</span>}
-        actions={<span className="flex items-center gap-3"><Link href={`/admin/vendors/${view.vendorId}`} className="text-sm font-semibold text-indigo-600 hover:underline">Vendor card</Link><Link href="/admin/vendors/prequalification" className={buttonClass}>All applications</Link></span>}
+        actions={<span className="flex items-center gap-3"><Link href={vendorCardHref(view.vendorId, 'prequalification')} className="text-sm font-semibold text-indigo-600 hover:underline">Vendor card</Link><Link href="/admin/vendors/prequalification" className={buttonClass}>All applications</Link></span>}
       />
       <Message notice={notice} />
       {view.suspendedBecause === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Suspended: {view.suspendedBecause}</p>}
@@ -145,7 +146,7 @@ function Detail({ view }: { view: View }) {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-fg-muted">Documents are checked on the <Link href={`/admin/vendors/${view.vendorId}`} className="font-semibold text-indigo-600 hover:underline">vendor card</Link>.</p>
+        <p className="mt-2 text-xs text-fg-muted">Documents are checked on the <Link href={vendorCardHref(view.vendorId, 'prequalification')} className="font-semibold text-indigo-600 hover:underline">vendor card</Link>.</p>
       </section>
 
       <section className={cardClass} aria-label="Decision">
@@ -162,6 +163,8 @@ function Detail({ view }: { view: View }) {
               </>
             ) : null}
             {decidable && view.can.decide && !view.can.decideNow ? <p className="text-sm text-fg-muted">You evaluated this application, so someone else must decide it.</p> : null}
+            {(view.status === 'submitted' || view.status === 'in_review') && view.notNamed.evaluate ? <p className="text-sm text-fg-muted">Only the evaluators named for this category can take its applications: {view.named.evaluators.join(', ')}.</p> : null}
+            {decidable && view.notNamed.decide ? <p className="text-sm text-fg-muted">Only the approvers named for this category can decide: {view.named.approvers.join(', ')}.</p> : null}
             {view.status === 'approved' && view.can.decide ? (
               <>
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => open('suspend')}>Suspend…</button>

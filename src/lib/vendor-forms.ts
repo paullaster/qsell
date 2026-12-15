@@ -29,6 +29,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** What a person types to register a vendor business; every field is trimmed by the server too. */
 export interface VendorRegistration {
   legalName: string;
+  /** The name the business trades under, when it differs from the legal name. */
+  tradingName?: string;
   contactName: string;
   email: string;
   phone: string;

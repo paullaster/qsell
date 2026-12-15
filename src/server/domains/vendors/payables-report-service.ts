@@ -6,6 +6,7 @@ import type { VendorLedgerService } from '@/server/domains/finance/payables/vend
 import { has } from '@/lib/values';
 import type { PayablesFxService } from './payables-fx-service';
 import { AGE_BUCKETS, toCents, type AgeBucket } from '@/lib/vendor-payment';
+import { AGEING_LABELS, ageingIndex, daysLate, statementFigures, type LedgerRow, type SupplierStatement } from '@/lib/vendor-statement';
 
 /**
  * What we owe, from the vendor ledger (design doc §12.8): payables ageing by due date, and a vendor's statement. The ledger is the
@@ -96,6 +97,79 @@ export class PayablesReportService {
     });
     const total = (status: 'approved' | 'paid') => lines.filter((l) => l.status === status).reduce((n, l) => n + l.amountCents, 0);
     return { asOf, lines, paidNotAppliedCents: total('paid'), approvedNotPaidCents: total('approved') };
+  }
+
+  /**
+   * The statement of account with one supplier for a period and a currency: balance brought forward, every posted document in the period
+   * oldest first with the balance after it, the closing balance owed, and the open invoices aged as at the statement date. Everything
+   * comes from the posted vendor ledger, so it agrees with what was booked and paid. `truncated` says the period had more lines than
+   * `limit`, in which case nothing is returned for the lines and the caller must ask for a shorter period.
+   */
+  async supplierStatement(companyId: string, vendorId: string, opts: { from?: string; to?: string; currency?: string; asOf: string }, limit = 5000): Promise<{ statement: SupplierStatement; currencies: string[]; truncated: boolean; count: number } | null> {
+    const [v] = await this.db
+      .select({ name: vendors.legalName, trading: vendors.tradingName, number: vendors.number, taxId: vendors.taxId, email: vendors.email, phone: vendors.phone, terms: vendors.paymentTermDays, currency: vendors.currency, country: vendors.country, street: vendors.physicalStreet, town: vendors.physicalTown, townOther: vendors.physicalTownOther, city: vendors.physicalCity, cityOther: vendors.physicalCityOther, county: vendors.physicalCounty, countyOther: vendors.physicalCountyOther, postal: vendors.physicalPostalCode, postalOther: vendors.physicalPostalCodeOther })
+      .from(vendors)
+      .where(and(eq(vendors.companyId, companyId), eq(vendors.id, vendorId)));
+    if (v === undefined) return null;
+    const used = await this.db
+      .select({ currency: vendorLedgerEntries.currency, n: sql<number>`count(*)::int` })
+      .from(vendorLedgerEntries)
+      .where(and(eq(vendorLedgerEntries.companyId, companyId), eq(vendorLedgerEntries.vendorId, vendorId)))
+      .groupBy(vendorLedgerEntries.currency)
+      .orderBy(desc(sql`count(*)`));
+    const currencies = used.map((u) => u.currency);
+    const preferred = [opts.currency, v.currency].find((c): c is string => has(c) && currencies.includes(c));
+    const currency = preferred ?? currencies[0] ?? '';
+    const base = [eq(vendorLedgerEntries.companyId, companyId), eq(vendorLedgerEntries.vendorId, vendorId), eq(vendorLedgerEntries.currency, currency)];
+    const inPeriod = [...base];
+    if (has(opts.from)) inPeriod.push(gte(vendorLedgerEntries.postingDate, opts.from));
+    if (has(opts.to)) inPeriod.push(lte(vendorLedgerEntries.postingDate, opts.to));
+    const [count] = await this.db.select({ n: sql<number>`count(*)::int` }).from(vendorLedgerEntries).where(and(...inPeriod));
+    const total = count?.n ?? 0;
+    let openingCents = 0;
+    if (has(opts.from)) {
+      const [o] = await this.db.select({ sum: sql<string>`COALESCE(SUM(${vendorLedgerEntries.amount}), 0)::text` }).from(vendorLedgerEntries).where(and(...base, sql`${vendorLedgerEntries.postingDate} < ${opts.from}`));
+      openingCents = toCents(o?.sum ?? '0');
+    }
+    const rows: LedgerRow[] =
+      total > limit
+        ? []
+        : (await this.db.select().from(vendorLedgerEntries).where(and(...inPeriod)).orderBy(asc(vendorLedgerEntries.postingDate), asc(vendorLedgerEntries.createdAt), asc(vendorLedgerEntries.id))).map((e) => ({ id: e.id, date: e.postingDate, type: e.documentType, documentNo: e.documentNo, theirNumber: e.externalDocumentNo, description: e.description, dueDate: e.dueDate, amountCents: toCents(e.amount), remainingCents: toCents(e.remainingAmount) }));
+    const figures = statementFigures(openingCents, rows);
+    // Open invoices as at the statement date, in the buckets a credit controller reads.
+    const open = await this.db
+      .select({ remaining: vendorLedgerEntries.remainingAmount, due: vendorLedgerEntries.dueDate, doc: vendorLedgerEntries.documentDate, posted: vendorLedgerEntries.postingDate })
+      .from(vendorLedgerEntries)
+      .where(and(...base, eq(vendorLedgerEntries.documentType, 'invoice'), sql`${vendorLedgerEntries.remainingAmount} <> 0`));
+    const buckets = AGEING_LABELS.map((label) => ({ label, cents: 0, count: 0 }));
+    for (const e of open) {
+      const b = buckets[ageingIndex(daysLate(e.due ?? e.doc ?? e.posted, opts.asOf))];
+      if (b !== undefined) {
+        b.cents += toCents(e.remaining);
+        b.count += 1;
+      }
+    }
+    const part = (listed: string | null, written: string | null): string => (has(listed) ? listed : (written ?? ''));
+    const address = [v.street, part(v.town, v.townOther), part(v.city, v.cityOther), part(v.county, v.countyOther), part(v.postal, v.postalOther), v.country].filter((x): x is string => has(x));
+    return {
+      currencies,
+      truncated: total > limit,
+      count: total,
+      statement: {
+        vendorName: v.name,
+        vendorNumber: v.number ?? '',
+        vendorTaxId: v.taxId ?? '',
+        vendorAddress: address,
+        vendorContact: [v.email, v.phone].filter((x): x is string => has(x)).join(' · '),
+        paymentTerms: `${String(v.terms)} days`,
+        currency,
+        statementDate: opts.asOf,
+        from: opts.from ?? '',
+        to: opts.to ?? '',
+        ageing: buckets.map((b) => ({ label: b.label, amount: (b.cents / 100).toFixed(2), count: b.count })),
+        ...figures,
+      },
+    };
   }
 
   /** A vendor's entries, newest first, with what is still open on each. */

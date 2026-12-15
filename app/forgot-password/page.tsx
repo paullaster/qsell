@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { ForgotPasswordForm } from '@/components/auth/ForgotPasswordForm';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
@@ -10,7 +11,9 @@ export default function ForgotPasswordPage() {
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
-      <ForgotPasswordForm />
+      <Suspense fallback={<div className="text-sm text-fg-muted">Loading…</div>}>
+        <ForgotPasswordForm />
+      </Suspense>
     </div>
   );
 }

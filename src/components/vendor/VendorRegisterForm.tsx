@@ -45,7 +45,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
         <MailCheck className="h-8 w-8 text-indigo-500" aria-hidden="true" />
         <h1 className="text-xl font-bold text-fg-strong">Vendor business registered</h1>
         <p className="text-sm text-fg-muted">{businessName} is linked to your existing qsell login. Sign out and sign in again to refresh your vendor portal access. Your password and customer account stay the same.</p>
-        <form action={logoutAction}><input type="hidden" name="returnTo" value="/login" /><button type="submit" className={primaryClass}>Sign out and sign in</button></form>
+        <form action={logoutAction}><input type="hidden" name="returnTo" value="/vendor/login" /><button type="submit" className={primaryClass}>Sign out and sign in</button></form>
       </section>
     );
   }
@@ -59,7 +59,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
           If {sentTo} is new to qsell, a confirmation link is on its way. Open it to activate the new vendor login. If you already have a qsell account, sign in first and register the vendor business with that account.
         </p>
         <p className="text-xs text-fg-muted">If a buyer invited you, accept their invitation link so your login is linked to the correct vendor business.</p>
-        <Link href="/login?callbackUrl=%2Fvendor" className={primaryClass}>Go to sign in</Link>
+        <Link href="/vendor/login" className={primaryClass}>Go to sign in</Link>
       </section>
     );
   }
@@ -70,7 +70,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
         event.preventDefault();
         startTransition(async () => {
           setError(null);
-          const result = await registerVendorBusinessForCurrentAccountAction({ legalName: form.legalName, phone: form.phone });
+          const result = await registerVendorBusinessForCurrentAccountAction({ legalName: form.legalName, tradingName: form.tradingName, phone: form.phone });
           if (!result.ok) { setError(result.error); return; }
           setBusinessName(form.legalName.trim());
           setBusinessRegistered(true);
@@ -83,6 +83,9 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
         {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
         <Field id={`${uid}-existing-business`} label="Business legal name">
           <input id={`${uid}-existing-business`} value={form.legalName} onChange={(event) => set('legalName', event.target.value)} className={fieldClass} required autoComplete="organization" />
+        </Field>
+        <Field id={`${uid}-existing-trading`} label="Trading name (if different)">
+          <input id={`${uid}-existing-trading`} value={form.tradingName ?? ''} onChange={(event) => set('tradingName', event.target.value)} className={fieldClass} autoComplete="off" />
         </Field>
         <Field id={`${uid}-existing-phone`} label="Business phone (optional)">
           <input id={`${uid}-existing-phone`} type="tel" value={form.phone} onChange={(event) => set('phone', event.target.value)} className={fieldClass} autoComplete="tel" />
@@ -101,6 +104,9 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
       {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
       <Field id={`${uid}-biz`} label="Business legal name">
         <input id={`${uid}-biz`} value={form.legalName} onChange={(e) => set('legalName', e.target.value)} className={fieldClass} required autoFocus autoComplete="organization" />
+      </Field>
+      <Field id={`${uid}-trading`} label="Trading name (if different)">
+        <input id={`${uid}-trading`} value={form.tradingName ?? ''} onChange={(e) => set('tradingName', e.target.value)} className={fieldClass} autoComplete="off" />
       </Field>
       <Field id={`${uid}-name`} label="Your name">
         <input id={`${uid}-name`} value={form.contactName} onChange={(e) => set('contactName', e.target.value)} className={fieldClass} required autoComplete="name" />

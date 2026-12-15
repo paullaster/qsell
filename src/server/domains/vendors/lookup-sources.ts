@@ -3,7 +3,7 @@ import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-uni
 import { RETURN_REASONS } from '@/lib/purchase-return';
 import { LANDED_KINDS, LANDED_METHODS } from '@/lib/landed-cost';
 import { SOURCE_WORDS } from '@/lib/vendor-scorecard';
-import { branches, currencies, bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
+import { cities, countries, regions, towns, branches, currencies, bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
 import { VENDOR_STATUS, VENDOR_TYPES } from '@/lib/vendor-forms';
 import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
@@ -27,6 +27,30 @@ const joinText = (parts: unknown[]): string | null => {
 };
 
 /** Lists the vendor screens pick from. Each is behind a permission and searched on the server, a page at a time. */
+/** The id the form sends for "Other"; the form turns it into the typed value and the server never sees it. */
+export const OTHER_PLACE = '__other__';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function countryOf(filters: Record<string, string>): string {
+  const { country } = filters;
+  if (country === undefined || !/^[A-Za-z]{2}$/.test(country)) throw new LookupFilterError('Choose the country first.');
+  return country.toUpperCase();
+}
+function uuidOf(value: string): string {
+  if (!UUID_RE.test(value)) throw new LookupFilterError('Unsupported filter.');
+  return value;
+}
+/** Puts "Other" first in a list of places, so a vendor can always say its place is not there. */
+function withOther(source: LookupSource): LookupSource {
+  return {
+    ...source,
+    async search(input) {
+      const page = await source.search(input);
+      const wanted = input.after === null && (input.query === '' || 'other'.includes(input.query.toLowerCase()));
+      return wanted ? { ...page, options: [{ id: OTHER_PLACE, label: 'Other', description: 'Not in the list', badge: null }, ...page.options] } : page;
+    },
+  };
+}
+
 export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   tableSource({
     key: 'vendors',
@@ -543,6 +567,121 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       acceptFilters(filters, {});
       return Object.entries(VENDOR_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
     },
+  }),
+  /**
+   * The places a vendor chooses its address from in the portal, as Setup > Places keeps them: country, county, city, town (a town belongs to a
+   * city) and the postal codes of a city's towns. Every list opens with "Other", so a vendor whose place is not listed can say so.
+   */
+  ...(
+    [
+      tableSource({
+        key: 'vendor-countries',
+        permission: 'vendors:read',
+        vendorPortal: true,
+        table: countries,
+        id: countries.code,
+        label: countries.name,
+        searchColumns: [countries.name, countries.code],
+        select: { code: countries.code },
+        scope: ({ filters }) => {
+          acceptFilters(filters, {});
+          return [eq(countries.isActive, true)];
+        },
+        toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+      }),
+      withOther(
+        tableSource({
+          key: 'vendor-regions',
+          permission: 'vendors:read',
+          vendorPortal: true,
+          table: regions,
+          id: regions.id,
+          label: regions.name,
+          searchColumns: [regions.name, regions.code],
+          select: { code: regions.code },
+          scope: ({ filters }) => [eq(regions.isActive, true), eq(regions.countryCode, countryOf(filters))],
+          toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+        }),
+      ),
+      withOther(
+        tableSource({
+          key: 'vendor-cities',
+          permission: 'vendors:read',
+          vendorPortal: true,
+          table: cities,
+          id: cities.id,
+          label: cities.name,
+          searchColumns: [cities.name],
+          select: { code: cities.countryCode },
+          scope: ({ filters }) => {
+            const where = [eq(cities.isActive, true), eq(cities.countryCode, countryOf(filters))];
+            const region = filters.region;
+            if (region !== undefined) where.push(eq(cities.regionId, uuidOf(region)));
+            return where;
+          },
+          toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+        }),
+      ),
+      withOther(
+        tableSource({
+          key: 'vendor-towns',
+          permission: 'vendors:read',
+          vendorPortal: true,
+          table: towns,
+          id: towns.id,
+          label: towns.name,
+          searchColumns: [towns.name],
+          select: { postal: towns.postalCode },
+          // With no city from the list there are no towns to offer: only "Other" is shown.
+          scope: ({ filters }) => [eq(towns.isActive, true), filters.city === undefined ? sql`false` : eq(towns.cityId, uuidOf(filters.city))],
+          toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.postal) === '' ? null : text(row.postal), badge: null }),
+        }),
+      ),
+      withOther(
+        tableSource({
+          key: 'vendor-postal-codes',
+          permission: 'vendors:read',
+          vendorPortal: true,
+          table: towns,
+          id: towns.id,
+          label: towns.postalCode,
+          searchColumns: [towns.postalCode, towns.name],
+          select: { town: towns.name },
+          scope: ({ filters }) => [eq(towns.isActive, true), sql`${towns.postalCode} is not null`, filters.city === undefined ? sql`false` : eq(towns.cityId, uuidOf(filters.city))],
+          toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.town) === '' ? null : text(row.town), badge: null }),
+        }),
+      ),
+    ]
+  ),
+  /**
+   * Who can be named as an evaluator or an approver of a category: back-office staff who already hold the permission for that job. Nobody
+   * else is offered, whatever their account type.
+   */
+  staticSource({
+    key: 'prequal-staff',
+    permission: 'prequalification:manage',
+    items: async ({ filters, query }) => {
+      const { job } = acceptFilters(filters, { job: ['evaluator', 'approver'] });
+      if (job !== 'evaluator' && job !== 'approver') throw new LookupFilterError('Choose evaluators or approvers.');
+      const { getContainer } = await import('@/server/di/container');
+      return (await getContainer().prequalPanel.candidates(job, query)).map((u) => ({ id: u.id, label: u.name, description: u.email }));
+    },
+  }),
+  /** The taxes a vendor may choose on a quote line: the company's own rules that are added to a price. The rate is read from the rule when the quote is saved. */
+  tableSource({
+    key: 'quote-taxes',
+    permission: 'vendors:read',
+    vendorPortal: true,
+    table: taxCategories,
+    id: taxCategories.id,
+    label: taxCategories.name,
+    searchColumns: [taxCategories.name, taxCategories.code],
+    select: { rate: taxCategories.rate },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(taxCategories.isActive, true), eq(taxCategories.isInclusive, false)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} (${String(Number(row.rate))}%)`, description: null, badge: null, meta: { rate: Number(row.rate).toFixed(2) } }),
   }),
   staticSource({
     key: 'vendor-types',

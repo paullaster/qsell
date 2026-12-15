@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { vendorCardHref } from '@/lib/vendor-back';
 import { use, useState } from 'react';
 import { expiringDocumentsAction } from '@/server/domains/vendors/admin-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -52,7 +53,7 @@ function ExpiringView({ initial }: { initial: Page }) {
         <ul className="space-y-2" aria-label="Expiring documents">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link href={`/admin/vendors/${r.vendorId}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
+              <Link href={vendorCardHref(r.vendorId, 'expiring')} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
                 <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.vendorName}{r.vendorNumber === null ? '' : ` · ${r.vendorNumber}`}</span><span className="block text-xs text-fg-muted">{r.typeName}{r.blocking ? ' · blocks the vendor when it expires' : ''}</span></span>
                 <Timing row={r} />
               </Link>

@@ -50,7 +50,7 @@ function View({ orders }: { orders: Extract<Awaited<ReturnType<typeof invoiceabl
     router.push(`/vendor/invoices/${res.data.id}`);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="New invoice" intro="Type the number printed on your invoice, then choose the order it is for. We fill in what was received and not yet invoiced, at the order’s prices." actions={<Link href="/vendor/invoices" className={buttonClass}>Cancel</Link>} />
       <Message notice={notice} />
       <div className={cardClass}>

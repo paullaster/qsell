@@ -1,7 +1,7 @@
 'use server';
 
 import { getContainer } from '@/server/di/container';
-import { mayEditProfileNow, sectionLabel, SECTIONS, isSection, type BankInput, type BusinessData, type ContactInput, type ReferenceInput, type Section } from '@/lib/vendor-profile';
+import { formDefaults, mayEditProfileNow, sectionLabel, SECTIONS, isSection, type BankInput, type BusinessData, type ContactInput, type ReferenceInput, type Section } from '@/lib/vendor-profile';
 import { portal } from './portal-runner';
 import { ProfileError } from './profile-service';
 
@@ -13,7 +13,7 @@ function strings<K extends string>(raw: unknown, keys: readonly K[]): Record<K, 
 
 const list = (raw: unknown): unknown[] => (Array.isArray(raw) ? raw.slice(0, 50) : []);
 
-const PROFILE_KEYS = ['vendorType', 'tradingName', 'country', 'description', 'yearEstablished', 'website', 'physicalStreet', 'physicalCity', 'physicalCounty', 'physicalPostalCode', 'postalAddress', 'phone'] as const;
+const PROFILE_KEYS = ['vendorType', 'tradingName', 'country', 'description', 'yearEstablished', 'website', 'physicalStreet', 'physicalCity', 'physicalCounty', 'physicalPostalCode', 'physicalCountyOther', 'physicalCityOther', 'physicalTown', 'physicalTownOther', 'physicalPostalCodeOther', 'postalAddress', 'phone'] as const;
 const BUSINESS_KEYS = ['registrationNo', 'registrationDate', 'taxId', 'vatNo', 'employeeCount'] as const;
 const FINANCIAL_KEYS = ['offeredPaymentTermDays', 'turnoverBand', 'mobileMoneyNumber'] as const;
 
@@ -43,6 +43,7 @@ export async function profileOverviewAction() {
       complete: found.complete,
       canSubmit: found.complete && submitVerdict === 'yes' && (v.status === 'registered' || v.status === 'profile_in_progress' || v.status === 'revision_requested' || v.status === 'rejected'),
       submitBlockedBecause: submitVerdict === 'yes' ? null : submitVerdict,
+      journey: await container.vendorReviewRequests.journey(me.companyId, me.vendorId),
     };
   });
 }
@@ -57,8 +58,13 @@ export async function profileFormAction(section: string) {
     const state = container.vendorProfile.toState(loaded);
     const verdict = mayEditProfileNow(loaded.vendor.status, loaded.vendor.decidedAt, new Date(), me.portalRole, section);
     const notes = await container.vendorProfile.revisionNotes(me.vendorId);
+    const given = formDefaults(loaded.vendor, me, state);
+    const places = await container.vendorProfile.placeContext(loaded.vendor.country ?? '', loaded.vendor.physicalCounty ?? '', loaded.vendor.physicalCity ?? '');
     return {
       section,
+      /** The business as the buyer knows it: these are changed through the buyer, so the portal only shows them. */
+      places,
+      identity: { legalName: loaded.vendor.legalName, email: loaded.vendor.email, number: loaded.vendor.number },
       label: sectionLabel(section),
       canEdit: verdict === 'yes',
       readOnlyBecause: verdict === 'yes' ? null : verdict,
@@ -68,11 +74,13 @@ export async function profileFormAction(section: string) {
       note: notes[section] ?? null,
       profile: state.profile,
       business: state.business,
-      financial: state.financial,
-      contacts: state.contacts,
+      financial: { ...state.financial, offeredPaymentTermDays: given.offeredPaymentTermDays },
+      contacts: given.contacts,
+      /** False while the list shown is only the suggestion made from the business's own details. */
+      contactsSaved: state.contacts.length > 0,
       directors: loaded.directors.map((d) => ({ id: d.id, name: d.name, idType: d.idType, idLast4: d.idLast4, sharePercent: d.sharePercent ?? '' })),
       references: state.references,
-      banks: loaded.banks.map((b) => ({ id: b.id, kind: b.kind, reference: b.reference ?? '', bankName: b.bankName, branch: b.branch, accountName: b.accountName, last4: b.accountLast4, swift: b.swift ?? '', status: b.status })),
+      banks: loaded.banks.map((b) => ({ id: b.id, kind: b.kind, reference: b.reference ?? '', bankName: b.bankName, branch: b.branch, bankCode: b.bankCode ?? '', swift: b.swift ?? '', accountName: b.accountName, last4: b.accountLast4, status: b.status })),
       documents: loaded.types
         .filter((t) => t.isActive)
         .map((t) => {
@@ -130,7 +138,7 @@ export async function saveFinancialAction(raw: unknown) {
 
 export async function addBankAction(raw: unknown) {
   return await portal('add_bank', async (me) => {
-    await getContainer().vendorProfile.addBank(me, strings(raw, ['bankName', 'branch', 'accountName', 'accountNumber', 'swift', 'kind', 'reference'] as const) as BankInput);
+    await getContainer().vendorProfile.addBank(me, strings(raw, ['bankName', 'branch', 'accountName', 'accountNumber', 'swift', 'bankCode', 'kind', 'reference'] as const) as BankInput);
   });
 }
 

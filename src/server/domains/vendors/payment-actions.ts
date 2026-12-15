@@ -9,6 +9,8 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { AllocationForm, VoucherHeaderForm } from '@/lib/vendor-payment';
 import { has } from '@/lib/values';
+import { buildSupplierStatementCsv, supplierStatementAddsUp, supplierStatementFileName } from '@/lib/vendor-statement';
+import { renderSupplierStatementPdf } from '@/server/adapters/pdf/pdfkit-supplier-statement.adapter';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -172,11 +174,34 @@ export async function advancesOutstandingAction(asOf?: string) {
   });
 }
 
-export async function statementAction(vendorId: string) {
-  return await run('vendor_payments:read', { surface: 'vendor_payments/payables', action: 'statement' }, async (ctx) => {
-    const found = await getContainer().payablesReports.statement(ctx.companyId, id(vendorId));
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const day = (v: unknown): string | undefined => (typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined);
+const STATEMENT_DOWNLOAD_LIMIT = 5000;
+
+/** The statement of account with one supplier for a period: figures, ageing and (when the period is not too long) every line. */
+export async function supplierStatementAction(vendorId: string, filter: { from?: string; to?: string; currency?: string } = {}) {
+  return await run('vendor_payments:read', { surface: 'vendor_payments/statement', action: 'view' }, async (ctx) => {
+    const found = await getContainer().payablesReports.supplierStatement(ctx.companyId, id(vendorId), { from: day(filter.from), to: day(filter.to), currency: has(filter.currency) ? str(filter.currency, 3).toUpperCase() : undefined, asOf: businessDate() });
     if (found === null) throw new FinanceError('NOT_FOUND', 'That vendor does not exist.');
     return found;
+  });
+}
+
+/** The statement as a PDF or a CSV, exactly as the screen shows it; refused when it does not add up or the period is too long. */
+export async function supplierStatementDownloadAction(format: string, vendorId: string, filter: { from?: string; to?: string; currency?: string } = {}) {
+  return await run('vendor_payments:read', { surface: 'vendor_payments/statement', action: 'download' }, async (ctx) => {
+    if (format !== 'pdf' && format !== 'csv') throw new FinanceError('INVALID', 'Choose PDF or CSV.');
+    const kind: 'pdf' | 'csv' = format;
+    const found = await getContainer().payablesReports.supplierStatement(ctx.companyId, id(vendorId), { from: day(filter.from), to: day(filter.to), currency: has(filter.currency) ? str(filter.currency, 3).toUpperCase() : undefined, asOf: businessDate() }, STATEMENT_DOWNLOAD_LIMIT);
+    if (found === null) throw new FinanceError('NOT_FOUND', 'That vendor does not exist.');
+    if (found.truncated) throw new FinanceError('INVALID', `That period has more than ${String(STATEMENT_DOWNLOAD_LIMIT)} transactions. Choose a shorter period to download it.`);
+    const s = found.statement;
+    if (!supplierStatementAddsUp(s)) throw new FinanceError('INVALID', 'The statement does not balance. Refresh and try again.');
+    const fileName = supplierStatementFileName(s.vendorNumber, kind, s.from, s.to);
+    if (kind === 'csv') return { format: kind, fileName, mimeType: 'text/csv; charset=utf-8', content: buildSupplierStatementCsv(s), contentBase64: '' };
+    const company = await getContainer().companySettings.getProfile();
+    const pdf = await renderSupplierStatementPdf(s, company, new Date().toISOString());
+    return { format: kind, fileName, mimeType: 'application/pdf', content: '', contentBase64: pdf.toString('base64') };
   });
 }
 

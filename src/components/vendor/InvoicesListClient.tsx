@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { vendorInvoicesAction } from '@/server/domains/vendors/invoice-portal-actions';
-import { INVOICE_STATE, type InvoiceState } from '@/lib/supplier-invoice';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { INVOICE_STATE } from '@/lib/supplier-invoice';
+import { DataList } from '@/components/ui/data-list/DataList';
+import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, money, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type Page = Extract<Awaited<ReturnType<typeof vendorInvoicesAction>>, { ok: true }>['data'];
 
@@ -13,6 +14,7 @@ export function InvoicesListClient({ initialPromise }: { initialPromise: ReturnT
   return res.ok ? <ListView initial={res.data} /> : <LoadFailed error={res.error} />;
 }
 
+/** The invoices the business has made, newest first, with where each stands and the one to correct marked. */
 function ListView({ initial }: { initial: Page }) {
   const [rows, setRows] = useState(initial.rows);
   const [next, setNext] = useState(initial.next);
@@ -31,25 +33,24 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
-      <PageHeader title="Invoices" intro="Invoice us for what we ordered and received. We check each one against the order and the goods." actions={<><Link href="/vendor" className={buttonClass}>Back</Link><Link href="/vendor/invoices/new" className={primaryClass}>New invoice</Link></>} />
+    <div className="w-full space-y-4">
+      <PageHeader title="Invoices" actions={<><Link href="/vendor" className={buttonClass}>Back</Link><Link href="/vendor/invoices/new" className={primaryClass}>New invoice</Link></>} />
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">You have not made an invoice yet.</p> : (
-        <ul className="space-y-2" aria-label="Invoices">
-          {rows.map((r) => {
-            const s = INVOICE_STATE[r.state];
-            return (
-              <li key={r.id}>
-                <Link href={`/vendor/invoices/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                  <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.vendorInvoiceNo}</span><span className="block text-xs text-fg-muted">{r.number === null ? 'Not sent yet' : `Our number ${r.number}`} · order {r.orderNumber} · {r.total} {r.currency}</span></span>
-                  <span className="flex items-center gap-2">{r.needsAction ? <Chip tone="amber">Please correct</Chip> : null}<Chip tone={s.tone}>{s.label}</Chip></span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {next === null ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void more()}>Show older invoices</button>}
+      <DataList
+        label="Invoices"
+        rows={rows}
+        rowKey={(r) => r.id}
+        href={(r) => `/vendor/invoices/${r.id}`}
+        empty="You have not made an invoice yet."
+        onMore={next === null ? undefined : () => void more()}
+        moreBusy={busy}
+        columns={[
+          { id: 'invoice', header: 'Your invoice', card: 'title', cell: (r) => <span><span className="font-semibold">{r.vendorInvoiceNo}</span>{r.number === null ? <span className="block text-xs text-fg-muted">Not sent yet</span> : <span className="block text-xs text-fg-muted">Our number {r.number}</span>}</span> },
+          { id: 'order', header: 'Order', width: 'w-[16%]', card: 'subtitle', cell: (r) => r.orderNumber },
+          { id: 'total', header: 'Total', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.total)}` },
+          { id: 'status', header: 'Status', width: 'w-[26%]', card: 'status', cell: (r) => { const s = INVOICE_STATE[r.state]; return <span className="flex flex-wrap gap-1.5">{r.needsAction ? <Chip tone="amber">Please correct</Chip> : null}<Chip tone={s.tone}>{s.label}</Chip></span>; } },
+        ]}
+      />
     </div>
   );
 }

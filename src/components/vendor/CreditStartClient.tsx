@@ -32,7 +32,7 @@ function View({ invoices }: { invoices: Extract<Awaited<ReturnType<typeof credit
     router.push(`/vendor/credits/${res.data.id}`);
   };
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="New credit note" intro="Type the number printed on your credit note, then choose the invoice it corrects." actions={<Link href="/vendor/credits" className={buttonClass}>Cancel</Link>} />
       <Message notice={notice} />
       <div className={cardClass}>

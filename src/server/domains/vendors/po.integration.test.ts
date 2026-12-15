@@ -1,7 +1,7 @@
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -65,7 +65,7 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
     const vendorId = await c.vendors.registerBusiness({ companyId, userId: required(u).id, legalName: `PO Vendor ${run} ${String(seq)}`, email: `po${String(seq)}.${run}@example.test`, phone: null });
     const a: PortalActor = { vendorId, userId: required(u).id, portalRole: 'owner' };
     const p = c.vendorProfile;
-    const profile: ProfileData = { ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: 'Nairobi', phone: '+254 700 000 000' };
+    const profile: ProfileData = { ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: '', physicalCityOther: 'Nairobi', phone: '+254 700 000 000' };
     await p.saveProfile(a, profile);
     await p.saveBusiness(a, { ...emptyBusiness(), registrationNo: 'CPR/2012/12345', registrationDate: '2012-03-04', taxId: `O${String(Date.now()).slice(-9)}${String(seq % 10)}` });
     await p.addDirector(a, { name: 'Wanjiru Kamau', idType: 'national_id', idNumber: '12345678', sharePercent: '100' });
@@ -480,8 +480,10 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       await c.rfqs.issue(staff('buyer'), id);
       const got = required(await c.rfqs.get(companyId, id));
       const [la, lb] = got.lines;
+      const [vat] = await db.select({ id: schema.taxCategories.id }).from(schema.taxCategories).where(sql`${schema.taxCategories.isActive} AND NOT ${schema.taxCategories.isInclusive} AND ${schema.taxCategories.rate} = 16`).limit(1);
+      const vatId = required(vat).id;
       for (const [i, v] of vendors.entries()) {
-        await c.rfqPortal.saveDraft(v, id, { paymentTerms: '45 days', deliveryTerms: 'DAP Nairobi', validUntil: businessDate(new Date(Date.now() + 45 * 86_400_000)), notes: '', lines: [{ ...blankQuoteLine(required(la).id, 4), unitPrice: String(1000 - i * 50), taxRate: '16', leadTimeDays: '14' }, { ...blankQuoteLine(required(lb).id, 100), unitPrice: '2.5' }] });
+        await c.rfqPortal.saveDraft(v, id, { paymentTerms: '45 days', deliveryTerms: 'DAP Nairobi', validUntil: businessDate(new Date(Date.now() + 45 * 86_400_000)), notes: '', lines: [{ ...blankQuoteLine(required(la).id, 4), unitPrice: String(1000 - i * 50), taxCategoryId: vatId, leadTimeDays: '14' }, { ...blankQuoteLine(required(lb).id, 100), unitPrice: '2.5', taxCategoryId: vatId }] });
         await c.rfqPortal.submit(v, id, companyId);
       }
       await db.update(schema.rfqs).set({ deadline: new Date(Date.now() - 60_000), opensAt: new Date(Date.now() - 60_000) }).where(eq(schema.rfqs.id, id));

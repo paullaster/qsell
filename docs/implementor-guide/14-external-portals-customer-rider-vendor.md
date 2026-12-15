@@ -138,6 +138,13 @@ graph LR
 
 ### Part C: Vendor Self-Service Portal (`/vendor`)
 
+#### 0. Signing in and out (`/vendor/login`)
+- **The vendor portal has its own sign-in.** Asking for any page of the portal while signed out leads to **Vendor sign-in**, and back to that page after signing in. **Sign out** from the portal returns to the same screen, so a supplier never ends up on the shop's sign-in. Signing in there always opens the portal, never the shop.
+- **Only vendor accounts get in.** A shopper's account, or a member of staff, who signs in here is told why (*This account is not linked to a vendor business…* or *This is the vendor sign-in. Staff sign in from the main sign-in page*) and is signed out again at once; nothing is left signed in on the wrong side.
+- **Forgotten password.** *Forgot password?* on the vendor sign-in asks for the reset link and, when done, offers **Back to vendor sign-in**. After the new password is saved the button reads **Go to the vendor sign-in** for a vendor account (and **Sign in** for anyone else); the screen knows whose account it was from the reset link itself.
+- **The main sign-in** (`/login`) still sends a vendor account to the portal, and offers **Vendor sign-in** and **Register your business** for suppliers.
+- **Your profile** shows how many of its five sections are complete, and a card for each with its own button: **Start** or **Edit** where the person's role and the account's status allow a change, **View** where they do not (with the reason written on the card, for example that the profile is with the reviewer, or that verified registration and payment details are locked and are changed through the buyer).
+
 #### 1. Registration & Prequalification (`/vendor/register`, `/vendor/prequalification`)
 - Supplier onboarding:
   - Complete legal business profile, KRA PIN, physical address, and bank wire details.
@@ -251,6 +258,32 @@ graph LR
 ---
 
 ## 7. Conditions, Business Rules & Security Boundaries
+
+### Action 4: A Rejected Vendor Asks for a Second Look
+
+When an application is not accepted, the vendor's Home page shows the reason and, for the account owner only, an **Ask for a review** button.
+
+1. **The vendor** presses the button. A window shows the reason the application was refused and one box: what has changed, or what the buyer got wrong (10 to 2,000 characters). Under it the vendor may attach up to five files as evidence (PDF, JPEG, PNG or WebP, 10 MB each), by choosing them or dropping them in; each can be removed before sending. Files are checked by their real content and the virus check, and a refused file stops the request so nothing half-sent is kept. **Send** records the request with the time and the person, adds a line to the vendor's history and emails the buyer's team (template "A rejected vendor asked for a second look", under Settings and Configuration > Email > Templates > Vendors).
+2. **While it waits**, the vendor sees "You asked for a review on <date>" and cannot send a second request. Only one request can be open at a time. Colleagues who are not the owner see the status but not the button.
+3. **The buyer's team** sees the vendor in the **Review queue** with the status "Asked for a second look". The vendor card shows what the vendor wrote, with its evidence files as links (for people allowed to view vendor documents), above the application panel.
+4. **Open the application again** moves the vendor to "Changes requested": the vendor can edit its profile and send it for review once more, and the vendor is emailed. A note is optional.
+5. **Keep the rejection** needs a note saying why. The vendor sees the decision and the note on its Home page and is emailed. It may ask again with new information; every request and answer stays in the history.
+6. Answering needs the permission to review vendors. A request that was already answered, or a vendor no longer rejected, is refused with a plain message.
+
+7. **Your application so far.** Below the status card the vendor sees a timeline of the whole application: what it sent, each refusal with the reason the buyer chose and any comment, each request it made with its message and files, and each answer. A second refusal never hides the first. It is newest first, and a small control above it switches to oldest first. The vendor card's History uses the same shared timeline, with plain-language event names, the person's display name (or “the vendor” for portal activity), and the document type and review note where available.
+
+**Go-live check:** reject a test vendor, sign in as its owner, send a request, confirm the buyer's mail arrives, answer it both ways on two test vendors, and confirm the vendor sees each answer.
+
+### Vendor Home (`/vendor`)
+- **An approved vendor** lands on what needs doing, not on its onboarding story. Five tiles show the counts of what is waiting, each opening its list: *Requests to answer* (with how soon the nearest closes, in red inside two days), *Orders to confirm*, *Invoices sent back*, *Documents to renew* (documents about to expire within 60 days, or not accepted, with the first to lapse named) and *Prequalification to finish* (with the number of categories the business can still apply for). A tile with nothing waiting is drawn quiet. When all are empty the heading says "Nothing is waiting for you".
+- **Money:** *Owed to you* per currency (open invoices, how many, and the first due date) and the *Last payment*. They appear only when there is something to show.
+- **Two short lists:** the requests closing soonest and the orders waiting for confirmation, each row opening the item.
+- **The header** shows the vendor number, the Active mark and the approval date. The long history of the application is no longer on Home; it is on **My profile** under *Application history*, newest first, and it still appears on Home while an application is waiting, has changes asked for, or was refused.
+
+### Prequalification table (`/vendor/prequalification`)
+- One table lists every category: the ones the business can apply for now come first, then its own applications and qualifications, newest first. Each row says where it stands (*You can apply*, *Sent, waiting for an evaluator*, *Qualified* and so on), how long a qualification lasts or when it runs until, and, for a category not yet applied for, which documents the business will need.
+- *Apply* in a row starts an application and opens it. Tick several categories and press *Apply for N categories* to start them together. Only the owner or the sales person can apply, and only once the business profile is approved.
+- *Open* in a row opens the application to answer the questions, send it, or read the decision.
 
 ### Strict Vendor Data Isolation
 - Vendor Portal users are cryptographically restricted to their own corporate entity:

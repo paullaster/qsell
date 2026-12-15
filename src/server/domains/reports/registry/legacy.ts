@@ -121,6 +121,16 @@ export const LEGACY_REPORTS: readonly ReportDefinition[] = [
     docs: { file: VENDORS, heading: 'Vendor Reports' },
   }),
   legacy({
+    code: 'supplier-statement',
+    title: 'report.supplier_statement.title',
+    question: 'report.supplier_statement.question',
+    family: 'vendors',
+    href: '/admin/reports/supplier-statement',
+    permissions: ['vendor_payments:read'],
+    keywords: ['supplier statement', 'vendor statement', 'statement of account', 'creditor statement', 'what we owe', 'payables', 'supplier ledger'],
+    docs: { file: VENDORS, heading: 'Supplier Statement' },
+  }),
+  legacy({
     code: 'vendor-scorecards',
     title: 'report.vendor_scorecards.title',
     question: 'report.vendor_scorecards.question',

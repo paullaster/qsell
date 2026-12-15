@@ -11,6 +11,8 @@ import { has } from '@/lib/values';
 import { clientAddress, waitMessage } from '@/lib/rate-limit';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { PortalAccessError } from './portal-session';
+import { latestRejection } from '@/lib/vendor-journey';
+import { businessDate } from '@/server/kernel/numbering/business-date';
 import { portal } from './portal-runner';
 import { auth } from '@/auth';
 import { UserRepository } from '@/server/domains/auth/user-repository';
@@ -37,7 +39,7 @@ export async function registerVendorBusinessForCurrentAccountAction(raw: unknown
     if (legalName.length < 2 || legalName.length > 200) return { ok: false, error: 'Enter the legal name of your business (2–200 characters).' };
     if (phone !== '' && !/^\+?[0-9 ()-]{7,20}$/.test(phone)) return { ok: false, error: 'Enter a phone number with 7 to 20 digits.' };
     const company = await getContainer().companySettings.ensureSeeded();
-    await getContainer().vendors.registerBusiness({ companyId: company.id, userId: current.id, legalName, email: current.email, phone: phone === '' ? current.phone : phone });
+    await getContainer().vendors.registerBusiness({ companyId: company.id, userId: current.id, legalName, tradingName: typeof form.tradingName === 'string' ? form.tradingName.trim().slice(0, 200) : null, email: current.email, phone: phone === '' ? current.phone : phone });
     return { ok: true };
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, error: 'This business is already registered. Sign in to the linked vendor account or contact the buyer for help.' };
@@ -94,7 +96,7 @@ export async function registerVendorAction(input: VendorRegistration): Promise<R
       emailVerified: false,
     });
     try {
-      await container.vendors.registerBusiness({ companyId: company.id, userId: user.id, legalName: form.legalName, email, phone: has(form.phone) ? form.phone.trim() : null });
+      await container.vendors.registerBusiness({ companyId: company.id, userId: user.id, legalName: form.legalName, tradingName: typeof form.tradingName === 'string' ? form.tradingName.trim().slice(0, 200) : null, email, phone: has(form.phone) ? form.phone.trim() : null });
     } catch (error) {
       // A login without a business is useless and could never sign in: take it back so the address can try again.
       await users.deleteUnverified(user.id).catch(() => undefined);
@@ -126,6 +128,8 @@ export async function portalOverviewAction() {
     const profile = await container.vendorProfile.statuses(me.companyId, me.vendorId);
     const company = await container.companySettings.ensureSeeded();
     const standing = await container.vendorLifecycle.standing(me.companyId, me.vendorId);
+    const [latest] = await container.vendorReviewRequests.forVendor(me.vendorId);
+    const journey = await container.vendorReviewRequests.journey(me.companyId, me.vendorId);
     return {
       legalName: found.legalName,
       status: found.status,
@@ -136,6 +140,12 @@ export async function portalOverviewAction() {
       supportEmail: company.email,
       standingReason: standing?.reasonText ?? null,
       sections: profile?.statuses ?? null,
+      journey,
+      rejection: latestRejection(journey),
+      home: found.status === 'active' || found.status === 'suspended' ? await container.vendorHome.summary(me.companyId, me.vendorId, new Date(), businessDate()) : null,
+      now: new Date().toISOString(),
+      reviewRequest: latest === undefined ? null : { status: latest.status, message: latest.message, requestedAt: latest.requestedAt.toISOString(), decidedAt: latest.decidedAt?.toISOString() ?? null, decisionNote: latest.decisionNote, files: latest.files },
     };
   });
 }
+

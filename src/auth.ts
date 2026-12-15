@@ -84,7 +84,7 @@ if (authSecret === null) {
 const STAFF_REVALIDATE_MS = 60_000;
 
 /** Portal pages anyone may open: signing up. Everything else under /vendor needs a vendor session. */
-const PUBLIC_VENDOR_PATHS = new Set(['/vendor/register', '/vendor/invitations/accept']);
+const PUBLIC_VENDOR_PATHS = new Set(['/vendor/register', '/vendor/login', '/vendor/invitations/accept']);
 
 /** A phone fetches the app's manifest without sign-in cookies, so it must be open for the app to be installable. */
 const RIDER_MANIFEST_PATH = '/rider/manifest.webmanifest';
@@ -226,7 +226,12 @@ const authConfig = {
       if (path.startsWith('/vendor') && !PUBLIC_VENDOR_PATHS.has(path)) {
         // Staff never use the portal and vendors never use the back office.
         if (person?.isStaff === true) return Response.redirect(new URL('/admin', request.nextUrl));
-        return (person?.role === 'vendor' || person?.role === 'customer') && typeof person.vendorId === 'string' && person.vendorId !== '' && typeof person.vendorRole === 'string';
+        const isVendor = (person?.role === 'vendor' || person?.role === 'customer') && typeof person.vendorId === 'string' && person.vendorId !== '' && typeof person.vendorRole === 'string';
+        if (isVendor) return true;
+        // Anyone else is sent to the vendor sign-in, and back to the page they asked for after it.
+        const to = new URL('/vendor/login', request.nextUrl);
+        if (path !== '/vendor') to.searchParams.set('callbackUrl', `${path}${request.nextUrl.search}`);
+        return Response.redirect(to);
       }
       return true;
     },
