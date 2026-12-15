@@ -8,6 +8,7 @@ import { getContainer } from '@/server/di/container';
 import { isInvoiceKind, isListKind, type INVOICE_KINDS } from './domain/invoice-status';
 import type { SalesInvoiceDetail, SalesInvoiceRow } from './sales-invoice-service';
 import type { OrderInvoiceState } from './domain/order-invoice-state';
+import type { OrderBillingView } from './partial-billing-service';
 import { BULK_SEND_MAX } from '@/lib/selling-register';
 
 const ORDER_ID = /^[A-Za-z0-9_-]{1,100}$/;
@@ -47,13 +48,16 @@ export async function salesInvoiceDetailAction(invoiceNumber: unknown): Promise<
  * Staff: where an order stands for its tax invoice, shown on the order itself: made, ready to make (and whether this person may make it),
  * made in parts, or why it cannot be made yet. Every order screen asks, so a person without invoice rights is told so as data.
  */
-export async function orderInvoiceStateAction(orderId: unknown): Promise<{ ok: true; data: { state: OrderInvoiceState; orderNumber: string; canRaise: boolean } } | { ok: false; error: string }> {
+export async function orderInvoiceStateAction(orderId: unknown): Promise<{ ok: true; data: { state: OrderInvoiceState; orderNumber: string; canRaise: boolean; billing: OrderBillingView | null } } | { ok: false; error: string }> {
   if (!(await canPermission('sales_invoices:read'))) return { ok: false, error: 'You may not see the invoices of orders.' };
   if (typeof orderId !== 'string' || !ORDER_ID.test(orderId)) return { ok: false, error: 'That order could not be found.' };
   try {
     const found = await getContainer().salesInvoices.stateOf(orderId);
     if (found === null) return { ok: false, error: 'That order could not be found.' };
-    return { ok: true, data: { ...found, canRaise: await canPermission('sales_invoices:create') } };
+    // Where the order can still be invoiced, or is invoiced in parts, what the part-invoice table needs comes in the same answer: the screen asks the server once, not once more for the table.
+    const c = getContainer();
+    const billing = found.state.state === 'ready' || found.state.state === 'in_parts' ? await c.partialBilling.view((await c.companySettings.ensureSeeded()).id, orderId) : null;
+    return { ok: true, data: { ...found, canRaise: await canPermission('sales_invoices:create'), billing } };
   } catch (error) {
     console.error('[sales invoices] state of an order', error);
     return { ok: false, error: 'The invoice of this order could not be read just now.' };

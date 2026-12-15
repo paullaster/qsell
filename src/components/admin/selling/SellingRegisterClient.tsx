@@ -16,7 +16,7 @@ import { BulkBar, ExportLinks, FigureTiles, FilterPanel, QuickViews } from '@/co
 import { useDate } from '@/components/business-time';
 import { orderHref } from '@/lib/order-links';
 import { onOrdersChanged } from '@/lib/orders-changed';
-import { placedWords, type PlacedNote } from '@/lib/selling-placed';
+import { placedFromSearch, placedWords } from '@/lib/selling-placed';
 import { BULK_SEND_MAX, EMPTY_SELLING_FILTER, REGISTER_WORDS, SELLING_SORTS, isSendableKind, isUnfiltered, narrowedBy, sellingFilterQuery, type SellingFilter, type SellingRegisterKind, type SellingSort } from '@/lib/selling-register';
 import type { Choice } from '@/lib/payment-options';
 import { SalesInvoiceDetail } from '@/components/admin/sales-invoices/SalesInvoiceDetail';
@@ -58,10 +58,10 @@ const VIEWS: Record<SellingRegisterKind, { id: string; label: string; set: Parti
 
 type Key = 'status' | 'payment' | 'approval' | 'invoiced' | 'kind' | 'signing' | 'customerId' | 'branchId' | 'currency' | 'sort';
 
-export function SellingRegisterClient({ kind, first, placed }: { kind: SellingRegisterKind; first: Promise<OrderFirst | InvoiceFirst>; placed: PlacedNote | null }) {
+export function SellingRegisterClient({ kind, first }: { kind: SellingRegisterKind; first: Promise<OrderFirst | InvoiceFirst> }) {
   const loaded = use(first);
   if (!loaded.ok) return <LoadFailed error={loaded.error} />;
-  return <Register kind={kind} initial={loaded.data} placed={placed} />;
+  return <Register kind={kind} initial={loaded.data} />;
 }
 
 interface Initial {
@@ -73,11 +73,13 @@ type AnyRow = OrderRegisterRow | SalesInvoiceRow;
 
 const isInvoice = (row: AnyRow): row is SalesInvoiceRow => 'invoiceNumber' in row && 'kind' in row;
 
-function Register({ kind, initial, placed }: { kind: SellingRegisterKind; initial: Initial; placed: PlacedNote | null }) {
+function Register({ kind, initial }: { kind: SellingRegisterKind; initial: Initial }) {
   const uid = useId();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
+  // What was just placed on the screen of its own is named in the address (its numbers only); it is a note, said once.
+  const placed = placedFromSearch(Object.fromEntries(search.entries()));
   const date = useDate();
   const word = REGISTER_WORDS[kind];
   const prefix = PREFIX[kind];
