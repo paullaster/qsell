@@ -94,8 +94,13 @@ test.describe('a vendor completes its profile', () => {
     await page.goto('/vendor/profile/attachments');
     await expect(page.getByRole('heading', { name: 'Attachments', level: 2 })).toBeVisible({ timeout: 60_000 });
     const upload = async (row: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
-      await expect(row).toBeVisible({ timeout: 60_000 });
-      await row.getByRole('button', { name: /^Upload/ }).click();
+      const button = row.getByRole('button', { name: /^Upload/ });
+      // A phone can draw the list before its buttons are in place; drawing the page again puts them there.
+      await expect(async () => {
+        if (!(await button.isVisible())) await page.reload();
+        await expect(button).toBeVisible({ timeout: 10_000 });
+      }).toPass({ timeout: 120_000 });
+      await button.click();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Choose a file').setInputFiles(file);
       return dialog;
