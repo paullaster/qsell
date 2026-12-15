@@ -131,6 +131,10 @@ function Detail({ view }: { view: View }) {
                         <div className="space-y-1">
                           <ChoicePicker label="Tax" source="quote-taxes" choice={r.taxCategoryId === '' ? null : { id: r.taxCategoryId, label: r.taxLabel }} onChoice={(c) => patch(r.k, { taxCategoryId: c?.id ?? '', taxLabel: c?.label ?? '', taxRate: c?.meta?.rate ?? '0' })} clearable={false} placeholder="Choose the tax…" disabled={!canWrite} />
                           {p(r, 'taxCategoryId') === undefined ? null : <p role="alert" className="text-xs text-red-700">{p(r, 'taxCategoryId')}</p>}
+                          {(() => {
+                            const item = view.lines.find((l) => l.id === r.rfqLineId)?.suggestedTax ?? null;
+                            return item !== null && r.taxCategoryId !== '' && r.taxCategoryId !== item.id ? <p role="note" className="text-xs text-amber-700 dark:text-amber-300">The item is set to {item.label}. Keep your choice only if it does not apply here.</p> : null;
+                          })()}
                         </div>
                       ) : null}
                       <Field id={`${uid}-l-${r.k}`} label="Lead time (days)" hint={p(r, 'leadTimeDays')}><input id={`${uid}-l-${r.k}`} inputMode="numeric" value={r.leadTimeDays} onChange={(e) => patch(r.k, { leadTimeDays: e.target.value })} className={fieldClass} /></Field>

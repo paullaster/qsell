@@ -64,17 +64,17 @@ test.describe('a vendor applies', () => {
       await v.getByRole('link', { name: new RegExp(one.categoryName) }).click();
       await expect(v.getByRole('heading', { name: one.categoryName, level: 2 })).toBeVisible({ timeout: 60_000 });
       // Sending with a required question empty is refused in words, against the question.
-      await v.getByRole('button', { name: 'Save and send' }).click();
+      await v.getByRole('button', { name: 'Send the application' }).click();
       await expect(v.getByText('This question needs an answer.').first()).toBeVisible({ timeout: 30_000 });
       await v.getByRole('radio', { name: 'Yes' }).check();
       await v.getByLabel(/How many projects/).fill('twelve');
-      await v.getByRole('button', { name: 'Save', exact: true }).click();
+      await v.getByRole('button', { name: 'Save my answers' }).click();
       await expect(v.getByText('Enter a number.').first()).toBeVisible({ timeout: 30_000 });
       await v.getByLabel(/How many projects/).fill('12');
-      await v.getByRole('button', { name: 'Save and send' }).click();
+      await v.getByRole('button', { name: 'Send the application' }).click();
       await expect(v.getByText('Your application was sent. We will evaluate it.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Sent, waiting for an evaluator').first()).toBeVisible({ timeout: 30_000 });
-      await expect(v.getByRole('button', { name: 'Save and send' })).toHaveCount(0);
+      await expect(v.getByRole('button', { name: 'Send the application' })).toHaveCount(0);
       await noHorizontalScroll(v);
     } finally {
       await w.close();
@@ -106,8 +106,8 @@ test.describe('staff evaluate and decide', () => {
     try {
       await signInAsVendor(w.page, vendor);
       await w.page.goto(`/vendor/prequalification/${cat.entryId ?? ''}`);
-      await expect(w.page.getByText(/Qualified until \d{4}-\d{2}-\d{2}/)).toBeVisible({ timeout: 60_000 });
-      await expect(w.page.getByText(/largest order 2000000/)).toBeVisible();
+      await expect(w.page.getByText(/Qualified until \d{1,2} [A-Z][a-z]{2} \d{4}/)).toBeVisible({ timeout: 60_000 });
+      await expect(w.page.getByText(/Largest order 2000000/)).toBeVisible();
       // This category shows the vendor no scores.
       await expect(w.page.getByText(/Score:/)).toHaveCount(0);
       await expect(w.page.getByText(/Your score/)).toHaveCount(0);
@@ -197,7 +197,10 @@ test.describe('staff evaluate and decide', () => {
     try {
       await signInAsVendor(w.page, vendor);
       await w.page.goto(`/vendor/prequalification/${cat.entryId ?? ''}`);
-      await expect(w.page.getByText(/Reason: not relevant/)).toBeVisible({ timeout: 60_000 });
+      // The reason is the company's own wording, not its code, and the step is in the history.
+      await expect(w.page.getByText('The business does not offer what this category covers').first()).toBeVisible({ timeout: 60_000 });
+      await expect(w.page.getByText('PQ_NOT_RELEVANT')).toHaveCount(0);
+      await expect(w.page.getByRole('region', { name: 'Application history' }).getByText('The application was not accepted')).toBeVisible();
       await expect(w.page.getByText('Not accepted').first()).toBeVisible();
     } finally {
       await w.close();
