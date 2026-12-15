@@ -7,6 +7,9 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { fromCents } from '@/server/domains/finance/domain/receivables';
 import { checkVendorCreation, type VendorCreation } from '@/lib/vendor-forms';
 import { has } from '@/lib/values';
+import { uuidsOf } from '@/lib/uuid';
+import { users, vendorDocumentTypes, vendorDocuments } from '@/server/db/drizzle/schema';
+import { and, eq, inArray } from 'drizzle-orm';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -56,6 +59,13 @@ export async function vendorDetailAction(id: string) {
     const canLedger = await canPermission('vendor_ledger:read');
     const balances = canLedger ? await container.finance.vendorLedger.balances(ctx.companyId, id) : [];
     const v = found.vendor;
+    // Who did each thing: a step the system or a tool took names itself by a word, not by a person's id, and is left out of the lookup.
+    const actorIds = uuidsOf(found.events.map((e) => e.actorId));
+    const actors = actorIds.length === 0 ? [] : await container.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
+    const documentIds = found.events.flatMap((e) => typeof e.data.documentId === 'string' ? [e.data.documentId] : []);
+    const documents = documentIds.length === 0 ? [] : await container.db.select({ id: vendorDocuments.id, name: vendorDocumentTypes.name }).from(vendorDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, vendorDocuments.documentTypeId)).where(inArray(vendorDocuments.id, documentIds));
+    const typeCodes = [...new Set(found.events.flatMap((e) => typeof e.data.type === 'string' ? [e.data.type] : []))];
+    const documentTypes = typeCodes.length === 0 ? [] : await container.db.select({ code: vendorDocumentTypes.code, name: vendorDocumentTypes.name }).from(vendorDocumentTypes).where(and(eq(vendorDocumentTypes.companyId, ctx.companyId), inArray(vendorDocumentTypes.code, typeCodes)));
     const [standing, canSuspend, canBlock, canArchive, canInvite] = await Promise.all([
       container.vendorLifecycle.standing(ctx.companyId, id),
       canPermission('vendors:suspend'),
@@ -91,15 +101,29 @@ export async function vendorDetailAction(id: string) {
       portalUsers: await container.vendorInvitations.team(id),
       balances: balances.map((b) => ({ currency: b.currency, owed: fromCents(b.cents) })),
       canSeeLedger: canLedger,
-      events: found.events.map((e) => ({
-        id: String(e.id),
-        event: e.event,
-        fromStatus: e.fromStatus,
-        toStatus: e.toStatus,
-        reasonText: e.reasonText,
-        actorType: e.actorType,
-        at: e.createdAt.toISOString(),
-      })),
+      events: found.events.map((e) => {
+        const docName = typeof e.data.documentId === 'string' ? documents.find((d) => d.id === e.data.documentId)?.name : undefined;
+        const typeName = typeof e.data.type === 'string' ? documentTypes.find((d) => d.code === e.data.type)?.name ?? null : null;
+        let by: string | null;
+        if (e.actorType === 'user') by = actors.find((a) => a.id === e.actorId)?.name ?? null;
+        else by = e.actorType === 'job' ? 'Automatic check' : 'System';
+        const labels: Record<string, string> = {
+          registered: 'Vendor account created', created_by_staff: 'Vendor added by the buyer', profile_submitted: 'Profile sent for review',
+          review_started: 'Review started', revision_requested: 'Changes requested', rejected: 'Application rejected', activated: 'Vendor approved',
+          review_requested: 'The vendor asked for a second look', review_reopened: 'Application reopened', review_upheld: 'Rejection upheld',
+          document_uploaded: `Document uploaded${typeName === null ? '' : `: ${typeName}`}`,
+          document_rejected: `Document rejected${docName === undefined ? '' : `: ${docName}`}`,
+          document_verified: `Document accepted${docName === undefined ? '' : `: ${docName}`}`,
+          document_expired: 'Document expired', document_expiry_reminder: 'Expiry reminder sent',
+        };
+        const title = labels[e.event] ?? (e.toStatus === null ? 'Vendor record updated' : `Vendor status changed to ${e.toStatus.replace(/_/g, ' ')}`);
+        let tone: 'bad' | 'good' | 'info' | 'neutral' = 'neutral';
+        if (e.event.includes('reject') || e.event.includes('upheld')) tone = 'bad';
+        else if (e.event === 'activated' || e.event === 'review_reopened') tone = 'good';
+        else if (e.event.includes('submitted') || e.event.includes('requested')) tone = 'info';
+        if (e.actorType === 'user' && (e.event === 'review_requested' || e.event === 'document_uploaded')) by = 'the vendor';
+        return { id: String(e.id), at: e.createdAt.toISOString(), title, tone, detail: null, quote: e.reasonText, by };
+      }),
     };
   });
 }

@@ -96,11 +96,8 @@ test.describe('sales invoices', () => {
     await expect(detail).toHaveCount(0);
     await expect(row).toBeVisible();
 
-    // A kind with none shows nothing. A proforma invoice is not an invoice of an order, so the list has no such kind.
-    const kind = page.getByRole('combobox', { name: 'Kind' });
-    await kind.click();
-    await expect(page.getByRole('option', { name: 'Proforma invoice' })).toHaveCount(0);
-    await page.getByRole('option', { name: 'Delivery invoice' }).click();
+    // A view with none shows nothing, in a sentence.
+    await page.getByRole('button', { name: 'Signing failed', exact: true }).click();
     await expect(page.getByText('No invoice matches that.')).toBeVisible({ timeout: 30_000 });
     await noNativeSelect(page);
   });

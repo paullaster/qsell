@@ -270,7 +270,7 @@ When an application is not accepted, the vendor's Home page shows the reason and
 5. **Keep the rejection** needs a note saying why. The vendor sees the decision and the note on its Home page and is emailed. It may ask again with new information; every request and answer stays in the history.
 6. Answering needs the permission to review vendors. A request that was already answered, or a vendor no longer rejected, is refused with a plain message.
 
-7. **Your application so far.** Below the status card the vendor sees a timeline of the whole application: what it sent, each refusal with the reason the buyer chose and any comment, each request it made with its message and files, and each answer. A second refusal never hides the first. It is newest first, and a small control above it switches to oldest first.
+7. **Your application so far.** Below the status card the vendor sees a timeline of the whole application: what it sent, each refusal with the reason the buyer chose and any comment, each request it made with its message and files, and each answer. A second refusal never hides the first. It is newest first, and a small control above it switches to oldest first. The vendor card's History uses the same shared timeline, with plain-language event names, the person's display name (or “the vendor” for portal activity), and the document type and review note where available.
 
 **Go-live check:** reject a test vendor, sign in as its owner, send a request, confirm the buyer's mail arrives, answer it both ways on two test vendors, and confirm the vendor sees each answer.
 

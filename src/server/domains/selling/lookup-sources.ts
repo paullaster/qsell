@@ -1,11 +1,9 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
-import { branches, currencies, customers, orders, paymentMethods, products } from '@/server/db/drizzle/schema';
+import { branches, customers, orders, paymentMethods, products } from '@/server/db/drizzle/schema';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 import { methodLabel } from '@/lib/payment-method-labels';
 import { SALES_ORDER_PAYMENT_METHODS } from './domain/sales-order-input';
-import { INVOICE_PAYMENT_STATES, INVOICE_KINDS_LISTED, ORDER_STATUSES, SELLING_SORTS, SIGNING_FILTERS } from '@/lib/selling-register';
-import { INVOICE_KIND_WORDS, PAYMENT_WORDS, SIGNING_WORDS } from './domain/invoice-status';
 import { allowedOptions, ENUM_SETTINGS, isSellingType, OPTION_WORDS, SELLING_TYPES, type EnumSetting } from './selling-documents';
 
 const isEnum = (value: string): value is EnumSetting => (ENUM_SETTINGS as readonly string[]).includes(value);
@@ -166,63 +164,4 @@ const counterRefundMethods = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: COUNTER_KIND_WORDS[String(row.kind)] ?? null, badge: null, meta: { kind: String(row.kind) } }),
 });
 
-/**
- * The pickers of a register's filter panel, one set for each register, each behind the permission to read it: the customers and branches
- * to narrow by, the states, and the sorts. They read their own lists, so a person who may only read is not given the pickers of taking one.
- */
-function registerPickers(prefix: 'sales-order' | 'credit-sale' | 'sales-invoice', permission: PermissionKey): LookupSource[] {
-  const words = (id: string, label: string) => ({ id, label, description: null, badge: null });
-  return [
-    tableSource({
-      key: `${prefix}-register-customers`,
-      permission,
-      table: customers,
-      id: customers.id,
-      label: customers.name,
-      searchColumns: [customers.name, customers.number, customers.email, customers.phone],
-      select: { number: customers.number },
-      scope: ({ companyId, filters }) => {
-        acceptFilters(filters, {});
-        return [eq(customers.companyId, companyId)];
-      },
-      toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.number === 'string' && row.number !== '' ? row.number : null, badge: null }),
-    }),
-    tableSource({
-      key: `${prefix}-register-branches`,
-      permission,
-      table: branches,
-      id: branches.id,
-      label: branches.name,
-      searchColumns: [branches.name, branches.code],
-      select: { code: branches.code },
-      scope: ({ companyId, filters }) => {
-        acceptFilters(filters, {});
-        return [eq(branches.companyId, companyId)];
-      },
-      toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.code === 'string' ? row.code : null, badge: null }),
-    }),
-    tableSource({
-      key: `${prefix}-register-currencies`,
-      permission,
-      table: currencies,
-      id: currencies.code,
-      label: currencies.code,
-      searchColumns: [currencies.code, currencies.name],
-      select: { name: currencies.name },
-      scope: ({ filters }) => {
-        acceptFilters(filters, {});
-        return [eq(currencies.isEnabled, true)];
-      },
-      toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.name === 'string' ? row.name : null, badge: null }),
-    }),
-    staticSource({ key: `${prefix}-register-statuses`, permission, items: () => ORDER_STATUSES.map((s) => words(s, s.charAt(0).toUpperCase() + s.slice(1))) }),
-    staticSource({ key: `${prefix}-register-payments`, permission, items: () => INVOICE_PAYMENT_STATES.map((s) => words(s, PAYMENT_WORDS[s].label)) }),
-    staticSource({ key: `${prefix}-register-approvals`, permission, items: () => [words('pending', 'Waiting for approval'), words('none', 'Not waiting')] }),
-    staticSource({ key: `${prefix}-register-invoiced`, permission, items: () => [words('with', 'Invoiced'), words('without', 'Not invoiced yet')] }),
-    staticSource({ key: `${prefix}-register-kinds`, permission, items: () => INVOICE_KINDS_LISTED.map((k) => words(k, INVOICE_KIND_WORDS[k] ?? k)) }),
-    staticSource({ key: `${prefix}-register-signings`, permission, items: () => SIGNING_FILTERS.map((k) => words(k, SIGNING_WORDS[k].label)) }),
-    staticSource({ key: `${prefix}-register-sorts`, permission, items: () => Object.entries(SELLING_SORTS).map(([id, label]) => words(id, label)) }),
-  ];
-}
-
-export const SELLING_LOOKUP_SOURCES: LookupSource[] = [options, settingBranches, counterMethods, counterRefundMethods, ...pickers('sales-order', 'sales_orders:create'), ...registerPickers('sales-order', 'sales_orders:read'), ...registerPickers('credit-sale', 'credit_sales:read'), ...registerPickers('sales-invoice', 'sales_invoices:read'), ...pickers('sales-invoice', 'sales_invoices:create'), ...pickers('cash-sale', 'cash_sales:create'), ...pickers('credit-sale', 'credit_sales:create'), invoiceableOrders];
+export const SELLING_LOOKUP_SOURCES: LookupSource[] = [options, settingBranches, counterMethods, counterRefundMethods, ...pickers('sales-order', 'sales_orders:create'), ...pickers('sales-invoice', 'sales_invoices:create'), ...pickers('cash-sale', 'cash_sales:create'), ...pickers('credit-sale', 'credit_sales:create'), invoiceableOrders];

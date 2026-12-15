@@ -32,3 +32,14 @@ export async function startNewFromList(page: Page, title: string): Promise<Locat
   await expect(form).toBeVisible({ timeout: 60_000 });
   return form;
 }
+
+/** Widens a list from the person's own documents to everyone's (the choice is there only for a person who may see them). */
+export async function showEveryone(page: Page): Promise<void> {
+  await page.getByText('Everyone', { exact: true }).click();
+}
+
+/** Turns a list over to the oldest first or the newest first (the one button beside the search). */
+export async function turnListOver(page: Page, to: 'Oldest first' | 'Newest first'): Promise<void> {
+  const other = to === 'Oldest first' ? 'Newest first' : 'Oldest first';
+  await page.getByRole('button', { name: other, exact: true }).click();
+}

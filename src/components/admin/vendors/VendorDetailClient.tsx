@@ -10,6 +10,7 @@ import { VendorPeoplePanel } from './VendorPeoplePanel';
 import { VendorStandingPanel } from './VendorStandingPanel';
 import { Chip, LoadFailed, PageHeader, buttonClass, cardClass } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
+import { Timeline } from '@/components/ui/Timeline';
 
 type View = Extract<Awaited<ReturnType<typeof vendorDetailAction>>, { ok: true }>['data'];
 
@@ -72,14 +73,7 @@ function VendorDetailView({ view, back, reviewSlot, statementSlot, termsSlot }: 
 
       <section aria-label="History" className={cardClass}>
         <h3 className="text-sm font-bold text-fg-strong">History</h3>
-        <ol className="mt-2 space-y-2 text-xs">
-          {view.events.map((e) => (
-            <li key={e.id} className="border-t border-line pt-2 first:border-0 first:pt-0">
-              <p className="font-semibold text-fg-strong">{e.event.replace(/_/g, ' ')}{e.toStatus !== null && e.fromStatus !== e.toStatus ? ` · ${e.fromStatus ?? 'new'} → ${e.toStatus}` : ''}</p>
-              <p className="text-fg-muted">{when(e.at)} · {e.actorType}</p>
-            </li>
-          ))}
-        </ol>
+        <Timeline label="Vendor history" items={view.events.map((e) => ({ id: e.id, at: e.at, when: when(e.at), title: e.title, tone: e.tone, detail: e.detail, quote: e.quote, by: e.by }))} />
       </section>
     </div>
   );

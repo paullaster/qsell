@@ -60,7 +60,8 @@ test.describe('opening an order', () => {
     await expect(page.getByTestId('order-summary')).toContainText(customer);
     await noHorizontalScroll(page);
     await page.getByRole('link', { name: 'Back to Sales Orders' }).click();
-    await expect(page).toHaveURL(/\/admin\/sales-orders$/);
+    // The development server draws the list on the way here, and it waits for the order page's own requests first: allow it the time.
+    await expect(page).toHaveURL(/\/admin\/sales-orders$/, { timeout: 60_000 });
 
     // The older address, with the order named in the query, goes to the same page.
     await page.goto(`/admin/orders?order=${href.split('/').pop() ?? ''}`);

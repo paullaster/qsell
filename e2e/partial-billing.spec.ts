@@ -73,11 +73,7 @@ test.describe('invoicing part of an order', () => {
     await page.keyboard.press('Escape');
     await gotoAdmin(page, '/admin/sales-invoices', 'Sales invoices');
     await registerSearch(page).fill(orderNumber);
-    await expect(async () => {
-      await page.getByRole('combobox', { name: 'Kind' }).click();
-      await page.getByRole('option', { name: 'Part invoice' }).click({ timeout: 4000 });
-      await expect(page.getByTestId('sales-invoice').filter({ hasText: orderNumber }).first()).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: 90_000 });
+    await expect(page.getByTestId('sales-invoice').filter({ hasText: orderNumber }).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('sales-invoice').filter({ hasText: orderNumber })).toHaveCount(2, { timeout: 60_000 });
     await expect(page.getByTestId('sales-invoice').filter({ hasText: orderNumber }).first()).toContainText('Part invoice');
     await noHorizontalScroll(page);

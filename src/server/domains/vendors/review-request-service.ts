@@ -1,6 +1,7 @@
+import { uuidsOf } from '@/lib/uuid';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { reasonCodes, vendorEvents, vendorFiles, vendorReviewRequestFiles, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
+import { reasonCodes, users, vendorDocuments, vendorDocumentTypes, vendorEvents, vendorFiles, vendorReviewRequestFiles, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { has, trimToNull } from '@/lib/values';
@@ -59,15 +60,30 @@ export class VendorReviewRequestService {
   /** The vendor's application as it reads to the vendor: every decision with its reason, and what the vendor did in between. */
   async journey(companyId: string, vendorId: string): Promise<JourneyItem[]> {
     const events = await this.db
-      .select({ id: vendorEvents.id, event: vendorEvents.event, at: vendorEvents.createdAt, reasonCode: vendorEvents.reasonCode, reasonText: vendorEvents.reasonText, data: vendorEvents.data })
+      .select({ id: vendorEvents.id, event: vendorEvents.event, at: vendorEvents.createdAt, reasonCode: vendorEvents.reasonCode, reasonText: vendorEvents.reasonText, data: vendorEvents.data, actorType: vendorEvents.actorType, actorId: vendorEvents.actorId })
       .from(vendorEvents)
-      .where(and(eq(vendorEvents.vendorId, vendorId), inArray(vendorEvents.event, ['registered', 'created_by_staff', 'profile_submitted', 'revision_requested', 'rejected', 'review_requested', 'review_reopened', 'review_upheld', 'activated'])))
+      .where(and(eq(vendorEvents.vendorId, vendorId), inArray(vendorEvents.event, ['registered', 'created_by_staff', 'profile_submitted', 'revision_requested', 'rejected', 'review_requested', 'review_reopened', 'review_upheld', 'activated', 'document_uploaded', 'document_rejected'])))
       .orderBy(asc(vendorEvents.id));
     const codes = [...new Set(events.map((e) => e.reasonCode).filter((c): c is string => c !== null))];
     const described = codes.length === 0 ? [] : await this.db.select({ code: reasonCodes.code, description: reasonCodes.description }).from(reasonCodes).where(and(eq(reasonCodes.companyId, companyId), inArray(reasonCodes.code, codes)));
+    const actorIds = uuidsOf(events.map((e) => e.actorId));
+    const people = actorIds.length === 0 ? [] : await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
+    const documentIds = events.flatMap((e) => typeof e.data.documentId === 'string' ? [e.data.documentId] : []);
+    const documents = documentIds.length === 0 ? [] : await this.db.select({ id: vendorDocuments.id, name: vendorDocumentTypes.name }).from(vendorDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, vendorDocuments.documentTypeId)).where(inArray(vendorDocuments.id, documentIds));
+    const typeCodes = [...new Set(events.flatMap((e) => typeof e.data.type === 'string' ? [e.data.type] : []))];
+    const documentTypes = typeCodes.length === 0 ? [] : await this.db.select({ code: vendorDocumentTypes.code, name: vendorDocumentTypes.name }).from(vendorDocumentTypes).where(and(eq(vendorDocumentTypes.companyId, companyId), inArray(vendorDocumentTypes.code, typeCodes)));
     const requests = (await this.forVendor(vendorId)).reverse();
     return buildJourney(
-      events.map((e) => ({ id: e.id, event: e.event, at: e.at.toISOString(), reasonText: e.reasonText, reasonLabel: described.find((d) => d.code === e.reasonCode)?.description ?? null, data: e.data })),
+      events.map((e) => {
+        const documentName = typeof e.data.documentId === 'string' ? documents.find((d) => d.id === e.data.documentId)?.name : undefined;
+        const typeName = typeof e.data.type === 'string' ? documentTypes.find((d) => d.code === e.data.type)?.name : undefined;
+        const eventData = { ...e.data, ...(documentName === undefined ? {} : { documentName }), ...(typeName === undefined ? {} : { type: typeName }) };
+        const vendorAction = e.event === 'review_requested' || e.event === 'document_uploaded';
+        let by: string | null = null;
+        if (vendorAction) by = 'the vendor';
+        else if (e.actorType === 'user' && e.actorId !== null) by = people.find((p) => p.id === e.actorId)?.name ?? null;
+        return { id: e.id, event: e.event, at: e.at.toISOString(), reasonText: e.reasonText, reasonLabel: described.find((d) => d.code === e.reasonCode)?.description ?? null, data: eventData, by };
+      }),
       requests.map((r) => ({ message: r.message, files: r.files.map((f) => ({ id: f.id, fileName: f.fileName })) })),
     );
   }

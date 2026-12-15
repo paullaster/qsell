@@ -95,7 +95,7 @@ export function OrderInvoicePanel({ orderId, currency = 'KES', fallbackReason, o
           </button>
         </div>
       ) : null}
-      {state.state === 'ready' || state.state === 'in_parts' ? (
+      {read.billing !== null && (state.state === 'ready' || state.state === 'in_parts') ? (
         <PartInvoicePanel
           key={`${orderId}-${state.state}`}
           orderId={orderId}
