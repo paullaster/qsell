@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { holdOrderForApproval, makeProduct, makeProductByTheBox, makeSalesOrder, makeTradeCustomer, raiseOrderInvoice } from './support/storefront-fixtures';
-import { openNewDocument, quickAdd, registerSearch } from './support/selling-kit';
+import { openNewDocument, quickAdd, registerSearch, showEveryone, turnListOver } from './support/selling-kit';
 
 /** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
 async function pick(page: Page, field: Locator, text: string, option = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))): Promise<void> {
@@ -13,118 +13,98 @@ async function pick(page: Page, field: Locator, text: string, option = new RegEx
   }).toPass({ timeout: 60_000 });
 }
 
-/** Turns the list over: by the head of the date on a wide screen, and by the Sort choice on a phone, where the list is cards and has no heads. */
-async function turnOver(page: Page, project: string, to: 'Oldest first' | 'Newest first'): Promise<void> {
-  if (project === 'phone') {
-    await pick(page, page.getByRole('combobox', { name: 'Sort' }), to.split(' ')[0] ?? to, new RegExp(`^${to}`));
-    return;
-  }
-  await page.getByRole('button', { name: 'Sort by date' }).click();
-}
-
 const tagOf = (prefix: string, project: string): string => `${prefix}${String(Date.now()).slice(-6)}${project === 'phone' ? 'p' : 'd'}`;
 
 test.describe('the sales order list', () => {
-  test('shows the newest first, turns over to the oldest, narrows by what a person asks, adds up what it matches and gives it as a file', async ({ page, request }, testInfo) => {
+  test('is a worklist: today\'s orders, the person\'s own, newest first, with everyone\'s one tap away and a search that looks through every day', async ({ page }, testInfo) => {
     test.slow();
     const tag = tagOf('rg', testInfo.project.name);
     const customer = makeTradeCustomer(tag);
     const product = makeProduct(tag);
     const first = makeSalesOrder(customer, product);
-    const second = makeSalesOrder(customer, product);
+    const theirs = makeSalesOrder(customer, product, 'other');
     const third = makeSalesOrder(customer, product);
-    holdOrderForApproval(second);
+    holdOrderForApproval(third);
 
     await open(page, '/admin/sales-orders', 'Sales orders');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
+    // It is for selling, not for reporting: no figures, no downloads, no panel of filters.
+    await expect(page.getByLabel('Figures for this list')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Download this list' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More filters' })).toHaveCount(0);
+
+    // Today, and the person's own: what another member of staff took is not here until it is asked for.
     await registerSearch(page).fill(customer);
     const rows = page.getByTestId('sales-order');
-    await expect(rows).toHaveCount(3, { timeout: 30_000 });
-    // Newest first, as it opens.
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
     await expect(rows.nth(0)).toContainText(third);
-    await expect(rows.nth(2)).toContainText(first);
+    await expect(rows.nth(1)).toContainText(first);
+    await expect(page.getByText('Searching every day.')).toBeVisible();
+    await expect(page.getByTestId('list-summary')).toContainText('2 sales orders found, on any day', { timeout: 30_000 });
+    await showEveryone(page);
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.getByTestId('list-summary')).toContainText('3 sales orders', { timeout: 30_000 });
+    await page.getByText('Mine', { exact: true }).click();
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    await expect(page.getByText(theirs)).toHaveCount(0);
 
-    // The figures are over everything the search matches, and one that needs attention is shown as such.
-    const figures = page.getByLabel('Figures for this list');
-    await expect(figures).toContainText('3', { timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Show the orders waiting for approval' })).toContainText('1', { timeout: 30_000 });
-
-    // The head of the date column turns the list over (on a phone the Sort choice does), and again.
-    await turnOver(page, testInfo.project.name, 'Oldest first');
+    // The newest first turns to the oldest first with one button, and back.
+    await turnListOver(page, 'Oldest first');
     await expect(rows.nth(0)).toContainText(first, { timeout: 30_000 });
-    await expect(rows.nth(2)).toContainText(third);
-    await turnOver(page, testInfo.project.name, 'Newest first');
+    await turnListOver(page, 'Newest first');
     await expect(rows.nth(0)).toContainText(third, { timeout: 30_000 });
 
-    // A view narrows at one tap and says how many choices are in use; Clear all puts them back.
-    // (A view replaces what was chosen before it, the search too, so the customer is asked for again; other runs may hold orders for approval too.)
+    // A view narrows at one tap; the held order is the one waiting for approval.
     await page.getByRole('button', { name: 'Waiting for approval', exact: true }).click();
-    await registerSearch(page).fill(customer);
     await expect(rows).toHaveCount(1, { timeout: 30_000 });
-    await expect(rows.first()).toContainText(second);
+    await expect(rows.first()).toContainText(third);
     await expect(rows.first()).toContainText('Waiting for approval');
-    await expect(page.getByText('1 in use')).toBeVisible();
-    await page.getByRole('button', { name: 'Clear all' }).click();
-    await expect(page.getByTestId('sales-order').first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
 
-    // A choice that matches nothing says so in a sentence.
-    await registerSearch(page).fill(customer);
-    await page.getByRole('button', { name: 'More filters' }).click();
-    await page.getByLabel('Total at least').fill('99999999');
-    await expect(page.getByText('No sales order matches that.')).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Clear all' }).click();
-    await registerSearch(page).fill(customer);
-    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    // Without a search the list is the day's: another day has none of these, and Today brings it back.
+    await registerSearch(page).fill('');
+    await page.getByRole('button', { name: 'Previous day' }).click();
+    await expect(page.getByTestId('list-summary')).toContainText(' on ', { timeout: 30_000 });
+    await expect(page.getByText(third)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Today', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('list-summary')).toContainText('today', { timeout: 30_000 });
+    await expect(page.getByText(third)).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
-
-    // What is on the screen is the file: CSV, Excel and PDF, with the search in the address.
-    const csv = page.getByTestId('selling-download-csv');
-    const href = (await csv.getAttribute('href')) ?? '';
-    expect(href).toContain('kind=sales_order');
-    expect(href).toContain('format=csv');
-    const response = await request.get(href);
-    expect(response.status()).toBe(200);
-    expect(response.headers()['content-disposition']).toContain('.csv');
-    const text = await response.text();
-    expect(text).toContain(first);
-    expect(text).toContain(third);
-    await expect(page.getByTestId('selling-download-xlsx')).toBeVisible();
-    await expect(page.getByTestId('selling-download-pdf')).toBeVisible();
   });
 });
 
 test.describe('the sales invoice list', () => {
-  test('is the shared list: newest first, turned over by its heads, narrowed by what is asked, with the invoices ticked and sent again together', async ({ page, request }, testInfo) => {
+  test('is the same worklist: today\'s invoices, newest first, with the invoices ticked and sent again together', async ({ page }, testInfo) => {
     test.slow();
     const tag = tagOf('il', testInfo.project.name);
     const customer = makeTradeCustomer(tag);
     const product = makeProduct(tag);
     const firstInvoice = raiseOrderInvoice(makeSalesOrder(customer, product));
     const secondInvoice = raiseOrderInvoice(makeSalesOrder(customer, product));
+    const theirInvoice = raiseOrderInvoice(makeSalesOrder(customer, product, 'other'));
 
     await open(page, '/admin/sales-invoices', 'Sales invoices');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
+    await expect(page.getByLabel('Figures for this list')).toHaveCount(0);
     await registerSearch(page).fill(customer);
     const rows = page.getByTestId('sales-invoice');
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
-    // Newest first, as it opens, and the head of the date turns it over.
     await expect(rows.nth(0)).toContainText(secondInvoice);
-    await turnOver(page, testInfo.project.name, 'Oldest first');
+    await expect(page.getByText(theirInvoice)).toHaveCount(0);
+    await turnListOver(page, 'Oldest first');
     await expect(rows.nth(0)).toContainText(firstInvoice, { timeout: 30_000 });
-    await turnOver(page, testInfo.project.name, 'Newest first');
+    await turnListOver(page, 'Newest first');
     await expect(rows.nth(0)).toContainText(secondInvoice, { timeout: 30_000 });
-    await expect(page.getByLabel('Figures for this list')).toContainText('2', { timeout: 30_000 });
 
-    // Views and filters narrow it, and say so when nothing matches.
-    // (A view replaces what was chosen before it, the search too, so the customer is asked for again.)
-    await page.getByRole('button', { name: 'Credited', exact: true }).click();
-    await registerSearch(page).fill(customer);
+    // A view narrows at one tap and says so when nothing matches.
+    await page.getByRole('button', { name: 'Signing failed', exact: true }).click();
     await expect(page.getByText('No invoice matches that.')).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Unpaid', exact: true }).click();
-    await registerSearch(page).fill(customer);
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
@@ -139,15 +119,6 @@ test.describe('the sales invoice list', () => {
     // Everything went, so nothing stays ticked; the answer can be closed.
     await bar.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByTestId('bulk-bar')).toHaveCount(0);
-
-    // The file is what is on the screen.
-    const href = (await page.getByTestId('selling-download-csv').getAttribute('href')) ?? '';
-    expect(href).toContain('kind=sales_invoice');
-    const response = await request.get(href);
-    expect(response.status()).toBe(200);
-    const text = await response.text();
-    expect(text).toContain(firstInvoice);
-    expect(text).toContain(secondInvoice);
   });
 });
 
