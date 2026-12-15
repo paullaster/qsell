@@ -330,9 +330,9 @@ test.describe('credit notes in the unit the goods were sold in', () => {
       panel.getByRole('button', { name: 'Issue credit note' }),
       panel.getByRole('form', { name: 'Issue credit note' }),
     );
-    await expect(panel.getByRole('form', { name: 'Issue credit note' })).toContainText(
-      '1.5 E2ECRATE left',
-    );
+    const issue = panel.getByRole('form', { name: 'Issue credit note' });
+    await expect(issue).toContainText(/Left\s*1\.5/);
+    await expect(issue).toContainText(/Unit\s*E2ECRATE/);
   });
 });
 

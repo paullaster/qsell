@@ -1,11 +1,17 @@
 import type { Metadata } from 'next';
-import { SalesOrdersClient } from '@/components/admin/sales-orders/SalesOrdersClient';
-import { creditSalesPageAction } from '@/server/domains/selling/credit-sale-actions';
+import { Suspense } from 'react';
+import { SellingRegisterClient } from '@/components/admin/selling/SellingRegisterClient';
+import { PageSkeleton } from '@/components/ui/screen-kit';
+import { orderRegisterAction } from '@/server/domains/selling/register-actions';
 
 export const metadata: Metadata = { title: 'Credit sales' };
 
 export default function CreditSalesPage() {
-  // The first page loads while the screen is drawn; the list reads it with use() inside Suspense.
-  const first = creditSalesPageAction({});
-  return <SalesOrdersClient firstPromise={first} variant="credit_sale" />;
+  // Nothing is awaited here: the first page of the list starts at once, and the screen draws at once. What was just placed (named in
+  // the address) is read by the list itself, as it is only a note on the screen.
+  return (
+    <Suspense fallback={<PageSkeleton label="Loading the credit sales" />}>
+      <SellingRegisterClient kind="credit_sale" first={orderRegisterAction('credit_sale', {})} />
+    </Suspense>
+  );
 }

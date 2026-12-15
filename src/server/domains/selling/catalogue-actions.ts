@@ -10,6 +10,7 @@ import { CatalogService } from '@/server/domains/catalog/service';
 import type { CatalogueProduct } from '@/lib/catalogue-entry';
 import { isOfferedIn, type OfferType } from '@/lib/offered-in';
 import { sellingCatalogueFor, type SellingCatalogue } from '@/lib/selling/catalogue';
+import { alternateUnits } from '@/server/domains/units/product-units';
 
 /** Each document's own permission and the place a product must be offered in to appear in it. */
 const DOCUMENTS: Record<string, { permission: PermissionKey; offer: OfferType }> = {
@@ -71,7 +72,13 @@ export async function sellingCatalogueAction(document: unknown): Promise<Selling
         baseUnitName: p.baseUnitName,
         ...(p.tracking === undefined ? {} : { tracking: p.tracking }),
       }));
-    return { ok: true, data: sellingCatalogueFor(products, kits) };
+    // The units each item is also sold in, so a unit already on the document is offered again by its size.
+    const units = await alternateUnits(drizzleDb, products.map((p) => p.id));
+    const withUnits = products.map((p) => {
+      const own = units.get(p.id);
+      return own === undefined ? p : { ...p, units: own };
+    });
+    return { ok: true, data: sellingCatalogueFor(withUnits, kits) };
   } catch (error) {
     console.error('[selling] catalogue', error);
     return { ok: false, error: 'The catalogue could not be loaded. Please try again.' };

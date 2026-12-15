@@ -41,7 +41,7 @@ test.describe('a shopper sending goods back', () => {
     await page.goto(`/profile/orders/${orderId}`);
     await ask(page, lamp);
     const panel = page.getByRole('region', { name: 'Sending goods back' });
-    await expect(panel.getByTestId('my-return-request')).toContainText(`1 × ${lamp}`);
+    await expect(panel.getByTestId('my-return-request')).toContainText(new RegExp(`${lamp}\\s*1`));
     await expect(panel.getByTestId('my-return-request')).toContainText('Waiting for the shop');
     await noInnerHorizontalScroll(page);
 
@@ -56,7 +56,7 @@ test.describe('a shopper sending goods back', () => {
       const office = await staff.newPage();
       await gotoAdmin(office, '/admin/sales-returns/requests', 'Return requests');
       await expect(office.getByRole('button', { name: `Decline the request for order ${orderNumber}` })).toBeVisible({ timeout: 60_000 });
-      await expect(office.getByRole('listitem').filter({ hasText: orderNumber }).first()).toContainText(`1 × ${lamp}`);
+      await expect(office.getByRole('listitem').filter({ hasText: orderNumber }).first()).toContainText(new RegExp(`${lamp}\\s*1`));
       await expect(async () => {
         await office.getByRole('button', { name: `Decline the request for order ${orderNumber}` }).click();
         await expect(office.getByLabel(/^Why is it declined/)).toBeVisible({ timeout: 3000 });

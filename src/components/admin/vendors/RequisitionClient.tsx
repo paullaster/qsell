@@ -11,12 +11,10 @@ import {
   rejectRequisitionAction,
   saveRequisitionHeaderAction,
   submitRequisitionAction,
-  requisitionLineDefaultsAction,
   type requisitionAction,
 } from '@/server/domains/vendors/requisition-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { REQUISITION_STATUS, emptyRequisitionLine, estimatedTotalCents, type RequisitionLineForm } from '@/lib/purchase-requisition';
-import { fromCents } from '@/lib/vendor-payment';
+import { REQUISITION_STATUS } from '@/lib/purchase-requisition';
 import type { Choice } from '@/lib/payment-options';
 import { RequisitionLines } from '@/components/admin/vendors/RequisitionLines';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -24,12 +22,6 @@ import { useWhen } from '@/components/business-time';
 
 type Data = Extract<Awaited<ReturnType<typeof requisitionAction>>, { ok: true }>['data'];
 type Result = { ok: true; data?: unknown } | { ok: false; error: string };
-/** A line as the screen holds it: the form, how many of the item's own unit one of its unit holds (known once a unit is chosen from the item's list), and its key. */
-type Row = { key: number; line: RequisitionLineForm; per: string | null };
-const cellBase = 'min-w-0 xl:table-cell xl:px-2 xl:py-2 xl:align-top';
-const headCell = 'xl:bg-surface-sunken xl:px-2 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
-const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
-const num = `${fieldClass} h-11 text-right font-mono tabular-nums`;
 const EVENT_WORDS: Record<string, string> = { created: 'Written', submitted: 'Sent for approval', approved: 'Approved', sent_back: 'Sent back', rejected: 'Refused', cancelled: 'Cancelled', converted: 'Turned into a document' };
 
 export function RequisitionClient({ viewPromise }: { viewPromise: ReturnType<typeof requisitionAction> }) {
@@ -101,7 +93,7 @@ function View({ data }: { data: Data }) {
       <PageHeader title={r === null ? 'New purchase requisition' : `Requisition ${r.number ?? '(draft)'}`} intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}{found === null ? null : <span>Asked by {found.requesterName ?? 'someone'}</span>}</span>} actions={<Link href="/admin/vendors/requisitions" className={buttonClass}>All requisitions</Link>} />
       <Message notice={notice} />
       {r?.rejectReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">{r.status === 'rejected' ? 'Refused' : 'Sent back'}: {r.rejectReason}</p>}
-      <form className={`${cardClass} space-y-4`} aria-label="Requisition" onSubmit={(e) => e.preventDefault()}>
+      <section className={`${cardClass} space-y-4`} aria-label="Requisition">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Field id={`${uid}-t`} label="What is it for (a short title)"><input id={`${uid}-t`} value={title} maxLength={150} disabled={!editing} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
           <ChoicePicker label="Kind of purchase" source="procurement-categories" choice={category} onChoice={setCategory} disabled={!editing} required clearable={false} placeholder="Choose the category…" />
@@ -136,7 +128,7 @@ function View({ data }: { data: Data }) {
             </div>
           ) : null}
         </div>
-      </form>
+      </section>
 
       {r?.status === 'submitted' && data.can.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Decide">

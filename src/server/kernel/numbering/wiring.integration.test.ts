@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { desc, eq } from 'drizzle-orm';
 
@@ -44,10 +45,26 @@ describe.skipIf(!has(url))('flows use the number series', () => {
     const { InventoryDomainService: InventoryService } =
       await import('@/server/domains/inventory/service');
     const db = (await import('@/server/db/drizzle/client')).drizzleDb;
-    const [p] = await db.select().from(schema.products).limit(1);
-    if (!p) return; // no products in this database
-    await InventoryService.adjust(p.id, p.stockQuantity);
-    await InventoryService.adjust(p.id, p.stockQuantity);
+    // Its own product: the first one in a shared database may be a service, which has no stock to adjust.
+    const run = randomUUID().slice(0, 8);
+    const itemType = `it_wr_${run}`;
+    await db.insert(schema.itemTypes).values({ id: itemType, code: Math.floor(Math.random() * 1e9), name: itemType });
+    const [p] = await db
+      .insert(schema.products)
+      .values({
+        id: `prod_wr_${run}`,
+        sku: `WR-${run}`.toUpperCase(),
+        stockCode: `WRS-${run}`.toUpperCase(),
+        name: 'Wiring item',
+        slug: `wr-${run}`,
+        itemTypeId: itemType,
+        price: '1',
+        stockQuantity: 0,
+      })
+      .returning();
+    if (p === undefined) throw new Error('the product was not made');
+    await InventoryService.adjust(p.id, 5);
+    await InventoryService.adjust(p.id, 6);
     // The two references just made: different from each other, and numbered.
     const moves = await db
       .select({ ref: schema.inventoryMovements.referenceId })

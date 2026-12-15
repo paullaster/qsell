@@ -87,6 +87,9 @@ async function batches(tag: string): Promise<Record<string, string>> {
     const line = randomUUID();
     await db.transaction((tx) => c.stockLedger.post(tx, { companyId, productId: id, locationId: place.id, type: 'opening', quantity: 5, unitCost: 60, documentType: 'e2e', documentId: line, documentLineId: line, actor: { type: 'job' }, lot: { code: lot, expiresOn } }));
   }
+  // The old counter and journal say 10 as well, as they would for stock that was received: the check of the whole company finds the old and new side agreeing.
+  const { inventoryMovements } = await import('@/server/db/drizzle/schema');
+  await db.insert(inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: id, productName: name, changeAmount: 10, previousStock: 0, newStock: 10, changeType: 'restock', referenceId: `wb-${tag}` });
   const [from] = await db.execute<{ id: string }>(sql`SELECT id FROM stock_bins WHERE location_id = ${place.id}::uuid AND full_code = 'R-1'`);
   const [to] = await db.execute<{ id: string }>(sql`SELECT id FROM stock_bins WHERE location_id = ${place.id}::uuid AND full_code = 'A-1'`);
   const lots = [...(await db.execute<{ id: string; code: string }>(sql`SELECT id, code FROM stock_lots WHERE product_id = ${id}`))];

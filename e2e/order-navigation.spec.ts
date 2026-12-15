@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeSalesOrder, makeTradeCustomer } from './support/storefront-fixtures';
+import { registerSearch } from './support/selling-kit';
 
 test.describe('opening an order', () => {
   test('it opens over the screen it was opened from, shows who and how much first, and closing it goes back to that screen; by its own address it is a page with the way back', async ({ page }, testInfo) => {
@@ -13,11 +14,11 @@ test.describe('opening an order', () => {
 
     // From the sales orders list: the button says what it does, the order opens over the list.
     await gotoAdmin(page, '/admin/sales-orders', 'Sales orders');
-    await expect(page.getByLabel('Find a sales order')).toBeVisible({ timeout: 60_000 });
-    await page.getByLabel('Find a sales order').fill(number);
+    await expect(registerSearch(page)).toBeVisible({ timeout: 60_000 });
+    await registerSearch(page).fill(number);
     const row = page.getByTestId('sales-order').filter({ hasText: number });
     await expect(row).toHaveCount(1, { timeout: 30_000 });
-    const open = row.getByRole('link', { name: `Open order ${number}` });
+    const open = row.locator('a[href^="/admin/orders/view/"]').first();
     const href = (await open.getAttribute('href')) ?? '';
     expect(href).toMatch(/^\/admin\/orders\/view\/[\w-]+$/);
     await expect(async () => {
@@ -42,7 +43,7 @@ test.describe('opening an order', () => {
     // Closing goes back to the list it was opened from, with the search still there.
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(page).toHaveURL(/\/admin\/sales-orders$/);
-    await expect(page.getByLabel('Find a sales order')).toHaveValue(number);
+    await expect(registerSearch(page)).toHaveValue(number);
     await expect(row).toBeVisible();
 
     // Escape does the same.

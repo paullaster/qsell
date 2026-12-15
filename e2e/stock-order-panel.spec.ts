@@ -34,7 +34,7 @@ test.describe('where an order’s stock is held', () => {
     await expect(panel).toBeVisible({ timeout: 60_000 });
     await expect(panel).toContainText(product.name);
     const line = panel.locator(`li[data-product="${product.id}"]`);
-    await expect(line).toContainText('Held 3 at MAIN', { timeout: 30_000 });
+    await expect(line).toContainText(/Held 3\s*PCS at MAIN/, { timeout: 30_000 });
     await expect(line).toContainText('The whole order could come from here');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
@@ -52,9 +52,9 @@ test.describe('where an order’s stock is held', () => {
     await expect(panel.getByText(new RegExp(`The stock for ${product.name} is now held at`))).toBeVisible({ timeout: 30_000 });
 
     // The history of the line shows both holds.
-    await expect(line.locator('li[data-state="released"]')).toContainText('Given back 3 at MAIN', { timeout: 30_000 });
+    await expect(line.locator('li[data-state="released"]')).toContainText(/Given back 3\s*PCS at MAIN/, { timeout: 30_000 });
     await expect(line.locator('li[data-state="released"]')).toContainText('re-sourced: The customer collects from there');
-    await expect(line.locator('li[data-state="held"]')).toContainText(`Held 3 at ${otherCode}`);
+    await expect(line.locator('li[data-state="held"]')).toContainText(new RegExp(`Held 3\\s*PCS at ${otherCode}`));
     await expect(line.locator('li[data-state="held"]')).toContainText('Moved here by a person, from MAIN: The customer collects from there');
     // Nothing physical moved; only the promise did.
     expect(quantityAt(product.name, 'MAIN')).toBe(10);

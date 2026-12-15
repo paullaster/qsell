@@ -1,16 +1,8 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeSalesOrder, makeTradeCustomer } from './support/storefront-fixtures';
-
-/** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
-async function pick(page: Page, field: Locator, text: string): Promise<void> {
-  await expect(async () => {
-    await field.click();
-    await field.fill(text);
-    await page.getByRole('option', { name: new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).first().click({ timeout: 4000 });
-  }).toPass({ timeout: 120_000 });
-}
+import { registerSearch } from './support/selling-kit';
 
 test.describe('invoicing part of an order', () => {
   test('is switched on in Settings, then an order is invoiced in two parts with numbers of their own, and the order drops out once it is finished', async ({ page }, testInfo) => {
@@ -38,10 +30,17 @@ test.describe('invoicing part of an order', () => {
       await expect(page.getByText('Invoicing in parts is switched on.')).toBeVisible({ timeout: 30_000 });
     }
 
-    // The order is found in Sales invoices; its lines show what is invoiced and left.
-    await gotoAdmin(page, '/admin/sales-invoices', 'Sales invoices');
-    await pick(page, page.getByRole('combobox', { name: 'Order to invoice' }), orderNumber);
-    const panel = page.getByTestId('part-invoice-panel');
+    // The order is invoiced from the order itself; its lines show what is invoiced and left.
+    await gotoAdmin(page, '/admin/sales-orders', 'Sales orders');
+    await registerSearch(page).fill(orderNumber);
+    const orderRow = page.getByTestId('sales-order').filter({ hasText: orderNumber });
+    await expect(orderRow).toHaveCount(1, { timeout: 30_000 });
+    await expect(async () => {
+      await orderRow.locator('a[href^="/admin/orders/view/"]').first().click();
+      await expect(page.getByRole('dialog', { name: `Sales order ${orderNumber}` })).toBeVisible({ timeout: 20_000 });
+    }).toPass({ timeout: 120_000 });
+    const order = page.getByRole('dialog', { name: `Sales order ${orderNumber}` });
+    const panel = order.getByTestId('part-invoice-panel');
     await expect(panel).toBeVisible({ timeout: 60_000 });
     await noNativeSelect(page);
     await noHorizontalScroll(page);
@@ -54,8 +53,8 @@ test.describe('invoicing part of an order', () => {
     await panel.getByRole('button', { name: 'Invoice these quantities' }).click();
     await expect(page.getByRole('status').filter({ hasText: /Part invoice .* raised/ })).toBeVisible({ timeout: 60_000 });
     await expect(panel.getByTestId('part-invoice')).toHaveCount(1, { timeout: 30_000 });
-    await expect(line).toContainText('invoiced 1');
-    await expect(line).toContainText('left 1');
+    await expect(line).toContainText(/invoiced\s*1/i);
+    await expect(line).toContainText(/left\s*1/i);
 
     // More than is left is refused in words, on the preview, before anything is raised.
     await panel.getByLabel(/Quantity of .* to invoice/).fill('5');
@@ -71,8 +70,12 @@ test.describe('invoicing part of an order', () => {
     await expect(panel.getByRole('button', { name: 'Invoice what is left' })).toHaveCount(0);
 
     // Both are in the invoice list as part invoices, each with its own number.
+    await page.keyboard.press('Escape');
+    await gotoAdmin(page, '/admin/sales-invoices', 'Sales invoices');
+    await registerSearch(page).fill(orderNumber);
     await expect(async () => {
-      await page.locator('label').filter({ hasText: /^Part invoices$/ }).click();
+      await page.getByRole('combobox', { name: 'Kind' }).click();
+      await page.getByRole('option', { name: 'Part invoice' }).click({ timeout: 4000 });
       await expect(page.getByTestId('sales-invoice').filter({ hasText: orderNumber }).first()).toBeVisible({ timeout: 5000 });
     }).toPass({ timeout: 90_000 });
     await expect(page.getByTestId('sales-invoice').filter({ hasText: orderNumber })).toHaveCount(2, { timeout: 60_000 });

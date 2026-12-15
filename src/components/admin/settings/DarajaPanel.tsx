@@ -36,7 +36,7 @@ export function DarajaPanel({ setup, provider: p, daraja: d, onChanged }: { setu
   return (
     <div className="space-y-5 border-t border-line pt-4">
       <h4 className="text-sm font-bold text-fg-strong">M-Pesa settings</h4>
-      {!d.hasInitiator ? <p className="text-xs text-amber-700" role="status">The API operator (name, password and Safaricom certificate) is not saved. Without it, payments made straight to a paybill or till can only be confirmed through Pull Transactions, and status checks, reversals, pay-outs, balance and tax remittance cannot run.</p> : null}
+      {!d.hasInitiator ? <p className="text-xs text-amber-700" role="status" data-quiet>The API operator (name, password and Safaricom certificate) is not saved. Without it, payments made straight to a paybill or till can only be confirmed through Pull Transactions, and status checks, reversals, pay-outs, balance and tax remittance cannot run.</p> : null}
       <DarajaSettingsForm providerId={p.id} daraja={d} canEdit={setup.can.editProvider} onChanged={onChanged} />
       {setup.can.runOperations || setup.can.requestPayout ? <DarajaRunOperation providerId={p.id} daraja={d} onRan={refreshLog} /> : null}
       <DarajaOperationLog log={log} />

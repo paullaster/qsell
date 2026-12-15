@@ -24,6 +24,8 @@ test.describe('branches', () => {
 
     // The same code again is refused with words.
     await expect(form.getByRole('button', { name: 'Create branch' })).toBeEnabled();
+    // The form empties itself once the branch is added; fill it after that, not before.
+    await expect(form.getByLabel('Code')).toHaveValue('');
     await form.getByLabel('Code').fill(code);
     await form.getByLabel('Name').fill('again');
     await form.getByRole('button', { name: 'Create branch' }).click();

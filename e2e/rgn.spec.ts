@@ -38,7 +38,10 @@ test.describe('receiving goods', () => {
     try {
       await signInAsVendor(w.page, vendor);
       await w.page.goto(`/vendor/orders/${po.poId ?? ''}`);
-      await expect(w.page.getByText(/8\.000 .* accepted, 2\.000 refused \(damaged\)/)).toBeVisible({ timeout: 60_000 });
+      const got = w.page.getByRole('table', { name: /Goods received on/ });
+      await expect(got).toContainText('8.000', { timeout: 60_000 });
+      await expect(got).toContainText('2.000');
+      await expect(got).toContainText('damaged');
       await expect(w.page.getByText(`your delivery note DN-${tag}`)).toBeVisible();
     } finally {
       await w.close();
