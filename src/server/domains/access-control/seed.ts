@@ -121,8 +121,10 @@ const SEED_ROLES: SeedRole[] = [
       'timezone:manage',
       'selling_settings:manage',
       'sales_orders:read',
+      'sales_orders:read_all',
       'sales_orders:create',
       'credit_sales:read',
+      'credit_sales:read_all',
       'credit_sales:create',
       'registers:manage',
       'shifts:read',
@@ -142,6 +144,7 @@ const SEED_ROLES: SeedRole[] = [
       'van_sales:offline',
       'van_sales:commission',
       'sales_invoices:read',
+      'sales_invoices:read_all',
       'sales_invoices:create',
       'sales_invoices:send',
       'approvals:manage',
@@ -168,6 +171,10 @@ const SEED_ROLES: SeedRole[] = [
     grants: [
       // Managers see operations; product costs (profit) are an owner/admin decision.
       ...READ_PERMISSIONS.filter((key) => key !== 'report_profit:read'),
+      // A manager sees the sales every member of staff made; a person on the floor sees their own.
+      'sales_orders:read_all',
+      'credit_sales:read_all',
+      'sales_invoices:read_all',
       'orders:create',
       'orders:update',
       'orders:cancel',
@@ -263,7 +270,10 @@ const SEED_ROLES: SeedRole[] = [
 ];
 
 /** Grants that came after the built-in roles were first made: the keys matching are taken from each role's own seed list. */
-const GRANT_STEPS: readonly { key: string; matches: RegExp }[] = [{ key: 'bins-lots-tasks-2026-12', matches: /^stock:(bins_|lots_|tasks_)/ }];
+const GRANT_STEPS: readonly { key: string; matches: RegExp }[] = [
+  { key: 'bins-lots-tasks-2026-12', matches: /^stock:(bins_|lots_|tasks_)/ },
+  { key: 'selling-see-all-2026-12', matches: /^(sales_orders|credit_sales|sales_invoices):read_all$/ },
+];
 
 interface SeedResult {
   rolesCreated: string[];

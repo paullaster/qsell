@@ -135,7 +135,8 @@ test.describe('invitations', () => {
     await page.getByRole('navigation', { name: 'Vendor portal' }).getByRole('link', { name: 'My profile' }).click();
     await expect(page.getByRole('heading', { name: 'Your profile' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('link', { name: 'Edit Vendor profile', exact: true }).click();
-    await pick(page, page.getByRole('combobox', { name: 'Country' }), 'Kenya', /^Kenya/);
+    // The country staff entered when they added the vendor is already there.
+    await expect(page.getByRole('combobox', { name: 'Country' })).toHaveValue('Kenya', { timeout: 30_000 });
     await page.getByLabel('What you supply').fill('We supply transport services and related logistics.');
     await page.getByLabel('Street or building').fill('1 Mombasa Road');
     await pick(page, page.getByRole('combobox', { name: 'City', exact: true }), 'Other', /^Other/);

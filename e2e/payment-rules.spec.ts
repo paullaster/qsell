@@ -55,7 +55,7 @@ test.describe('withholding tax', () => {
     try {
       await signInAsVendor(w.page, vendor);
       await w.page.goto('/vendor/payments');
-      await expect(w.page.getByText(/less tax withheld 20\.00/)).toBeVisible({ timeout: 60_000 });
+      await expect(w.page.getByText(/Tax withheld 20\.00/)).toBeVisible({ timeout: 60_000 });
       await noHorizontalScroll(w.page);
       await w.page.getByRole('link', { name: 'Certificate', exact: true }).first().dispatchEvent('click');
       await expect(w.page.getByRole('heading', { name: /^Withholding tax certificate WHC-/, level: 2 })).toBeVisible({ timeout: 60_000 });

@@ -702,6 +702,12 @@ export const PERMISSIONS = {
     category: 'Orders & Sales',
     description: 'See the sales orders staff have taken',
   },
+  'sales_orders:read_all': {
+    resource: 'sales_orders',
+    action: 'read_all',
+    category: 'Orders & Sales',
+    description: 'See the sales orders every member of staff took, not only your own',
+  },
   'sales_orders:create': {
     resource: 'sales_orders',
     action: 'create',
@@ -725,6 +731,12 @@ export const PERMISSIONS = {
     action: 'read',
     category: 'Orders & Sales',
     description: 'See the credit sales: sales to a customer\'s account, invoiced at once',
+  },
+  'credit_sales:read_all': {
+    resource: 'credit_sales',
+    action: 'read_all',
+    category: 'Orders & Sales',
+    description: 'See the credit sales every member of staff made, not only your own',
   },
   'credit_sales:create': {
     resource: 'credit_sales',
@@ -923,6 +935,12 @@ export const PERMISSIONS = {
     action: 'read',
     category: 'Orders & Sales',
     description: 'See the invoices raised for sales: how each stands (signed with KRA, paid, credited), its credit notes and its signing log',
+  },
+  'sales_invoices:read_all': {
+    resource: 'sales_invoices',
+    action: 'read_all',
+    category: 'Orders & Sales',
+    description: 'See the invoices of sales every member of staff made, not only your own',
   },
   'sales_invoices:create': {
     resource: 'sales_invoices',

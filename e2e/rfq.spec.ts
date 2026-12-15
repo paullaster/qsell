@@ -59,8 +59,9 @@ test.describe('a vendor quotes', () => {
       await signInAsVendor(v, vendor);
       await v.getByRole('link', { name: 'Requests for quotation', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Requests for quotation', level: 2 })).toBeVisible({ timeout: 60_000 });
-      const row = v.locator('tr, li').filter({ hasText: new RegExp(rfq.title ?? '') }).first();
-      await expect(row.getByText('New')).toBeVisible({ timeout: 30_000 });
+      // The list is the shared one: the row names the request and its status, and the request's name is the link.
+      const row = v.locator('[data-row]').filter({ hasText: rfq.title ?? '' });
+      await expect(row.getByText('New', { exact: true })).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(v);
       await row.getByRole('link', { name: new RegExp(rfq.title ?? '') }).click();
       await expect(v.getByRole('heading', { name: new RegExp(rfq.title ?? ''), level: 2 })).toBeVisible({ timeout: 60_000 });
@@ -81,9 +82,11 @@ test.describe('a vendor quotes', () => {
       await form.getByRole('button', { name: 'Save draft' }).click();
       await expect(v.getByText('Give the price for one unit, like 1250.50.').first()).toBeVisible({ timeout: 30_000 });
       await prices.nth(0).fill('1250.50');
-      // The tax is one of the company's own, chosen from a list; no rate is typed.
-      await pick(v, form.getByRole('combobox', { name: 'Tax' }).nth(0), 'VAT', /16/);
-      await pick(v, form.getByRole('combobox', { name: 'Tax' }).nth(1), 'VAT', /16/);
+      // The tax of each line is one of the company's own, chosen from its list.
+      const taxes = form.getByRole('combobox', { name: 'Tax' });
+      await expect(taxes).toHaveCount(2);
+      await pick(v, taxes.nth(0), 'VAT', /16/);
+      await pick(v, taxes.nth(1), 'VAT', /16/);
       await expect(v.getByText(/Total: .*6,?063\.32 KES/)).toBeVisible();
       await form.getByLabel('Your quote holds until').fill(new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10));
       await form.getByRole('button', { name: 'Save draft' }).click();
