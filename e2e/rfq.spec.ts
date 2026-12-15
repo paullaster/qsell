@@ -59,8 +59,9 @@ test.describe('a vendor quotes', () => {
       await signInAsVendor(v, vendor);
       await v.getByRole('link', { name: 'Requests for quotation', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Requests for quotation', level: 2 })).toBeVisible({ timeout: 60_000 });
-      const row = v.getByRole('link', { name: new RegExp(rfq.title ?? '') });
-      await expect(row.getByText('New')).toBeVisible({ timeout: 30_000 });
+      // The list is the shared one: the row names the request and its status, and the request's name is the link.
+      const row = v.locator('[data-row]').filter({ hasText: rfq.title ?? '' });
+      await expect(row.getByText('New', { exact: true })).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(v);
       await row.getByRole('link', { name: new RegExp(rfq.title ?? '') }).click();
       await expect(v.getByRole('heading', { name: new RegExp(rfq.title ?? ''), level: 2 })).toBeVisible({ timeout: 60_000 });

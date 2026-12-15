@@ -120,7 +120,9 @@ test.describe('a vendor completes its profile', () => {
 
     // Send it.
     await page.goto('/vendor/profile');
-    await expect(page.getByText('Complete')).toHaveCount(5, { timeout: 60_000 });
+    // The five sections each say Complete, and the bar over them says five of five (that sentence is not a section's mark).
+    await expect(page.getByText('Complete', { exact: true })).toHaveCount(5, { timeout: 60_000 });
+    await expect(page.getByText('5 of 5 sections complete')).toBeVisible();
     await page.getByRole('button', { name: 'Send my profile for review' }).click();
     await expect(page.getByText('Your profile has been sent for review.')).toBeVisible({ timeout: 30_000 });
     await page.goto('/vendor/profile/business');

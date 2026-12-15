@@ -44,10 +44,10 @@ test.describe('the vendor portal shows what staff already entered', () => {
         timeout: 60_000,
       });
       await page.goto('/vendor/profile/contacts');
-      await expect(page.getByLabel('Email').first()).toHaveValue(`fixture-${tag}@example.test`, {
-        timeout: 60_000,
-      });
-      await expect(page.getByLabel('Phone').first()).toHaveValue('0711222333');
+      // The contact staff entered is in the list of contact persons, with its email and phone.
+      const contacts = page.getByLabel('Contact persons');
+      await expect(contacts).toContainText(`fixture-${tag}@example.test`, { timeout: 60_000 });
+      await expect(contacts).toContainText('0711222333');
       await page.goto('/vendor/profile/business');
       await expect(page.getByLabel(/Tax (identification|ID|number|PIN)/i).first()).not.toHaveValue(
         '',
