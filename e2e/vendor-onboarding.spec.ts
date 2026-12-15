@@ -93,21 +93,28 @@ test.describe('a vendor completes its profile', () => {
     // Attachments: every required document, one of them without an expiry date first.
     await page.goto('/vendor/profile/attachments');
     await expect(page.getByRole('heading', { name: 'Attachments', level: 2 })).toBeVisible({ timeout: 60_000 });
-    const upload = async (uploadButton: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
+    const upload = async (row: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
+      const button = row.getByRole('button', { name: /^Upload/ });
+      // A phone can draw the list before its buttons are in place; drawing the page again puts them there.
+      await expect(async () => {
+        if (!(await button.isVisible())) await page.reload();
+        await expect(button).toBeVisible({ timeout: 10_000 });
+      }).toPass({ timeout: 120_000 });
       const dialog = page.getByRole('dialog');
-      await clickUntilVisible(uploadButton, dialog);
+      await clickUntilVisible(button, dialog);
       await dialog.getByLabel('Choose a file').setInputFiles(file);
       return dialog;
     };
     // A file of the wrong kind is refused in the window, before it is sent.
-    // The list is a table on a wide screen and cards on a phone, so the buttons are found by what they say.
-    const missing = page.getByRole('button', { name: /^Upload / });
-    const first = missing.first();
+    const first = page.locator('[data-row]').filter({ has: page.getByText('Not uploaded') }).first();
+    await expect(first).toBeVisible({ timeout: 60_000 });
     const wrong = await upload(first, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
     await expect(wrong.getByRole('alert')).toContainText(/PDF|JPEG/);
     await expect(wrong.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
     await wrong.getByRole('button', { name: 'Cancel' }).click();
     // Every required document, one of them without an expiry date first.
+    const missing = page.locator('[data-row]').filter({ has: page.getByText('Not uploaded') }).filter({ hasNotText: '(optional)' });
+    await expect(missing.first()).toBeVisible({ timeout: 60_000 });
     const count = await missing.count();
     expect(count).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < count; i += 1) {
@@ -121,7 +128,9 @@ test.describe('a vendor completes its profile', () => {
 
     // Send it.
     await page.goto('/vendor/profile');
+    // The five sections each say Complete, and the bar over them says five of five (that sentence is not a section's mark).
     await expect(page.getByText('Complete', { exact: true })).toHaveCount(5, { timeout: 60_000 });
+    await expect(page.getByText('5 of 5 sections complete')).toBeVisible();
     await page.getByRole('button', { name: 'Send my profile for review' }).click();
     await expect(page.getByText('Your profile has been sent for review.')).toBeVisible({ timeout: 30_000 });
     await page.goto('/vendor/profile/business');

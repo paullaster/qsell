@@ -54,9 +54,12 @@ export async function orderInvoiceStateAction(orderId: unknown): Promise<{ ok: t
   try {
     const found = await getContainer().salesInvoices.stateOf(orderId);
     if (found === null) return { ok: false, error: 'That order could not be found.' };
-    // Where the order can still be invoiced, or is invoiced in parts, what the part-invoice table needs comes in the same answer: the screen asks the server once, not once more for the table.
+    // Where invoicing in parts is switched on and the order can still be invoiced (or already is, in parts), what the part-invoice table needs
+    // comes in the same answer: the screen asks the server once, not once more for the table. Where it is off, nothing is worked out for it.
     const c = getContainer();
-    const billing = found.state.state === 'ready' || found.state.state === 'in_parts' ? await c.partialBilling.view((await c.companySettings.ensureSeeded()).id, orderId) : null;
+    const companyId = (await c.companySettings.ensureSeeded()).id;
+    const wantsTable = found.state.state === 'in_parts' || (found.state.state === 'ready' && (await c.partialBilling.settings(companyId)).enabled);
+    const billing = wantsTable ? await c.partialBilling.view(companyId, orderId) : null;
     return { ok: true, data: { ...found, canRaise: await canPermission('sales_invoices:create'), billing } };
   } catch (error) {
     console.error('[sales invoices] state of an order', error);

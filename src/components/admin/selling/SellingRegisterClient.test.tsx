@@ -3,10 +3,11 @@ import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { OrderRegisterRow } from '@/server/domains/selling/selling-register';
+import type { SalesInvoiceRow } from '@/server/domains/selling/sales-invoice-service';
 
 const orderAction = vi.fn<(kind: string, raw: unknown) => Promise<unknown>>();
-const totalsAction = vi.fn<(kind: string, raw: unknown) => Promise<unknown>>();
 const invoiceAction = vi.fn<(raw: unknown) => Promise<unknown>>();
+const totalsAction = vi.fn<(kind: string, raw: unknown) => Promise<unknown>>();
 const sendBulk = vi.fn<(raw: unknown) => Promise<unknown>>();
 vi.mock('@/server/domains/selling/register-actions', () => ({
   orderRegisterAction: (kind: string, raw: unknown) => orderAction(kind, raw),
@@ -20,38 +21,34 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/admin/sales-orders', us
 vi.mock('next/link', () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock('@/components/business-time', () => ({ useDate: () => (iso: string) => iso.slice(0, 10) }));
 vi.mock('@/components/admin/sales-invoices/SalesInvoiceDetail', () => ({ SalesInvoiceDetail: () => null }));
-vi.mock('@/components/ui/autocomplete/ChoicePicker', () => ({
-  ChoicePicker: (props: { label: string; choice: { label: string } | null; onChoice: (c: { id: string; label: string }) => void }) => (
-    <button type="button" aria-label={props.label} onClick={() => props.onChoice({ id: props.label === 'Sort' ? 'largest' : 'x', label: 'picked' })}>
-      {props.choice?.label}
-    </button>
-  ),
-}));
 
 import { SellingRegisterClient } from './SellingRegisterClient';
 
-const row = (n: number, over: Partial<OrderRegisterRow> = {}): OrderRegisterRow => ({ id: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, customerId: null, branch: 'Main', createdAt: `2026-12-0${String(n)}T08:00:00.000Z`, status: 'pending', paymentStatus: 'unpaid', approvalStatus: 'none', total: n * 100, currency: 'KES', invoiceNumber: null, ...over });
-const page = (rows: OrderRegisterRow[], canCreate = true) => ({ ok: true, data: { rows, nextCursor: null, can: { create: canCreate, export: true, send: false } } });
+const TODAY = '2026-12-15';
+const row = (n: number, over: Partial<OrderRegisterRow> = {}): OrderRegisterRow => ({ id: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, customerId: null, branch: 'Main', createdAt: `2026-12-15T0${String(n)}:00:00.000Z`, status: 'pending', paymentStatus: 'unpaid', approvalStatus: 'none', total: n * 100, currency: 'KES', invoiceNumber: null, ...over });
+const can = (over: Partial<{ create: boolean; everyone: boolean; send: boolean }> = {}) => ({ create: true, everyone: false, send: false, ...over });
+const page = (rows: OrderRegisterRow[], c = can()) => ({ ok: true, data: { rows, nextCursor: null, can: c } });
 
-const show = async (placed: string | null = null, can = true) => {
-  address = placed ?? '';
+const show = async (opts: { placed?: string; can?: ReturnType<typeof can> } = {}) => {
+  address = opts.placed ?? '';
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  const first = Promise.resolve(page([row(3), row(2), row(1)], can)) as never;
+  const first = Promise.resolve(page([row(3), row(2), row(1)], opts.can ?? can())) as never;
   await act(() => {
     render(
       <Suspense fallback={null}>
-        <SellingRegisterClient kind="sales_order" first={first} />
+        <SellingRegisterClient kind="sales_order" today={TODAY} first={first} />
       </Suspense>,
     );
     return Promise.resolve();
   });
 };
+const lastRequest = (): Record<string, unknown> => (orderAction.mock.calls.at(-1)?.[1] ?? {}) as Record<string, unknown>;
 
-describe('the register of sales orders', () => {
+describe('the sales order list, a worklist for selling', () => {
   beforeEach(() => {
     address = '';
     orderAction.mockResolvedValue(page([row(1), row(2), row(3)]));
-    totalsAction.mockResolvedValue({ ok: true, data: { count: 3, byCurrency: [{ currency: 'KES', total: 600, unpaid: 600 }], attention: 0, open: 3 } });
+    totalsAction.mockResolvedValue({ ok: true, data: { count: 3, byCurrency: [{ currency: 'KES', total: 600 }] } });
   });
   afterEach(() => {
     cleanup();
@@ -59,66 +56,101 @@ describe('the register of sales orders', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the rows it was given, a link to the screen that makes a new one, and the figures', async () => {
+  it('shows the rows it was given, a link to the screen that makes a new one, and one line saying what today came to', async () => {
     await show();
     expect(screen.getAllByTestId('sales-order')).toHaveLength(3);
     expect(screen.getAllByTestId('sales-order')[0]?.textContent).toContain('ORD-3');
     expect(screen.getByRole('link', { name: 'New sales order' }).getAttribute('href')).toBe('/admin/sales-orders/new');
-    await waitFor(() => expect(screen.getByLabelText('Figures for this list').textContent).toContain('600.00'));
-    expect(screen.getByRole('group', { name: 'Download this list' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('list-summary').textContent).toBe('3 sales orders today · KES 600.00'));
+  });
+
+  it('is not a report: no figures, no downloads and no panel of filters', async () => {
+    await show();
+    expect(screen.queryByLabelText('Figures for this list')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Download this list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More filters' })).toBeNull();
+  });
+
+  it('asks for today only, as it opens, and for the person\'s own', async () => {
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Unpaid' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ from: TODAY, to: TODAY, who: 'mine', payment: 'unpaid' }));
   });
 
   it('offers no new-document link to a person who may only read', async () => {
-    await show(null, false);
+    await show({ can: can({ create: false }) });
     expect(screen.queryByRole('link', { name: 'New sales order' })).toBeNull();
   });
 
+  it('offers the choice of everyone\'s only to a person who may see them, and asks for them when it is taken', async () => {
+    await show();
+    expect(screen.queryByRole('radio', { name: 'Everyone' })).toBeNull();
+    cleanup();
+    await show({ can: can({ everyone: true }) });
+    fireEvent.click(screen.getByRole('radio', { name: 'Everyone' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ who: 'all', from: TODAY }));
+  });
+
+  it('moves a day at a time with its arrows, never past today, and comes back with Today', async () => {
+    await show();
+    expect(screen.getByRole('button', { name: 'Next day' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ from: '2026-12-14', to: '2026-12-14' }));
+    await waitFor(() => expect(screen.getByTestId('list-summary').textContent).toContain('on 14 Dec 2026'));
+    expect(screen.getByRole('button', { name: 'Next day' }).hasAttribute('disabled')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ from: TODAY, to: TODAY }));
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
+  });
+
+  it('looks through every day when something is typed in the search, and says so', async () => {
+    await show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'ORD-77' } });
+    await waitFor(() => expect(lastRequest()).toMatchObject({ query: 'ORD-77', from: '', to: '' }));
+    expect(screen.getByText('Searching every day.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('list-summary').textContent).toContain('found, on any day'));
+  });
+
+  it('turns the list over with one button, and again', async () => {
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Newest first' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ sort: 'oldest' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ sort: 'newest' }));
+  });
+
+  it('narrows by a view on top of the day, and All takes it off', async () => {
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: 'Waiting for approval' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ approval: 'pending', from: TODAY }));
+    expect(screen.getByRole('button', { name: 'Waiting for approval' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    await waitFor(() => expect(lastRequest()).toMatchObject({ approval: '', from: TODAY }));
+  });
+
   it('says once what was placed, where the person came from the screen that made it', async () => {
-    await show('placed=ORD-9&waiting=1');
+    await show({ placed: 'placed=ORD-9&waiting=1' });
     expect(screen.getByTestId('order-placed').textContent).toBe('Sales order ORD-9 was placed. It is waiting for approval.');
   });
 
-  it('asks the server for the oldest first when the date head is pressed, and the newest again on the next press', async () => {
-    await show();
-    fireEvent.click(screen.getByRole('button', { name: 'Sort by date' }));
-    await waitFor(() => expect(orderAction).toHaveBeenCalledWith('sales_order', expect.objectContaining({ sort: 'oldest', cursor: null })));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Sort by date' }).getAttribute('data-sort-state')).toBe('ascending'));
-    fireEvent.click(screen.getByRole('button', { name: 'Sort by date' }));
-    await waitFor(() => expect(orderAction).toHaveBeenCalledWith('sales_order', expect.objectContaining({ sort: 'newest' })));
-  });
-
-  it('narrows by a one-tap view and says so in the download address and the figures', async () => {
-    await show();
-    fireEvent.click(screen.getByRole('button', { name: 'Unpaid' }));
-    await waitFor(() => expect(orderAction).toHaveBeenCalledWith('sales_order', expect.objectContaining({ payment: 'unpaid' })));
-    await waitFor(() => expect(totalsAction).toHaveBeenCalledWith('sales_order', expect.objectContaining({ payment: 'unpaid' })));
-    expect(screen.getByRole('button', { name: 'Unpaid' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('selling-download-csv').getAttribute('href')).toBe('/api/admin/selling/export?kind=sales_order&payment=unpaid&format=csv');
-    expect(screen.getByText('1 in use')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true'));
-  });
-
-  it('takes a sort chosen from the picker, and keeps it when the view changes', async () => {
-    await show();
-    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
-    await waitFor(() => expect(orderAction).toHaveBeenCalledWith('sales_order', expect.objectContaining({ sort: 'largest' })));
-    fireEvent.click(screen.getByRole('button', { name: 'Unpaid' }));
-    await waitFor(() => expect(orderAction).toHaveBeenCalledWith('sales_order', expect.objectContaining({ sort: 'largest', payment: 'unpaid' })));
-  });
-
-  it('says the figures could not be worked out without touching the list', async () => {
-    totalsAction.mockResolvedValue({ ok: false, error: 'no' });
-    await show();
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('figures above could not be worked out'));
-    expect(screen.getAllByTestId('sales-order')).toHaveLength(3);
+  it('says there is nothing today of the person\'s own in a sentence', async () => {
+    orderAction.mockResolvedValue(page([]));
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    await act(() => {
+      render(
+        <Suspense fallback={null}>
+          <SellingRegisterClient kind="sales_order" today={TODAY} first={Promise.resolve(page([])) as never} />
+        </Suspense>,
+      );
+      return Promise.resolve();
+    });
+    expect(screen.getByText('No sales orders today of yours yet.')).toBeTruthy();
   });
 });
 
-import type { SalesInvoiceRow } from '@/server/domains/selling/sales-invoice-service';
-
-const invoice = (n: number, over: Partial<SalesInvoiceRow> = {}): SalesInvoiceRow => ({ invoiceNumber: `INV-${String(n)}`, kind: 'tax_invoice', orderId: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, currency: 'KES', total: n * 100, credited: 0, createdAt: `2026-12-0${String(n)}T08:00:00.000Z`, emailed: false, signing: 'signed', payment: 'unpaid', salesModule: 'sales_order', billingId: null, ...over });
-const invoices = (rows: SalesInvoiceRow[], send = true) => ({ ok: true, data: { rows, nextCursor: null, can: { create: true, export: true, send } } });
+const invoice = (n: number, over: Partial<SalesInvoiceRow> = {}): SalesInvoiceRow => ({ invoiceNumber: `INV-${String(n)}`, kind: 'tax_invoice', orderId: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, currency: 'KES', total: n * 100, credited: 0, createdAt: `2026-12-15T0${String(n)}:00:00.000Z`, emailed: false, signing: 'signed', payment: 'unpaid', salesModule: 'sales_order', billingId: null, ...over });
+const invoices = (rows: SalesInvoiceRow[], send = true) => ({ ok: true, data: { rows, nextCursor: null, can: can({ send }) } });
 
 const showInvoices = async (send = true) => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -126,16 +158,17 @@ const showInvoices = async (send = true) => {
   await act(() => {
     render(
       <Suspense fallback={null}>
-        <SellingRegisterClient kind="sales_invoice" first={first} />
+        <SellingRegisterClient kind="sales_invoice" today={TODAY} first={first} />
       </Suspense>,
     );
     return Promise.resolve();
   });
 };
 
-describe('the register of sales invoices: steps on several at once', () => {
+describe('the sales invoice list: steps on several at once', () => {
   beforeEach(() => {
-    totalsAction.mockResolvedValue({ ok: true, data: { count: 3, byCurrency: [{ currency: 'KES', total: 600, unpaid: 600 }], attention: 0, open: 0 } });
+    address = '';
+    totalsAction.mockResolvedValue({ ok: true, data: { count: 3, byCurrency: [{ currency: 'KES', total: 600 }] } });
     invoiceAction.mockResolvedValue(invoices([invoice(3), invoice(2), invoice(1, { kind: 'tax_invoice_part', billingId: 'b1' })]));
   });
   afterEach(() => {
@@ -190,11 +223,17 @@ describe('the register of sales invoices: steps on several at once', () => {
     expect(screen.getByRole('button', { name: 'Send again by email (1)' })).toBeTruthy();
   });
 
-  it('drops a tick on an invoice that is no longer listed once the filter changes', async () => {
+  it('drops a tick on an invoice that is no longer listed once the view changes', async () => {
     await showInvoices();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select invoice INV-3' }));
     invoiceAction.mockResolvedValue(invoices([invoice(2)]));
     fireEvent.click(screen.getByRole('button', { name: 'Unpaid' }));
     await waitFor(() => expect(screen.queryByTestId('bulk-bar')).toBeNull());
+  });
+
+  it('asks for today only, as it opens, with signing failed one tap away', async () => {
+    await showInvoices();
+    fireEvent.click(screen.getByRole('button', { name: 'Signing failed' }));
+    await waitFor(() => expect((invoiceAction.mock.calls.at(-1)?.[0] ?? {}) as Record<string, unknown>).toMatchObject({ from: TODAY, to: TODAY, who: 'mine', signing: 'failed' }));
   });
 });

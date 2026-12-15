@@ -7,6 +7,7 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { fromCents } from '@/server/domains/finance/domain/receivables';
 import { checkVendorCreation, type VendorCreation } from '@/lib/vendor-forms';
 import { has } from '@/lib/values';
+import { uuidsOf } from '@/lib/uuid';
 import { users, vendorDocumentTypes, vendorDocuments } from '@/server/db/drizzle/schema';
 import { and, eq, inArray } from 'drizzle-orm';
 
@@ -58,7 +59,8 @@ export async function vendorDetailAction(id: string) {
     const canLedger = await canPermission('vendor_ledger:read');
     const balances = canLedger ? await container.finance.vendorLedger.balances(ctx.companyId, id) : [];
     const v = found.vendor;
-    const actorIds = [...new Set(found.events.map((e) => e.actorId).filter((actorId): actorId is string => actorId !== null && actorId !== ''))];
+    // Who did each thing: a step the system or a tool took names itself by a word, not by a person's id, and is left out of the lookup.
+    const actorIds = uuidsOf(found.events.map((e) => e.actorId));
     const actors = actorIds.length === 0 ? [] : await container.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
     const documentIds = found.events.flatMap((e) => typeof e.data.documentId === 'string' ? [e.data.documentId] : []);
     const documents = documentIds.length === 0 ? [] : await container.db.select({ id: vendorDocuments.id, name: vendorDocumentTypes.name }).from(vendorDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, vendorDocuments.documentTypeId)).where(inArray(vendorDocuments.id, documentIds));
