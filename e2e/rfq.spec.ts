@@ -82,8 +82,11 @@ test.describe('a vendor quotes', () => {
       await form.getByRole('button', { name: 'Save draft' }).click();
       await expect(v.getByText('Give the price for one unit, like 1250.50.').first()).toBeVisible({ timeout: 30_000 });
       await prices.nth(0).fill('1250.50');
-      await form.getByLabel('Tax (%)').nth(0).fill('16');
-      await form.getByLabel('Tax (%)').nth(1).fill('16');
+      // The tax of each line is one of the company's own, chosen from its list.
+      const taxes = form.getByRole('combobox', { name: 'Tax' });
+      await expect(taxes).toHaveCount(2);
+      await pick(v, taxes.nth(0), 'VAT', /16/);
+      await pick(v, taxes.nth(1), 'VAT', /16/);
       await expect(v.getByText(/Total: .*6,?063\.32 KES/)).toBeVisible();
       await form.getByLabel('Your quote holds until').fill(new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10));
       await form.getByRole('button', { name: 'Save draft' }).click();
