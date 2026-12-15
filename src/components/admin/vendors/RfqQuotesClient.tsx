@@ -185,7 +185,7 @@ function Quotes({ rfqId, view }: { rfqId: string; view: Open }) {
             <ul className="mt-2 divide-y divide-line text-sm">
               {quoting.map((v) => {
                 const t = view.sheet.vendors.find((x) => x.vendorId === v.vendorId);
-                return <li key={v.vendorId} className={`flex items-center justify-between gap-3 py-2 ${view.sheet.lowestComplete.includes(v.vendorId) ? 'bg-green-500/10' : ''}`}><span>{v.name}</span><span className="font-semibold tabular-nums">{t === undefined ? null : money(t.total)}</span></li>;
+                return <li key={v.vendorId} className={`flex items-center justify-between gap-3 py-2 ${view.sheet.lowestComplete.includes(v.vendorId) ? 'bg-green-500/10' : ''}`}><span>{v.name}{t?.complete === true ? null : <span className="block text-xs text-amber-700">Did not bid on every line</span>}{view.sheet.lowestComplete.includes(v.vendorId) ? <span className="block text-xs text-green-700">Lowest complete quote</span> : null}</span><span className="font-semibold tabular-nums">{t === undefined ? null : money(t.total)}</span></li>;
               })}
             </ul>
           </li>
