@@ -1,3 +1,4 @@
+import { uuidsOf } from '@/lib/uuid';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { reasonCodes, users, vendorDocuments, vendorDocumentTypes, vendorEvents, vendorFiles, vendorReviewRequestFiles, vendorReviewRequests, vendors } from '@/server/db/drizzle/schema';
@@ -65,7 +66,7 @@ export class VendorReviewRequestService {
       .orderBy(asc(vendorEvents.id));
     const codes = [...new Set(events.map((e) => e.reasonCode).filter((c): c is string => c !== null))];
     const described = codes.length === 0 ? [] : await this.db.select({ code: reasonCodes.code, description: reasonCodes.description }).from(reasonCodes).where(and(eq(reasonCodes.companyId, companyId), inArray(reasonCodes.code, codes)));
-    const actorIds = [...new Set(events.map((e) => e.actorId).filter((id): id is string => id !== null && id !== ''))];
+    const actorIds = uuidsOf(events.map((e) => e.actorId));
     const people = actorIds.length === 0 ? [] : await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
     const documentIds = events.flatMap((e) => typeof e.data.documentId === 'string' ? [e.data.documentId] : []);
     const documents = documentIds.length === 0 ? [] : await this.db.select({ id: vendorDocuments.id, name: vendorDocumentTypes.name }).from(vendorDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, vendorDocuments.documentTypeId)).where(inArray(vendorDocuments.id, documentIds));

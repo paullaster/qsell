@@ -46,7 +46,7 @@ test.describe('paying vendors', () => {
       await signInAsVendor(w.page, b.vendor);
       await w.page.goto('/vendor/payments');
       await expect(w.page.getByText(`Reference CASH-${tag}`)).toBeVisible({ timeout: 60_000 });
-      await expect(w.page.getByText(`Invoice ${b.vendorInvoiceNo}: 464.00`)).toBeVisible();
+      await expect(w.page.getByText(`${b.vendorInvoiceNo} (464.00)`)).toBeVisible();
       await noHorizontalScroll(w.page);
     } finally {
       await w.close();
