@@ -94,8 +94,9 @@ test.describe('a vendor completes its profile', () => {
     await page.goto('/vendor/profile/attachments');
     await expect(page.getByRole('heading', { name: 'Attachments', level: 2 })).toBeVisible({ timeout: 60_000 });
     const upload = async (row: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
+      await expect(row).toBeVisible({ timeout: 60_000 });
+      await row.getByRole('button', { name: /^Upload/ }).click();
       const dialog = page.getByRole('dialog');
-      await clickUntilVisible(row.getByRole('button', { name: /^Upload/ }), dialog);
       await dialog.getByLabel('Choose a file').setInputFiles(file);
       return dialog;
     };
