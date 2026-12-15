@@ -32,6 +32,8 @@ export interface ReviewRequestRow {
  * A vendor whose application was not accepted may ask for it to be looked at again. The buyer then reopens it (the vendor may edit and
  * send it again) or keeps the rejection, with a note. Every step is in the vendor's history and the other side is told by mail.
  */
+const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export class VendorReviewRequestService {
   constructor(
     private readonly db: DrizzleDb,
@@ -68,7 +70,7 @@ export class VendorReviewRequestService {
     const described = codes.length === 0 ? [] : await this.db.select({ code: reasonCodes.code, description: reasonCodes.description }).from(reasonCodes).where(and(eq(reasonCodes.companyId, companyId), inArray(reasonCodes.code, codes)));
     const actorIds = uuidsOf(events.map((e) => e.actorId));
     const people = actorIds.length === 0 ? [] : await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, actorIds));
-    const documentIds = events.flatMap((e) => typeof e.data.documentId === 'string' ? [e.data.documentId] : []);
+    const documentIds = events.flatMap((e) => typeof e.data.documentId === 'string' && IS_UUID.test(e.data.documentId) ? [e.data.documentId] : []);
     const documents = documentIds.length === 0 ? [] : await this.db.select({ id: vendorDocuments.id, name: vendorDocumentTypes.name }).from(vendorDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, vendorDocuments.documentTypeId)).where(inArray(vendorDocuments.id, documentIds));
     const typeCodes = [...new Set(events.flatMap((e) => typeof e.data.type === 'string' ? [e.data.type] : []))];
     const documentTypes = typeCodes.length === 0 ? [] : await this.db.select({ code: vendorDocumentTypes.code, name: vendorDocumentTypes.name }).from(vendorDocumentTypes).where(and(eq(vendorDocumentTypes.companyId, companyId), inArray(vendorDocumentTypes.code, typeCodes)));

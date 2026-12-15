@@ -100,6 +100,11 @@ Under **Vendor Management**, **Vendors** is a group of its own (it opens a page 
   - Create an RFQ for specific items or services.
   - Invite prequalified vendors to submit sealed bids through the Vendor Portal.
   - **Comparison Sheet**: Side-by-side bid matrix comparing unit prices, delivery lead times, and payment terms.
+    - Every price is shown with what its line comes to with tax, the tax by name and rate, and the days to deliver. The lowest price on each line and the lowest complete quote are marked. A quote that offers less than the quantity asked for says so.
+    - A vendor chooses the tax of each quote line from the company's own tax rules (only taxes added to the price are offered); the rate is read from the rule, never typed. Where the item's own tax category differs from the one the vendor chose, the comparison says "The item is set to ..." under that price.
+    - Under the table each vendor's quote shows the amount before tax, the tax and the total in the request's currency, the date the quote holds until and its terms. Terms the vendor did not give are left out.
+    - On a phone the comparison is one card per line instead of a table.
+    - **Awarded**: a list of the awarded lines with quantity, unit, unit price, tax and amount, and the totals under it. The vendor sees the same list on its own request page, without the vendor column.
   - Award the winning vendor and auto-generate the Purchase Order in one click.
 
 ### 3. Purchase Orders (`/admin/vendors/orders`)

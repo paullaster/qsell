@@ -155,7 +155,7 @@ test.describe('staff compare and award', () => {
     await open(page, `/admin/vendors/rfqs/${closed.rfqId ?? ''}/quotes`, 'Quotes and comparison');
     await expect(page.getByRole('table', { name: /One row for each line/ })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Lowest complete quote', { exact: true })).toBeVisible();
-    await expect(page.getByText('lowest', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Lowest', { exact: true }).first()).toBeVisible();
     await noHorizontalScroll(page);
     await noNativeSelect(page);
 
@@ -175,7 +175,10 @@ test.describe('staff compare and award', () => {
     await boxes.nth(1).check();
     await award.getByRole('button', { name: /^Award/ }).dispatchEvent('click');
     await expect(page.getByText('Awarded. The vendors were told the result.')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('region', { name: 'Award' }).getByText(/to .*Fixture Vendor/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('region', { name: 'Award' }).getByText(/Fixture Vendor/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('region', { name: 'Award' }).getByText('VAT (16%)').first()).toBeVisible();
+    await expect(page.getByText(/with tax for/).first()).toBeVisible();
+    await noHorizontalScroll(page);
     await expect(page.getByRole('button', { name: 'Accept for award' })).toHaveCount(0);
 
     // Each vendor sees only its own result.

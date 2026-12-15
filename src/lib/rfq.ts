@@ -147,6 +147,27 @@ export function quoteTotals(lines: readonly QuoteLineInput[]): Totals {
   return { subtotal, tax, total: subtotal + tax };
 }
 
+/** What one quote line comes to, in cents: before tax, the tax, and with tax. The same rounding as the quote's own totals. */
+export function quoteLineAmounts(unitPrice: string, quantity: string, taxRate: string): { net: number; tax: number; total: number } {
+  const net = Math.round(toCents(unitPrice) * Number(quantity));
+  const tax = Math.round((net * Number(taxRate === '' ? '0' : taxRate)) / 100);
+  return { net, tax, total: net + tax };
+}
+
+/** An amount in cents as "1,595,000.00". The locale is fixed so the server and the browser write the same text. */
+export const amountText = (cents: number): string => (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** A stored price or total such as "1595000.00" as "1,595,000.00". */
+export const priceText = (value: string): string => amountText(toCents(value));
+
+/** A stored date "2027-01-13" as "13 Jan 2027". */
+export function dayText(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (m === null) return day;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${String(Number(m[3]))} ${months[Number(m[2]) - 1] ?? ''} ${m[1] ?? ''}`;
+}
+
 // ── What the vendor sees ──────────────────────────────────────────────────────────────────────
 
 export type VendorStage = 'new' | 'in_progress' | 'submitted' | 'revision_requested' | 'under_evaluation' | 'awarded' | 'not_awarded' | 'rejected' | 'declined' | 'expired' | 'cancelled';
