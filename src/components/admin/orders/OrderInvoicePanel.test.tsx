@@ -13,7 +13,7 @@ vi.mock('@/server/domains/selling/sales-invoice-actions', () => ({
 
 import { OrderInvoicePanel } from './OrderInvoicePanel';
 
-const answer = (s: OrderInvoiceState, canRaise = true) => state.mockResolvedValue({ ok: true, data: { state: s, orderNumber: 'ORD-1', canRaise, billing: null } });
+const answer = (s: OrderInvoiceState, canRaise = true, billing: object | null = null) => state.mockResolvedValue({ ok: true, data: { state: s, orderNumber: 'ORD-1', canRaise, billing } });
 const show = (fallback: string | null = null, onChanged = vi.fn()) => {
   render(<OrderInvoicePanel orderId="ord_1" fallbackReason={fallback} onChanged={onChanged} />);
   return onChanged;
@@ -85,21 +85,28 @@ describe('the invoice of an order, on the order', () => {
     expect((await screen.findByTestId('invoice-not-yet')).textContent).toContain('once the order is paid');
   });
 
-  it('offers invoicing in parts only where an order can still be invoiced, or already is invoiced in parts', async () => {
+  it('offers invoicing in parts only where the server sent the table: switched on, and the order can still be invoiced or is invoiced in parts', async () => {
+    const table = { enabled: true };
+    answer({ state: 'ready' }, true, table);
+    show();
+    expect(await screen.findByTestId('part-panel')).toBeTruthy();
+    cleanup();
+    answer({ state: 'in_parts', parts: 1, reason: 'This order is invoiced in parts.' }, true, table);
+    show();
+    expect(await screen.findByTestId('part-panel')).toBeTruthy();
+    cleanup();
+    // Switched off: no table is sent, and nothing about parts is said.
     answer({ state: 'ready' });
     show();
-    expect(await screen.findByTestId('part-panel')).toBeTruthy();
+    await screen.findByRole('button', { name: 'Raise the invoice' });
+    expect(screen.queryByTestId('part-panel')).toBeNull();
     cleanup();
-    answer({ state: 'in_parts', parts: 1, reason: 'This order is invoiced in parts.' });
-    show();
-    expect(await screen.findByTestId('part-panel')).toBeTruthy();
-    cleanup();
-    answer({ state: 'blocked', reason: 'A tax invoice cannot be issued while this order is waiting for approval.' });
+    answer({ state: 'blocked', reason: 'A tax invoice cannot be issued while this order is waiting for approval.' }, true, table);
     show();
     await screen.findByTestId('invoice-not-yet');
     expect(screen.queryByTestId('part-panel')).toBeNull();
     cleanup();
-    answer({ state: 'issued', invoiceNumber: 'INV-1' });
+    answer({ state: 'issued', invoiceNumber: 'INV-1' }, true, table);
     show();
     await screen.findByText('INV-1');
     expect(screen.queryByTestId('part-panel')).toBeNull();
