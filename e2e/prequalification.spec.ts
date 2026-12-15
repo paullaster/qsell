@@ -11,7 +11,7 @@ test.describe('staff design a category', () => {
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     await page.getByRole('button', { name: 'Add a category' }).click();
-    const add = page.getByRole('form', { name: 'Add a category' });
+    const add = page.getByRole('dialog', { name: 'Add a category' });
     await add.getByLabel('Code').fill(`UI_${tag}`);
     await add.getByLabel('Name').fill(`Solar ${tag}`);
     await add.getByRole('button', { name: 'Create and set up' }).click();
@@ -51,7 +51,7 @@ test.describe('a vendor applies', () => {
     try {
       const v = w.page;
       await signInAsVendor(v, vendor);
-      await v.getByRole('link', { name: 'Open prequalification' }).click();
+      await v.getByRole('link', { name: 'Prequalification', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Prequalification', level: 2 })).toBeVisible({ timeout: 60_000 });
       await noNativeSelect(v);
       await noHorizontalScroll(v);
@@ -190,7 +190,7 @@ test.describe('staff evaluate and decide', () => {
 
     await open(page, '/admin/vendors/prequalification', 'Prequalification applications');
     await expect(page.getByRole('link', { name: new RegExp(vendor.legalName) })).toHaveCount(0);
-    await pick(page, page.getByRole('combobox', { name: 'Show' }), 'Not acc', /Not accepted/);
+    await page.getByRole('button', { name: /^Refused/ }).click();
     await expect(page.getByRole('link', { name: new RegExp(vendor.legalName) })).toBeVisible({ timeout: 30_000 });
 
     const w = await signedOutPage(browser, testInfo);

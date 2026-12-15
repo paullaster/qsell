@@ -20,27 +20,34 @@ export const metadata: Metadata = { title: 'Vendor portal', robots: { index: fal
 export default async function VendorPortalLayout({ children }: { children: ReactNode }) {
   const session = await auth();
   const user = session?.user;
-  if (user === undefined || user.isStaff || (user.role !== 'vendor' && user.role !== 'customer')) redirect('/login?callbackUrl=%2Fvendor');
+  if (user === undefined || user.isStaff || (user.role !== 'vendor' && user.role !== 'customer')) redirect('/vendor/login');
   const [access, company] = await Promise.all([findPortalAccess(user.id), getContainer().companySettings.ensureSeeded()]);
-  if (access === null) redirect('/login?callbackUrl=%2Fvendor');
+  if (access === null) redirect('/vendor/login');
+  const business = await getContainer().vendors.portalView(access.vendorId);
   return (
     <BusinessTimeZoneProvider timeZone={company.timezone}>
     <div className="min-h-dvh bg-canvas">
       <header className="border-b border-line bg-surface-raised">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <p className="text-sm font-bold text-fg-strong">Vendor portal</p>
+        <div className="mx-auto flex w-[95%] flex-wrap items-center justify-between gap-3 py-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-wider text-fg-subtle uppercase">Vendor portal</p>
+            <p className="truncate text-base font-bold text-fg-strong">{business?.legalName ?? company.tradingName}</p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-fg-muted">{user.name}</span>
+            <span className="text-right text-xs leading-tight text-fg-muted">
+              <span className="block font-semibold text-fg-strong">{user.name}</span>
+              <span className="block capitalize">{access.portalRole === 'readonly' ? 'View only' : access.portalRole}</span>
+            </span>
             <ThemeToggle />
             <form action={logoutAction}>
-              <input type="hidden" name="returnTo" value="/login" />
+              <input type="hidden" name="returnTo" value="/vendor/login" />
               <button type="submit" className={buttonClass}>Sign out</button>
             </form>
           </div>
         </div>
       </header>
       <VendorPortalNavigation role={access.portalRole} />
-      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+      <main className="mx-auto w-[95%] py-6">{children}</main>
     </div>
     </BusinessTimeZoneProvider>
   );

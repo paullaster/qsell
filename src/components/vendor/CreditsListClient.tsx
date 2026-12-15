@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { use, useState } from 'react';
 import { vendorCreditsAction } from '@/server/domains/vendors/credit-memo-portal-actions';
 import { CREDIT_STATE } from '@/lib/vendor-credit-memo';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { DataList } from '@/components/ui/data-list/DataList';
+import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, money, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type Page = Extract<Awaited<ReturnType<typeof vendorCreditsAction>>, { ok: true }>['data'];
 
@@ -13,6 +14,7 @@ export function CreditsListClient({ initialPromise }: { initialPromise: ReturnTy
   return res.ok ? <ListView initial={res.data} /> : <LoadFailed error={res.error} />;
 }
 
+/** The credit notes the business has sent, newest first, with the invoice each is for and the one to correct marked. */
 function ListView({ initial }: { initial: Page }) {
   const [rows, setRows] = useState(initial.rows);
   const [next, setNext] = useState(initial.next);
@@ -31,25 +33,24 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="max-w-3xl space-y-5">
-      <PageHeader title="Credit notes" intro="If you billed too much on an invoice, send a credit note for it. We check it and take it off what we owe you." actions={<><Link href="/vendor" className={buttonClass}>Back</Link><Link href="/vendor/credits/new" className={primaryClass}>New credit note</Link></>} />
+    <div className="w-full space-y-4">
+      <PageHeader title="Credit notes" actions={<><Link href="/vendor" className={buttonClass}>Back</Link><Link href="/vendor/credits/new" className={primaryClass}>New credit note</Link></>} />
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">You have not made a credit note yet.</p> : (
-        <ul className="space-y-2" aria-label="Credit notes">
-          {rows.map((r) => {
-            const s = CREDIT_STATE[r.state];
-            return (
-              <li key={r.id}>
-                <Link href={`/vendor/credits/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                  <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.vendorCreditNo}</span><span className="block text-xs text-fg-muted">{r.number === null ? 'Not sent yet' : `Our number ${r.number}`} · for invoice {r.invoiceNo} · {r.total} {r.currency}</span></span>
-                  <span className="flex items-center gap-2">{r.needsAction ? <Chip tone="amber">Please correct</Chip> : null}<Chip tone={s.tone}>{s.label}</Chip></span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {next === null ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void more()}>Show older credit notes</button>}
+      <DataList
+        label="Credit notes"
+        rows={rows}
+        rowKey={(r) => r.id}
+        href={(r) => `/vendor/credits/${r.id}`}
+        empty="You have not made a credit note yet."
+        onMore={next === null ? undefined : () => void more()}
+        moreBusy={busy}
+        columns={[
+          { id: 'credit', header: 'Your credit note', card: 'title', cell: (r) => <span><span className="font-semibold">{r.vendorCreditNo}</span>{r.number === null ? <span className="block text-xs text-fg-muted">Not sent yet</span> : <span className="block text-xs text-fg-muted">Our number {r.number}</span>}</span> },
+          { id: 'invoice', header: 'For invoice', width: 'w-[18%]', card: 'subtitle', cell: (r) => r.invoiceNo },
+          { id: 'total', header: 'Total', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.total)}` },
+          { id: 'status', header: 'Status', width: 'w-[26%]', card: 'status', cell: (r) => { const s = CREDIT_STATE[r.state]; return <span className="flex flex-wrap gap-1.5">{r.needsAction ? <Chip tone="amber">Please correct</Chip> : null}<Chip tone={s.tone}>{s.label}</Chip></span>; } },
+        ]}
+      />
     </div>
   );
 }

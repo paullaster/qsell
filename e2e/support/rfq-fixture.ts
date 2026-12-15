@@ -18,6 +18,8 @@ async function main(): Promise<void> {
   const schema = await import('@/server/db/drizzle/schema');
   const { eq } = await import('drizzle-orm');
   const container = getContainer();
+  // Quotes take their tax from a rule of the company; the fixtures use a 16% one, added to the price.
+  const vatId = await (await import('./quote-tax')).vatForQuotes();
   const company = await container.companySettings.ensureSeeded();
   const staff = (id: string) => ({ companyId: company.id, actor: { type: 'user' as const, id }, origin: { surface: 'e2e', action: 'fixture' } });
   const today = new Date().toISOString().slice(0, 10);
@@ -62,7 +64,7 @@ async function main(): Promise<void> {
         const actor = owners.get(vendorId);
         const [a, b] = prices[i] ?? ['1200', '3'];
         if (actor === undefined) continue;
-        const line = (id: string, qty: string, price: string) => ({ rfqLineId: id, noBid: false, isAlternative: false, unitPrice: price, quantity: qty, taxRate: '0', leadTimeDays: '14', brand: '', warranty: '', note: '' });
+        const line = (id: string, qty: string, price: string) => ({ rfqLineId: id, noBid: false, isAlternative: false, unitPrice: price, quantity: qty, taxCategoryId: vatId, taxRate: '0', leadTimeDays: '14', brand: '', warranty: '', note: '' });
         await container.rfqPortal.saveDraft(actor, draft.id, { paymentTerms: '30 days', deliveryTerms: '', validUntil, notes: '', lines: [line(String(out.lineA), '4', a), line(String(out.lineB), '100', b)] });
         await container.rfqPortal.submit(actor, draft.id, company.id);
       }

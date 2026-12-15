@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeSalesOrder, makeTradeCustomer } from './support/storefront-fixtures';
-import { quickAdd } from './support/selling-kit';
+import { openNewDocument, quickAdd, registerSearch, startNewFromList } from './support/selling-kit';
 
 /** Types into a picker and takes the first option the server found (the page is drawn before it is wired up, so try until it takes). */
 async function pick(page: Page, field: Locator, text: string): Promise<void> {
@@ -22,21 +22,40 @@ test.describe('sales invoices', () => {
     const orderNumber = makeSalesOrder(customer, productName);
     expect(orderNumber).not.toBe('');
 
-    await gotoAdmin(page, '/admin/sales-invoices', 'Sales invoices');
-    await expect(page.getByLabel('Find an invoice')).toBeVisible({ timeout: 60_000 });
-    await noNativeSelect(page);
-    await noHorizontalScroll(page);
-
-    // The order has no invoice yet: it is offered, and raising its invoice makes one.
-    await pick(page, page.getByRole('combobox', { name: 'Order to invoice' }), orderNumber);
-    await page.getByRole('button', { name: 'Raise invoice' }).click();
-    const notice = page.getByTestId('invoice-notice');
+    // The order is invoiced from the order itself: no need to come to the invoices to do it.
+    await gotoAdmin(page, '/admin/sales-orders', 'Sales orders');
+    await registerSearch(page).fill(orderNumber);
+    const orderRow = page.getByTestId('sales-order').filter({ hasText: orderNumber });
+    await expect(orderRow).toHaveCount(1, { timeout: 30_000 });
+    await expect(async () => {
+      await orderRow.locator('a[href^="/admin/orders/view/"]').first().click();
+      await expect(page.getByRole('dialog', { name: `Sales order ${orderNumber}` })).toBeVisible({ timeout: 20_000 });
+    }).toPass({ timeout: 120_000 });
+    const order = page.getByRole('dialog', { name: `Sales order ${orderNumber}` });
+    const panel = order.getByTestId('order-invoice-panel');
+    await expect(panel).toBeVisible({ timeout: 60_000 });
+    await expect(panel).toContainText('The order has no invoice yet');
+    // Asking once, then raising.
+    await panel.getByRole('button', { name: 'Raise the invoice' }).click();
+    await expect(panel).toContainText('The invoice takes its number now');
+    await panel.getByRole('button', { name: 'Raise invoice' }).click();
+    const notice = panel.getByRole('status').filter({ hasText: 'raised for order' });
     await expect(notice).toContainText(`raised for order ${orderNumber}`, { timeout: 60_000 });
     const invoiceNumber = /Invoice (\S+) raised/.exec((await notice.textContent()) ?? '')?.[1] ?? '';
     expect(invoiceNumber).not.toBe('');
+    // The order now says it is invoiced, and offers no second invoice.
+    await expect(panel).toContainText('Invoiced', { timeout: 30_000 });
+    await expect(panel).toContainText(invoiceNumber);
+    await expect(panel.getByRole('button', { name: 'Raise the invoice' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await gotoAdmin(page, '/admin/sales-invoices', 'Sales invoices');
+    await expect(registerSearch(page)).toBeVisible({ timeout: 60_000 });
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
 
     // It is in the list, found by the customer, with how it stands.
-    await page.getByLabel('Find an invoice').fill(customer);
+    await registerSearch(page).fill(customer);
     const row = page.getByTestId('sales-invoice').filter({ hasText: invoiceNumber });
     await expect(row).toHaveCount(1, { timeout: 30_000 });
     await expect(row).toContainText('Tax invoice');
@@ -45,7 +64,7 @@ test.describe('sales invoices', () => {
     await noInnerHorizontalScroll(page);
 
     // Its detail: the lines, no credit notes, the signing log; it can be downloaded and sent again.
-    await row.getByRole('button', { name: `Open invoice ${invoiceNumber}` }).click();
+    await row.getByRole('link', { name: invoiceNumber }).click();
     const detail = page.getByTestId('invoice-detail');
     await expect(detail).toBeVisible({ timeout: 30_000 });
     await expect(detail).toContainText(productName);
@@ -77,12 +96,12 @@ test.describe('sales invoices', () => {
     await expect(detail).toHaveCount(0);
     await expect(row).toBeVisible();
 
-    // The order has its invoice now: it is no longer offered, and a kind with none shows nothing.
-    await expect(page.getByRole('combobox', { name: 'Order to invoice' })).toBeVisible();
-    // A proforma invoice is not an invoice of an order, so the list has no such kind.
-    await expect(page.locator('label').filter({ hasText: /^Proforma$/ })).toHaveCount(0);
-    await page.locator('label').filter({ hasText: /^Delivery$/ }).click();
-    await expect(page.getByTestId('invoices-empty')).toBeVisible({ timeout: 30_000 });
+    // A kind with none shows nothing. A proforma invoice is not an invoice of an order, so the list has no such kind.
+    const kind = page.getByRole('combobox', { name: 'Kind' });
+    await kind.click();
+    await expect(page.getByRole('option', { name: 'Proforma invoice' })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Delivery invoice' }).click();
+    await expect(page.getByText('No invoice matches that.')).toBeVisible({ timeout: 30_000 });
     await noNativeSelect(page);
   });
 
@@ -93,13 +112,8 @@ test.describe('sales invoices', () => {
     const small = makeTradeCustomer(`${tag}s`, '500', 30);
     const productName = makeProduct(tag);
 
-    await gotoAdmin(page, '/admin/sales-invoices', 'Sales invoices');
-    await expect(page.getByLabel('Find an invoice')).toBeVisible({ timeout: 60_000 });
-    await expect(async () => {
-      await page.getByRole('button', { name: 'New sales invoice' }).click();
-      await expect(page.getByRole('form', { name: 'New sales invoice' })).toBeVisible({ timeout: 3000 });
-    }).toPass({ timeout: 60_000 });
-    const form = page.getByRole('form', { name: 'New sales invoice' });
+    // A direct sale has a screen of its own, with nothing else on it.
+    const form = await openNewDocument(page, '/admin/sales-invoices', 'New sales invoice');
     await pick(page, form.getByRole('combobox', { name: /Customer/ }), customer);
     await expect(form.getByTestId('credit-position')).toContainText('credit account on 14 days', { timeout: 30_000 });
     await quickAdd(form, productName);
@@ -107,22 +121,23 @@ test.describe('sales invoices', () => {
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     await form.getByRole('button', { name: 'Issue invoice' }).click();
-    const notice = page.getByTestId('invoice-notice');
-    await expect(notice).toContainText('issued for order', { timeout: 60_000 });
-    const invoiceNumber = /Invoice (\S+) issued/.exec((await notice.textContent()) ?? '')?.[1] ?? '';
+    // Issuing it goes to the list, newest first, and says what was issued.
+    await expect(page).toHaveURL(/\/admin\/sales-invoices\?placed=/, { timeout: 60_000 });
+    const notice = page.getByTestId('order-placed');
+    await expect(notice).toContainText('was issued for order', { timeout: 60_000 });
+    const invoiceNumber = /Invoice (\S+) was issued/.exec((await notice.textContent()) ?? '')?.[1] ?? '';
     expect(invoiceNumber).not.toBe('');
 
-    // It is in the list as a direct sale, unpaid, with its own number.
-    await page.getByLabel('Find an invoice').fill(customer);
+    // It is in the list as a direct sale, unpaid, with its own number, and it is the first row.
+    await expect(page.getByTestId('sales-invoice').first()).toContainText(invoiceNumber, { timeout: 30_000 });
+    await registerSearch(page).fill(customer);
     const row = page.getByTestId('sales-invoice').filter({ hasText: invoiceNumber });
     await expect(row).toHaveCount(1, { timeout: 30_000 });
-    await expect(row).toContainText('(direct sale)');
+    await expect(row).toContainText('direct sale');
     await expect(row).toContainText('Unpaid');
 
     // A customer whose limit is small is refused in words and nothing is issued.
-    await page.getByLabel('Find an invoice').fill('');
-    await page.getByRole('button', { name: 'New sales invoice' }).click();
-    const second = page.getByRole('form', { name: 'New sales invoice' });
+    const second = await startNewFromList(page, 'New sales invoice');
     await pick(page, second.getByRole('combobox', { name: /Customer/ }), small);
     await expect(second.getByTestId('credit-position')).toContainText('Limit', { timeout: 30_000 });
     await quickAdd(second, productName);

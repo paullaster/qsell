@@ -106,7 +106,7 @@ export async function reviewQueueAction() {
   return await run('vendors:read', { surface: 'vendors/review-queue', action: 'view' }, async (ctx) => {
     const container = getContainer();
     const [rows, canReview] = await Promise.all([container.vendorReview.queue(ctx.companyId), canPermission('vendors:review')]);
-    return { rows: rows.map((r) => ({ id: r.id, legalName: r.legalName, status: r.status, submittedAt: r.submittedAt?.toISOString() ?? null, reviewerId: r.reviewerId })), canReview };
+    return { rows: rows.map((r) => ({ id: r.id, legalName: r.legalName, tradingName: r.tradingName ?? '', vendorType: r.vendorType, country: r.country ?? '', email: r.email, status: r.status, submittedAt: r.submittedAt?.toISOString() ?? null, documents: r.documents, verified: r.verified })), canReview, asOf: new Date().toISOString() };
   });
 }
 

@@ -2,10 +2,13 @@
 
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { MailCheck } from 'lucide-react';
 import { requestPasswordResetAction } from '@/server/domains/auth/actions';
 
 export function ForgotPasswordForm() {
+  // A supplier who came from the vendor sign-in goes back to it, not to the shop's.
+  const signIn = useSearchParams().get('from') === 'vendor' ? { href: '/vendor/login', words: 'vendor sign-in' } : { href: '/login', words: 'sign in' };
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,10 +45,10 @@ export function ForgotPasswordForm() {
           arrive within a few minutes.
         </p>
         <Link
-          href="/login"
+          href={signIn.href}
           className="flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm font-semibold text-fg-strong transition-colors hover:border-indigo-500 hover:bg-hover"
         >
-          Back to sign in
+          Back to {signIn.words}
         </Link>
       </section>
     );
@@ -98,10 +101,10 @@ export function ForgotPasswordForm() {
       <p className="text-center text-xs text-fg-muted">
         Remembered it?{' '}
         <Link
-          href="/login"
+          href={signIn.href}
           className="font-medium text-fg-strong underline underline-offset-2 hover:text-indigo-500"
         >
-          Sign in
+          {signIn.words === 'sign in' ? 'Sign in' : 'Vendor sign-in'}
         </Link>
       </p>
     </form>

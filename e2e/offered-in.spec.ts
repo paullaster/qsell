@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll } from './support/page';
-import { gotoAdmin } from './support/quotes';
 import { makeLimitedProduct } from './support/storefront-fixtures';
+import { openNewDocument } from './support/selling-kit';
 
 /** The product window (the dialog the products screen opens). */
 const productWindow = (page: Page): Locator => page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Save Changes' }) });
@@ -48,11 +48,7 @@ test.describe('where a product is offered', () => {
     const tag = `of${String(Date.now()).slice(-6)}${testInfo.project.name === 'phone' ? 'p' : 'd'}`;
     const made = makeLimitedProduct(tag, 1, 100);
     const openForm = async () => {
-      await gotoAdmin(page, '/admin/sales-orders', 'Sales orders');
-      await expect(async () => {
-        await page.getByRole('button', { name: 'New sales order' }).click();
-        await expect(page.getByRole('form', { name: 'New sales order' })).toBeVisible({ timeout: 3000 });
-      }).toPass({ timeout: 150_000 });
+      await openNewDocument(page, '/admin/sales-orders', 'New sales order');
       return page.getByRole('combobox', { name: /Quick add to/ });
     };
 

@@ -1380,6 +1380,12 @@ export const PERMISSIONS = {
     category: 'Vendor Management',
     description: 'Set up the categories vendors can be qualified for: their questions, documents, window and what vendors see of an evaluation',
   },
+  'prequalification:change_decision_rule': {
+    resource: 'prequalification',
+    action: 'change_decision_rule',
+    category: 'Vendor Management',
+    description: 'Switch on or off the rule that someone who evaluated a prequalification application may not also decide it',
+  },
   'prequalification:evaluate': {
     resource: 'prequalification',
     action: 'evaluate',

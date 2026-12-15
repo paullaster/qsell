@@ -75,6 +75,7 @@ export async function proposeBankChangeAction(raw: unknown) {
       accountName: str(f.accountName),
       accountNumber: str(f.accountNumber, 40),
       swift: str(f.swift, 20),
+      bankCode: str(f.bankCode, 12),
       kind: kindFrom(f.kind),
       reference: str(f.reference, 20),
       replacesId: str(f.replacesId, 40) === '' ? '' : idOf(f.replacesId),

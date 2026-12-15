@@ -43,7 +43,7 @@ const product = {
   baseUnitName: 'Piece',
 } as unknown as CatalogueProduct;
 
-const open = (withUnits: boolean, onAdd = vi.fn()) => {
+const open = (withUnits: boolean, onAdd = vi.fn(), heldLines?: (id: string) => { quantity: number; unit: { id: string; code: string; perUnit: number } | null }[]) => {
   render(
     <CataloguePicker
       index={buildCatalogueIndex([product])}
@@ -52,7 +52,8 @@ const open = (withUnits: boolean, onAdd = vi.fn()) => {
       title="Product catalogue"
       withUnits={withUnits}
       priceHint=""
-      quantityHere={() => null}
+      quantityHere={(id) => (heldLines === undefined ? null : heldLines(id).reduce((n, h) => n + h.quantity, 0) || null)}
+      {...(heldLines === undefined ? {} : { heldLines })}
       onAdd={onAdd}
       onClose={() => undefined}
     />,
@@ -80,5 +81,21 @@ describe('CataloguePicker units', () => {
     open(false);
     expect(screen.queryByRole('button', { name: 'Unit of Unga' })).toBeNull();
     expect(screen.getByText('PC')).toBeTruthy();
+  });
+
+  it('shows an item the document already holds in the unit it is held in, and starts the entry in that unit', () => {
+    const carton = { id: 'u-ctn', code: 'CTN', perUnit: 12 };
+    const onAdd = open(true, vi.fn(), () => [{ quantity: 2, unit: carton }, { quantity: 5, unit: null }]);
+    expect(screen.getByText('Already here: 2 CTN, 5 PC')).toBeTruthy();
+    // The unit box already says CTN, and adding goes in that unit without choosing it again.
+    expect(screen.getByRole('button', { name: 'Unit of Unga' }).textContent).toBe('CTN');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Unga' }));
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ productId: 'p1', unit: carton })]);
+  });
+
+  it('starts in the base unit when the document holds the item only in that', () => {
+    open(true, vi.fn(), () => [{ quantity: 3, unit: null }]);
+    expect(screen.getByText('Already here: 3 PC')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unit of Unga' }).textContent).toBe('PC');
   });
 });

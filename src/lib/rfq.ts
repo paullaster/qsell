@@ -79,6 +79,9 @@ export interface QuoteLineInput {
   isAlternative: boolean;
   unitPrice: string;
   quantity: string;
+  /** The tax chosen from the company's rules (the only way a rate gets onto a quote). */
+  taxCategoryId: string;
+  /** The rate of that tax, read on the server; shown on the screen for the totals and never trusted from it. */
   taxRate: string;
   leadTimeDays: string;
   brand: string;
@@ -86,10 +89,10 @@ export interface QuoteLineInput {
   note: string;
 }
 
-export const blankQuoteLine = (rfqLineId: string, quantity: number): QuoteLineInput => ({ rfqLineId, noBid: false, isAlternative: false, unitPrice: '', quantity: String(quantity), taxRate: '0', leadTimeDays: '', brand: '', warranty: '', note: '' });
+export const blankQuoteLine = (rfqLineId: string, quantity: number): QuoteLineInput => ({ rfqLineId, noBid: false, isAlternative: false, unitPrice: '', quantity: String(quantity), taxCategoryId: '', taxRate: '0', leadTimeDays: '', brand: '', warranty: '', note: '' });
 
 /** Problems with a quote's lines, keyed `<rfqLineId>.<field>` (or `<rfqLineId>:alt.<field>` for an alternative), plus `lines` for whole-quote ones. */
-export function checkQuoteLines(asked: readonly AskedLine[], lines: readonly QuoteLineInput[], rules: { allowPartial: boolean; allowAlternatives: boolean }, forSubmit: boolean): Record<string, string> {
+export function checkQuoteLines(asked: readonly AskedLine[], lines: readonly QuoteLineInput[], rules: { allowPartial: boolean; allowAlternatives: boolean; taxRequired?: boolean }, forSubmit: boolean): Record<string, string> {
   const p: Record<string, string> = {};
   const key = (l: QuoteLineInput) => `${l.rfqLineId}${l.isAlternative ? ':alt' : ''}`;
   const seen = new Set<string>();
@@ -111,7 +114,7 @@ export function checkQuoteLines(asked: readonly AskedLine[], lines: readonly Quo
     if (!/^\d{1,11}(\.\d{1,3})?$/.test(qty) || Number(qty) <= 0) p[`${k}.quantity`] = 'Give the quantity you offer, above zero.';
     else if (Number(qty) > a.quantity) p[`${k}.quantity`] = `You cannot offer more than the ${String(a.quantity)} asked for.`;
     else if (!l.isAlternative && !rules.allowPartial && Number(qty) !== a.quantity) p[`${k}.quantity`] = `This request needs the full ${String(a.quantity)}: partial quotes are not accepted.`;
-    if (l.taxRate.trim() !== '' && (!/^\d{1,3}(\.\d{1,2})?$/.test(l.taxRate.trim()) || Number(l.taxRate) > 100)) p[`${k}.taxRate`] = 'The tax rate is a percentage from 0 to 100.';
+    if (forSubmit && rules.taxRequired === true && l.taxCategoryId.trim() === '') p[`${k}.taxCategoryId`] = 'Choose the tax for this line.';
     if (l.leadTimeDays.trim() !== '' && (!/^\d{1,4}$/.test(l.leadTimeDays.trim()))) p[`${k}.leadTimeDays`] = 'Give the lead time in whole days.';
   }
   if (forSubmit) {

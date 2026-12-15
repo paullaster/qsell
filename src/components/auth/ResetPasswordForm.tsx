@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CheckCircle2 } from 'lucide-react';
-import { resetPasswordAction } from '@/server/domains/auth/actions';
+import { resetPasswordAction, type SignInArea } from '@/server/domains/auth/actions';
 import { PASSWORD_MIN_LENGTH, validatePassword } from '@/lib/passwordPolicy';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 
@@ -11,7 +11,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<SignInArea | null>(null);
   const [pending, startTransition] = useTransition();
 
   const onSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
@@ -35,24 +35,24 @@ export function ResetPasswordForm({ token }: { token: string }) {
         }
         setPassword('');
         setConfirmation('');
-        setDone(true);
+        setDone(result.area);
       } catch {
         setError('We couldn’t reset your password right now. Check your connection and try again.');
       }
     });
   };
 
-  if (done) {
+  if (done !== null) {
     return (
       <section className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-6">
         <CheckCircle2 className="h-8 w-8 text-emerald-500" aria-hidden="true" />
         <h1 className="text-xl font-bold text-fg-strong">Password updated</h1>
-        <p className="text-sm text-fg-muted">You can now sign in with your new password.</p>
+        <p className="text-sm text-fg-muted">{done === 'vendor' ? 'You can now sign in to the vendor portal with your new password.' : 'You can now sign in with your new password.'}</p>
         <Link
-          href="/login"
+          href={done === 'vendor' ? '/vendor/login' : '/login'}
           className="flex min-h-12 w-full touch-manipulation items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500"
         >
-          Sign in
+          {done === 'vendor' ? 'Go to the vendor sign-in' : 'Sign in'}
         </Link>
       </section>
     );

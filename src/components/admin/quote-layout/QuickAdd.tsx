@@ -7,6 +7,9 @@ import { QuantityInput } from './QuantityInput';
 import type { CatalogueEntry } from '@/lib/quote-layout';
 import {
   blankDraft,
+  draftFor,
+  heldInWords,
+  type HeldLine,
   readDraft,
   searchCatalogue,
   type CatalogueIndexEntry,
@@ -46,6 +49,7 @@ export function QuickAdd({
   destination,
   countHere,
   quantityHere,
+  heldLines,
   withUnits = false,
   allowPrice = true,
   allowDiscount = true,
@@ -59,6 +63,8 @@ export function QuickAdd({
   countHere: () => number;
   /** How much of the product the place already holds, or null. */
   quantityHere: (productId: string) => number | null;
+  /** What the place already holds of an item, line by line with each line's unit; when given, an item starts in the unit it is held in and is shown with it. */
+  heldLines?: (productId: string) => HeldLine[];
   /** The destination's lines can be in a unit other than the base unit, so the item offers its units after the quantity. */
   withUnits?: boolean;
   /** The person may type a price, or give a discount; where not, the box is not shown. */
@@ -90,7 +96,7 @@ export function QuickAdd({
     setQuery(product.name);
     setOpen(false);
     setError(null);
-    setDraft(blankDraft);
+    setDraft(draftFor(heldLines?.(product.id) ?? []));
     // The quantity is what usually comes next.
     requestAnimationFrame(() => {
       qtyRef.current?.focus();
@@ -287,6 +293,7 @@ export function QuickAdd({
             ) : (
               results.map(({ product }, i) => {
                 const here = quantityHere(product.id);
+                const heldWords = heldInWords(heldLines?.(product.id) ?? [], product.baseUnitCode);
                 return (
                   <li
                     key={product.id}
@@ -306,7 +313,7 @@ export function QuickAdd({
                       <span className="ml-2 text-xs text-fg-muted">{product.sku}</span>
                       {here !== null && (
                         <span className="ml-2 rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">
-                          Already here: {here}
+                          Already here: {heldWords === '' ? here : heldWords}
                         </span>
                       )}
                     </span>

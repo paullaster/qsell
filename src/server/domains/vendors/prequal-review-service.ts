@@ -1,8 +1,9 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { categoryDocuments, categoryQuestions, prequalAnswers, prequalEntries, prequalEvaluators, prequalScores, procurementCategories, reasonCodes, users, vendorDocumentTypes, vendorEvents, vendors, type PrequalStatus } from '@/server/db/drizzle/schema';
+import { categoryDocuments, categoryQuestions, prequalAnswers, prequalCategoryPeople, prequalEntries, prequalEvaluators, prequalScores, procurementCategories, reasonCodes, users, vendorDocumentTypes, vendorEvents, vendors, type PrequalStatus } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { passes, scoreTotals, validUntil } from '@/lib/prequalification';
+import { EXPIRING_DAYS, VIEW_STATUSES, type PrequalSort, type PrequalView } from '@/lib/prequal-register';
 import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
@@ -93,6 +94,81 @@ export class PrequalReviewService {
     return { rows: page.map(({ stamp: _s, ...r }) => r), next: found.length > limit && last !== undefined ? { createdAt: last.stamp, id: last.id } : null };
   }
 
+  /**
+   * The register of applications for the staff screen: one view at a time (waiting, being evaluated, qualified, expiring soon, refused,
+   * suspended, all), narrowed by a category and a search, newest first or longest waiting first, a page at a time by keyset. The figures
+   * are over every application the category and search match, whichever view is on, so each view's count is known before it is opened.
+   */
+  async register(companyId: string, f: { view: PrequalView; sort: PrequalSort; categoryId?: string; search?: string; before?: { key: string; id: string } | null; asOf: string; limit?: number }) {
+    const limit = Math.min(Math.max(f.limit ?? 50, 1), 100);
+    const sk = sql`COALESCE(${prequalEntries.submittedAt}, ${prequalEntries.createdAt})`;
+    const base = [eq(prequalEntries.companyId, companyId), inArray(prequalEntries.status, [...VIEW_STATUSES.all] as PrequalStatus[])];
+    if (has(f.categoryId)) base.push(eq(prequalEntries.categoryId, f.categoryId));
+    if (has(f.search)) {
+      const like = `%${f.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      base.push(sql`(${vendors.legalName} ILIKE ${like} OR ${vendors.number} ILIKE ${like} OR ${procurementCategories.name} ILIKE ${like})`);
+    }
+    const soon = sql`${prequalEntries.status} = 'approved' AND ${prequalEntries.validUntil} IS NOT NULL AND ${prequalEntries.validUntil} <= (${f.asOf}::date + ${EXPIRING_DAYS}::int)`;
+    const inView = [...base, inArray(prequalEntries.status, [...VIEW_STATUSES[f.view]] as PrequalStatus[])];
+    if (f.view === 'expiring') inView.push(soon);
+    if (f.before) inView.push(f.sort === 'newest' ? sql`(${sk}, ${prequalEntries.id}) < (${f.before.key}::timestamptz, ${f.before.id}::uuid)` : sql`(${sk}, ${prequalEntries.id}) > (${f.before.key}::timestamptz, ${f.before.id}::uuid)`);
+    const found = await this.db
+      .select({
+        id: prequalEntries.id,
+        status: prequalEntries.status,
+        vendorId: vendors.id,
+        vendorName: vendors.legalName,
+        vendorNumber: vendors.number,
+        categoryId: procurementCategories.id,
+        categoryName: procurementCategories.name,
+        key: sql<string>`${sk}::text`,
+        sent: sk.mapWith(String),
+        decidedAt: prequalEntries.decidedAt,
+        validUntil: prequalEntries.validUntil,
+        totalScore: prequalEntries.totalScore,
+        maxScore: prequalEntries.maxScore,
+      })
+      .from(prequalEntries)
+      .innerJoin(vendors, eq(vendors.id, prequalEntries.vendorId))
+      .innerJoin(procurementCategories, eq(procurementCategories.id, prequalEntries.categoryId))
+      .where(and(...inView))
+      .orderBy(f.sort === 'newest' ? sql`${sk} DESC` : sql`${sk} ASC`, f.sort === 'newest' ? sql`${prequalEntries.id} DESC` : sql`${prequalEntries.id} ASC`)
+      .limit(limit + 1);
+    const page = found.slice(0, limit);
+    const last = page.at(-1);
+    const ids = page.map((r) => r.id);
+    const assigned = ids.length === 0 ? [] : await this.db.select({ entryId: prequalEvaluators.entryId, userId: prequalEvaluators.userId }).from(prequalEvaluators).where(inArray(prequalEvaluators.entryId, ids));
+    const names = await this.names(assigned.map((a) => a.userId));
+    const [counts] = await this.db
+      .select({
+        waiting: sql<number>`count(*) FILTER (WHERE ${prequalEntries.status} = 'submitted')::int`,
+        review: sql<number>`count(*) FILTER (WHERE ${prequalEntries.status} = 'in_review')::int`,
+        approved: sql<number>`count(*) FILTER (WHERE ${prequalEntries.status} = 'approved')::int`,
+        expiring: sql<number>`count(*) FILTER (WHERE ${soon})::int`,
+        rejected: sql<number>`count(*) FILTER (WHERE ${prequalEntries.status} = 'rejected')::int`,
+        suspended: sql<number>`count(*) FILTER (WHERE ${prequalEntries.status} IN ('suspended','revoked'))::int`,
+        all: sql<number>`count(*)::int`,
+      })
+      .from(prequalEntries)
+      .innerJoin(vendors, eq(vendors.id, prequalEntries.vendorId))
+      .innerJoin(procurementCategories, eq(procurementCategories.id, prequalEntries.categoryId))
+      .where(and(...base));
+    return {
+      rows: page.map(({ key: _k, sent, ...r }) => ({ ...r, sent, evaluators: assigned.filter((a) => a.entryId === r.id).map((a) => names.get(a.userId) ?? '').filter((n) => n !== '') })),
+      next: found.length > limit && last !== undefined ? { key: last.key, id: last.id } : null,
+      figures: counts ?? { waiting: 0, review: 0, approved: 0, expiring: 0, rejected: 0, suspended: 0, all: 0 },
+    };
+  }
+
+  /** The names of the people behind some user ids, in one query. */
+  private async names(ids: readonly string[]): Promise<Map<string, string>> {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const wanted = [...new Set(ids.filter((i) => uuid.test(i)))];
+    if (wanted.length === 0) return new Map();
+    const rows = await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, wanted));
+    return new Map(rows.map((r) => [r.id, r.name]));
+  }
+
   /** Everything an evaluator needs: the answers, the documents and their checks, and everyone's scores. */
   async detail(companyId: string, entryId: string) {
     const [head] = await this.db
@@ -127,17 +203,46 @@ export class PrequalReviewService {
     };
   }
 
+  /** Anyone holding the permission may do a job when nobody is named for it on the category; once people are named, only they may. */
+  private async onPanel(tx: Tx | DrizzleDb, categoryId: string, userId: string | null, role: 'evaluator' | 'approver'): Promise<boolean> {
+    const [named] = await tx
+      .select({ n: sql<number>`count(*)::int`, me: sql<number>`count(*) FILTER (WHERE ${prequalCategoryPeople.userId}::text = ${userId ?? ''})::int` })
+      .from(prequalCategoryPeople)
+      .where(and(eq(prequalCategoryPeople.categoryId, categoryId), eq(prequalCategoryPeople.role, role)));
+    return named === undefined || named.n === 0 || named.me > 0;
+  }
+
   /** The caller takes the application to evaluate; several people may. */
   async take(ctx: FinanceContext, entryId: string): Promise<void> {
     await this.db.transaction(async (tx) => {
-      const { e } = await this.lock(tx, ctx, entryId);
+      const { e, c } = await this.lock(tx, ctx, entryId);
       if (e.status !== 'submitted' && e.status !== 'in_review') throw new FinanceError('NOT_SUBMITTED', 'This application is not waiting for evaluation.');
+      if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'evaluator'))) throw new FinanceError('NOT_ON_PANEL', 'Only the evaluators named for this category can take its applications.');
       await tx.insert(prequalEvaluators).values({ entryId, userId: ctx.actor.id ?? '' }).onConflictDoNothing();
       if (e.status === 'submitted') {
         await tx.update(prequalEntries).set({ status: 'in_review', updatedAt: new Date() }).where(eq(prequalEntries.id, entryId));
         await this.event(tx, ctx, e.vendorId, 'prequalification_review_started', 'submitted', 'in_review', { data: { entryId } });
       }
     });
+  }
+
+  /** The caller takes several applications at once; one that is no longer waiting is reported by id and does not stop the rest. */
+  async takeMany(ctx: FinanceContext, entryIds: string[]): Promise<{ done: number; failed: { id: string; reason: string }[] }> {
+    const ids = [...new Set(entryIds)];
+    if (ids.length === 0) throw new FinanceError('INVALID', 'Choose at least one application.');
+    if (ids.length > 200) throw new FinanceError('INVALID', 'Take 200 applications at most at once.');
+    const failed: { id: string; reason: string }[] = [];
+    let done = 0;
+    for (const id of ids) {
+      try {
+        await this.take(ctx, id);
+        done += 1;
+      } catch (error) {
+        if (!(error instanceof FinanceError)) throw error;
+        failed.push({ id, reason: error.message });
+      }
+    }
+    return { done, failed };
   }
 
   /** The caller's own scores. A score cannot exceed what the question is worth. */
@@ -160,8 +265,9 @@ export class PrequalReviewService {
     });
   }
 
-  private async assertMayDecide(tx: Tx, ctx: FinanceContext, entryId: string, e: { status: PrequalStatus }, c: { fourEyes: boolean }): Promise<void> {
+  private async assertMayDecide(tx: Tx, ctx: FinanceContext, entryId: string, e: { status: PrequalStatus }, c: { id: string; fourEyes: boolean }): Promise<void> {
     if (e.status !== 'submitted' && e.status !== 'in_review') throw new FinanceError('NOT_SUBMITTED', 'This application is not waiting for a decision.');
+    if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'approver'))) throw new FinanceError('NOT_ON_PANEL', 'Only the approvers named for this category can decide its applications.');
     if (c.fourEyes) {
       const [mine] = await tx.select().from(prequalEvaluators).where(and(eq(prequalEvaluators.entryId, entryId), eq(prequalEvaluators.userId, ctx.actor.id ?? '')));
       if (mine !== undefined) throw new FinanceError('FOUR_EYES', 'Someone who did not evaluate this application must decide it.');
@@ -229,6 +335,7 @@ export class PrequalReviewService {
     })();
     const done = await this.db.transaction(async (tx) => {
       const { e, c } = await this.lock(tx, ctx, entryId);
+      if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'approver'))) throw new FinanceError('NOT_ON_PANEL', 'Only the approvers named for this category can decide on its qualifications.');
       if (!from.includes(e.status)) throw new FinanceError('NOT_ALLOWED', `A qualification that is ${e.status.replace(/_/g, ' ')} cannot be ${outcome}.`);
       await tx.update(prequalEntries).set({ status: to, suspendedBecause: to === 'suspended' ? (checked?.text ?? checked?.code ?? 'staff') : null, updatedAt: new Date() }).where(eq(prequalEntries.id, entryId));
       await this.event(tx, ctx, e.vendorId, event, e.status, to, { reasonCode: checked?.code ?? null, reasonText: checked?.text ?? null, data: { entryId, category: c.name } });

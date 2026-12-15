@@ -14,7 +14,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 
 async function main(): Promise<void> {
   const [tag, mode] = process.argv.slice(2);
-  const modes = ['new', 'submitted', 'approved', 'expiring', 'bankpending', 'bankready', 'staffadded', 'invitation', 'invitation-existing'];
+  const modes = ['new', 'submitted', 'approved', 'expiring', 'bankpending', 'bankready', 'staffadded', 'staffprefilled', 'invitation', 'invitation-existing'];
   if (tag === undefined || mode === undefined || !modes.includes(mode)) throw new Error(`usage: vendor-fixture <tag> ${modes.join('|')}`);
   const { getContainer } = await import('@/server/di/container');
   const { UserRepository } = await import('@/server/domains/auth/user-repository');
@@ -48,6 +48,15 @@ async function main(): Promise<void> {
     process.stdout.write(`FIXTURE ${JSON.stringify({ vendorId: made.id, legalName, email: customerEmail, ownerEmail, token })}\n`);
     return;
   }
+  if (mode === 'staffprefilled') {
+    // A vendor staff entered in full, with an owner who then signs in to the portal: what staff typed must be on the portal's forms.
+    const ctx = { companyId: company.id, actor: { type: 'user' as const, id: 'e2e-fixture' }, origin: { surface: 'e2e', action: 'fixture' } };
+    const made = await container.vendors.createByStaff(ctx, { vendorType: 'company', legalName, tradingName: `Trading ${tag}`, taxId: `T${randomUUID().replace(/-/g, '').slice(0, 9).toUpperCase()}`, country: 'Kenya', email, phone: '0711222333', paymentTermDays: '30', currency: '', approvedExpenseVendor: false, notes: '' }, true);
+    const owner = await new UserRepository().create({ email: `owner-${tag}@example.test`, password: E2E_VENDOR_PASSWORD, name: `Owner ${tag}`, role: 'vendor', emailVerified: true });
+    await db.insert(schema.vendorUsers).values({ vendorId: made.id, userId: owner.id, portalRole: 'owner', status: 'active' });
+    process.stdout.write(`FIXTURE ${JSON.stringify({ email: `owner-${tag}@example.test`, password: E2E_VENDOR_PASSWORD, vendorId: made.id, legalName, tradingName: `Trading ${tag}` })}\n`);
+    return;
+  }
   if (mode === 'staffadded') {
     const ctx = { companyId: company.id, actor: { type: 'user' as const, id: 'e2e-fixture' }, origin: { surface: 'e2e', action: 'fixture' } };
     const made = await container.vendors.createByStaff(ctx, { vendorType: 'company', legalName, tradingName: '', taxId: `S${randomUUID().replace(/-/g, '').slice(0, 9).toUpperCase()}`, country: 'Kenya', email, phone: '', paymentTermDays: '30', currency: '', approvedExpenseVendor: false, notes: '' }, true);
@@ -60,7 +69,7 @@ async function main(): Promise<void> {
   if (mode !== 'new') {
     const actor = { vendorId, userId: login.id, portalRole: 'owner' };
     const p = container.vendorProfile;
-    await p.saveProfile(actor, { vendorType: 'company', tradingName: '', country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', yearEstablished: '', website: '', physicalStreet: '1 Mombasa Road', physicalCity: 'Nairobi', physicalCounty: '', physicalPostalCode: '', postalAddress: '', phone: '+254 700 000 000' });
+    await p.saveProfile(actor, { vendorType: 'company', tradingName: '', country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', yearEstablished: '', website: '', physicalStreet: '1 Mombasa Road', physicalCity: '', physicalCityOther: 'Nairobi', physicalCounty: '', physicalPostalCode: '', physicalCountyOther: '', physicalTown: '', physicalTownOther: '', physicalPostalCodeOther: '', postalAddress: '', phone: '+254 700 000 000' });
     await p.saveBusiness(actor, { registrationNo: `CPR/${tag}`, registrationDate: '2012-03-04', taxId: `T${randomUUID().replace(/-/g, '').slice(0, 9).toUpperCase()}`, vatNo: '', employeeCount: '', taxExempt: false });
     await p.addDirector(actor, { name: 'Wanjiru Kamau', idType: 'national_id', idNumber: '12345678', sharePercent: '100' });
     await p.addBank(actor, { bankName: 'KCB', branch: 'Moi Avenue', accountName: legalName, accountNumber: `00${String(Date.now()).slice(-9)}`, swift: '' });

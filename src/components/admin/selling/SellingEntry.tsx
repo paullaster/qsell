@@ -6,7 +6,7 @@ import { sellingCatalogueAction } from '@/server/domains/selling/catalogue-actio
 import { CataloguePicker } from '@/components/admin/quote-layout/CataloguePicker';
 import { QuickAdd } from '@/components/admin/quote-layout/QuickAdd';
 import { KitPicker } from '@/components/admin/selling/KitPicker';
-import { buildCatalogueIndex, type CatalogueProduct } from '@/lib/catalogue-entry';
+import { buildCatalogueIndex, type CatalogueProduct, type HeldLine } from '@/lib/catalogue-entry';
 import type { CatalogueEntry } from '@/lib/quote-layout';
 import type { KitCard, SellingCatalogue } from '@/lib/selling/catalogue';
 import { buttonClass } from '@/components/ui/screen-kit';
@@ -28,6 +28,7 @@ export function SellingEntry({
   canPrice,
   canDiscount,
   held,
+  heldLines,
   onEntries,
   onPackage,
 }: {
@@ -37,6 +38,8 @@ export function SellingEntry({
   canDiscount: boolean;
   /** How much of the item the document already holds, or null. */
   held: (productId: string) => number | null;
+  /** The same, line by line with each line's unit, so the catalogue shows the item in the unit it is held in. */
+  heldLines: (productId: string) => HeldLine[];
   onEntries: (batch: EntryBatch) => void;
   onPackage: () => void;
 }) {
@@ -86,6 +89,7 @@ export function SellingEntry({
           destination={`this ${noun}`}
           countHere={() => 0}
           quantityHere={held}
+          heldLines={heldLines}
           withUnits
           allowPrice={canPrice}
           allowDiscount={canDiscount}
@@ -137,6 +141,7 @@ export function SellingEntry({
           destination={`this ${noun}`}
           priceHint="Leave the price empty to use the customer's price. A price you type is kept on the line."
           quantityHere={held}
+          heldLines={heldLines}
           onAdd={take}
           onClose={() => setBrowsing(false)}
         />

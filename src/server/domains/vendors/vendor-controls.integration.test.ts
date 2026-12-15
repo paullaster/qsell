@@ -69,7 +69,7 @@ describe.skipIf(!has(url))('vendor controls: bank change, standing, expiry, invi
   async function approvedVendor(expires = dayFrom(new Date(), 300)): Promise<PortalActor> {
     const a = await newVendor();
     const p = c.vendorProfile;
-    const profile: ProfileData = { ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: 'Nairobi', phone: '+254 700 000 000' };
+    const profile: ProfileData = { ...emptyProfile(), country: 'Kenya', description: 'We supply solar panels and inverters to businesses.', physicalStreet: '1 Mombasa Road', physicalCity: '', physicalCityOther: 'Nairobi', phone: '+254 700 000 000' };
     await p.saveProfile(a, profile);
     await p.saveBusiness(a, { ...emptyBusiness(), registrationNo: 'CPR/2012/12345', registrationDate: '2012-03-04', taxId: `P${String(Date.now()).slice(-9)}${String(seq % 10)}` });
     await p.addDirector(a, { name: 'Wanjiru Kamau', idType: 'national_id', idNumber: '12345678', sharePercent: '100' });

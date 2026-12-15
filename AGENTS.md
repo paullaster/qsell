@@ -44,3 +44,7 @@ Everything built here must read as written by a careful person for another perso
 ## Everything is tested, and the tests are run (permanent, mandatory)
 
 Everything built or changed is tested, the tests are run (browser specs in a browser), a failing test is fixed at its cause and never skipped or loosened, and the whole suite stays green. This binds every agent, human and tool that works here. See section 24 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Newest first by default (permanent, mandatory)
+
+Everything in an order, lists, histories, audit trails, timelines, activity and files, is shown newest first by default, and on an interactive screen the person can change the order. See section 25 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

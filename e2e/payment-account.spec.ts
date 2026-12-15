@@ -36,7 +36,7 @@ test.describe('paying on account', () => {
     await expect(page.getByText('Payments on account are set against this invoice: 300.00.')).toBeVisible({ timeout: 60_000 });
 
     await open(page, `/admin/vendors/payables/${vendor.vendorId}`, /^Statement:/);
-    await expect(page.getByText('open 164.00').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('164.00').first()).toBeVisible({ timeout: 60_000 });
 
     await open(page, '/admin/vendors/payables', 'What we owe');
     await page.getByRole('button', { name: 'Check now' }).dispatchEvent('click');

@@ -1,0 +1,2 @@
+ALTER TABLE "rfq_quote_lines" ADD COLUMN "tax_category_id" text;--> statement-breakpoint
+ALTER TABLE "rfq_quote_lines" ADD CONSTRAINT "rfq_quote_lines_tax_category_id_tax_categories_id_fk" FOREIGN KEY ("tax_category_id") REFERENCES "public"."tax_categories"("id") ON DELETE set null ON UPDATE no action;

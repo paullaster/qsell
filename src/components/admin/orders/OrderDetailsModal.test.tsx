@@ -7,6 +7,7 @@ import type { Order } from '@/types/index';
 vi.mock('@/server/domains/invoices/actions', () => ({ deliveryInvoiceAvailableAction: () => Promise.resolve({ ok: true, data: { available: false } }) }));
 vi.mock('@/components/admin/approvals/OrderApprovalBanner', () => ({ OrderApprovalBanner: () => null }));
 vi.mock('@/components/admin/OrderCreditNotesPanel', () => ({ OrderCreditNotesPanel: () => <div data-testid="credit-notes" /> }));
+vi.mock('./OrderInvoicePanel', () => ({ OrderInvoicePanel: () => <div data-testid="invoice-panel" /> }));
 vi.mock('./OrderReferencePanel', () => ({ OrderReferencePanel: () => null }));
 vi.mock('./OrderDocumentsPanel', () => ({ OrderDocumentsPanel: () => <div data-testid="documents" /> }));
 vi.mock('./OrderTimelinePanel', () => ({ OrderTimelinePanel: () => <div data-testid="timeline" /> }));

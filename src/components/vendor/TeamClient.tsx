@@ -48,7 +48,7 @@ function TeamView({ team }: { team: Team }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title="Your team" intro="The people who can sign in for your business. Each role sees and changes only its own parts of the profile." actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
       <Message notice={notice} />
       <section aria-label="People" className={cardClass}>

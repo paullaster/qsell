@@ -8,7 +8,9 @@ import { useModalKeys } from './useModalKeys';
 import type { CatalogueEntry } from '@/lib/quote-layout';
 import { isInventoryManaged } from '@/lib/inventory-kind';
 import {
-  blankDraft,
+  draftFor,
+  heldInWords,
+  type HeldLine,
   readDraft,
   searchCatalogue,
   type CatalogueIndexEntry,
@@ -62,6 +64,7 @@ export function CataloguePicker({
   allowDiscount = true,
   priceHint,
   quantityHere,
+  heldLines,
   onAdd,
   onClose,
 }: {
@@ -82,6 +85,8 @@ export function CataloguePicker({
   priceHint: string;
   /** How much of the item the destination already holds, or null. */
   quantityHere: (productId: string) => number | null;
+  /** What the destination already holds of an item, line by line with each line's unit; when given, the item is shown with it and starts in the unit it is held in. */
+  heldLines?: (productId: string) => HeldLine[];
   /** Everything added in one go, so the caller can apply it as a single change. */
   onAdd: (entries: Omit<CatalogueEntry, 'sectionId'>[]) => void;
   onClose: () => void;
@@ -113,9 +118,9 @@ export function CataloguePicker({
   // A new search starts from the top again.
   useEffect(() => setShown(PAGE), [deferred, category]);
 
-  const draftOf = (id: string) => drafts[id] ?? blankDraft;
+  const draftOf = (id: string) => drafts[id] ?? draftFor(heldLines?.(id) ?? []);
   const patch = (id: string, change: Partial<Draft>) => {
-    setDrafts((current) => ({ ...current, [id]: { ...(current[id] ?? blankDraft), ...change } }));
+    setDrafts((current) => ({ ...current, [id]: { ...(current[id] ?? draftFor(heldLines?.(id) ?? [])), ...change } }));
     setErrors((current) => {
       if (!current[id]) return current;
       const { [id]: _gone, ...rest } = current;
@@ -320,6 +325,7 @@ export function CataloguePicker({
                 const draft = draftOf(product.id);
                 const error = errors[product.id];
                 const here = quantityHere(product.id);
+                const heldWords = heldInWords(heldLines?.(product.id) ?? [], product.baseUnitCode);
                 const errorId = `${uid}-err-${product.id}`;
                 const onEnter = (event: React.KeyboardEvent) => {
                   if (event.key !== 'Enter') return;
@@ -373,7 +379,7 @@ export function CataloguePicker({
                           </p>
                           {here !== null && (
                             <p className="mt-1 inline-flex rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200">
-                              Already here: {here}
+                              Already here: {heldWords === '' ? here : heldWords}
                             </p>
                           )}
                         </div>

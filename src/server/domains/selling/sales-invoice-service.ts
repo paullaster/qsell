@@ -6,6 +6,7 @@ import { PAGE_SIZE, pageOf } from '@/server/domains/settings/paging';
 import type { GeneratedInvoice, InvoiceDocumentType, InvoiceService } from '@/server/domains/invoices/service';
 import { balanceOf, invoiceLine, partLine, type InvoiceLine } from './domain/invoice-figures';
 import type { PriceTrace } from '@/server/domains/pricing/domain/types';
+import { orderInvoiceStateOf, type OrderInvoiceState } from './domain/order-invoice-state';
 import { isListKind, paymentStateOf, signingStateOf, type PaymentState, type SigningState } from './domain/invoice-status';
 
 export interface SalesInvoiceRow {
@@ -45,7 +46,7 @@ export interface SalesInvoiceDetail extends SalesInvoiceRow {
 
 export type RaiseOutcome = { ok: true; invoiceNumber: string; orderNumber: string } | { ok: false; error: string };
 
-interface RawRow extends Record<string, unknown> {
+export interface RawRow extends Record<string, unknown> {
   id: string;
   invoice_number: string;
   document_type: string;
@@ -62,9 +63,11 @@ interface RawRow extends Record<string, unknown> {
   signing_event: string | null;
   signing_outcome: string | null;
   billing_id: string | null;
+  branch_id: string | null;
+  customer_id: string | null;
 }
 
-const rowOf = (r: RawRow): SalesInvoiceRow => ({
+export const rowOf = (r: RawRow): SalesInvoiceRow => ({
   invoiceNumber: r.invoice_number,
   kind: r.document_type,
   orderId: r.order_id,
@@ -82,9 +85,9 @@ const rowOf = (r: RawRow): SalesInvoiceRow => ({
 });
 
 /** The select every list and detail shares: the invoice with its order's payment state, what was credited against it and the latest signing event. */
-const baseSelect = sql`
+export const baseSelect = sql`
   SELECT d.id::text AS id, d.invoice_number, d.document_type, d.order_id, d.order_number, d.customer_name, d.currency, d.total_amount::text AS total_amount,
-         d.created_at::text AS key, (d.emailed_at IS NOT NULL) AS emailed, o.payment_status, o.sales_module, d.meta->>'billingId' AS billing_id,
+         d.created_at::text AS key, (d.emailed_at IS NOT NULL) AS emailed, o.payment_status, o.sales_module, o.branch_id::text AS branch_id, o.trade_customer_id::text AS customer_id, d.meta->>'billingId' AS billing_id,
          COALESCE((SELECT SUM(cn.total_amount) FROM credit_notes cn WHERE cn.original_document_key = CASE WHEN d.document_type = 'tax_invoice_part' THEN 'order_billing:' || COALESCE(d.meta->>'billingId', '') || ':tax_invoice' ELSE 'order:' || d.order_id || ':' || d.document_type END), 0)::text AS credited,
          (SELECT e.event_type FROM kra_signing_events e WHERE e.document_key = CASE WHEN d.document_type = 'tax_invoice_part' THEN 'order_billing:' || COALESCE(d.meta->>'billingId', '') || ':tax_invoice' ELSE 'order:' || d.order_id || ':' || d.document_type END ORDER BY e.created_at DESC LIMIT 1) AS signing_event,
          (SELECT e.outcome FROM kra_signing_events e WHERE e.document_key = CASE WHEN d.document_type = 'tax_invoice_part' THEN 'order_billing:' || COALESCE(d.meta->>'billingId', '') || ':tax_invoice' ELSE 'order:' || d.order_id || ':' || d.document_type END ORDER BY e.created_at DESC LIMIT 1) AS signing_outcome
@@ -176,12 +179,38 @@ export class SalesInvoiceService {
     };
   }
 
+  /** Where the order stands for its tax invoice: made, ready to make, made in parts, or why it cannot be made. Null when there is no such order. */
+  async stateOf(orderId: string): Promise<{ orderNumber: string; state: OrderInvoiceState } | null> {
+    const [order] = await this.db.execute<{ order_number: string; status: string; approval_status: string | null; payment_status: string; payment_method: string; sales_module: string | null; whole_invoice: string | null; parts: number; lines: number }>(sql`
+      SELECT o.order_number, o.status, o.approval_status, o.payment_status, o.payment_method, o.sales_module,
+             (SELECT d.invoice_number FROM invoice_documents d WHERE d.order_id = o.id AND d.document_type = 'tax_invoice' LIMIT 1) AS whole_invoice,
+             (SELECT count(*)::int FROM order_billings b WHERE b.order_id = o.id) AS parts,
+             (SELECT count(*)::int FROM order_items i WHERE i.order_id = o.id) AS lines
+        FROM orders o WHERE o.id = ${orderId}`);
+    if (order === undefined) return null;
+    return {
+      orderNumber: order.order_number,
+      state: orderInvoiceStateOf({
+        status: order.status,
+        approvalStatus: order.approval_status,
+        paymentStatus: order.payment_status,
+        paymentMethod: order.payment_method,
+        salesModule: order.sales_module,
+        wholeInvoiceNumber: order.whole_invoice,
+        partInvoices: order.parts,
+        lineCount: order.lines,
+      }),
+    };
+  }
+
   /** Raises the tax invoice of an order that has none, for the whole order. The invoice rules hold: not before approval, a gap-free number, signing that never holds it up. */
   async raise(orderId: string): Promise<RaiseOutcome> {
-    const [order] = await this.db.execute<{ order_number: string; has_invoice: boolean }>(sql`
-      SELECT o.order_number, EXISTS (SELECT 1 FROM invoice_documents d WHERE d.order_id = o.id AND d.document_type = 'tax_invoice') AS has_invoice FROM orders o WHERE o.id = ${orderId}`);
-    if (order === undefined) return { ok: false, error: 'That order could not be found.' };
-    if (order.has_invoice) return { ok: false, error: `Order ${order.order_number} already has a tax invoice.` };
+    const found = await this.stateOf(orderId);
+    if (found === null) return { ok: false, error: 'That order could not be found.' };
+    const { state, orderNumber } = found;
+    if (state.state === 'issued') return { ok: false, error: `Order ${orderNumber} already has a tax invoice.` };
+    if (state.state === 'blocked' || state.state === 'in_parts') return { ok: false, error: state.reason };
+    const order = { order_number: orderNumber };
     try {
       const made = await this.invoices.generatePdf(orderId, 'tax_invoice');
       return { ok: true, invoiceNumber: made.invoiceNumber, orderNumber: order.order_number };

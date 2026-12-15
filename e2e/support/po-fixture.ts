@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     await container.rfqs.issue(staff('e2e-buyer'), rfq.id);
     const got = await container.rfqs.get(company.id, rfq.id);
     const lineId = got?.lines[0]?.id ?? '';
-    await container.rfqPortal.saveDraft(actor, rfq.id, { paymentTerms: '30 days', deliveryTerms: '', validUntil: new Date(Date.now() + 45 * 86_400_000).toISOString().slice(0, 10), notes: '', lines: [{ rfqLineId: lineId, noBid: false, isAlternative: false, unitPrice: '950', quantity: '4', taxRate: '16', leadTimeDays: '14', brand: '', warranty: '', note: '' }] });
+    await container.rfqPortal.saveDraft(actor, rfq.id, { paymentTerms: '30 days', deliveryTerms: '', validUntil: new Date(Date.now() + 45 * 86_400_000).toISOString().slice(0, 10), notes: '', lines: [{ rfqLineId: lineId, noBid: false, isAlternative: false, unitPrice: '950', quantity: '4', taxCategoryId: await (await import('./quote-tax')).vatForQuotes(), taxRate: '16', leadTimeDays: '14', brand: '', warranty: '', note: '' }] });
     await container.rfqPortal.submit(actor, rfq.id, company.id);
     await db.update(schema.rfqs).set({ deadline: new Date(Date.now() - 60_000), opensAt: new Date(Date.now() - 60_000) }).where(eq(schema.rfqs.id, rfq.id));
     await container.rfqs.closeDue(new Date());

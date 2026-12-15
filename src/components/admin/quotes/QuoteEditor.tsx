@@ -15,7 +15,7 @@ import { refreshLinesForProduct, type RefreshNote } from '@/lib/quote-product-re
 import { getQuoteCatalogueProductAction } from '@/server/domains/quotes/actions';
 
 import { FilePlus2, X } from 'lucide-react';
-import { buildCatalogueIndex, type CatalogueProduct } from '@/lib/catalogue-entry';
+import { buildCatalogueIndex, heldUnitOf, type CatalogueProduct, type HeldLine } from '@/lib/catalogue-entry';
 
 import type { QuoteInput } from '@/server/domains/quotes/service';
 
@@ -202,6 +202,13 @@ export function QuoteEditor({
       (line) => line.productId === productId && (line.sectionId ?? null) === slot,
     );
     return here.length === 0 ? null : here.reduce((sum, line) => sum + line.quantity, 0);
+  };
+  /** The same lines one by one with the unit each is in, so the catalogue shows the item in the unit it is held in. */
+  const heldLinesIn = (productId: string, slot: string | null): HeldLine[] => {
+    const product = productById.get(productId);
+    return input.lines
+      .filter((line) => line.productId === productId && (line.sectionId ?? null) === slot)
+      .map((line) => ({ quantity: line.quantity, unit: product === undefined ? null : heldUnitOf(product, line.unitId, line.unitCode) }));
   };
   const placeName = (slot: string | null) =>
     slot === null
@@ -558,6 +565,7 @@ export function QuoteEditor({
                 destination={placeName(slot)}
                 countHere={() => input.lines.filter((l) => (l.sectionId ?? null) === slot).length}
                 quantityHere={(productId) => heldIn(productId, slot)}
+                heldLines={(productId) => heldLinesIn(productId, slot)}
                 onAdd={(entry) => addEntries([{ ...entry, sectionId: slot }])}
               />
             )}
@@ -947,6 +955,7 @@ export function QuoteEditor({
           destination={placeName(catalogSectionId)}
           priceHint="Leave the price empty to use the price lists. A price you type is kept as a manual price on the line."
           quantityHere={(productId) => heldIn(productId, catalogSectionId)}
+          heldLines={(productId) => heldLinesIn(productId, catalogSectionId)}
           onAdd={(entries) =>
             addEntries(entries.map((entry) => ({ ...entry, sectionId: catalogSectionId })))
           }

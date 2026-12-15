@@ -1,8 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
-import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeTradeCustomer, setManualDiscount } from './support/storefront-fixtures';
-import { quickAdd } from './support/selling-kit';
+import { openNewDocument, quickAdd } from './support/selling-kit';
 
 async function pick(page: Page, field: Locator, text: string): Promise<void> {
   await expect(async () => {
@@ -31,12 +30,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       setManualDiscount(doc.type, 'off');
 
       const openForm = async (): Promise<Locator> => {
-        await gotoAdmin(page, doc.path, doc.heading);
-        await expect(async () => {
-          await page.getByRole('button', { name: doc.open }).click();
-          await expect(page.getByRole('form', { name: doc.open })).toBeVisible({ timeout: 3000 });
-        }).toPass({ timeout: 60_000 });
-        const form = page.getByRole('form', { name: doc.open });
+        const form = await openNewDocument(page, doc.path, doc.open);
         await pick(page, form.getByRole('combobox', { name: /Customer/ }), customer);
         await quickAdd(form, productName);
         return form;
@@ -107,7 +101,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       await expect(next.getByTestId('line-unit').locator('span').first()).toHaveClass(/line-through/);
       await noHorizontalScroll(page);
       await form.getByRole('button', { name: doc.place }).click();
-      await expect(page.getByText(/placed|issued/).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('order-placed')).toContainText(/was placed|was issued/, { timeout: 60_000 });
       setManualDiscount(doc.type, 'off');
     });
   }

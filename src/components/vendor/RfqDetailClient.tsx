@@ -5,6 +5,7 @@ import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { askRfqQuestionAction, declineRfqAction, saveQuoteAction, submitQuoteAction, withdrawQuoteAction, type vendorRfqAction } from '@/server/domains/vendors/rfq-portal-actions';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { blankQuoteLine, quoteTotals, VENDOR_STAGE, type QuoteLineInput } from '@/lib/rfq';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
@@ -12,7 +13,7 @@ import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type View = Extract<Awaited<ReturnType<typeof vendorRfqAction>>, { ok: true }>['data'];
 type Result = { ok: true } | { ok: false; error: string; problems?: Record<string, string> };
-type Row = QuoteLineInput & { k: string };
+type Row = QuoteLineInput & { k: string; taxLabel: string };
 
 const money = (cents: number): string => (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -32,8 +33,14 @@ function Detail({ view }: { view: View }) {
   const [header, setHeader] = useState({ paymentTerms: view.editable?.paymentTerms ?? '', deliveryTerms: view.editable?.deliveryTerms ?? '', validUntil: view.editable?.validUntil ?? '', notes: view.editable?.notes ?? '' });
   const [rows, setRows] = useState<Row[]>(() => {
     const saved = view.editable?.lines ?? [];
-    const primary = view.lines.map((l) => ({ ...(saved.find((s) => s.rfqLineId === l.id && !s.isAlternative) ?? blankQuoteLine(l.id, Number(l.quantity))), k: l.id }));
-    const alts = saved.filter((s) => s.isAlternative).map((s) => ({ ...s, k: crypto.randomUUID() }));
+    // A line not yet answered starts on the tax its item's own category suggests; a saved one keeps what was chosen.
+    const primary = view.lines.map((l): Row => {
+      const was = saved.find((s) => s.rfqLineId === l.id && !s.isAlternative);
+      if (was !== undefined) return { ...was, k: l.id };
+      const t = l.suggestedTax;
+      return { ...blankQuoteLine(l.id, Number(l.quantity)), taxCategoryId: t?.id ?? '', taxRate: t?.rate ?? '0', taxLabel: t?.label ?? '', k: l.id };
+    });
+    const alts = saved.filter((s) => s.isAlternative).map((s): Row => ({ ...s, k: crypto.randomUUID() }));
     return [...primary, ...alts];
   });
   const [question, setQuestion] = useState('');
@@ -56,15 +63,15 @@ function Detail({ view }: { view: View }) {
     router.refresh();
     return true;
   };
-  const patch = (k: string, p: Partial<QuoteLineInput>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...p } : x)));
-  const quote = () => ({ ...header, lines: rows.map(({ k: _k, ...l }) => l) });
+  const patch = (k: string, p: Partial<QuoteLineInput & { taxLabel: string }>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...p } : x)));
+  const quote = () => ({ ...header, lines: rows.map(({ k: _k, taxLabel: _t, ...l }) => l) });
   const totals = quoteTotals(rows);
   const p = (row: Row, field: string): string | undefined => problems[`${row.rfqLineId}${row.isAlternative ? ':alt' : ''}.${field}`];
   const lineUnit = (id: string): string => view.lines.find((l) => l.id === id)?.unit ?? '';
   const lineName = (id: string) => view.lines.find((l) => l.id === id)?.description ?? '';
 
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader title={`${view.number ?? ''} ${view.title}`} intro={<span className="flex flex-wrap items-center gap-2">{view.category}<Chip tone={stage.tone}>{stage.label}</Chip><span>Due {when(view.deadline)}</span></span>} actions={<Link href="/vendor/rfqs" className={buttonClass}>All requests</Link>} />
       <Message notice={notice} />
 
@@ -94,6 +101,7 @@ function Detail({ view }: { view: View }) {
       {view.window.open && view.invitation.status !== 'declined' ? (
         <section className={`${cardClass} space-y-3`} aria-label="Your quote">
           <h2 className="text-sm font-bold text-fg-strong">Your quote</h2>
+          {view.taxesOffered ? <p className="text-xs text-fg-muted">Prices are before tax. The tax you choose for each line is added by the system at the company’s rate.</p> : null}
           {view.needsWithdrawal && view.submitted !== null ? (
             <div className="space-y-2 text-sm">
               <p className="text-fg">You sent version {view.submitted.version}: total <span className="font-semibold">{view.submitted.total} {view.currency}</span>. To change it, withdraw it first; you can send a new version until the deadline.</p>
@@ -112,7 +120,12 @@ function Detail({ view }: { view: View }) {
                       <Field id={`${uid}-q-${r.k}`} label="Quantity you offer" hint={p(r, 'quantity')}><input id={`${uid}-q-${r.k}`} inputMode="decimal" value={r.quantity} onChange={(e) => patch(r.k, { quantity: e.target.value })} className={fieldClass} aria-invalid={p(r, 'quantity') !== undefined} /></Field>
                       <div className="text-sm font-medium text-fg">Unit<p className="mt-1 flex min-h-10 items-center text-fg-muted">{lineUnit(r.rfqLineId)}</p></div>
                       <Field id={`${uid}-p-${r.k}`} label="Price for one unit" hint={p(r, 'unitPrice')}><input id={`${uid}-p-${r.k}`} inputMode="decimal" value={r.unitPrice} onChange={(e) => patch(r.k, { unitPrice: e.target.value })} className={fieldClass} aria-invalid={p(r, 'unitPrice') !== undefined} /></Field>
-                      <Field id={`${uid}-t-${r.k}`} label="Tax (%)" hint={p(r, 'taxRate')}><input id={`${uid}-t-${r.k}`} inputMode="decimal" value={r.taxRate} onChange={(e) => patch(r.k, { taxRate: e.target.value })} className={fieldClass} /></Field>
+                      {view.taxesOffered ? (
+                        <div className="space-y-1">
+                          <ChoicePicker label="Tax" source="quote-taxes" choice={r.taxCategoryId === '' ? null : { id: r.taxCategoryId, label: r.taxLabel }} onChoice={(c) => patch(r.k, { taxCategoryId: c?.id ?? '', taxLabel: c?.label ?? '', taxRate: c?.meta?.rate ?? '0' })} clearable={false} placeholder="Choose the tax…" disabled={!canWrite} />
+                          {p(r, 'taxCategoryId') === undefined ? null : <p role="alert" className="text-xs text-red-700">{p(r, 'taxCategoryId')}</p>}
+                        </div>
+                      ) : null}
                       <Field id={`${uid}-l-${r.k}`} label="Lead time (days)" hint={p(r, 'leadTimeDays')}><input id={`${uid}-l-${r.k}`} inputMode="numeric" value={r.leadTimeDays} onChange={(e) => patch(r.k, { leadTimeDays: e.target.value })} className={fieldClass} /></Field>
                       <Field id={`${uid}-b-${r.k}`} label="Brand or model"><input id={`${uid}-b-${r.k}`} value={r.brand} onChange={(e) => patch(r.k, { brand: e.target.value })} className={fieldClass} maxLength={120} autoComplete="off" /></Field>
                       <Field id={`${uid}-w-${r.k}`} label="Warranty"><input id={`${uid}-w-${r.k}`} value={r.warranty} onChange={(e) => patch(r.k, { warranty: e.target.value })} className={fieldClass} maxLength={120} autoComplete="off" /></Field>
@@ -123,7 +136,7 @@ function Detail({ view }: { view: View }) {
               ))}
               {view.allowAlternatives && canWrite ? (
                 <div className="flex flex-wrap gap-2">
-                  {view.lines.map((l) => <button key={l.id} type="button" className={buttonClass} onClick={() => setRows((x) => [...x, { ...blankQuoteLine(l.id, Number(l.quantity)), isAlternative: true, k: crypto.randomUUID() }])}>Offer an alternative for “{l.description}”</button>)}
+                  {view.lines.map((l) => <button key={l.id} type="button" className={buttonClass} onClick={() => setRows((x) => [...x, { ...blankQuoteLine(l.id, Number(l.quantity)), isAlternative: true, taxLabel: '', k: crypto.randomUUID() }])}>Offer an alternative for “{l.description}”</button>)}
                 </div>
               ) : null}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="Terms of your quote">
@@ -150,7 +163,7 @@ function Detail({ view }: { view: View }) {
       <section className={`${cardClass} space-y-3`} aria-label="Questions">
         <h2 className="text-sm font-bold text-fg-strong">Questions</h2>
         {view.questions.length === 0 ? <p className="text-sm text-fg-muted">No questions yet.</p> : (
-          <ul className="space-y-2 text-sm">{view.questions.map((q) => <li key={q.id}><p className="text-fg-strong">{q.mine ? 'You asked' : 'A vendor asked'}: {q.body}</p>{q.answer === null ? <p className="text-xs text-fg-muted">{q.mine ? 'Waiting for an answer.' : ''}</p> : <p className="text-fg">Answer: {q.answer}</p>}</li>)}</ul>
+          <ul className="space-y-2 text-sm">{view.questions.map((q) => <li key={q.id}><p className="text-fg-strong">{q.mine ? 'You asked' : 'A vendor asked'}: {q.body}</p>{q.answer === null ? <p className="text-xs text-fg-muted">{q.mine ? 'Waiting for an answer.' : ''}</p> : <p className="text-fg">{q.mine && !q.shared ? 'Answer (to you only)' : 'Answer'}: {q.answer}</p>}</li>)}</ul>
         )}
         {view.window.open && view.canAnswer && view.invitation.status !== 'declined' && view.status === 'issued' ? (
           <form className="space-y-2" aria-label="Ask a question" onSubmit={(e) => { e.preventDefault(); void act(askRfqQuestionAction(view.id, question), 'Your question was sent. An answer may be shared with every invited vendor, without your name.').then((ok) => { if (ok) setQuestion(''); }); }}>

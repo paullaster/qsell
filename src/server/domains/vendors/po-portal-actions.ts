@@ -1,5 +1,6 @@
 'use server';
 
+import { readOrderView } from '@/lib/vendor-lists';
 import { getContainer } from '@/server/di/container';
 import { portal } from './portal-runner';
 import { ProfileError } from './profile-service';
@@ -10,10 +11,10 @@ const idOf = (value: unknown): string => {
   return value;
 };
 
-export async function vendorOrdersAction(before: { sentAt: string; id: string } | null = null) {
+export async function vendorOrdersAction(filter: { view?: string; search?: string; before?: { sentAt: string; id: string } | null } = {}) {
   return await portal('po_list', async (me) => {
-    const cursor = before !== null && typeof before === 'object' && UUID.test(before.id) && before.sentAt.length <= 40 ? { sentAt: before.sentAt, id: before.id } : null;
-    return await getContainer().poPortal.list(me.vendorId, cursor);
+    const before = filter.before !== undefined && filter.before !== null && typeof filter.before === 'object' && UUID.test(filter.before.id) && filter.before.sentAt.length <= 40 ? { sentAt: filter.before.sentAt, id: filter.before.id } : null;
+    return await getContainer().poPortal.list(me.vendorId, before, 50, { view: readOrderView(filter.view), search: typeof filter.search === 'string' ? filter.search.slice(0, 80) : undefined });
   });
 }
 
