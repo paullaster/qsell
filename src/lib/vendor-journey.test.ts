@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildJourney, latestRejection, type JourneyEvent } from './vendor-journey';
 
-const e = (id: number, event: string, over: Partial<JourneyEvent> = {}): JourneyEvent => ({ id, event, at: `2026-12-14T0${String(id)}:00:00Z`, reasonText: null, reasonLabel: null, data: {}, ...over });
+const e = (id: number, event: string, over: Partial<JourneyEvent> = {}): JourneyEvent => ({ id, event, at: `2026-12-14T0${String(id)}:00:00Z`, reasonText: null, reasonLabel: null, data: {}, by: null, ...over });
 
 describe('the vendor’s account of its application', () => {
   it('keeps every refusal and what the vendor did between them, in order', () => {
@@ -46,5 +46,18 @@ describe('the vendor’s account of its application', () => {
     const items = buildJourney([e(1, 'rejected', { reasonText: 'old' }), e(2, 'rejected', { reasonLabel: 'The business is not one we can buy from', reasonText: 'new' })], []);
     expect(latestRejection(items)).toEqual({ reason: 'The business is not one we can buy from', comment: 'new' });
     expect(latestRejection([])).toBeNull();
+  });
+
+  it('uses plain language and names the reviewer, vendor and rejected document', () => {
+    const items = buildJourney([
+      e(1, 'rejected', { by: 'Amina Wanjiku', reasonLabel: 'The business failed our verification checks', reasonText: 'The tax number does not match.' }),
+      e(2, 'review_requested', { reasonText: 'The number was a typing mistake.' }),
+      e(3, 'document_uploaded', { data: { type: 'Tax certificate' } }),
+      e(4, 'document_rejected', { data: { documentName: 'Tax certificate' }, reasonText: 'The number is still unclear.' }),
+    ], [{ message: 'The number was a typing mistake.', files: [] }]);
+    expect(items[0]).toMatchObject({ by: 'Amina Wanjiku', detail: 'The business failed our verification checks', quote: 'The tax number does not match.' });
+    expect(items[1]).toMatchObject({ title: 'You asked for a second look', by: 'the vendor', quote: 'The number was a typing mistake.' });
+    expect(items[2].title).toBe('You uploaded Tax certificate');
+    expect(items[3]).toMatchObject({ title: 'Tax certificate was rejected', quote: 'The number is still unclear.' });
   });
 });

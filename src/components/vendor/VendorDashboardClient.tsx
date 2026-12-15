@@ -227,7 +227,7 @@ function ApplicationJourney({ v }: { v: Overview }) {
       <h2 className="mb-3 text-sm font-bold text-fg-strong">Your application so far</h2>
       <Timeline
         label="Your application so far"
-        items={v.journey.map((j) => ({ id: j.id, at: j.at, when: when(j.at), title: j.title, tone: j.tone, detail: j.detail, quote: j.quote, links: j.files.map((f) => ({ href: `/api/vendor/files/${f.id}`, label: f.fileName })) }))}
+        items={v.journey.map((j) => ({ id: j.id, at: j.at, when: when(j.at), title: j.title, tone: j.tone, detail: j.detail, quote: j.quote, by: j.by, links: j.files.map((f) => ({ href: `/api/vendor/files/${f.id}`, label: f.fileName })) }))}
       />
     </section>
   );

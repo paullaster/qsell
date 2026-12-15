@@ -225,7 +225,7 @@ function ApplicationHistory({ journey }: { journey: View['journey'] }) {
       <h2 className="mb-3 text-sm font-bold text-fg-strong">Application history</h2>
       <Timeline
         label="Application history"
-        items={journey.map((j) => ({ id: j.id, at: j.at, when: when(j.at), title: j.title, tone: j.tone, detail: j.detail, quote: j.quote, links: j.files.map((f) => ({ href: `/api/vendor/files/${f.id}`, label: f.fileName })) }))}
+        items={journey.map((j) => ({ id: j.id, at: j.at, when: when(j.at), title: j.title, tone: j.tone, detail: j.detail, quote: j.quote, by: j.by, links: j.files.map((f) => ({ href: `/api/vendor/files/${f.id}`, label: f.fileName })) }))}
       />
     </section>
   );

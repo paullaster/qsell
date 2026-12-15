@@ -11,6 +11,7 @@ export interface JourneyEvent {
   /** The words of the reason the buyer chose, when one was chosen from the list. */
   reasonLabel: string | null;
   data: Record<string, unknown>;
+  by: string | null;
 }
 
 export interface JourneyRequest {
@@ -30,6 +31,7 @@ export interface JourneyItem {
   /** What a person wrote (the vendor's message, the buyer's note). */
   quote: string | null;
   files: { id: string; fileName: string }[];
+  by: string | null;
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
@@ -39,7 +41,7 @@ export function buildJourney(events: readonly JourneyEvent[], requests: readonly
   const out: JourneyItem[] = [];
   let asked = 0;
   for (const e of events) {
-    const base = { id: String(e.id), at: e.at, files: [] as JourneyItem['files'], detail: null as string | null, quote: null as string | null };
+    const base = { id: String(e.id), at: e.at, files: [] as JourneyItem['files'], detail: null as string | null, quote: null as string | null, by: e.by };
     switch (e.event) {
       case 'registered':
         out.push({ ...base, title: 'You registered your business', tone: 'neutral' });
@@ -60,13 +62,13 @@ export function buildJourney(events: readonly JourneyEvent[], requests: readonly
       case 'rejected': {
         const label = text(e.reasonLabel);
         const comment = text(e.reasonText);
-        out.push({ ...base, title: 'Your application was not accepted', tone: 'bad', detail: label ?? comment, quote: label === null ? null : comment });
+        out.push({ ...base, title: 'Your application was not accepted', tone: 'bad', detail: label ?? comment, quote: label === null ? null : comment, by: e.by });
         break;
       }
       case 'review_requested': {
         const request = requests[asked];
         asked += 1;
-        out.push({ ...base, title: 'You asked for a second look', tone: 'info', quote: request?.message ?? text(e.reasonText), files: request?.files ?? [] });
+        out.push({ ...base, title: 'You asked for a second look', tone: 'info', quote: request?.message ?? text(e.reasonText), files: request?.files ?? [], by: 'the vendor' });
         break;
       }
       case 'review_reopened':
@@ -78,6 +80,16 @@ export function buildJourney(events: readonly JourneyEvent[], requests: readonly
       case 'activated': {
         const number = text(e.data.number);
         out.push({ ...base, title: 'Your application was approved', tone: 'good', detail: number === null ? null : `Vendor number ${number}` });
+        break;
+      }
+      case 'document_uploaded': {
+        const name = text(e.data.type) ?? text(e.data.fileName);
+        out.push({ ...base, title: name === null ? 'You uploaded a document' : `You uploaded ${name}`, tone: 'info', by: 'the vendor' });
+        break;
+      }
+      case 'document_rejected': {
+        const name = text(e.data.documentName);
+        out.push({ ...base, title: name === null ? 'A document was rejected' : `${name} was rejected`, tone: 'bad', quote: text(e.reasonText) });
         break;
       }
       default:
