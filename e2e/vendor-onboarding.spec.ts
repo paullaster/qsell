@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { noHorizontalScroll } from './support/page';
+import { clickUntilVisible, noHorizontalScroll } from './support/page';
 import { pick } from './support/quotes';
 import { attemptTag, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
 import { E2E_URL } from './support/constants';
@@ -80,8 +80,8 @@ test.describe('a vendor completes its profile', () => {
     // Contact persons.
     await page.goto('/vendor/profile/contacts');
     await expect(page.getByRole('heading', { name: 'Contact persons', level: 2 })).toBeVisible({ timeout: 60_000 });
-    await page.getByRole('button', { name: 'Add a contact' }).click();
     const contact = page.getByRole('dialog', { name: 'Add a contact' });
+    await clickUntilVisible(page.getByRole('button', { name: 'Add a contact' }), contact);
     await contact.getByLabel('Name').fill('Wanjiru Kamau');
     await contact.getByLabel('Email').fill(vendor.email);
     await contact.getByLabel('Phone').fill('0700000000');
@@ -93,20 +93,21 @@ test.describe('a vendor completes its profile', () => {
     // Attachments: every required document, one of them without an expiry date first.
     await page.goto('/vendor/profile/attachments');
     await expect(page.getByRole('heading', { name: 'Attachments', level: 2 })).toBeVisible({ timeout: 60_000 });
-    const upload = async (row: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
-      await row.getByRole('button', { name: /^Upload/ }).click();
+    const upload = async (uploadButton: ReturnType<typeof page.getByRole>, file: { name: string; mimeType: string; buffer: Buffer }) => {
       const dialog = page.getByRole('dialog');
+      await clickUntilVisible(uploadButton, dialog);
       await dialog.getByLabel('Choose a file').setInputFiles(file);
       return dialog;
     };
     // A file of the wrong kind is refused in the window, before it is sent.
-    const first = page.getByRole('row').filter({ has: page.getByText('Not uploaded') }).first();
+    // The list is a table on a wide screen and cards on a phone, so the buttons are found by what they say.
+    const missing = page.getByRole('button', { name: /^Upload / });
+    const first = missing.first();
     const wrong = await upload(first, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
     await expect(wrong.getByRole('alert')).toContainText(/PDF|JPEG/);
     await expect(wrong.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
     await wrong.getByRole('button', { name: 'Cancel' }).click();
     // Every required document, one of them without an expiry date first.
-    const missing = page.getByRole('row').filter({ has: page.getByText('Not uploaded') }).filter({ hasNotText: '(optional)' });
     const count = await missing.count();
     expect(count).toBeGreaterThanOrEqual(4);
     for (let i = 0; i < count; i += 1) {
@@ -157,8 +158,7 @@ test.describe('staff review a vendor', () => {
     const vendor = makeVendor(attemptTag(testInfo.project.name, testInfo.retry), 'submitted');
     // Opened from the review queue, the card's way back leads to the review queue.
     await page.goto('/admin/vendors/review');
-    await page.getByRole('link', { name: new RegExp(vendor.legalName) }).click();
-    await expect(page.getByRole('heading', { name: vendor.legalName, level: 2 })).toBeVisible({ timeout: 90_000 });
+    await clickUntilVisible(page.getByRole('link', { name: new RegExp(vendor.legalName) }), page.getByRole('heading', { name: vendor.legalName, level: 2 }));
     await expect(page.getByRole('link', { name: 'Review queue', exact: true }).last()).toHaveAttribute('href', '/admin/vendors/review');
     await page.goto(`/admin/vendors/${vendor.vendorId}`);
     await expect(page.getByRole('heading', { name: vendor.legalName, level: 2 })).toBeVisible({ timeout: 90_000 });

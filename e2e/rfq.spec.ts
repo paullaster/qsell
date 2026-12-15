@@ -150,7 +150,8 @@ test.describe('staff compare and award', () => {
 
     const closed = makeRfq(`${tag}c`, [a.vendorId, b.vendorId], 'closed');
     await open(page, `/admin/vendors/rfqs/${closed.rfqId ?? ''}/quotes`, 'Quotes and comparison');
-    await expect(page.getByRole('table', { name: /One row for each line/ })).toBeVisible({ timeout: 60_000 });
+    // A table on a wide screen, one card for each line on a phone.
+    await expect(page.getByRole('table', { name: /One row for each line/ }).or(page.getByRole('list', { name: 'Comparison by line' }))).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Lowest complete quote', { exact: true })).toBeVisible();
     await expect(page.getByText('Lowest', { exact: true }).first()).toBeVisible();
     await noHorizontalScroll(page);
