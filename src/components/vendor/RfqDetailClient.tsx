@@ -6,9 +6,10 @@ import { useRouter } from 'next/navigation';
 import { askRfqQuestionAction, declineRfqAction, saveQuoteAction, submitQuoteAction, withdrawQuoteAction, type vendorRfqAction } from '@/server/domains/vendors/rfq-portal-actions';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { blankQuoteLine, quoteTotals, VENDOR_STAGE, type QuoteLineInput } from '@/lib/rfq';
+import { blankQuoteLine, quoteTotals, VENDOR_STAGE, type QuoteLineInput, priceText } from '@/lib/rfq';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
+import { AwardedLines } from '@/components/ui/AwardedLines';
 import { DocumentLines } from '@/components/ui/DocumentLines';
 
 type View = Extract<Awaited<ReturnType<typeof vendorRfqAction>>, { ok: true }>['data'];
@@ -77,12 +78,18 @@ function Detail({ view }: { view: View }) {
 
       {view.decision.value === 'rejected' ? <p role="note" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Your quote was not accepted.{view.decision.reason === null ? '' : ` ${view.decision.reason}.`}{view.decision.comment === null ? '' : ` ${view.decision.comment}`}</p> : null}
       {view.decision.value === 'revision_requested' ? <p role="note" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">The buyer asks you to revise your quote: {view.decision.comment}{view.decision.revisionDue === null ? '' : ` Send it by ${when(view.decision.revisionDue)}.`}</p> : null}
-      {view.stage === 'awarded' ? <section className={cardClass} aria-label="Awarded to you"><h2 className="text-sm font-bold text-fg-strong">Awarded to you</h2><ul className="mt-2 divide-y divide-line text-sm">{view.awards.map((a) => <li key={a.rfqLineId} className="py-2">{lineName(a.rfqLineId)}: {a.quantity} at {a.unitPrice} {view.currency}</li>)}</ul><p className="mt-2 text-xs text-fg-muted">A purchase order will follow.</p></section> : null}
+      {view.stage === 'awarded' ? (
+        <section className={`${cardClass} space-y-3`} aria-label="Awarded to you">
+          <h2 className="text-sm font-bold text-fg-strong">Awarded to you</h2>
+          <AwardedLines currency={view.currency} rows={view.awards.map((a) => ({ id: a.rfqLineId, description: a.description, vendor: null, quantity: a.quantity, unit: a.unit, unitPrice: a.unitPrice, taxRate: a.taxRate, taxLabel: a.taxLabel }))} />
+          <p className="text-xs text-fg-muted">A purchase order will follow.</p>
+        </section>
+      ) : null}
 
       <section className={`${cardClass} space-y-3`} aria-label="The request">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div><dt className="text-xs text-fg-muted">Currency</dt><dd className="font-medium text-fg-strong">{view.currency}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Needed by</dt><dd className="font-medium text-fg-strong">{view.requiredBy ?? '—'}</dd></div>
+          {view.requiredBy === null ? null : <div><dt className="text-xs text-fg-muted">Needed by</dt><dd className="font-medium text-fg-strong">{view.requiredBy}</dd></div>}
           <div><dt className="text-xs text-fg-muted">A quote must hold</dt><dd className="font-medium text-fg-strong">{view.validityDays} days</dd></div>
           <div><dt className="text-xs text-fg-muted">Partial quotes</dt><dd className="font-medium text-fg-strong">{view.allowPartial ? 'Accepted' : 'Not accepted'}</dd></div>
           <div><dt className="text-xs text-fg-muted">Alternative offers</dt><dd className="font-medium text-fg-strong">{view.allowAlternatives ? 'Accepted' : 'Not accepted'}</dd></div>
@@ -92,7 +99,7 @@ function Detail({ view }: { view: View }) {
         <DocumentLines
           label="Lines"
           money={(n) => n.toFixed(2)}
-          extraColumns={['Needed by']}
+          extraColumns={view.lines.some((l) => l.requiredDate !== null) ? ['Needed by'] : []}
           lines={view.lines.map((l) => ({ name: l.description, quantity: l.quantity, unit: l.unit, note: l.specification, extras: [l.requiredDate ?? ''] }))}
         />
         {view.addenda.length === 0 ? null : <div><h3 className="text-xs font-bold uppercase text-fg-muted">Clarifications from the buyer</h3><ol className="mt-1 space-y-1 text-sm">{view.addenda.map((a) => <li key={a.number}>{a.number}. {a.body}{a.deadlineAfter === null ? '' : ` New deadline: ${when(a.deadlineAfter)}.`}</li>)}</ol></div>}
@@ -104,7 +111,7 @@ function Detail({ view }: { view: View }) {
           {view.taxesOffered ? <p className="text-xs text-fg-muted">Prices are before tax. The tax you choose for each line is added by the system at the company’s rate.</p> : null}
           {view.needsWithdrawal && view.submitted !== null ? (
             <div className="space-y-2 text-sm">
-              <p className="text-fg">You sent version {view.submitted.version}: total <span className="font-semibold">{view.submitted.total} {view.currency}</span>. To change it, withdraw it first; you can send a new version until the deadline.</p>
+              <p className="text-fg">You sent version {view.submitted.version}: total <span className="font-semibold">{priceText(view.submitted.total)} {view.currency}</span>. To change it, withdraw it first; you can send a new version until the deadline.</p>
               {view.canAnswer ? <InlineConfirm label="Withdraw your sent quote" action="Withdraw my quote" confirm="Yes, withdraw" busy={busy} onConfirm={() => void act(withdrawQuoteAction(view.id), 'Your quote is withdrawn. You can edit it and send a new version.')} /> : null}
             </div>
           ) : (
@@ -157,8 +164,8 @@ function Detail({ view }: { view: View }) {
         </section>
       ) : null}
 
-      {view.submitted !== null && !view.window.open ? <section className={cardClass} aria-label="Your sent quote"><h2 className="text-sm font-bold text-fg-strong">Your sent quote</h2><p className="mt-1 text-sm text-fg">Version {view.submitted.version}, total {view.submitted.total} {view.currency}, sent {view.submitted.submittedAt === null ? '' : when(view.submitted.submittedAt)}.</p></section> : null}
-      {view.history.length > 1 ? <section className={cardClass} aria-label="Earlier versions"><h2 className="text-sm font-bold text-fg-strong">Your versions</h2><ul className="mt-1 text-sm">{view.history.map((h) => <li key={h.id}>Version {h.version}: {h.total} {view.currency} · {h.status === 'withdrawn' ? 'withdrawn' : 'sent'}</li>)}</ul></section> : null}
+      {view.submitted !== null && !view.window.open ? <section className={cardClass} aria-label="Your sent quote"><h2 className="text-sm font-bold text-fg-strong">Your sent quote</h2><p className="mt-1 text-sm text-fg">Version {view.submitted.version}, total {priceText(view.submitted.total)} {view.currency}, sent {view.submitted.submittedAt === null ? '' : when(view.submitted.submittedAt)}.</p></section> : null}
+      {view.history.length > 1 ? <section className={cardClass} aria-label="Earlier versions"><h2 className="text-sm font-bold text-fg-strong">Your versions</h2><ul className="mt-1 text-sm">{view.history.map((h) => <li key={h.id}>Version {h.version}: {priceText(h.total)} {view.currency} · {h.status === 'withdrawn' ? 'withdrawn' : 'sent'}</li>)}</ul></section> : null}
 
       <section className={`${cardClass} space-y-3`} aria-label="Questions">
         <h2 className="text-sm font-bold text-fg-strong">Questions</h2>

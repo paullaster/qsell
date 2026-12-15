@@ -59,7 +59,7 @@ test.describe('a vendor quotes', () => {
       await signInAsVendor(v, vendor);
       await v.getByRole('link', { name: 'Requests for quotation', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Requests for quotation', level: 2 })).toBeVisible({ timeout: 60_000 });
-      const row = v.getByRole('link', { name: new RegExp(rfq.title ?? '') });
+      const row = v.locator('tr, li').filter({ hasText: new RegExp(rfq.title ?? '') }).first();
       await expect(row.getByText('New')).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(v);
       await row.getByRole('link', { name: new RegExp(rfq.title ?? '') }).click();
@@ -81,8 +81,9 @@ test.describe('a vendor quotes', () => {
       await form.getByRole('button', { name: 'Save draft' }).click();
       await expect(v.getByText('Give the price for one unit, like 1250.50.').first()).toBeVisible({ timeout: 30_000 });
       await prices.nth(0).fill('1250.50');
-      await form.getByLabel('Tax (%)').nth(0).fill('16');
-      await form.getByLabel('Tax (%)').nth(1).fill('16');
+      // The tax is one of the company's own, chosen from a list; no rate is typed.
+      await pick(v, form.getByRole('combobox', { name: 'Tax' }).nth(0), 'VAT', /16/);
+      await pick(v, form.getByRole('combobox', { name: 'Tax' }).nth(1), 'VAT', /16/);
       await expect(v.getByText(/Total: .*6,?063\.32 KES/)).toBeVisible();
       await form.getByLabel('Your quote holds until').fill(new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10));
       await form.getByRole('button', { name: 'Save draft' }).click();
@@ -151,7 +152,7 @@ test.describe('staff compare and award', () => {
     await open(page, `/admin/vendors/rfqs/${closed.rfqId ?? ''}/quotes`, 'Quotes and comparison');
     await expect(page.getByRole('table', { name: /One row for each line/ })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Lowest complete quote', { exact: true })).toBeVisible();
-    await expect(page.getByText('lowest', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Lowest', { exact: true }).first()).toBeVisible();
     await noHorizontalScroll(page);
     await noNativeSelect(page);
 
@@ -171,7 +172,10 @@ test.describe('staff compare and award', () => {
     await boxes.nth(1).check();
     await award.getByRole('button', { name: /^Award/ }).dispatchEvent('click');
     await expect(page.getByText('Awarded. The vendors were told the result.')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('region', { name: 'Award' }).getByText(/to .*Fixture Vendor/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('region', { name: 'Award' }).getByText(/Fixture Vendor/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('region', { name: 'Award' }).getByText('VAT (16%)').first()).toBeVisible();
+    await expect(page.getByText(/with tax for/).first()).toBeVisible();
+    await noHorizontalScroll(page);
     await expect(page.getByRole('button', { name: 'Accept for award' })).toHaveCount(0);
 
     // Each vendor sees only its own result.

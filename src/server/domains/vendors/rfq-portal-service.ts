@@ -212,7 +212,11 @@ export class RfqPortalService {
       draft: draft === undefined ? null : asBlock(draft),
       editable: base === undefined ? null : asBlock(base),
       history: quotes.filter((q) => q.status !== 'draft').map(asBlock),
-      awards: awards.map((a) => ({ rfqLineId: a.rfqLineId, quantity: a.quantity, unitPrice: a.unitPrice })),
+      awards: awards.map((a) => {
+        const quoted = activeSubmitted === undefined ? undefined : lineOf(activeSubmitted.id).find((x) => x.rfqLineId === a.rfqLineId && !x.isAlternative);
+        const asked = lines.find((x) => x.id === a.rfqLineId);
+        return { rfqLineId: a.rfqLineId, description: asked?.description ?? '', unit: asked?.unit ?? '', quantity: a.quantity, unitPrice: a.unitPrice, taxRate: quoted?.taxRate ?? '0', taxLabel: quoted === undefined || quoted.taxLabel === '' ? null : quoted.taxLabel };
+      }),
       /** May the vendor change its quote now, or must it withdraw the sent one first? */
       needsWithdrawal: w.open && activeSubmitted !== undefined && i.decision !== 'revision_requested',
     };

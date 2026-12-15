@@ -425,6 +425,25 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
       expect(q.sheet.lowestComplete).toEqual([b.vendorId]);
     });
 
+    it('gives the comparison each quote line’s tax by name and the request’s currency, and the award the tax it was quoted with', async () => {
+      const { a, b, r } = await threeQuotes();
+      const q = await evaluation.quotes(companyId, r.id);
+      if (q.sealed) throw new Error('should be open');
+      expect(q.currency).toBe('KES');
+      const lineOfA = q.vendors.find((x) => x.vendorId === a.vendorId)?.quote?.lines.find((l) => l.rfqLineId === r.lineA);
+      expect(lineOfA?.taxLabel).toMatch(/\(0%\)/);
+      expect(lineOfA?.itemTaxLabel).toBeNull();
+      await evaluation.award(staff('buyer'), r.id, [{ rfqLineId: r.lineA, vendorId: b.vendorId, quantity: '4' }, { rfqLineId: r.lineB, vendorId: a.vendorId, quantity: '100' }], 'Cheapest on each line');
+      const awards = await evaluation.awards(companyId, r.id);
+      expect(awards).toHaveLength(2);
+      expect(awards.every((x) => x.taxRate === '0.00' || x.taxRate === '0')).toBe(true);
+      const seen = await portal.load(b, r.id);
+      const first = required(seen.awards[0]);
+      expect(first.description).not.toBe('');
+      expect(first.unit).not.toBe('');
+      expect(first.taxRate).toMatch(/^\d+(\.\d+)?$/);
+    });
+
     it('accepts, refuses with a reason the vendor is told, or asks for a revision that reopens the window for that vendor only', async () => {
       const { a, b, d, r } = await threeQuotes();
       expect(await codeOf(evaluation.decide(staff('buyer'), r.id, a.vendorId, 'reject', { reasonCode: 'RFQ_OTHER' }))).toBe('COMMENT_REQUIRED');
