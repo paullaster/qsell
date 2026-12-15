@@ -106,14 +106,14 @@ test.describe('a vendor completes its profile', () => {
       return dialog;
     };
     // A file of the wrong kind is refused in the window, before it is sent.
-    const first = page.getByRole('row').filter({ has: page.getByText('Not uploaded') }).first();
+    const first = page.locator('[data-row]').filter({ has: page.getByText('Not uploaded') }).first();
     await expect(first).toBeVisible({ timeout: 60_000 });
     const wrong = await upload(first, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
     await expect(wrong.getByRole('alert')).toContainText(/PDF|JPEG/);
     await expect(wrong.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
     await wrong.getByRole('button', { name: 'Cancel' }).click();
     // Every required document, one of them without an expiry date first.
-    const missing = page.getByRole('row').filter({ has: page.getByText('Not uploaded') }).filter({ hasNotText: '(optional)' });
+    const missing = page.locator('[data-row]').filter({ has: page.getByText('Not uploaded') }).filter({ hasNotText: '(optional)' });
     await expect(missing.first()).toBeVisible({ timeout: 60_000 });
     const count = await missing.count();
     expect(count).toBeGreaterThanOrEqual(4);
