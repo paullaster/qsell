@@ -42,6 +42,8 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
   let schema: typeof mod_schema;
   let c: AppContainer;
   let companyId: string;
+  let taxId = '';
+  let zeroId = '';
   let rfqs: RfqService;
   let portal: RfqPortalService;
   let evaluation: RfqEvaluationService;
@@ -116,8 +118,8 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
   }
 
   const quote = (r: { lineA: string; lineB: string }, a: string, b: string, over: Partial<QuoteLineInput> = {}): QuoteLineInput[] => [
-    { ...blankQuoteLine(r.lineA, 4), unitPrice: a, ...over },
-    { ...blankQuoteLine(r.lineB, 100), unitPrice: b, ...over },
+    { ...blankQuoteLine(r.lineA, 4), unitPrice: a, taxCategoryId: zeroId, ...over },
+    { ...blankQuoteLine(r.lineB, 100), unitPrice: b, taxCategoryId: zeroId, ...over },
   ];
   const input = (lines: QuoteLineInput[], over: Partial<{ validUntil: string }> = {}) => ({ paymentTerms: '30 days', deliveryTerms: 'DAP Nairobi', validUntil: new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10), notes: '', lines, ...over });
 
@@ -145,6 +147,11 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
+    // A quote line takes its tax from one of the company's own rules, never from a typed rate.
+    const [vat] = await db.select({ id: schema.taxCategories.id, rate: schema.taxCategories.rate }).from(schema.taxCategories).where(sql`${schema.taxCategories.isActive} AND NOT ${schema.taxCategories.isInclusive} AND ${schema.taxCategories.rate} = 16`).limit(1);
+    taxId = required(vat).id;
+    const [zero] = await db.select({ id: schema.taxCategories.id }).from(schema.taxCategories).where(sql`${schema.taxCategories.isActive} AND NOT ${schema.taxCategories.isInclusive} AND ${schema.taxCategories.rate} = 0`).limit(1);
+    zeroId = zero?.id ?? required((await db.insert(schema.taxCategories).values({ id: `zero-${randomUUID().slice(0, 6)}`, name: 'Zero rated', code: `Z${randomUUID().slice(0, 4)}`, rate: '0', type: 'vat' } as never).returning({ id: schema.taxCategories.id }))[0]).id;
     notifier = new Notifier(db, outbox, c.companySettings);
     rfqs = new Svc(db, c.numbering, c.prequalLifecycle, notifier);
     portal = new Portal(db, c.prequalLifecycle, notifier);
@@ -216,11 +223,11 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
       expect(await codeOf(portal.saveDraft({ ...a, portalRole: 'finance' }, r.id, input(quote(r, '10', '1'))))).toBe('NOT_ALLOWED');
       expect(await codeOf(portal.saveDraft(a, r.id, input(quote(r, 'free', '1'))))).toBe('INVALID');
       expect(await codeOf(portal.submit(a, r.id, companyId))).toBe('NO_DRAFT');
-      await portal.saveDraft(a, r.id, input([{ ...blankQuoteLine(r.lineA, 4), unitPrice: '1250.50', taxRate: '16' }]));
+      await portal.saveDraft(a, r.id, input([{ ...blankQuoteLine(r.lineA, 4), unitPrice: '1250.50', taxCategoryId: taxId }]));
       expect(await codeOf(portal.submit(a, r.id, companyId))).toBe('INCOMPLETE');
-      expect(await codeOf(portal.saveDraft(a, r.id, input(quote(r, '1250.50', '2.25', { taxRate: '16' }), { validUntil: '2026-01-01' })))).toBe('OK');
+      expect(await codeOf(portal.saveDraft(a, r.id, input(quote(r, '1250.50', '2.25', { taxCategoryId: taxId }), { validUntil: '2026-01-01' })))).toBe('OK');
       expect(await codeOf(portal.submit(a, r.id, companyId))).toBe('VALIDITY');
-      await portal.saveDraft(a, r.id, input(quote(r, '1250.50', '2.25', { taxRate: '16' })));
+      await portal.saveDraft(a, r.id, input(quote(r, '1250.50', '2.25', { taxCategoryId: taxId })));
       const sent = await portal.submit(a, r.id, companyId);
       expect(sent.version).toBe(1);
       const view = await portal.load(a, r.id);
@@ -256,7 +263,7 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
       const partial = quote(r, '10', '1');
       partial[0] = { ...required(partial[0]), quantity: '2' };
       expect(await codeOf(portal.saveDraft(a, r.id, input(partial)))).toBe('INVALID');
-      expect(await codeOf(portal.saveDraft(a, r.id, input([...quote(r, '10', '1'), { ...blankQuoteLine(r.lineA, 4), isAlternative: true, unitPrice: '9' }])))).toBe('INVALID');
+      expect(await codeOf(portal.saveDraft(a, r.id, input([...quote(r, '10', '1'), { ...blankQuoteLine(r.lineA, 4), isAlternative: true, unitPrice: '9', taxCategoryId: zeroId }])))).toBe('INVALID');
     });
 
     it('is refused once the deadline has passed, and by a vendor that is no longer qualified', async () => {
@@ -344,14 +351,49 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
       expect((await portal.load(b, r.id)).questions).toEqual([]);
       const staffView = required(await rfqs.get(companyId, r.id));
       expect(staffView.questions).toHaveLength(2);
+      outbox.sent = [];
       await rfqs.answer(staff('buyer'), required(staffView.questions[0]).q.id, 'Yes, single core.', true);
+      const sharedMails = [...outbox.sent];
       await rfqs.answer(staff('buyer'), required(staffView.questions[1]).q.id, 'Private answer', false);
+      const privateMails = outbox.sent.slice(sharedMails.length);
       const seenByB = await portal.load(b, r.id);
       expect(seenByB.questions).toHaveLength(1);
       expect(seenByB.questions[0]).toMatchObject({ answer: 'Yes, single core.', mine: false });
       expect(JSON.stringify(seenByB)).not.toContain(a.vendorId);
+      // The vendor that asked sees every answer to its own questions, shared or private; the other vendor never sees the private one.
+      expect(JSON.stringify(seenByB)).not.toContain('Private answer');
       const seenByA = await portal.load(a, r.id);
-      expect(seenByA.questions.find((q) => q.answer === null)?.body).toMatch(/two lots/);
+      expect(seenByA.questions.find((q) => q.body.includes('two lots'))).toMatchObject({ answer: 'Private answer', mine: true, shared: false });
+      expect(seenByA.questions.find((q) => q.body.includes('single core'))).toMatchObject({ answer: 'Yes, single core.', mine: true, shared: true });
+      // A shared answer is mailed to both vendors; a private one to the vendor that asked, and only to it (a part of the addresses, never more).
+      expect(privateMails.length).toBeGreaterThan(0);
+      expect(privateMails.length).toBeLessThan(sharedMails.length);
+      expect(privateMails.every((m) => sharedMails.some((x) => x.to === m.to))).toBe(true);
+    });
+  });
+
+  describe('the tax on a quote line', () => {
+    it('is read from the company’s tax rule, never from a rate sent with the line', async () => {
+      const a = await approvedVendor();
+      const r = await issued([a]);
+      // The browser claims 99%; the rule says 16%, and the rule is what counts.
+      await portal.saveDraft(a, r.id, input(quote(r, '1000', '2', { taxCategoryId: taxId, taxRate: '99' })));
+      await portal.submit(a, r.id, companyId);
+      const view = await portal.load(a, r.id);
+      expect(view.submitted).toMatchObject({ subtotal: '4200.00', taxTotal: '672.00', total: '4872.00' });
+      expect(view.submitted?.lines.every((l) => l.taxRate === '16.00' && l.taxCategoryId === taxId && l.taxLabel.includes('16%'))).toBe(true);
+    });
+
+    it('refuses a tax that is not one of the company’s, one that is included in the price, and a missing one at the moment of sending', async () => {
+      const a = await approvedVendor();
+      const r = await issued([a]);
+      const tag = randomUUID().slice(0, 5);
+      await db.insert(schema.taxCategories).values({ id: `incl-${tag}`, name: `Included ${tag}`, code: `INC${tag}`.toUpperCase(), rate: '8', type: 'vat', isInclusive: true } as never);
+      expect(await codeOf(portal.saveDraft(a, r.id, input(quote(r, '10', '1', { taxCategoryId: 'no-such-tax' }))))).toBe('INVALID');
+      expect(await codeOf(portal.saveDraft(a, r.id, input(quote(r, '10', '1', { taxCategoryId: `incl-${tag}` }))))).toBe('INVALID');
+      await portal.saveDraft(a, r.id, input(quote(r, '10', '1', { taxCategoryId: '' })));
+      expect(await codeOf(portal.submit(a, r.id, companyId))).toBe('INCOMPLETE');
+      expect((await portal.load(a, r.id)).taxesOffered).toBe(true);
     });
   });
 
@@ -365,7 +407,7 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
       await portal.submit(a, r.id, companyId);
       await portal.saveDraft(b, r.id, input(quote(r, '900', '3')));
       await portal.submit(b, r.id, companyId);
-      await portal.saveDraft(d, r.id, input([{ ...blankQuoteLine(r.lineA, 4), unitPrice: '950' }, { ...blankQuoteLine(r.lineB, 100), noBid: true }]));
+      await portal.saveDraft(d, r.id, input([{ ...blankQuoteLine(r.lineA, 4), unitPrice: '950', taxCategoryId: zeroId }, { ...blankQuoteLine(r.lineB, 100), noBid: true }]));
       await portal.submit(d, r.id, companyId);
       await passDeadline(r.id);
       return { a, b, d, r };

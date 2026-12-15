@@ -3,9 +3,16 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { purchaseOrderLines, purchaseOrderVersions, purchaseOrders, vendorAdvancePayments, type PurchaseOrderStatus } from '@/server/db/drizzle/schema';
 import { describeChanges, type Snapshot } from '@/lib/purchase-order';
+import { has } from '@/lib/values';
+import { OPEN_ORDER_STATUSES, type OrderView } from '@/lib/vendor-lists';
 import type { PurchaseOrderService } from './po-service';
 import type { RgnService } from './rgn-service';
 import { ProfileError, type PortalActor } from './profile-service';
+
+const statusesFor = (view: OrderView): PurchaseOrderStatus[] => {
+  if (view === 'confirm') return ['sent'];
+  return view === 'open' ? VISIBLE.filter((s) => (OPEN_ORDER_STATUSES as readonly string[]).includes(s)) : VISIBLE;
+};
 
 /** An order is the vendor's once it has been sent: before that it is the buyer's own draft and approval. */
 const VISIBLE: PurchaseOrderStatus[] = ['sent', 'confirmed', 'amendment_pending', 'partially_received', 'received', 'partially_invoiced', 'invoiced', 'closed', 'cancelled'];
@@ -18,19 +25,30 @@ export class PurchaseOrderPortalService {
     private readonly receipts?: RgnService,
   ) {}
 
-  async list(vendorId: string, before: { sentAt: string; id: string } | null = null, limit = 50) {
+  /**
+   * The vendor's orders, one view at a time (to confirm, open, all) narrowed by a search on the number, newest first, a page at a time by
+   * keyset. The count of each view is over every order, so a vendor sees "To confirm (3)" before opening it.
+   */
+  async list(vendorId: string, before: { sentAt: string; id: string } | null = null, limit = 50, f: { view?: OrderView; search?: string } = {}) {
     const take = Math.min(Math.max(limit, 1), 100);
+    const view = f.view ?? 'all';
+    const statuses = statusesFor(view);
+    const search = has(f.search) ? `%${f.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+    const ownAndSearch = and(eq(purchaseOrders.vendorId, vendorId), search === null ? undefined : sql`${purchaseOrders.number} ILIKE ${search}`);
     const found = await this.db
       .select({ po: purchaseOrders, stamp: sql<string>`COALESCE(${purchaseOrders.sentAt}, ${purchaseOrders.createdAt})::text` })
       .from(purchaseOrders)
-      .where(and(eq(purchaseOrders.vendorId, vendorId), inArray(purchaseOrders.status, VISIBLE), before === null ? sql`true` : sql`(COALESCE(${purchaseOrders.sentAt}, ${purchaseOrders.createdAt})::text, ${purchaseOrders.id}::text) < (${before.sentAt}, ${before.id})`))
+      .where(and(ownAndSearch, inArray(purchaseOrders.status, statuses), before === null ? sql`true` : sql`(COALESCE(${purchaseOrders.sentAt}, ${purchaseOrders.createdAt})::text, ${purchaseOrders.id}::text) < (${before.sentAt}, ${before.id})`))
       .orderBy(sql`COALESCE(${purchaseOrders.sentAt}, ${purchaseOrders.createdAt}) DESC`, desc(purchaseOrders.id))
       .limit(take + 1);
+    const counted = await this.db.select({ status: purchaseOrders.status, n: sql<number>`count(*)::int` }).from(purchaseOrders).where(and(ownAndSearch, inArray(purchaseOrders.status, VISIBLE))).groupBy(purchaseOrders.status);
+    const sum = (list: readonly string[]): number => counted.filter((c) => list.includes(c.status)).reduce((n, c) => n + c.n, 0);
     const page = found.slice(0, take);
     const last = page.at(-1);
     return {
       rows: page.map((x) => ({ id: x.po.id, number: x.po.number, status: x.po.status, total: x.po.total, currency: x.po.currency, expectedDate: x.po.expectedDate, version: x.po.version, needsConfirmation: x.po.status === 'sent' })),
       next: found.length > take && last !== undefined ? { sentAt: last.stamp, id: last.po.id } : null,
+      counts: { confirm: sum(['sent']), open: sum(OPEN_ORDER_STATUSES), all: sum(VISIBLE) },
     };
   }
 

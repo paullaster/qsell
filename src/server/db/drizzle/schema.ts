@@ -12084,6 +12084,8 @@ export const rfqQuoteLines = pgTable(
     isAlternative: boolean('is_alternative').notNull().default(false),
     unitPrice: numeric('unit_price', { precision: 14, scale: 2 }),
     quantity: numeric('quantity', { precision: 16, scale: 3 }),
+    /** The tax the vendor chose from the company's own rules; `taxRate` is read from it on the server, never typed. Empty on lines written before this existed. */
+    taxCategoryId: text('tax_category_id').references(() => taxCategories.id, { onDelete: 'set null' }),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('0'),
     leadTimeDays: integer('lead_time_days'),
     brand: text('brand'),

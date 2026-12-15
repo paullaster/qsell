@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { vendorCertificatesAction } from '@/server/domains/vendors/payment-portal-actions';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, type Notice } from '@/components/ui/screen-kit';
+import { DataList } from '@/components/ui/data-list/DataList';
+import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, money, type Notice } from '@/components/ui/screen-kit';
+import { useDate } from '@/components/business-time';
 
 type Page = Extract<Awaited<ReturnType<typeof vendorCertificatesAction>>, { ok: true }>['data'];
 
@@ -12,7 +14,9 @@ export function VendorCertificatesClient({ initialPromise }: { initialPromise: R
   return res.ok ? <ListView initial={res.data} /> : <LoadFailed error={res.error} />;
 }
 
+/** The withholding tax certificates, newest first: the proof of tax withheld from a payment, for the business's own return. */
 function ListView({ initial }: { initial: Page }) {
+  const date = useDate();
   const [rows, setRows] = useState(initial.rows);
   const [next, setNext] = useState(initial.next);
   const [busy, setBusy] = useState(false);
@@ -30,22 +34,24 @@ function ListView({ initial }: { initial: Page }) {
     setNext(res.data.next);
   };
   return (
-    <div className="w-full space-y-5">
-      <PageHeader title="Withholding tax certificates" intro="When we withhold tax from a payment to you, this is your proof for your own tax return." actions={<Link href="/vendor/payments" className={buttonClass}>Payments</Link>} />
+    <div className="w-full space-y-4">
+      <PageHeader title="Withholding tax certificates" actions={<Link href="/vendor/payments" className={buttonClass}>Payments</Link>} />
       <Message notice={notice} />
-      {rows.length === 0 ? <p className="text-sm text-fg-muted">No tax has been withheld from your payments.</p> : (
-        <ul className="space-y-2" aria-label="Certificates">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <Link href={`/vendor/certificates/${r.id}`} className={`${cardClass} flex min-h-10 flex-wrap items-center justify-between gap-2 hover:bg-hover`}>
-                <span className="min-w-0"><span className="block text-sm font-bold text-fg-strong">{r.number}</span><span className="block text-xs text-fg-muted">Paid {r.paidOn} · {r.amount} {r.currency} withheld</span></span>
-                <Chip tone={r.status === 'issued' ? 'green' : 'gray'}>{r.status === 'issued' ? 'Issued' : 'Cancelled'}</Chip>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {next === null ? null : <button type="button" className={buttonClass} disabled={busy} onClick={() => void more()}>Show older certificates</button>}
+      <DataList
+        label="Certificates"
+        rows={rows}
+        rowKey={(r) => r.id}
+        href={(r) => `/vendor/certificates/${r.id}`}
+        empty="No tax has been withheld from a payment to you yet."
+        onMore={next === null ? undefined : () => void more()}
+        moreBusy={busy}
+        columns={[
+          { id: 'number', header: 'Certificate', card: 'title', cell: (r) => r.number },
+          { id: 'paid', header: 'Payment made', width: 'w-[20%]', card: 'subtitle', cell: (r) => (r.paidOn === '' ? null : date(r.paidOn)) },
+          { id: 'amount', header: 'Tax withheld', width: 'w-[20%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.amount)}` },
+          { id: 'status', header: 'Status', width: 'w-[16%]', card: 'status', cell: (r) => <Chip tone={r.status === 'issued' ? 'green' : 'gray'}>{r.status === 'issued' ? 'Issued' : 'Cancelled'}</Chip> },
+        ]}
+      />
     </div>
   );
 }

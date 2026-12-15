@@ -51,7 +51,7 @@ test.describe('a vendor applies', () => {
     try {
       const v = w.page;
       await signInAsVendor(v, vendor);
-      await v.getByRole('link', { name: 'Open prequalification' }).click();
+      await v.getByRole('link', { name: 'Prequalification', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Prequalification', level: 2 })).toBeVisible({ timeout: 60_000 });
       await noNativeSelect(v);
       await noHorizontalScroll(v);

@@ -296,7 +296,8 @@ export class RfqService {
       await this.event(tx, ctx, q.r.id, publish ? 'question_answered_published' : 'question_answered', { vendorId: q.q.vendorId });
       return { ...(await this.invitees(tx, q.r.id, q.r)), asker: q.q.vendorId, question: q.q.body };
     });
-    if (publish) await this.notify?.rfqAddendum(d.vendorIds, d.rfqNumber, d.title, `Question: ${d.question}\nAnswer: ${text.slice(0, 2000)}`, null);
+    // A shared answer goes to every invited vendor; a private one goes to the vendor that asked, and only to it.
+    await this.notify?.rfqAddendum(publish ? d.vendorIds : [d.asker], d.rfqNumber, d.title, `Question: ${d.question}\nAnswer: ${text.slice(0, 2000)}`, null);
   }
 
   // ── Reading ──────────────────────────────────────────────────────────────────────────────────
