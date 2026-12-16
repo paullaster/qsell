@@ -214,6 +214,12 @@ describe.skipIf(!has(url))('a rejected vendor asks for a second look (database)'
     const { eq } = await import('drizzle-orm');
     expect(await db.select({ id: schema.vendorFiles.id }).from(schema.vendorFiles).where(eq(schema.vendorFiles.vendorId, vendorId))).toHaveLength(0);
   });
+  it('still reads the journey when a step was taken by something that is not a user account', async () => {
+    const { vendorId } = await rejectedVendor();
+    await db.insert(schema.vendorEvents).values({ vendorId, event: 'profile_submitted', reasonCode: null, reasonText: null, data: { documentId: 'not-an-id' }, actorType: 'user', actorId: 'e2e-fixture', origin: {} as never } as never);
+    const items = await c.vendorReviewRequests.journey(companyId, vendorId);
+    expect(items.length).toBeGreaterThan(0);
+  });
   it('keeps both refusals with their reasons, and what the vendor did between them', async () => {
     const { vendorId, me } = await rejectedVendor();
     await c.vendorReview.ensureRejectionReasons(companyId);

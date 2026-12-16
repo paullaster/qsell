@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { categoryDocuments, categoryQuestions, prequalAnswers, prequalEntries, prequalScores, procurementCategories, vendorDocumentTypes, vendorDocuments, vendorEvents, vendors } from '@/server/db/drizzle/schema';
+import { categoryDocuments, categoryQuestions, prequalAnswers, reasonCodes, prequalEntries, prequalScores, procurementCategories, vendorDocumentTypes, vendorDocuments, vendorEvents, vendors } from '@/server/db/drizzle/schema';
 import { acceptingApplications, answerProblems, LIVE_STATUSES } from '@/lib/prequalification';
+import { historyWords } from '@/lib/prequal-history';
 import { has } from '@/lib/values';
 import type { VendorNotifier } from './notifier';
 import { ProfileError, type PortalActor } from './profile-service';
@@ -125,6 +126,16 @@ export class PrequalService {
       this.db.select({ id: vendorDocumentTypes.id, name: vendorDocumentTypes.name }).from(categoryDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, categoryDocuments.documentTypeId)).where(eq(categoryDocuments.categoryId, c.id)),
       heldDocumentTypes(this.db, actor.vendorId),
     ]);
+    // What happened to this application, from the vendor's side; the reason is the company's own wording for its code.
+    const steps = await this.db
+      .select({ id: vendorEvents.id, event: vendorEvents.event, at: vendorEvents.createdAt, data: vendorEvents.data, reasonCode: vendorEvents.reasonCode, reasonText: vendorEvents.reasonText })
+      .from(vendorEvents)
+      .where(and(eq(vendorEvents.vendorId, actor.vendorId), sql`(${vendorEvents.data}->>'entryId' = ${e.id} OR (${vendorEvents.data}->'entries')::jsonb @> to_jsonb(${e.id}::text))`))
+      .orderBy(desc(vendorEvents.id))
+      .limit(200);
+    const codes = [...new Set([...steps.map((x) => x.reasonCode), e.reasonCode].filter((x): x is string => x !== null))];
+    const described = new Map((codes.length === 0 ? [] : await this.db.select({ code: reasonCodes.code, description: reasonCodes.description }).from(reasonCodes).where(and(eq(reasonCodes.companyId, c.companyId), inArray(reasonCodes.code, codes)))).map((r) => [r.code, r.description] as const));
+    const history = steps.map((x) => ({ id: String(x.id), at: x.at.toISOString(), ...historyWords(x.event, x.data, { description: x.reasonCode === null ? null : (described.get(x.reasonCode) ?? null), text: x.reasonText }) }));
     const decided = ['approved', 'rejected', 'suspended', 'revoked', 'expired', 'revision_requested'].includes(e.status);
     const scores = decided && c.showQuestionScores ? await this.db.select({ questionId: prequalScores.questionId, score: prequalScores.score, comment: prequalScores.comment }).from(prequalScores).where(eq(prequalScores.entryId, e.id)) : [];
     const perQuestion = new Map<string, { score: number; n: number; comments: string[] }>();
@@ -149,8 +160,9 @@ export class PrequalService {
         return { id: q.id, prompt: q.prompt, kind: q.kind, choices: q.choices, weight: q.weight, required: q.required, answer: answers.find((a) => a.questionId === q.id)?.value ?? '', score: got === undefined ? null : Math.round((got.score / got.n) * 100) / 100, comments: got?.comments ?? [] };
       }),
       documents: docs.map((d) => ({ id: d.id, name: d.name, held: held.get(d.id) ?? null })),
+      history,
       result: {
-        reasonCode: e.reasonCode,
+        reason: e.reasonCode === null ? null : (described.get(e.reasonCode) ?? null),
         comment: e.decisionComment,
         revisionDue: e.revisionDue,
         validFrom: e.validFrom,

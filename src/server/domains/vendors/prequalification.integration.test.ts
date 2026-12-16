@@ -259,7 +259,11 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
       expect(await codeOf(c.prequalReview.reject(staff('boss'), rejected, { code: 'PQ_OTHER' }))).toBe('COMMENT_REQUIRED');
       expect(await codeOf(c.prequalReview.reject(staff('boss'), rejected, { code: 'NOPE' }))).toBe('UNKNOWN_REASON');
       await c.prequalReview.reject(staff('boss'), rejected, { code: 'PQ_NOT_RELEVANT' });
-      expect((await c.prequal.load(a, rejected)).result.reasonCode).toBe('PQ_NOT_RELEVANT');
+      const refusedView = await c.prequal.load(a, rejected);
+      expect(refusedView.result.reason).not.toBeNull();
+      expect(refusedView.result.reason).not.toMatch(/^PQ_/);
+      expect(refusedView.history.map((h) => h.title)).toEqual(expect.arrayContaining(['You sent the application', 'The application was not accepted']));
+      expect(refusedView.history.find((h) => h.title === 'The application was not accepted')?.detail).toBe(refusedView.result.reason);
       const again = await submitted(a, cat);
       await c.prequalReview.take(staff('eva'), again);
       expect(await codeOf(c.prequalReview.requestRevision(staff('boss'), again, '  ', ''))).toBe('NOTE_REQUIRED');

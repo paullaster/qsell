@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankQuoteLine, checkQuoteLines, checkRfqHeader, checkRfqLine, compare, emptyRfqHeader, emptyRfqLine, isOpenForQuotes, quoteTotals, vendorStage } from './rfq';
+import { blankQuoteLine, checkQuoteLines, checkRfqHeader, checkRfqLine, compare, emptyRfqHeader, emptyRfqLine, isOpenForQuotes, quoteTotals, quoteLineAmounts, amountText, priceText, dayText, vendorStage } from './rfq';
 
 describe('request header and lines', () => {
   const ok = { ...emptyRfqHeader(), title: 'Solar panels for the depot', categoryId: 'c1', deadline: '2026-12-01T17:00', currency: 'KES' };
@@ -82,5 +82,22 @@ describe('comparison sheet', () => {
   });
   it('has no lowest when nobody quoted every line', () => {
     expect(compare(['a'], [{ vendorId: 'v', cells: { a: no }, taxTotal: 0 }]).lowestComplete).toEqual([]);
+  });
+});
+
+describe('how a quote line is worked out and written', () => {
+  it('works a line out with the same rounding as the quote', () => {
+    expect(quoteLineAmounts('2.50', '10000.000', '16.00')).toEqual({ net: 2500000, tax: 400000, total: 2900000 });
+    expect(quoteLineAmounts('0.33', '3', '16')).toEqual({ net: 99, tax: 16, total: 115 });
+    expect(quoteLineAmounts('10', '2', '')).toEqual({ net: 2000, tax: 0, total: 2000 });
+  });
+  it('writes amounts with thousands and two decimals, the same on the server and in the browser', () => {
+    expect(amountText(159500000)).toBe('1,595,000.00');
+    expect(priceText('2.5')).toBe('2.50');
+    expect(priceText('1595000.00')).toBe('1,595,000.00');
+  });
+  it('writes a stored date in words and leaves anything else as it was', () => {
+    expect(dayText('2027-01-13')).toBe('13 Jan 2027');
+    expect(dayText('soon')).toBe('soon');
   });
 });

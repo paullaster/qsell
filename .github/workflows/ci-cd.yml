@@ -136,7 +136,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results-${{ matrix.shard }}
-          path: test-results
+          # The run writes its screenshots and traces to the system temp folder (see playwright.config.ts).
+          path: /tmp/qsell-playwright-3100
+          if-no-files-found: ignore
           retention-days: 7
 
   publish:

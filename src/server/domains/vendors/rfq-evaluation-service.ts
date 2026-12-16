@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { reasonCodes, rfqAwardProposals, rfqAwards, rfqInvitations, rfqLines, rfqQuoteLines, rfqQuotes, rfqs, vendors } from '@/server/db/drizzle/schema';
+import { reasonCodes, rfqAwardProposals, rfqAwards, rfqInvitations, rfqLines, rfqQuoteLines, rfqQuotes, rfqs, taxCategories, products, vendors } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { compare, type CompareCell, type CompareInput } from '@/lib/rfq';
 import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
@@ -78,6 +78,12 @@ export class RfqEvaluationService {
     for (const q of allQuotes) if (q.status === 'submitted' && !latest.has(q.vendorId)) latest.set(q.vendorId, q);
     const ids = [...latest.values()].map((q) => q.id);
     const qlines = ids.length === 0 ? [] : await this.db.select().from(rfqQuoteLines).where(inArray(rfqQuoteLines.quoteId, ids));
+    // The tax each quote line was given, and the tax the item itself is set to, so a difference can be seen beside the price.
+    const productIds = lines.flatMap((l) => (l.productId === null ? [] : [l.productId]));
+    const itemTaxOf = new Map((productIds.length === 0 ? [] : await this.db.select({ id: products.id, tax: products.taxCategoryId }).from(products).where(inArray(products.id, productIds))).map((x) => [x.id, x.tax] as const));
+    const taxIds = [...new Set([...qlines.flatMap((l) => (l.taxCategoryId === null ? [] : [l.taxCategoryId])), ...[...itemTaxOf.values()].flatMap((t) => (t === null ? [] : [t]))])];
+    const taxNames = new Map((taxIds.length === 0 ? [] : await this.db.select({ id: taxCategories.id, name: taxCategories.name, rate: taxCategories.rate }).from(taxCategories).where(inArray(taxCategories.id, taxIds))).map((t) => [t.id, `${t.name} (${String(Number(t.rate))}%)`] as const));
+    const lineOfRfq = new Map(lines.map((l) => [l.id, l] as const));
     const inputs: CompareInput[] = [];
     const vendorsOut = invitations.map(({ i, name, number }) => {
       const q = latest.get(i.vendorId);
@@ -112,12 +118,12 @@ export class RfqEvaluationService {
           subtotal: q.subtotal,
           taxTotal: q.taxTotal,
           total: q.total,
-          lines: own.map((l) => ({ id: l.id, rfqLineId: l.rfqLineId, noBid: l.noBid, isAlternative: l.isAlternative, unitPrice: l.unitPrice, quantity: l.quantity, taxRate: l.taxRate, leadTimeDays: l.leadTimeDays, brand: l.brand, warranty: l.warranty, note: l.note })),
+          lines: own.map((l) => ({ id: l.id, rfqLineId: l.rfqLineId, noBid: l.noBid, isAlternative: l.isAlternative, unitPrice: l.unitPrice, quantity: l.quantity, taxRate: l.taxRate, taxLabel: l.taxCategoryId === null ? null : (taxNames.get(l.taxCategoryId) ?? null), itemTaxLabel: (() => { const pid = lineOfRfq.get(l.rfqLineId)?.productId ?? null; const it = pid === null ? null : (itemTaxOf.get(pid) ?? null); return it !== null && it !== l.taxCategoryId ? (taxNames.get(it) ?? null) : null; })(), leadTimeDays: l.leadTimeDays, brand: l.brand, warranty: l.warranty, note: l.note })),
         },
       };
     });
     const sheet = compare(lines.map((l) => l.id), inputs);
-    return { sealed: false as const, lines: lines.map((l) => ({ id: l.id, position: l.position, description: l.description, quantity: l.quantity, unit: l.unit })), vendors: vendorsOut, sheet };
+    return { sealed: false as const, currency: r.currency, lines: lines.map((l) => ({ id: l.id, position: l.position, description: l.description, quantity: l.quantity, unit: l.unit })), vendors: vendorsOut, sheet };
   }
 
   /** Accept a quote for award, refuse it with a reason, or ask the vendor to revise it. Only on a closed request whose quotes are open. */
@@ -258,12 +264,30 @@ export class RfqEvaluationService {
 
   async awards(companyId: string, rfqId: string) {
     await this.rfqOf(companyId, rfqId);
-    return await this.db
+    const rows = await this.db
       .select({ id: rfqAwards.id, rfqLineId: rfqAwards.rfqLineId, vendorId: rfqAwards.vendorId, vendorName: vendors.legalName, quantity: rfqAwards.quantity, unitPrice: rfqAwards.unitPrice, justification: rfqAwards.justification, description: rfqLines.description })
       .from(rfqAwards)
       .innerJoin(vendors, eq(vendors.id, rfqAwards.vendorId))
       .innerJoin(rfqLines, eq(rfqLines.id, rfqAwards.rfqLineId))
       .where(eq(rfqAwards.rfqId, rfqId))
       .orderBy(asc(rfqLines.position));
+    return await this.withTax(rfqId, rows);
+  }
+
+  /** What each awarded line was quoted with: the rate and name of its tax, so the award shows what will be paid. */
+  private async withTax<T extends { rfqLineId: string; vendorId: string }>(rfqId: string, rows: T[]) {
+    if (rows.length === 0) return rows.map((r) => ({ ...r, taxRate: '0', taxLabel: null as string | null }));
+    const quoted = await this.db
+      .select({ vendorId: rfqQuotes.vendorId, rfqLineId: rfqQuoteLines.rfqLineId, rate: rfqQuoteLines.taxRate, name: taxCategories.name })
+      .from(rfqQuoteLines)
+      .innerJoin(rfqQuotes, eq(rfqQuotes.id, rfqQuoteLines.quoteId))
+      .leftJoin(taxCategories, eq(taxCategories.id, rfqQuoteLines.taxCategoryId))
+      .where(and(eq(rfqQuotes.rfqId, rfqId), eq(rfqQuotes.status, 'submitted'), eq(rfqQuoteLines.isAlternative, false)));
+    const by = new Map(quoted.map((q) => [`${q.vendorId}|${q.rfqLineId}`, q] as const));
+    return rows.map((r) => {
+      const q = by.get(`${r.vendorId}|${r.rfqLineId}`);
+      const rate = q?.rate ?? '0';
+      return { ...r, taxRate: rate, taxLabel: q?.name === null || q?.name === undefined ? null : `${q.name} (${String(Number(rate))}%)` };
+    });
   }
 }
