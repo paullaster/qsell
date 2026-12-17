@@ -349,41 +349,47 @@ test.describe('the item card', () => {
     }
   });
 
-  test('puts a carton price in a price list, with breaks counted in cartons, and takes it out again', async ({ page }, testInfo) => {
+  test('puts a carton price in a price list, says what it is for, counts its breaks in cartons, and takes it out again', async ({ page }, testInfo) => {
     test.slow();
     const tag = attemptTag(testInfo.project.name, testInfo.retry);
     const made = makePriceList(`ct${tag}`);
     await open(page, `/admin/pricing/lists/${made.listId}`, made.name);
-    const panel = page.locator('[data-panel="unit-prices"]');
-    await expect(panel).toBeVisible({ timeout: 60_000 });
-    await expect(panel).toContainText('No carton prices on this list', { timeout: 60_000 });
+    await expect(page.getByText('No prices in this list yet')).toBeVisible({ timeout: 60_000 });
     await noNativeSelect(page);
-    await panel.getByRole('button', { name: 'Add a carton price' }).click();
-    const form = panel.getByRole('form', { name: 'Carton price' });
-    // The item, then its carton (the base unit is not offered), then the price and a break.
+    await page.getByRole('button', { name: 'Set a price' }).click();
+    const form = page.getByRole('form', { name: 'Set a price' });
+    // The list's currency and tax are said where the price is typed.
+    await expect(form).toContainText(/In KES, prices (include|exclude) tax/);
     await expect(async () => {
       await form.getByLabel('Product', { exact: true }).fill('Card tea');
       await form.getByRole('button', { name: /Card tea 250g/ }).first().click({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
-    await pick(page, form.getByRole('combobox', { name: 'Unit' }), 'BOX', /BOX/);
-    await form.getByLabel('Price of one').fill('2400');
-    await form.getByLabel('Breaks (optional)').fill('five: 2300');
+    // The item's units are offered with what each holds and its standard price; the carton is chosen.
+    const box = form.getByRole('radio', { name: /BOX/ });
+    await expect(box).toBeVisible({ timeout: 30_000 });
+    await expect(form).toContainText('Holds 12');
+    await box.check();
+    await form.getByLabel(/^Price of one/).fill('2400');
+    await expect(form).toContainText(/per BOX/);
+    await expect(form).toContainText(/per [A-Z]+/);
+    await form.getByRole('button', { name: 'Add a quantity break' }).click();
+    await form.getByLabel(/^From \(BOX\)/).fill('5');
+    await form.getByLabel(/^KES per BOX/).fill('2300');
     await pick(page, form.getByRole('combobox', { name: /Reason/ }), 'a', /./);
-    await form.getByRole('button', { name: 'Save' }).click();
-    await expect(panel.getByRole('alert')).toContainText('is not a break');
-    await form.getByLabel('Breaks (optional)').fill('5: 2300');
-    await form.getByRole('button', { name: 'Save' }).click();
-    const row = panel.locator('[data-unit-line="E2E-CARDTEA:BOX"]');
+    await form.getByRole('button', { name: 'Save price' }).click();
+    const row = page.locator('[data-price-line="E2E-CARDTEA:BOX"]:visible');
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await expect(row).toContainText('One BOX of 12: 2,400.00');
-    await expect(row).toContainText('From 5: 2,300.00');
+    await expect(row).toContainText('BOX');
+    await expect(row).toContainText('holds 12');
+    await expect(row).toContainText('2,400.00');
+    await expect(row).toContainText('5+ BOX: 2,300.00');
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
-    await row.getByRole('button', { name: /Remove the carton price of Card tea/ }).click();
-    await row.getByRole('button', { name: /Confirm: Remove the carton price of Card tea/ }).click();
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await pick(page, page.getByRole('combobox', { name: /Reason/ }), 'a', /./);
+    await page.getByRole('button', { name: 'Remove price' }).click();
     await expect(row).toHaveCount(0, { timeout: 30_000 });
-    await expect(panel).toContainText('No carton prices on this list');
   });
 
   test('shows a carton in the price check and in the price book, as its pieces when it has no price of its own', async ({ page }) => {

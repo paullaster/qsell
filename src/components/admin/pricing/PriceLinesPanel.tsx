@@ -5,8 +5,9 @@ import {
   importPriceLinesAction,
   listPriceLinesAction, priceHistoryAction,
   removePriceLinesAction,
-  savePriceLinesAction,
+  removeUnitPriceLineAction,
   searchProductsAction,
+  unitPriceLinesAction,
   type PriceLineView,
 } from '@/server/domains/pricing/actions';
 import { ReasonField, type ReasonValue } from '../settings/numbering/ReasonField';
@@ -20,37 +21,37 @@ import {
   primaryButtonClass,
   type Message,
 } from '../approvals/shared';
-import { useBusinessTimeZone, useDate } from '@/components/business-time';
-import { fromLocalInput } from './PriceListForm';
+import { useDate } from '@/components/business-time';
+import { PriceEditor, type EditorStart } from './PriceEditor';
 
-const fmt = (n: number, d = 2) =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: d, maximumFractionDigits: 4 });
+const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-interface Draft {
+/** A price in a list as one table row says it, whether it is for the item's own unit or for a carton or pack. */
+interface TableLine {
+  key: string;
   productId: string;
-  productLabel: string;
-  price: string;
-  floor: string;
-  lockedUntil: string;
-  startsAt: string;
-  breaks: { fromQty: string; price: string }[];
+  name: string;
+  sku: string;
+  unitId: string;
+  unitCode: string;
+  /** How many of the item's own unit one of this holds; null for the own unit. */
+  perBase: number | null;
+  standard: number | null;
+  price: number;
+  tiers: { fromQty: number; price: number }[];
+  floorPrice: number | null;
+  lockedUntil: string | null;
+  validFrom: string | null;
 }
-const blank = (): Draft => ({
-  productId: '',
-  productLabel: '',
-  price: '',
-  floor: '',
-  lockedUntil: '',
-  startsAt: '',
-  breaks: [],
-});
 
-/** The prices in a list: find, add, change, schedule, remove, import, and see how each one changed. */
+/** The prices in a list: find, add, change, schedule, remove, import, and see how each one changed. Every price says its unit, its currency and what it is against. */
 export function PriceLinesPanel({
   listId,
   editable,
   live,
   quantityMode,
+  currency,
+  taxInclusive,
   onChanged,
 }: {
   listId: string;
@@ -59,10 +60,11 @@ export function PriceLinesPanel({
   /** True when changes take effect on real sales. */
   live: boolean;
   quantityMode: 'all_units' | 'incremental';
+  currency: string;
+  taxInclusive: boolean;
   onChanged: () => void;
 }) {
   const day = useDate();
-  const timeZone = useBusinessTimeZone();
   const uid = useId();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -71,8 +73,9 @@ export function PriceLinesPanel({
     total: number;
     pageSize: number;
   } | null>(null);
+  const [unitRows, setUnitRows] = useState<TableLine[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [editing, setEditing] = useState<EditorStart | 'new' | null>(null);
   const [importing, setImporting] = useState(false);
   const [csv, setCsv] = useState('');
   const [reason, setReason] = useState<ReasonValue>({ code: '', text: '' });
@@ -83,24 +86,32 @@ export function PriceLinesPanel({
     rows: { validFrom: string; validTo: string | null; price: number; by: string }[];
   } | null>(null);
   const [lockOverride, setLockOverride] = useState(false);
-  const [removing, setRemoving] = useState<PriceLineView | null>(null);
+  const [removing, setRemoving] = useState<TableLine | null>(null);
 
   const load = useCallback(async () => {
-    const r = await listPriceLinesAction(listId, { search, page });
+    const [r, u] = await Promise.all([listPriceLinesAction(listId, { search, page }), unitPriceLinesAction(listId)]);
     if (r.ok) {
       setData(r.data);
       setLoadError(null);
     } else setLoadError(r.error);
+    if (u.ok) {
+      const q = search.trim().toLowerCase();
+      setUnitRows(
+        u.data
+          .filter((l) => q === '' || l.productName.toLowerCase().includes(q) || l.sku.toLowerCase().includes(q))
+          .map((l) => ({ key: l.id, productId: l.productId, name: l.productName, sku: l.sku, unitId: l.unitId, unitCode: l.unitCode, perBase: l.qtyPerBase, standard: null, price: l.price, tiers: l.tiers, floorPrice: l.floorPrice, lockedUntil: null, validFrom: l.validFrom })),
+      );
+    }
   }, [listId, search, page]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), search ? 250 : 0);
+    const t = setTimeout(() => void load(), search === '' ? 0 : 250);
     return () => clearTimeout(t);
   }, [load, search]);
 
   const finish = async (text: string) => {
     setMessage({ kind: 'ok', text });
-    setDraft(null);
+    setEditing(null);
     setImporting(false);
     setRemoving(null);
     setCsv('');
@@ -110,56 +121,17 @@ export function PriceLinesPanel({
     onChanged();
   };
   const fail = (r: { error: string; code?: string; issues?: { message: string }[] }) => {
-    const extra =
-      r.issues && r.issues.length > 1
-        ? ` ${r.issues
-            .slice(0, 5)
-            .map((i) => i.message)
-            .join(' ')}`
-        : '';
+    const extra = r.issues !== undefined && r.issues.length > 1 ? ` ${r.issues.slice(0, 5).map((i) => i.message).join(' ')}` : '';
     setMessage({ kind: 'error', text: `${r.error}${extra}` });
     if (r.code === 'LOCKED') setLockOverride(false);
   };
 
-  const save = async (e?: React.FormEvent) => {
+  const runImport = async (e?: React.SyntheticEvent) => {
     e?.preventDefault();
-    if (!draft) return;
-    setBusy(true);
-    setMessage(null);
-    const r = await savePriceLinesAction(
-      listId,
-      [
-        {
-          productId: draft.productId,
-          price: Number(draft.price),
-          floorPrice: draft.floor === '' ? null : Number(draft.floor),
-          lockedUntil: draft.lockedUntil ? new Date(draft.lockedUntil).toISOString() : null,
-          tiers: draft.breaks
-            .filter((b) => b.fromQty !== '' || b.price !== '')
-            .map((b) => ({ fromQty: Number(b.fromQty), price: Number(b.price) })),
-        },
-      ],
-      reason,
-      { validFrom: fromLocalInput(draft.startsAt, timeZone), overrideLock: lockOverride },
-    );
-    setBusy(false);
-    if (r.ok) {
-      if (r.data.pending) return void (await finish(r.data.message));
-      const { created, replaced, unchanged } = r.data;
-      await finish(
-        unchanged
-          ? 'That price was already set; nothing changed.'
-          : replaced
-            ? 'Price changed. The old price is kept in its history.'
-            : created
-              ? 'Price added.'
-              : 'Done.',
-      );
-    } else fail(r);
-  };
-
-  const runImport = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+    if (reason.code === '') {
+      setMessage({ kind: 'error', text: 'Choose a reason for this change before importing.' });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     const r = await importPriceLinesAction(listId, csv, reason, { overrideLock: lockOverride });
@@ -168,57 +140,256 @@ export function PriceLinesPanel({
       await finish(
         r.data.pending
           ? r.data.message
-          : `${r.data.created} added, ${r.data.replaced} changed, ${r.data.unchanged} already as given${r.data.unitPrices > 0 ? `, ${String(r.data.unitPrices)} carton ${r.data.unitPrices === 1 ? 'price' : 'prices'} set` : ''}.`,
+          : `${String(r.data.created)} added, ${String(r.data.replaced)} changed, ${String(r.data.unchanged)} already as given${r.data.unitPrices > 0 ? `, ${String(r.data.unitPrices)} carton ${r.data.unitPrices === 1 ? 'price' : 'prices'} set` : ''}.`,
       );
     else fail(r);
   };
 
   const remove = async () => {
-    if (!removing) return;
+    if (removing === null) return;
+    if (reason.code === '') {
+      setMessage({ kind: 'error', text: 'Choose a reason for this change before removing.' });
+      return;
+    }
     setBusy(true);
     setMessage(null);
-    const r = await removePriceLinesAction(listId, [removing.productId], reason, {
-      overrideLock: lockOverride,
-    });
+    const r =
+      removing.unitId === ''
+        ? await removePriceLinesAction(listId, [removing.productId], reason, { overrideLock: lockOverride })
+        : await removeUnitPriceLineAction(listId, removing.productId, removing.unitId, reason);
     setBusy(false);
-    if (r.ok)
-      await finish(
-        r.data.pending ? r.data.message : `${removing.name} is no longer priced in this list.`,
-      );
+    if (r.ok) await finish(r.data.pending ? r.data.message : `${removing.name} is no longer priced per ${removing.unitCode} in this list.`);
     else fail(r);
   };
 
-  const showHistory = async (line: PriceLineView) => {
-    if (history?.productId === line.productId) { setHistory(null); return; }
+  const showHistory = async (line: TableLine) => {
+    if (history?.productId === line.productId) {
+      setHistory(null);
+      return;
+    }
     const r = await priceHistoryAction(listId, line.productId);
     if (r.ok) setHistory({ productId: line.productId, rows: r.data });
   };
 
-  const edit = (line: PriceLineView) => {
-    setImporting(false);
-    setDraft({
-      productId: line.productId,
-      productLabel: `${line.name} (${line.sku})`,
-      price: String(line.price),
-      floor: line.floorPrice == null ? '' : String(line.floorPrice),
-      lockedUntil: line.lockedUntil ? line.lockedUntil.slice(0, 10) : '',
-      startsAt: '',
-      breaks: line.tiers.map((t) => ({ fromQty: String(t.fromQty), price: String(t.price) })),
-    });
-  };
-
+  const ownRows: TableLine[] = (data?.rows ?? []).map((l) => ({ key: l.id, productId: l.productId, name: l.name, sku: l.sku, unitId: '', unitCode: l.unit, perBase: null, standard: l.standardPrice, price: l.price, tiers: l.tiers, floorPrice: l.floorPrice, lockedUntil: l.lockedUntil, validFrom: l.validFrom }));
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  const needsReason = draft || importing || removing;
+  const confirming = importing || removing !== null;
+  const nothing = data !== null && ownRows.length === 0 && unitRows.length === 0;
+
+  const table = (title: string, lines: TableLine[]) =>
+    lines.length === 0 ? null : (
+      <div key={title}>
+        <p className="py-2 text-xs font-bold tracking-wide text-fg-subtle uppercase md:hidden">{title}</p>
+        <ul className="space-y-2 md:hidden" aria-label={title}>
+          {lines.map((l) => {
+            const diff = l.standard !== null && l.standard > 0 ? ((l.price - l.standard) / l.standard) * 100 : null;
+            const side = diff !== null && diff < 0 ? 'below' : 'above';
+            return (
+              <li key={l.key} className="rounded-xl border border-line bg-surface p-3" data-price-line={`${l.sku}:${l.unitCode}`}>
+                <p className="text-sm font-semibold text-fg-strong">{l.name}</p>
+                <p className="font-mono text-xs text-fg-muted">{l.sku}</p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                  <div>
+                    <dt className="text-[11px] text-fg-subtle">Priced per</dt>
+                    <dd>
+                      <span className="font-semibold">{l.unitCode}</span>
+                      <span className="block text-xs text-fg-muted">{l.perBase === null ? 'the item’s own unit' : `holds ${String(l.perBase)}`}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] text-fg-subtle">This list ({currency})</dt>
+                    <dd className="tabular-nums">
+                      <span className="font-semibold text-fg-strong">{money(l.price)}</span>
+                      {diff === null ? null : (
+                        <span className={`block text-xs ${diff < 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                          {Math.abs(diff).toFixed(1)}% {side} standard
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                  {l.standard === null ? null : (
+                    <div>
+                      <dt className="text-[11px] text-fg-subtle">Standard ({currency})</dt>
+                      <dd className="tabular-nums text-fg-muted">{money(l.standard)}</dd>
+                    </div>
+                  )}
+                  {l.tiers.length === 0 ? null : (
+                    <div className="col-span-2">
+                      <dt className="text-[11px] text-fg-subtle">Breaks</dt>
+                      <dd className="text-xs">{l.tiers.map((t) => `${String(t.fromQty)}+ ${l.unitCode}: ${money(t.price)}`).join(' · ')}</dd>
+                    </div>
+                  )}
+                  {l.floorPrice === null ? null : (
+                    <div>
+                      <dt className="text-[11px] text-fg-subtle">Floor</dt>
+                      <dd className="tabular-nums">{money(l.floorPrice)}</dd>
+                    </div>
+                  )}
+                </dl>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className={buttonClass} onClick={() => void showHistory(l)}>
+                    History
+                  </button>
+                  {editable ? (
+                    <>
+                      <button
+                        type="button"
+                        className={buttonClass}
+                        onClick={() => {
+                          setImporting(false);
+                          setRemoving(null);
+                          setEditing({ productId: l.productId, productLabel: `${l.name} (${l.sku})`, unitId: l.unitId });
+                        }}
+                      >
+                        Change
+                      </button>
+                      <button
+                        type="button"
+                        className={buttonClass}
+                        disabled={busy}
+                        onClick={() => {
+                          setEditing(null);
+                          setImporting(false);
+                          setRemoving(l);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <table className="hidden w-full text-left text-sm md:table">
+          <caption className="py-2 text-left text-xs font-bold tracking-wide text-fg-subtle uppercase">{title}</caption>
+          <thead className="border-b border-line text-xs text-fg-muted">
+            <tr>
+              <th scope="col" className="py-2 pr-3">
+                Product
+              </th>
+              <th scope="col" className="py-2 pr-3">
+                Priced per
+              </th>
+              <th scope="col" className="py-2 pr-3 text-right">
+                Standard ({currency})
+              </th>
+              <th scope="col" className="py-2 pr-3 text-right">
+                This list ({currency}, {taxInclusive ? 'with tax' : 'before tax'})
+              </th>
+              <th scope="col" className="py-2 pr-3">
+                Breaks
+              </th>
+              <th scope="col" className="py-2 pr-3">
+                Since
+              </th>
+              <th scope="col" className="py-2">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => {
+              const diff = l.standard !== null && l.standard > 0 ? ((l.price - l.standard) / l.standard) * 100 : null;
+              const side = diff !== null && diff < 0 ? 'below' : 'above';
+              return (
+                <Fragment key={l.key}>
+                  <tr className="border-b border-line align-top" data-price-line={`${l.sku}:${l.unitCode}`}>
+                    <th scope="row" className="py-2 pr-3 font-medium text-fg-strong">
+                      {l.name}
+                      <div className="text-xs font-normal text-fg-muted">{l.sku}</div>
+                    </th>
+                    <td className="py-2 pr-3 text-fg">
+                      <span className="font-semibold">{l.unitCode}</span>
+                      {l.perBase === null ? <div className="text-xs text-fg-muted">the item’s own unit</div> : <div className="text-xs text-fg-muted">holds {String(l.perBase)}</div>}
+                    </td>
+                    <td className="py-2 pr-3 text-right text-fg-muted tabular-nums">{l.standard === null ? '' : money(l.standard)}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">
+                      <span className="font-semibold text-fg-strong">{money(l.price)}</span>
+                      {diff === null ? null : (
+                        <div className={`text-xs ${diff < 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                          {Math.abs(diff).toFixed(1)}% {side} standard
+                        </div>
+                      )}
+                      {l.floorPrice === null ? null : <div className="text-xs text-fg-muted">floor {money(l.floorPrice)}</div>}
+                    </td>
+                    <td className="py-2 pr-3 text-xs text-fg">
+                      {l.tiers.length === 0 ? '' : l.tiers.map((t) => `${String(t.fromQty)}+ ${l.unitCode}: ${money(t.price)}`).join(' · ')}
+                      {l.lockedUntil === null ? null : <div className="text-fg-muted">fixed until {day(l.lockedUntil)}</div>}
+                    </td>
+                    <td className="py-2 pr-3 text-xs text-fg-muted">{l.validFrom === null ? '' : day(l.validFrom)}</td>
+                    <td className="py-2">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <button type="button" className={buttonClass} onClick={() => void showHistory(l)}>
+                          History
+                        </button>
+                        {editable ? (
+                          <>
+                            <button
+                              type="button"
+                              className={buttonClass}
+                              onClick={() => {
+                                setImporting(false);
+                                setRemoving(null);
+                                setEditing({ productId: l.productId, productLabel: `${l.name} (${l.sku})`, unitId: l.unitId });
+                              }}
+                            >
+                              Change
+                            </button>
+                            <button
+                              type="button"
+                              className={buttonClass}
+                              disabled={busy}
+                              onClick={() => {
+                                setEditing(null);
+                                setImporting(false);
+                                setRemoving(l);
+                              }}
+                            >
+                              Remove
+                            </button>
+                          </>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                  {history?.productId === l.productId && l.unitId === '' ? (
+                    <tr className="border-b border-line bg-surface-sunken">
+                      <td colSpan={7} className="px-3 py-2 text-xs">
+                        <p className="mb-1 font-semibold text-fg-strong">
+                          Every price of one {l.unitCode} of {l.name} in this list
+                        </p>
+                        <ul className="space-y-0.5">
+                          {history.rows.map((h) => (
+                            <li key={h.validFrom} className="tabular-nums">
+                              {currency} {money(h.price)} · from {day(h.validFrom)}
+                              {h.validTo === null ? ' until changed' : ` to ${day(h.validTo)}`}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
 
   return (
     <section aria-labelledby={`${uid}-h`} className={`${cardClass} space-y-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={`${uid}-h`} className="text-sm font-bold text-fg-strong">
-          Prices{' '}
-          {data ? (
-            <span className="font-normal text-fg-muted">({data.total.toLocaleString()})</span>
-          ) : null}
-        </h3>
+        <div>
+          <h3 id={`${uid}-h`} className="text-sm font-bold text-fg-strong">
+            Prices <span className="font-normal text-fg-muted">({String((data?.total ?? 0) + unitRows.length)})</span>
+          </h3>
+          <p className="text-xs text-fg-muted">
+            In {currency}, {taxInclusive ? 'including' : 'before'} tax. Each price says which unit it is for.
+          </p>
+        </div>
         {editable ? (
           <div className="flex flex-wrap gap-2">
             <button
@@ -226,16 +397,18 @@ export function PriceLinesPanel({
               className={primaryButtonClass}
               onClick={() => {
                 setImporting(false);
-                setDraft(blank());
+                setRemoving(null);
+                setEditing('new');
               }}
             >
-              Add or change a price
+              Set a price
             </button>
             <button
               type="button"
               className={buttonClass}
               onClick={() => {
-                setDraft(null);
+                setEditing(null);
+                setRemoving(null);
                 setImporting(true);
               }}
             >
@@ -245,234 +418,80 @@ export function PriceLinesPanel({
         ) : null}
       </div>
 
-      {live ? (
-        <p className="text-xs text-fg-muted">
-          This list is in force. A change starts now (or at the time you set) and applies to the
-          next sale; sales already made keep the price they were given. Large or risky changes may
-          be held for approval first.
-        </p>
-      ) : null}
+      {live ? <p className="text-xs text-fg-muted">This list is in force. A change starts now (or at the time you set) and applies to the next sale; sales already made keep the price they were given. Large or risky changes may be held for approval first.</p> : null}
 
-      {draft ? (
-        <form onSubmit={save} className="space-y-3 rounded-lg border border-line p-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <ProductPick
-                value={draft.productLabel}
-                onPick={(p) =>
-                  setDraft({ ...draft, productId: p.id, productLabel: `${p.name} (${p.sku})` })
-                }
-                onClear={() => setDraft({ ...draft, productId: '', productLabel: '' })}
-              />
-            </div>
-            <div>
-              <label htmlFor={`${uid}-price`} className={labelClass}>
-                Price
-              </label>
-              <input
-                id={`${uid}-price`}
-                type="number"
-                min="0"
-                step="0.0001"
-                className={fieldClass}
-                value={draft.price}
-                onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <label htmlFor={`${uid}-floor`} className={labelClass}>
-                Floor price (optional)
-              </label>
-              <input
-                id={`${uid}-floor`}
-                type="number"
-                min="0"
-                step="0.0001"
-                className={fieldClass}
-                value={draft.floor}
-                onChange={(e) => setDraft({ ...draft, floor: e.target.value })}
-              />
-            </div>
-            <div>
-              <label htmlFor={`${uid}-starts`} className={labelClass}>
-                Starts, business time (empty means now)
-              </label>
-              <input
-                id={`${uid}-starts`}
-                type="datetime-local"
-                className={fieldClass}
-                value={draft.startsAt}
-                onChange={(e) => setDraft({ ...draft, startsAt: e.target.value })}
-              />
-            </div>
-            <div>
-              <label htmlFor={`${uid}-lock`} className={labelClass}>
-                Lock until (optional)
-              </label>
-              <input
-                id={`${uid}-lock`}
-                type="date"
-                className={fieldClass}
-                value={draft.lockedUntil}
-                onChange={(e) => setDraft({ ...draft, lockedUntil: e.target.value })}
-              />
-            </div>
-          </div>
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-semibold text-fg">Quantity breaks</legend>
-            <p className="text-xs text-fg-muted">
-              {quantityMode === 'all_units'
-                ? 'From this many units, every unit costs the break price.'
-                : 'From this unit onward, units cost the break price (a break at 51 prices the 51st unit and up).'}
-            </p>
-            {draft.breaks.map((b, i) => (
-              <div key={i} className="flex flex-wrap items-end gap-2">
-                <div>
-                  <label className={labelClass} htmlFor={`${uid}-bq${i}`}>
-                    From unit
-                  </label>
-                  <input
-                    id={`${uid}-bq${i}`}
-                    type="number"
-                    min="1"
-                    className={`${fieldClass} w-28`}
-                    value={b.fromQty}
-                    onChange={(e) => {
-                      const breaks = [...draft.breaks];
-                      breaks[i] = { ...b, fromQty: e.target.value };
-                      setDraft({ ...draft, breaks });
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass} htmlFor={`${uid}-bp${i}`}>
-                    Price
-                  </label>
-                  <input
-                    id={`${uid}-bp${i}`}
-                    type="number"
-                    min="0"
-                    step="0.0001"
-                    className={`${fieldClass} w-32`}
-                    value={b.price}
-                    onChange={(e) => {
-                      const breaks = [...draft.breaks];
-                      breaks[i] = { ...b, price: e.target.value };
-                      setDraft({ ...draft, breaks });
-                    }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className={buttonClass}
-                  onClick={() =>
-                    setDraft({ ...draft, breaks: draft.breaks.filter((_, j) => j !== i) })
-                  }
-                >
-                  Remove break
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() =>
-                setDraft({ ...draft, breaks: [...draft.breaks, { fromQty: '', price: '' }] })
-              }
-            >
-              Add a quantity break
-            </button>
-          </fieldset>
-        </form>
-      ) : null}
+      {editing === null ? null : (
+        <PriceEditor
+          key={editing === 'new' ? 'new' : `${editing.productId}:${editing.unitId}`}
+          listId={listId}
+          currency={currency}
+          taxInclusive={taxInclusive}
+          quantityMode={quantityMode}
+          live={live}
+          {...(editing === 'new' ? {} : { start: editing })}
+          onSaved={(text) => void finish(text)}
+          onCancel={() => setEditing(null)}
+        />
+      )}
 
       {importing ? (
-        <form onSubmit={runImport} className="space-y-2 rounded-lg border border-line p-3">
+        <form onSubmit={(e) => void runImport(e)} className="space-y-2 rounded-lg border border-line p-3">
           <label htmlFor={`${uid}-csv`} className={labelClass}>
             Paste prices, one product per line
           </label>
           <p className="text-xs text-fg-muted">
-            Columns: <code>sku, price, floor price, breaks, unit</code>. Floor price, breaks and
-            unit are optional; breaks read like <code>50:90;100:85</code> (from 50 units, 90 each).
-            Give the code of one of the item&rsquo;s own units, like <code>CT</code>, to price a
-            carton: the price is for one carton and its breaks count cartons. If any row has a
-            problem, nothing is changed.
+            Columns: <code>sku, price, floor price, breaks, unit</code>. Floor price, breaks and unit are optional; breaks read like <code>50:90;100:85</code> (from 50 units, 90 each). Give the code of one of the item&rsquo;s own units, like <code>CT</code>, to price a carton: the price is for one carton and its breaks count cartons. If any row has a problem, nothing is changed.
           </p>
-          <textarea
-            id={`${uid}-csv`}
-            rows={6}
-            className={`${fieldClass} font-mono`}
-            value={csv}
-            onChange={(e) => setCsv(e.target.value)}
-            placeholder={'SKU-001,1200,1000,50:1100;100:1050\nSKU-002,350\nSKU-002,3900,,5:3800,CT'}
-            required
-          />
+          <textarea id={`${uid}-csv`} rows={6} className={`${fieldClass} font-mono`} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={'SKU-001,1200,1000,50:1100;100:1050\nSKU-002,350\nSKU-002,3900,,5:3800,CT'} required />
         </form>
       ) : null}
 
-      {needsReason ? (
+      {confirming ? (
         <div className="space-y-3 rounded-lg border border-line p-3">
-          <ReasonField value={reason} onChange={setReason} source="pricing-reasons" />
+          {removing === null ? null : (
+            <p className="text-sm text-fg-strong">
+              Stop pricing {removing.name} per {removing.unitCode} in this list? Its past prices stay in the history.
+            </p>
+          )}
+          <ReasonField
+            value={reason}
+            onChange={(next) => {
+              setReason(next);
+              setMessage(null);
+            }}
+            source="pricing-reasons"
+          />
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-fg">
-            <input
-              type="checkbox"
-              className="size-4"
-              checked={lockOverride}
-              onChange={(e) => setLockOverride(e.target.checked)}
-            />
-            Replace prices that are locked (recorded in the history)
+            <input type="checkbox" className="size-4" checked={lockOverride} onChange={(e) => setLockOverride(e.target.checked)} />
+            Replace prices that are fixed (recorded in the history)
           </label>
-          {draft ? (
-            <button
-              type="button"
-              className={primaryButtonClass}
-              disabled={busy || !reason.code || !draft.productId || draft.price === ''}
-              onClick={() => void save()}
-            >
-              {busy ? 'Saving…' : 'Save price'}
-            </button>
-          ) : null}
-          {importing ? (
-            <button
-              type="button"
-              className={primaryButtonClass}
-              disabled={busy || !reason.code || !csv.trim()}
-              onClick={() => void runImport()}
-            >
-              {busy ? 'Importing…' : 'Import prices'}
-            </button>
-          ) : null}
-          {removing ? (
-            <>
-              <p className="text-sm text-fg-strong">
-                Stop pricing {removing.name} in this list? Its past prices stay in the history.
-              </p>
-              <button
-                type="button"
-                className={primaryButtonClass}
-                disabled={busy || !reason.code}
-                onClick={() => void remove()}
-              >
+          <Notice message={message} />
+          <div className="flex flex-wrap gap-2">
+            {importing ? (
+              <button type="button" className={primaryButtonClass} disabled={busy || csv.trim() === ''} onClick={() => void runImport()}>
+                {busy ? 'Importing…' : 'Import prices'}
+              </button>
+            ) : null}
+            {removing === null ? null : (
+              <button type="button" className={primaryButtonClass} disabled={busy} onClick={() => void remove()}>
                 {busy ? 'Removing…' : 'Remove price'}
               </button>
-            </>
-          ) : null}
-          <button
-            type="button"
-            className={buttonClass}
-            onClick={() => {
-              setDraft(null);
-              setImporting(false);
-              setRemoving(null);
-            }}
-          >
-            Cancel
-          </button>
+            )}
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => {
+                setImporting(false);
+                setRemoving(null);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
         </div>
-      ) : null}
-
-      <Notice message={message} />
+      ) : (
+        <Notice message={message} />
+      )}
 
       <div>
         <label htmlFor={`${uid}-search`} className="sr-only">
@@ -491,147 +510,27 @@ export function PriceLinesPanel({
         />
       </div>
 
-      {loadError ? (
+      {loadError !== null ? (
         <p role="alert" className="text-sm text-red-700">
           {loadError}
         </p>
-      ) : !data ? (
+      ) : data === null ? (
         <p className="text-sm text-fg-muted">Loading…</p>
-      ) : data.rows.length === 0 ? (
-        <EmptyState title={search ? 'No prices match that search' : 'No prices in this list yet'}>
-          {search ? undefined : 'Add a price, or import a file of them.'}
-        </EmptyState>
+      ) : nothing ? (
+        <EmptyState title={search === '' ? 'No prices in this list yet' : 'No prices match that search'}>{search === '' ? 'Set a price for an item, or import a file of them.' : undefined}</EmptyState>
       ) : (
         <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[50rem] text-left text-sm">
-              <caption className="sr-only">Prices in this list</caption>
-              <thead className="border-b border-line text-xs text-fg-muted">
-                <tr>
-                  <th scope="col" className="py-2 pr-3">
-                    Product
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Unit
-                  </th>
-                  <th scope="col" className="py-2 pr-3 text-right">
-                    Standard
-                  </th>
-                  <th scope="col" className="py-2 pr-3 text-right">
-                    This list
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Breaks
-                  </th>
-                  <th scope="col" className="py-2 pr-3">
-                    Since
-                  </th>
-                  <th scope="col" className="py-2">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((l) => (
-                  <Fragment key={l.id}>
-                    <tr className="border-b border-line align-top">
-                      <th scope="row" className="py-2 pr-3 font-medium text-fg-strong">
-                        {l.name}
-                        <div className="text-xs font-normal text-fg-muted">{l.sku}</div>
-                      </th>
-                      <td className="py-2 pr-3 text-fg-muted">{l.unit}</td>
-                      <td className="py-2 pr-3 text-right text-fg-muted tabular-nums">
-                        {l.standardPrice == null ? '' : fmt(l.standardPrice)}
-                      </td>
-                      <td className="py-2 pr-3 text-right font-semibold text-fg-strong tabular-nums">
-                        {fmt(l.price)}
-                        {l.floorPrice != null ? (
-                          <div className="text-xs font-normal text-fg-muted">
-                            floor {fmt(l.floorPrice)}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="py-2 pr-3 text-xs text-fg">
-                        {l.tiers.length === 0
-                          ? ''
-                          : l.tiers.map((t) => `${t.fromQty}+: ${fmt(t.price)}`).join(' · ')}
-                        {l.lockedUntil ? (
-                          <div className="text-fg-muted">locked until {day(l.lockedUntil)}</div>
-                        ) : null}
-                      </td>
-                      <td className="py-2 pr-3 text-xs text-fg-muted">{day(l.validFrom)}</td>
-                      <td className="py-2">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          <button
-                            type="button"
-                            className={buttonClass}
-                            onClick={() => void showHistory(l)}
-                          >
-                            History
-                          </button>
-                          {editable ? (
-                            <>
-                              <button type="button" className={buttonClass} onClick={() => edit(l)}>
-                                Change
-                              </button>
-                              <button
-                                type="button"
-                                className={buttonClass}
-                                disabled={busy}
-                                onClick={() => {
-                                  setDraft(null);
-                                  setImporting(false);
-                                  setRemoving(l);
-                                }}
-                              >
-                                Remove
-                              </button>
-                            </>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                    {history?.productId === l.productId ? (
-                      <tr className="border-b border-line bg-surface-sunken">
-                        <td colSpan={7} className="px-3 py-2 text-xs">
-                          <p className="mb-1 font-semibold text-fg-strong">
-                            Every price {l.name} has had in this list
-                          </p>
-                          <ul className="space-y-0.5">
-                            {history.rows.map((h, i) => (
-                              <li key={i} className="tabular-nums">
-                                {fmt(h.price)} · from {day(h.validFrom)}
-                                {h.validTo ? ` to ${day(h.validTo)}` : ' until changed'}
-                              </li>
-                            ))}
-                          </ul>
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {table('Priced per the item’s own unit', ownRows)}
+          {table('Priced per carton, pack or another unit', unitRows)}
           {pages > 1 ? (
             <nav aria-label="Pages" className="flex items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
+              <button type="button" className={buttonClass} disabled={page <= 1} onClick={() => setPage(page - 1)}>
                 Previous
               </button>
               <span>
                 Page {page} of {pages}
               </span>
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={page >= pages}
-                onClick={() => setPage(page + 1)}
-              >
+              <button type="button" className={buttonClass} disabled={page >= pages} onClick={() => setPage(page + 1)}>
                 Next
               </button>
             </nav>

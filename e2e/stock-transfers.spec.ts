@@ -87,7 +87,7 @@ test.describe('moving stock between locations', () => {
     await expect(page.getByRole('alert').filter({ hasText: /Only 10/ }).first()).toBeVisible({ timeout: 30_000 });
     await countRow.getByLabel('Arriving of line 1').fill('6');
     await expect(page.getByText(/1 product is short by 4 units/)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('4 short')).toBeVisible();
+    await expect(countRow.getByText('4 short')).toBeVisible();
     await page.getByRole('button', { name: 'Record 6 units arriving' }).click();
     await expect(page.getByText(`Recorded. The stock is now at ${toCode}.`)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Partly received', { exact: true })).toBeVisible({ timeout: 30_000 });
