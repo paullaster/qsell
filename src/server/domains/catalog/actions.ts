@@ -277,7 +277,7 @@ export async function listItemTypesAction(): Promise<ItemType[]> {
 
 export async function createItemTypeAction(data: {
   name: string;
-  code: number;
+  code?: number | null;
   isSellable: boolean;
   defaultInventoryKind?: ItemType['defaultInventoryKind'];
   isDefault?: boolean;

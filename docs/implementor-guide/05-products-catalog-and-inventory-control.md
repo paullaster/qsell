@@ -389,3 +389,8 @@ A quantity on one line, and the stock of one product, may be up to **1,000,000,0
 | 3 | Execute Opening Balance Cutover via Stock Ledger Wizard. | On-hand quantities reflect physical counts accurately. | [ ] |
 | 4 | Perform a 2-step stock transfer from Warehouse to Retail Shop. | Stock moves to In-Transit upon dispatch, and to destination upon receipt. | [ ] |
 | 5 | Build a Kit Product and place a test order. | Master kit is sold; individual component stock quantities are deducted. | [ ] |
+
+
+### Business classification: tax authority code
+
+The **Tax authority code** on a business classification is optional. Leave it empty when the company does not send items to KRA eTIMS; any number of classifications may have no code. When a code is entered it must be a whole number that no other classification uses. A product of a classification with no code cannot be sent to eTIMS: the registration is refused with a message asking for the code to be added on the classification first. The code can be added or cleared later on the classification's edit screen.

@@ -31,9 +31,9 @@ export function ItemTypeCreateModal({ presentation }: { presentation: 'intercept
       return;
     }
 
-    const parsedCode = code.trim() === '' ? NaN : Number(code);
-    if (!Number.isInteger(parsedCode) || parsedCode < 0) {
-      setFormError('Enter the integer code assigned by the tax authority.');
+    const parsedCode = code.trim() === '' ? null : Number(code);
+    if (parsedCode !== null && (!Number.isInteger(parsedCode) || parsedCode < 0)) {
+      setFormError('Enter a whole number for the tax authority code, or leave it empty.');
       return;
     }
 
@@ -107,7 +107,7 @@ export function ItemTypeCreateModal({ presentation }: { presentation: 'intercept
 
         <div>
           <label className="mb-1 block text-[11px] font-semibold text-fg-muted">
-            Tax authority code *
+            Tax authority code
           </label>
           <input
             type="number"
@@ -115,12 +115,11 @@ export function ItemTypeCreateModal({ presentation }: { presentation: 'intercept
             step={1}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="e.g. 1"
-            required
+            placeholder="Optional"
             className="w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm text-fg-strong placeholder:text-fg-faint focus:border-indigo-500 focus:outline-none"
           />
           <p className="mt-1 text-[11px] text-fg-subtle">
-            Integer value provided by the tax authority for e-invoicing / compliance.
+            Whole number from the tax authority. Needed only to send items to eTIMS.
           </p>
         </div>
 

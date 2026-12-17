@@ -720,7 +720,7 @@ export class ProductImportService {
     const itemTypeByRef = new Map<string, ItemTypeRow>();
     for (const type of itemTypeRows) {
       itemTypeByRef.set(key(type.name), type);
-      itemTypeByRef.set(String(type.code), type);
+      if (type.code !== null) itemTypeByRef.set(String(type.code), type);
     }
     const taxByRef = new Map<string, TaxCategoryRow>();
     for (const tax of taxRows) {

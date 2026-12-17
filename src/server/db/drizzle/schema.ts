@@ -3885,14 +3885,14 @@ export const categories = pgTable(
 
 /**
  * User-defined item classification (raw material, finished good, service…).
- * `code` is the integer code from the tax authority and is required for
- * tax compliance, so it is unique.
+ * `code` is the integer code from the tax authority. It is optional (eTIMS
+ * needs it, nothing else does) and unique when given.
  */
 export const itemTypes = pgTable(
   'item_types',
   {
     id: text('id').primaryKey(),
-    code: integer('code').notNull(),
+    code: integer('code'),
     name: text('name').notNull(),
     /** Non-sellable types (raw materials) must not carry a selling price. */
     isSellable: boolean('is_sellable').notNull().default(true),

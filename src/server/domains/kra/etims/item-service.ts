@@ -659,6 +659,12 @@ export class EtimsItemService {
         'The product has no tax category with an eTIMS code. Map one under Tax Classification.',
       );
     }
+    if (row.itemTypeCode === null) {
+      throw new EtimsItemError(
+        'ITEM_TYPE_INVALID',
+        'The business classification has no tax authority code. Add it on the classification before sending this item to eTIMS.',
+      );
+    }
     const itemTypeCode = String(row.itemTypeCode);
     if (!ELIGIBLE_ITEM_TYPE_CODES.includes(itemTypeCode)) {
       throw new EtimsItemError(

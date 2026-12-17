@@ -170,6 +170,17 @@ describe.skipIf(!has(url))('classification and its products stay in step (databa
     await expect(CatalogService.updateItemType(two.id, { name: '  ' })).rejects.toThrow('Give the business classification a name.');
   });
 
+  it('lets a classification be saved without a tax authority code, any number of times, and refuses a fractional one', async () => {
+    const a = await CatalogService.createItemType({ name: `No code A ${Date.now()}`, isSellable: true });
+    const b = await CatalogService.createItemType({ name: `No code B ${Date.now()}`, code: null, isSellable: true });
+    expect(a.code).toBeNull();
+    expect(b.code).toBeNull();
+    const withCode = await CatalogService.updateItemType(a.id, { code: 987654 });
+    expect(withCode.code).toBe(987654);
+    expect((await CatalogService.updateItemType(a.id, { code: null })).code).toBeNull();
+    await expect(CatalogService.updateItemType(a.id, { code: 1.5 })).rejects.toThrow('whole-number code');
+  });
+
   it('the web shop shows only what is sold and shown; staff and quotes still see a product kept off the shop', async () => {
     const type = await classification();
     const shown = await make(type.id, 'W1');

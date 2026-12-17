@@ -25,8 +25,8 @@ export interface Category {
 /** User-defined item classification (raw material, finished good, etc.). */
 export interface ItemType {
   id: string;
-  /** Integer code from the tax authority (tax compliance / e-invoicing) */
-  code: number;
+  /** Integer code from the tax authority (tax compliance / e-invoicing); null when not given. */
+  code: number | null;
   name: string;
   isSellable: boolean;
   /** How a new product of this classification is stocked; the product keeps its own copy. */
@@ -72,7 +72,7 @@ export interface Product {
   hsCode?: string | null;
   itemTypeId: string;
   itemTypeName: string;
-  itemTypeCode: number;
+  itemTypeCode: number | null;
   /** Inventory behavior contract; separate from the seller-defined item classification above. */
   inventoryKind?: InventoryKind;
   /** Sold to customers at all (web shop, quotes, orders, invoices). Follows the business classification; set by the database, not by hand. */
