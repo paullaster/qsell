@@ -17,6 +17,10 @@ export const COUNT_MODES = ['cycle', 'full', 'bin'] as const;
 export type CountMode = (typeof COUNT_MODES)[number];
 
 export const MAX_DOCUMENT_LINES = 500;
+/** The most products one transfer holds: a stated safety limit far above any real transfer. */
+export const MAX_TRANSFER_LINES = 50_000;
+/** A transfer with more products than this is worked on a page at a time and as a whole, never with a box for every product. */
+export const FEW_TRANSFER_LINES = 100;
 
 /** Rounds to thousandths; adding zero turns a negative zero into zero. */
 const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
@@ -89,7 +93,7 @@ const wholeThousandths = (n: number): boolean => Math.abs(n * 1000 - Math.round(
 /** Checks the lines of a transfer as typed: some, no product twice, each a positive quantity of at most three decimals. */
 export function checkTransferLines(raw: unknown): CheckedLines {
   if (!Array.isArray(raw) || raw.length === 0) return { ok: false, error: 'Add at least one product to move.' };
-  if (raw.length > MAX_DOCUMENT_LINES) return { ok: false, error: `A transfer can have at most ${String(MAX_DOCUMENT_LINES)} lines.` };
+  if (raw.length > MAX_TRANSFER_LINES) return { ok: false, error: `A transfer can have at most ${MAX_TRANSFER_LINES.toLocaleString('en-KE')} lines.` };
   const seen = new Set<string>();
   const lines: { productId: string; quantity: number }[] = [];
   for (const entry of raw as (QuantityLineInput | null)[]) {

@@ -2031,6 +2031,13 @@
       "when": 1797535530241,
       "tag": "0289_item_type_code_optional",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1797546045896,
+      "tag": "0290_transfer_arriving_count",
+      "breakpoints": true
     }
   ]
 }

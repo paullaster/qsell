@@ -38,6 +38,7 @@ const DOCUMENT_HINTS: Record<PrintDocument, string> = {
   payment_receipt: 'The receipt for money received against invoices or on account.',
   credit_note: 'What a customer is credited for goods returned or a price put right.',
   return_note: 'The record that goes with returned goods.',
+  stock_transfer: 'The note that travels with stock moved between two places.',
   delivery_note: 'Travels with the goods and is signed on delivery.',
 };
 

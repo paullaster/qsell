@@ -1,6 +1,5 @@
 'use client';
 
-import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
@@ -8,19 +7,18 @@ import { useRouter } from 'next/navigation';
 import {
   approveStockTransferAction,
   cancelStockTransferAction,
-  receiveStockTransferAction,
+  receiveCountedAction,
   requestStockTransferAction,
-  resolveStockTransferAction,
   shipStockTransferAction,
   type stockTransferAction,
   type TransferDetail,
 } from '@/server/domains/stock/transfer-actions';
 import { TransferForm } from './TransferForm';
+import { TransferLines } from './TransferLines';
+import { TransferReceiving } from './TransferReceiving';
 import { makeTransferPickListAction } from '@/server/domains/stock/task-actions';
-import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Field, LoadFailed, Message, PageHeader, Chip, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
-import { TRANSFER_STATE_WORDS, isTransferState } from '@/lib/stock-documents';
-import type { Choice } from '@/lib/payment-options';
+import { FEW_TRANSFER_LINES, TRANSFER_STATE_WORDS, isTransferState } from '@/lib/stock-documents';
 
 const number = (text: string): number => (text.trim() === '' ? 0 : Number(text.trim()));
 
@@ -41,15 +39,13 @@ function Detail({ t }: { t: TransferDetail }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [reason, setReason] = useState('');
-  const [ship, setShip] = useState<Quantities>(() => Object.fromEntries(t.lines.map((l) => [l.id, String(l.quantity)])));
-  const [arrived, setArrived] = useState<Quantities>(() => Object.fromEntries(t.lines.map((l) => [l.id, l.inTransit > 0 ? String(l.inTransit) : ''])));
-  const [lost, setLost] = useState<Quantities>({});
-  const [settlement, setSettlement] = useState<Choice | null>(null);
-  const [why, setWhy] = useState('');
+  // Only what the person has typed is kept; the rest follows the transfer as it stands, so a draft filled in after this page opened still shows its quantities.
+  const [ship, setShip] = useState<Quantities>({});
 
   const words = isTransferState(t.state) ? TRANSFER_STATE_WORDS[t.state] : { label: t.state, tone: 'gray' as const };
   const onItsWay = t.state === 'shipped' || t.state === 'partly_received';
   const waitingToSend = t.state === 'requested' || t.state === 'approved';
+  const many = t.lineCount > FEW_TRANSFER_LINES;
   const needsApprovalFirst = t.approvalRequired && t.state === 'requested';
 
   const pickList = async () => {
@@ -76,10 +72,9 @@ function Detail({ t }: { t: TransferDetail }) {
       setNotice({ kind: 'error', text: res.error ?? 'Something went wrong. Please try again.' });
     }
   };
-  const entries = (q: Quantities) => t.lines.map((l) => ({ lineId: l.id, quantity: number(q[l.id] ?? '') })).filter((e) => e.quantity !== 0);
 
   return (
-    <div className="max-w-5xl space-y-5">
+    <div className="w-full space-y-5">
       <PageHeader
         title={`Transfer ${t.number}`}
         intro={
@@ -91,9 +86,17 @@ function Detail({ t }: { t: TransferDetail }) {
           </span>
         }
         actions={
-          <Link href="/admin/inventory/transfers" className={buttonClass}>
-            All transfers
-          </Link>
+          <>
+            <a href={`/api/admin/inventory/transfers/${t.id}/note?inline=1`} target="_blank" rel="noreferrer" className={primaryClass}>
+              Print the note
+            </a>
+            <a href={`/api/admin/inventory/transfers/${t.id}/note`} className={buttonClass}>
+              Download PDF
+            </a>
+            <Link href="/admin/inventory/transfers" className={buttonClass}>
+              All transfers
+            </Link>
+          </>
         }
       />
       <Message notice={notice} />
@@ -102,7 +105,7 @@ function Detail({ t }: { t: TransferDetail }) {
       {editing && t.may.request ? (
         <section className={`${cardClass} space-y-3`} aria-label="Change the transfer">
           <TransferForm
-            draft={{ id: t.id, version: t.version, from: { id: t.fromLocation.id, label: `${t.fromLocation.code} · ${t.fromLocation.name}` }, to: { id: t.toLocation.id, label: `${t.toLocation.code} · ${t.toLocation.name}` }, note: t.note, lines: t.lines.map((l) => ({ productId: l.productId, productLabel: l.productName, quantity: l.quantity })) }}
+            draft={{ id: t.id, version: t.version, from: { id: t.fromLocation.id, label: `${t.fromLocation.code} · ${t.fromLocation.name}` }, to: { id: t.toLocation.id, label: `${t.toLocation.code} · ${t.toLocation.name}` }, note: t.note }}
             onCancel={() => setEditing(false)}
             onSaved={() => {
               setEditing(false);
@@ -113,13 +116,21 @@ function Detail({ t }: { t: TransferDetail }) {
         </section>
       ) : null}
 
-      <DocumentLines
-        label="Products on the transfer"
-        numbered={false}
-        money={(n) => String(n)}
-        extraColumns={[...(sentShown ? ['Sent'] : []), ...(t.lines.some((l) => l.receivedQuantity > 0) ? ['Received'] : []), ...(t.lines.some((l) => l.writtenOffQuantity > 0) ? ['Lost'] : []), ...(t.lines.some((l) => l.returnedQuantity > 0) ? ['Sent back'] : []), ...(t.lines.some((l) => l.inTransit > 0) ? ['On its way'] : [])]}
-        lines={t.lines.map((l) => ({ name: l.productName, quantity: String(l.quantity), unit: l.unit, extras: [...(sentShown ? [String(l.shippedQuantity)] : []), ...(t.lines.some((x) => x.receivedQuantity > 0) ? [l.receivedQuantity > 0 ? String(l.receivedQuantity) : ''] : []), ...(t.lines.some((x) => x.writtenOffQuantity > 0) ? [l.writtenOffQuantity > 0 ? String(l.writtenOffQuantity) : ''] : []), ...(t.lines.some((x) => x.returnedQuantity > 0) ? [l.returnedQuantity > 0 ? String(l.returnedQuantity) : ''] : []), ...(t.lines.some((x) => x.inTransit > 0) ? [l.inTransit > 0 ? String(l.inTransit) : ''] : [])] }))}
-      />
+      {onItsWay && t.may.receive ? (
+        <section aria-label="Count what arrived" className="space-y-2">
+          <TransferReceiving
+            key={`${t.state}-${String(t.version)}`}
+            t={t}
+            busy={busy}
+            onRecord={(choice, reason) => void run(receiveCountedAction(t.id, choice, reason), choice === 'leave' ? `Recorded. The stock is now at ${t.toLocation.code}.` : 'Recorded and settled.')}
+          />
+        </section>
+      ) : (
+        <section aria-label="Products on the transfer" className="space-y-2">
+          <h3 className="text-sm font-bold text-fg-strong">Products on the transfer</h3>
+          <TransferLines key={`${t.state}-${String(t.version)}`} id={t.id} editable={t.state === 'draft' && t.may.request} moved={sentShown} from={{ id: t.fromLocation.id, label: t.fromLocation.name }} to={{ id: t.toLocation.id, label: t.toLocation.name }} />
+        </section>
+      )}
 
       {t.state === 'draft' && t.may.request ? (
         <section className={`${cardClass} flex flex-wrap items-center gap-2`} aria-label="Next steps">
@@ -146,60 +157,22 @@ function Detail({ t }: { t: TransferDetail }) {
         <section className={`${cardClass} space-y-3`} aria-label="Send the stock">
           <h3 className="text-sm font-bold text-fg-strong">Send the stock</h3>
           <p className="text-xs text-fg-muted">The stock leaves {t.fromLocation.code} now and is on its way until it is received. Send less than was asked for if that is all you have.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {t.lines.map((l) => (
-              <Field key={l.id} id={`${uid}-ship-${l.id}`} label={`Send: ${l.productName}`} hint={`Asked for ${String(l.quantity)}`}>
-                <input id={`${uid}-ship-${l.id}`} inputMode="decimal" value={ship[l.id] ?? ''} onChange={(e) => setShip((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} autoComplete="off" />
-              </Field>
-            ))}
-          </div>
+          {many ? (
+            <p className="text-sm text-fg">All {t.lineCount.toLocaleString('en-KE')} products are sent as asked for. To send less of some, change their quantities on the draft first.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {t.lines.map((l) => (
+                <Field key={l.id} id={`${uid}-ship-${l.id}`} label={`Send: ${l.productName}`} hint={`Asked for ${String(l.quantity)} ${l.unit}`.trim()}>
+                  <input id={`${uid}-ship-${l.id}`} inputMode="decimal" value={ship[l.id] ?? String(l.quantity)} onChange={(e) => setShip((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} autoComplete="off" />
+                </Field>
+              ))}
+            </div>
+          )}
           <button type="button" className={buttonClass} disabled={busy} onClick={() => void pickList()}>
             Make the pick list
           </button>
-          <button type="button" className={primaryClass} disabled={busy} onClick={() => void run(shipStockTransferAction(t.id, t.lines.map((l) => ({ lineId: l.id, quantity: number(ship[l.id] ?? '') }))), 'Sent. The stock is on its way.')}>
+          <button type="button" className={primaryClass} disabled={busy} onClick={() => void run(shipStockTransferAction(t.id, many ? undefined : t.lines.map((l) => ({ lineId: l.id, quantity: number(ship[l.id] ?? String(l.quantity)) }))), 'Sent. The stock is on its way.')}>
             Send the stock
-          </button>
-        </section>
-      ) : null}
-
-      {onItsWay && t.may.receive ? (
-        <section className={`${cardClass} space-y-3`} aria-label="Record what arrived">
-          <h3 className="text-sm font-bold text-fg-strong">Record what arrived</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {t.lines.filter((l) => l.inTransit > 0).map((l) => (
-              <Field key={l.id} id={`${uid}-got-${l.id}`} label={`Arrived: ${l.productName}`} hint={`${String(l.inTransit)} still on its way`}>
-                <input id={`${uid}-got-${l.id}`} inputMode="decimal" value={arrived[l.id] ?? ''} onChange={(e) => setArrived((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} autoComplete="off" />
-              </Field>
-            ))}
-          </div>
-          <button type="button" className={primaryClass} disabled={busy} onClick={() => void run(receiveStockTransferAction(t.id, entries(arrived)), `Recorded. The stock is now at ${t.toLocation.code}.`)}>
-            Record what arrived
-          </button>
-        </section>
-      ) : null}
-
-      {onItsWay && t.may.ship ? (
-        <section className={`${cardClass} space-y-3`} aria-label="Stock that did not arrive">
-          <h3 className="text-sm font-bold text-fg-strong">Stock that did not arrive</h3>
-          <p className="text-xs text-fg-muted">If some of it is not coming, say what became of it. Lost stock is written off and the books record the loss; stock sent back returns to {t.fromLocation.code}.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {t.lines.filter((l) => l.inTransit > 0).map((l) => (
-              <Field key={l.id} id={`${uid}-lost-${l.id}`} label={`Not arriving: ${l.productName}`} hint={`Up to ${String(l.inTransit)}`}>
-                <input id={`${uid}-lost-${l.id}`} inputMode="decimal" value={lost[l.id] ?? ''} onChange={(e) => setLost((q) => ({ ...q, [l.id]: e.target.value }))} className={fieldClass} autoComplete="off" />
-              </Field>
-            ))}
-          </div>
-          <ChoicePicker label="What became of it" source="stock-transfer-settlements" choice={settlement} onChoice={setSettlement} placeholder="Lost, or sent back" />
-          <Field id={`${uid}-why`} label="Why" hint="Required.">
-            <input id={`${uid}-why`} value={why} onChange={(e) => setWhy(e.target.value)} className={fieldClass} autoComplete="off" maxLength={300} />
-          </Field>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={busy}
-            onClick={() => void run(resolveStockTransferAction(t.id, entries(lost).map((e) => ({ ...e, action: settlement?.id ?? '' })), why), 'Settled.')}
-          >
-            Settle this stock
           </button>
         </section>
       ) : null}

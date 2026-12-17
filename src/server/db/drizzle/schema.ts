@@ -5113,6 +5113,8 @@ export const stockDocumentLines = pgTable(
     receivedQuantity: quantity('received_quantity').notNull().default(0),
     writtenOffQuantity: quantity('written_off_quantity').notNull().default(0),
     returnedQuantity: quantity('returned_quantity').notNull().default(0),
+    /** A transfer on its way: how much of what is still on its way has been counted as arrived, kept until the count is recorded. Empty means not counted, which is taken as all of it. */
+    arrivingQuantity: quantity('arriving_quantity'),
     /** The cost the goods carry, frozen when the transfer ships or the count posts. */
     unitCost: numeric('unit_cost', { precision: 14, scale: 4 }).notNull().default('0'),
     expectedQuantity: quantity('expected_quantity'),
@@ -5154,6 +5156,7 @@ export const stockDocumentLines = pgTable(
       sql`${t.quantity} >= 0 AND ${t.shippedQuantity} >= 0 AND ${t.receivedQuantity} >= 0 AND ${t.writtenOffQuantity} >= 0 AND ${t.returnedQuantity} >= 0`,
     ),
     check('stock_document_lines_shipped_chk', sql`${t.shippedQuantity} <= ${t.quantity}`),
+    check('stock_document_lines_arriving_chk', sql`${t.arrivingQuantity} IS NULL OR ${t.arrivingQuantity} >= 0`),
     check(
       'stock_document_lines_accounted_chk',
       sql`${t.receivedQuantity} + ${t.writtenOffQuantity} + ${t.returnedQuantity} <= ${t.shippedQuantity}`,
