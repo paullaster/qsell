@@ -6,6 +6,9 @@ import { readPriceLinesCsv } from '@/lib/price-lines-csv';
 import { priceOfOneTyped } from '@/lib/unit-prices';
 import { roundQty } from '@/lib/decimal';
 import { effectiveStandardPrice } from '@/lib/standard-price';
+import { readPriceLineFilter } from '@/lib/price-line-register';
+import { listPriceLines, priceLineTotals, type PriceLineRow, type PriceLineTotals } from './price-line-register';
+import { canPermission } from '@/server/domains/access-control/guard';
 import { revalidatePath } from 'next/cache';
 import { eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
@@ -981,5 +984,26 @@ export async function priceItemFactsAction(listId: string, productId: string): P
           }),
       ],
     };
+  });
+}
+
+const objectOfInput = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
+
+/** A page of the prices in a list, piece prices and carton prices together, for what was asked. The request is untrusted and read again here. */
+export async function priceLineRegisterAction(listId: string, input: unknown): Promise<PricingResult<{ rows: PriceLineRow[]; nextCursor: string | null; exportFiles: boolean }>> {
+  return run('pricing:read', async ({ companyId }) => {
+    await getContainer().pricingConfig.getList(companyId, listId);
+    const raw = objectOfInput(input);
+    const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
+    const page = await listPriceLines(drizzleDb, listId, readPriceLineFilter(raw), cursor);
+    return { rows: page.rows, nextCursor: page.next, exportFiles: await canPermission('reports:export') };
+  });
+}
+
+/** The figures over everything a request for the prices in a list matches. */
+export async function priceLineTotalsAction(listId: string, input: unknown): Promise<PricingResult<PriceLineTotals>> {
+  return run('pricing:read', async ({ companyId }) => {
+    await getContainer().pricingConfig.getList(companyId, listId);
+    return await priceLineTotals(drizzleDb, listId, readPriceLineFilter(objectOfInput(input)));
   });
 }

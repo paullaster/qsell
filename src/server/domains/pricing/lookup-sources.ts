@@ -3,6 +3,7 @@ import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-uni
 import { categories, currencies, customerGroups, products } from '@/server/db/drizzle/schema';
 import { PACKAGE_AUDIENCE_CHOICES, PACKAGE_ORDER_MODE_CHOICES, PACKAGE_PRICING_CHOICES, PACKAGE_SLOT_SOURCE_CHOICES, PACKAGE_SHORT_STOCK_CHOICES, PACKAGE_SPLIT_CHOICES, type PackageChoice } from '@/lib/package-choices';
 import { acceptFilters, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
+import { PRICE_LINE_SORTS } from '@/lib/price-line-register';
 
 const fixed = (key: string, choices: readonly PackageChoice[]): LookupSource =>
   staticSource({
@@ -30,6 +31,16 @@ const priceListCurrencies = tableSource({
     return [eq(currencies.isEnabled, true)];
   },
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.name), badge: row.isBase === true ? 'Base currency' : null }),
+});
+
+/** The orders the prices of a list can be shown in. */
+const priceLineSorts = staticSource({
+  key: 'price-line-sorts',
+  permission: 'pricing:read',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return Object.entries(PRICE_LINE_SORTS).map(([id, label]) => ({ id, label, description: null }));
+  },
 });
 
 /** Products that can be made into a package: sold on their own, not themselves a part that only packages sell. */
@@ -114,6 +125,7 @@ const packageCustomerGroups = tableSource({
 
 export const PRICING_LOOKUP_SOURCES: LookupSource[] = [
   priceListCurrencies,
+  priceLineSorts,
   fixed('package-pricing-modes', PACKAGE_PRICING_CHOICES),
   fixed('package-short-stock-modes', PACKAGE_SHORT_STOCK_CHOICES),
   fixed('package-split-methods', PACKAGE_SPLIT_CHOICES),

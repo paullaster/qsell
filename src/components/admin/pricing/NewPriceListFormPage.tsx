@@ -7,7 +7,7 @@ import { PageHeader } from '../approvals/shared';
 import { PriceListForm } from './PriceListForm';
 
 /** A new price list, on a page of its own: saved as a draft, then opened to add prices and put in force. */
-export function NewPriceListClient({ lookups }: { lookups: PricingLookups }) {
+export function NewPriceListFormPage({ lookups }: { lookups: PricingLookups }) {
   const router = useRouter();
   return (
     <div className="w-full space-y-5">

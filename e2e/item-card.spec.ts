@@ -30,7 +30,7 @@ test.describe('the item card', () => {
     await expect(page.locator('[data-box="ic-coverage"]')).toContainText('It is on no price list');
   });
 
-  test('shows the selling, standard and cost prices, and the prices of a branch and of a route', async ({ page }) => {
+  test('shows the selling, standard and cost prices, and every price list that prices the item', async ({ page }) => {
     test.slow();
     await open(page, '/admin/products', 'Product Catalog Master');
     const link = page.getByRole('link', { name: 'Open the item card of Place tea' });
@@ -42,10 +42,14 @@ test.describe('the item card', () => {
     await expect(figure('Standard price')).toContainText('110.00');
     await expect(figure('Cost price')).toContainText('50.00');
 
-    const branch = prices.locator('[data-place-price="E2E-BRANCH-PRICE"]');
+    // Every price list that prices the item, whoever it is for, with its unit, currency and tax said.
+    await expect(prices.getByRole('heading', { name: 'Prices in price lists' })).toBeVisible();
+    const branch = prices.locator('[data-row]:visible').filter({ hasText: 'E2E-BRANCH-PRICE' });
     await expect(branch).toContainText('Branch');
     await expect(branch).toContainText('125.00');
-    const route = prices.locator('[data-place-price="E2E-ROUTE-PRICE"]');
+    await expect(branch).toContainText('KES');
+    await expect(branch).toContainText(/with tax|before tax/);
+    const route = prices.locator('[data-row]:visible').filter({ hasText: 'E2E-ROUTE-PRICE' });
     await expect(route).toContainText('Route E2E Kisumu round');
     await expect(route).toContainText('120.00');
 
@@ -377,7 +381,7 @@ test.describe('the item card', () => {
     await form.getByLabel(/^KES per BOX/).fill('2300');
     await pick(page, form.getByRole('combobox', { name: /Reason/ }), 'a', /./);
     await form.getByRole('button', { name: 'Save price' }).click();
-    const row = page.locator('[data-price-line="E2E-CARDTEA:BOX"]:visible');
+    const row = page.locator('[data-row]:visible').filter({ hasText: 'E2E-CARDTEA' }).filter({ hasText: 'BOX' });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('BOX');
     await expect(row).toContainText('holds 12');
@@ -388,7 +392,7 @@ test.describe('the item card', () => {
 
     await row.getByRole('button', { name: 'Remove' }).click();
     await pick(page, page.getByRole('combobox', { name: /Reason/ }), 'a', /./);
-    await page.getByRole('button', { name: 'Remove price' }).click();
+    await page.getByRole('button', { name: 'Remove from this list' }).click();
     await expect(row).toHaveCount(0, { timeout: 30_000 });
   });
 
