@@ -13,6 +13,8 @@ import type {
   LocationStockRow,
   MovementPage,
   OnOrderRow,
+  TransitSummary,
+  TransitTransferPage,
 } from '@/lib/item-card';
 import type { ItemPrices } from '@/lib/item-prices';
 import { ItemFacts } from './facts';
@@ -60,6 +62,17 @@ export async function itemHeaderAction(id: unknown): Promise<SettingsResult<Item
 
 export async function itemLocationsAction(id: unknown): Promise<SettingsResult<LocationStockRow[]>> {
   return await read('inventory:read', async (f, c) => await f.locations(c, itemId(id)));
+}
+
+/** What is on its way for the item, over every transfer. */
+export async function itemTransitAction(id: unknown): Promise<SettingsResult<TransitSummary>> {
+  return await read('inventory:read', async (f, c) => await f.transit(c, itemId(id)));
+}
+
+/** The transfers that carried the item, newest first: the ones still on their way, or every one. Pass the cursor an answer gave to carry on. */
+export async function itemTransfersAction(id: unknown, scope: unknown, cursor?: unknown): Promise<SettingsResult<TransitTransferPage>> {
+  const after = typeof cursor === 'string' && cursor.length > 0 && cursor.length <= 200 ? cursor : null;
+  return await read('inventory:read', async (f, c) => await f.transfers(c, itemId(id), scope === 'all' ? 'all' : 'open', after));
 }
 
 export async function itemBinsAction(id: unknown): Promise<SettingsResult<BinStockRow[]>> {

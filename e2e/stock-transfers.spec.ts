@@ -9,7 +9,7 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(() => setLedger('on'));
 test.afterAll(() => setLedger('off'));
 
-const row = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
+const listed = (page: Page, text: string) => page.locator('[data-row]:visible').filter({ hasText: text });
 
 test.describe('moving stock between locations', () => {
   test('a transfer is made, sent, received in two parts and the rest settled, and the screens fit every width', async ({ page }, testInfo) => {
@@ -79,6 +79,15 @@ test.describe('moving stock between locations', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
+    // The item card says what is on its way, as one line, with the transfer behind it; no place of its own is listed for the transfer.
+    const card = await page.context().newPage();
+    await card.goto(`/admin/products/${product.id}/card`);
+    const transit = card.locator('[data-box="ic-transit"]');
+    await expect(transit).toContainText(/10\s+\S* ?on its way, in 1 transfer/, { timeout: 90_000 });
+    await expect(transit.locator('[data-row]:visible').first()).toContainText('TRF-');
+    await expect(card.locator('[data-box="ic-locations"]')).not.toContainText('In transit TRF-');
+    await card.close();
+
     // What arrived is counted on the line. More than is on its way is refused; part of it works and is recorded.
     const counting = page.getByRole('region', { name: 'Count what arrived' });
     const countRow = page.locator('[data-line]:visible').first();
@@ -112,10 +121,40 @@ test.describe('moving stock between locations', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
-    // It is in the list, and the list can be searched by number.
+    // It is in the list, with figures over the whole list, quick views, filters, dates and downloads.
     await open(page, '/admin/inventory/transfers', /Stock transfers/);
-    await expect(row(page, toCode).first()).toBeVisible({ timeout: 60_000 });
-    await expect(row(page, toCode).first()).toContainText('Closed, some stock lost or sent back');
+    await expect(page.getByRole('group', { name: 'Quick views' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByLabel('Figures for this list')).toContainText('Waiting to be sent');
+    await page.getByRole('searchbox', { name: 'Search' }).fill(toCode);
+    await expect(listed(page, toCode).first()).toBeVisible({ timeout: 60_000 });
+    await expect(listed(page, toCode).first()).toContainText('Closed, some stock lost or sent back');
+    await expect(listed(page, toCode).first()).toContainText('MAIN');
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    // A quick view narrows: this one is closed, not on its way, so it leaves.
+    await page.getByRole('button', { name: 'On its way', exact: true }).click();
+    await expect(listed(page, toCode)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText('No transfer matches that.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear all' }).click();
+
+    // A date range in the business's days: nothing was sent after today, so a start tomorrow finds nothing.
+    await page.getByRole('searchbox', { name: 'Search' }).fill(toCode);
+    await page.getByRole('button', { name: 'More filters' }).click();
+    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    await page.getByLabel('Sent from', { exact: true }).fill(tomorrow);
+    await expect(listed(page, toCode)).toHaveCount(0, { timeout: 30_000 });
+    await page.getByLabel('Sent from', { exact: true }).fill('');
+    await expect(listed(page, toCode).first()).toBeVisible({ timeout: 30_000 });
+
+    // The list can be downloaded as it stands.
+    const csv = page.getByTestId('transfer-download-csv');
+    await expect(csv).toBeVisible();
+    const file = await page.request.get((await csv.getAttribute('href')) ?? '');
+    expect(file.status()).toBe(200);
+    expect(file.headers()['content-type']).toContain('text/csv');
+    expect(await file.text()).toContain(toCode);
   });
 
   test('a transfer can be cancelled before it is sent, with a reason', async ({ page }, testInfo) => {

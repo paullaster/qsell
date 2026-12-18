@@ -51,7 +51,7 @@ function MatrixView({ first }: { first: First }) {
     <div className="w-full space-y-5">
       <PageHeader
         title="Stock by location"
-        intro="How much of each product is held where. On hand is what is physically there; promised is what is held for customers' orders. The total counts every location."
+        intro="How much of each product is held where. On hand is what is physically there; promised is what is held for customers' orders. The total counts every location and what is on its way."
         actions={
           <Link href="/admin/inventory/transfers/new" className={buttonClass}>
             Transfer stock
@@ -102,6 +102,7 @@ function MatrixView({ first }: { first: First }) {
                   <span className="font-mono">{c.code}</span>
                 </th>
               ))}
+              <th scope="col" className="border-b border-line p-2 text-right">On its way</th>
               <th scope="col" className="border-b border-line p-2 text-right">Total</th>
             </tr>
           </thead>
@@ -121,6 +122,15 @@ function MatrixView({ first }: { first: First }) {
                     </td>
                   );
                 })}
+                <td className="border-b border-line p-2 text-right tabular-nums">
+                  {r.onItsWay === 0 ? (
+                    <span className="text-fg-muted">·</span>
+                  ) : (
+                    <Link href={`/admin/products/${encodeURIComponent(r.productId)}/card#ic-transit`} className="text-indigo-700 hover:underline" aria-label={`${figure(r.onItsWay)} of ${r.name} on its way: see the transfers`}>
+                      {figure(r.onItsWay)}
+                    </Link>
+                  )}
+                </td>
                 <td className="border-b border-line p-2 text-right font-semibold tabular-nums">
                   {figure(r.total)}
                   {r.totalReserved > 0 ? <span className="block text-[11px] font-normal text-amber-700">{figure(r.totalReserved)} promised</span> : null}
@@ -146,6 +156,14 @@ function MatrixView({ first }: { first: First }) {
                   </li>,
                 ];
               })}
+              {r.onItsWay === 0 ? null : (
+                <li className="flex justify-between gap-3">
+                  <Link href={`/admin/products/${encodeURIComponent(r.productId)}/card#ic-transit`} className="text-indigo-700 hover:underline">
+                    On its way
+                  </Link>
+                  <span className="tabular-nums">{figure(r.onItsWay)}</span>
+                </li>
+              )}
               <li className="flex justify-between gap-3 border-t border-line pt-1 font-semibold">
                 <span>Total</span>
                 <span className="tabular-nums">{figure(r.total)}</span>

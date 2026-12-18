@@ -24,6 +24,7 @@ import {
 } from '@/lib/bins';
 import { LOCATION_KINDS, isSalesChannel } from '@/lib/stock';
 import { drizzleDb } from '@/server/db/drizzle/client';
+import { TRANSFER_SORTS } from '@/lib/transfer-register';
 import { unitsOfItem as unitsOfProduct } from '@/server/domains/vendors/po-units';
 import { MOVE_KINDS, MOVE_WORDS } from '@/lib/stock-moves';
 import {
@@ -192,6 +193,15 @@ const transferStates = staticSource({
       label: TRANSFER_STATE_WORDS[s].label,
       description: null,
     }));
+  },
+});
+
+const transferSorts = staticSource({
+  key: 'stock-transfer-sorts',
+  permission: 'stock:read',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return Object.entries(TRANSFER_SORTS).map(([id, label]) => ({ id, label, description: null }));
   },
 });
 
@@ -646,6 +656,7 @@ const saleBatches = tableSource({
 export const STOCK_LOOKUP_SOURCES: LookupSource[] = [
   itemUnits,
   transferUnits,
+  transferSorts,
   saleBatches,
   moveKinds,
   locations,

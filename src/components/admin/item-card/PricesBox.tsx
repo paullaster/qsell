@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { use } from 'react';
-import { marginOn, placeWords, type ItemPrices } from '@/lib/item-prices';
+import { marginOn, type ItemPrices, type ListPrice } from '@/lib/item-prices';
 import { useDate } from '@/components/business-time';
 import { Chip, LoadFailed, money } from '@/components/ui/screen-kit';
+import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import type { Answer } from './boxes';
 
 const percent = (value: number | null): string => (value === null ? '' : `${String(value)}%`);
@@ -49,61 +50,112 @@ export function PricesBox({ answer }: { answer: Answer<ItemPrices> }) {
           ? ''
           : ` The shop shows ${money(String(p.compareAt))} crossed out beside the price.`}
       </p>
-      <div>
-        <h4 className="text-xs font-semibold text-fg">Prices at particular branches and routes</h4>
-        {p.places.length === 0 ? (
-          <p className="mt-1 text-sm text-fg-muted">
-            No branch or route has a price of its own for this item.
-          </p>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h4 className="text-xs font-semibold text-fg">Prices in price lists</h4>
+          <Link href="/admin/pricing/check" className="text-xs text-indigo-700 hover:underline dark:text-indigo-300">
+            Check the price of a sale
+          </Link>
+        </div>
+        <p className="text-xs text-fg-muted">Every list that gives this item a price, for any customer, group, branch, route, channel or contract, and by the carton as well as by the piece. When a sale fits several, the most specific list wins.</p>
+        {p.lists.length === 0 ? (
+          <p className="text-sm text-fg-muted">This item is in no price list, so it sells at its standard price everywhere.</p>
         ) : (
-          <ul className="mt-1 divide-y divide-line" aria-label="Branch and route prices">
-            {p.places.map((l) => {
-              const margin = marginOn(l.price, p.cost, p.taxRate, l.taxInclusive);
-              return (
-                <li
-                  key={l.listId}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm"
-                  data-place-price={l.listCode}
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-fg-strong">{placeWords(l)}</p>
-                    <p className="text-xs text-fg-muted">
-                      <Link
-                        href={`/admin/pricing/lists/${l.listId}`}
-                        className="text-indigo-700 hover:underline dark:text-indigo-300"
-                      >
-                        {l.listName}
-                      </Link>
-                      <span className="ml-2 font-mono text-[11px]">{l.listCode}</span>
-                      {l.otherLimits.length === 0 ? '' : ` · ${l.otherLimits.join(' · ')}`}
-                      {l.hasQuantityPrices ? ' · cheaper in quantity' : ''}
-                    </p>
-                  </div>
-                  <p className="text-right">
-                    <span className="font-semibold tabular-nums">
-                      {l.currency} {money(String(l.price))}
-                    </span>
-                    {margin === null ? null : (
-                      <span className="block text-xs text-fg-muted">Margin {percent(margin)}</span>
-                    )}
-                    <span className="block text-xs text-fg-muted">
-                      {l.status === 'active' ? (
-                        <Chip tone="green">In use</Chip>
-                      ) : (
-                        <Chip tone="gray">Draft</Chip>
-                      )}{' '}
-                      from {date(l.validFrom)}
-                      {l.validTo === null ? '' : ` to ${date(l.validTo)}`}
-                    </span>
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
+          <ListPricesTable lists={p.lists} cost={p.cost} taxRate={p.taxRate} />
         )}
+        {p.moreLists ? <p className="text-xs text-fg-muted">There are more price lists than these. The price book shows every price.</p> : null}
       </div>
     </div>
   );
+}
+
+function ListPricesTable({ lists, cost, taxRate }: { lists: ListPrice[]; cost: number | null; taxRate: number }) {
+  const date = useDate();
+  const columns: Column<ListPrice>[] = [
+    {
+      id: 'list',
+      header: 'Price list',
+      card: 'title',
+      cell: (l) => (
+        <>
+          <span className="block font-semibold text-fg-strong">{l.listName}</span>
+          <span className="block font-mono text-[11px] font-normal text-fg-muted">{l.listCode}</span>
+        </>
+      ),
+    },
+    { id: 'for', header: 'For', width: 'w-[22%]', card: 'subtitle', cell: (l) => l.appliesTo },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 'w-[12%]',
+      card: 'status',
+      cell: (l) => (
+        <span className="flex flex-wrap gap-1">
+          {l.status === 'active' ? <Chip tone="green">In use</Chip> : <Chip tone="gray">Draft</Chip>}
+          {l.kind === 'contract' ? <Chip tone="sky">Contract</Chip> : null}
+        </span>
+      ),
+    },
+    {
+      id: 'unit',
+      header: 'Unit',
+      width: 'w-[9%]',
+      cell: (l) => (
+        <>
+          <span className="block font-semibold">{l.unitCode}</span>
+          {l.perBase === null ? null : <span className="block text-xs font-normal text-fg-muted">holds {String(l.perBase)}</span>}
+        </>
+      ),
+    },
+    {
+      id: 'price',
+      header: 'Price',
+      width: 'w-[14%]',
+      align: 'right',
+      card: 'end',
+      cell: (l) => {
+        const margin = marginOn(l.perBase === null ? l.price : l.price / l.perBase, cost, taxRate, l.taxInclusive);
+        const diff = l.standardForUnit !== null && l.standardForUnit > 0 ? ((l.price - l.standardForUnit) / l.standardForUnit) * 100 : null;
+        return (
+          <span className="tabular-nums">
+            <span className="block font-semibold text-fg-strong">
+              {l.currency} {money(String(l.price))}
+            </span>
+            <span className="block text-xs font-normal text-fg-muted">{l.taxInclusive ? 'with tax' : 'before tax'}</span>
+            {diff === null ? null : (
+              <span className={`block text-xs font-normal ${diff < 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                {Math.abs(diff).toFixed(1)}% {diff < 0 ? 'below' : 'above'} standard
+              </span>
+            )}
+            {margin === null ? null : <span className="block text-xs font-normal text-fg-muted">Margin {percent(margin)}</span>}
+          </span>
+        );
+      },
+    },
+    {
+      id: 'breaks',
+      header: 'Breaks and floor',
+      width: 'w-[16%]',
+      cell: (l) => (
+        <span className="text-xs font-normal">
+          {l.breaks.length === 0 ? null : <span className="block">{l.breaks.map((b) => `${String(b.fromQty)}+ ${l.unitCode}: ${money(String(b.price))}`).join(' · ')}</span>}
+          {l.floorPrice === null ? null : <span className="block text-fg-muted">floor {money(String(l.floorPrice))}</span>}
+        </span>
+      ),
+    },
+    {
+      id: 'when',
+      header: 'In force',
+      width: 'w-[13%]',
+      cell: (l) => (
+        <span className="text-xs font-normal">
+          from {date(l.validFrom)}
+          {l.validTo === null ? '' : ` to ${date(l.validTo)}`}
+        </span>
+      ),
+    },
+  ];
+  return <DataList label="Prices in price lists" rows={lists} rowKey={(l) => `${l.listId}:${l.unitCode}`} columns={columns} href={(l) => `/admin/pricing/lists/${l.listId}`} empty="This item is in no price list." />;
 }
 
 function Figure({

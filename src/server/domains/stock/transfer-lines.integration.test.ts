@@ -274,7 +274,7 @@ describe.skipIf(!has(url))('a transfer of ten thousand products (database)', () 
     expect(d.state).toBe('received');
     expect(d.lineCount).toBe(1_000);
     expect(d.lines).toHaveLength(0);
-    const onShop = await db.execute<{ n: string }>(sql`SELECT coalesce(sum(on_hand), 0)::text AS n FROM stock_balances WHERE location_id = ${shop}::uuid AND product_id LIKE ${`prod_tl_${tag}_%`}`);
+    const onShop = await db.execute<{ n: string }>(sql`SELECT coalesce(sum(on_hand), 0)::text AS n FROM stock_balances WHERE location_id = ${shop}::uuid AND product_id IN (SELECT product_id FROM stock_document_lines WHERE document_id = ${id}::uuid)`);
     expect(Number(onShop[0]?.n)).toBe(4_000);
     expect(sent - began).toBeLessThan(60_000);
     expect(done - sent).toBeLessThan(60_000);

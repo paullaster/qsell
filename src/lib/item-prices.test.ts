@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { marginOn, placeWords, priceNet } from './item-prices';
+import { marginOn, priceNet } from './item-prices';
 
 describe('a price without its tax', () => {
   it('takes the tax out of a price that includes it', () => {
@@ -23,13 +23,5 @@ describe('margin on an item', () => {
     expect(marginOn(100, null, 0, true)).toBeNull();
     expect(marginOn(null, 50, 0, true)).toBeNull();
     expect(marginOn(0, 50, 0, true)).toBeNull();
-  });
-});
-
-describe('where a price applies, in words', () => {
-  it('names one branch, many branches and routes', () => {
-    expect(placeWords({ branches: ['Westlands'], routes: [] })).toBe('Branch Westlands');
-    expect(placeWords({ branches: ['Westlands', 'Karen'], routes: ['Kisumu 1'] })).toBe('Branches Westlands, Karen · Route Kisumu 1');
-    expect(placeWords({ branches: [], routes: ['A', 'B'] })).toBe('Routes A, B');
   });
 });

@@ -1,32 +1,21 @@
 'use server';
 
 import { baseUnitCodes } from '@/server/domains/units/product-units';
-import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
-import { decisionLog, stockDocuments, stockLocations, stockSettings, unitsOfMeasure, users } from '@/server/db/drizzle/schema';
+import { decisionLog, stockLocations, stockSettings, unitsOfMeasure, users } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
 import { canPermission } from '@/server/domains/access-control/guard';
-import { FEW_TRANSFER_LINES, TRANSFER_STATES, isTransferState } from '@/lib/stock-documents';
-import { decodeCursor, encodeCursor, escapeLike } from '@/server/domains/lookups/request';
-import { PAGE_SIZE, searchText } from '@/server/domains/settings/paging';
+import { FEW_TRANSFER_LINES, TRANSFER_STATES } from '@/lib/stock-documents';
 import { idOf, objectOf, runStock } from './action-support';
 import { StockError } from './errors';
 import { TransferLinesService, type TransferSelector } from './transfer-lines-service';
+import { listTransfers, transferTotals } from './transfer-register';
+import { readTransferFilter } from '@/lib/transfer-register';
+import { businessTimeZone } from '@/server/kernel/numbering/business-date';
 import type { ImportRow } from '@/lib/line-import';
 
 const ROOT = '/admin/inventory/transfers';
-
-export interface TransferRowView {
-  id: string;
-  number: string;
-  state: string;
-  fromCode: string;
-  toCode: string;
-  lines: number;
-  createdByName: string;
-  createdAt: string;
-  shippedAt: string | null;
-}
 
 export interface TransferLineView {
   id: string;
@@ -73,8 +62,6 @@ export interface TransferDetail {
   may: { request: boolean; approve: boolean; ship: boolean; receive: boolean };
 }
 
-const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
-
 /** User ids as names, for many at once. A person who has gone shows as their id. */
 async function namesOf(ids: readonly (string | null)[]): Promise<Map<string, string>> {
   const wanted = [...new Set(ids.filter((x): x is string => x !== null && /^[0-9a-f-]{36}$/i.test(x)))];
@@ -87,49 +74,23 @@ const WORDS: Record<string, string> = {
   created: 'Created', changed: 'Changed', requested: 'Asked for', approved: 'Approved', shipped: 'Sent', received: 'Received', settled: 'Settled what did not arrive', cancelled: 'Cancelled',
 };
 
-/** Transfers, newest first, a page at a time, with a search on the number and a filter by state. */
+/**
+ * The transfers a request asks for, a page at a time, newest first unless the request says otherwise. The request is untrusted: it is
+ * read again here, and every part of it is a value the server checks (a state, a place, a day, an order from a fixed list).
+ */
 export async function stockTransfersPageAction(input: unknown) {
   return await runStock('stock:read', async (ctx) => {
-    const i = objectOf(input);
-    const query = searchText({ query: typeof i.query === 'string' ? i.query : '' });
-    const state = isTransferState(i.state) ? i.state : null;
-    const after = typeof i.cursor === 'string' && i.cursor !== '' ? decodeCursor(i.cursor) : null;
-    const conditions: (SQL | undefined)[] = [
-      eq(stockDocuments.companyId, ctx.companyId),
-      eq(stockDocuments.kind, 'transfer'),
-      state === null ? undefined : eq(stockDocuments.state, state),
-      query === '' ? undefined : sql`${stockDocuments.number} ILIKE ${`%${escapeLike(query)}%`}`,
-      after === null ? undefined : sql`(${stockDocuments.createdAt}, ${stockDocuments.id}) < (${after.k}::timestamptz, ${after.id}::uuid)`,
-    ];
-    const rows = await drizzleDb
-      .select({
-        d: stockDocuments,
-        key: sql<string>`to_char(${stockDocuments.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
-        lines: sql<number>`(SELECT count(*)::int FROM stock_document_lines l WHERE l.document_id = stock_documents.id)`,
-        fromCode: sql<string>`(SELECT code FROM stock_locations WHERE id = ${stockDocuments.fromLocationId})`,
-        toCode: sql<string>`(SELECT code FROM stock_locations WHERE id = ${stockDocuments.toLocationId})`,
-      })
-      .from(stockDocuments)
-      .where(and(...conditions))
-      .orderBy(desc(stockDocuments.createdAt), desc(stockDocuments.id))
-      .limit(PAGE_SIZE + 1);
-    const page = rows.slice(0, PAGE_SIZE);
-    const last = page.at(-1);
-    const names = await namesOf(page.map((r) => r.d.createdBy));
-    const out: TransferRowView[] = page.map((r) => ({
-      id: r.d.id,
-      number: r.d.number,
-      state: r.d.state,
-      fromCode: r.fromCode,
-      toCode: r.toCode,
-      lines: r.lines,
-      createdByName: names.get(r.d.createdBy) ?? r.d.createdBy,
-      createdAt: r.d.createdAt.toISOString(),
-      shippedAt: iso(r.d.shippedAt),
-    }));
+    const raw = objectOf(input);
+    const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
+    const page = await listTransfers(drizzleDb, ctx.companyId, readTransferFilter(raw), ctx.userId, businessTimeZone(), new Date(), cursor);
     const ledgerOn = (await getContainer().stockSettings.get()).ledgerMode;
-    return { rows: out, nextCursor: rows.length > PAGE_SIZE && last !== undefined ? encodeCursor({ k: last.key, id: last.d.id }) : null, states: [...TRANSFER_STATES], ledgerOn };
+    return { rows: page.rows, nextCursor: page.next, states: [...TRANSFER_STATES], ledgerOn, exportFiles: await canPermission('reports:export') };
   });
+}
+
+/** The figures over everything a request matches, not only the page on screen. */
+export async function stockTransferTotalsAction(input: unknown) {
+  return await runStock('stock:read', async (ctx) => await transferTotals(drizzleDb, ctx.companyId, readTransferFilter(objectOf(input)), ctx.userId, businessTimeZone()));
 }
 
 /** One transfer with its lines, its history and what this person may do to it. */

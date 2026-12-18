@@ -7,6 +7,9 @@ import { cleanReason, documentLines, journalChange, lockDocument, logStep, mustB
 
 const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
 
+/** The code of the one place that holds every transfer on its way. */
+export const TRANSIT_CODE = 'TRANSIT';
+
 export interface TransferInput {
   fromLocationId: string;
   toLocationId: string;
@@ -200,11 +203,7 @@ export class TransferService {
         }
       }
 
-      const [transit] = await tx
-        .insert(stockLocations)
-        .values({ companyId, code: `TRN-${doc.number}`.slice(0, 20), name: `In transit ${doc.number}`, kind: 'transit', isSellable: false, sellsChannels: [], fulfilsDelivery: false })
-        .returning();
-      if (transit === undefined) throw new StockError('The transit location could not be made.', 'NOT_SAVED');
+      const transit = await this.sharedTransit(tx, companyId);
 
       for (const p of [...plan].sort((a, b) => a.line.productId.localeCompare(b.line.productId))) {
         if (p.quantity <= 0) continue;
@@ -243,6 +242,23 @@ export class TransferService {
     }
     if (opts.onShort !== 'leave' && short > 0) state = (await this.resolve(companyId, actor, id, { all: opts.onShort }, opts.reason)).state;
     return { state, received: entries.length, short };
+  }
+
+  /**
+   * The one place every transfer on its way is held in, made the first time a transfer is sent. What belongs to which transfer is kept on
+   * the transfer's own lines (sent, received, lost, sent back), so ten thousand transfers need no more places than one.
+   */
+  private async sharedTransit(tx: Tx, companyId: string) {
+    const find = async () => (await tx.select().from(stockLocations).where(and(eq(stockLocations.companyId, companyId), sql`lower(${stockLocations.code}) = ${TRANSIT_CODE.toLowerCase()}`)).limit(1))[0];
+    let place = await find();
+    if (place === undefined) {
+      await tx.insert(stockLocations).values({ companyId, code: TRANSIT_CODE, name: 'In transit', kind: 'transit', isSellable: false, sellsChannels: [], fulfilsDelivery: false }).onConflictDoNothing();
+      place = await find();
+    }
+    if (place === undefined) throw new StockError('The transit place could not be made.', 'NOT_SAVED');
+    if (place.kind !== 'transit') throw new StockError(`A place with the code ${TRANSIT_CODE} already exists and is not a transit place. Give it another code so transfers can use ${TRANSIT_CODE}.`, 'CODE_TAKEN');
+    if (!place.isActive) throw new StockError('The transit place is switched off, so nothing can be sent. Switch it back on first.', 'INACTIVE');
+    return place;
   }
 
   /** Records what arrived, in whole or in part, moving it from the transit location into the receiving location. */
@@ -332,8 +348,9 @@ export class TransferService {
     const next = stateAfterMovement(lines.map((l) => ({ shipped: l.shippedQuantity, received: l.receivedQuantity, writtenOff: l.writtenOffQuantity, returned: l.returnedQuantity })));
     const finished = next === 'received' || next === 'closed';
     await touch(tx, doc.id, { state: next, lastReceivedAt: doing === 'received' ? sql`now()` : doc.lastReceivedAt, closedAt: finished ? sql`now()` : null });
+    // A transfer sent before transit became one shared place has a place of its own, which is switched off when it finishes. The shared one stays on.
     if (finished && doc.transitLocationId !== null) {
-      await tx.update(stockLocations).set({ isActive: false, updatedAt: sql`now()` }).where(eq(stockLocations.id, doc.transitLocationId));
+      await tx.update(stockLocations).set({ isActive: false, updatedAt: sql`now()` }).where(and(eq(stockLocations.id, doc.transitLocationId), sql`${stockLocations.code} LIKE 'TRN-%'`));
     }
     await logStep(this.deps, tx, doc, doing, actor, doc.state, next, { reason, outcome: { received: lines.map((l) => l.receivedQuantity).reduce((a, b) => a + b, 0) } });
     return next;

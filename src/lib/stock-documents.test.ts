@@ -81,8 +81,10 @@ describe('checkTransferLines', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain(word);
   });
-  it('refuses too many lines', () => {
-    expect(checkTransferLines(Array.from({ length: 501 }, (_x, i) => ({ productId: `p${String(i)}`, quantity: 1 }))).ok).toBe(false);
+  it('takes a transfer of thousands of lines and refuses only what is past the stated safety limit', () => {
+    const lines = (n: number) => Array.from({ length: n }, (_x, i) => ({ productId: `p${String(i)}`, quantity: 1 }));
+    expect(checkTransferLines(lines(10_000)).ok).toBe(true);
+    expect(checkTransferLines(lines(50_001)).ok).toBe(false);
   });
 });
 

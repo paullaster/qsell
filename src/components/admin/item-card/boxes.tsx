@@ -66,6 +66,7 @@ export function HeaderBox({ answer, canEdit }: { answer: Answer<ItemHeader>; can
     { label: 'Promised', value: figure(h.reserved), hint: 'held for orders' },
     { label: 'Available', value: figure(h.available), hint: 'can be sold now' },
     { label: 'On order', value: figure(h.onOrder), hint: 'from vendors' },
+    { label: 'On its way', value: figure(h.onItsWay), hint: 'on transfers' },
   ];
   return (
     <header className="rounded-xl border border-line bg-surface-raised p-4 sm:p-5">
@@ -101,7 +102,7 @@ export function HeaderBox({ answer, canEdit }: { answer: Answer<ItemHeader>; can
           </Link>
         </div>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map((t) => (
           <div key={t.label} className="rounded-lg bg-surface-sunken p-3">
             <dt className="text-xs text-fg-muted">{t.label}</dt>
