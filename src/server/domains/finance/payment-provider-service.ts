@@ -3,6 +3,8 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { branches, paymentAttempts, paymentMethods, paymentProviderConfigs } from '@/server/db/drizzle/schema';
 import { decryptCredentials, encryptCredentials, maskCredentials, stringFields } from '@/server/domains/payments/crypto';
 import { darajaSettings, type DarajaSettings } from '@/server/domains/payments/daraja/config';
+import { openKcbPublicKey } from '@/server/domains/payments/kcb/signature';
+import { kcbBuniSettings, type KcbBuniSettings } from '@/server/domains/payments/kcb/settings';
 import { DARAJA_OPERATIONS } from '@/server/domains/payments/daraja/operations';
 import { ensureManualProvider } from '@/server/domains/payments/manual-provider';
 import type { PaymentConfigRepository } from '@/server/domains/payments/repository';
@@ -40,6 +42,8 @@ export interface ProviderView {
     operations: { code: string; label: string; description: string; group: string; async: boolean; moneyOut: boolean; needsInitiator: boolean; needsMethod: boolean; internal: boolean; sandboxOnly: boolean; fields: FieldSpec[]; enabled: boolean; maxAmount: string | null }[];
     hasInitiator: boolean;
   };
+  /** KCB Buni: whether its public key is saved, and how its notifications are accepted and placed. */
+  kcb: null | { hasPublicKey: boolean; settings: KcbBuniSettings['ipn']; allowedCidrs: string[] };
 }
 
 const MANUAL_DESCRIPTION = 'For cash, cheques and bank deposits: no outside company, nothing to connect.';
@@ -123,6 +127,7 @@ export class PaymentProviderService {
               hasInitiator: Boolean(has(creds.initiatorName) && has(creds.initiatorPassword) && creds.certificate),
             }
           : null,
+        kcb: row.providerCode === 'kcb_buni' ? { hasPublicKey: has(creds.ipnPublicKey), settings: kcbBuniSettings(row.settings).ipn, allowedCidrs: kcbBuniSettings(row.settings).security.allowedCidrs } : null,
         methods: methods
           .filter((x) => x.m.providerId === row.id)
           .map((x) => ({ id: x.m.id, name: x.m.name, kind: x.m.kind, enabled: x.m.enabled, branchName: x.branchName, channel: has(x.m.channelNumber) ? `${x.m.channelKind ?? 'number'} ${x.m.channelNumber}` : null })),
@@ -168,7 +173,9 @@ export class PaymentProviderService {
     const { darajaSettings } = await import('@/server/domains/payments/daraja/config');
     const merged: Record<string, unknown> = { ...row.settings };
     for (const [k, v] of Object.entries(patch)) merged[k] = isRecord(v) ? { ...asRecord(merged[k]), ...v } : v;
-    const clean = row.providerCode === 'mpesa_daraja' ? darajaSettings(merged) : (await import('@/server/domains/payments/engine/settings')).engineSettings(merged);
+    const { engineSettings } = await import('@/server/domains/payments/engine/settings');
+    const cleaners: Record<string, (raw: unknown) => { security: { allowedCidrs: string[] } }> = { mpesa_daraja: darajaSettings, kcb_buni: kcbBuniSettings };
+    const clean = (cleaners[row.providerCode] ?? engineSettings)(merged);
     for (const cidr of clean.security.allowedCidrs) {
       if (!/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(cidr)) throw new FinanceError('CIDR_INVALID', `"${cidr}" is not an address or range (use 1.2.3.4 or 1.2.3.0/24).`);
     }
@@ -182,6 +189,10 @@ export class PaymentProviderService {
     const cleaned: Record<string, string> = {};
     for (const [k, v] of Object.entries(credentials)) if (typeof v === 'string' && has(v.trim()) && !v.includes('•')) cleaned[k] = v.trim();
     if (Object.keys(cleaned).length === 0) throw new FinanceError('NOTHING_TO_SAVE', 'Enter at least one value to save.');
+    if (row.providerCode === 'kcb_buni' && has(cleaned.ipnPublicKey)) {
+      const opened = openKcbPublicKey(cleaned.ipnPublicKey);
+      if (!opened.ok) throw new FinanceError('KEY_UNREADABLE', opened.reason);
+    }
     const previous = decryptCredentials(row.credentialsEncrypted) ?? {};
     await this.configs.update(id, { credentialsEncrypted: encryptCredentials({ ...previous, ...cleaned }) });
     // Which fields changed is recorded; their values never are.

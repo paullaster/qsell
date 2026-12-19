@@ -8,7 +8,7 @@ import { has, readText } from '@/lib/values';
  * payment platform before it is stored.
  */
 const SECRET_KEY = /(pass(word|key)?|secret|securitycredential|credential|authorization|api[-_]?key|private[-_]?key|consumer(key|secret)|app[-_]?key|^token$|access[-_]?token|certificate|cert$)/i;
-const PHONE_KEY = /^(phone(number)?|msisdn|partya|partyb|billedphonenumber|nominatednumber|receiverparty|customerphone)$/i;
+const PHONE_KEY = /^(phone(number)?|msisdn|partya|partyb|billedphonenumber|nominatednumber|receiverparty|customerphone|customermobilenumber)$/i;
 
 export function maskPhone(value: string): string {
   const digits = value.replace(/\D/g, '');

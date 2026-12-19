@@ -19,6 +19,8 @@ export interface RecordEvent {
   claim?: Record<string, unknown> | null;
   /** Set when the event was refused before anything was read from it. */
   rejected?: { code: string; reason: string };
+  /** Body fields that are never kept, whatever the platform sent (an account balance, say). The body hash is still taken from the whole text. */
+  dropKeys?: string[];
 }
 
 /**
@@ -55,7 +57,9 @@ export class ProviderEventService {
       .where(and(eq(providerEvents.providerId, input.providerId), eq(providerEvents.bodyHash, hash), eq(providerEvents.kind, input.kind)))
       .orderBy(desc(providerEvents.createdAt))
       .limit(1);
-    const stored = parsed !== null ? redactDeep(parsed) : null;
+    const drop = new Set((input.dropKeys ?? []).map((k) => k.toLowerCase()));
+    const scrubbed = parsed !== null && drop.size > 0 && typeof parsed === 'object' && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([k, v]) => [k, drop.has(k.toLowerCase()) ? '[REDACTED]' : v])) : parsed;
+    const stored = scrubbed !== null ? redactDeep(scrubbed) : null;
     const [event] = await this.db
       .insert(providerEvents)
       .values({

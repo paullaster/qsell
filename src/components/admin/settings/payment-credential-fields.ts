@@ -26,6 +26,7 @@ export const CREDENTIAL_FIELDS: Record<string, { key: string; label: string; mul
     { key: 'orgShortCode', label: 'Organisation shortcode' },
     { key: 'orgPassKey', label: 'Organisation passkey (optional)' },
     { key: 'invoiceNumber', label: 'Invoice / account number (optional)' },
+    { key: 'ipnPublicKey', label: 'KCB public key for payment notifications (PEM, from KCB)', multiline: true },
   ],
 };
 

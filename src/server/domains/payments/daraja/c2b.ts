@@ -315,14 +315,15 @@ export class DarajaC2b {
   }
 
   /** Confirmed by Safaricom: put it on someone's account if the rules say so, else leave it for a person to place. */
-  private async verified(tx: ProviderTransactionRow, by: string) {
+  private async verified(tx: ProviderTransactionRow, by: string, autoAllocate?: 'off' | 'by_customer_number') {
     await this.txs.setState(tx.id, 'verified', { verifiedBy: by });
     const method = has(tx.methodId) ? (await this.db.select().from(paymentMethods).where(eq(paymentMethods.id, tx.methodId)))[0] ?? null : null;
     const ctx = await this.contexts.forProvider(tx.providerId);
     const settings = darajaSettings(ctx.settings);
     let placed: { type: string; id: string } | null = null;
-    if (this.consumer && method && settings.c2b.autoAllocate !== 'off') {
-      placed = await this.consumer.allocate((await this.txs.get(tx.id)), { method, payerName: null, accountReference: tx.accountReference, autoAllocate: settings.c2b.autoAllocate });
+    const mode = autoAllocate ?? settings.c2b.autoAllocate;
+    if (this.consumer && method && mode !== 'off') {
+      placed = await this.consumer.allocate((await this.txs.get(tx.id)), { method, payerName: null, accountReference: tx.accountReference, autoAllocate: mode });
     }
     if (placed) {
       await this.txs.consume(tx.id, placed.type, placed.id);
@@ -331,6 +332,17 @@ export class DarajaC2b {
     }
     await this.txs.setState(tx.id, 'review', { verifiedBy: by });
     return { state: 'review' };
+  }
+
+  /**
+   * A payment that another platform's own proof has already confirmed (KCB's signed notification): put on the customer's account if
+   * the rules say so, else left for a person to place. Safe to repeat; a payment already counted is left as it is.
+   */
+  async settleProven(txId: string, by: string, autoAllocate: 'off' | 'by_customer_number'): Promise<{ state: string }> {
+    const tx = await this.txs.get(txId);
+    if (!tx) return { state: 'missing' };
+    if (!['claimed', 'verified'].includes(tx.state)) return { state: tx.state };
+    return await this.verified(tx, by, autoAllocate);
   }
 
   /**
