@@ -79,7 +79,7 @@ export class KcbBuniAdapter implements PaymentPort {
       const path =
         typeof settings.stkPath === 'string'
           ? settings.stkPath
-          : '/mm/api/request/1.0.0/stkpush';
+          : '/stkpush';
 
       const body = {
         phoneNumber: formatPhoneKe(input.customerPhone),
@@ -172,7 +172,7 @@ export class KcbBuniAdapter implements PaymentPort {
     const auth = await ctx.call({ label: 'oauth', provider: 'kcb_buni', method: 'POST', url: kcbTokenUrl(base, ctx.settings), headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', timeoutMs: 15000 });
     const token = readText(auth.json?.access_token, '');
     if (!has(token)) return { status: 'error', by, reason: `KCB did not give a token (${auth.reached ? String(auth.status) : (auth.networkError ?? 'no answer')}).`, retryable: true };
-    const path = typeof ctx.settings.statusPath === 'string' ? ctx.settings.statusPath : '/mm/api/request/1.0.0/stkpushquery';
+    const path = typeof ctx.settings.statusPath === 'string' ? ctx.settings.statusPath : '/stkpushquery';
     const res = await ctx.call({ label: 'stk_query', provider: 'kcb_buni', method: 'POST', url: `${base}${path}`, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: { checkoutRequestID: checkout, orgShortCode: creds.orgShortCode }, timeoutMs: 20000 });
     const unusable = unusableAnswer(by, 'KCB', res);
     if (unusable) return unusable;
