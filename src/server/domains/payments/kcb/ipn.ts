@@ -45,8 +45,9 @@ function answer(echo: string, httpStatus: number, ourId: string, ok: boolean): K
  *
  * What is done, in this order: whatever arrived is written down first (even when it is refused); the address secret, the transport,
  * the sender's address and the signature are checked; the body is read strictly; the payment is claimed under KCB's transaction
- * reference, once, however many times it is announced; and a payment that is signed, for the right amount and one of our own tills is
- * counted. A refused notification never reaches a customer's account. An answer of "received" is given only for what is written down.
+ * reference, once, however many times it is announced; and a payment that is signed, for the right amount and one of our own tills is kept as a claim.
+ * It is counted only after it is verified (KCB's own confirmation or an uploaded bank statement), never on the notice alone. A refused
+ * notification never reaches a customer's account. An answer of "received" is given only for what is written down.
  */
 export class KcbBuniIpn {
   constructor(
@@ -104,7 +105,7 @@ export class KcbBuniIpn {
       return received(event.id);
     }
     try {
-      await this.count(event, read.ipn, ctx.provider.id, ctx.companyId, orElse(asKcbBuniCredentials(ctx.credentials).orgShortCode, null), settings.ipn.autoAllocate);
+      await this.count(event, read.ipn, ctx.provider.id, ctx.companyId, orElse(asKcbBuniCredentials(ctx.credentials).orgShortCode, null));
     } catch (error) {
       // Nothing is lost: the notification is written down. KCB is told to try again and the same reference is counted once.
       console.error('[payments] a KCB notification could not be counted', error instanceof Error ? error.message : error);
@@ -137,7 +138,7 @@ export class KcbBuniIpn {
     return rows.find((m) => m.channelNumber === ipn.tillNumber) ?? rows.find((m) => m.channelNumber === ipn.organizationShortCode) ?? null;
   }
 
-  private async count(event: ProviderEventRow, ipn: KcbIpn, providerId: string, companyId: string, orgShortCode: string | null, autoAllocate: 'off' | 'by_customer_number'): Promise<void> {
+  private async count(event: ProviderEventRow, ipn: KcbIpn, providerId: string, companyId: string, orgShortCode: string | null): Promise<void> {
     const reference = ipn.transactionReference;
     const fail = async (code: string, reason: string): Promise<void> => {
       await this.events.setState(event.id, 'mismatch', { failureCode: code, failureReason: reason, platformReference: reference });
@@ -179,14 +180,14 @@ export class KcbBuniIpn {
     if (created) {
       await this.txs.addEvidence(row.id, { requestId: ipn.requestId, channelCode: ipn.channelCode, creditAccountIdentifier: ipn.creditAccountIdentifier, narration: ipn.narration, signature: 'valid' }, 'kcb_signature');
     }
-    // The same payment announced again is counted once. When an earlier announcement was cut short, this one finishes it.
-    const open = row.state === 'claimed' || row.state === 'verified';
-    if (!created && !open) {
+    // A signature proves KCB sent the notice, not that the money reached the account. The payment stays a claim until KCB's own
+    // verification, or an uploaded bank statement, confirms it; counting it on the notice alone is refused.
+    if (!created) {
       await this.events.setState(event.id, 'ignored', { platformReference: reference, amount: (ipn.amountCents / 100).toFixed(2), failureCode: 'DUPLICATE', failureReason: 'This transaction was already announced; nothing was counted twice.' });
       return;
     }
-    const settled = await this.c2b.settleProven(row.id, 'kcb_signature', autoAllocate);
-    await this.events.setState(event.id, 'verified', { platformReference: reference, amount: (ipn.amountCents / 100).toFixed(2), failureCode: created ? null : 'DUPLICATE', failureReason: created ? null : `Announced again; ${settled.state === 'consumed' || settled.state === 'review' ? 'it is now finished' : 'nothing was counted twice'}.` });
+    await this.txs.setState(row.id, 'claimed', { failureCode: 'AWAITING_VERIFICATION', failureReason: 'KCB signed this notice, but a signature does not prove the money arrived. It is counted when KCB confirms it or an uploaded bank statement shows it.' });
+    await this.events.setState(event.id, 'awaiting_verification', { platformReference: reference, amount: (ipn.amountCents / 100).toFixed(2) });
   }
 }
 

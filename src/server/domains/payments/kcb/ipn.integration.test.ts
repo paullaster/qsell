@@ -128,14 +128,14 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     vi.unstubAllGlobals();
   });
 
-  it('a signed payment to our till is written down, counted once, and left for a person when no customer is named', async () => {
+  it('a signed payment to our till is written down as a claim; nothing is counted until it is verified', async () => {
     const p = await provider();
     const payload = body({ customerReference: 'NOBODY' });
     const r = await send(p, payload);
     expect(r).toMatchObject({ httpStatus: 200, body: { statusCode: '0', statusMessage: 'Notification received successfully' } });
     expect(r.body.transactionID).toMatch(/^[0-9a-f-]{36}$/);
     const tx = await txOf(p.providerId, payload.transactionReference);
-    expect(tx).toMatchObject({ kind: 'kcb_ipn', state: 'review', amount: '250.0000', currency: 'KES', shortcode: '150150', accountReference: 'NOBODY', methodId: p.methodId, verifiedBy: 'kcb_signature', payerName: 'Jane Doe' });
+    expect(tx).toMatchObject({ kind: 'kcb_ipn', state: 'claimed', failureCode: 'AWAITING_VERIFICATION', verifiedBy: null, verifiedAt: null, amount: '250.0000', currency: 'KES', shortcode: '150150', accountReference: 'NOBODY', methodId: p.methodId, payerName: 'Jane Doe' });
     expect(tx.payerMasked).toBe('2547•••••111');
     expect(tx.payerHash).toMatch(/^[0-9a-f]{32}$/);
     expect(tx.occurredAt?.toISOString()).toBe('2026-01-13T09:30:45.000Z');
@@ -143,14 +143,14 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     expect((await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).length).toBe(0);
   });
 
-  it('a signed till notice, which names no till, is counted against the provider\'s one till and answered with KCB\'s own message id', async () => {
+  it('a signed till notice, which names no till, is kept as a claim against the provider\'s one till and answered with KCB\'s own message id', async () => {
     const p = await provider();
     const t = tillBody();
     const r = await send(p, t);
     expect(r.httpStatus).toBe(200);
     expect(r.body).toEqual({ transactionID: t.header.messageID, statusCode: '0', statusMessage: 'Notification received successfully' });
     const tx = await txOf(p.providerId, tillRef(t));
-    expect(tx).toMatchObject({ kind: 'kcb_ipn', state: 'review', amount: '1000.0000', shortcode: p.till, methodId: p.methodId, verifiedBy: 'kcb_signature', payerName: 'PETER BOR', accountReference: '1234567' });
+    expect(tx).toMatchObject({ kind: 'kcb_ipn', state: 'claimed', verifiedBy: null, amount: '1000.0000', shortcode: p.till, methodId: p.methodId, payerName: 'PETER BOR', accountReference: '1234567' });
     expect(tx.occurredAt?.toISOString()).toBe('2025-05-19T10:30:54.000Z');
     const again = await send(p, t);
     expect(again.httpStatus).toBe(200);
@@ -185,7 +185,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     const rawText = JSON.stringify(payload);
     await send(p, rawText);
     const [event] = await eventsOf(p.providerId);
-    expect(event).toMatchObject({ kind: 'kcb_ipn', state: 'verified', sourceIp: '41.90.1.1' });
+    expect(event).toMatchObject({ kind: 'kcb_ipn', state: 'awaiting_verification', sourceIp: '41.90.1.1' });
     const stored = JSON.stringify(event.rawBody);
     expect(stored).not.toContain('254711000111');
     expect(stored).not.toContain('987654');
@@ -195,25 +195,24 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     expect(JSON.stringify(event.claim)).not.toContain('254711000111');
   });
 
-  it('a payment naming a customer\'s number is put on that customer when the provider is set to', async () => {
+  it('even when the provider is set to place payments by customer number, a notice alone is never counted', async () => {
     const p = await provider({ settings: { ipn: { autoAllocate: 'by_customer_number' } } });
     const number = `K${run}${++seq}`;
-    const cust = await customer(number);
+    await customer(number);
     const payload = body({ customerReference: number });
     expect((await send(p, payload)).httpStatus).toBe(200);
     const tx = await txOf(p.providerId, payload.transactionReference);
-    expect(tx).toMatchObject({ state: 'consumed', consumedType: 'customer_receipt' });
-    const [receipt] = await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.id, required(tx.consumedId)));
-    expect(receipt).toMatchObject({ customerId: cust.id, status: 'posted', amount: '250.00', externalReference: payload.transactionReference, paymentMethodId: p.methodId });
+    expect(tx).toMatchObject({ state: 'claimed', consumedType: null, consumedId: null, verifiedBy: null });
+    expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(0);
   });
 
-  it('by default nothing is placed on a customer by itself', async () => {
+  it('a notice that names a customer\'s number waits for verification like any other', async () => {
     const p = await provider();
     const number = `D${run}${++seq}`;
     await customer(number);
     const payload = body({ customerReference: number });
     await send(p, payload);
-    expect((await txOf(p.providerId, payload.transactionReference)).state).toBe('review');
+    expect((await txOf(p.providerId, payload.transactionReference)).state).toBe('claimed');
   });
 
   describe('a notification that is announced again', () => {
@@ -227,7 +226,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       const newRequest = await send(p, { ...payload, requestId: randomUUID() });
       expect([first.httpStatus, again.httpStatus, newRequest.httpStatus]).toEqual([200, 200, 200]);
       expect(await db.select().from(schema.providerTransactions).where(eq(schema.providerTransactions.platformReference, payload.transactionReference))).toHaveLength(1);
-      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(1);
+      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(0);
       const events = await eventsOf(p.providerId);
       expect(events.filter((e) => e.state === 'ignored' && e.failureCode === 'DUPLICATE')).toHaveLength(2);
       expect(events.filter((e) => e.duplicateOf !== null).length).toBeGreaterThanOrEqual(1);
@@ -241,10 +240,11 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       const replies = await Promise.all(Array.from({ length: 10 }, () => send(p, payload)));
       expect(replies.every((r) => r.httpStatus === 200 || r.httpStatus === 503)).toBe(true);
       expect(await db.select().from(schema.providerTransactions).where(eq(schema.providerTransactions.platformReference, payload.transactionReference))).toHaveLength(1);
-      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(1);
-      // A resend after a busy moment settles the same single payment.
+      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(0);
+      // A resend after a busy moment still leaves one claim and nothing counted.
       expect((await send(p, payload)).httpStatus).toBe(200);
-      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(1);
+      expect(await db.select().from(schema.providerTransactions).where(eq(schema.providerTransactions.platformReference, payload.transactionReference))).toHaveLength(1);
+      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(0);
     });
 
     it('with a different amount under the same reference is not counted and is kept for a person', async () => {
@@ -255,19 +255,6 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       expect((await send(p, altered)).httpStatus).toBe(200);
       expect((await txOf(p.providerId, payload.transactionReference)).amount).toBe('250.0000');
       expect((await eventsOf(p.providerId)).some((e) => e.failureCode === 'REFERENCE_REUSED' && e.state === 'mismatch')).toBe(true);
-    });
-
-    it('finishes a payment an earlier announcement left half done', async () => {
-      const p = await provider({ settings: { ipn: { autoAllocate: 'by_customer_number' } } });
-      const number = `H${run}${++seq}`;
-      await customer(number);
-      const payload = body({ customerReference: number });
-      // A crash after the payment was written down but before it was counted leaves exactly this.
-      await engine.txs.claim({ companyId, providerId: p.providerId, methodId: p.methodId, kind: 'kcb_ipn', platformReference: payload.transactionReference, amount: '250.00', shortcode: '150150', accountReference: number });
-      expect((await txOf(p.providerId, payload.transactionReference)).state).toBe('claimed');
-      expect((await send(p, payload)).httpStatus).toBe(200);
-      expect(await txOf(p.providerId, payload.transactionReference)).toMatchObject({ state: 'consumed', verifiedBy: 'kcb_signature' });
-      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(1);
     });
   });
 
@@ -378,7 +365,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       const p = await provider();
       const payload = body({ tillNumber: '', organizationShortCode: '777777' });
       expect((await send(p, payload)).httpStatus).toBe(200);
-      expect(await txOf(p.providerId, payload.transactionReference)).toMatchObject({ shortcode: '777777', state: 'review', methodId: null });
+      expect(await txOf(p.providerId, payload.transactionReference)).toMatchObject({ shortcode: '777777', state: 'claimed', methodId: null });
     });
 
     it('a payment in another currency', async () => {
