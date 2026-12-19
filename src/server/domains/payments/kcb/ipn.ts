@@ -7,11 +7,11 @@ import type { ProviderEventService } from '../engine/event-service';
 import { maskPhone, phoneFingerprint } from '../engine/redact';
 import type { ProviderTransactionStore } from '../engine/transaction-store';
 import { asKcbBuniCredentials } from '../types';
-import { parseKcbIpn, type KcbIpn } from './ipn-parser';
+import { isTillShape, parseKcbIpn, type KcbIpn } from './ipn-parser';
 import { kcbBuniSettings } from './settings';
 import { verifyKcbSignature } from './signature';
 
-import { has, orElse } from '@/lib/values';
+import { asRecord, has, orElse } from '@/lib/values';
 
 export interface KcbIpnRequest {
   providerId: string;
@@ -24,12 +24,21 @@ export interface KcbIpnRequest {
 
 export interface KcbIpnReply {
   httpStatus: number;
-  /** The acknowledgement KCB's document asks for: our id for the notification, a status code and a message. */
-  body: { transactionID: string; statusCode: number; statusMessage: string };
+  /** The acknowledgement KCB's portal shows: KCB's own message id, a status code as text and a message. */
+  body: Record<string, unknown>;
 }
 
-const received = (id: string): KcbIpnReply => ({ httpStatus: 200, body: { transactionID: id, statusCode: 0, statusMessage: 'Notification received' } });
-const refused = (httpStatus: number, id = ''): KcbIpnReply => ({ httpStatus, body: { transactionID: id, statusCode: 1, statusMessage: 'Not accepted' } });
+/** KCB's own id for the message, given back as the transactionID as in every sample in its portal. Read loosely, before the body is trusted for anything else. */
+function echoOf(rawText: string): string {
+  const body = asRecord(safeJson(rawText));
+  const id = isTillShape(body) ? asRecord(body.header).messageID : body.requestId;
+  return typeof id === 'string' ? id.slice(0, 64) : '';
+}
+
+/** Both kinds of notice are answered the same flat way: "0" is received and any other value is a refusal. */
+function answer(echo: string, httpStatus: number, ourId: string, ok: boolean): KcbIpnReply {
+  return { httpStatus, body: { transactionID: has(echo) ? echo : ourId, statusCode: ok ? '0' : '1', statusMessage: ok ? 'Notification received successfully' : 'Not accepted' } };
+}
 
 /**
  * KCB Buni's Instant Payment Notification: money paid into one of our KCB accounts or tills is announced to us.
@@ -49,6 +58,9 @@ export class KcbBuniIpn {
   ) {}
 
   async ingest(input: KcbIpnRequest): Promise<KcbIpnReply> {
+    const echo = echoOf(input.rawText);
+    const received = (id: string): KcbIpnReply => answer(echo, 200, id, true);
+    const refused = (httpStatus: number, id = ''): KcbIpnReply => answer(echo, httpStatus, id, false);
     let ctx;
     try {
       ctx = await this.contexts.forProvider(input.providerId);
@@ -114,6 +126,12 @@ export class KcbBuniIpn {
 
   /** The method (paybill, till or account) a payment to this number belongs to. A till number wins over the organisation's. */
   private async methodFor(providerId: string, ipn: KcbIpn): Promise<PaymentMethodRow | null> {
+    // A till notice names no till, so the address secret is all that says which provider it is for. It is counted only when that
+    // provider has one enabled till or paybill; with several, nothing proves which one was paid.
+    if (ipn.shape === 'till') {
+      const all = await this.db.select().from(paymentMethods).where(and(eq(paymentMethods.providerId, providerId), eq(paymentMethods.enabled, true)));
+      return all.length === 1 ? (all[0] ?? null) : null;
+    }
     const codes = [ipn.tillNumber, ipn.organizationShortCode].filter(has);
     const rows = await this.db.select().from(paymentMethods).where(and(eq(paymentMethods.providerId, providerId), eq(paymentMethods.enabled, true), inArray(paymentMethods.channelNumber, codes)));
     return rows.find((m) => m.channelNumber === ipn.tillNumber) ?? rows.find((m) => m.channelNumber === ipn.organizationShortCode) ?? null;
@@ -129,6 +147,10 @@ export class KcbBuniIpn {
       return;
     }
     const method = await this.methodFor(providerId, ipn);
+    if (ipn.shape === 'till' && method === null) {
+      await fail('TILL_NOT_IDENTIFIED', 'This notification does not say which till or paybill was paid, and this provider does not have exactly one. Match it to the right one by hand.');
+      return;
+    }
     const shortcode = method?.channelNumber ?? (has(orgShortCode) && [ipn.tillNumber, ipn.organizationShortCode].includes(orgShortCode) ? orgShortCode : null);
     if (!has(shortcode)) {
       await fail('UNKNOWN_SHORTCODE', `${ipn.tillNumber ?? ipn.organizationShortCode ?? 'The number given'} is not one of this provider's tills or accounts.`);

@@ -57,6 +57,32 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     tillNumber: '150150',
     ...o,
   });
+  /** The nested notice KCB sends for Vooma and Lipa Na KCB tills (the sample in its portal). It names no till. */
+  const tillBody = (o: Record<string, unknown> = {}) => ({
+    header: { messageID: `M${++seq}`, originatorConversationID: 'TEJ6CQQPBQ', channelCode: '202', timeStamp: '20250519133100' },
+    requestPayload: {
+      primaryData: { businessKey: '1234567', businessKeyType: 'notifyBiller' },
+      additionalData: {
+        notificationData: {
+          businessKey: '1234567',
+          businessKeyType: 'BillReferenceNumber',
+          debitMSISDN: '254711000000',
+          transactionAmt: '1000',
+          transactionDate: 'Mon May 19 13:30:54 EAT 2025',
+          transactionID: `FT${run}${String(++seq).padStart(5, '0')}`,
+          firstName: 'PETER BOR',
+          middleName: '',
+          lastName: '',
+          currency: 'KES',
+          narration: 'School Fees',
+          transactionType: 'MPESA',
+          balance: '0',
+          ...o,
+        },
+      },
+    },
+  });
+  const tillRef = (t: ReturnType<typeof tillBody>) => t.requestPayload.additionalData.notificationData.transactionID;
   const signedWith = (text: string, key = kcb.privateKey) => sign('sha256', Buffer.from(text), key).toString('base64');
   const send = (p: { providerId: string; secret: string }, payload: Record<string, unknown> | string, o: { secret?: string; signature?: string | null; ip?: string | null; https?: boolean; sign?: boolean } = {}) => {
     const rawText = typeof payload === 'string' ? payload : JSON.stringify(payload);
@@ -106,7 +132,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     const p = await provider();
     const payload = body({ customerReference: 'NOBODY' });
     const r = await send(p, payload);
-    expect(r).toMatchObject({ httpStatus: 200, body: { statusCode: 0, statusMessage: 'Notification received' } });
+    expect(r).toMatchObject({ httpStatus: 200, body: { statusCode: '0', statusMessage: 'Notification received successfully' } });
     expect(r.body.transactionID).toMatch(/^[0-9a-f-]{36}$/);
     const tx = await txOf(p.providerId, payload.transactionReference);
     expect(tx).toMatchObject({ kind: 'kcb_ipn', state: 'review', amount: '250.0000', currency: 'KES', shortcode: '150150', accountReference: 'NOBODY', methodId: p.methodId, verifiedBy: 'kcb_signature', payerName: 'Jane Doe' });
@@ -115,6 +141,42 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     expect(tx.occurredAt?.toISOString()).toBe('2026-01-13T09:30:45.000Z');
     expect(JSON.stringify(tx.evidence)).toContain('kcb_signature');
     expect((await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).length).toBe(0);
+  });
+
+  it('a signed till notice, which names no till, is counted against the provider\'s one till and answered with KCB\'s own message id', async () => {
+    const p = await provider();
+    const t = tillBody();
+    const r = await send(p, t);
+    expect(r.httpStatus).toBe(200);
+    expect(r.body).toEqual({ transactionID: t.header.messageID, statusCode: '0', statusMessage: 'Notification received successfully' });
+    const tx = await txOf(p.providerId, tillRef(t));
+    expect(tx).toMatchObject({ kind: 'kcb_ipn', state: 'review', amount: '1000.0000', shortcode: p.till, methodId: p.methodId, verifiedBy: 'kcb_signature', payerName: 'PETER BOR', accountReference: '1234567' });
+    expect(tx.occurredAt?.toISOString()).toBe('2025-05-19T10:30:54.000Z');
+    const again = await send(p, t);
+    expect(again.httpStatus).toBe(200);
+    expect((await db.select().from(schema.providerTransactions).where(and(eq(schema.providerTransactions.providerId, p.providerId), eq(schema.providerTransactions.platformReference, tillRef(t))))).length).toBe(1);
+  });
+
+  it('a till notice is not counted when the provider has more than one till, because nothing says which was paid', async () => {
+    const p = await provider();
+    await fin.paymentMethods.create(ctx(), { code: `KC${run}${++seq}`, name: `KCB second till ${seq}`, kind: 'mobile_money', balancingBankAccountId: bankId, providerId: p.providerId, glAccountId: glMobile, branchId: branch.id, channelKind: 'till', channelNumber: '260260', requiresReference: false });
+    const t = tillBody();
+    const r = await send(p, t);
+    expect(r.httpStatus).toBe(200);
+    expect(await txOf(p.providerId, tillRef(t))).toBeUndefined();
+    const [event] = (await eventsOf(p.providerId)).filter((e) => e.platformReference === tillRef(t));
+    expect(event).toMatchObject({ state: 'mismatch', failureCode: 'TILL_NOT_IDENTIFIED' });
+  });
+
+  it('an unsigned or altered till notice is refused with the nested reply and counts nothing', async () => {
+    const p = await provider();
+    const t = tillBody();
+    const unsigned = await send(p, t, { sign: false });
+    expect(unsigned).toMatchObject({ httpStatus: 401, body: { transactionID: t.header.messageID, statusCode: '1', statusMessage: 'Not accepted' } });
+    const raw = JSON.stringify(t);
+    const altered = await send(p, raw.replace('"1000"', '"9000"'), { signature: signedWith(raw) });
+    expect(altered.httpStatus).toBe(401);
+    expect(await txOf(p.providerId, tillRef(t))).toBeUndefined();
   });
 
   it('the notification is written down first, with the phone masked, the balance dropped and the signature kept', async () => {
@@ -220,7 +282,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       const p = await provider();
       const payload = body();
       const r = await send(p, payload, { sign: false });
-      expect(r).toMatchObject({ httpStatus: 401, body: { statusCode: 1, statusMessage: 'Not accepted' } });
+      expect(r).toMatchObject({ httpStatus: 401, body: { statusCode: '1', statusMessage: 'Not accepted' } });
       await expectRefused(p, payload, 'NO_SIGNATURE');
     });
 
@@ -253,7 +315,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       const p = await provider();
       const payload = body();
       const r = await send(p, payload, { secret: 'x'.repeat(43) });
-      expect(r).toMatchObject({ httpStatus: 404, body: { statusCode: 1 } });
+      expect(r).toMatchObject({ httpStatus: 404, body: { statusCode: '1' } });
       expect(JSON.stringify(r)).not.toMatch(/secret|signature|key/i);
       await expectRefused(p, payload, 'BAD_SECRET');
     });
@@ -295,7 +357,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       const p = await provider();
       expect((await send(p, 'not json at all', { sign: false })).httpStatus).toBe(401);
       const signedGarbage = await send(p, '<xml/>');
-      expect(signedGarbage).toMatchObject({ httpStatus: 200, body: { statusCode: 0 } });
+      expect(signedGarbage).toMatchObject({ httpStatus: 200, body: { statusCode: '0' } });
       const events = await eventsOf(p.providerId);
       expect(events.some((e) => e.state === 'mismatch' && e.failureCode === 'UNREADABLE')).toBe(true);
     });
@@ -376,12 +438,12 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
         POST(new Request(`https://shop.example/api/hooks/pay/ipn/${providerId}/${secret}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-proto': 'https', ...(signature === null ? {} : { signature }) }, body: text }), { params: Promise.resolve({ providerId, secret }) });
       const ok = await call(p.providerId, p.secret, signedWith(rawText));
       expect(ok.status).toBe(200);
-      expect(await ok.json()).toMatchObject({ statusCode: 0, statusMessage: 'Notification received', transactionID: expect.stringMatching(/^[0-9a-f-]{36}$/) as string });
+      expect(await ok.json()).toMatchObject({ statusCode: '0', statusMessage: 'Notification received successfully', transactionID: expect.stringMatching(/^[0-9a-f-]{36}$/) as string });
       expect((await call(p.providerId, p.secret, null)).status).toBe(401);
       expect((await call(p.providerId, 'wrong', signedWith(rawText))).status).toBe(404);
       const bad = await call('not-a-uuid', p.secret, signedWith(rawText));
       expect(bad.status).toBe(404);
-      expect(await bad.json()).toMatchObject({ statusCode: 1 });
+      expect(await bad.json()).toMatchObject({ statusCode: '1' });
     });
   });
 

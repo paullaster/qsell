@@ -37,7 +37,7 @@ test.describe('KCB Buni payment notifications', () => {
   test('the notification address answers a request with no signature by refusing it, and never says why', async ({ request }) => {
     const reply = await request.post('/api/hooks/pay/ipn/00000000-0000-4000-8000-000000000000/not-a-secret', { data: { transactionReference: 'FT1' } });
     expect(reply.status()).toBe(404);
-    expect(await reply.json()).toEqual({ transactionID: '', statusCode: 1, statusMessage: 'Not accepted' });
+    expect(await reply.json()).toEqual({ transactionID: '', statusCode: '1', statusMessage: 'Not accepted' });
     const badId = await request.post('/api/hooks/pay/ipn/not-an-id/x', { data: {} });
     expect(badId.status()).toBe(404);
   });
