@@ -1,3 +1,4 @@
+import { isExpiringUrl } from '@/lib/media-urls';
 /**
  * Upload validation that trusts nothing from the client: the file type comes
  * from the file's own signature, not its declared MIME type or name.
@@ -99,6 +100,8 @@ export function parseExternalUrl(value: string): string | null {
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
   try {
     const url = new URL(trimmed);
+    // A signed link stops working within hours, so it is never kept as a picture's address.
+    if (isExpiringUrl(trimmed)) return null;
     return url.protocol === 'https:' || url.protocol === 'http:' ? trimmed : null;
   } catch {
     return null;

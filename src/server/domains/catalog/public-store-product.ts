@@ -1,7 +1,8 @@
+import { stableMediaUrl } from '@/lib/media-urls';
 import type { PublicProduct } from '@/types/index';
 
 /** The explicit public website/storefront contract. Keep internal inventory and cost fields out. */
-export function publicStoreProduct(product: PublicProduct) {
+export function publicStoreProduct(product: PublicProduct, origin: string) {
   return {
     id: product.id,
     sku: product.sku,
@@ -18,8 +19,8 @@ export function publicStoreProduct(product: PublicProduct) {
     stockQuantity: product.stockQuantity,
     baseUnitCode: product.baseUnitCode,
     baseUnitName: product.baseUnitName,
-    imageUrl: product.imageUrl,
-    additionalImages: product.additionalImages,
+    imageUrl: stableMediaUrl(product.imageUrl, origin),
+    additionalImages: (product.additionalImages ?? []).map((url) => stableMediaUrl(url, origin)),
     specifications: product.specifications,
     tags: product.tags,
     updatedAt: product.updatedAt,

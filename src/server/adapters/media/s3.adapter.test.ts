@@ -187,14 +187,24 @@ describe('urlFor', () => {
     expect(port.urlFor(ref)).not.toContain(ENV.S3_SECRET_ACCESS_KEY);
   });
 
-  it('without a public base URL, a public file gets a signed link that stays the same within a window', () => {
+  it('without a public base URL, a public file gets the permanent path, never a signed link', () => {
     const ref = { storageKey: 'qsell/public/product/x.png', visibility: 'public' as const };
-    const early = adapter({}, () => new Date('2026-10-26T06:10:00Z')).urlFor(ref);
-    const sameWindow = adapter({}, () => new Date('2026-10-26T11:59:00Z')).urlFor(ref);
-    const nextWindow = adapter({}, () => new Date('2026-10-26T12:01:00Z')).urlFor(ref);
-    expect(sameWindow).toBe(early);
-    expect(nextWindow).not.toBe(early);
-    expect(new URL(early).searchParams.get('X-Amz-Expires')).toBe('86400');
+    expect(adapter().urlFor(ref)).toBe('/api/media/public/product/x.png');
+  });
+
+  it('signs a public file on request, and only inside public/', () => {
+    const port = adapter({}, () => new Date('2026-10-26T06:10:00Z'));
+    const url = new URL(port.signedPublicUrl('product/x.png') ?? '');
+    expect(url.pathname).toContain('/qsell/public/product/x.png');
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('86400');
+    expect(port.signedPublicUrl('../private/x.png')).toBeNull();
+  });
+
+  it('sends the permanent path to the public address when one is set', () => {
+    const port = adapter({ publicBaseUrl: new URL('https://usc1.contabostorage.com/tenant:bucket') });
+    expect(port.signedPublicUrl('product/x.png')).toBe(
+      'https://usc1.contabostorage.com/tenant:bucket/qsell/public/product/x.png',
+    );
   });
 
   it('refuses a key that could escape the folder', () => {
