@@ -13,6 +13,7 @@ import type {
   PutMediaInput,
   PutMediaResult,
 } from '@/server/ports/media';
+import { PUBLIC_MEDIA_PATH } from '@/lib/media-urls';
 import { objectPath, presignGetUrl } from './s3-signing';
 
 /** What the app may store: the file types its own checks accept. */
@@ -26,8 +27,6 @@ const EXTENSIONS: Partial<Record<string, string>> = {
 
 export const DEFAULT_PRIVATE_URL_TTL_SECONDS = 300;
 const MAX_PRIVATE_URL_TTL_SECONDS = 3600;
-/** Without a public base URL a public file gets a signed link that stays the same within this window, so browsers can cache it. */
-const PUBLIC_FALLBACK_WINDOW_SECONDS = 6 * 3600;
 const PUBLIC_FALLBACK_TTL_SECONDS = 24 * 3600;
 
 export interface S3AdapterConfig {
@@ -279,18 +278,30 @@ export class S3MediaAdapter implements MediaStoragePort {
     }
     const now = this.clock();
     if (ref.visibility === 'public') {
-      const windowMs = PUBLIC_FALLBACK_WINDOW_SECONDS * 1000;
-      return this.sign(
-        ref.storageKey,
-        PUBLIC_FALLBACK_TTL_SECONDS,
-        new Date(Math.floor(now.getTime() / windowMs) * windowMs),
-      );
+      // Never a signed link: it is saved on products and would stop working. The app's own path signs on request.
+      const marker = `${this.config.prefix === '' ? '' : `${this.config.prefix}/`}public/`;
+      if (ref.storageKey.startsWith(marker)) {
+        return `${PUBLIC_MEDIA_PATH}${ref.storageKey.slice(marker.length).split('/').map(encodeURIComponent).join('/')}`;
+      }
+      return this.sign(ref.storageKey, PUBLIC_FALLBACK_TTL_SECONDS, now);
     }
     const ttl = Math.min(
       Math.max(Math.trunc(options.expiresInSeconds ?? DEFAULT_PRIVATE_URL_TTL_SECONDS), 1),
       MAX_PRIVATE_URL_TTL_SECONDS,
     );
     return this.sign(ref.storageKey, ttl, now);
+  }
+
+  /** The link to a public file (the plain public address when one is set, otherwise a fresh signed link), from the part of its key after `public/`; used only by the permanent-address route. */
+  signedPublicUrl(rest: string): string | null {
+    const root = this.config.prefix === '' ? '' : `${this.config.prefix}/`;
+    const key = `${root}public/${rest}`;
+    if (!isSafeStorageKey(key)) return null;
+    // With a public address configured, the plain link never expires; signing is only the fallback.
+    if (this.config.publicBaseUrl !== null) {
+      return `${this.config.publicBaseUrl.href.replace(/\/+$/, '')}/${key.split('/').map(encodeURIComponent).join('/')}`;
+    }
+    return this.sign(key, PUBLIC_FALLBACK_TTL_SECONDS, this.clock());
   }
 
   /** Whether `path` would be the object's path in this configuration (used by the smoke check). */
