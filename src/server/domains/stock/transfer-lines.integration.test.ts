@@ -68,12 +68,12 @@ describe.skipIf(!has(url))('a transfer of ten thousand products (database)', () 
     }
   }, 300_000);
   afterAll(async () => {
+    // The files share one company and one database. Ten thousand live, zero-stock products would fill the stock reports (500 rows) and
+    // the till's product list (5,000) for every file that runs after this one, so they are retired first, before anything that can wait.
+    await db.update(schema.products).set({ isActive: false, deletedAt: new Date() }).where(like(schema.products.id, `prod_tl_${tag}_%`));
     await c.stockSettings.setLedgerMode((await c.companySettings.ensureSeeded()).id, false);
     await settleFinanceBacklog(c.finance);
-    // The files share one company and one database. Ten thousand live, zero-stock products would fill the stock reports (500 rows) and
-    // the till's product list (5,000) for every file that runs after this one, so they are retired.
-    await db.update(schema.products).set({ isActive: false, deletedAt: new Date() }).where(like(schema.products.id, `prod_tl_${tag}_%`));
-  }, 120_000);
+  }, 300_000);
   beforeEach(() => {
     requirePermission.mockResolvedValue('user-a');
     canPermission.mockResolvedValue(true);
