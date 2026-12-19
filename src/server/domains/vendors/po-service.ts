@@ -83,7 +83,19 @@ export class PurchaseOrderService {
       watchNewVendorAmount: s?.watchNewVendorAmount ?? '100000',
       holdFlaggedPayments: s?.holdFlaggedPayments ?? true,
       requireEtimsForTax: s?.requireEtimsForTax ?? false,
+      writerMayApproveOrders: s?.writerMayApproveOrders ?? false,
     };
+  }
+
+  private async writerMayApprove(tx: Tx | DrizzleDb, companyId: string): Promise<boolean> {
+    const [s] = await tx.select({ on: vendorSettings.writerMayApproveOrders }).from(vendorSettings).where(eq(vendorSettings.companyId, companyId));
+    return s?.on ?? false;
+  }
+
+  /** Turns on or off that the writer of an order may also approve it. Other rules are left as they are. */
+  async saveApprovalRules(ctx: FinanceContext, input: { writerMayApproveOrders: boolean }): Promise<void> {
+    const values = { writerMayApproveOrders: input.writerMayApproveOrders };
+    await this.db.insert(vendorSettings).values({ companyId: ctx.companyId, ...values }).onConflictDoUpdate({ target: vendorSettings.companyId, set: { ...values, updatedAt: new Date() } });
   }
 
   /** An account as people read it: number and name. */
@@ -498,7 +510,7 @@ export class PurchaseOrderService {
   async approveIn(tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0], ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
     const po = await this.lock(tx, ctx.companyId, id);
     if (po.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This order is not waiting for approval.');
-    if (po.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'You wrote this order, so someone else must approve it.');
+    if (po.createdBy === ctx.actor.id && !(await this.writerMayApprove(tx, ctx.companyId))) throw new FinanceError('FOUR_EYES', 'You wrote this order, so someone else must approve it.');
     const number = po.number ?? (await this.numbering.assign('purchase_order', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'purchase_order', id } }, tx)).number;
     await tx.update(purchaseOrders).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(purchaseOrders.id, id));
     const lines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.position));
@@ -522,7 +534,7 @@ export class PurchaseOrderService {
       const po = await this.lock(tx, ctx.companyId, id);
       if (po.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This order is not waiting for approval.');
       await vendorApprovals.refuseIfHeld(tx, ctx.companyId, 'vendor_po', id);
-      if (po.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'You wrote this order; take it back instead.');
+      if (po.createdBy === ctx.actor.id && !(await this.writerMayApprove(tx, ctx.companyId))) throw new FinanceError('FOUR_EYES', 'You wrote this order; take it back instead.');
       await tx.update(purchaseOrders).set({ status: 'draft', updatedAt: new Date() }).where(eq(purchaseOrders.id, id));
       await this.event(tx, ctx.actor, id, 'rejected', 'pending_approval', 'draft', { reason: text.slice(0, 500) });
     });

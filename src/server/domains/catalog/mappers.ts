@@ -136,7 +136,7 @@ export function toProduct(row: ProductJoined): Product {
     // Defensive: the FK guarantees a match, but a null here would be a data
     // integrity failure worth surfacing rather than rendering as "undefined".
     itemTypeName: row.itemTypeName ?? 'Unknown item type',
-    itemTypeCode: row.itemTypeCode ?? 0,
+    itemTypeCode: row.itemTypeCode,
     inventoryKind: row.inventoryKind,
     isSellable: row.isSellable,
     showOnWebShop: row.showOnWebShop,

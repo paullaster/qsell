@@ -1,8 +1,9 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
-import { categories, customerGroups, products } from '@/server/db/drizzle/schema';
+import { categories, currencies, customerGroups, products } from '@/server/db/drizzle/schema';
 import { PACKAGE_AUDIENCE_CHOICES, PACKAGE_ORDER_MODE_CHOICES, PACKAGE_PRICING_CHOICES, PACKAGE_SLOT_SOURCE_CHOICES, PACKAGE_SHORT_STOCK_CHOICES, PACKAGE_SPLIT_CHOICES, type PackageChoice } from '@/lib/package-choices';
 import { acceptFilters, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
+import { PRICE_LINE_SORTS } from '@/lib/price-line-register';
 
 const fixed = (key: string, choices: readonly PackageChoice[]): LookupSource =>
   staticSource({
@@ -15,6 +16,32 @@ const fixed = (key: string, choices: readonly PackageChoice[]): LookupSource =>
   });
 
 const sellable = [eq(products.isActive, true), eq(products.isSellable, true), eq(products.isCheckoutPackaging, false), isNull(products.deletedAt)] as const;
+
+/** The currencies a price list can be in: the ones the company has switched on, the base currency marked so it can be told from the rest. */
+const priceListCurrencies = tableSource({
+  key: 'price-list-currencies',
+  permission: 'pricing:read',
+  table: currencies,
+  id: currencies.code,
+  label: currencies.code,
+  searchColumns: [currencies.code, currencies.name],
+  select: { name: currencies.name, isBase: currencies.isBaseCurrency },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [eq(currencies.isEnabled, true)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.name), badge: row.isBase === true ? 'Base currency' : null }),
+});
+
+/** The orders the prices of a list can be shown in. */
+const priceLineSorts = staticSource({
+  key: 'price-line-sorts',
+  permission: 'pricing:read',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return Object.entries(PRICE_LINE_SORTS).map(([id, label]) => ({ id, label, description: null }));
+  },
+});
 
 /** Products that can be made into a package: sold on their own, not themselves a part that only packages sell. */
 const packageProducts = tableSource({
@@ -97,6 +124,8 @@ const packageCustomerGroups = tableSource({
 });
 
 export const PRICING_LOOKUP_SOURCES: LookupSource[] = [
+  priceListCurrencies,
+  priceLineSorts,
   fixed('package-pricing-modes', PACKAGE_PRICING_CHOICES),
   fixed('package-short-stock-modes', PACKAGE_SHORT_STOCK_CHOICES),
   fixed('package-split-methods', PACKAGE_SPLIT_CHOICES),

@@ -1,0 +1,1 @@
+ALTER TABLE "item_types" ALTER COLUMN "code" DROP NOT NULL;

@@ -121,6 +121,15 @@ graph TD
 - Real-time developer & operations log: Displays live stream of incoming gateway webhook notifications from Safaricom Daraja, banks, and card processors.
 - Essential for customer care desks investigating delayed or disputed payments.
 
+### 6a. KCB Buni payment notifications (`Settings > Payments`, the KCB Buni provider's card)
+- **What it is for**: when a customer pays into a KCB till or account, KCB sends us a signed notice. The system writes the notice down, checks it, and counts the payment once. Nobody has to key in or match a code.
+- **KCB public key** (a credential field on the card): the key KCB gives for your organisation, pasted whole with its BEGIN and END lines. A key that cannot be read, is not RSA or is shorter than 2048 bits is refused when saved. **Until it is saved, every notice is refused** and kept in Payment Activity so nothing is silently lost.
+- **Show the notification address**: shows the address to give KCB for each till or account. It contains a secret that belongs to this provider, so it is shown only to people who may edit providers, and only when asked for. The company's public address (Settings > Payments) must be set first.
+- **Signature**: *RSA with SHA-256* unless KCB tells you otherwise. Confirm with KCB which one they use for your organisation before going live.
+- **Once a payment arrives**: *A person places it* (the default) leaves each confirmed payment in Payment Activity > Money received for someone to put on a customer. *Put it on the customer whose number was given* places it by itself when the customer reference KCB sends is a customer number of ours; anything else waits for a person.
+- **Only these addresses**: optional list of sender addresses. Empty accepts any sender; the signature is checked either way.
+- **Matching a payment to a till**: the till number in the notice is matched to the *Channel number* of a payment method under this provider. A notice for a number that is not one of ours is kept and flagged, never counted.
+
 ### 7. M-Pesa Bill Manager Invoices (`/admin/payments/bills`)
 - Push electronic bills directly to customer Safaricom M-Pesa apps:
   - Select customer invoice.
@@ -226,6 +235,14 @@ Each payment method is marked for the places it may be offered. The list is on t
 - Inbound webhooks from payment gateways (Safaricom Daraja, Pesapal) are cryptographically validated against sealed company secrets.
 - Any request lacking a valid HMAC signature or originating from an unauthorized IP address is rejected immediately with HTTP 401 and logged in the **Integration Audit Log** as a security incident.
 
+### KCB Buni Notifications: What Is Counted and What Is Refused
+- A notice is **written down first**, whatever happens next: who sent it, when, what it said (phone numbers masked, the account balance dropped) and its signature.
+- It is **refused** (HTTP 401, 403 or 404, nothing counted, reason kept in Payment Activity > Callbacks received) when: the secret in the address is wrong; the connection is not https in production; the sender is outside the allowed addresses; the body is larger than the limit; the signature is missing, wrong or made by another key; or KCB's key has not been saved. The reply never says which.
+- It is **kept for a person** (answered as received so KCB stops resending) when the signature is good but the notice cannot be counted: a till that is not ours, a currency other than KES, an amount that is zero, negative or not a plain amount, or a transaction reference that cannot be read.
+- A payment is counted **once** under KCB's transaction reference, however many times KCB resends it, even all at once. The same reference arriving with a different amount is not counted and is flagged.
+- If our system could not finish counting (a database problem), it answers 503 so KCB resends; the resend finishes the same single payment.
+- The signed notice is the proof of payment. It is only as strong as KCB's key: protect who may edit the provider, and reconcile against the KCB statement as usual.
+
 ### Reconciling Multi-Currency Bank Accounts
 - A bank account denominated in USD can only be reconciled against statement CSVs in USD.
 - When customer payments in USD are allocated to KES invoices, the system automatically uses the active spot exchange rate and writes any currency conversion discrepancy to the **Foreign Exchange Gain/Loss G/L Account**.
@@ -240,4 +257,6 @@ Each payment method is marked for the places it may be offered. The list is on t
 | 2 | Configure M-Pesa Daraja STK Push credentials. | Test KES 10.00 STK push successfully prompts test phone. | [ ] |
 | 3 | Verify Payment Activity Webhook Stream. | Gateway callback response renders in real time with status "Confirmed". | [ ] |
 | 4 | Upload a sample Bank Statement CSV. | Auto-Match button successfully pairs statement lines to system receipts. | [ ] |
+| 4a | KCB Buni: save KCB's public key, show the notification address and give it to KCB, then have KCB send a test notice for a KES 10.00 payment to the till. | The notice appears in Payment Activity as verified and the payment is in Money received (or on the customer). A second send of the same notice changes nothing. | [ ] |
+| 4b | KCB Buni: send the same notice with the signature removed. | It is refused and shown as rejected; nothing is counted. | [ ] |
 | 5 | Perform an End-of-Day Till Count with a KES 50 variance. | Variance calculation accurate; adjustment journal posted upon supervisor sign-off. | [ ] |

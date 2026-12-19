@@ -4,10 +4,11 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categoryChain } from '@/server/domains/catalog/category-tree';
 import { roundQty } from '@/lib/decimal';
 import { effectiveStandardPrice, hasOwnStandardPrice } from '@/lib/standard-price';
-import type { ItemPrices, PlacePrice } from '@/lib/item-prices';
+import type { ItemPrices, ListPrice } from '@/lib/item-prices';
 import type { ItemCodes, KraRegistration, KraRegistrationStatus } from '@/lib/item-codes';
 import { effectiveHsCode } from '@/lib/hs-code';
-import { SCOPE_LABELS, type ScopeDimension, type Scopes } from '@/server/domains/pricing/domain/types';
+import type { ScopeDimension, Scopes } from '@/server/domains/pricing/domain/types';
+import { describeScopes } from '@/server/domains/pricing/domain/rules';
 import {
   availableAt,
   discountReach,
@@ -27,7 +28,10 @@ import {
   documentCursor,
   parseDocumentCursor,
   type OnOrderRow,
+  type TransitSummary,
+  type TransitTransferPage,
 } from '@/lib/item-card';
+import { decodeCursor, encodeCursor } from '@/server/domains/lookups/request';
 import type { DiscountTarget } from '@/server/domains/pricing/domain/discounts';
 import type { MixConfig } from '@/server/domains/pricing/domain/mix';
 
@@ -43,6 +47,9 @@ const day = (value: Cell | undefined): string | null => {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 };
 const instant = (value: Cell | undefined): string => (value instanceof Date ? value.toISOString() : String(value));
+
+/** The most price lists the item card shows for one item; it says so when there are more. */
+const MAX_PRICE_LISTS = 50;
 
 const OPEN = sql.join(
   OPEN_PURCHASE_STATUSES.map((s) => sql`${s}`),
@@ -69,7 +76,7 @@ export class ItemFacts {
         LIMIT 1`)),
     ][0];
     if (found === undefined) return null;
-    const [stock, ordered] = await Promise.all([this.locations(companyId, productId), this.onOrder(companyId, productId)]);
+    const [stock, ordered, transit] = await Promise.all([this.locations(companyId, productId), this.onOrder(companyId, productId), this.transit(companyId, productId)]);
     const active = stock.filter((l) => l.isActive);
     const selling = active.filter((l) => l.isSellable);
     return {
@@ -91,6 +98,7 @@ export class ItemFacts {
       unavailable: roundQty(active.reduce((n, l) => n + l.unavailable, 0)),
       available: roundQty(selling.reduce((n, l) => n + l.available, 0)),
       onOrder: roundQty(ordered.reduce((n, o) => n + o.open, 0)),
+      onItsWay: transit.onItsWay,
     };
   }
 
@@ -101,7 +109,7 @@ export class ItemFacts {
              coalesce(sum(b.on_hand), 0) AS on_hand, coalesce(sum(b.reserved), 0) AS reserved, coalesce(sum(b.unavailable), 0) AS unavailable
       FROM stock_balances b
       JOIN stock_locations l ON l.id = b.location_id AND l.company_id = b.company_id
-      WHERE b.company_id = ${companyId}::uuid AND b.product_id = ${productId}
+      WHERE b.company_id = ${companyId}::uuid AND b.product_id = ${productId} AND l.kind <> 'transit'
       GROUP BY l.id, l.code, l.name, l.kind, l.is_active, l.is_sellable, l.bin_mode
       ORDER BY l.is_default DESC, l.name`);
     const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
@@ -124,6 +132,66 @@ export class ItemFacts {
         unit,
       };
     });
+  }
+
+  /**
+   * What is on its way for the item, and how many transfers carry it. Read from the transfers' own lines, so it is one query whether the
+   * item has been on three transfers or ten thousand, and it counts the same stock the transit place holds.
+   */
+  async transit(companyId: string, productId: string): Promise<TransitSummary> {
+    const [row] = await this.db.execute<Row>(sql`
+      SELECT count(*) FILTER (WHERE d.state IN ('shipped', 'partly_received') AND l.shipped_quantity > l.received_quantity + l.written_off_quantity + l.returned_quantity)::int AS open,
+             count(*) FILTER (WHERE d.state NOT IN ('shipped', 'partly_received'))::int AS finished,
+             coalesce(sum(l.shipped_quantity - l.received_quantity - l.written_off_quantity - l.returned_quantity) FILTER (WHERE d.state IN ('shipped', 'partly_received')), 0) AS on_its_way
+        FROM stock_document_lines l
+        JOIN stock_documents d ON d.id = l.document_id
+       WHERE l.product_id = ${productId} AND d.company_id = ${companyId}::uuid AND d.kind = 'transfer' AND d.shipped_at IS NOT NULL`);
+    const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
+    return { onItsWay: roundQty(num(row?.on_its_way)), open: num(row?.open), finished: num(row?.finished), unit };
+  }
+
+  /** The transfers that carried the item, newest sent first, a page at a time: the ones still on their way, or all of them. */
+  async transfers(companyId: string, productId: string, scope: 'open' | 'all', cursor: string | null, pageSize = 25): Promise<TransitTransferPage> {
+    const after = cursor === null ? null : decodeCursor(cursor);
+    const rows = await this.db.execute<Row>(sql`
+      SELECT d.id, d.number, d.state, fl.code AS from_code, tl.code AS to_code,
+             to_char(d.shipped_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS key,
+             l.shipped_quantity AS sent, l.received_quantity AS received, l.written_off_quantity AS lost, l.returned_quantity AS sent_back
+        FROM stock_document_lines l
+        JOIN stock_documents d ON d.id = l.document_id
+        LEFT JOIN stock_locations fl ON fl.id = d.from_location_id
+        LEFT JOIN stock_locations tl ON tl.id = d.to_location_id
+       WHERE l.product_id = ${productId} AND d.company_id = ${companyId}::uuid AND d.kind = 'transfer' AND d.shipped_at IS NOT NULL
+         ${scope === 'open' ? sql`AND d.state IN ('shipped', 'partly_received') AND l.shipped_quantity > l.received_quantity + l.written_off_quantity + l.returned_quantity` : sql``}
+         ${after === null ? sql`` : sql`AND (d.shipped_at, d.id) < (${after.k}::timestamptz, ${after.id}::uuid)`}
+       ORDER BY d.shipped_at DESC, d.id DESC
+       LIMIT ${pageSize + 1}`);
+    const unit = (await baseUnitCodes(this.db, [productId])).get(productId) ?? '';
+    const page = [...rows].slice(0, pageSize);
+    const last = page.at(-1);
+    return {
+      rows: page.map((r) => {
+        const sent = num(r.sent);
+        const received = num(r.received);
+        const lost = num(r.lost);
+        const sentBack = num(r.sent_back);
+        return {
+          transferId: String(r.id),
+          number: String(r.number),
+          state: String(r.state),
+          fromCode: text(r.from_code) ?? '',
+          toCode: text(r.to_code) ?? '',
+          sentAt: String(r.key),
+          sent,
+          received,
+          lost,
+          sentBack,
+          onItsWay: roundQty(sent - received - lost - sentBack),
+          unit,
+        };
+      }),
+      nextCursor: rows.length > pageSize && last !== undefined ? encodeCursor({ k: String(last.key), id: String(last.id) }) : null,
+    };
   }
 
   /** What sits in each bin (and batch) for one item, for the places that use bins. Capped: a long list is a report, not a card. */
@@ -257,23 +325,41 @@ export class ItemFacts {
         WHERE p.id = ${productId} AND p.deleted_at IS NULL LIMIT 1`)),
     ][0];
     if (product === undefined) return null;
+    const standardNow = effectiveStandardPrice({ price: product.price === null ? null : num(product.price), standardPrice: product.standard_price === null ? null : num(product.standard_price) });
+    type Line = Row & { scopes: Scopes; tiers: { fromQty: number | string; price: number | string }[] | null };
+    // Every list that prices the item, whoever it is for, at the item's own unit and at each carton or pack: the ones in force first.
+    // One more than is shown is read, to know whether there are more.
     const lines = [
-      ...(await this.db.execute<Row & { scopes: Scopes; tiers: unknown[] }>(sql`
-        SELECT l.id, l.code, l.name, l.kind, l.status, l.currency, l.tax_inclusive, l.scopes, l.valid_from, l.valid_to, line.price, line.tiers
-        FROM price_list_lines line
-        JOIN price_lists l ON l.id = line.price_list_id
-        WHERE l.company_id = ${companyId}::uuid AND line.product_id = ${productId} AND line.valid_to IS NULL AND l.status IN ('draft', 'active')
-        ORDER BY (l.status = 'active') DESC, l.priority DESC, l.code`)),
-    ].filter((l) => (l.scopes.branch?.op === 'in' && l.scopes.branch.values.length > 0) || (l.scopes.route?.op === 'in' && l.scopes.route.values.length > 0));
+      ...(await this.db.execute<Line>(sql`
+        SELECT * FROM (
+          SELECT l.id, l.code, l.name, l.kind, l.status, l.currency, l.tax_inclusive, l.scopes, l.valid_from, l.valid_to, l.priority,
+                 line.price, line.tiers, line.floor_price, NULL::text AS unit_code, NULL::text AS unit_name, NULL::numeric AS per_base, NULL::numeric AS unit_standard
+            FROM price_list_lines line
+            JOIN price_lists l ON l.id = line.price_list_id
+           WHERE l.company_id = ${companyId}::uuid AND line.product_id = ${productId} AND line.valid_to IS NULL AND l.status IN ('draft', 'active')
+          UNION ALL
+          SELECT l.id, l.code, l.name, l.kind, l.status, l.currency, l.tax_inclusive, l.scopes, l.valid_from, l.valid_to, l.priority,
+                 ul.price, ul.tiers, ul.floor_price, u.code, u.name, pu.qty_per_base, pu.price
+            FROM price_list_unit_lines ul
+            JOIN price_lists l ON l.id = ul.price_list_id
+            JOIN units_of_measure u ON u.id = ul.unit_id
+            LEFT JOIN product_units pu ON pu.product_id = ul.product_id AND pu.unit_id = ul.unit_id
+           WHERE l.company_id = ${companyId}::uuid AND ul.product_id = ${productId} AND ul.valid_to IS NULL AND l.status IN ('draft', 'active')
+        ) x
+        ORDER BY (x.status = 'active') DESC, x.priority DESC, x.code, x.unit_code NULLS FIRST
+        LIMIT ${MAX_PRICE_LISTS + 1}`)),
+    ];
+    const moreLists = lines.length > MAX_PRICE_LISTS;
+    const shown = lines.slice(0, MAX_PRICE_LISTS);
     const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const wanted = (d: ScopeDimension): string[] => [...new Set(lines.flatMap((l) => (l.scopes[d]?.op === 'in' ? l.scopes[d].values : [])))];
+    const wanted = (d: ScopeDimension): string[] => [...new Set(shown.flatMap((l) => (l.scopes[d]?.values ?? [])))];
     const uuids = (d: ScopeDimension): string[] => wanted(d).filter((v) => UUID.test(v));
     const list = (values: string[], cast: string) => sql.join(values.map((v) => sql`${v}${sql.raw(cast)}`), sql`, `);
-    const named = async (table: 'branches' | 'customer_groups' | 'customers', d: ScopeDimension): Promise<Map<string, string>> => {
+    const named = async (table: 'branches' | 'customer_groups' | 'customers', d: ScopeDimension): Promise<Record<string, string>> => {
       const ids = uuids(d);
-      if (ids.length === 0) return new Map();
+      if (ids.length === 0) return {};
       const rows = await this.db.execute<Row>(sql`SELECT id, name FROM ${sql.identifier(table)} WHERE company_id = ${companyId}::uuid AND id IN (${list(ids, '::uuid')})`);
-      return new Map([...rows].map((r) => [String(r.id), String(r.name)]));
+      return Object.fromEntries([...rows].map((r) => [String(r.id), String(r.name)]));
     };
     const routeCodes = wanted('route').map((c) => c.toLowerCase());
     const [branchNames, groupNames, customerNames, routeRows] = await Promise.all([
@@ -284,22 +370,18 @@ export class ItemFacts {
         ? Promise.resolve([] as Row[])
         : this.db.execute<Row>(sql`SELECT code, name FROM sales_routes WHERE company_id = ${companyId}::uuid AND lower(code) IN (${list(routeCodes, '')})`).then((r) => [...r]),
     ]);
-    const routeNames = new Map(routeRows.map((r) => [String(r.code).toLowerCase(), String(r.name)]));
-    const values = (l: { scopes: Scopes }, d: ScopeDimension, names: Map<string, string>): string[] => {
-      const rule = l.scopes[d];
-      return rule?.op === 'in' ? rule.values.map((v) => names.get(v) ?? 'a place that no longer exists') : [];
+    const routeByCode = new Map(routeRows.map((r) => [String(r.code).toLowerCase(), String(r.name)]));
+    const names: Partial<Record<string, Record<string, string>>> = {
+      branch: branchNames,
+      customer_group: groupNames,
+      customer: customerNames,
+      route: Object.fromEntries(wanted('route').map((v) => [v, routeByCode.get(v.toLowerCase()) ?? v])),
     };
-    const lookup: Partial<Record<ScopeDimension, Map<string, string>>> = { customer: customerNames, customer_group: groupNames };
-    const places: PlacePrice[] = lines.map((l) => {
-      const limits: string[] = [];
-      for (const d of ['customer', 'customer_group', 'sales_type', 'channel', 'country'] as const) {
-        const rule = l.scopes[d];
-        if (rule === undefined || rule.values.length === 0) continue;
-        const names = lookup[d] ?? new Map<string, string>();
-        const shown = rule.values.map((v) => names.get(v) ?? v);
-        limits.push(`${SCOPE_LABELS[d]} ${rule.op === 'in' ? '' : 'not '}${shown.join(', ')}`);
-      }
-      const route = l.scopes.route;
+    const ownUnit = product.unit_code === null ? '' : String(product.unit_code);
+    const lists: ListPrice[] = shown.map((l) => {
+      const own = l.unit_code === null;
+      const perBase = own ? null : num(l.per_base);
+      const setPrice = l.unit_standard === null || l.unit_standard === undefined ? null : num(l.unit_standard);
       return {
         listId: String(l.id),
         listCode: String(l.code),
@@ -308,11 +390,14 @@ export class ItemFacts {
         status: l.status === 'active' ? 'active' : 'draft',
         currency: String(l.currency),
         taxInclusive: l.tax_inclusive === true,
+        unitCode: own ? ownUnit : String(l.unit_code),
+        unitName: own ? '' : String(l.unit_name),
+        perBase: perBase === 0 ? null : perBase,
         price: num(l.price),
-        hasQuantityPrices: Array.isArray(l.tiers) && l.tiers.length > 0,
-        branches: values(l, 'branch', branchNames),
-        routes: route?.op === 'in' ? route.values.map((v) => routeNames.get(v.toLowerCase()) ?? v) : [],
-        otherLimits: limits,
+        standardForUnit: own ? standardNow : (setPrice ?? (standardNow === null || perBase === null ? null : Math.round(standardNow * perBase * 100) / 100)),
+        floorPrice: l.floor_price === null || l.floor_price === undefined ? null : num(l.floor_price),
+        breaks: (l.tiers ?? []).map((t) => ({ fromQty: Number(t.fromQty), price: Number(t.price) })),
+        appliesTo: describeScopes(l.scopes, names),
         validFrom: instant(l.valid_from),
         validTo: l.valid_to === null ? null : instant(l.valid_to),
       };
@@ -328,7 +413,8 @@ export class ItemFacts {
       taxInclusive: product.is_tax_inclusive !== false,
       unitCode: text(product.unit_code),
       cost: withCost ? num(product.cost_price) : null,
-      places,
+      lists,
+      moreLists,
     };
   }
 

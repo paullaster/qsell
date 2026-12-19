@@ -9,7 +9,7 @@ test.describe.configure({ mode: 'serial' });
 test.beforeAll(() => setLedger('on'));
 test.afterAll(() => setLedger('off'));
 
-const row = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text });
+const listed = (page: Page, text: string) => page.locator('[data-row]:visible').filter({ hasText: text });
 
 test.describe('moving stock between locations', () => {
   test('a transfer is made, sent, received in two parts and the rest settled, and the screens fit every width', async ({ page }, testInfo) => {
@@ -26,24 +26,42 @@ test.describe('moving stock between locations', () => {
     await page.getByRole('link', { name: 'New transfer' }).click();
     await expect(page.getByRole('heading', { name: 'New stock transfer', level: 2 })).toBeVisible({ timeout: 60_000 });
 
-    // Asking for more than there is, or for nothing, is refused in words.
+    // Two different places are needed; the products are added on the transfer itself.
     const form = page.getByRole('form', { name: 'New stock transfer' });
     await pick(page, form.getByRole('combobox', { name: 'Send from' }), 'MAIN', /MAIN/);
     await pick(page, form.getByRole('combobox', { name: 'Send to' }), toCode, new RegExp(toCode));
-    await pick(page, form.getByRole('combobox', { name: 'Product 1' }), product.name, new RegExp(product.name));
-    await form.getByLabel('Quantity 1').fill('0');
-    await form.getByRole('button', { name: 'Save as a draft' }).click();
-    await expect(form.locator('p[role="alert"]')).toContainText(/more than zero/, { timeout: 30_000 });
+    await form.getByRole('button', { name: 'Start the transfer' }).click();
+    await expect(page.getByRole('heading', { name: /^Transfer TRF-/, level: 2 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
     await noNativeSelect(page);
+    await noHorizontalScroll(page);
+
+    // A transfer with nothing on it cannot be asked for.
+    await page.getByRole('button', { name: 'Ask for this transfer' }).click();
+    await expect(page.locator('p[role="alert"]').first()).toContainText(/at least one product/i, { timeout: 30_000 });
+
+    // Add the product by search; the row shows how it stands at both places.
+    await pick(page, page.getByRole('combobox', { name: 'Add a product' }), product.name, new RegExp(product.name));
+    const line = page.locator('[data-line]:visible').first();
+    await expect(line).toBeVisible({ timeout: 30_000 });
+    for (const label of ['On hand', 'Reserved', 'On order', 'Available']) await expect(line.getByText(label, { exact: true }).first()).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
-    // A good draft opens the transfer.
-    await form.getByLabel('Quantity 1').fill('10');
-    await form.getByRole('button', { name: 'Save as a draft' }).click();
-    await expect(page.getByRole('heading', { name: /^Transfer TRF-/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    // Asking for more than the sender has free is said in words, beside the line.
+    await line.getByLabel('Quantity of line 1').fill('11');
+    await expect(page.getByRole('alert').filter({ hasText: /can send 10/ })).toBeVisible({ timeout: 30_000 });
+    await line.getByLabel('Quantity of line 1').fill('10');
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Everything asked for is free/)).toBeVisible({ timeout: 30_000 });
     expect(quantityAt(product.name, 'MAIN')).toBe(10);
+
+    // The note that travels with the stock is a PDF.
+    const note = await page.request.get(`${new URL(page.url()).pathname.replace('/admin/inventory/transfers/', '/api/admin/inventory/transfers/')}/note`);
+    expect(note.status()).toBe(200);
+    expect(note.headers()['content-type']).toBe('application/pdf');
+    expect((await note.body()).subarray(0, 4).toString()).toBe('%PDF');
+    await expect(page.getByRole('link', { name: 'Print the note' })).toBeVisible();
 
     // Ask for it, then send it: the stock leaves the sender and is not at the receiver yet.
     await page.getByRole('button', { name: 'Ask for this transfer' }).click();
@@ -51,32 +69,48 @@ test.describe('moving stock between locations', () => {
     await expect(page.getByRole('region', { name: 'Send the stock' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Send the stock' }).click();
     await expect(page.getByText('Sent. The stock is on its way.')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('On its way', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('On its way', { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+    // The sent line shows what was sent, in its unit, with the stock unit in its own column.
+    const sent = page.locator('[data-line]:visible').first();
+    await expect(sent).toContainText('10');
+    await expect(sent).toContainText(/PCS|pcs|[A-Z]{2,}/);
     expect(quantityAt(product.name, 'MAIN')).toBe(0);
     expect(quantityAt(product.name, toCode)).toBe(0);
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
-    // Receiving more than is on its way is refused; receiving part of it works.
-    const arrived = page.getByRole('region', { name: 'Record what arrived' });
-    await arrived.getByLabel(`Arrived: ${product.name}`).fill('11');
-    await arrived.getByRole('button', { name: 'Record what arrived' }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/Only 10/, { timeout: 30_000 });
-    await arrived.getByLabel(`Arrived: ${product.name}`).fill('6');
-    await arrived.getByRole('button', { name: 'Record what arrived' }).click();
+    // The item card says what is on its way, as one line, with the transfer behind it; no place of its own is listed for the transfer.
+    const card = await page.context().newPage();
+    await card.goto(`/admin/products/${product.id}/card`);
+    const transit = card.locator('[data-box="ic-transit"]');
+    await expect(transit).toContainText(/10\s+\S* ?on its way, in 1 transfer/, { timeout: 90_000 });
+    await expect(transit.locator('[data-row]:visible').first()).toContainText('TRF-');
+    await expect(card.locator('[data-box="ic-locations"]')).not.toContainText('In transit TRF-');
+    await card.close();
+
+    // What arrived is counted on the line. More than is on its way is refused; part of it works and is recorded.
+    const counting = page.getByRole('region', { name: 'Count what arrived' });
+    const countRow = page.locator('[data-line]:visible').first();
+    await expect(counting).toBeVisible({ timeout: 30_000 });
+    await countRow.getByLabel('Arriving of line 1').fill('11');
+    await expect(page.getByRole('alert').filter({ hasText: /Only 10/ }).first()).toBeVisible({ timeout: 30_000 });
+    await countRow.getByLabel('Arriving of line 1').fill('6');
+    await expect(page.getByText(/1 product is short by 4 units/)).toBeVisible({ timeout: 30_000 });
+    await expect(countRow.getByText('4 short')).toBeVisible();
+    await page.getByRole('button', { name: 'Record 6 units arriving' }).click();
     await expect(page.getByText(`Recorded. The stock is now at ${toCode}.`)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Partly received', { exact: true })).toBeVisible({ timeout: 30_000 });
     expect(quantityAt(product.name, toCode)).toBe(6);
 
-    // The rest did not come: it must be settled with a reason.
-    const lost = page.getByRole('region', { name: 'Stock that did not arrive' });
-    await lost.getByLabel(`Not arriving: ${product.name}`).fill('4');
-    await pick(page, lost.getByRole('combobox', { name: 'What became of it' }), 'lost', /lost: write it off/i);
-    await lost.getByRole('button', { name: 'Settle this stock' }).click();
+    // The rest did not come: it is counted as none, then settled with a reason.
+    await countRow.getByLabel('Arriving of line 1').fill('0');
+    await expect(page.getByText(/1 product is short by 4 units/)).toBeVisible({ timeout: 30_000 });
+    await pick(page, page.getByRole('combobox', { name: 'What became of what is short' }), 'lost', /lost: write it off/i);
+    await page.getByRole('button', { name: /^Record 0 units arriving$/ }).click();
     await expect(page.locator('p[role="alert"]').first()).toContainText(/Say why/, { timeout: 30_000 });
-    await lost.getByLabel('Why').fill('The van was stopped on the highway');
-    await lost.getByRole('button', { name: 'Settle this stock' }).click();
-    await expect(page.getByText('Settled.')).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel('Why').fill('The van was stopped on the highway');
+    await page.getByRole('button', { name: /^Record 0 units arriving$/ }).click();
+    await expect(page.getByText('Recorded and settled.')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Closed, some stock lost or sent back').first()).toBeVisible({ timeout: 30_000 });
 
     // The history says who did what, in order.
@@ -87,10 +121,40 @@ test.describe('moving stock between locations', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
-    // It is in the list, and the list can be searched by number.
+    // It is in the list, with figures over the whole list, quick views, filters, dates and downloads.
     await open(page, '/admin/inventory/transfers', /Stock transfers/);
-    await expect(row(page, toCode).first()).toBeVisible({ timeout: 60_000 });
-    await expect(row(page, toCode).first()).toContainText('Closed, some stock lost or sent back');
+    await expect(page.getByRole('group', { name: 'Quick views' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByLabel('Figures for this list')).toContainText('Waiting to be sent');
+    await page.getByRole('searchbox', { name: 'Search' }).fill(toCode);
+    await expect(listed(page, toCode).first()).toBeVisible({ timeout: 60_000 });
+    await expect(listed(page, toCode).first()).toContainText('Closed, some stock lost or sent back');
+    await expect(listed(page, toCode).first()).toContainText('MAIN');
+    await noNativeSelect(page);
+    await noHorizontalScroll(page);
+    await noInnerHorizontalScroll(page);
+
+    // A quick view narrows: this one is closed, not on its way, so it leaves.
+    await page.getByRole('button', { name: 'On its way', exact: true }).click();
+    await expect(listed(page, toCode)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText('No transfer matches that.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear all' }).click();
+
+    // A date range in the business's days: nothing was sent after today, so a start tomorrow finds nothing.
+    await page.getByRole('searchbox', { name: 'Search' }).fill(toCode);
+    await page.getByRole('button', { name: 'More filters' }).click();
+    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    await page.getByLabel('Sent from', { exact: true }).fill(tomorrow);
+    await expect(listed(page, toCode)).toHaveCount(0, { timeout: 30_000 });
+    await page.getByLabel('Sent from', { exact: true }).fill('');
+    await expect(listed(page, toCode).first()).toBeVisible({ timeout: 30_000 });
+
+    // The list can be downloaded as it stands.
+    const csv = page.getByTestId('transfer-download-csv');
+    await expect(csv).toBeVisible();
+    const file = await page.request.get((await csv.getAttribute('href')) ?? '');
+    expect(file.status()).toBe(200);
+    expect(file.headers()['content-type']).toContain('text/csv');
+    expect(await file.text()).toContain(toCode);
   });
 
   test('a transfer can be cancelled before it is sent, with a reason', async ({ page }, testInfo) => {
@@ -103,10 +167,13 @@ test.describe('moving stock between locations', () => {
     const form = page.getByRole('form', { name: 'New stock transfer' });
     await pick(page, form.getByRole('combobox', { name: 'Send from' }), 'MAIN', /MAIN/);
     await pick(page, form.getByRole('combobox', { name: 'Send to' }), toCode, new RegExp(toCode));
-    await pick(page, form.getByRole('combobox', { name: 'Product 1' }), product.name, new RegExp(product.name));
-    await form.getByLabel('Quantity 1').fill('2');
-    await form.getByRole('button', { name: 'Save as a draft' }).click();
+    await form.getByRole('button', { name: 'Start the transfer' }).click();
     await expect(page.getByRole('heading', { name: /^Transfer TRF-/, level: 2 })).toBeVisible({ timeout: 60_000 });
+    await pick(page, page.getByRole('combobox', { name: 'Add a product' }), product.name, new RegExp(product.name));
+    const line = page.locator('[data-line]:visible').first();
+    await expect(line).toBeVisible({ timeout: 30_000 });
+    await line.getByLabel('Quantity of line 1').fill('2');
+    await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30_000 });
     const cancel = page.getByRole('region', { name: 'Cancel the transfer' });
     await cancel.getByRole('button', { name: 'Cancel the transfer' }).click();
     await expect(page.locator('p[role="alert"]').first()).toContainText(/Say why/, { timeout: 30_000 });

@@ -23,6 +23,9 @@ import {
   type StorageClass,
 } from '@/lib/bins';
 import { LOCATION_KINDS, isSalesChannel } from '@/lib/stock';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { TRANSFER_SORTS } from '@/lib/transfer-register';
+import { unitsOfItem as unitsOfProduct } from '@/server/domains/vendors/po-units';
 import { MOVE_KINDS, MOVE_WORDS } from '@/lib/stock-moves';
 import {
   COUNT_STATES,
@@ -131,6 +134,42 @@ const KIND_WORDS: Record<string, { label: string; hint: string }> = {
 };
 
 /** The kinds of place a person can make. A transit place is made by the system for a transfer on its way. */
+/** The units a product can be moved in: its own first, then its cases and packs. Only the product is asked for; what each holds is read here. */
+const itemUnits = staticSource({
+  key: 'stock-item-units',
+  permission: 'stock:read',
+  items: async ({ filters }) => {
+    const { product, ...rest } = filters;
+    if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the product first.');
+    const list = await unitsOfProduct(drizzleDb, product);
+    if (list === null) throw new LookupFilterError('That product does not exist.');
+    const own = list[0];
+    return list.map((u) => ({
+      id: u.code,
+      label: u.code,
+      description: u.perBase === 1 ? `${u.name} · the product's own unit` : `${u.name} · 1 ${u.code} = ${String(u.perBase)} ${own?.code ?? ''}`.trim(),
+      badge: null,
+      meta: { perBase: String(u.perBase) },
+    }));
+  },
+});
+
+/** Every unit that is on, for changing the unit of many lines at once; a line takes it only if its product is kept in that unit. */
+const transferUnits = tableSource({
+  key: 'stock-transfer-units',
+  permission: 'stock:read',
+  table: unitsOfMeasure,
+  id: unitsOfMeasure.code,
+  label: unitsOfMeasure.code,
+  searchColumns: [unitsOfMeasure.code, unitsOfMeasure.name],
+  select: { name: unitsOfMeasure.name },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [eq(unitsOfMeasure.isActive, true)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.name), badge: null }),
+});
+
 const kinds = staticSource({
   key: 'stock-location-kinds',
   permission: 'stock:read',
@@ -154,6 +193,15 @@ const transferStates = staticSource({
       label: TRANSFER_STATE_WORDS[s].label,
       description: null,
     }));
+  },
+});
+
+const transferSorts = staticSource({
+  key: 'stock-transfer-sorts',
+  permission: 'stock:read',
+  items: ({ filters }) => {
+    acceptFilters(filters, {});
+    return Object.entries(TRANSFER_SORTS).map(([id, label]) => ({ id, label, description: null }));
   },
 });
 
@@ -606,6 +654,9 @@ const saleBatches = tableSource({
 });
 
 export const STOCK_LOOKUP_SOURCES: LookupSource[] = [
+  itemUnits,
+  transferUnits,
+  transferSorts,
   saleBatches,
   moveKinds,
   locations,

@@ -21,7 +21,6 @@ import {
   type Message,
 } from '../approvals/shared';
 import { PriceLinesPanel } from './PriceLinesPanel';
-import { UnitPriceLinesPanel } from './UnitPriceLinesPanel';
 import { PriceListForm } from './PriceListForm';
 import { listStatusChip } from './PriceListsClient';
 import { useWhen } from '@/components/business-time';
@@ -55,11 +54,23 @@ export function PriceListDetailClient({
   const [busy, setBusy] = useState(false);
 
   const waiting = list.approvalStatus === 'pending';
+  /** A draft was never in force, so nothing was ever priced from it: what is offered is to discard it, not to retire it. */
+  const never = list.status === 'draft';
+  const retireWords = never ? 'The draft is discarded.' : 'The price list is retired.';
+  const retireQuestion = never
+    ? 'Discard this draft? It was never in force, so no sale was priced from it. It cannot be put in force afterwards; its history stays.'
+    : 'Retire this price list? It stops pricing sales at once and cannot be put back in force; its history stays.';
+  const retireLabel = never ? 'Discard draft' : 'Retire';
+  const confirmWords = lifecycle === 'activate' ? 'Put in force' : retireLabel;
   const retired = list.status === 'retired';
   const editable = canManage && !retired && !waiting;
 
   const confirm = async () => {
     if (!lifecycle) return;
+    if (reason.code === '') {
+      setMessage({ kind: 'error', text: 'Choose a reason for this change before continuing.' });
+      return;
+    }
     setBusy(true);
     setMessage(null);
     const r =
@@ -75,7 +86,7 @@ export function PriceListDetailClient({
         kind: 'ok',
         text:
           heldMessage ??
-          (lifecycle === 'activate' ? 'The price list is in force.' : 'The price list is retired.'),
+          (lifecycle === 'activate' ? 'The price list is in force.' : retireWords),
       });
       router.refresh();
     } else {
@@ -112,10 +123,10 @@ export function PriceListDetailClient({
               </button>
               <button
                 type="button"
-                className={dangerButtonClass}
+                className={never ? buttonClass : dangerButtonClass}
                 onClick={() => setLifecycle('retire')}
               >
-                Retire
+                {retireLabel}
               </button>
             </>
           ) : null
@@ -129,7 +140,7 @@ export function PriceListDetailClient({
         <div className="flex flex-wrap items-center gap-2">
           {listStatusChip(list)}
           <span className="text-xs text-fg-muted">
-            Version {list.version} · changed <When iso={list.updatedAt} />
+            Changed <When iso={list.updatedAt} />
           </span>
         </div>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -181,17 +192,17 @@ export function PriceListDetailClient({
           <p className="text-sm text-fg-strong">
             {lifecycle === 'activate'
               ? 'Put this price list in force? Sales it applies to will be priced from it straight away, unless an approval is required first.'
-              : 'Retire this price list? It stops pricing sales at once and cannot be put back in force; its history stays.'}
+              : retireQuestion}
           </p>
           <ReasonField value={reason} onChange={setReason} source="pricing-reasons" />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className={lifecycle === 'retire' ? dangerButtonClass : primaryButtonClass}
-              disabled={busy || !reason.code}
+              disabled={busy}
               onClick={() => void confirm()}
             >
-              {busy ? 'Working…' : lifecycle === 'activate' ? 'Put in force' : 'Retire'}
+              {busy ? 'Working…' : confirmWords}
             </button>
             <button type="button" className={buttonClass} onClick={() => setLifecycle(null)}>
               Cancel
@@ -238,7 +249,7 @@ export function PriceListDetailClient({
                 setEditing(false);
                 setMessage({
                   kind: 'ok',
-                  text: r.data.pending ? r.data.message : `Saved as version ${r.data.version}.`,
+                  text: r.data.pending ? r.data.message : 'Saved.',
                 });
                 router.refresh();
                 return { ok: true };
@@ -254,10 +265,10 @@ export function PriceListDetailClient({
         editable={editable}
         live={list.status === 'active'}
         quantityMode={list.quantityMode}
+        currency={list.currency}
+        taxInclusive={list.taxInclusive}
         onChanged={() => router.refresh()}
       />
-
-      <UnitPriceLinesPanel listId={list.id} editable={editable} live={list.status === 'active'} onChanged={() => router.refresh()} />
 
       <section aria-labelledby="history" className={cardClass}>
         <h3 id="history" className="mb-2 text-sm font-bold text-fg-strong">

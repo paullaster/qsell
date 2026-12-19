@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useProductUpdated } from '@/components/admin/product-updated';
 import { BatchesBox, BinsBox, Box, CostBox, CoverageBox, HeaderBox, LocationsBox, OnOrderBox } from './boxes';
 import { MovementsTab } from './MovementsTab';
+import { TransitBox } from './TransitBox';
 import { BarcodesBox } from './BarcodesBox';
 import { DocumentsTab } from './DocumentsTab';
 import { ReplenishmentBox } from './ReplenishmentBox';
@@ -91,6 +92,9 @@ export function ItemCardClient({
             <div className="space-y-4">
               <Box id="ic-locations" title="Stock at each place" note="Available is on hand less what is promised and what sits where it cannot be sold.">
                 <LocationsBox answer={answers.locations} />
+              </Box>
+              <Box id="ic-transit" title="On its way" note="Stock sent on a transfer and not yet received. It is owned, but it is at no place.">
+                <TransitBox productId={productId} transit={answers.transit} header={answers.header} today={today} />
               </Box>
               <Box id="ic-batches" title="Batches">
                 <BatchesBox answer={answers.batches} today={today} />

@@ -136,6 +136,17 @@ export async function saveProviderSettingsAction(id: string, patch: Record<strin
   }, ['/admin/settings/payments']);
 }
 
+/** The address to give KCB Buni for its payment notifications. It carries a secret, so only someone who may edit providers sees it. */
+export async function kcbIpnAddressAction(providerId: string) {
+  return await run('payment_providers:edit', { surface: 'settings/payments', action: 'kcb_ipn_address' }, async (ctx) => {
+    try {
+      return { url: await engine().kcbIpn.address(ctx.companyId, providerId) };
+    } catch (error) {
+      throw new FinanceError('NO_ADDRESS', error instanceof Error ? error.message : 'The address could not be made.');
+    }
+  });
+}
+
 export async function providerOperationLogAction(providerId: string) {
   return await run('payment_activity:read', { surface: 'settings/payments', action: 'operation_log' }, async (ctx) => {
     const rows = await engine().activity.operations(ctx.companyId, { providerId, limit: 15 });

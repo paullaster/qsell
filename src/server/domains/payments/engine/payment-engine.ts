@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { paymentAttempts, paymentMethods, type ProviderOperationRow } from '@/server/db/drizzle/schema';
 import type { C2bConsumer, DarajaC2b } from '../daraja/c2b';
+import type { KcbBuniIpn } from '../kcb/ipn';
 import type { PaymentService } from '../service';
 import type { DarajaOperations } from '../daraja/operations';
 import type { DarajaDisbursements } from '../daraja/disbursements';
@@ -65,6 +66,8 @@ export class PaymentEngine {
   activity!: PaymentActivityService;
   /** Invoices sent through Bill Manager, followed to the receipt. */
   bills!: BillInvoiceService;
+  /** KCB Buni's Instant Payment Notification. */
+  kcbIpn!: KcbBuniIpn;
 
   constructor(
     readonly db: DrizzleDb,

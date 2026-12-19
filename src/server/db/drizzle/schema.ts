@@ -3885,14 +3885,14 @@ export const categories = pgTable(
 
 /**
  * User-defined item classification (raw material, finished good, service…).
- * `code` is the integer code from the tax authority and is required for
- * tax compliance, so it is unique.
+ * `code` is the integer code from the tax authority. It is optional (eTIMS
+ * needs it, nothing else does) and unique when given.
  */
 export const itemTypes = pgTable(
   'item_types',
   {
     id: text('id').primaryKey(),
-    code: integer('code').notNull(),
+    code: integer('code'),
     name: text('name').notNull(),
     /** Non-sellable types (raw materials) must not carry a selling price. */
     isSellable: boolean('is_sellable').notNull().default(true),
@@ -5113,6 +5113,8 @@ export const stockDocumentLines = pgTable(
     receivedQuantity: quantity('received_quantity').notNull().default(0),
     writtenOffQuantity: quantity('written_off_quantity').notNull().default(0),
     returnedQuantity: quantity('returned_quantity').notNull().default(0),
+    /** A transfer on its way: how much of what is still on its way has been counted as arrived, kept until the count is recorded. Empty means not counted, which is taken as all of it. */
+    arrivingQuantity: quantity('arriving_quantity'),
     /** The cost the goods carry, frozen when the transfer ships or the count posts. */
     unitCost: numeric('unit_cost', { precision: 14, scale: 4 }).notNull().default('0'),
     expectedQuantity: quantity('expected_quantity'),
@@ -5154,6 +5156,7 @@ export const stockDocumentLines = pgTable(
       sql`${t.quantity} >= 0 AND ${t.shippedQuantity} >= 0 AND ${t.receivedQuantity} >= 0 AND ${t.writtenOffQuantity} >= 0 AND ${t.returnedQuantity} >= 0`,
     ),
     check('stock_document_lines_shipped_chk', sql`${t.shippedQuantity} <= ${t.quantity}`),
+    check('stock_document_lines_arriving_chk', sql`${t.arrivingQuantity} IS NULL OR ${t.arrivingQuantity} >= 0`),
     check(
       'stock_document_lines_accounted_chk',
       sql`${t.receivedQuantity} + ${t.writtenOffQuantity} + ${t.returnedQuantity} <= ${t.shippedQuantity}`,
@@ -12201,6 +12204,8 @@ export const vendorSettings = pgTable('vendor_settings', {
   companyId: uuid('company_id')
     .primaryKey()
     .references(() => companySettings.id, { onDelete: 'cascade' }),
+  /** When on, whoever wrote a purchase order may also approve it (they still need the approve permission). Off: someone else must. */
+  writerMayApproveOrders: boolean('writer_may_approve_orders').notNull().default(false),
   /** A purchase order above this value needs a request for quotation, unless someone allowed to skip it says why. Empty: never required. */
   rfqRequiredAbove: numeric('rfq_required_above', { precision: 14, scale: 2 }),
   /** An amendment that raises the value by more than this percent goes to approval again (any price change always does). */
@@ -12327,10 +12332,7 @@ export const purchaseOrders = pgTable(
       sql`${t.status} IN ('draft','pending_approval','approved','sent','confirmed','amendment_pending','partially_received','received','partially_invoiced','invoiced','closed','cancelled')`,
     ),
     check('purchase_orders_no_rfq_chk', sql`NOT ${t.noRfq} OR ${t.noRfqReason} IS NOT NULL`),
-    check(
-      'purchase_orders_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
-    ),
+    // Writer and approver being one person is guarded by the trigger purchase_orders_approver_guard (0291), which reads the company's setting.
   ],
 );
 

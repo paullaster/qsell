@@ -113,7 +113,7 @@ export function wouldTie(a: Overlap, b: Overlap, weights: SpecificityWeights): b
   );
 }
 
-/** One plain sentence describing who a list is for, for lists and the simulator. */
+/** Who a list is for, in words a person would write: "Branch Head quarters · Customer group Wholesale A", or "Everyone, everywhere" when nothing limits it. */
 export function describeScopes(
   scopes: Scopes,
   names: Partial<Record<string, Record<string, string>>> = {},
@@ -123,7 +123,7 @@ export function describeScopes(
     const rule = scopes[d];
     if (!rule || rule.values.length === 0) continue;
     const shown = rule.values.map((v) => names[d]?.[v] ?? v).join(', ');
-    parts.push(`${rule.op === 'in' ? '' : 'not '}${SCOPE_LABELS[d].toLowerCase()}: ${shown}`);
+    parts.push(rule.op === 'in' ? `${SCOPE_LABELS[d]} ${shown}` : `Not ${SCOPE_LABELS[d].toLowerCase()} ${shown}`);
   }
-  return parts.length ? parts.join(' · ') : 'Everyone, everywhere';
+  return parts.length > 0 ? parts.join(' · ') : 'Everyone, everywhere';
 }

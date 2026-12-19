@@ -7,6 +7,7 @@ import {
   itemHeaderAction,
   itemLocationsAction,
   itemOnOrderAction,
+  itemTransitAction,
   itemPostingAction,
   itemPricesAction,
   itemCodesAction,
@@ -14,7 +15,7 @@ import {
   itemReplenishmentAction,
   itemUnitsAction,
 } from '@/server/domains/item-card/actions';
-import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, LocationStockRow, OnOrderRow } from '@/lib/item-card';
+import type { BatchRow, BinStockRow, CostFacts, CoverageFacts, ItemHeader, LocationStockRow, OnOrderRow, TransitSummary } from '@/lib/item-card';
 import type { BarcodeRow, ItemUnit } from '@/lib/barcodes';
 import type { ReplenishmentView } from '@/lib/replenishment';
 import type { ItemPostingView } from '@/lib/item-posting';
@@ -28,6 +29,7 @@ export interface ItemCardAnswers {
   header: Answer<ItemHeader>;
   locations: Answer<LocationStockRow[]>;
   onOrder: Answer<OnOrderRow[]>;
+  transit: Answer<TransitSummary>;
   batches: Answer<BatchRow[]>;
   coverage: Answer<CoverageFacts>;
   bins: Answer<BinStockRow[]> | null;
@@ -62,6 +64,7 @@ export function startItemCardReads(productId: string, access: ItemCardAccess): I
     header: itemHeaderAction(productId),
     locations: itemLocationsAction(productId),
     onOrder: itemOnOrderAction(productId),
+    transit: itemTransitAction(productId),
     batches: itemBatchesAction(productId),
     coverage: itemCoverageAction(productId),
     bins: access.bins ? itemBinsAction(productId) : null,

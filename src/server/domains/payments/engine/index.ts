@@ -12,6 +12,7 @@ import { PaymentEngine } from './payment-engine';
 import { PaymentActivityService } from './activity-service';
 import { ProviderTransactionStore } from './transaction-store';
 import { PaymentVerificationService } from './verification-service';
+import { KcbBuniIpn } from '../kcb/ipn';
 import { BillInvoiceService } from './bill-invoice-service';
 
 export interface PaymentEngineDeps {
@@ -49,6 +50,7 @@ export function createPaymentEngine(deps: PaymentEngineDeps): PaymentEngine {
   const disbursements = new DarajaDisbursements(db, ops, contexts, jobs);
   const engine = new PaymentEngine(db, contexts, deps.registry, events, ops, txs, jobs, verification, daraja, c2b, disbursements, deps.payments, deps.consumer);
   engine.activity = new PaymentActivityService(db);
+  engine.kcbIpn = new KcbBuniIpn(db, contexts, events, txs, c2b);
   const bills = new BillInvoiceService(db);
   bills.daraja = daraja;
   c2b.onPlaced = async (tx) => {
