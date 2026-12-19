@@ -467,7 +467,7 @@ describe.skipIf(!has(url))('statement pull (database)', () => {
           },
         },
       });
-      fake.on('/token', () => ({ json: { access_token: 'kcb-token' } }));
+      fake.on('/oauth2/token', () => ({ json: { access_token: 'kcb-token' } }));
       fake.on('/accounts/0011547896523/transactions', () => ({
         json: {
           result: {

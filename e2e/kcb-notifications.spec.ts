@@ -27,6 +27,18 @@ test.describe('KCB Buni payment notifications', () => {
     await panel.getByRole('button', { name: 'Show the notification address' }).click();
     await expect(panel.getByRole('alert').filter({ hasText: 'public address' })).toBeVisible();
 
+    // The token address follows the API address unless the person says otherwise, and a different one must be https.
+    const auth = page.getByRole('form', { name: `Auth base URL for ${name}` });
+    await expect(auth.getByRole('checkbox', { name: /Same as the API base URL/ })).toBeChecked();
+    await expect(auth.getByRole('textbox', { name: 'Auth base URL' })).toHaveCount(0);
+    await auth.getByRole('checkbox', { name: /Same as the API base URL/ }).uncheck();
+    await auth.getByRole('textbox', { name: 'Auth base URL' }).fill('http://accounts.example.test');
+    await auth.getByRole('button', { name: 'Save auth base URL' }).click();
+    await expect(auth.getByRole('alert').filter({ hasText: 'https' })).toBeVisible();
+    await auth.getByRole('textbox', { name: 'Auth base URL' }).fill('https://accounts.example.test');
+    await auth.getByRole('button', { name: 'Save auth base URL' }).click();
+    await expect(auth.getByRole('status').filter({ hasText: 'Auth base URL saved' })).toBeVisible();
+
     await panel.getByRole('combobox', { name: 'Signature' }).click();
     await page.getByRole('option', { name: 'RSA with SHA-512' }).click();
     await panel.getByRole('button', { name: 'Save notification settings' }).click();

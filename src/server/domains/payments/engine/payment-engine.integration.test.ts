@@ -537,7 +537,7 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
 
     async function kcbPaid(over: Record<string, unknown> = {}, status = 200) {
       let n = 0;
-      fake.on('/token', () => ({ json: { access_token: 'kt' } }));
+      fake.on('/oauth2/token', () => ({ json: { access_token: 'kt' } }));
       fake.on('/mm/api/request/1.0.0/stkpush', () => ({ json: { checkoutRequestID: `ws_KCB_${run}_${++n}_${++seq}`, MerchantRequestID: `KM-${run}-${seq}`, customerMessage: 'Sent' } }));
       const p = await provider({ code: 'kcb_buni' });
       const a = await startPayment(p, { code: 'kcb_buni' });

@@ -15,6 +15,7 @@ import { judgeAnswer, stateOf, unusableAnswer, type PlatformAnswer } from './sta
 import { callFailure, runPull } from './statement-pull-runner';
 import { fillTemplate, mappedLines, readStatementMap, type StatementPullRequest, type StatementPullResult } from '../statement-pull';
 
+import { kcbTokenUrl } from '../kcb/settings';
 import { asRecord, emptyToNull, has, orElse, readText } from '@/lib/values';
 
 function formatPhoneKe(phone: string): string {
@@ -30,20 +31,20 @@ export class KcbBuniAdapter implements PaymentPort {
 
   async testConnection(
     credentials: Record<string, unknown>,
-    _settings: Record<string, unknown>,
+    settings: Record<string, unknown>,
     apiBaseUrl: string,
   ): Promise<ConnectionTestResult> {
     const creds = asKcbBuniCredentials(credentials);
     return await probeConnection('KCB Buni', async () => {
       if (!has(creds.consumerKey) || !has(creds.consumerSecret)) throw new Error('The consumer key and secret are not saved yet.');
-      await this.getAccessToken(apiBaseUrl, creds);
+      await this.getAccessToken(kcbTokenUrl(apiBaseUrl, settings), creds);
     });
   }
 
 
-  private async getAccessToken(apiBaseUrl: string, creds: KcbBuniCredentials): Promise<string> {
+  private async getAccessToken(tokenUrl: string, creds: KcbBuniCredentials): Promise<string> {
     const auth = Buffer.from(`${creds.consumerKey}:${creds.consumerSecret}`).toString('base64');
-    const res = await fetch(`${apiBaseUrl}/token`, {
+    const res = await fetch(tokenUrl, {
       method: 'POST',
       headers: {
         Authorization: `Basic ${auth}`,
@@ -74,7 +75,7 @@ export class KcbBuniAdapter implements PaymentPort {
     }
 
     try {
-      const token = await this.getAccessToken(apiBaseUrl, creds);
+      const token = await this.getAccessToken(kcbTokenUrl(apiBaseUrl, settings), creds);
       const path =
         typeof settings.stkPath === 'string'
           ? settings.stkPath
@@ -168,7 +169,7 @@ export class KcbBuniAdapter implements PaymentPort {
     }
     const base = ctx.provider.apiBaseUrl.replace(/\/$/, '');
     const basic = Buffer.from(`${creds.consumerKey}:${creds.consumerSecret}`).toString('base64');
-    const auth = await ctx.call({ label: 'oauth', provider: 'kcb_buni', method: 'POST', url: `${base}/token`, headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', timeoutMs: 15000 });
+    const auth = await ctx.call({ label: 'oauth', provider: 'kcb_buni', method: 'POST', url: kcbTokenUrl(base, ctx.settings), headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', timeoutMs: 15000 });
     const token = readText(auth.json?.access_token, '');
     if (!has(token)) return { status: 'error', by, reason: `KCB did not give a token (${auth.reached ? String(auth.status) : (auth.networkError ?? 'no answer')}).`, retryable: true };
     const path = typeof ctx.settings.statusPath === 'string' ? ctx.settings.statusPath : '/mm/api/request/1.0.0/stkpushquery';
@@ -210,7 +211,7 @@ export class KcbBuniAdapter implements PaymentPort {
     const method = ctx.settings.statementMethod === 'GET' ? 'GET' : 'POST';
     const base = ctx.provider.apiBaseUrl.replace(/\/$/, '');
     const basic = Buffer.from(`${creds.consumerKey}:${creds.consumerSecret}`).toString('base64');
-    const auth = await ctx.call({ label: 'oauth', provider: 'kcb_buni', method: 'POST', url: `${base}/token`, headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', timeoutMs: 15000 });
+    const auth = await ctx.call({ label: 'oauth', provider: 'kcb_buni', method: 'POST', url: kcbTokenUrl(base, ctx.settings), headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials', timeoutMs: 15000 });
     const failed = callFailure('KCB Buni', auth);
     if (failed !== null) return { ok: false, ...failed };
     const token = readText(auth.json?.access_token, '');

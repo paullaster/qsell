@@ -239,7 +239,15 @@ jobs:
             fi
           }
 
-          compose --profile ops pull
+          # A dropped connection to the registry mid-download is common and clears on its own;
+          # layers already fetched are kept, so each try resumes where the last stopped.
+          pulled=false
+          for attempt in 1 2 3 4; do
+            if compose --profile ops pull; then pulled=true; break; fi
+            echo "Image pull failed (try $attempt of 4)."
+            [ "$attempt" -lt 4 ] && sleep $((attempt * 15))
+          done
+          if [ "$pulled" != true ]; then echo 'The images could not be downloaded; the running release was not touched.'; exit 1; fi
           compose --profile ops run --rm migrate || { echo 'Migration failed; the running release was not touched.'; exit 1; }
 
           # Carry existing local uploads into the new per-instance named volume.
