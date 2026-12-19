@@ -30,6 +30,8 @@ export interface MatrixRow {
   /** Over every location, not only the columns shown. */
   total: number;
   totalReserved: number;
+  /** Sent on transfers and not yet received: owned, at no place, and counted in the total. */
+  onItsWay: number;
   /** By location id. A place with nothing is not in the map. */
   cells: Record<string, { onHand: number; reserved: number }>;
 }
@@ -86,6 +88,7 @@ export async function stockMatrixAction(input: unknown) {
 
     const cells = new Map<string, Record<string, { onHand: number; reserved: number }>>();
     const totals = new Map<string, { onHand: number; reserved: number }>();
+    const onItsWay = new Map<string, number>();
     if (pageIds.length > 0) {
       const productList = sql.join(pageIds.map((id) => sql`${id}`), sql`, `);
       const shown = [...(await drizzleDb.execute<{ product_id: string; location_id: string; on_hand: string; reserved: string }>(sql`
@@ -100,13 +103,19 @@ export async function stockMatrixAction(input: unknown) {
       const sums = [...(await drizzleDb.execute<{ product_id: string; on_hand: string; reserved: string }>(sql`
         SELECT b.product_id, sum(b.on_hand) AS on_hand, sum(b.reserved) AS reserved FROM stock_balances b WHERE b.product_id IN (${productList}) GROUP BY b.product_id`))];
       for (const r of sums) totals.set(r.product_id, { onHand: Number(r.on_hand), reserved: Number(r.reserved) });
+      const moving = [...(await drizzleDb.execute<{ product_id: string; way: string }>(sql`
+        SELECT l.product_id, sum(l.shipped_quantity - l.received_quantity - l.written_off_quantity - l.returned_quantity) AS way
+        FROM stock_document_lines l JOIN stock_documents d ON d.id = l.document_id
+        WHERE l.product_id IN (${productList}) AND d.company_id = ${ctx.companyId}::uuid AND d.kind = 'transfer' AND d.state IN ('shipped', 'partly_received')
+        GROUP BY l.product_id`))];
+      for (const r of moving) onItsWay.set(r.product_id, Math.round(Number(r.way) * 1000) / 1000);
     }
 
     const mode = await getContainer().stockSettings.get();
     return {
       columns,
       moreLocations: places.length > MAX_COLUMNS,
-      rows: page.map((p) => ({ productId: p.id, name: p.name, sku: p.sku, total: totals.get(p.id)?.onHand ?? 0, totalReserved: totals.get(p.id)?.reserved ?? 0, cells: cells.get(p.id) ?? {} })),
+      rows: page.map((p) => ({ productId: p.id, name: p.name, sku: p.sku, total: totals.get(p.id)?.onHand ?? 0, totalReserved: totals.get(p.id)?.reserved ?? 0, onItsWay: onItsWay.get(p.id) ?? 0, cells: cells.get(p.id) ?? {} })),
       nextCursor: rows.length > PAGE_SIZE && last !== undefined ? encodeCursor({ k: last.name, id: last.id }) : null,
       source: sourceOf(mode),
     };

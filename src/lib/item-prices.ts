@@ -3,7 +3,8 @@
  * branch or on a route. Plain data and pure rules; the readers are in `server/domains/item-card/facts.ts`.
  */
 
-export interface PlacePrice {
+/** One price a price list gives the item: for one unit, to whoever the list is for. */
+export interface ListPrice {
   listId: string;
   listCode: string;
   listName: string;
@@ -11,16 +12,20 @@ export interface PlacePrice {
   status: 'draft' | 'active';
   currency: string;
   taxInclusive: boolean;
-  /** The price of one of the item's base unit. */
+  /** The unit the price is for, as its own column: the item's own unit, or a carton or pack. */
+  unitCode: string;
+  unitName: string;
+  /** How many of the item's own unit one of this holds; null for the item's own unit. */
+  perBase: number | null;
+  /** The price of one of that unit. */
   price: number;
-  /** The list also has prices that change with the quantity bought. */
-  hasQuantityPrices: boolean;
-  /** Branches the list is limited to, by name. Empty when it is not limited by branch. */
-  branches: string[];
-  /** Routes the list is limited to, by name (or the code written when no route has it). */
-  routes: string[];
-  /** Any other limits of the list, in words: a customer group, a sales type, a channel. */
-  otherLimits: string[];
+  /** What the item's standard price comes to for that unit, to set the list's price against. */
+  standardForUnit: number | null;
+  floorPrice: number | null;
+  /** Prices that change with the quantity bought, counted in the unit of the line. */
+  breaks: { fromQty: number; price: number }[];
+  /** Who the list is for, in words: "Branch Head quarters · Customer group Wholesale A". */
+  appliesTo: string;
   validFrom: string;
   validTo: string | null;
 }
@@ -40,8 +45,10 @@ export interface ItemPrices {
   unitCode: string | null;
   /** The company-wide average cost. Null when the person may not see cost, never zero in its place. */
   cost: number | null;
-  /** Price lists that give the item a price for particular branches or routes. */
-  places: PlacePrice[];
+  /** Every price list that gives the item a price, for anyone and in any unit, the ones in force first. */
+  lists: ListPrice[];
+  /** There are more lists than are shown here. */
+  moreLists: boolean;
 }
 
 const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -63,14 +70,4 @@ export function marginOn(
   const net = priceNet(price, taxRate, taxInclusive);
   if (net <= 0) return null;
   return Math.round(((net - cost) / net) * 1000) / 10;
-}
-
-/** The place a price applies to, in one line: "Branch Westlands, Karen · Route Kisumu 1". */
-export function placeWords(p: Pick<PlacePrice, 'branches' | 'routes'>): string {
-  const parts: string[] = [];
-  if (p.branches.length > 0)
-    parts.push(`${p.branches.length === 1 ? 'Branch' : 'Branches'} ${p.branches.join(', ')}`);
-  if (p.routes.length > 0)
-    parts.push(`${p.routes.length === 1 ? 'Route' : 'Routes'} ${p.routes.join(', ')}`);
-  return parts.join(' · ');
 }

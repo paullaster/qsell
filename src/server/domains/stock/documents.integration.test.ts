@@ -152,7 +152,7 @@ describe.skipIf(!has(url))('transfers and counts (database)', () => {
       expect(v.document.shippedAt).toBeInstanceOf(Date);
       expect(v.lines[0]).toMatchObject({ shippedQuantity: 4, unitCost: '55.0000', inTransit: 4 });
       const [t] = await db.select().from(schema.stockLocations).where(eq(schema.stockLocations.id, transitLocationId));
-      expect(t).toMatchObject({ kind: 'transit', isSellable: false, sellsChannels: [], isActive: true, code: `TRN-${v.document.number}` });
+      expect(t).toMatchObject({ kind: 'transit', isSellable: false, sellsChannels: [], isActive: true, code: 'TRANSIT' });
       const moves = await db.select().from(schema.stockMovements).where(and(eq(schema.stockMovements.productId, p), eq(schema.stockMovements.documentType, 'stock_transfer'))).orderBy(schema.stockMovements.id);
       expect(moves.map((m) => [m.movementType, m.quantity, m.unitCost])).toEqual([['transfer_out', -4, '55.0000'], ['transfer_in', 4, '55.0000']]);
     });
@@ -235,7 +235,8 @@ describe.skipIf(!has(url))('transfers and counts (database)', () => {
       expect(v.document.closedAt).toBeInstanceOf(Date);
       expect(v.document.lastReceivedAt).toBeInstanceOf(Date);
       const [t] = await db.select().from(schema.stockLocations).where(eq(schema.stockLocations.id, v.document.transitLocationId ?? ''));
-      expect(t?.isActive).toBe(false);
+      // The one shared transit place stays on; this transfer has nothing left in it.
+      expect(t).toMatchObject({ isActive: true, code: 'TRANSIT' });
       expect(await at(p, v.document.transitLocationId ?? '')).toBe(0);
     });
 

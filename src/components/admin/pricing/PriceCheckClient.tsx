@@ -191,7 +191,7 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
             >
-              <option value="">{lookups.baseCurrency} (base)</option>
+              <option value="">{lookups.baseCurrency === '' ? 'Base currency' : `${lookups.baseCurrency} (base)`}</option>
               {lookups.currencies
                 .filter((c) => !c.isBase)
                 .map((c) => (

@@ -34,4 +34,11 @@ describe('payment options', () => {
     expect(savedHint({}, 'key')).toBeUndefined();
     expect(savedHint(null, 'key')).toBeUndefined();
   });
+
+  it('says KCB notifications in words, and other kinds by their name', () => {
+    expect(words('kcb_ipn')).toBe('KCB payment notification');
+    expect(words('kcb_signature')).toBe("KCB's signature");
+    expect(words('claimed')).toBe('unverified');
+    expect(words('awaiting_verification')).toBe('awaiting verification');
+  });
 });

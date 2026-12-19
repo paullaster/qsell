@@ -1695,6 +1695,25 @@ export const ADMIN_NAV: AdminNavItem[] = [
       },
       reportSettingsNav(),
       {
+        id: 'settings-purchases',
+        title: 'Purchases',
+        name: 'settings-purchases',
+        href: '/admin/settings/purchases',
+        description: 'Who may approve a purchase order',
+        icon: 'ShoppingBag',
+        subLinks: [
+          {
+            id: 'settings-purchases-approval',
+            title: 'Approval',
+            name: 'settings-purchases-approval',
+            href: '/admin/settings/purchases/approval',
+            description: 'Whether the person who wrote a purchase order may also approve it',
+            icon: 'FileCheck',
+            permission: 'vendor_settings:manage',
+          },
+        ],
+      },
+      {
         id: 'settings-business-time',
         title: 'Business Time Zone',
         name: 'settings-business-time',

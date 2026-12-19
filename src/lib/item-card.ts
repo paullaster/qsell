@@ -29,6 +29,38 @@ export interface ItemHeader {
   available: number;
   /** Ordered from vendors and not yet received or cancelled. */
   onOrder: number;
+  /** Sent on a transfer and not yet received, lost or sent back: owned, but at no place. */
+  onItsWay: number;
+}
+
+/** What is on its way, over every transfer: how much, and in how many transfers. */
+export interface TransitSummary {
+  onItsWay: number;
+  /** Transfers with some of this item still on their way, and transfers that are finished. */
+  open: number;
+  finished: number;
+  unit: string;
+}
+
+/** One transfer that carried the item. */
+export interface TransitTransferRow {
+  transferId: string;
+  number: string;
+  state: string;
+  fromCode: string;
+  toCode: string;
+  sentAt: string;
+  sent: number;
+  received: number;
+  lost: number;
+  sentBack: number;
+  onItsWay: number;
+  unit: string;
+}
+
+export interface TransitTransferPage {
+  rows: TransitTransferRow[];
+  nextCursor: string | null;
 }
 
 export interface LocationStockRow {

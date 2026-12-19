@@ -49,7 +49,7 @@ export function AdminItemTypes({
 
   const filtered = itemTypes.filter((t) => {
     const q = search.toLowerCase();
-    return t.name.toLowerCase().includes(q) || String(t.code).includes(q);
+    return t.name.toLowerCase().includes(q) || String(t.code ?? '').includes(q);
   });
 
   const openCreate = () => {
@@ -68,7 +68,7 @@ export function AdminItemTypes({
   const openEdit = (type: ItemType) => {
     setEditing(type);
     setName(type.name);
-    setCode(String(type.code));
+    setCode(type.code === null ? '' : String(type.code));
     setIsSellable(type.isSellable);
     setBehavesAs(type.defaultInventoryKind);
     setIsDefault(type.isDefault);
@@ -85,9 +85,9 @@ export function AdminItemTypes({
       return;
     }
 
-    const parsedCode = code.trim() === '' ? NaN : Number(code);
-    if (!Number.isInteger(parsedCode) || parsedCode < 0) {
-      setFormError('Enter the integer code assigned by the tax authority.');
+    const parsedCode = code.trim() === '' ? null : Number(code);
+    if (parsedCode !== null && (!Number.isInteger(parsedCode) || parsedCode < 0)) {
+      setFormError('Enter a whole number for the tax authority code, or leave it empty.');
       return;
     }
 
@@ -236,7 +236,7 @@ export function AdminItemTypes({
             ) : (
               filtered.map((type) => (
                 <tr key={type.id} className="hover:bg-hover">
-                  <td className="px-4 py-3 font-mono text-fg">{type.code}</td>
+                  <td className="px-4 py-3 font-mono text-fg">{type.code ?? ''}</td>
                   <td className="px-4 py-3 font-semibold text-fg-strong">{type.name}</td>
                   <td className="px-4 py-3 text-fg">{inventoryKindLabel(type.defaultInventoryKind)}</td>
                   <td className="px-4 py-3 text-center">
@@ -341,7 +341,7 @@ export function AdminItemTypes({
 
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-fg-muted">
-                Tax authority code *
+                Tax authority code
               </label>
               <input
                 type="number"
@@ -349,12 +349,11 @@ export function AdminItemTypes({
                 step={1}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="e.g. 1"
-                required
+                placeholder="Optional"
                 className="w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm text-fg-strong placeholder:text-fg-faint focus:border-indigo-500 focus:outline-none"
               />
               <p className="mt-1 text-[11px] text-fg-subtle">
-                Integer value provided by the tax authority for e-invoicing / compliance.
+                Whole number from the tax authority. Needed only to send items to eTIMS.
               </p>
             </div>
 

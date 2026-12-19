@@ -100,8 +100,8 @@ test.describe('a vendor completes its profile', () => {
         if (!(await button.isVisible())) await page.reload();
         await expect(button).toBeVisible({ timeout: 10_000 });
       }).toPass({ timeout: 120_000 });
-      await button.click();
       const dialog = page.getByRole('dialog');
+      await clickUntilVisible(button, dialog);
       await dialog.getByLabel('Choose a file').setInputFiles(file);
       return dialog;
     };

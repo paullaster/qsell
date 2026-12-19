@@ -1,0 +1,2 @@
+ALTER TABLE "stock_document_lines" ADD COLUMN "arriving_quantity" numeric(16, 3);--> statement-breakpoint
+ALTER TABLE "stock_document_lines" ADD CONSTRAINT "stock_document_lines_arriving_chk" CHECK ("stock_document_lines"."arriving_quantity" IS NULL OR "stock_document_lines"."arriving_quantity" >= 0);

@@ -121,6 +121,17 @@ graph TD
 - Real-time developer & operations log: Displays live stream of incoming gateway webhook notifications from Safaricom Daraja, banks, and card processors.
 - Essential for customer care desks investigating delayed or disputed payments.
 
+### 6a. KCB Buni payment notifications (`Settings > Payments`, the KCB Buni provider's card)
+- **What it is for**: when a customer pays into a KCB till or account, KCB sends us a signed notice. The system writes the notice down, checks the signature and records the payment once, marked **unverified**. It is counted only after it is verified (see "Verified before it is counted" below). Nobody has to key in a code.
+- **KCB public key** (a credential field on the card): the key KCB gives for your organisation, pasted whole with its BEGIN and END lines. A key that cannot be read, is not RSA or is shorter than 2048 bits is refused when saved. **Until it is saved, every notice is refused** and kept in Payment Activity so nothing is silently lost.
+- **Show the notification address**: shows the address to give KCB for each till or account. It contains a secret that belongs to this provider, so it is shown only to people who may edit providers, and only when asked for. The company's public address (Settings > Payments) must be set first.
+- **Signature**: *RSA with SHA-256*. KCB's developer portal states that the signature is SHA256withRSA over the request body, checked with KCB's public key. *RSA with SHA-512* is there only in case KCB changes it.
+- **Two kinds of notice, one address**: KCB sends a flat notice for payments into an account (it names the till number and shortcode) and a nested notice for Vooma and Lipa Na KCB tills (it names neither). Both come to the same address and both are answered the same way: KCB's own message id, a status code of "0" when received (any other value means refused) and a short message.
+- **Verified before it is counted**: a signature proves KCB sent the notice. It does not prove the money reached the account, so no KCB notice is ever counted on its own, whatever the setting below says. Every notice waits in Payment Activity under "Announced but not confirmed" as *unverified*, with the reason, until KCB's own verification or an uploaded bank statement confirms it. Until then it is not on any customer and not in the books.
+- **Once a payment is verified**: *A person places it* (the default) leaves each verified payment in Payment Activity > Money received for someone to put on a customer. *Put it on the customer whose number was given* applies only after verification and only when the reference KCB sends is a customer number of ours.
+- **Only these addresses**: optional list of sender addresses. Empty accepts any sender; the signature is checked either way.
+- **Matching a payment to a till**: the till number in the notice is matched to the *Channel number* of a payment method under this provider. A notice for a number that is not one of ours is kept and flagged, never counted.
+
 ### 7. M-Pesa Bill Manager Invoices (`/admin/payments/bills`)
 - Push electronic bills directly to customer Safaricom M-Pesa apps:
   - Select customer invoice.
@@ -226,6 +237,17 @@ Each payment method is marked for the places it may be offered. The list is on t
 - Inbound webhooks from payment gateways (Safaricom Daraja, Pesapal) are cryptographically validated against sealed company secrets.
 - Any request lacking a valid HMAC signature or originating from an unauthorized IP address is rejected immediately with HTTP 401 and logged in the **Integration Audit Log** as a security incident.
 
+### KCB Buni Notifications: What Is Counted and What Is Refused
+- A notice is **written down first**, whatever happens next: who sent it, when, what it said (phone numbers masked, the account balance dropped) and its signature.
+- It is **refused** (HTTP 401, 403 or 404, nothing counted, reason kept in Payment Activity > Callbacks received) when: the secret in the address is wrong; the connection is not https in production; the sender is outside the allowed addresses; the body is larger than the limit; the signature is missing, wrong or made by another key; or KCB's key has not been saved. The reply never says which.
+- It is **recorded as unverified** when the signature is good and the notice is readable. It is answered as received so KCB stops resending, and it stays unverified until KCB's verification or a bank statement confirms it. Nothing is counted before that.
+- It is **kept for a person** (answered as received so KCB stops resending) when the signature is good but the notice cannot be recorded as a payment: a till that is not ours, a currency other than KES, an amount that is zero, negative or not a plain amount, or a transaction reference that cannot be read.
+- A **till notice names no till**, so it is counted against the provider's till or paybill only when the provider has exactly one enabled. With more than one, it is kept for a person (Payment Activity shows that the till could not be identified) and must be matched by hand.
+- A payment is recorded **once** under KCB's transaction reference, however many times KCB resends it, even all at once. The same reference arriving with a different amount is not recorded again and is flagged.
+- If our system could not write the notice down (a database problem), it answers 503 so KCB resends; the resend is recorded once.
+- The signed notice proves who sent it, not that the money arrived. Verification, by KCB or by the uploaded bank statement, is what makes it a payment. Protect who may edit the provider, because the signature is only as strong as KCB's key.
+- A KCB notice for money leaving the account (a supplier, tax or other debit) is not yet told apart from one for money arriving. Until KCB says how the two differ, such a notice would be recorded as an unverified payment received and must not be placed on a customer.
+
 ### Reconciling Multi-Currency Bank Accounts
 - A bank account denominated in USD can only be reconciled against statement CSVs in USD.
 - When customer payments in USD are allocated to KES invoices, the system automatically uses the active spot exchange rate and writes any currency conversion discrepancy to the **Foreign Exchange Gain/Loss G/L Account**.
@@ -240,4 +262,6 @@ Each payment method is marked for the places it may be offered. The list is on t
 | 2 | Configure M-Pesa Daraja STK Push credentials. | Test KES 10.00 STK push successfully prompts test phone. | [ ] |
 | 3 | Verify Payment Activity Webhook Stream. | Gateway callback response renders in real time with status "Confirmed". | [ ] |
 | 4 | Upload a sample Bank Statement CSV. | Auto-Match button successfully pairs statement lines to system receipts. | [ ] |
+| 4a | KCB Buni: save KCB's public key, show the notification address and give it to KCB, then have KCB send a test notice for a KES 10.00 payment to the till. | The notice appears in Payment Activity under "Announced but not confirmed" as unverified, and nothing is in Money received or on a customer. A second send of the same notice changes nothing. | [ ] |
+| 4b | KCB Buni: send the same notice with the signature removed. | It is refused and shown as rejected; nothing is counted. | [ ] |
 | 5 | Perform an End-of-Day Till Count with a KES 50 variance. | Variance calculation accurate; adjustment journal posted upon supervisor sign-off. | [ ] |

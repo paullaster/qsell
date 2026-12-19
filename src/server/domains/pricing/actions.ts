@@ -5,6 +5,10 @@ import { has, required } from '@/lib/values';
 import { readPriceLinesCsv } from '@/lib/price-lines-csv';
 import { priceOfOneTyped } from '@/lib/unit-prices';
 import { roundQty } from '@/lib/decimal';
+import { effectiveStandardPrice } from '@/lib/standard-price';
+import { readPriceLineFilter } from '@/lib/price-line-register';
+import { listPriceLines, priceLineTotals, type PriceLineRow, type PriceLineTotals } from './price-line-register';
+import { canPermission } from '@/server/domains/access-control/guard';
 import { revalidatePath } from 'next/cache';
 import { eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
@@ -13,7 +17,9 @@ import {
   currencies,
   customerGroups,
   customers,
+  productUnits,
   products,
+  unitsOfMeasure,
 } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
 import { AccessDeniedError } from '@/server/domains/access-control/engine';
@@ -298,7 +304,8 @@ export async function getPricingLookupsAction(): Promise<PricingResult<PricingLo
         .map((g) => ({ id: g.id, code: g.code, name: g.name })),
       channels: CHANNELS,
       salesTypes: SALES_TYPES,
-      baseCurrency: currencyRows.find((c) => c.isBaseCurrency)?.code ?? 'KES',
+      // Empty when the company has not marked a base currency: nothing is guessed on its behalf.
+      baseCurrency: currencyRows.find((c) => c.isBaseCurrency)?.code ?? '',
     };
   });
 }
@@ -898,4 +905,105 @@ function emptyTrace(productId: string): PriceResult['trace'] {
     unitPrice: null,
     lineTotal: null,
   };
+}
+
+/** What the price editor needs to know about one item: the units it is kept in, the standard price, and what the list already says. */
+export interface PriceItemFacts {
+  productId: string;
+  name: string;
+  sku: string;
+  baseUnit: { code: string; name: string };
+  /** The standard price of one of the item's own unit; null when none is set. */
+  standardPrice: number | null;
+  units: {
+    /** Empty for the item's own unit. */
+    unitId: string;
+    code: string;
+    name: string;
+    /** How many of the item's own unit one of this holds (1 for the own unit). */
+    perBase: number;
+    /** The price set on the item for one of this unit, when there is one; the standard price times `perBase` otherwise. */
+    standardPrice: number | null;
+    standardIsSet: boolean;
+    /** What this list already says for the unit, if anything. */
+    line: { price: number; tiers: Tier[]; floorPrice: number | null; lockedUntil: string | null } | null;
+  }[];
+}
+
+export async function priceItemFactsAction(listId: string, productId: string): Promise<PricingResult<PriceItemFacts>> {
+  return run('pricing:read', async ({ companyId }) => {
+    if (typeof productId !== 'string' || productId === '' || productId.length > 100) throw new PricingConfigError('INVALID', 'Choose the item first.');
+    const c = getContainer();
+    const [item] = await drizzleDb
+      .select({ id: products.id, name: products.name, sku: products.sku, price: products.price, standardPrice: products.standardPrice, unitCode: unitsOfMeasure.code, unitName: unitsOfMeasure.name })
+      .from(products)
+      .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId))
+      .where(eq(products.id, productId));
+    if (item === undefined) throw new PricingConfigError('INVALID', 'That item could not be found.');
+    const others = await drizzleDb
+      .select({ unitId: productUnits.unitId, code: unitsOfMeasure.code, name: unitsOfMeasure.name, per: productUnits.qtyPerBase, price: productUnits.price })
+      .from(productUnits)
+      .innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, productUnits.unitId))
+      .where(eq(productUnits.productId, productId));
+    const standard = effectiveStandardPrice({ price: num(item.price), standardPrice: num(item.standardPrice) });
+    const baseLines = await c.pricingConfig.listLines(companyId, listId, { search: item.sku, page: 1, pageSize: 5 });
+    const baseLine = baseLines.rows.find((r) => r.line.productId === productId)?.line ?? null;
+    const unitLines = (await c.pricingConfig.unitLines(companyId, listId)).filter((l) => l.productId === productId);
+    const tiers = (t: { fromQty: unknown; price: unknown }[] | null | undefined): Tier[] => (t ?? []).map((x) => ({ fromQty: Number(x.fromQty), price: Number(x.price) }));
+    return {
+      productId: item.id,
+      name: item.name,
+      sku: item.sku,
+      baseUnit: { code: item.unitCode, name: item.unitName },
+      standardPrice: standard,
+      units: [
+        {
+          unitId: '',
+          code: item.unitCode,
+          name: item.unitName,
+          perBase: 1,
+          standardPrice: standard,
+          standardIsSet: standard !== null,
+          line: baseLine === null ? null : { price: Number(baseLine.price), tiers: tiers(baseLine.tiers), floorPrice: num(baseLine.floorPrice), lockedUntil: iso(baseLine.lockedUntil) },
+        },
+        ...others
+          .filter((o) => o.code !== item.unitCode)
+          .map((o) => {
+            const per = Number(o.per);
+            const set = num(o.price);
+            const line = unitLines.find((l) => l.unitId === o.unitId);
+            return {
+              unitId: o.unitId,
+              code: o.code,
+              name: o.name,
+              perBase: per,
+              standardPrice: set ?? (standard === null ? null : Math.round(standard * per * 100) / 100),
+              standardIsSet: set !== null,
+              line: line === undefined ? null : { price: line.price, tiers: line.tiers, floorPrice: line.floorPrice, lockedUntil: null },
+            };
+          }),
+      ],
+    };
+  });
+}
+
+const objectOfInput = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
+
+/** A page of the prices in a list, piece prices and carton prices together, for what was asked. The request is untrusted and read again here. */
+export async function priceLineRegisterAction(listId: string, input: unknown): Promise<PricingResult<{ rows: PriceLineRow[]; nextCursor: string | null; exportFiles: boolean }>> {
+  return run('pricing:read', async ({ companyId }) => {
+    await getContainer().pricingConfig.getList(companyId, listId);
+    const raw = objectOfInput(input);
+    const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
+    const page = await listPriceLines(drizzleDb, listId, readPriceLineFilter(raw), cursor);
+    return { rows: page.rows, nextCursor: page.next, exportFiles: await canPermission('reports:export') };
+  });
+}
+
+/** The figures over everything a request for the prices in a list matches. */
+export async function priceLineTotalsAction(listId: string, input: unknown): Promise<PricingResult<PriceLineTotals>> {
+  return run('pricing:read', async ({ companyId }) => {
+    await getContainer().pricingConfig.getList(companyId, listId);
+    return await priceLineTotals(drizzleDb, listId, readPriceLineFilter(objectOfInput(input)));
+  });
 }

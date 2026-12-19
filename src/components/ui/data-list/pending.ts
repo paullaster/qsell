@@ -64,7 +64,6 @@ export const LISTS_NOT_YET_ON_DATALIST: readonly string[] = [
   'src/components/admin/stock/StockLocationsClient.tsx',
   'src/components/admin/stock/StockMatrixClient.tsx',
   'src/components/admin/stock/StockTasksClient.tsx',
-  'src/components/admin/stock/TransfersClient.tsx',
   'src/components/admin/van-sales/DaysClient.tsx',
   'src/components/admin/van-sales/RepsClient.tsx',
   'src/components/admin/van-sales/RoutesClient.tsx',

@@ -784,7 +784,7 @@ export class CatalogService {
 
   static async createItemType(data: {
     name: string;
-    code: number;
+    code?: number | null;
     isSellable: boolean;
     defaultInventoryKind?: InventoryKind;
     isDefault?: boolean;
@@ -797,7 +797,7 @@ export class CatalogService {
     const row = await catalog.insertItemType({
       id: newId('itype'),
       name: data.name,
-      code: data.code,
+      code: data.code ?? null,
       isSellable: data.isSellable,
       defaultInventoryKind,
       isDefault: data.isDefault ?? false,
@@ -820,7 +820,7 @@ export class CatalogService {
     const current = await catalog.getItemTypeById(id);
     if (!current) throw new SettingsError('That business classification no longer exists.');
     if (updates.name?.trim() === '') throw new SettingsError('Give the business classification a name.');
-    if (updates.code !== undefined && (!Number.isInteger(updates.code) || updates.code < 0)) throw new SettingsError('Enter the whole-number code assigned by the tax authority.');
+    if (updates.code !== undefined && updates.code !== null && (!Number.isInteger(updates.code) || updates.code < 0)) throw new SettingsError('Enter the whole-number code assigned by the tax authority, or leave it empty.');
     if (updates.name !== undefined) updates.name = updates.name.trim();
     // Stopping the sale of a classification must not strand the products that are offered as checkout packaging, which have to be sold.
     if (updates.isSellable === false && current.isSellable) {

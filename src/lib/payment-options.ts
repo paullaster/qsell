@@ -35,6 +35,11 @@ export const ALLOCATION_MODES: readonly Choice[] = [
   { id: 'by_customer_number', label: 'Put it on the customer whose number was given' },
 ];
 
+export const SIGNATURE_ALGORITHMS: readonly Choice[] = [
+  { id: 'RSA-SHA256', label: 'RSA with SHA-256' },
+  { id: 'RSA-SHA512', label: 'RSA with SHA-512' },
+];
+
 export const METHOD_KINDS: readonly Choice[] = [
   { id: 'cash', label: 'Cash' },
   { id: 'bank_transfer', label: 'Bank transfer / EFT' },
@@ -69,7 +74,8 @@ export const EVENT_STATES = ['received', 'awaiting_verification', 'verified', 'c
 export const TRANSACTION_STATES = ['claimed', 'verified', 'review', 'consumed', 'rejected'] as const;
 
 /** "awaiting_verification" -> "awaiting verification". */
-export const words = (s: string): string => s.replace(/_/g, ' ');
+const SPOKEN: Readonly<Record<string, string>> = { claimed: 'unverified', kcb_ipn: 'KCB payment notification', kcb_signature: "KCB's signature" };
+export const words = (s: string): string => SPOKEN[s] ?? s.replace(/_/g, ' ');
 
 export const stateChoices = (states: readonly string[]): Choice[] => states.map((s) => ({ id: s, label: words(s) }));
 

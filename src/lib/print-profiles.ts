@@ -14,6 +14,7 @@ export const PRINT_DOCUMENTS = [
   'credit_note',
   'return_note',
   'delivery_note',
+  'stock_transfer',
 ] as const;
 export type PrintDocument = (typeof PRINT_DOCUMENTS)[number];
 
@@ -28,6 +29,7 @@ export const PRINT_DOCUMENT_LABELS: Record<PrintDocument, string> = {
   credit_note: 'Credit note',
   return_note: 'Return note',
   delivery_note: 'Delivery note',
+  stock_transfer: 'Stock transfer note',
 };
 
 export const PRINTER_TYPES = ['office', 'thermal', 'etr', 'pdq', 'other'] as const;
@@ -163,6 +165,7 @@ export const DEFAULT_PRINT_PROFILES: PrintProfiles = {
   credit_note: officeProfile(),
   return_note: officeProfile(),
   delivery_note: officeProfile(),
+  stock_transfer: officeProfile(),
 };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown): T | null =>

@@ -53,6 +53,16 @@ export interface LinesApi<L extends LineBase> {
   remove: (s: Selector) => Promise<Wrap<{ removed: number; total: string }>>;
 }
 
+export interface ImportWords {
+  title: string;
+  help: ReactNode;
+  /** After the number in "12 counted." */
+  done: string;
+  /** The button: "Count 12 items" is `${verb} 12 items`. */
+  verb: string;
+  busy: string;
+}
+
 export const PAGE_SIZE = 50;
 
 const saveWords = (saved: 'idle' | 'saving' | 'saved', unsaved: boolean): string => {
@@ -105,6 +115,9 @@ export function LinesWorkspace<L extends LineBase>({
   bulk,
   money,
   noun = 'item',
+  removable = true,
+  quickSearches,
+  importWords,
   refreshKey,
   onTotal,
 }: {
@@ -125,6 +138,12 @@ export function LinesWorkspace<L extends LineBase>({
   /** Formats the total the server gives. */
   money: (total: string) => string;
   noun?: string;
+  /** False when lines cannot be taken out of this document (a count of what arrived): the "Take out" step is not offered. */
+  removable?: boolean;
+  /** One-tap searches shown under the search box, like "Short only"; each puts its query in the box. */
+  quickSearches?: { label: string; query: string }[];
+  /** What the paste or import dialog says when the list does something other than add items. */
+  importWords?: ImportWords;
   /** Changes when the document's lines were changed from outside this workspace. */
   refreshKey?: number;
   onTotal?: (total: string) => void;
@@ -293,6 +312,24 @@ export function LinesWorkspace<L extends LineBase>({
             }}
           />
         </div>
+        {quickSearches === undefined
+          ? null
+          : quickSearches.map((q) => (
+              <button
+                key={q.query}
+                type="button"
+                className={`${buttonClass} ${query === q.query ? 'border-indigo-500 bg-hover' : ''}`}
+                aria-pressed={query === q.query}
+                onClick={() => {
+                  setQuery(query === q.query ? '' : q.query);
+                  setOffset(0);
+                  setTicked(new Set());
+                  setReach('page');
+                }}
+              >
+                {q.label}
+              </button>
+            ))}
         {editable ? (
           <button
             type="button"
@@ -300,7 +337,7 @@ export function LinesWorkspace<L extends LineBase>({
             onClick={() => setImporting(true)}
           >
             <Upload className="size-4" aria-hidden />
-            Paste or import a list
+            {importWords?.title ?? 'Paste or import a list'}
           </button>
         ) : null}
         <p className="pb-2 text-sm text-fg-muted" aria-live="polite">
@@ -338,9 +375,11 @@ export function LinesWorkspace<L extends LineBase>({
                 Choose all {matching.toLocaleString('en-KE')} {settled === '' ? 'lines' : 'found'}
               </button>
             ) : null}
-            <button type="button" className={dangerClass} onClick={removeThem}>
-              Take out
-            </button>
+            {removable ? (
+              <button type="button" className={dangerClass} onClick={removeThem}>
+                Take out
+              </button>
+            ) : null}
             <button
               type="button"
               className={buttonClass}
@@ -541,6 +580,7 @@ export function LinesWorkspace<L extends LineBase>({
         <ImportDialog
           api={api}
           money={money}
+          words={importWords}
           onClose={() => setImporting(false)}
           onDone={() => {
             setImporting(false);
@@ -555,10 +595,12 @@ export function LinesWorkspace<L extends LineBase>({
 
 function ImportDialog<L extends LineBase>({
   api,
+  words,
   onClose,
   onDone,
 }: {
   api: LinesApi<L>;
+  words: ImportWords | undefined;
   money: (t: string) => string;
   onClose: () => void;
   onDone: () => void;
@@ -611,15 +653,19 @@ function ImportDialog<L extends LineBase>({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Paste or import a list"
+        aria-label={words?.title ?? 'Paste or import a list'}
         className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised shadow-2xl"
       >
         <header className="border-b border-line p-4">
-          <h2 className="font-semibold text-fg-strong">Paste or import a list</h2>
+          <h2 className="font-semibold text-fg-strong">{words?.title ?? 'Paste or import a list'}</h2>
           <p className="text-xs text-fg-muted">
-            One item a row: <strong>code, quantity, price, unit</strong>. The code is the
-            item&apos;s SKU or stock code; price and unit are optional. Tabs, commas and semicolons
-            all work, so a spreadsheet can be pasted as it is.
+            {words?.help ?? (
+              <>
+                One item a row: <strong>code, quantity, price, unit</strong>. The code is the
+                item&apos;s SKU or stock code; price and unit are optional. Tabs, commas and
+                semicolons all work, so a spreadsheet can be pasted as it is.
+              </>
+            )}
           </p>
         </header>
         <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-4 lg:grid-cols-2">
@@ -657,7 +703,7 @@ function ImportDialog<L extends LineBase>({
             {report === null ? null : (
               <div role="status">
                 <p className="font-semibold text-fg-strong">
-                  {report.added.toLocaleString('en-KE')} added.
+                  {report.added.toLocaleString('en-KE')} {words?.done ?? 'added'}.
                 </p>
                 {report.failed === null ? null : (
                   <p role="alert" className="text-red-700">
@@ -696,8 +742,8 @@ function ImportDialog<L extends LineBase>({
             onClick={() => void go()}
           >
             {busy
-              ? 'Adding…'
-              : `Add ${parsed.rows.length.toLocaleString('en-KE')} ${parsed.rows.length === 1 ? 'item' : 'items'}`}
+              ? (words?.busy ?? 'Adding…')
+              : `${words?.verb ?? 'Add'} ${parsed.rows.length.toLocaleString('en-KE')} ${parsed.rows.length === 1 ? 'item' : 'items'}`}
           </button>
         </footer>
       </section>

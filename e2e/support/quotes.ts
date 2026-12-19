@@ -57,6 +57,8 @@ export async function pick(
   // compiling on the development server), typing again asks again, as a person would.
   await expect(async () => {
     await field.click();
+    // Clearing first makes the field see a change even when text typed before the page was ready is still in it.
+    await field.fill('');
     await field.fill(text);
     await page.getByRole('option', { name: option }).first().click({ timeout: 10_000 });
   }).toPass({ timeout: 90_000 });
