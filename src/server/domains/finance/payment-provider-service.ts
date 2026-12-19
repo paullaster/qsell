@@ -43,7 +43,7 @@ export interface ProviderView {
     hasInitiator: boolean;
   };
   /** KCB Buni: whether its public key is saved, and how its notifications are accepted and placed. */
-  kcb: null | { hasPublicKey: boolean; settings: KcbBuniSettings['ipn']; allowedCidrs: string[] };
+  kcb: null | { hasPublicKey: boolean; settings: KcbBuniSettings['ipn']; allowedCidrs: string[]; auth: KcbBuniSettings['auth'] };
 }
 
 const MANUAL_DESCRIPTION = 'For cash, cheques and bank deposits: no outside company, nothing to connect.';
@@ -127,7 +127,7 @@ export class PaymentProviderService {
               hasInitiator: Boolean(has(creds.initiatorName) && has(creds.initiatorPassword) && creds.certificate),
             }
           : null,
-        kcb: row.providerCode === 'kcb_buni' ? { hasPublicKey: has(creds.ipnPublicKey), settings: kcbBuniSettings(row.settings).ipn, allowedCidrs: kcbBuniSettings(row.settings).security.allowedCidrs } : null,
+        kcb: row.providerCode === 'kcb_buni' ? { hasPublicKey: has(creds.ipnPublicKey), settings: kcbBuniSettings(row.settings).ipn, allowedCidrs: kcbBuniSettings(row.settings).security.allowedCidrs, auth: kcbBuniSettings(row.settings).auth } : null,
         methods: methods
           .filter((x) => x.m.providerId === row.id)
           .map((x) => ({ id: x.m.id, name: x.m.name, kind: x.m.kind, enabled: x.m.enabled, branchName: x.branchName, channel: has(x.m.channelNumber) ? `${x.m.channelKind ?? 'number'} ${x.m.channelNumber}` : null })),
@@ -176,6 +176,10 @@ export class PaymentProviderService {
     const { engineSettings } = await import('@/server/domains/payments/engine/settings');
     const cleaners: Record<string, (raw: unknown) => { security: { allowedCidrs: string[] } }> = { mpesa_daraja: darajaSettings, kcb_buni: kcbBuniSettings };
     const clean = (cleaners[row.providerCode] ?? engineSettings)(merged);
+    if (row.providerCode === 'kcb_buni' && 'auth' in patch) {
+      const { auth } = kcbBuniSettings(merged);
+      if (!auth.sameAsApi && auth.baseUrl === '') throw new FinanceError('AUTH_URL_INVALID', 'The auth base URL must be an https address, or choose "Same as the API base URL".');
+    }
     for (const cidr of clean.security.allowedCidrs) {
       if (!/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(cidr)) throw new FinanceError('CIDR_INVALID', `"${cidr}" is not an address or range (use 1.2.3.4 or 1.2.3.0/24).`);
     }

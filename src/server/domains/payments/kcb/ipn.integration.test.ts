@@ -456,6 +456,18 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
       await expect(fin.paymentProviders.updateSettings(ctx(), p.providerId, { security: { allowedCidrs: ['not an address'] } })).rejects.toThrow(/not an address or range/);
     });
 
+    it('keeps the auth base address, same as the API address by default, and refuses one that is not https', async () => {
+      const p = await provider({ key: null });
+      const view = async () => required((await fin.paymentProviders.list(companyId, null)).find((x) => x.id === p.providerId));
+      expect((await view()).kcb?.auth).toEqual({ sameAsApi: true, baseUrl: '' });
+      await expect(fin.paymentProviders.updateSettings(ctx(), p.providerId, { auth: { sameAsApi: false, baseUrl: '' } })).rejects.toMatchObject({ code: 'AUTH_URL_INVALID' });
+      await expect(fin.paymentProviders.updateSettings(ctx(), p.providerId, { auth: { sameAsApi: false, baseUrl: 'http://accounts.example.test' } })).rejects.toMatchObject({ code: 'AUTH_URL_INVALID' });
+      await fin.paymentProviders.updateSettings(ctx(), p.providerId, { auth: { sameAsApi: false, baseUrl: 'https://accounts.example.test/' } });
+      expect((await view()).kcb?.auth).toEqual({ sameAsApi: false, baseUrl: 'https://accounts.example.test' });
+      await fin.paymentProviders.updateSettings(ctx(), p.providerId, { auth: { sameAsApi: true } });
+      expect((await view()).kcb?.auth).toMatchObject({ sameAsApi: true });
+    });
+
     it('uses the algorithm the provider is set to', async () => {
       const p = await provider({ settings: { ipn: { signatureAlgorithm: 'RSA-SHA512' } } });
       const payload = body();

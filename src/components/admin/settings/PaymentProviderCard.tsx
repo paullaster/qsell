@@ -127,7 +127,7 @@ export function PaymentProviderCard({ setup, provider: p, open, onToggle, onChan
           )}
 
           {p.daraja !== null ? <DarajaPanel setup={setup} provider={p} daraja={p.daraja} onChanged={onChanged} /> : null}
-          {p.kcb !== null ? <KcbBuniPanel providerId={p.id} label={p.label} kcb={p.kcb} canEdit={setup.can.editProvider} onChanged={onChanged} /> : null}
+          {p.kcb !== null ? <KcbBuniPanel providerId={p.id} label={p.label} apiBaseUrl={p.apiBaseUrl} kcb={p.kcb} canEdit={setup.can.editProvider} onChanged={onChanged} /> : null}
 
           <div className={`${cardClass} space-y-3 bg-surface-sunken/40`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
