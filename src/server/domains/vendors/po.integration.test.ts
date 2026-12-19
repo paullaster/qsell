@@ -220,6 +220,29 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       expect(await codeOf(db.delete(schema.purchaseOrderVersions).where(eq(schema.purchaseOrderVersions.poId, id)))).toBe('23001');
     });
 
+    it('lets the writer approve their own order, and send one back, only while the company allows it', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const { id } = await orders.saveDraft(staff('buyer'), null, header(v, cat), lines(), true);
+      await orders.submit(staff('buyer'), id, NO);
+      expect(await codeOf(orders.reject(staff('buyer'), id, 'Wrong vendor'))).toBe('FOUR_EYES');
+      await orders.saveApprovalRules(staff('boss'), { writerMayApproveOrders: true });
+      try {
+        expect((await orders.settings(companyId)).writerMayApproveOrders).toBe(true);
+        const { number } = await orders.approve(staff('buyer'), id);
+        expect(number).toMatch(/^PO-\d{4}-\d{5}$/);
+        const again = await orders.saveDraft(staff('buyer'), null, header(v, cat), lines(), true);
+        await orders.submit(staff('buyer'), again.id, NO);
+        await orders.reject(staff('buyer'), again.id, 'Wrong vendor');
+        expect(required(await orders.get(companyId, again.id)).po.status).toBe('draft');
+      } finally {
+        await orders.saveApprovalRules(staff('boss'), { writerMayApproveOrders: false });
+      }
+      const third = await orders.saveDraft(staff('buyer'), null, header(v, cat), lines(), true);
+      await orders.submit(staff('buyer'), third.id, NO);
+      expect(await codeOf(orders.approve(staff('buyer'), third.id))).toBe('FOUR_EYES');
+    });
+
     it('takes a step on several orders at once, each under the same rules as on its own, one refusal never stopping the rest', async () => {
       const { runBulkStep } = await import('./po-bulk');
       const v = await approvedVendor();

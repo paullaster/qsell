@@ -12204,6 +12204,8 @@ export const vendorSettings = pgTable('vendor_settings', {
   companyId: uuid('company_id')
     .primaryKey()
     .references(() => companySettings.id, { onDelete: 'cascade' }),
+  /** When on, whoever wrote a purchase order may also approve it (they still need the approve permission). Off: someone else must. */
+  writerMayApproveOrders: boolean('writer_may_approve_orders').notNull().default(false),
   /** A purchase order above this value needs a request for quotation, unless someone allowed to skip it says why. Empty: never required. */
   rfqRequiredAbove: numeric('rfq_required_above', { precision: 14, scale: 2 }),
   /** An amendment that raises the value by more than this percent goes to approval again (any price change always does). */
@@ -12330,10 +12332,7 @@ export const purchaseOrders = pgTable(
       sql`${t.status} IN ('draft','pending_approval','approved','sent','confirmed','amendment_pending','partially_received','received','partially_invoiced','invoiced','closed','cancelled')`,
     ),
     check('purchase_orders_no_rfq_chk', sql`NOT ${t.noRfq} OR ${t.noRfqReason} IS NOT NULL`),
-    check(
-      'purchase_orders_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
-    ),
+    // Writer and approver being one person is guarded by the trigger purchase_orders_approver_guard (0291), which reads the company's setting.
   ],
 );
 

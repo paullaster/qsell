@@ -208,13 +208,13 @@ function Editor({ view, today }: { view: View | null; today: string }) {
                     </>
                   ) : null}
                   {view.status === 'pending_approval' && view.inWorkflow ? <p role="status" className="text-sm text-fg-muted">Waiting in the Approvals inbox: an approval workflow covers this, so it is approved there.</p> : null}
-                  {view.status === 'pending_approval' && view.can.approve && !view.createdByMe && !view.inWorkflow ? (
+                  {view.status === 'pending_approval' && view.can.approve && (!view.createdByMe || view.writerMayApprove) && !view.inWorkflow ? (
                     <>
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approvePoAction(view.id).then((r) => (r.ok ? { ok: true as const } : r)), 'Approved. The order has its number.')}>Approve</button>
                       <button type="button" className={dangerClass} disabled={busy} onClick={() => setPanel('reject')}>Send back…</button>
                     </>
                   ) : null}
-                  {view.status === 'pending_approval' && view.createdByMe ? <p className="text-sm text-fg-muted">You wrote this order, so someone else must approve it.</p> : null}
+                  {view.status === 'pending_approval' && view.createdByMe && !view.writerMayApprove ? <p className="text-sm text-fg-muted">You wrote this order, so someone else must approve it.</p> : null}
                   {['sent', 'confirmed', 'partially_received'].includes(view.status) ? <Link href={`/admin/vendors/receipts/new?po=${view.id}`} className={primaryClass}>Receive goods…</Link> : null}
                   {view.status === 'approved' && view.can.release ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendPoAction(view.id), 'Sent to the vendor.')}>Send to the vendor</button> : null}
                   {view.status === 'sent' && view.can.release ? <button type="button" className={buttonClass} onClick={() => setPanel('confirm')}>Record the vendor’s confirmation…</button> : null}

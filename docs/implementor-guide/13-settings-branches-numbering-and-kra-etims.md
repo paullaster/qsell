@@ -135,6 +135,13 @@ Whether a **till can keep ringing up cash sales when the connection drops**. Beh
 ### 7g. Van sales (`/admin/settings/sales/van-sales`)
 Switches **van selling** and **pre-selling** on or off and sets the rules every van day follows (customers off the route, what happens to missing stock, the shortage a second person must decide, stock overnight, and where the rep must be). Behind its own permission, ***Van sales: settings***. **Both modes are off by default.** Every field, rule and checklist is in [Guide 16](16-van-sales-and-pre-sales.md).
 
+### 7j. Purchases (`/admin/settings/purchases`): Approval (`/admin/settings/purchases/approval`)
+**Purchases** is a group of its own in Settings and Configuration; it opens on a page listing what is inside it. Inside it for now is **Approval**, behind the permission to manage vendor settings.
+- **The person who wrote an order may also approve it.** **Off by default**: someone else must approve every purchase order, and the writer can only take it back to draft. When it is switched on, the writer sees **Approve** and **Send back…** on their own order in place of "You wrote this order, so someone else must approve it." They still need the permission to approve purchase orders: the switch removes the "someone else" rule, never the permission. The same rule is held in the database, so it cannot be bypassed by another route (a bulk approval, or an approval workflow that releases the order).
+- **Save** is enabled only when the switch differs from what is stored, and answers *Saved.* It applies to the next approval; orders already approved are not changed.
+- Advance payments, supplier invoices and payments to vendors keep their own rules (*Payment rules* and *Ordering rules* under Vendor Management) and are not affected.
+- **Go-live check**: with the switch off, write an order and send it for approval as one user, and confirm that user sees no Approve button; switch it on and confirm the button appears for a user whose role may approve, and that a user whose role may not approve still does not see it.
+
 ### 7e. Partial billing (`/admin/settings/sales/partial-billing`)
 Whether a **sales order can be invoiced in parts**. Behind its **own permission, *Partial billing: manage*** (in the *Orders & Sales* group), which **no other permission includes**: only people you give it to can switch the feature on or off. **Off by default.**
 - **Switch on / Switch off**: asks for a **reason**, records who changed it, from what, to what and why (the decision log), and shows who last changed it. Switching on to what it already is, is refused.
