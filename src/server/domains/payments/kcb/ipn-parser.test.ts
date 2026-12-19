@@ -102,3 +102,56 @@ describe('KCB Buni notification: the time', () => {
     expect(parseKcbTime(undefined)).toBe(null);
   });
 });
+
+const till = {
+  header: { messageID: '12345', originatorConversationID: 'TEJ6CQQPBQ', channelCode: '202', timeStamp: '20250519133100' },
+  requestPayload: {
+    primaryData: { businessKey: '1234567', businessKeyType: 'notifyBiller' },
+    additionalData: {
+      notificationData: {
+        businessKey: '1234567',
+        businessKeyType: 'BillReferenceNumber',
+        debitMSISDN: '254711000000',
+        transactionAmt: '1000',
+        transactionDate: 'Mon May 19 13:30:54 EAT 2025',
+        transactionID: 'FT25139M3RM6',
+        firstName: 'PETER',
+        middleName: '',
+        lastName: 'BOR',
+        currency: 'KES',
+        narration: 'School Fees',
+        transactionType: 'MPESA',
+        balance: '0',
+      },
+    },
+  },
+};
+const withData = (o: Record<string, unknown>) => ({ ...till, requestPayload: { ...till.requestPayload, additionalData: { notificationData: { ...till.requestPayload.additionalData.notificationData, ...o } } } });
+
+describe('KCB Buni notification: the till shape', () => {
+  it('reads the sample in KCB\'s portal', () => {
+    const r = parseKcbIpn(till);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.ipn).toMatchObject({ shape: 'till', messageId: '12345', conversationId: 'TEJ6CQQPBQ', transactionReference: 'FT25139M3RM6', amountCents: 100000, currency: 'KES', customerReference: '1234567', customerName: 'PETER BOR', customerMobile: '254711000000', tillNumber: null, organizationShortCode: null });
+    expect(r.ipn.occurredAt?.toISOString()).toBe('2025-05-19T10:30:54.000Z');
+  });
+
+  it('falls back to the header time when the date text cannot be read', () => {
+    const r = parseKcbIpn(withData({ transactionDate: 'yesterday' }));
+    expect(r.ok && r.ipn.occurredAt?.toISOString()).toBe('2025-05-19T10:31:00.000Z');
+  });
+
+  it('refuses a missing or unusable amount, reference or currency', () => {
+    for (const bad of [{ transactionAmt: '0' }, { transactionAmt: '-5' }, { transactionAmt: '1e3' }, { transactionAmt: '10.999' }, { transactionID: '' }, { transactionID: 'x'.repeat(65) }, { currency: 'KESS' }, { currency: '' }]) {
+      expect(parseKcbIpn(withData(bad)).ok, JSON.stringify(bad)).toBe(false);
+    }
+    expect(parseKcbIpn({ header: {}, requestPayload: {} }).ok).toBe(false);
+  });
+
+  it('reads the Java date text only in East Africa Time', () => {
+    expect(parseKcbTime('Mon May 19 13:30:54 EAT 2025')?.toISOString()).toBe('2025-05-19T10:30:54.000Z');
+    expect(parseKcbTime('Mon May 19 13:30:54 UTC 2025')).toBeNull();
+    expect(parseKcbTime('Mon Foo 19 13:30:54 EAT 2025')).toBeNull();
+  });
+});

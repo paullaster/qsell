@@ -4,7 +4,7 @@ import { readIngest } from '@/server/domains/payments/engine/http-ingest';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const UNKNOWN = { transactionID: '', statusCode: 1, statusMessage: 'Not accepted' };
+const UNKNOWN = { transactionID: '', statusCode: '1', statusMessage: 'Not accepted' };
 
 /**
  * Where KCB Buni sends its Instant Payment Notifications for one provider. The secret in the address belongs to the provider;
