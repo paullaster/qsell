@@ -26,7 +26,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     const page = await StorefrontCatalog.search(query);
     return Response.json(
       {
-        products: page.products.map(publicStoreProduct),
+        products: page.products.map((product) => publicStoreProduct(product, request.nextUrl.origin)),
         pagination: { limit: STOREFRONT_PAGE_SIZE, total: page.total, nextCursor: page.nextCursor },
       },
       { headers },

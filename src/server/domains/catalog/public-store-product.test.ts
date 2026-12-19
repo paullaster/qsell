@@ -45,7 +45,7 @@ describe('publicStoreProduct', () => {
       updatedAt: '2026-10-02T00:00:00.000Z',
     } satisfies PublicProduct & { costPrice: number; stockCode: string };
 
-    expect(publicStoreProduct(product)).toEqual({
+    expect(publicStoreProduct(product, 'https://shop.example.test')).toEqual({
       id: product.id,
       sku: product.sku,
       name: product.name,
@@ -67,8 +67,23 @@ describe('publicStoreProduct', () => {
       tags: product.tags,
       updatedAt: product.updatedAt,
     });
-    expect(publicStoreProduct(product)).not.toHaveProperty('costPrice');
-    expect(publicStoreProduct(product)).not.toHaveProperty('stockCode');
-    expect(publicStoreProduct(product)).not.toHaveProperty('reservedQuantity');
+    expect(publicStoreProduct(product, 'https://shop.example.test')).not.toHaveProperty('costPrice');
+    expect(publicStoreProduct(product, 'https://shop.example.test')).not.toHaveProperty('stockCode');
+    expect(publicStoreProduct(product, 'https://shop.example.test')).not.toHaveProperty('reservedQuantity');
+  });
+
+  const base = { id: 'p1', sku: 'S', name: 'N', slug: 'n', description: '', category: 'c', price: 1, tags: [], updatedAt: '2026-10-02T00:00:00.000Z', additionalImages: [] };
+
+  it('hands out permanent picture addresses, not expiring ones', () => {
+    const signed = 'https://usc1.contabostorage.com/b/qsell/public/product/a.jpg?X-Amz-Signature=1&X-Amz-Expires=60';
+    const out = publicStoreProduct(
+      { ...(base as unknown as PublicProduct), imageUrl: signed, additionalImages: [signed, '/api/media/public/product/b.jpg'] },
+      'https://shop.example.test',
+    );
+    expect(out.imageUrl).toBe('https://shop.example.test/api/media/public/product/a.jpg');
+    expect(out.additionalImages).toEqual([
+      'https://shop.example.test/api/media/public/product/a.jpg',
+      'https://shop.example.test/api/media/public/product/b.jpg',
+    ]);
   });
 });

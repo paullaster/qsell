@@ -399,7 +399,7 @@ S3_SECRET_ACCESS_KEY=...
 # A folder inside the bucket, so installations can share one bucket (default: qsell).
 # S3_PREFIX=<instance-id>
 # Where public files (product images) are served from: a CDN or a public-read bucket policy
-# limited to <prefix>/public/*. Without it public files use signed links that last a few hours.
+# limited to <prefix>/public/*. Without it public files are served from this app's own permanent address (/api/media/public/...), which signs the link when the picture is asked for, so nothing saved on a product ever expires.
 # S3_PUBLIC_URL=https://cdn.example.com
 # S3_SSE=AES256
 ```
@@ -432,7 +432,17 @@ S3_FORCE_PATH_STYLE=true
 S3_PREFIX=<instance-id>
 S3_ACCESS_KEY_ID=...
 S3_SECRET_ACCESS_KEY=...
+# Product pictures, served as plain permanent links. Contabo's public address is
+# https://usc1.contabostorage.com/<tenant id>:<bucket> (run `pnpm media:public-url` on the server to print the whole line).
+S3_PUBLIC_URL=https://usc1.contabostorage.com/<tenant id>:noels-deliveries
 ```
+
+For `S3_PUBLIC_URL` to work, the pictures must be readable without a signature: in the Contabo panel
+make the objects under `<prefix>/public/` public (Contabo has no bucket-policy editor, so this is the
+bucket's public access setting or a per-object public-read permission; keep `<prefix>/private/` closed).
+Open one picture's plain link in a private browser window to confirm before relying on it. Pictures
+already saved keep working either way: their permanent `/api/media/public/...` address sends people
+to this public address.
 
 Check it first from any machine with the same variables set: `pnpm media:check` should end with
 "Provider looks good". Do not set `S3_PUBLIC_ENDPOINT`, `S3_SSE`, or `S3_ENDPOINT=http://rustfs…`.

@@ -17,7 +17,7 @@ const headers = {
 
 /** One currently sellable product for the public website's detail view. */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ): Promise<Response> {
   try {
@@ -33,7 +33,7 @@ export async function GET(
     if (priced === undefined) {
       return Response.json({ error: 'Product not found.' }, { status: 404, headers });
     }
-    return Response.json(publicStoreProduct(priced), { headers });
+    return Response.json(publicStoreProduct(priced, request.nextUrl.origin), { headers });
   } catch {
     return Response.json(
       { error: 'Product details are temporarily unavailable.' },
