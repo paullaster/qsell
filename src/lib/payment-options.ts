@@ -74,7 +74,7 @@ export const EVENT_STATES = ['received', 'awaiting_verification', 'verified', 'c
 export const TRANSACTION_STATES = ['claimed', 'verified', 'review', 'consumed', 'rejected'] as const;
 
 /** "awaiting_verification" -> "awaiting verification". */
-const SPOKEN: Readonly<Record<string, string>> = { kcb_ipn: 'KCB payment notification', kcb_signature: "KCB's signature" };
+const SPOKEN: Readonly<Record<string, string>> = { claimed: 'unverified', kcb_ipn: 'KCB payment notification', kcb_signature: "KCB's signature" };
 export const words = (s: string): string => SPOKEN[s] ?? s.replace(/_/g, ' ');
 
 export const stateChoices = (states: readonly string[]): Choice[] => states.map((s) => ({ id: s, label: words(s) }));

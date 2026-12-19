@@ -16,7 +16,7 @@ test.describe('whether a classification is sold to customers', () => {
     await clickUntilVisible(page.getByRole('button', { name: 'Add business classification' }), page.getByRole('heading', { name: 'Create business classification' }));
     const form = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Create business classification' }) });
     await form.getByPlaceholder('e.g. Finished product, Raw material').fill(name);
-    await form.getByPlaceholder('e.g. 1').fill(String(100_000 + (Date.now() % 800_000)));
+    await form.getByPlaceholder('Optional').fill(String(100_000 + (Date.now() % 800_000)));
     // Named for what it does everywhere products are sold, not for the web shop alone.
     await expect(form.getByLabel('Sold to customers')).toBeChecked();
     await expect(form.getByText(/the web shop, quotes, orders and the invoices made from them/)).toBeVisible();

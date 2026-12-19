@@ -18,7 +18,7 @@ test.describe('a classification that behaves as a service', () => {
     await clickUntilVisible(page.getByRole('button', { name: 'Add business classification' }), page.getByRole('heading', { name: 'Create business classification' }));
     const form = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Create business classification' }) });
     await form.getByPlaceholder('e.g. Finished product, Raw material').fill(name);
-    await form.getByPlaceholder('e.g. 1').fill(String(100_000 + (Date.now() % 800_000)));
+    await form.getByPlaceholder('Optional').fill(String(100_000 + (Date.now() % 800_000)));
     await pick(page, form.getByRole('combobox', { name: 'Products of this classification behave as' }), 'Service', /^Service/);
     await expect(form.getByText(/A service needs no cost of goods/)).toBeVisible();
     // It stays "sellable on storefront": being a service is what removes the need for a price, not unticking that.
