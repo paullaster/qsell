@@ -538,10 +538,10 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
     async function kcbPaid(over: Record<string, unknown> = {}, status = 200) {
       let n = 0;
       fake.on('/oauth2/token', () => ({ json: { access_token: 'kt' } }));
-      fake.on('/mm/api/request/1.0.0/stkpush', () => ({ json: { checkoutRequestID: `ws_KCB_${run}_${++n}_${++seq}`, MerchantRequestID: `KM-${run}-${seq}`, customerMessage: 'Sent' } }));
+      fake.on('/stkpush', () => ({ json: { checkoutRequestID: `ws_KCB_${run}_${++n}_${++seq}`, MerchantRequestID: `KM-${run}-${seq}`, customerMessage: 'Sent' } }));
       const p = await provider({ code: 'kcb_buni' });
       const a = await startPayment(p, { code: 'kcb_buni' });
-      fake.on('/mm/api/request/1.0.0/stkpushquery', (b) => ({ status, json: { CheckoutRequestID: String(b.checkoutRequestID), ResultCode: '0', ResultDesc: 'Processed', Amount: 100, MpesaReceiptNumber: `KCBREC${run}${seq}`, ...over } }));
+      fake.on('/stkpushquery', (b) => ({ status, json: { CheckoutRequestID: String(b.checkoutRequestID), ResultCode: '0', ResultDesc: 'Processed', Amount: 100, MpesaReceiptNumber: `KCBREC${run}${seq}`, ...over } }));
       await callback(a.attempt, stkBody(a.attempt));
       return { ...a, verify: () => engine.verification.verifyAttempt(a.attempt.id) };
     }
@@ -550,7 +550,7 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
       expect((await order(a.orderId)).paymentStatus).not.toBe('paid');
       expect((await a.verify()).outcome).toBe('confirmed');
       expect((await order(a.orderId)).paymentStatus).toBe('paid');
-      const asked = fake.calls.filter((c) => c.path === '/mm/api/request/1.0.0/stkpushquery').at(-1);
+      const asked = fake.calls.filter((c) => c.path === '/stkpushquery').at(-1);
       expect(asked?.body).toMatchObject({ checkoutRequestID: a.attempt.providerReference, orgShortCode: '174379' });
       expect((await db.select().from(schema.providerTransactions).where(eq(schema.providerTransactions.consumedId, a.attempt.id)))[0].platformReference).toMatch(/^KCBREC/);
     });
