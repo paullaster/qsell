@@ -57,9 +57,9 @@ test.describe('company setup', () => {
     await upload.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByText(/Logo uploaded/)).toBeVisible({ timeout: 30_000 });
     await upload.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('<html><script>alert(1)</script></html>') });
-    await expect(page.getByRole('alert').filter({ hasText: /PNG, JPEG, WebP or plain SVG/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('alert').filter({ hasText: /must be a PNG, JPEG or WebP picture/ })).toBeVisible({ timeout: 30_000 });
     await upload.setInputFiles({ name: 'evil.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>') });
-    await expect(page.getByRole('alert').filter({ hasText: /PNG, JPEG, WebP or plain SVG/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('alert').filter({ hasText: /must be a PNG, JPEG or WebP picture/ })).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 
