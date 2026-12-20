@@ -38,10 +38,13 @@ export interface PoHeaderForm {
   notesToVendor: string;
   internalNotes: string;
   requiresAdvancePayment: boolean;
+  /** The deposit the order asks for: a share of the total, a fixed amount, or none. */
+  advanceBasis: '' | 'percent' | 'fixed';
+  advanceValue: string;
   noRfqReason: string;
 }
 
-export const emptyPoHeader = (today: string): PoHeaderForm => ({ vendorId: '', categoryId: '', orderDate: today, expectedDate: '', currency: '', paymentTerms: '', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: false, noRfqReason: '' });
+export const emptyPoHeader = (today: string): PoHeaderForm => ({ vendorId: '', categoryId: '', orderDate: today, expectedDate: '', currency: '', paymentTerms: '', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: false, advanceBasis: '', advanceValue: '', noRfqReason: '' });
 
 export interface PoLineForm {
   productId: string;
@@ -72,6 +75,11 @@ export function checkPoHeader(h: PoHeaderForm): Record<string, string> {
   if (!DATE.test(h.orderDate)) p.orderDate = 'Use a date like 2026-12-31.';
   if (h.expectedDate !== '' && !DATE.test(h.expectedDate)) p.expectedDate = 'Use a date like 2026-12-31.';
   if (!/^[A-Z]{3}$/.test(h.currency.trim().toUpperCase())) p.currency = 'Choose the currency.';
+  if (h.requiresAdvancePayment && h.advanceBasis !== '') {
+    const v = Number(h.advanceValue);
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(h.advanceValue.trim()) || !(v > 0)) p.advanceValue = h.advanceBasis === 'percent' ? 'Give the share as a number above 0 and up to 100.' : 'Give the deposit as an amount above zero.';
+    else if (h.advanceBasis === 'percent' && v > 100) p.advanceValue = 'The share cannot be more than 100.';
+  }
   return p;
 }
 
@@ -202,4 +210,19 @@ export function checkAdvance(amount: string, ceilingCents: number, dueDate: stri
   if (dueDate !== '' && !DATE.test(dueDate)) p.dueDate = 'Use a date like 2026-12-31.';
   if (reason.trim().length < 3) p.reason = 'Say why an advance is needed.';
   return p;
+}
+
+/** What the order asks to be paid ahead, in cents, from its rule and its total; null when it sets none. A fixed amount never exceeds the total. */
+export function depositOf(basis: '' | 'percent' | 'fixed', value: string, totalCents: number): number | null {
+  const v = Number(value);
+  if (basis === '' || !(v > 0)) return null;
+  const asked = basis === 'percent' ? Math.round((totalCents * Math.min(v, 100)) / 100) : Math.round(v * 100);
+  return Math.min(asked, totalCents);
+}
+
+/** The rule in words, for the person writing the advance: "30% of the order, 478500.00" or "a fixed 100000.00". */
+export function depositWords(basis: '' | 'percent' | 'fixed', value: string, currency: string, amountCents: number): string | null {
+  if (basis === '') return null;
+  const amount = `${currency} ${(amountCents / 100).toFixed(2)}`;
+  return basis === 'percent' ? `The order asks for ${String(Number(value))}% of its total, ${amount}.` : `The order asks for a fixed deposit of ${amount}.`;
 }

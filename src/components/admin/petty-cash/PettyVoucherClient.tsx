@@ -222,16 +222,34 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
   );
 }
 
-/** A cash-out is written on a float, so a new one that did not start from a float starts by choosing it. */
+/**
+ * A cash-out is written on a float, so a new one that did not start from a float starts by choosing it. The form is drawn whole, as it will be,
+ * with the float as its first field and the rest waiting, so the person sees what they are about to fill in and that choosing the float is the only step.
+ */
 function ChooseFloat() {
   const router = useRouter();
+  const uid = useId();
   const [chosen, setChosen] = useState<Choice | null>(null);
+  const waiting = `${fieldClass} cursor-not-allowed`;
   return (
     <div className="w-full space-y-4">
-      <PageHeader title="New petty cash voucher" intro="Choose the float the cash is paid out of." actions={<Link href="/admin/petty-cash/vouchers" className={buttonClass}>Cancel</Link>} />
-      <div className={`${cardClass} max-w-xl`}>
-        <ChoicePicker label="Float" source="petty-cash-floats" choice={chosen} onChoice={(c) => { setChosen(c); if (c !== null) router.replace(`/admin/petty-cash/vouchers/new?float=${c.id}`); }} placeholder="Search by name or code" />
-      </div>
+      <PageHeader title="New petty cash voucher" actions={<Link href="/admin/petty-cash/vouchers" className={buttonClass}>Cancel</Link>} />
+      <form className={`${cardClass} space-y-3`} aria-label="Petty cash voucher" onSubmit={(e) => e.preventDefault()}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="md:col-span-2">
+            <ChoicePicker label="Float the cash is paid out of" source="petty-cash-floats" choice={chosen} onChoice={(c) => { setChosen(c); if (c !== null) router.replace(`/admin/petty-cash/vouchers/new?float=${c.id}`); }} placeholder="Search by name or code" />
+          </div>
+          <Field id={`${uid}-payee`} label="Who is paid"><input id={`${uid}-payee`} disabled className={waiting} /></Field>
+          <Field id={`${uid}-amount`} label="Amount"><input id={`${uid}-amount`} disabled className={waiting} /></Field>
+          <div className="md:col-span-2"><Field id={`${uid}-desc`} label="What it is for"><input id={`${uid}-desc`} disabled className={waiting} /></Field></div>
+          <Field id={`${uid}-rr`} label="Number on the receipt"><input id={`${uid}-rr`} disabled className={waiting} /></Field>
+          <Field id={`${uid}-acc`} label="Booked to the expense"><input id={`${uid}-acc`} disabled className={waiting} /></Field>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={primaryClass} disabled>Send for approval</button>
+          <button type="button" className={buttonClass} disabled>Save as a draft</button>
+        </div>
+      </form>
     </div>
   );
 }

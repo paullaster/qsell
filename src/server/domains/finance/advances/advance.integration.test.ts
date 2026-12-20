@@ -64,6 +64,7 @@ describe.skipIf(!has(url))('advance payments (database)', () => {
     await c.vendorPayments.pay(as('till'), voucherId, { reference: `TRF-${String(++seq)}`, paidOn: businessDate() });
     return { ...a, voucherId };
   }
+  const ref = () => `TRF-${run}-${String(++seq)}`;
   const row = async (id: string) => required((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, id)))[0]);
 
   beforeAll(async () => {
@@ -80,13 +81,13 @@ describe.skipIf(!has(url))('advance payments (database)', () => {
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(as('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
-    for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment'] }).where(eq(schema.paymentMethods.id, m.id));
+    for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment', 'staff_payment'] }).where(eq(schema.paymentMethods.id, m.id));
     transfer = required(methods.find((m) => m.kind === 'bank_transfer')).id;
     const accounts = await db.select().from(schema.glAccounts).where(and(eq(schema.glAccounts.companyId, companyId), eq(schema.glAccounts.type, 'posting'), eq(schema.glAccounts.directPosting, true), eq(schema.glAccounts.postingSource, 'manual')));
     advancesGl = required(accounts.find((a) => a.category === 'assets')).id;
     expenseGl = required(accounts.find((a) => a.category === 'expense')).id;
     payGl = required(accounts.find((a) => a.category === 'liabilities')).id;
-    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14 });
+    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
   });
 
   it('writes a numbered draft, and refuses a second live advance of the same kind for the same person', async () => {
@@ -239,8 +240,132 @@ describe.skipIf(!has(url))('advance payments (database)', () => {
     await db.update(schema.vendorSettings).set({ staffAdvanceAccountId: null }).where(eq(schema.vendorSettings.companyId, companyId));
     const made = await c.advanceDocs.saveStaffDraft(as('writer'), null, form(await person()));
     expect(await codeOf(c.advanceDocs.submit(as('writer'), made.id))).toBe('NOT_SET_UP');
-    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14 });
-    expect(await codeOf(c.advanceDocs.saveRules(as('admin'), { accountId: randomUUID(), salaryLimit: '0', expenseLimit: '0', retireDays: 14 }))).toBe('INVALID');
+    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
+    expect(await codeOf(c.advanceDocs.saveRules(as('admin'), { accountId: randomUUID(), salaryLimit: '0', expenseLimit: '0', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' }))).toBe('INVALID');
+  });
+
+  it('refuses a new advance to a person who still holds an earlier one past the company’s number of days', async () => {
+    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14, blockDays: 10, approvalMode: 'own_and_voucher' });
+    const a = await paid({ amount: '4000' });
+    // Not yet late: a different kind for the same person is allowed.
+    expect(await codeOf(c.advanceDocs.saveStaffDraft(as('writer'), null, form(a.payee, { kind: 'salary', instalments: '2', amount: '1000' })))).toBe('OK');
+    await db.update(schema.vendorAdvancePayments).set({ paidAt: new Date(Date.now() - 11 * 86_400_000) }).where(eq(schema.vendorAdvancePayments.id, a.id));
+    expect(await codeOf(c.advanceDocs.saveStaffDraft(as('writer'), null, form(a.payee, { kind: 'salary', instalments: '2', amount: '2000' })))).toBe('ADVANCE_OVERDUE');
+    // Someone else is not held back by it, and clearing it lifts the block.
+    expect(await codeOf(c.advanceDocs.saveStaffDraft(as('writer'), null, form(await person())))).toBe('OK');
+    await c.advanceDocs.recover(as('finance'), a.id, { kind: 'cash', amount: '4000', accountId: null, methodId: transfer, description: 'All returned', reference: `DEP-${run}-${String(++seq)}`, on: businessDate() });
+    expect(await codeOf(c.advanceDocs.saveStaffDraft(as('writer'), null, form(a.payee, { kind: 'salary', instalments: '2', amount: '2000' })))).toBe('EARLIER_OPEN');
+    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
+  });
+
+  async function workflowFor(trigger: string, owner: string, field: string, value: string) {
+    const actor = { type: 'user' as const, id: 'wf-test' };
+    const reason = { code: 'POLICY_CHANGE' };
+    await c.approvalConfig.saveProfile(companyId, { userId: owner, limits: [] }, actor, reason);
+    const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Advance test', trigger }, actor);
+    await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field, value }, steps: [{ sequence: 1, name: 'Boss', approver: { type: 'user', userId: owner } }] } as never, actor);
+    await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+    return wf.id;
+  }
+
+  it('is held by the approval workflow when the company has one, listed in the inbox, and decided there', async () => {
+    const owner = await person('Workflow Boss');
+    const writer = await person('Workflow Writer');
+    const who = await person();
+    await workflowFor('vendor.advance_payment', owner, 'payee.id', who);
+    const made = await c.advanceDocs.saveStaffDraft(as(writer), null, form(who));
+    await c.advanceDocs.submit(as(writer), made.id);
+    const entryOf = async () => required((await c.approvals.forDocument(companyId, 'vendor_advance', made.id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+    expect((await row(made.id)).status).toBe('pending_approval');
+    // Held: it cannot be approved, sent back or cancelled on its own screen.
+    expect(await codeOf(c.advanceDocs.approve(as('boss'), made.id))).toBe('USE_APPROVALS');
+    expect(await codeOf(c.advanceDocs.sendBack(as('boss'), made.id, 'Too much'))).toBe('USE_APPROVALS');
+    expect(await codeOf(c.advanceDocs.cancel(as(writer), made.id, 'Changed my mind'))).toBe('USE_APPROVALS');
+    await db.transaction(async (tx) => await c.approvals.reject((await entryOf()).id, owner, { reasonCode: 'OTHER', comment: 'Too early' }, tx));
+    expect(await row(made.id)).toMatchObject({ status: 'draft', decisionNote: 'Too early' });
+    await c.advanceDocs.submit(as(writer), made.id);
+    await db.transaction(async (tx) => await c.approvals.approve((await entryOf()).id, owner, null, tx));
+    expect((await row(made.id)).status).toBe('approved');
+  });
+
+  it('lets the payment voucher be the only approval when the company chooses that', async () => {
+    await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14, blockDays: 0, approvalMode: 'voucher_only' });
+    try {
+      const who = await person();
+      const made = await c.advanceDocs.saveStaffDraft(as('writer'), null, form(who));
+      await c.advanceDocs.submit(as('writer'), made.id);
+      expect(await row(made.id)).toMatchObject({ status: 'approved', approvedBy: null });
+      expect((await row(made.id)).approvedAt).not.toBeNull();
+      // The money still waits for the payment voucher's own approval.
+      const { voucherId } = await c.advanceDocs.pay(as('clerk'), made.id, transfer);
+      await c.vendorPayments.submit(as('clerk'), voucherId);
+      expect(await codeOf(c.vendorPayments.pay(as('till'), voucherId, { reference: ref(), paidOn: businessDate() }))).not.toBe('OK');
+      await c.vendorPayments.approve(as('boss'), voucherId);
+      await c.vendorPayments.pay(as('till'), voucherId, { reference: ref(), paidOn: businessDate() });
+      expect((await row(made.id)).status).toBe('paid');
+    } finally {
+      await c.advanceDocs.saveRules(as('admin'), { accountId: advancesGl, salaryLimit: '50000', expenseLimit: '20000', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
+    }
+  });
+
+  it('puts a payment voucher to a payee who is not a supplier on the approval workflow too', async () => {
+    const owner = await person('Voucher Boss');
+    const clerk = await person('Voucher Clerk');
+    const payeeName = `Workflow payee ${run} ${String(++seq)}`;
+    await workflowFor('vendor.payment', owner, 'payee.name', payeeName);
+    const made = await c.payeeVouchers.saveDraft(as(clerk), null, { payeeType: 'other', payeeRef: '', payeeName, methodId: transfer, destination: '', narration: '' }, [{ sourceType: 'manual', sourceId: null, description: 'Gate repair', amount: '1234', glAccountId: expenseGl }]);
+    await c.vendorPayments.submit(as(clerk), made.id);
+    const entry = required((await c.approvals.forDocument(companyId, 'vendor_payment', made.id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+    expect(await codeOf(c.vendorPayments.approve(as('boss'), made.id))).toBe('USE_APPROVALS');
+    await db.transaction(async (tx) => await c.approvals.approve(entry.id, owner, null, tx));
+    expect(required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, made.id)))[0]).status).toBe('approved');
+  });
+
+  it('ages what is still out by holder and band, oldest first, and leaves cleared advances out', async () => {
+    const old = await paid({ amount: '3000' });
+    const recent = await paid({ amount: '1000' });
+    const cleared = await paid({ amount: '500' });
+    await db.update(schema.vendorAdvancePayments).set({ paidAt: new Date(Date.now() - 70 * 86_400_000) }).where(eq(schema.vendorAdvancePayments.id, old.id));
+    await c.advanceDocs.recover(as('finance'), cleared.id, { kind: 'cash', amount: '500', accountId: null, methodId: transfer, description: 'All returned', reference: `DEP-${run}-${String(++seq)}`, on: businessDate() });
+    await c.advanceDocs.recover(as('finance'), old.id, { kind: 'receipt', amount: '1000', accountId: expenseGl, methodId: null, description: 'Fuel', reference: `R-${run}-${String(++seq)}`, on: businessDate() });
+    const lines = await c.advanceDocs.ageing(companyId, { kind: 'expense', asOf: businessDate() });
+    const mine = (id: string) => lines.find((l) => l.holder === id);
+    expect(mine(old.payee)).toMatchObject({ d61_90: '2000.00', d0_30: '0.00', total: '2000.00', advances: 1 });
+    expect(mine(recent.payee)).toMatchObject({ d0_30: '1000.00', total: '1000.00' });
+    expect(mine(cleared.payee)).toBeUndefined();
+    const at = lines.findIndex((l) => l.holder === old.payee);
+    const after = lines.findIndex((l) => l.holder === recent.payee);
+    expect(at).toBeLessThan(after);
+    // Aged at a later day, the recent one moves into an older band.
+    const later = await c.advanceDocs.ageing(companyId, { kind: 'expense', asOf: businessDate(new Date(Date.now() + 40 * 86_400_000)) });
+    expect(later.find((l) => l.holder === recent.payee)).toMatchObject({ d31_60: '1000.00', d0_30: '0.00' });
+    expect((await c.advanceDocs.ageing(companyId, { kind: 'salary', asOf: businessDate() })).find((l) => l.holder === old.payee)).toBeUndefined();
+  });
+
+  it('lists what waits for approval with no workflow, and leaves out what a workflow holds', async () => {
+    const writer = await person('Pending Writer');
+    const heldBy = await person('Pending Boss');
+    const open = await c.advanceDocs.saveStaffDraft(as(writer), null, form(await person()));
+    await c.advanceDocs.submit(as(writer), open.id);
+    const covered = await person();
+    await workflowFor('vendor.advance_payment', heldBy, 'payee.id', covered);
+    const held = await c.advanceDocs.saveStaffDraft(as(writer), null, form(covered));
+    await c.advanceDocs.submit(as(writer), held.id);
+    const items = await c.builtInPending.list(companyId, () => Promise.resolve(true));
+    const ids = items.filter((i) => i.kind === 'vendor_advance').map((i) => i.id);
+    expect(ids).toContain(open.id);
+    expect(ids).not.toContain(held.id);
+    expect(items.find((i) => i.id === open.id)).toMatchObject({ kindLabel: 'Advance payment', requestedByName: 'Pending Writer', href: `/admin/finance/advances/${open.id}` });
+    // A payment voucher with no workflow is listed with its link, and a person with no right to approve vouchers does not see it.
+    const voucher = await c.payeeVouchers.saveDraft(as(writer), null, { payeeType: 'other', payeeRef: '', payeeName: `Pending payee ${run} ${String(++seq)}`, methodId: transfer, destination: '', narration: '' }, [{ sourceType: 'manual', sourceId: null, description: 'Gate repair', amount: '321', glAccountId: expenseGl }]);
+    await c.vendorPayments.submit(as(writer), voucher.id);
+    expect((await c.builtInPending.list(companyId, () => Promise.resolve(true))).find((i) => i.id === voucher.id)).toMatchObject({ kind: 'vendor_payment', href: `/admin/vendors/payments/${voucher.id}` });
+    expect((await c.builtInPending.list(companyId, (p) => Promise.resolve(p !== 'payment_vouchers:approve'))).some((i) => i.id === voucher.id)).toBe(false);
+    // Approving it takes it off the list.
+    await c.vendorPayments.approve(as('boss'), voucher.id);
+    expect((await c.builtInPending.list(companyId, () => Promise.resolve(true))).some((i) => i.id === voucher.id)).toBe(false);
+    // Another company sees nothing of it.
+    expect(await c.builtInPending.list(randomUUID(), () => Promise.resolve(true))).toEqual([]);
   });
 
   it('lists newest first with the views counted, and the filter narrows the figures', async () => {

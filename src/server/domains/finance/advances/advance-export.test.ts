@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceFilterWords, advanceTable, buildAdvanceFile, isAdvanceFormat } from './advance-export';
+import { ageingTable, advanceFilterWords, advanceTable, buildAdvanceFile, isAdvanceFormat } from './advance-export';
 import type { AdvanceExportRow } from './advance-service';
 
 const row = (over: Partial<AdvanceExportRow> = {}): AdvanceExportRow => ({ number: 'ADV-2026-00001', kind: 'expense', status: 'paid', payee: 'Wanjiku Mwangi', order: null, currency: 'KES', amount: '10000.00', recovered: '4000.00', writtenOn: '2026-12-10', paidOn: '2026-12-12', deadline: '2026-12-30', reason: 'Travel', ...over });
@@ -35,5 +35,15 @@ describe('the advance downloads', () => {
     const input = { company: 'Acme', filter, now: new Date('2026-12-20T08:00:00Z'), timeZone: 'Africa/Nairobi', printedAt: '20 Dec 2026' };
     expect((await buildAdvanceFile([row()], 'pdf', input)).content.subarray(0, 4).toString()).toBe('%PDF');
     expect((await buildAdvanceFile([row()], 'xlsx', input)).content.subarray(0, 2).toString()).toBe('PK');
+  });
+});
+
+describe('the ageing download', () => {
+  const line = { kind: 'expense' as const, holder: 'u1', name: 'Wanjiku Mwangi', currency: 'KES', advances: 2, oldest: 45, d0_30: '1000.00', d31_60: '500.00', d61_90: '0.00', d91_plus: '0.00', total: '1500.00' };
+  it('makes a row for each holder with the bands as numbers, and totals them in one currency', () => {
+    const t = ageingTable([line, { ...line, name: 'Otieno', total: '200.00', d0_30: '200.00', d31_60: '0.00' }]);
+    expect(t.rows[0]).toContain(1500);
+    expect(t.totals?.[9]).toBe(1700);
+    expect(ageingTable([line, { ...line, currency: 'USD' }]).totals).toBeUndefined();
   });
 });

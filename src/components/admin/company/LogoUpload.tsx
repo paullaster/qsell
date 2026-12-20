@@ -42,12 +42,12 @@ export function LogoUpload({ onUploaded }: { onUploaded: (logoUrl: string) => vo
         id={id}
         ref={input}
         type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        accept="image/png,image/jpeg,image/webp"
         disabled={busy}
         onChange={(e) => void choose(e.target.files?.[0] ?? null)}
         className="block min-h-10 w-full text-sm text-fg-muted file:mr-3 file:min-h-10 file:cursor-pointer file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-indigo-500"
       />
-      <p className="mt-1 text-[11px] text-fg-muted">PNG, JPEG, WebP or plain SVG up to 2 MB.</p>
+      <p className="mt-1 text-[11px] text-fg-muted">PNG, JPEG or WebP up to 2 MB.</p>
       <div aria-live="polite">
         {busy ? <p role="status" className="mt-1 text-xs text-indigo-600">Uploading logo…</p> : null}
         {message === null ? null : (

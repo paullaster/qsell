@@ -75,15 +75,15 @@ export function readAdvanceFilter(raw: Record<string, unknown>): AdvanceFilter {
 
 export const advanceNarrowedBy = (f: AdvanceFilter): number => [f.kind, f.from, f.to].filter((x) => x !== '').length;
 
-export type AdvanceAction = 'submit' | 'approve' | 'send_back' | 'pay' | 'recover' | 'write_off' | 'cancel';
-export const ACTION_LABEL: Record<AdvanceAction, string> = { submit: 'Send for approval', approve: 'Approve', send_back: 'Send back', pay: 'Pay', recover: 'Record recovery', write_off: 'Write off', cancel: 'Cancel' };
+export type AdvanceAction = 'submit' | 'approve' | 'send_back' | 'pay' | 'recover' | 'refund' | 'write_off' | 'cancel';
+export const ACTION_LABEL: Record<AdvanceAction, string> = { submit: 'Send for approval', approve: 'Approve', send_back: 'Send back', pay: 'Pay', recover: 'Record recovery', refund: 'Ask for a refund', write_off: 'Write off', cancel: 'Cancel' };
 
-export interface Can { create: boolean; approve: boolean; pay: boolean; recover: boolean; writeOff: boolean }
+export interface Can { create: boolean; approve: boolean; pay: boolean; recover: boolean; writeOff: boolean; refund: boolean }
 export interface ActionFacts { status: AdvanceStatus; kind: AdvanceKind; createdBy: string | null; amount: string; recovered: string }
 
 /**
- * What the person may do to one advance, from what they are allowed and what state it is in. Nobody approves their own. Supplier
- * advances are paid and used through the supplier screens, so Pay and Record recovery are for staff advances only.
+ * What the person may do to one advance, from what they are allowed and what state it is in. Nobody approves their own. A supplier advance is used against the supplier's invoices
+ * from the invoice, so it is refunded or written off here but never recovered.
  */
 export function actionsFor(a: ActionFacts, can: Can, me: string | null): AdvanceAction[] {
   const mine = me !== null && a.createdBy === me;
@@ -91,8 +91,9 @@ export function actionsFor(a: ActionFacts, can: Can, me: string | null): Advance
   if (a.status === 'draft' && can.create) out.push('submit');
   if (a.status === 'pending_approval' && can.approve && !mine) out.push('approve', 'send_back');
   if (a.status === 'approved' && can.pay && isStaffKind(a.kind)) out.push('pay');
-  if (a.status === 'paid' && isStaffKind(a.kind) && cents(leftOf(a)) > 0) {
-    if (can.recover) out.push('recover');
+  if (a.status === 'paid' && cents(leftOf(a)) > 0) {
+    if (isStaffKind(a.kind) && can.recover) out.push('recover');
+    if (!isStaffKind(a.kind) && can.refund) out.push('refund');
     if (can.writeOff) out.push('write_off');
   }
   if ((a.status === 'draft' || a.status === 'pending_approval' || a.status === 'approved') && can.create) out.push('cancel');
@@ -217,4 +218,93 @@ export function amountChoices(ceiling: string): { label: string; amount: string 
   const top = cents(ceiling);
   if (!(top > 0)) return [];
   return [25, 50, 100].map((p) => ({ label: `${String(p)}%`, amount: money(Math.round((top * p) / 100)) }));
+}
+
+/** What a person is told while an advance waits for approval, so the page never leaves them wondering whose turn it is. */
+export function waitingNote(a: { status: AdvanceStatus; createdBy: string | null }, me: string | null, canApprove: boolean): string | null {
+  if (a.status !== 'pending_approval') return null;
+  if (me !== null && a.createdBy === me) return 'You wrote this advance, so another person approves it.';
+  return canApprove ? null : 'It waits for a person with the right to approve advances.';
+}
+
+/** An advance that was needed by a day that has passed and is still not paid. */
+export const isPastDue = (a: { status: AdvanceStatus; dueDate: string | null }, today: string): boolean => a.dueDate !== null && (a.status === 'draft' || a.status === 'pending_approval' || a.status === 'approved') && a.dueDate < today;
+
+/** The advance as a share of the order total, as a whole percentage (0 when the order has no total). */
+export function shareOfOrder(amount: string, orderTotal: string | null): number {
+  const total = orderTotal === null ? 0 : cents(orderTotal);
+  return total > 0 ? Math.round((cents(amount) / total) * 100) : 0;
+}
+
+export type ApprovalMode = 'own_and_voucher' | 'voucher_only';
+export const APPROVAL_MODES: readonly { value: ApprovalMode; label: string; hint: string }[] = [
+  { value: 'own_and_voucher', label: 'The advance, then its payment voucher', hint: 'Someone approves the advance first, and the payment voucher is approved again before the money goes.' },
+  { value: 'voucher_only', label: 'Its payment voucher only', hint: 'The advance is ready for payment once it is sent. The payment voucher is the one approval.' },
+];
+export const readApprovalMode = (v: unknown): ApprovalMode => (v === 'voucher_only' ? 'voucher_only' : 'own_and_voucher');
+
+/** The age bands an unrecovered advance is listed in, by days since it was paid. */
+export const AGE_BANDS = [
+  { id: 'd0_30', label: 'Up to 30 days', from: 0, to: 30 },
+  { id: 'd31_60', label: '31 to 60 days', from: 31, to: 60 },
+  { id: 'd61_90', label: '61 to 90 days', from: 61, to: 90 },
+  { id: 'd91_plus', label: 'Over 90 days', from: 91, to: Number.POSITIVE_INFINITY },
+] as const;
+export type AgeBand = (typeof AGE_BANDS)[number]['id'];
+
+/** The band an advance paid this many days ago falls in. A future date counts as the youngest. */
+export function bandOf(days: number): AgeBand {
+  const found = AGE_BANDS.find((b) => days >= b.from && days <= b.to);
+  return found?.id ?? 'd0_30';
+}
+
+export interface AgeingFilter { kind: '' | AdvanceKind; asOf: string }
+export function readAgeingFilter(raw: Record<string, unknown>, today: string): AgeingFilter {
+  const kind = text(raw.kind, 12);
+  const asOf = text(raw.asOf, 10);
+  return { kind: kind === 'supplier' || kind === 'salary' || kind === 'expense' ? kind : '', asOf: PLAIN_DAY.test(asOf) && !Number.isNaN(Date.parse(`${asOf}T00:00:00Z`)) ? asOf : today };
+}
+export const ageingQuery = (f: AgeingFilter): string => {
+  const q = new URLSearchParams();
+  if (f.kind !== '') q.set('kind', f.kind);
+  q.set('asOf', f.asOf);
+  return q.toString();
+};
+
+export type AdvancePurpose = 'goods' | 'service' | 'capital';
+export const ADVANCE_PURPOSE: Record<AdvancePurpose, string> = { goods: 'Goods', service: 'A service', capital: 'A capital asset' };
+export const ADVANCE_PURPOSE_HINT: Record<AdvancePurpose, string> = {
+  goods: 'Held with the supplier until the goods arrive, then set against their invoice.',
+  service: 'Paid ahead for a service, such as rent or a year of software. It is charged to expense month by month and is not set against an invoice.',
+  capital: 'Held as a capital advance until the asset is delivered, then set against the supplier’s invoice for it.',
+};
+
+const addMonths = (day: string, n: number): string => {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const total = (m - 1) + n;
+  const year = y + Math.floor(total / 12);
+  const month = ((total % 12) + 12) % 12;
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return `${String(year)}-${String(month + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+};
+
+/**
+ * The months a service advance is charged to expense over: one a month from the starting day (kept on the same day of the month, or the
+ * last day of a shorter one), each an equal share of the whole, the first months taking the whole cents and the last the rounding.
+ */
+export function amortisationSchedule(amountCents: number, months: number, startsOn: string): { dueOn: string; cents: number }[] {
+  if (!Number.isInteger(months) || months < 1 || amountCents <= 0) return [];
+  const each = Math.floor(amountCents / months);
+  return Array.from({ length: months }, (_, i) => ({ dueOn: addMonths(startsOn, i), cents: i === months - 1 ? amountCents - each * (months - 1) : each }));
+}
+
+/** What is wrong with the purpose of a supplier advance, by field. */
+export function checkPurpose(f: { purpose: AdvancePurpose; months: string; startsOn: string; expenseAccountId: string }): Partial<Record<'months' | 'startsOn' | 'expenseAccountId', string>> {
+  const out: Partial<Record<'months' | 'startsOn' | 'expenseAccountId', string>> = {};
+  if (f.purpose !== 'service') return out;
+  const n = Number(f.months);
+  if (!Number.isInteger(n) || n < 1 || n > 120) out.months = 'Give the months as 1 to 120.';
+  if (!PLAIN_DAY.test(f.startsOn.trim())) out.startsOn = 'Give the day it starts as year, month, day.';
+  if (f.expenseAccountId.trim() === '') out.expenseAccountId = 'Choose the expense account each month is charged to.';
+  return out;
 }

@@ -42,6 +42,8 @@ const headerOf = (raw: unknown): PoHeaderForm => {
     notesToVendor: str(f.notesToVendor, 3000),
     internalNotes: str(f.internalNotes, 3000),
     requiresAdvancePayment: f.requiresAdvancePayment === true,
+    advanceBasis: f.advanceBasis === 'percent' || f.advanceBasis === 'fixed' ? f.advanceBasis : '',
+    advanceValue: str(f.advanceValue, 20),
     noRfqReason: str(f.noRfqReason, 500),
   };
 };
@@ -185,6 +187,8 @@ export async function poAction(poId: string) {
         notesToVendor: p.notesToVendor ?? '',
         internalNotes: p.internalNotes ?? '',
         requiresAdvancePayment: p.requiresAdvancePayment,
+        advanceBasis: p.advanceBasis,
+        advanceValue: p.advanceBasis === '' ? '' : p.advanceValue,
         noRfqReason: p.noRfqReason ?? '',
       } satisfies PoHeaderForm,
       lineCount: got.lineCount,

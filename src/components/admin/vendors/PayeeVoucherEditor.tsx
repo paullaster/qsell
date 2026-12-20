@@ -83,7 +83,7 @@ export function PayeeVoucherEditor({ view, type, onType }: { view: View; type: O
         {onType === undefined ? null : <SegmentedChoice label="Who is paid" value={type} options={OTHER_PAYEES} onChange={onType} />}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Field id={`${uid}-name`} label="Paid to" hint={type === 'employee' ? 'The employee’s name' : 'The name of the person or body'}><input id={`${uid}-name`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-          <ChoicePicker label="How it will be paid" source="vendor-payment-methods" choice={method} onChoice={setMethod} placeholder="Choose a way of paying" />
+          <ChoicePicker label="How it will be paid" emptyMessage="No way of paying is set up for staff yet. Switch on paying staff for a payment method that has an open bank account." listHref="/admin/settings/payments" listLabel="Open payment methods" source="staff-payment-methods" choice={method} onChoice={setMethod} placeholder="Choose a way of paying" />
           <Field id={`${uid}-dest`} label="Paid into (optional)" hint="The account or reference the approver can check"><input id={`${uid}-dest`} value={destination} maxLength={300} onChange={(e) => setDestination(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
           <Field id={`${uid}-note`} label="Note (optional)"><input id={`${uid}-note`} value={narration} maxLength={500} onChange={(e) => setNarration(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
         </div>

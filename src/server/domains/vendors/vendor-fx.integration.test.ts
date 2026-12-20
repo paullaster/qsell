@@ -1,7 +1,7 @@
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -244,6 +244,40 @@ describe.skipIf(!has(url))('foreign-currency vendor payments (database)', () => 
     // Reversing puts everything back, including the exchange journal.
     await c.vendorPayments.reverse(staff('boss'), paid.id, 'Wrong account');
     expect((await entryOf(b.pinv.ledgerEntryId)).remainingAmount).toBe('464.00');
+    expect((await c.payablesReports.reconcile(companyId)).ok).toBe(true);
+  });
+
+  it('pays an advance in dollars at the day’s rate and, when it is applied to an invoice booked at another rate, books the realised exchange difference', async () => {
+    const v = await approvedVendor();
+    const prod = await product(0, '10');
+    const order = await sentOrder(v, [stockLine(prod, { quantity: '4', discountPercent: '0', unitPrice: '100' })], { confirm: true, advance: true, currency: 'USD' });
+    const adv = await c.advances.create(staff('buyer'), order.id, { amount: '232', dueDate: '', reason: 'Half up front' });
+    await c.advances.submit(staff('buyer'), adv.id);
+    await c.advances.approve(staff('boss'), adv.id);
+    // A way of paying in shillings cannot pay a dollar advance.
+    expect(await codeOf(c.vendorPayments.saveDraft(staff('clerk'), null, { kind: 'advance', vendorId: v.vendorId, methodId: transfer, narration: '', advanceId: adv.id }, []))).toBe('CURRENCY_MISMATCH');
+    const { id } = await c.vendorPayments.saveDraft(staff('clerk'), null, { kind: 'advance', vendorId: v.vendorId, methodId: usdMethod, narration: '', advanceId: adv.id }, []);
+    await c.vendorPayments.submit(staff('clerk'), id);
+    await c.vendorPayments.approve(staff('boss'), id);
+    await c.vendorPayments.pay(staff('till'), id, { reference: `ADV-USD-${String(++seq)}`, paidOn: dayOf(0) });
+    const paid = required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, id)))[0]);
+    // 232 dollars at 130 is 30,160.00 paid out of the bank into prepayments.
+    expect(paid).toMatchObject({ currency: 'USD', rate: '130.00000000' });
+    expect(await gl(required(paid.registerId))).toEqual([['1120', 0, 30160], ['1430', 30160, 0]].sort());
+    // The goods arrive and the invoice is booked yesterday, at 128.
+    const note = dn();
+    await receive(order.id, [rl(required(order.lines[0]), '4')], note);
+    const inv = await approved({ v, prod, order, line: required(order.lines[0]), note });
+    await c.invoicePosting.post(staff('finance'), inv.id, new Date(Date.now() - 86_400_000));
+    const [pinv] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.supplierInvoiceId, inv.id));
+    expect((await entryOf(required(pinv).ledgerEntryId)).rate).toBe('128.00000000');
+    expect(await c.vendorPayments.applyAdvance(staff('finance'), required(pinv).id)).toEqual({ appliedCents: 23200 });
+    // Payables carried 232 at 128 (29,696.00) were cleared at the advance's 130 (30,160.00): a loss of 464.00.
+    const fxLines = await db.select().from(schema.glEntries).where(sql`${schema.glEntries.companyId} = ${companyId} AND ${schema.glEntries.documentType} = 'advance_application_fx' AND ${schema.glEntries.documentNo} = ${required(pinv).number}`);
+    expect(fxLines.length).toBeGreaterThan(0);
+    expect(await gl(required(fxLines[0]).registerId)).toEqual([['2110', 0, 464], ['6700', 464, 0]].sort());
+    expect((await entryOf(required(pinv).ledgerEntryId)).remainingAmount).toBe('232.00');
+    expect(await c.finance.vendorLedger.drift(companyId)).toEqual([]);
     expect((await c.payablesReports.reconcile(companyId)).ok).toBe(true);
   });
 

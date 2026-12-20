@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import { saveAdvanceAction, type advanceStartAction } from '@/server/domains/finance/advances/advance-actions';
-import { ADVANCE_KIND, ADVANCE_KIND_HINT, amountChoices, checkStaffAdvance, checkSupplierAdvance, instalmentOf, limitOf, startingKind, type AdvanceKind } from '@/lib/advance-payment';
+import { ADVANCE_KIND, ADVANCE_KIND_HINT, ADVANCE_PURPOSE, ADVANCE_PURPOSE_HINT, amountChoices, checkPurpose, checkStaffAdvance, checkSupplierAdvance, type AdvancePurpose, instalmentOf, limitOf, startingKind, type AdvanceKind } from '@/lib/advance-payment';
 import type { Choice } from '@/lib/payment-options';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
@@ -28,17 +28,21 @@ function Form({ start, first, variant }: { start: Start; first: AdvanceKind | nu
   const orderReady = order !== null && order.ready && !order.taken;
   const [kind, setKind] = useState<AdvanceKind>(startingKind(order !== null, first));
   const [person, setPerson] = useState<Choice | null>(null);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(order?.deposit == null ? '' : (order.deposit.cents / 100).toFixed(2));
   const [dueDate, setDueDate] = useState(order?.expected ?? '');
   const [instalments, setInstalments] = useState('3');
   const [reason, setReason] = useState('');
+  const [purpose, setPurpose] = useState<AdvancePurpose>('goods');
+  const [months, setMonths] = useState('12');
+  const [startsOn, setStartsOn] = useState(order?.expected ?? '');
+  const [expense, setExpense] = useState<Choice | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const staff = kind !== 'supplier';
 
   const problems: Partial<Record<string, string>> = staff
     ? checkStaffAdvance({ kind, payeeRef: person?.id ?? '', amount, reason, dueDate, instalments }, start.limits)
-    : checkSupplierAdvance(amount, reason);
+    : { ...checkSupplierAdvance(amount, reason), ...checkPurpose({ purpose, months, startsOn, expenseAccountId: expense?.id ?? '' }) };
   const ready = Object.values(problems).every((p) => p === undefined) && (staff || orderReady);
 
   const close = () => {
@@ -48,7 +52,7 @@ function Form({ start, first, variant }: { start: Start; first: AdvanceKind | nu
   const save = async () => {
     setBusy(true);
     setNotice(null);
-    const res = await attempt(saveAdvanceAction(null, { kind, orderId: order?.poId, payeeRef: person?.id, amount, reason, dueDate, instalments }));
+    const res = await attempt(saveAdvanceAction(null, { kind, orderId: order?.poId, payeeRef: person?.id, amount, reason, dueDate, instalments, purpose, months, startsOn, expenseAccountId: expense?.id }));
     setBusy(false);
     if (!res.ok) {
       setNotice({ kind: 'error', text: res.error });
@@ -118,6 +122,20 @@ function Form({ start, first, variant }: { start: Start; first: AdvanceKind | nu
           {amountChoices(order.ceiling).map((c) => (
             <button key={c.label} type="button" className={buttonClass} onClick={() => setAmount(c.amount)}>{c.label} of the order, {money(c.amount)}</button>
           ))}
+        </div>
+      ) : null}
+      {order?.deposit == null ? null : <p className="text-sm text-fg-muted">{order.deposit.words}</p>}
+      {kind === 'supplier' ? (
+        <div className="space-y-3">
+          <SegmentedChoice label="What it is for" value={purpose} options={(['goods', 'service', 'capital'] as const).map((p) => ({ value: p, label: ADVANCE_PURPOSE[p] }))} onChange={setPurpose} />
+          <p className="text-sm text-fg-muted">{ADVANCE_PURPOSE_HINT[purpose]}</p>
+          {purpose === 'service' ? (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              <Field id={`${uid}-months`} label="Charged over (months)"><input id={`${uid}-months`} inputMode="numeric" value={months} onChange={(e) => setMonths(e.target.value)} className={`${fieldClass} text-right font-mono`} autoComplete="off" /></Field>
+              <Field id={`${uid}-starts`} label="First month"><input id={`${uid}-starts`} type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={fieldClass} /></Field>
+              <div className="md:col-span-2"><ChoicePicker label="Each month is charged to" source="advance-expense-accounts" choice={expense} onChoice={setExpense} placeholder="Search expense accounts" /></div>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {order !== null && !orderReady ? (

@@ -5,7 +5,7 @@ import { FinanceError } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
-export type VendorApprovalKind = 'rfq_award' | 'vendor_po' | 'vendor_invoice' | 'vendor_payment' | 'vendor_advance';
+export type VendorApprovalKind = 'rfq_award' | 'vendor_po' | 'vendor_invoice' | 'vendor_payment' | 'vendor_advance' | 'petty_cash_voucher';
 
 export interface GateInput {
   companyId: string;

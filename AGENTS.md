@@ -48,3 +48,16 @@ Everything built or changed is tested, the tests are run (browser specs in a bro
 ## Newest first by default (permanent, mandatory)
 
 Everything in an order, lists, histories, audit trails, timelines, activity and files, is shown newest first by default, and on an interactive screen the person can change the order. See section 25 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Everything that needs approval goes through the approval workflow (permanent, mandatory)
+
+Every step that one person asks and another decides is a trigger in the approval workflow module, configured there, and every pending approval appears in the Approvals inbox. The built-in two-person rule is only the default where no workflow is configured. Where more than one approval design is sensible, the company chooses in settings. This binds every agent, human and tool that works here. See section 26 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Every upload and every document goes to the media provider (permanent, mandatory)
+
+Every file, uploaded or made by the system, is stored through the media module on the company's media provider. Records keep the media asset's id, never the file's bytes, and nothing stores a file in the database, in the application's folders or on a provider of its own. A feature that needs a type the module does not take extends the module. This binds every agent, human and tool that works here. See section 27 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+
+## Nothing a business may reasonably want different is fixed in code (permanent, mandatory)
+
+Every control, limit, threshold, period, approval rule and policy choice is a company setting with a sensible shipped default, changeable by a person with the right permission and recorded when changed, up to switching a control off. The two-person rule is such a setting. The code holds the mechanism; the company holds the policy. This binds every agent, human and tool that works here. See section 28 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

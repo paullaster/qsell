@@ -5,7 +5,7 @@ import { AdvanceSteps } from './AdvanceSteps';
 
 afterEach(cleanup);
 
-const all = { create: true, approve: true, pay: true, recover: true, writeOff: true };
+const all = { create: true, approve: true, pay: true, recover: true, writeOff: true, refund: true };
 const facts = (status: string, over: Record<string, unknown> = {}) => ({ status, kind: 'expense', createdBy: 'writer', amount: '1000.00', recovered: '0.00', ...over }) as never;
 const show = (status: string, can = all, me = 'other', over: Record<string, unknown> = {}, onStep = vi.fn(() => Promise.resolve(true))) => ({ onStep, ...render(<AdvanceSteps id="a1" facts={facts(status, over)} can={can} me={me} busy={false} onStep={onStep} />) });
 
@@ -29,7 +29,7 @@ describe('the steps on one advance', () => {
   });
 
   it('shows nothing to a person with no permission', () => {
-    const { container } = show('pending_approval', { create: false, approve: false, pay: false, recover: false, writeOff: false });
+    const { container } = show('pending_approval', { create: false, approve: false, pay: false, recover: false, writeOff: false, refund: false });
     expect(container.textContent).toBe('');
   });
 

@@ -1,0 +1,3 @@
+ALTER TABLE "purchase_orders" ADD COLUMN "advance_basis" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "purchase_orders" ADD COLUMN "advance_value" numeric(14, 2) DEFAULT '0' NOT NULL;--> statement-breakpoint
+ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_advance_rule_chk" CHECK ("purchase_orders"."advance_basis" IN ('','percent','fixed') AND ("purchase_orders"."advance_basis" = '' OR "purchase_orders"."advance_value" > 0) AND ("purchase_orders"."advance_basis" <> 'percent' OR "purchase_orders"."advance_value" <= 100));

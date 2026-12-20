@@ -69,6 +69,7 @@ export async function startWorker(): Promise<void> {
       '*/5 * * * * sweep-overdue-approvals',
       // Payments: pick up anything a lost job left half done, and compare with what Safaricom has received.
       '* * * * * provider-sweep',
+      '30 1 * * * advance-amortise',
       // Customers are told as their delivery moves; a mail that could not be sent is tried again.
       '* * * * * delivery-messages-sweep',
       // Stock held until a staff document is paid leaves the shelf once it is; one issued with its document, once approved.

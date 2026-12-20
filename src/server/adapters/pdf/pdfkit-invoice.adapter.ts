@@ -1,3 +1,4 @@
+import { cachedLogo } from '@/server/domains/company/logo-source';
 import { labelled, usable } from '@/lib/values';
 import PDFDocument from 'pdfkit';
 import { existsSync } from 'node:fs';
@@ -21,7 +22,10 @@ function nonEmpty(parts: (string | null | undefined)[]): string[] {
   return parts.filter(usable);
 }
 
-export function resolveLocalLogoPath(logoUrl?: string | null): string | null {
+/** The logo to draw: the picture held by the media provider (already fetched), or, for a logo uploaded before that, the file on disk. */
+export function resolveLocalLogoPath(logoUrl?: string | null): string | Buffer | null {
+  const kept = cachedLogo(logoUrl);
+  if (kept !== null) return kept;
   if (logoUrl?.startsWith('/') !== true) return null;
   const apiRoute = /^\/api\/company\/logo\/(logo-[a-z\d-]+\.(?:png|jpg|webp|svg))$/i.exec(logoUrl);
   const legacyPath = /^\/uploads\/company\/(logo-[a-z\d-]+\.(?:png|jpg|webp|svg))$/i.exec(logoUrl);

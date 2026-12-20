@@ -15,7 +15,7 @@ afterEach(cleanup);
 const done = <T,>(value: T): Promise<T> => Object.assign(Promise.resolve(value), { status: 'fulfilled' as const, value });
 
 const row = (over: Record<string, unknown> = {}) => ({ id: 'a1', number: 'ADV-2026-00001', kind: 'expense', status: 'pending_approval', payee: 'Wanjiku Mwangi', source: null, amount: '10000.00', recovered: '0.00', currency: 'KES', dueDate: null, deadline: null, createdBy: 'writer', createdAt: '2026-12-15T07:00:00Z', ...over });
-const answer = (rows: unknown[], can: Record<string, boolean> = {}) => done({ ok: true, data: { rows, next: null, counts: { approve: 1, pay: 0, recovery: 1, cleared: 0, all: rows.length }, can: { create: true, approve: true, pay: true, recover: true, writeOff: true, settings: true, export: true, ...can }, me: 'boss' } }) as never;
+const answer = (rows: unknown[], can: Record<string, boolean> = {}) => done({ ok: true, data: { rows, next: null, counts: { approve: 1, pay: 0, recovery: 1, cleared: 0, all: rows.length }, can: { create: true, approve: true, pay: true, recover: true, writeOff: true, settings: true, export: true, refund: true, ...can }, me: 'boss' } }) as never;
 const show = async (rows: unknown[], can: Record<string, boolean> = {}) => {
   const view = render(<Suspense fallback="loading"><AdvanceListClient initialPromise={answer(rows, can)} today="2026-12-20" /></Suspense>);
   await view.findByRole('heading', { name: 'Advance payments' });
