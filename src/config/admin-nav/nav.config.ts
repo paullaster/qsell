@@ -1051,23 +1051,13 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'credit_memos:read',
       },
       {
-        id: 'vendor-payments',
-        title: 'Payments to vendors',
-        name: 'vendor-payments',
-        href: '/admin/vendors/payments',
-        description:
-          'Payment vouchers for vendor invoices and advances: prepare, approve, pay, reverse',
-        icon: 'Wallet',
-        permission: 'vendor_payments:read',
-      },
-      {
         id: 'vendor-payables',
         title: 'What we owe',
         name: 'vendor-payables',
         href: '/admin/vendors/payables',
         description: 'Unpaid vendor invoices by how late they are, and each vendor’s statement',
         icon: 'FileText',
-        permission: 'vendor_payments:read',
+        permission: 'payment_vouchers:read',
       },
 
       {
@@ -1106,27 +1096,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         description:
           'Money vendors pay back: overpayments, unused deposits and advances, credit memos settled in cash',
         icon: 'Coins',
-        permission: 'vendor_payments:read',
-      },
-      {
-        id: 'vendor-petty-cash',
-        title: 'Petty cash',
-        name: 'vendor-petty-cash',
-        href: '/admin/vendors/petty-cash',
-        description:
-          'Floats of cash for small payments: vouchers with receipts, limits and top-ups',
-        icon: 'Wallet',
-        permission: 'petty_cash:read',
-      },
-      {
-        id: 'vendor-payment-rules',
-        title: 'Payment rules',
-        name: 'vendor-payment-rules',
-        href: '/admin/vendors/payment-rules',
-        description:
-          'Withholding tax codes, the accounts payments are booked to, and the tolerance',
-        icon: 'FileCheck',
-        permission: 'vendor_payments:manage_terms',
+        permission: 'payment_vouchers:read',
       },
       {
         id: 'vendor-certificates',
@@ -1135,7 +1105,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
         href: '/admin/vendors/certificates',
         description: 'Proof of tax withheld from vendor payments, by month',
         icon: 'FileText',
-        permission: 'vendor_payments:read',
+        permission: 'payment_vouchers:read',
       },
       {
         id: 'vendor-settings',
@@ -1149,6 +1119,34 @@ export const ADMIN_NAV: AdminNavItem[] = [
     ],
   },
   {
+    id: 'petty-cash',
+    title: 'Petty Cash',
+    name: 'petty-cash',
+    href: '/admin/hub/petty-cash',
+    description: 'Floats of cash for small payments: cash-outs with receipts, limits and top-ups',
+    icon: 'Wallet',
+    subLinks: [
+      {
+        id: 'petty-cash-floats',
+        title: 'Floats',
+        name: 'petty-cash-floats',
+        href: '/admin/petty-cash',
+        description: 'Each float, who looks after it, its limits and what it holds',
+        icon: 'Wallet',
+        permission: 'petty_cash:read',
+      },
+      {
+        id: 'petty-cash-cash-outs',
+        title: 'Cash-outs',
+        name: 'petty-cash-cash-outs',
+        href: '/admin/petty-cash/vouchers',
+        description: 'Every petty cash voucher, newest first, with its receipt and where it stands',
+        icon: 'Receipt',
+        permission: 'petty_cash:read',
+      },
+    ],
+  },
+  {
     id: 'finance',
     title: 'Finance',
     name: 'finance',
@@ -1157,6 +1155,43 @@ export const ADMIN_NAV: AdminNavItem[] = [
       'General ledger, receivables, bank and cash, payment setup, tax, currencies, and reconciliation',
     icon: 'ShieldCheck',
     subLinks: [
+      {
+        id: 'payment-vouchers',
+        title: 'Payment Vouchers',
+        name: 'payment-vouchers',
+        href: '/admin/hub/payment-vouchers',
+        description: 'Every payment going out, on one document: suppliers, staff, authorities and petty cash top-ups',
+        icon: 'Wallet',
+        subLinks: [
+          {
+            id: 'payment-voucher-register',
+            title: 'Vouchers',
+            name: 'payment-voucher-register',
+            href: '/admin/vendors/payments',
+            description: 'Prepare, approve, pay and reverse payment vouchers, with their documents and printouts',
+            icon: 'Wallet',
+            permission: 'payment_vouchers:read',
+          },
+          {
+            id: 'payment-voucher-runs',
+            title: 'Payment runs',
+            name: 'payment-voucher-runs',
+            href: '/admin/vendors/payments/runs',
+            description: 'Pay many vouchers together: a bank file or a cheque list for one batch',
+            icon: 'Coins',
+            permission: 'payment_vouchers:read',
+          },
+          {
+            id: 'payment-voucher-rules',
+            title: 'Payment rules',
+            name: 'payment-voucher-rules',
+            href: '/admin/vendors/payment-rules',
+            description: 'Withholding tax codes, the accounts payments are booked to, and the tolerance',
+            icon: 'FileCheck',
+            permission: 'payment_vouchers:manage_terms',
+          },
+        ],
+      },
       {
         id: 'general-ledger',
         title: 'General Ledger',

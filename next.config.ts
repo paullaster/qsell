@@ -59,7 +59,12 @@ const nextConfig: NextConfig = {
       ['/admin/pricing/insights', '/admin/reports/pricing-insights'],
       ['/admin/analytics', '/admin/reports/customer-analytics'],
     ];
-    return [...settings, ...reports].map(([source, destination]) => ({
+    // Petty cash is its own module now; its old addresses under Vendor Management keep working.
+    const pettyCash: [string, string][] = [
+      ['/admin/vendors/petty-cash', '/admin/petty-cash'],
+      ['/admin/vendors/petty-cash/:path*', '/admin/petty-cash/:path*'],
+    ];
+    return [...settings, ...reports, ...pettyCash].map(([source, destination]) => ({
       source,
       destination,
       permanent: true,

@@ -195,7 +195,7 @@ export async function poAction(poId: string) {
       lines: got.lines.map((l) => ({ id: l.id, productId: l.productId ?? '', productLabel: l.productName ?? undefined, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, unitSize: l.unitSize, discountAmount: l.discountAmount ?? '', taxRate: l.taxRate, taxCategoryId: l.taxCategoryId ?? '', taxName: l.taxName, expectedDate: l.expectedDate ?? '', received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
       versions: got.versions.map((v) => ({ version: v.version, reason: v.reason, at: v.createdAt.toISOString() })),
       amendments: got.amendments.map((a) => ({ id: a.id, status: a.status, reason: a.reason, needsApproval: a.needsApproval, mine: a.proposedBy === ctx.actor.id, decisionNote: a.decisionNote, at: a.createdAt.toISOString() })),
-      advances: got.advances.map((a) => ({ id: a.id, status: a.status, amount: a.amount, currency: a.currency, dueDate: a.dueDate, reason: a.reason, mine: a.createdBy === ctx.actor.id, inWorkflow: heldAdvances.has(a.id), decisionNote: a.decisionNote })),
+      advances: got.advances.map((a) => { const d = got.advanceDetails.get(a.id); return { id: a.id, status: a.status, amount: a.amount, currency: a.currency, dueDate: a.dueDate, reason: a.reason, mine: a.createdBy === ctx.actor.id, inWorkflow: heldAdvances.has(a.id), decisionNote: a.decisionNote, createdAt: a.createdAt.toISOString(), approvedAt: a.approvedAt === null ? null : a.approvedAt.toISOString(), paidAt: a.paidAt === null ? null : a.paidAt.toISOString(), writtenBy: d?.writtenBy ?? null, approvedBy: d?.approvedBy ?? null, payTo: d?.bank ?? null, voucher: d?.voucher ?? null, used: d?.used ?? '0.00' }; }),
       events: got.events.map((e) => ({ id: String(e.id), event: e.event, reason: e.reasonText, at: e.createdAt.toISOString(), actor: e.actorType })),
       cancelReason: p.cancelReason,
       confirmationNote: p.confirmationNote,
@@ -328,6 +328,8 @@ export async function vendorSettingsAction() {
       invoicePriceToleranceAmount: s.invoicePriceToleranceAmount,
       invoiceQuantityTolerancePercent: s.invoiceQuantityTolerancePercent,
       paymentThreeEyesAbove: s.paymentThreeEyesAbove,
+      paymentEvidenceAbove: s.paymentEvidenceAbove,
+      paymentDuplicateDays: s.paymentDuplicateDays,
       watchDuplicateWindowDays: s.watchDuplicateWindowDays,
       watchNewVendorDays: s.watchNewVendorDays,
       watchNewVendorAmount: s.watchNewVendorAmount,
@@ -340,7 +342,7 @@ export async function vendorSettingsAction() {
 export async function saveVendorSettingsAction(input: unknown) {
   return await run('vendor_settings:manage', { surface: 'vendors/settings', action: 'save' }, async (ctx) => {
     const i = obj(input);
-    await getContainer().purchaseOrders.saveSettings(ctx, { rfqRequiredAbove: str(i.rfqRequiredAbove, 20), amendmentTolerancePercent: str(i.amendmentTolerancePercent, 8), receiptTolerancePercent: str(i.receiptTolerancePercent, 8), inputTaxAccountId: str(i.inputTaxAccountId, 40), invoicePriceTolerancePercent: str(i.invoicePriceTolerancePercent, 8), invoicePriceToleranceAmount: str(i.invoicePriceToleranceAmount, 20), invoiceQuantityTolerancePercent: str(i.invoiceQuantityTolerancePercent, 8), paymentThreeEyesAbove: str(i.paymentThreeEyesAbove, 20), watchDuplicateWindowDays: str(i.watchDuplicateWindowDays, 6), watchNewVendorDays: str(i.watchNewVendorDays, 6), watchNewVendorAmount: str(i.watchNewVendorAmount, 20), holdFlaggedPayments: i.holdFlaggedPayments !== false, requireEtimsForTax: i.requireEtimsForTax === true });
+    await getContainer().purchaseOrders.saveSettings(ctx, { rfqRequiredAbove: str(i.rfqRequiredAbove, 20), amendmentTolerancePercent: str(i.amendmentTolerancePercent, 8), receiptTolerancePercent: str(i.receiptTolerancePercent, 8), inputTaxAccountId: str(i.inputTaxAccountId, 40), invoicePriceTolerancePercent: str(i.invoicePriceTolerancePercent, 8), invoicePriceToleranceAmount: str(i.invoicePriceToleranceAmount, 20), invoiceQuantityTolerancePercent: str(i.invoiceQuantityTolerancePercent, 8), paymentThreeEyesAbove: str(i.paymentThreeEyesAbove, 20), paymentEvidenceAbove: str(i.paymentEvidenceAbove, 20), paymentDuplicateDays: str(i.paymentDuplicateDays, 6), watchDuplicateWindowDays: str(i.watchDuplicateWindowDays, 6), watchNewVendorDays: str(i.watchNewVendorDays, 6), watchNewVendorAmount: str(i.watchNewVendorAmount, 20), holdFlaggedPayments: i.holdFlaggedPayments !== false, requireEtimsForTax: i.requireEtimsForTax === true });
   });
 }
 

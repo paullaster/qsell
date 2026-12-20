@@ -5,13 +5,14 @@ import { use, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check as TickIcon, Trash2 } from 'lucide-react';
 import { isLate, poSteps, receivedShare } from '@/lib/po-register';
+import { AdvancePaymentCard } from '@/components/admin/vendors/AdvancePaymentCard';
 import { PoLinesWorkspace } from '@/components/admin/vendors/PoLinesWorkspace';
 import { PoEntry, type PoEntries } from '@/components/admin/vendors/PoEntry';
 import {
-  amendPoAction, approveAdvanceAction, approvePoAction, cancelAdvanceAction, cancelPoAction, closePoAction, createAdvanceAction, decideAmendmentAction, recordPoConfirmationAction, rejectAdvanceAction, rejectPoAction, reopenPoAction, savePoHeaderAction, sendPoAction, poLineDefaultsAction, poTaxDefaultAction, poVendorDefaultsAction, submitAdvanceAction, submitPoAction, type poAction,
+  amendPoAction, approvePoAction, cancelPoAction, closePoAction, decideAmendmentAction, recordPoConfirmationAction, rejectPoAction, reopenPoAction, savePoHeaderAction, sendPoAction, poLineDefaultsAction, poTaxDefaultAction, poVendorDefaultsAction, submitPoAction, type poAction,
 } from '@/server/domains/vendors/po-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { ADVANCE_STATUS, discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, PO_STATUS, toMoney, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
+import { discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, PO_STATUS, toMoney, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -76,7 +77,6 @@ function Editor({ view, today }: { view: View | null; today: string }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [text, setText] = useState('');
-  const [adv, setAdv] = useState({ amount: '', dueDate: '', reason: '' });
   const [override, setOverride] = useState('');
   const set = <K extends keyof PoHeaderForm>(k: K, v: PoHeaderForm[K]) => setF((p) => ({ ...p, [k]: v }));
   const patch = (k: string, p: Partial<Row>) => setRows((r) => r.map((x) => (x.k === k ? { ...x, ...p } : x)));
@@ -194,7 +194,6 @@ function Editor({ view, today }: { view: View | null; today: string }) {
   const status = view === null ? PO_STATUS.draft : (PO_STATUS[view.status] ?? { label: view.status, tone: 'gray' as const });
   const released = view !== null && ['approved', 'sent', 'confirmed'].includes(view.status);
   const pendingAmendment = view?.amendments.find((a) => a.status === 'pending_approval');
-  const liveAdvance = view?.advances.find((a) => ['draft', 'pending_approval', 'approved', 'paid'].includes(a.status));
 
   const actionsSection = view === null ? null : (
             <section className={`${cardClass} space-y-3`} aria-label="Actions">
@@ -311,44 +310,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
         </>
       )}
 
-      {view !== null && view.form.requiresAdvancePayment && released ? (
-        <section className={`${cardClass} space-y-3`} aria-label="Advance payment">
-          <h3 className="text-sm font-bold text-fg-strong">Advance payment</h3>
-          {view.advances.length === 0 ? <p className="text-sm text-fg-muted">No advance payment document yet.</p> : (
-            <ul className="divide-y divide-line text-sm">
-              {view.advances.map((a) => {
-                const s = ADVANCE_STATUS[a.status] ?? { label: a.status, tone: 'gray' as const };
-                return (
-                  <li key={a.id} className="space-y-1 py-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-fg-strong">{a.amount} {a.currency}{a.dueDate === null ? '' : ` · due ${a.dueDate}`}</span><Chip tone={s.tone}>{s.label}</Chip></div>
-                    <p className="text-xs text-fg-muted">{a.reason}{a.decisionNote === null ? '' : ` — ${a.decisionNote}`}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {a.status === 'draft' && view.can.advanceCreate && a.mine ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(submitAdvanceAction(a.id), 'Sent for approval.')}>Send for approval</button> : null}
-                      {a.status === 'pending_approval' && a.inWorkflow ? <p role="status" className="text-sm text-fg-muted">Waiting in the Approvals inbox: an approval workflow covers this, so it is approved there.</p> : null}
-                      {a.status === 'pending_approval' && view.can.advanceApprove && !a.mine && !a.inWorkflow ? (
-                        <>
-                          <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveAdvanceAction(a.id), 'The advance payment is approved.')}>Approve the advance</button>
-                          <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(rejectAdvanceAction(a.id, 'Sent back for changes'), 'Sent back.')}>Send back</button>
-                        </>
-                      ) : null}
-                      {['draft', 'pending_approval', 'approved'].includes(a.status) && view.can.advanceCreate ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(cancelAdvanceAction(a.id, 'Not needed'), 'Cancelled.')}>Cancel it</button> : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {liveAdvance === undefined && view.can.advanceCreate ? (
-            <form className="grid grid-cols-1 gap-3 rounded-lg border border-line p-3 sm:grid-cols-3" aria-label="Ask for an advance payment" onSubmit={(e) => { e.preventDefault(); void act(createAdvanceAction(view.id, adv).then((r) => (r.ok ? { ok: true as const } : r)), 'The advance payment document was written.'); }}>
-              <Field id={`${uid}-aa`} label="Advance amount"><input id={`${uid}-aa`} inputMode="decimal" value={adv.amount} onChange={(e) => setAdv((p) => ({ ...p, amount: e.target.value }))} className={fieldClass} required autoComplete="off" /></Field>
-              <Field id={`${uid}-ad`} label="Due date (optional)"><input id={`${uid}-ad`} type="date" value={adv.dueDate} onChange={(e) => setAdv((p) => ({ ...p, dueDate: e.target.value }))} className={fieldClass} /></Field>
-              <Field id={`${uid}-ar`} label="Why an advance"><input id={`${uid}-ar`} value={adv.reason} onChange={(e) => setAdv((p) => ({ ...p, reason: e.target.value }))} className={fieldClass} required maxLength={500} autoComplete="off" /></Field>
-              <div className="sm:col-span-3"><button type="submit" className={primaryClass} disabled={busy}>Write the advance payment</button></div>
-            </form>
-          ) : null}
-          <p className="text-xs text-fg-muted">The advance is paid by a payment voucher that names this document. No other way to pay an advance exists.</p>
-        </section>
-      ) : null}
+      {view !== null && view.form.requiresAdvancePayment && released ? <AdvancePaymentCard view={view} today={today} busy={busy} act={act} /> : null}
 
       {view === null || view.versions.length <= 1 ? null : (
         <section className={cardClass} aria-label="Versions"><h3 className="text-sm font-bold text-fg-strong">Versions</h3><ul className="mt-1 text-sm">{view.versions.map((v) => <li key={v.version}>Version {v.version}: {v.reason ?? ''} <span className="text-xs text-fg-muted">({when(v.at)})</span></li>)}</ul></section>

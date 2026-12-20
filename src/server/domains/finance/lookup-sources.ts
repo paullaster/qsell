@@ -248,6 +248,22 @@ const fixedStatuses = (key: string, permission: PermissionKey, table: Parameters
     },
   });
 
+/** Open posting accounts a person may charge a payment to: any category, never a control account that only a sub-ledger posts to. */
+const payableAccounts = tableSource({
+  key: 'payable-gl-accounts',
+  permission: 'payment_vouchers:create',
+  table: glAccounts,
+  id: glAccounts.id,
+  label: glAccounts.no,
+  searchColumns: [glAccounts.no, glAccounts.name],
+  select: { name: glAccounts.name },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(glAccounts.companyId, companyId), eq(glAccounts.type, 'posting'), eq(glAccounts.blocked, false), eq(glAccounts.directPosting, true), eq(glAccounts.postingSource, 'manual')];
+  },
+  toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} ${text(row.name)}`, description: null, badge: null }),
+});
+
 /** Open posting accounts under Expenses: where bank and mobile-money charges post. */
 const expenseAccounts = tableSource({
   key: 'expense-gl-accounts',
@@ -425,6 +441,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   customerSource('refund-customers', 'refunds:create'),
   customerSource('statement-customers', 'bank_statements:create_receipt'),
   expenseAccounts,
+  payableAccounts,
   statementIncomeAccounts,
   statementProviders,
   statementExpenseAccounts,

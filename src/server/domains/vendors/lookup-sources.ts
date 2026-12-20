@@ -104,7 +104,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'ageing-bases',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [
@@ -115,7 +115,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'ageing-groups',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [
@@ -758,7 +758,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'voucher-statuses',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return Object.entries(VOUCHER_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
@@ -767,7 +767,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   /** The ways of paying a vendor: switched on for vendor payments, with an open bank account behind them. */
   tableSource({
     key: 'vendor-payment-methods',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     table: paymentMethods,
     id: paymentMethods.id,
     label: paymentMethods.name,
@@ -786,7 +786,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'bank-file-formats',
-    permission: 'vendor_payments:release',
+    permission: 'payment_vouchers:release',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [{ id: 'csv', label: 'CSV', description: 'A spreadsheet the bank can read' }, { id: 'pain001', label: 'ISO 20022 (pain.001)', description: 'The standard bulk payment file' }];
@@ -795,7 +795,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   /** Any account that can be posted to, for choosing the accounts payments post to. */
   tableSource({
     key: 'payment-gl-accounts',
-    permission: 'vendor_payments:manage_terms',
+    permission: 'payment_vouchers:manage_terms',
     table: glAccounts,
     id: glAccounts.id,
     label: glAccounts.no,
@@ -809,7 +809,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'withholding-bases',
-    permission: 'vendor_payments:manage_terms',
+    permission: 'payment_vouchers:manage_terms',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [{ id: 'net', label: 'The net amount (before tax)', description: null }, { id: 'gross', label: 'Everything that is paid', description: null }];

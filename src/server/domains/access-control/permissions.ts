@@ -1725,37 +1725,37 @@ export const PERMISSIONS = {
   'petty_cash:read': {
     resource: 'petty_cash',
     action: 'read',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'See petty cash floats, vouchers and top-ups',
   },
   'petty_cash:manage': {
     resource: 'petty_cash',
     action: 'manage',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Set up petty cash floats: the cash account, who looks after it, and the limits',
   },
   'petty_cash:create': {
     resource: 'petty_cash',
     action: 'create',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Write petty cash vouchers, attach receipts, and ask for a float to be topped up',
   },
   'petty_cash:approve': {
     resource: 'petty_cash',
     action: 'approve',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Approve or send back a petty cash voucher or a top-up (never one you wrote)',
   },
   'petty_cash:pay': {
     resource: 'petty_cash',
     action: 'pay',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Pay out an approved petty cash voucher, and record a top-up as paid',
   },
   'petty_cash:reverse': {
     resource: 'petty_cash',
     action: 'reverse',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Reverse a paid petty cash voucher, with a reason',
   },
   'credit_memos:read': {
@@ -1788,58 +1788,64 @@ export const PERMISSIONS = {
     category: 'Vendor Management',
     description: 'Book an approved vendor credit note: it reduces what is owed to the vendor',
   },
-  'vendor_payments:read': {
-    resource: 'vendor_payments',
+  'payment_vouchers:read': {
+    resource: 'payment_vouchers',
     action: 'read',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'See payment vouchers to vendors and what we owe them',
   },
-  'vendor_payments:create': {
-    resource: 'vendor_payments',
+  'payment_vouchers:create': {
+    resource: 'payment_vouchers',
     action: 'create',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Prepare a payment voucher for a vendor’s invoices or advance',
   },
-  'vendor_payments:approve': {
-    resource: 'vendor_payments',
+  'payment_vouchers:approve': {
+    resource: 'payment_vouchers',
     action: 'approve',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Approve or send back a payment voucher (never one you prepared)',
   },
-  'vendor_payments:release': {
-    resource: 'vendor_payments',
+  'payment_vouchers:release': {
+    resource: 'payment_vouchers',
     action: 'release',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Pay an approved voucher: record the payment and book it',
   },
-  'vendor_payments:reverse': {
-    resource: 'vendor_payments',
+  'payment_vouchers:reverse': {
+    resource: 'payment_vouchers',
     action: 'reverse',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Reverse a paid voucher, with a reason, and cancel one that is not yet paid',
   },
-  'vendor_payments:on_account': {
-    resource: 'vendor_payments',
+  'payment_vouchers:on_account': {
+    resource: 'payment_vouchers',
     action: 'on_account',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Prepare a payment to a vendor with no invoice behind it (a payment on account)',
   },
-  'vendor_payments:apply_advance': {
-    resource: 'vendor_payments',
+  'payment_vouchers:apply_advance': {
+    resource: 'payment_vouchers',
     action: 'apply_advance',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Set a paid advance, or a payment made on account, against a booked invoice',
   },
-  'vendor_payments:revalue': {
-    resource: 'vendor_payments',
+  'payment_vouchers:override_duplicate': {
+    resource: 'payment_vouchers',
+    action: 'override_duplicate',
+    category: 'Finance & Payments',
+    description: 'Send a payment for approval although it looks like one already made to the same payee for the same amount',
+  },
+  'payment_vouchers:revalue': {
+    resource: 'payment_vouchers',
     action: 'revalue',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Revalue what is owed to vendors in other currencies at today’s rate',
   },
-  'vendor_payments:manage_terms': {
-    resource: 'vendor_payments',
+  'payment_vouchers:manage_terms': {
+    resource: 'payment_vouchers',
     action: 'manage_terms',
-    category: 'Vendor Management',
+    category: 'Finance & Payments',
     description: 'Set the rules of paying vendors: withholding tax codes, each vendor’s discount and withholding, payment accounts and tolerance',
   },
   'vendor_ledger:read': {

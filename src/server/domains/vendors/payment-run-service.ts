@@ -234,9 +234,9 @@ export class PaymentRunService {
   }
 
   private async chequeList(tx: Tx | DrizzleDb, b: VendorPaymentBatchRow, vouchers: (VendorPaymentVoucherRow & { chequeNo: string | null })[], _now: Date): Promise<string> {
-    const names = await tx.select({ id: vendors.id, name: vendors.legalName }).from(vendors).where(inArray(vendors.id, [...new Set(vouchers.map((v) => v.vendorId))]));
+    const names = await tx.select({ id: vendors.id, name: vendors.legalName }).from(vendors).where(inArray(vendors.id, [...new Set(vouchers.flatMap((v) => (v.vendorId === null ? [] : [v.vendorId])))]));
     const name = new Map(names.map((n) => [n.id, n.name]));
-    const lines: ChequeLine[] = vouchers.map((v) => ({ chequeNo: v.chequeNo ?? '', payee: name.get(v.vendorId) ?? '', amountCents: toCents(v.cashAmount), voucherNo: v.number ?? '' }));
+    const lines: ChequeLine[] = vouchers.map((v) => ({ chequeNo: v.chequeNo ?? '', payee: (v.vendorId === null ? v.payeeName : name.get(v.vendorId)) ?? '', amountCents: toCents(v.cashAmount), voucherNo: v.number ?? '' }));
     return buildChequeSchedule(lines, b.currency, b.executionDate);
   }
 

@@ -30,3 +30,9 @@ export const readOrderView = (v: unknown): OrderView => ORDER_VIEWS.find((x) => 
 
 /** The statuses of an order that is still being worked: confirmed and not yet fully received and invoiced. */
 export const OPEN_ORDER_STATUSES = ['confirmed', 'amendment_pending', 'partially_received', 'received', 'partially_invoiced'] as const;
+
+/** How an order's status reads to the vendor, who is the one it was sent to. The rest read the same for both sides. */
+export const VENDOR_ORDER_STATUS: Record<string, string> = {
+  sent: 'To confirm',
+  confirmed: 'Confirmed by you',
+};

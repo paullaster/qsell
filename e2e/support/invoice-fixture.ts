@@ -110,8 +110,11 @@ async function main(): Promise<void> {
     const bank = await container.finance.bankAccounts.create(staff('e2e-admin'), { code: `PC${arg}`.toUpperCase().slice(0, 20), name: `Petty cash ${arg}`, kind: 'cash', currency: 'KES' });
     const made = await container.pettyCash.saveFloat(staff('e2e-admin'), null, { code: `PC${arg}`.slice(0, 20), name: `Front office ${arg}`, bankAccountId: bank.id, glAccountId: cashGl.id, custodianId: admin.id, floatAmount: '10000', perVoucherLimit: '1000', dailyLimit: '3000', minimumBalance: '0' });
     const top = await container.pettyCash.requestReplenishment(staff('e2e-clerk'), { floatId: made.id, fromMethodId: method.id, amount: '', countNote: '' });
-    await container.pettyCash.approveReplenishment(staff('e2e-boss'), top.id);
-    await container.pettyCash.payReplenishment(staff('e2e-till'), top.id, { reference: `E2E-${arg}` });
+    // A top-up is paid by its payment voucher: approved by one person and paid by another, as Finance does it.
+    const topVoucher = await container.pettyCash.topUpVoucherId(company.id, top.id);
+    if (topVoucher === null) throw new Error('the top-up has no payment voucher');
+    await container.vendorPayments.approve(staff('e2e-boss'), topVoucher);
+    await container.vendorPayments.pay(staff('e2e-till'), topVoucher, { reference: `E2E-${arg}`, paidOn: new Date().toISOString().slice(0, 10) });
     process.stdout.write(`FIXTURE ${JSON.stringify({ floatId: made.id, name: `Front office ${arg}` })}\n`);
     return;
   }
@@ -213,7 +216,9 @@ async function main(): Promise<void> {
   if (action === 'petty-approve-topup' && arg !== undefined) {
     const [r] = await db.select().from(schema.pettyCashReplenishments).where(and(eq(schema.pettyCashReplenishments.floatId, arg), eq(schema.pettyCashReplenishments.status, 'pending_approval')));
     if (r === undefined) throw new Error('no top-up is waiting');
-    await container.pettyCash.approveReplenishment({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, r.id);
+    const voucherId = await container.pettyCash.topUpVoucherId(company.id, r.id);
+    if (voucherId === null) throw new Error('the top-up has no payment voucher');
+    await container.vendorPayments.approve({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, voucherId);
     process.stdout.write(`FIXTURE ${JSON.stringify({ id: r.id })}\n`);
     return;
   }

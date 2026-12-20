@@ -21,14 +21,14 @@ const cents = (value: unknown): number | null => {
 const PATHS = ['/admin/vendors/payments', '/admin/vendors/payments/runs', '/admin/vendors/invoices', '/admin/vendors/payables'];
 
 export async function runListAction(filter: { status?: string; before?: { stamp: string; id: string } | null } = {}) {
-  return await run('vendor_payments:read', { surface: 'payment_runs/list', action: 'view' }, async (ctx) => {
+  return await run('payment_vouchers:read', { surface: 'payment_runs/list', action: 'view' }, async (ctx) => {
     const before = filter.before !== undefined && filter.before !== null && UUID.test(filter.before.id) && filter.before.stamp.length <= 40 ? filter.before : null;
     return await getContainer().paymentRuns.list(ctx.companyId, { status: has(filter.status) ? str(filter.status, 20) : undefined, before });
   });
 }
 
 export async function runSuggestAction(input: unknown) {
-  return await run('vendor_payments:create', { surface: 'payment_runs/propose', action: 'suggest' }, async (ctx) => {
+  return await run('payment_vouchers:create', { surface: 'payment_runs/propose', action: 'suggest' }, async (ctx) => {
     const i = obj(input);
     return await getContainer().paymentRuns.suggest(ctx.companyId, {
       methodId: id(i.methodId),
@@ -41,7 +41,7 @@ export async function runSuggestAction(input: unknown) {
 }
 
 export async function runCreateAction(input: unknown) {
-  return await run('vendor_payments:create', { surface: 'payment_runs/propose', action: 'create' }, async (ctx) => {
+  return await run('payment_vouchers:create', { surface: 'payment_runs/propose', action: 'create' }, async (ctx) => {
     const i = obj(input);
     const selections = (Array.isArray(i.selections) ? i.selections.slice(0, 500) : []).map((s) => ({
       vendorId: id(obj(s).vendorId),
@@ -52,41 +52,41 @@ export async function runCreateAction(input: unknown) {
 }
 
 export async function runAction(runId: string) {
-  return await run('vendor_payments:read', { surface: 'payment_runs/view', action: 'view' }, async (ctx) => {
+  return await run('payment_vouchers:read', { surface: 'payment_runs/view', action: 'view' }, async (ctx) => {
     const found = await getContainer().paymentRuns.get(ctx.companyId, id(runId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That payment run does not exist.');
-    const [create, approve, release] = await Promise.all([canPermission('vendor_payments:create'), canPermission('vendor_payments:approve'), canPermission('vendor_payments:release')]);
+    const [create, approve, release] = await Promise.all([canPermission('payment_vouchers:create'), canPermission('payment_vouchers:approve'), canPermission('payment_vouchers:release')]);
     return { ...found, today: businessDate(), me: ctx.actor.id, can: { create, approve, release } };
   });
 }
 
 export async function runSubmitAction(runId: string) {
-  return await run('vendor_payments:create', { surface: 'payment_runs/view', action: 'submit' }, async (ctx) => {
+  return await run('payment_vouchers:create', { surface: 'payment_runs/view', action: 'submit' }, async (ctx) => {
     await getContainer().paymentRuns.submit(ctx, id(runId));
   }, PATHS);
 }
 
 export async function runApproveAction(runId: string, approveIds: string[], sendBackReason: string) {
-  return await run('vendor_payments:approve', { surface: 'payment_runs/view', action: 'approve' }, async (ctx) => {
+  return await run('payment_vouchers:approve', { surface: 'payment_runs/view', action: 'approve' }, async (ctx) => {
     const ids = (Array.isArray(approveIds) ? approveIds.slice(0, 500) : []).map((x) => id(x));
     return await getContainer().paymentRuns.approve(ctx, id(runId), { approveIds: ids, sendBackReason: str(sendBackReason) });
   }, PATHS);
 }
 
 export async function runReleaseAction(runId: string, format: string, firstChequeNo: string) {
-  return await run('vendor_payments:release', { surface: 'payment_runs/view', action: 'release' }, async (ctx) => await getContainer().paymentRuns.release(ctx, id(runId), { format: str(format, 12), firstChequeNo: str(firstChequeNo, 20) }), PATHS);
+  return await run('payment_vouchers:release', { surface: 'payment_runs/view', action: 'release' }, async (ctx) => await getContainer().paymentRuns.release(ctx, id(runId), { format: str(format, 12), firstChequeNo: str(firstChequeNo, 20) }), PATHS);
 }
 
 export async function runDownloadAction(runId: string) {
-  return await run('vendor_payments:release', { surface: 'payment_runs/view', action: 'download' }, async (ctx) => await getContainer().paymentRuns.download(ctx, id(runId)));
+  return await run('payment_vouchers:release', { surface: 'payment_runs/view', action: 'download' }, async (ctx) => await getContainer().paymentRuns.download(ctx, id(runId)));
 }
 
 export async function runConfirmAction(runId: string, reference: string, paidOn: string) {
-  return await run('vendor_payments:release', { surface: 'payment_runs/view', action: 'confirm' }, async (ctx) => await getContainer().paymentRuns.confirm(ctx, id(runId), { reference: str(reference, 120), paidOn: str(paidOn, 12) }), PATHS);
+  return await run('payment_vouchers:release', { surface: 'payment_runs/view', action: 'confirm' }, async (ctx) => await getContainer().paymentRuns.confirm(ctx, id(runId), { reference: str(reference, 120), paidOn: str(paidOn, 12) }), PATHS);
 }
 
 export async function runCancelAction(runId: string, reason: string) {
-  return await run('vendor_payments:create', { surface: 'payment_runs/view', action: 'cancel' }, async (ctx) => {
+  return await run('payment_vouchers:create', { surface: 'payment_runs/view', action: 'cancel' }, async (ctx) => {
     await getContainer().paymentRuns.cancel(ctx, id(runId), str(reason));
   }, PATHS);
 }
