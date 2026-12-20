@@ -33,7 +33,7 @@ export interface ExportBrand {
   address: string | null;
   contacts: readonly string[];
   kraPin: string | null;
-  logoPath: string | null;
+  logoPath: string | Buffer | null;
 }
 
 /** What every export states about itself, so a file found in a mailbox a year later can be understood. */

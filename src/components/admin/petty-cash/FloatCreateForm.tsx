@@ -30,7 +30,7 @@ export function FloatCreateForm({ onSaved, onCancel }: { onSaved: (id: string) =
     <form className="space-y-4" aria-label="New float" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <Message notice={notice} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Field id={`${uid}-c`} label="Code"><input id={`${uid}-c`} value={f.code} maxLength={20} onChange={set('code')} className={fieldClass} autoComplete="off" /></Field>
+        <Field id={`${uid}-c`} label="Code"><input id={`${uid}-c`} value={f.code} maxLength={20} onChange={(e) => setF((p) => ({ ...p, code: e.target.value.toUpperCase() }))} className={`${fieldClass} uppercase`} autoComplete="off" /></Field>
         <Field id={`${uid}-n`} label="Name"><input id={`${uid}-n`} value={f.name} maxLength={120} onChange={set('name')} className={fieldClass} autoComplete="off" /></Field>
         <ChoicePicker label="Looked after by" source="petty-custodians" choice={who} onChoice={setWho} placeholder="Search staff" />
         <Field id={`${uid}-fa`} label="Topped up to"><input id={`${uid}-fa`} inputMode="decimal" value={f.floatAmount} onChange={set('floatAmount')} className={fieldClass} autoComplete="off" /></Field>

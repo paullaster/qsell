@@ -165,6 +165,14 @@ export const newsletterSlice = async (payload: unknown, helpers: JobHelpers) => 
   helpers.logger.info(`Newsletter ${step.campaignId}: ${String(r.sent)} sent, ${String(r.failed)} failed`);
 };
 
+/** Worker cron task: charges to expense, month by month, the service advances that have fallen due. */
+export const advanceAmortise = async (_payload: unknown, helpers: JobHelpers) => {
+  const c = getContainer();
+  const company = await c.companySettings.ensureSeeded();
+  const r = await c.advanceDocs.amortise({ companyId: company.id, actor: { type: 'system', id: null }, origin: { surface: 'worker', action: 'advance_amortise' } }, businessDate());
+  if (r.posted > 0) helpers.logger.info('Advance amortisation', r);
+};
+
 /** Worker cron task: pick up whatever a lost job or a restart left half done. */
 export const providerSweep = async (_payload: unknown, helpers: JobHelpers) => {
   const r = await getContainer().paymentEngine.sweep();
@@ -648,6 +656,7 @@ export const tasks = {
   'provider-verify-transaction': providerVerifyTransaction,
   'provider-send-operation': providerSendOperation,
   'provider-sweep': providerSweep,
+  'advance-amortise': advanceAmortise,
   'delivery-messages-sweep': deliveryMessagesSweep,
   'stock-release-sweep': stockReleaseSweep,
   'shift-difference-sweep': shiftDifferenceSweep,

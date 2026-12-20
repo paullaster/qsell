@@ -52,7 +52,8 @@ import {
   VOUCHER_VIEWS, type VoucherFilter, type VoucherView,
   EVIDENCE_WORDS, duplicateWords, needsDocument, type LookAlike,
 } from '@/lib/vendor-payment';
-import { SettlementError, settle, type Settlement } from '@/lib/vendor-settlement';
+import { advanceAssetAccount } from './advance-accounts';
+import { SettlementError, advanceWithholding, settle, type Settlement } from '@/lib/vendor-settlement';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '@/server/domains/finance/engine';
@@ -187,6 +188,13 @@ export class VendorPaymentService {
     if (needsDocument(toCents(v.amount), evidenceAboveCents, await this.documentCount(tx, v.id))) throw new FinanceError('EVIDENCE_REQUIRED', EVIDENCE_WORDS);
   }
 
+  /** Who counts as the same payee: the supplier, else the person or float by its id, else the name given. */
+  private samePayee(v: VendorPaymentVoucherRow) {
+    if (v.vendorId !== null) return sql`${vendorPaymentVouchers.vendorId} = ${v.vendorId}`;
+    if (v.payeeRef !== null) return sql`${vendorPaymentVouchers.payeeRef} = ${v.payeeRef} AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}`;
+    return sql`lower(${vendorPaymentVouchers.payeeName}) = lower(${v.payeeName ?? ''}) AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}`;
+  }
+
   /**
    * A payment to the same payee for the same amount and currency, written within the company's window and not cancelled, reversed or
    * this one, is refused with the earlier voucher named. Someone allowed to override gives their reason, which is kept on the voucher's history.
@@ -194,7 +202,7 @@ export class VendorPaymentService {
   async refuseLookAlike(tx: Tx | DrizzleDb, companyId: string, v: VendorPaymentVoucherRow, override: { reason: string } | null): Promise<{ overridden: LookAlike[] }> {
     const { duplicateDays } = await this.controls(tx, companyId);
     if (duplicateDays === 0) return { overridden: [] };
-    const same = v.vendorId === null ? sql`lower(${vendorPaymentVouchers.payeeName}) = lower(${v.payeeName ?? ''}) AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}` : sql`${vendorPaymentVouchers.vendorId} = ${v.vendorId}`;
+    const same = this.samePayee(v);
     const found = await tx
       .select({ number: vendorPaymentVouchers.number, status: vendorPaymentVouchers.status, createdAt: vendorPaymentVouchers.createdAt })
       .from(vendorPaymentVouchers)
@@ -306,7 +314,7 @@ export class VendorPaymentService {
       .orderBy(desc(vendorAdvancePayments.createdAt));
     const taken = rows.length === 0 ? [] : await this.db.select({ advanceId: vendorPaymentVouchers.advanceId }).from(vendorPaymentVouchers).where(and(inArray(vendorPaymentVouchers.advanceId, rows.map((r) => r.a.id)), inArray(vendorPaymentVouchers.status, [...LIVE_VOUCHER])));
     const busy = new Set(taken.map((t) => t.advanceId));
-    return rows.filter((r) => !busy.has(r.a.id)).map((r) => ({ id: r.a.id, orderNumber: r.poNumber ?? '', amount: r.a.amount, currency: r.a.currency, reason: r.a.reason }));
+    return rows.filter((r) => !busy.has(r.a.id)).map((r) => ({ id: r.a.id, number: r.a.number, orderNumber: r.poNumber ?? '', amount: r.a.amount, currency: r.a.currency, reason: r.a.reason }));
   }
 
   // ── writing ──────────────────────────────────────────────────────────────
@@ -354,7 +362,7 @@ export class VendorPaymentService {
     return await this.inTx(opts.tx, async (tx) => {
       await this.vendorMayBePaid(tx, ctx.companyId, header.vendorId);
       const { method, base, currency } = await this.method(tx, ctx.companyId, header.methodId);
-      if (currency !== base && header.kind !== 'invoices') throw new FinanceError('FOREIGN_CURRENCY', `That way of paying is in ${currency}. In another currency only vendor invoices can be paid for now: not a payment on account or an advance.`);
+      if (currency !== base && header.kind === 'on_account') throw new FinanceError('FOREIGN_CURRENCY', `That way of paying is in ${currency}. In another currency only vendor invoices and advances can be paid for now: not a payment on account.`);
       let amountCents: number;
       let plan: Settlement | null = null;
       let lines: { purchaseInvoiceId: string; amount: string; closeRemainder: boolean; discount: string; tolerance: string; withholdingBase: string; withholding: string }[] = [];
@@ -376,7 +384,7 @@ export class VendorPaymentService {
         const [adv] = await tx.select().from(vendorAdvancePayments).where(and(eq(vendorAdvancePayments.companyId, ctx.companyId), eq(vendorAdvancePayments.id, header.advanceId), eq(vendorAdvancePayments.vendorId, header.vendorId)));
         if (adv === undefined) throw new FinanceError('NOT_FOUND', 'That advance payment does not exist for this vendor.');
         if (adv.status !== 'approved') throw new FinanceError('NOT_APPROVED', 'Only an approved advance payment can be paid.');
-        if (adv.currency !== base) throw new FinanceError('FOREIGN_CURRENCY', `That advance is in ${adv.currency}. Paying in another currency needs an exchange rate, which is not built yet.`);
+        if (adv.currency !== currency) throw new FinanceError('CURRENCY_MISMATCH', `That advance is in ${adv.currency}, and this way of paying is in ${currency}. Pay it with a way of paying in ${adv.currency}.`);
         amountCents = toCents(adv.amount);
       }
       if (amountCents <= 0) throw new FinanceError('INVALID', 'The payment must be for more than zero.');
@@ -512,6 +520,14 @@ export class VendorPaymentService {
         await tx.update(vendorPaymentVoucherLines).set({ discount: fromCents(l.discountCents), tolerance: fromCents(l.toleranceCents), withholdingBase: fromCents(l.withholdingBaseCents), withholding: fromCents(l.withholdingCents) }).where(and(eq(vendorPaymentVoucherLines.voucherId, id), eq(vendorPaymentVoucherLines.purchaseInvoiceId, l.purchaseInvoiceId)));
       }
     }
+    // Tax withheld from an advance is taken on the day it is paid, not left to the invoice, so the certificate and the remittance are on time.
+    let advanceTax: { baseCents: number; withholdingCents: number } = { baseCents: 0, withholdingCents: 0 };
+    if (v.kind === 'advance' && v.advanceId !== null) {
+      const [row] = await tx.select({ subtotal: purchaseOrders.subtotal, total: purchaseOrders.total }).from(vendorAdvancePayments).innerJoin(purchaseOrders, eq(purchaseOrders.id, vendorAdvancePayments.poId)).where(eq(vendorAdvancePayments.id, v.advanceId));
+      const [vendorRow] = await tx.select({ code: vendors.withholdingCodeId }).from(vendors).where(eq(vendors.id, v.vendorId));
+      const [code] = vendorRow?.code == null ? [] : await tx.select().from(withholdingCodes).where(and(eq(withholdingCodes.id, vendorRow.code), eq(withholdingCodes.active, true)));
+      advanceTax = advanceWithholding(toCents(v.amount), { subtotalCents: toCents(row?.subtotal ?? '0'), totalCents: toCents(row?.total ?? '0') }, code === undefined ? null : { ratePercent: Number(code.ratePercent), base: code.base });
+    }
     let accountId: string | null = null;
     let destination: string | null = null;
     if (NEEDS_ACCOUNT.includes(method.kind)) {
@@ -527,8 +543,11 @@ export class VendorPaymentService {
     const flags = await this.flagsFor(tx, ctx.companyId, v.vendorId, accountId, toCents(v.amount), now);
     const three = needsThreePeople(toCents(v.amount), threshold) || flags.hold;
     const number = v.number ?? (await this.numbering.assign('vendor_payment', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'vendor_payment', id } }, tx)).number;
-    await tx.update(vendorPaymentVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, needsThree: three, vendorBankAccountId: accountId, destination, ...(plan === null ? {} : { withholdingAmount: fromCents(plan.withholdingCents), discountAmount: fromCents(plan.discountCents), toleranceAmount: fromCents(plan.toleranceCents), cashAmount: fromCents(plan.cashCents) }), updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
-    await this.event(tx, ctx.actor, id, 'approved', 'pending_approval', 'approved', { data: { number, needsThree: three, flagged: flags.reasons, destination, cash: fromCents(plan?.cashCents ?? toCents(v.amount)), withholding: fromCents(plan?.withholdingCents ?? 0), discount: fromCents(plan?.discountCents ?? 0) } });
+    let settlementFields: Partial<typeof vendorPaymentVouchers.$inferInsert> = {};
+    if (plan !== null) settlementFields = { withholdingAmount: fromCents(plan.withholdingCents), discountAmount: fromCents(plan.discountCents), toleranceAmount: fromCents(plan.toleranceCents), cashAmount: fromCents(plan.cashCents) };
+    else if (advanceTax.withholdingCents > 0) settlementFields = { withholdingAmount: fromCents(advanceTax.withholdingCents), cashAmount: fromCents(toCents(v.amount) - advanceTax.withholdingCents) };
+    await tx.update(vendorPaymentVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, needsThree: three, vendorBankAccountId: accountId, destination, ...settlementFields, updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
+    await this.event(tx, ctx.actor, id, 'approved', 'pending_approval', 'approved', { data: { number, needsThree: three, flagged: flags.reasons, destination, cash: fromCents(plan?.cashCents ?? toCents(v.amount) - advanceTax.withholdingCents), withholding: fromCents(plan?.withholdingCents ?? advanceTax.withholdingCents), discount: fromCents(plan?.discountCents ?? 0) } });
     return { number };
   }
 
@@ -654,12 +673,14 @@ export class VendorPaymentService {
     }
     if (vendor.postingGroupId === null) throw new FinanceError('POSTING_GROUP', `${vendor.legalName} has no posting group. Choose one on the vendor’s financial settings first.`);
     const [group] = await tx.select().from(vendorPostingGroups).where(eq(vendorPostingGroups.id, vendor.postingGroupId));
-    const debitAccount = v.kind === 'advance' ? group?.prepaymentsAccountId : group?.payablesAccountId;
+    const [advanceForPurpose] = v.kind === 'advance' && v.advanceId !== null ? await tx.select({ purpose: vendorAdvancePayments.purpose }).from(vendorAdvancePayments).where(eq(vendorAdvancePayments.id, v.advanceId)) : [];
+    const debitAccount = v.kind === 'advance' ? await advanceAssetAccount(tx, ctx.companyId, advanceForPurpose?.purpose ?? 'goods', group?.prepaymentsAccountId ?? null) : group?.payablesAccountId;
     if (debitAccount === null || debitAccount === undefined) throw new FinanceError('POSTING_GROUP', v.kind === 'advance' ? 'The vendor’s posting group has no prepayments account for advances.' : 'The vendor’s posting group has no payables account.');
     const lines = await tx.select().from(vendorPaymentVoucherLines).where(eq(vendorPaymentVoucherLines.voucherId, id));
     const invoices = lines.length === 0 ? [] : await tx.select().from(purchaseInvoices).where(inArray(purchaseInvoices.id, lines.map((l) => l.purchaseInvoiceId)));
     const cents = toCents(v.amount);
-    const description = describePayment(v.kind, vendor.legalName, invoices.map((i) => i.vendorInvoiceNo));
+    const [advanceDoc] = v.kind === 'advance' && v.advanceId !== null ? await tx.select({ number: vendorAdvancePayments.number }).from(vendorAdvancePayments).where(eq(vendorAdvancePayments.id, v.advanceId)) : [];
+    const description = `${describePayment(v.kind, vendor.legalName, invoices.map((i) => i.vendorInvoiceNo))}${advanceDoc?.number == null ? '' : ` (${advanceDoc.number})`}`;
     // What the payment settles was fixed when it was approved: cash out, tax withheld, discount taken, leftover closed.
     const discountCents = toCents(v.discountAmount);
     const withholdingCents = toCents(v.withholdingAmount);
@@ -761,7 +782,7 @@ export class VendorPaymentService {
       const [code] = await tx.select({ name: withholdingCodes.name, rate: withholdingCodes.ratePercent }).from(withholdingCodes).innerJoin(vendors, eq(vendors.withholdingCodeId, withholdingCodes.id)).where(eq(vendors.id, v.vendorId));
       const certId = randomUUID();
       const { number: certNo } = await this.numbering.assign('withholding_certificate', { companyId: ctx.companyId, branchId: null, date: input.paidOn, document: { kind: 'withholding_certificate', id: certId } }, tx);
-      await tx.insert(withholdingCertificates).values({ id: certId, companyId: ctx.companyId, number: certNo, vendorId: v.vendorId, voucherId: id, paidOn: input.paidOn, period: input.paidOn.slice(0, 7), codeName: code?.name ?? 'Withholding tax', ratePercent: code?.rate ?? '0.01', baseAmount: fromCents(lines.reduce((n, l) => n + toCents(l.withholdingBase), 0)), amount: fromCents(withholdingCents), currency: v.currency, createdBy: ctx.actor.id });
+      await tx.insert(withholdingCertificates).values({ id: certId, companyId: ctx.companyId, number: certNo, vendorId: v.vendorId, voucherId: id, paidOn: input.paidOn, period: input.paidOn.slice(0, 7), codeName: code?.name ?? 'Withholding tax', ratePercent: code?.rate ?? '0.01', baseAmount: fromCents(lines.length === 0 ? Math.round((withholdingCents * 100) / Number(code?.rate ?? '1')) : lines.reduce((n, l) => n + toCents(l.withholdingBase), 0)), amount: fromCents(withholdingCents), currency: v.currency, createdBy: ctx.actor.id });
     }
     if (v.kind === 'advance' && v.advanceId !== null) await this.advances.payIn(tx, ctx.companyId, v.advanceId, id, now);
     await tx.update(vendorPaymentVouchers).set({ status: 'paid', paidBy: ctx.actor.id, paidAt: now, paidOn: input.paidOn, paymentReference: reference.slice(0, 120), registerId, ledgerEntryId: entryId, rate, fxRegisterId, fxDifference: fromCents(gainCents), updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
@@ -889,8 +910,14 @@ export class VendorPaymentService {
       if (cents <= 0) throw new FinanceError('NOTHING_TO_APPLY', 'The advance has nothing left to apply, or the invoice has nothing left to pay.');
       const [vendor] = await tx.select().from(vendors).where(eq(vendors.id, inv.p.vendorId));
       const [group] = vendor?.postingGroupId == null ? [] : await tx.select().from(vendorPostingGroups).where(eq(vendorPostingGroups.id, vendor.postingGroupId));
-      if (group?.payablesAccountId == null || group.prepaymentsAccountId == null) throw new FinanceError('POSTING_GROUP', 'The vendor’s posting group needs a payables and a prepayments account.');
+      if (group?.payablesAccountId == null) throw new FinanceError('POSTING_GROUP', 'The vendor’s posting group needs a payables account.');
+      if (adv.purpose === 'service') throw new FinanceError('SERVICE_ADVANCE', 'An advance for a service is charged to expense month by month, not set against an invoice.');
+      const assetAccount = await advanceAssetAccount(tx, ctx.companyId, adv.purpose, group.prepaymentsAccountId);
       const today = businessDate(now);
+      const [fs] = await tx.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, ctx.companyId));
+      const foreign = fs !== undefined && inv.p.currency !== fs.base;
+      // An advance in another currency was booked at the rate of the day it was paid, so it is cleared at that rate; the invoice was booked at its own.
+      const rate = foreign ? advEntry.rate : '1';
       const { registerId } = await this.engine.post(
         {
           companyId: ctx.companyId,
@@ -898,13 +925,13 @@ export class VendorPaymentService {
           postingDate: today,
           documentType: 'vendor_advance_application',
           documentNo: inv.p.number,
-          description: `${vendor?.legalName ?? ''}: advance set against ${inv.p.vendorInvoiceNo}`,
+          description: `${vendor?.legalName ?? ''}: advance${adv.number === null ? '' : ` ${adv.number}`} set against ${inv.p.vendorInvoiceNo}`,
           currency: inv.p.currency,
-          rate: '1',
-          rateSource: 'base',
+          rate,
+          rateSource: foreign ? 'rate_table' : 'base',
           lines: [
             { accountId: group.payablesAccountId, debit: fromCents(cents), credit: '0', description: `Advance applied to ${inv.p.vendorInvoiceNo}`, sourceLedger: 'vendor', sourceEntryId: inv.p.vendorId },
-            { accountId: group.prepaymentsAccountId, debit: '0', credit: fromCents(cents), description: `Advance applied to ${inv.p.vendorInvoiceNo}`, sourceLedger: 'vendor', sourceEntryId: inv.p.vendorId },
+            { accountId: assetAccount, debit: '0', credit: fromCents(cents), description: `Advance applied to ${inv.p.vendorInvoiceNo}`, sourceLedger: 'vendor', sourceEntryId: inv.p.vendorId },
           ],
           chainKey: 'general',
           origin: ctx.origin,
@@ -915,6 +942,40 @@ export class VendorPaymentService {
         tx,
       );
       await this.ledger.apply(tx, { companyId: ctx.companyId, vendorId: inv.p.vendorId, creditEntryId: advEntry.id, invoiceEntryId: invEntry.id, amountCents: cents, postingDate: today, entryType: 'advance_application', registerId, createdBy: ctx.actor.id });
+      if (foreign) {
+        // Payables were carried at the invoice's rate and cleared at the advance's: the difference is the realised exchange gain or loss.
+        const gainCents = settlementGain(cents, invEntry.rate, advEntry.rate);
+        if (gainCents !== 0) {
+          const gain = gainCents > 0;
+          const account = gain ? group.fxGainAccountId : group.fxLossAccountId;
+          if (account === null) throw new FinanceError('POSTING_GROUP', `The vendor’s posting group has no exchange ${gain ? 'gain' : 'loss'} account. Choose one in the ordering rules.`);
+          const amount = fromCents(Math.abs(gainCents));
+          await this.engine.post(
+            {
+              companyId: ctx.companyId,
+              idempotencyKey: `advance-application-fx:${adv.id}:${inv.p.id}`,
+              postingDate: today,
+              documentType: 'advance_application_fx',
+              documentNo: inv.p.number,
+              description: `Exchange ${gain ? 'gain' : 'loss'} on applying advance ${adv.number ?? ''} to ${inv.p.vendorInvoiceNo}`.slice(0, 200),
+              currency: fs.base,
+              rate: '1',
+              rateSource: 'base',
+              lines: [
+                { accountId: gain ? group.payablesAccountId : account, debit: amount, credit: '0', description: gain ? 'Liability booked at a higher rate than the advance cost' : 'Exchange loss on applying an advance', ...(gain ? { sourceLedger: 'vendor' as const, sourceEntryId: inv.p.vendorId } : {}) },
+                { accountId: gain ? account : group.payablesAccountId, debit: '0', credit: amount, description: gain ? 'Exchange gain on applying an advance' : 'Liability booked at a lower rate than the advance cost', ...(gain ? {} : { sourceLedger: 'vendor' as const, sourceEntryId: inv.p.vendorId }) },
+              ],
+              chainKey: 'general',
+              origin: ctx.origin,
+              source: { type: 'vendor_advance_application', id: adv.id },
+              postedBy: 'engine',
+            },
+            ENGINE,
+            tx,
+          );
+        }
+      }
+      await tx.update(vendorAdvancePayments).set({ recovered: sql`${vendorAdvancePayments.recovered} + ${fromCents(cents)}::numeric` }).where(eq(vendorAdvancePayments.id, adv.id));
       if (advOpen - cents === 0) await this.advances.appliedIn(tx, ctx.companyId, adv.id, now);
       await this.event(tx, ctx.actor, voucher.id, 'advance_applied', null, null, { data: { invoice: inv.p.number, amount: fromCents(cents), registerId } });
       return { appliedCents: cents };
@@ -979,11 +1040,12 @@ export class VendorPaymentService {
   /** The vendor and advance a new voucher starts from when it is opened from the order's advance payment card; only an approved advance of this company qualifies. */
   async prefillAdvance(companyId: string, advanceId: string) {
     const [row] = await this.db
-      .select({ vendorId: vendorAdvancePayments.vendorId, vendorName: vendors.legalName, advanceId: vendorAdvancePayments.id })
+      .select({ vendorId: vendorAdvancePayments.vendorId, vendorName: vendors.legalName, advanceId: vendorAdvancePayments.id, number: vendorAdvancePayments.number, amount: vendorAdvancePayments.amount, currency: vendorAdvancePayments.currency, reason: vendorAdvancePayments.reason, orderNumber: purchaseOrders.number })
       .from(vendorAdvancePayments)
       .innerJoin(vendors, eq(vendors.id, vendorAdvancePayments.vendorId))
+      .leftJoin(purchaseOrders, eq(purchaseOrders.id, vendorAdvancePayments.poId))
       .where(and(eq(vendorAdvancePayments.companyId, companyId), eq(vendorAdvancePayments.id, advanceId), eq(vendorAdvancePayments.status, 'approved')));
-    return row ?? null;
+    return row?.vendorId == null ? null : { ...row, vendorId: row.vendorId };
   }
 
   private async names(ids: readonly (string | null)[]): Promise<Map<string, string>> {
@@ -1050,8 +1112,8 @@ export class VendorPaymentService {
       createdName: who(v.createdBy),
       approvedName: who(v.approvedBy),
       paidName: who(v.paidBy),
-      payeeLines: payeeLines.map((x) => ({ id: x.l.id, sourceType: x.l.sourceType, description: x.l.description, amount: x.l.amount, glAccountId: x.l.glAccountId, account: `${x.accountNo} ${x.accountName}` })),
-      advance: adv === undefined ? null : { id: adv.a.id, orderNumber: adv.poNumber ?? '', amount: adv.a.amount, reason: adv.a.reason },
+      payeeLines: payeeLines.map((x) => ({ id: x.l.id, sourceType: x.l.sourceType, sourceId: x.l.sourceId, description: x.l.description, amount: x.l.amount, glAccountId: x.l.glAccountId, account: `${x.accountNo} ${x.accountName}` })),
+      advance: adv === undefined ? null : { id: adv.a.id, number: adv.a.number, orderNumber: adv.poNumber ?? '', amount: adv.a.amount, reason: adv.a.reason },
       lines: lines.map((x) => ({ purchaseInvoiceId: x.l.purchaseInvoiceId, number: x.number, vendorInvoiceNo: x.vendorInvoiceNo, invoiceTotal: x.total, amount: x.l.amount, closeRemainder: x.l.closeRemainder, discount: x.l.discount, tolerance: x.l.tolerance, withholding: x.l.withholding })),
       events: events.map((e) => ({ id: e.id, event: e.event, reason: e.reasonText, at: e.createdAt.toISOString(), who: who(e.actorId) })),
     };

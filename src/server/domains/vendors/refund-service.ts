@@ -8,6 +8,7 @@ import {
   financeSettings,
   paymentMethods,
   users,
+  vendorAdvancePayments,
   vendorLedgerEntries,
   vendorPaymentVouchers,
   vendorPostingGroups,
@@ -23,6 +24,7 @@ import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '@/server/domains/finance/engine';
 import { UnreconciledReceipts } from '@/server/domains/finance/receivables/unreconciled-receipts';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
+import { advanceAssetAccount, advanceOfLedgerEntry } from './advance-accounts';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
@@ -129,7 +131,8 @@ export class VendorRefundService {
       if (vendor === undefined) throw new FinanceError('NOT_FOUND', 'The vendor does not exist.');
       if (vendor.postingGroupId === null) throw new FinanceError('POSTING_GROUP', `${vendor.legalName} has no posting group.`);
       const [group] = await tx.select().from(vendorPostingGroups).where(eq(vendorPostingGroups.id, vendor.postingGroupId));
-      const credited = r.creditKind === 'advance' ? group?.prepaymentsAccountId : group?.payablesAccountId;
+      const refundedAdvance = r.creditKind === 'advance' ? await advanceOfLedgerEntry(tx, r.creditEntryId) : undefined;
+      const credited = r.creditKind === 'advance' ? await advanceAssetAccount(tx, ctx.companyId, refundedAdvance?.purpose ?? 'goods', group?.prepaymentsAccountId ?? null) : group?.payablesAccountId;
       if (credited === null || credited === undefined) throw new FinanceError('POSTING_GROUP', r.creditKind === 'advance' ? 'The vendor’s posting group has no prepayments account.' : 'The vendor’s posting group has no payables account.');
       const [fs] = await tx.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, ctx.companyId));
       if (fs?.base !== r.currency) throw new FinanceError('FOREIGN_CURRENCY', 'Refunds in another currency than the books’ own are not supported yet.');
@@ -171,6 +174,12 @@ export class VendorRefundService {
       }
       await tx.update(vendorRefunds).set({ status: 'posted', number, reference: receipt.reference.trim().slice(0, 120), receivedOn: receipt.receivedOn, postedBy: ctx.actor.id, postedAt: now, registerId, ledgerEntryId: entryId, bankLedgerEntryId: bank?.id ?? null, updatedAt: now }).where(eq(vendorRefunds.id, id));
       await this.event(tx, ctx, id, 'posted', { data: { number, reference: receipt.reference.trim(), registerId } });
+      if (r.creditKind === 'advance') {
+        // An advance whose whole balance has come back is closed as refunded, and the advance document says so.
+        const [left] = await tx.select({ remaining: vendorLedgerEntries.remainingAmount }).from(vendorLedgerEntries).where(eq(vendorLedgerEntries.id, r.creditEntryId));
+        const [paidBy] = await tx.select({ id: vendorPaymentVouchers.id }).from(vendorPaymentVouchers).where(eq(vendorPaymentVouchers.ledgerEntryId, r.creditEntryId));
+        if (left !== undefined && paidBy !== undefined && toCents(Number(left.remaining).toFixed(2)) === 0) await tx.update(vendorAdvancePayments).set({ status: 'refunded', updatedAt: now }).where(and(eq(vendorAdvancePayments.voucherId, paidBy.id), eq(vendorAdvancePayments.status, 'paid')));
+      }
       return { number, registerId, vendorId: r.vendorId, amount: r.amount, currency: r.currency, reference: receipt.reference.trim() };
     });
     await this.notify?.refundRecorded(done.vendorId, done.number, done.amount, done.currency, done.reference);

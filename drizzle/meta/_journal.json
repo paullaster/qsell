@@ -2087,6 +2087,41 @@
       "when": 1797738241049,
       "tag": "0297_payee_paid_check",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797756491207,
+      "tag": "0298_advance_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1797766031541,
+      "tag": "0299_advance_block_and_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1797767302941,
+      "tag": "0300_order_deposit_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797767807939,
+      "tag": "0301_advance_purpose",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1797770442682,
+      "tag": "0302_staff_payment_use",
+      "breakpoints": true
     }
   ]
 }

@@ -12250,6 +12250,20 @@ export const vendorSettings = pgTable('vendor_settings', {
     .default('0'),
   /** A payment to the same payee, for the same amount and currency, within this many days of an earlier one is refused unless someone allowed overrides it. 0 turns it off. */
   paymentDuplicateDays: integer('payment_duplicate_days').notNull().default(30),
+  /** The asset account that holds money paid to staff as an advance until it is recovered or retired. Needed before a staff advance can be paid. */
+  staffAdvanceAccountId: uuid('staff_advance_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+  /** The most one salary advance may be, and the most one expense advance may be. 0 turns a limit off. */
+  advanceSalaryLimit: numeric('advance_salary_limit', { precision: 14, scale: 2 }).notNull().default('0'),
+  advanceExpenseLimit: numeric('advance_expense_limit', { precision: 14, scale: 2 }).notNull().default('0'),
+  /** How many days after it is paid an expense advance must be accounted for. */
+  advanceRetireDays: integer('advance_retire_days').notNull().default(14),
+  /** A new advance is refused to a person or supplier who still holds an earlier one this many days after it was paid. 0 turns it off. */
+  advanceBlockDays: integer('advance_block_days').notNull().default(0),
+  /** Where a paid advance for a service is held until it is expensed month by month, and where a paid advance for a capital asset is held until the asset is ready. Needed before such an advance can be paid. */
+  prepaidExpenseAccountId: uuid('prepaid_expense_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+  capitalAdvanceAccountId: uuid('capital_advance_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+  /** How an advance is approved: 'own_and_voucher' (the advance is approved, then its payment voucher) or 'voucher_only' (the payment voucher is the only approval). */
+  advanceApprovalMode: text('advance_approval_mode').$type<'own_and_voucher' | 'voucher_only'>().notNull().default('own_and_voucher'),
   /** A payment may close a leftover on an invoice of no more than this, as tolerance. 0 turns it off. */
   /** A vendor's invoice with tax on it must carry its eTIMS invoice number before it can be sent, so the input tax can be claimed. */
   requireEtimsForTax: boolean('require_etims_for_tax').notNull().default(false),
@@ -12301,6 +12315,9 @@ export const purchaseOrders = pgTable(
     internalNotes: text('internal_notes'),
     /** Only someone with the flag permission sets it; it is approved with the order. */
     requiresAdvancePayment: boolean('requires_advance_payment').notNull().default(false),
+    /** How much of the order the advance is asked for: a share of the order total or a fixed amount. Blank when no rule is set. */
+    advanceBasis: text('advance_basis').$type<'' | 'percent' | 'fixed'>().notNull().default(''),
+    advanceValue: numeric('advance_value', { precision: 14, scale: 2 }).notNull().default('0'),
     /** Raised without a request for quotation, with the reason. */
     noRfq: boolean('no_rfq').notNull().default(false),
     noRfqReason: text('no_rfq_reason'),
@@ -12338,6 +12355,7 @@ export const purchaseOrders = pgTable(
       sql`${t.status} IN ('draft','pending_approval','approved','sent','confirmed','amendment_pending','partially_received','received','partially_invoiced','invoiced','closed','cancelled')`,
     ),
     check('purchase_orders_no_rfq_chk', sql`NOT ${t.noRfq} OR ${t.noRfqReason} IS NOT NULL`),
+    check('purchase_orders_advance_rule_chk', sql`${t.advanceBasis} IN ('','percent','fixed') AND (${t.advanceBasis} = '' OR ${t.advanceValue} > 0) AND (${t.advanceBasis} <> 'percent' OR ${t.advanceValue} <= 100)`),
     // Writer and approver being one person is guarded by the trigger purchase_orders_approver_guard (0291), which reads the company's setting.
   ],
 );
@@ -12462,7 +12480,16 @@ export const purchaseOrderEvents = pgTable(
   (t) => [index('purchase_order_events_po_idx').on(t.poId, t.id)],
 );
 
-/** The document that lets money go out as an advance. A payment voucher must reference it (V-7). */
+/** What an advance is for: it decides who is paid and how it is cleared. */
+export type AdvanceKind = 'supplier' | 'salary' | 'expense';
+/** How a part of a staff advance was cleared. */
+export type AdvanceRecoveryKind = 'instalment' | 'receipt' | 'cash' | 'write_off';
+
+/**
+ * An advance payment: money paid out before the thing it pays for has happened. A Finance document with its own number. A supplier
+ * advance is tied to an order and is paid and applied through the supplier modules; a salary or expense advance is paid to a member of
+ * staff through a payment voucher and cleared by recoveries.
+ */
 export const vendorAdvancePayments = pgTable(
   'vendor_advance_payments',
   {
@@ -12470,14 +12497,31 @@ export const vendorAdvancePayments = pgTable(
     companyId: uuid('company_id')
       .notNull()
       .references(() => companySettings.id, { onDelete: 'cascade' }),
-    poId: uuid('po_id')
-      .notNull()
-      .references(() => purchaseOrders.id, { onDelete: 'restrict' }),
-    vendorId: uuid('vendor_id')
-      .notNull()
-      .references(() => vendors.id, { onDelete: 'restrict' }),
+    number: text('number'),
+    kind: text('kind').$type<AdvanceKind>().notNull().default('supplier'),
+    poId: uuid('po_id').references(() => purchaseOrders.id, { onDelete: 'restrict' }),
+    vendorId: uuid('vendor_id').references(() => vendors.id, { onDelete: 'restrict' }),
+    /** What a supplier advance is for: goods on an order, a service that is used up month by month, or a capital asset. */
+    purpose: text('purpose').$type<'goods' | 'service' | 'capital'>().notNull().default('goods'),
+    /** A service advance: how many months it is spread over, from which day, and the expense account each month is charged to. */
+    serviceMonths: integer('service_months'),
+    serviceStartsOn: date('service_starts_on', { mode: 'string' }),
+    expenseAccountId: uuid('expense_account_id').references(() => glAccounts.id, { onDelete: 'restrict' }),
+    /** For a salary or expense advance, the member of staff paid. */
+    payeeType: text('payee_type').notNull().default('vendor'),
+    payeeRef: text('payee_ref'),
+    payeeName: text('payee_name'),
+    /** What the advance was started from, when it was started from something: an order, a bill, a pay run, a claim. */
+    sourceType: text('source_type'),
+    sourceId: text('source_id'),
     status: text('status').$type<AdvancePaymentStatus>().notNull().default('draft'),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    /** How much has been recovered or accounted for so far. */
+    recovered: numeric('recovered', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** A salary advance: how many pay periods it is taken back over. */
+    instalments: integer('instalments'),
+    /** An expense advance: the day by which it must be accounted for, set when it is paid. */
+    deadline: date('deadline', { mode: 'string' }),
     currency: text('currency').notNull(),
     dueDate: date('due_date', { mode: 'string' }),
     reason: text('reason').notNull(),
@@ -12496,20 +12540,94 @@ export const vendorAdvancePayments = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    // One live advance document per order.
+    // One live advance document per order, unless the company allows stage payments (then the service enforces the order total).
     uniqueIndex('vendor_advance_payments_live_uidx')
       .on(t.poId)
-      .where(sql`${t.status} IN ('draft','pending_approval','approved','paid')`),
+      .where(sql`${t.status} IN ('draft','pending_approval','approved','paid') AND ${t.kind} = 'supplier'`),
+    uniqueIndex('vendor_advance_payments_number_uidx').on(t.companyId, t.number),
     index('vendor_advance_payments_company_idx').on(t.companyId, t.status),
+    index('vendor_advance_payments_created_idx').on(t.companyId, t.createdAt, t.id),
+    index('vendor_advance_payments_payee_idx').on(t.companyId, t.payeeRef),
     check(
       'vendor_advance_payments_status_chk',
       sql`${t.status} IN ('draft','pending_approval','approved','paid','applied','refunded','written_off','cancelled')`,
     ),
+    check('vendor_advance_payments_kind_chk', sql`${t.kind} IN ('supplier','salary','expense')`),
+    check(
+      'vendor_advance_payments_payee_chk',
+      sql`(${t.kind} = 'supplier' AND ${t.poId} IS NOT NULL AND ${t.vendorId} IS NOT NULL AND ${t.payeeType} = 'vendor') OR (${t.kind} <> 'supplier' AND ${t.poId} IS NULL AND ${t.vendorId} IS NULL AND ${t.payeeType} = 'employee' AND ${t.payeeRef} IS NOT NULL AND ${t.payeeName} IS NOT NULL)`,
+    ),
+    check(
+      'vendor_advance_payments_purpose_chk',
+      sql`${t.purpose} IN ('goods','service','capital') AND (${t.purpose} = 'goods' OR ${t.kind} = 'supplier') AND ((${t.purpose} = 'service' AND ${t.serviceMonths} BETWEEN 1 AND 120 AND ${t.serviceStartsOn} IS NOT NULL AND ${t.expenseAccountId} IS NOT NULL) OR (${t.purpose} <> 'service' AND ${t.serviceMonths} IS NULL AND ${t.serviceStartsOn} IS NULL AND ${t.expenseAccountId} IS NULL))`,
+    ),
     check('vendor_advance_payments_amount_chk', sql`${t.amount} > 0`),
+    check('vendor_advance_payments_recovered_chk', sql`${t.recovered} >= 0 AND ${t.recovered} <= ${t.amount}`),
     check(
       'vendor_advance_payments_approver_chk',
       sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
     ),
+  ],
+);
+
+/** One step in clearing a staff advance: pay taken from salary, a receipt, cash handed back, or a write-off. Append-only. */
+export const advanceRecoveries = pgTable(
+  'advance_recoveries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    advanceId: uuid('advance_id')
+      .notNull()
+      .references(() => vendorAdvancePayments.id, { onDelete: 'restrict' }),
+    kind: text('kind').$type<AdvanceRecoveryKind>().notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    postingDate: date('posting_date', { mode: 'string' }).notNull(),
+    description: text('description').notNull(),
+    /** The account debited: an expense for a receipt or a write-off, salaries payable for an instalment, a bank or cash account for cash. */
+    glAccountId: uuid('gl_account_id')
+      .notNull()
+      .references(() => glAccounts.id, { onDelete: 'restrict' }),
+    bankAccountId: uuid('bank_account_id').references(() => bankAccounts.id, { onDelete: 'restrict' }),
+    reference: text('reference'),
+    registerId: uuid('register_id').notNull(),
+    createdBy: text('created_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('advance_recoveries_advance_idx').on(t.advanceId, t.createdAt),
+    check('advance_recoveries_amount_chk', sql`${t.amount} > 0`),
+    check('advance_recoveries_kind_chk', sql`${t.kind} IN ('instalment','receipt','cash','write_off')`),
+  ],
+);
+
+export type AdvanceRecoveryRow = typeof advanceRecoveries.$inferSelect;
+
+/** One month of a service advance charged to its expense account. Rows are made when the advance is paid; each is posted once, on or after its day. */
+export const advanceAmortisations = pgTable(
+  'advance_amortisations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    advanceId: uuid('advance_id')
+      .notNull()
+      .references(() => vendorAdvancePayments.id, { onDelete: 'restrict' }),
+    dueOn: date('due_on', { mode: 'string' }).notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    status: text('status').$type<'pending' | 'posted' | 'cancelled'>().notNull().default('pending'),
+    registerId: uuid('register_id'),
+    postedAt: timestamp('posted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('advance_amortisations_day_uidx').on(t.advanceId, t.dueOn),
+    index('advance_amortisations_due_idx').on(t.status, t.dueOn),
+    check('advance_amortisations_status_chk', sql`${t.status} IN ('pending','posted','cancelled')`),
+    check('advance_amortisations_amount_chk', sql`${t.amount} > 0`),
+    check('advance_amortisations_posted_chk', sql`(${t.status} = 'posted') = (${t.registerId} IS NOT NULL)`),
   ],
 );
 

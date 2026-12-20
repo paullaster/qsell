@@ -93,7 +93,7 @@ test.describe('approving, sending and confirming', () => {
       await signInAsVendor(v, vendor);
       await v.getByRole('link', { name: 'Purchase orders', exact: true }).click();
       await expect(v.getByRole('heading', { name: 'Purchase orders', level: 2 })).toBeVisible({ timeout: 60_000 });
-      await expect(v.getByText('Please confirm')).toBeVisible({ timeout: 30_000 });
+      await expect(v.getByText('To confirm', { exact: true })).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(v);
       await v.getByRole('link', { name: /PO-\d{4}-\d{5}/ }).click();
       await expect(v.getByRole('heading', { name: /Order PO-/, level: 2 })).toBeVisible({ timeout: 60_000 });
@@ -143,12 +143,16 @@ test.describe('advance payment', () => {
     const vendor = makeVendor(tag, 'approved');
     const po = makePo(tag, vendor.vendorId, 'advance_pending');
     await open(page, `/admin/vendors/orders/${po.poId ?? ''}`, /PO-/);
-    const advance = page.getByRole('region', { name: 'Advance payment' });
-    await expect(advance.getByText('Waiting for approval')).toBeVisible({ timeout: 60_000 });
-    await advance.getByRole('button', { name: 'Approve the advance' }).click();
-    await expect(page.getByText('The advance payment is approved.')).toBeVisible({ timeout: 30_000 });
-    await expect(advance.getByText('Approved, to be paid')).toBeVisible({ timeout: 30_000 });
-    await expect(advance.getByRole('form', { name: 'Ask for an advance payment' })).toHaveCount(0);
+    // The order shows only that the advance exists; it is approved on the advance itself, in Finance.
+    const table = page.getByRole('region', { name: 'Advance payments' });
+    await expect(table.getByText('Waiting for approval')).toBeVisible({ timeout: 60_000 });
+    await expect(table.getByRole('link', { name: 'New advance' })).toHaveCount(0);
+    await table.getByRole('link', { name: /^ADV-\d{4}-\d{5}/ }).click();
+    await expect(page.getByRole('heading', { name: /^ADV-\d{4}-\d{5}/, level: 2 })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(page.getByText('Approved.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Approved, to be paid').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('link', { name: 'Pay with a voucher' })).toBeVisible();
     await noHorizontalScroll(page);
 
     const w = await signedOutPage(browser, testInfo);
@@ -168,18 +172,23 @@ test.describe('advance payment', () => {
     const vendor = makeVendor(tag, 'approved');
     const po = makePo(tag, vendor.vendorId, 'sent_flagged');
     await open(page, `/admin/vendors/orders/${po.poId ?? ''}`, /PO-/);
-    const form = page.getByRole('form', { name: 'Ask for an advance payment' });
-    await form.getByLabel('Advance amount').fill('9999');
-    await form.getByLabel('Why an advance').fill('Deposit to start work');
-    await form.getByRole('button', { name: 'Write the advance payment' }).click();
+    await page.getByRole('region', { name: 'Advance payments' }).getByRole('link', { name: 'New advance' }).click();
+    const dialog = page.getByRole('dialog', { name: 'New advance payment' });
+    await expect(dialog.getByText(vendor.legalName)).toBeVisible({ timeout: 60_000 });
+    await dialog.getByLabel(/^Amount/).fill('9999');
+    await dialog.getByLabel('What it is for').fill('Deposit to start work');
+    await dialog.getByRole('button', { name: 'Save as a draft' }).click();
     await expect(page.getByText(/An advance cannot be more than 4890\.00/)).toBeVisible({ timeout: 30_000 });
-    await form.getByLabel('Advance amount').fill('1000');
-    await form.getByRole('button', { name: 'Write the advance payment' }).click();
-    await expect(page.getByText('The advance payment document was written.')).toBeVisible({ timeout: 30_000 });
-    const advance = page.getByRole('region', { name: 'Advance payment' });
-    await advance.getByRole('button', { name: 'Send for approval' }).click();
-    await expect(advance.getByText('Waiting for approval')).toBeVisible({ timeout: 30_000 });
-    await expect(advance.getByRole('button', { name: 'Approve the advance' })).toHaveCount(0);
+    await dialog.getByLabel(/^Amount/).fill('1000');
+    await dialog.getByRole('button', { name: 'Save as a draft' }).click();
+    // It returns to the order, which now lists the advance.
+    await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+    const table = page.getByRole('region', { name: 'Advance payments' });
+    await expect(table.getByRole('link', { name: /^ADV-\d{4}-\d{5}/ })).toBeVisible({ timeout: 30_000 });
+    await table.getByRole('link', { name: /^ADV-\d{4}-\d{5}/ }).click();
+    await page.getByRole('button', { name: 'Send for approval' }).click();
+    await expect(page.getByText('Waiting for approval').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
 });
 

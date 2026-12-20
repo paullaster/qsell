@@ -6,7 +6,8 @@ import { drizzleDb } from '@/server/db/drizzle/client';
 import { withAfterCommit } from '../after-commit';
 import { approverGroups, roles, users } from '@/server/db/drizzle/schema';
 import { AccessDeniedError } from '@/server/domains/access-control/engine';
-import { requirePermission } from '@/server/domains/access-control/guard';
+import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
+import type { BuiltInPendingItem } from './built-in-pending';
 import { getContainer } from '@/server/di/container';
 import { ReasonError } from '../reason-codes/service';
 import { isMalformedId, NO_SUCH_RECORD } from '@/server/domains/settings/errors';
@@ -884,4 +885,12 @@ export async function sweepOverdueNowAction(): Promise<
     revalidateSettings();
   }
   return result;
+}
+
+/** Documents waiting for approval that no workflow holds, for the kinds the signed-in person may approve. They are decided on their own screens. */
+export async function builtInPendingAction(): Promise<ApprovalResult<{ items: (BuiltInPendingItem & { mine: boolean })[] }>> {
+  return run('approvals:act', async ({ userId, companyId }) => {
+    const items = await getContainer().builtInPending.list(companyId, async (permission) => await canPermission(permission as PermissionKey));
+    return { items: items.map((i) => ({ ...i, mine: i.requestedBy === userId })) };
+  });
 }

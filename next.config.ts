@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
     const settings: [string, string][] = ['registers', 'offline-selling', 'partial-billing'].map(
       (name) => [`/admin/settings/${name}`, `/admin/settings/sales/${name}`],
     );
+    settings.push(['/admin/finance/advances/rules', '/admin/settings/finance/advance-payments']);
     const reports: [string, string][] = [
       ['/admin/finance/trial-balance', '/admin/reports/trial-balance'],
       ['/admin/finance/receivables/ageing', '/admin/reports/receivables-ageing'],

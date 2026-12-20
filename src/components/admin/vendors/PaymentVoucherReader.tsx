@@ -104,7 +104,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
 
   return (
     <section className="space-y-4" aria-label="Payment voucher">
-      <PageHeader title={`Payment voucher ${v.number ?? '(draft)'}`} actions={<>{v.number === null ? null : <a href={`/api/admin/payment-vouchers/${v.id}/print?inline=1`} target="_blank" rel="noreferrer" className={`${buttonClass} gap-1.5`}><Printer className="size-4" aria-hidden />Print voucher</a>}{v.status === 'paid' ? <a href={`/api/admin/payment-vouchers/${v.id}/print?mode=remittance&inline=1`} target="_blank" rel="noreferrer" className={buttonClass}>Remittance advice</a> : null}<Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link></>} />
+      <PageHeader title={v.number === null ? 'Payment voucher' : `Payment voucher ${v.number}`} actions={<>{v.number === null ? null : <a href={`/api/admin/payment-vouchers/${v.id}/print?inline=1`} target="_blank" rel="noreferrer" className={`${buttonClass} gap-1.5`}><Printer className="size-4" aria-hidden />Print voucher</a>}{v.status === 'paid' ? <a href={`/api/admin/payment-vouchers/${v.id}/print?mode=remittance&inline=1`} target="_blank" rel="noreferrer" className={buttonClass}>Remittance advice</a> : null}<Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link></>} />
       <Message notice={notice} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
@@ -182,7 +182,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Section title="What is paid">
-          {found.advance === null ? null : <p className="text-sm text-fg">Advance for order <span className="font-semibold">{found.advance.orderNumber}</span>: {found.advance.reason}</p>}
+          {found.advance === null ? null : <p className="text-sm text-fg">{found.advance.number === null ? 'Advance' : <Link href={`/admin/finance/advances/${found.advance.id}`} className="font-semibold underline underline-offset-2">Advance {found.advance.number}</Link>} for order <span className="font-semibold">{found.advance.orderNumber}</span>: {found.advance.reason}</p>}
           {found.lines.length === 0 ? null : (
             <ul className="divide-y divide-line text-sm" aria-label="Invoices paid">
               {found.lines.map((l) => (
@@ -197,7 +197,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
             <ul className="divide-y divide-line text-sm" aria-label="Lines paid">
               {found.payeeLines.map((l) => (
                 <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                  <span className="min-w-0"><span className="font-semibold text-fg-strong">{l.description}</span> <span className="text-xs text-fg-muted">charged to {l.account}</span></span>
+                  <span className="min-w-0"><span className="font-semibold text-fg-strong">{l.sourceType === 'advance_payment' && l.sourceId !== null ? <Link href={`/admin/finance/advances/${l.sourceId}`} className="underline underline-offset-2">{l.description}</Link> : l.description}</span> <span className="text-xs text-fg-muted">charged to {l.account}</span></span>
                   <span className="font-semibold tabular-nums">{money(l.amount)}</span>
                 </li>
               ))}

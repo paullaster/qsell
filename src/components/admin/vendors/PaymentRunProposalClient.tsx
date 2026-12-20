@@ -58,7 +58,7 @@ export function PaymentRunProposalClient({ today }: { today: string }) {
       <Message notice={notice} />
       <form className={`${cardClass} space-y-3`} aria-label="What to pay" onSubmit={(e) => { e.preventDefault(); void suggest(); }}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ChoicePicker label="How it will be paid" source="vendor-payment-methods" choice={method} onChoice={(c) => { setMethod(c); setProposal(null); }} placeholder="Choose a way of paying" />
+          <ChoicePicker label="How it will be paid" emptyMessage="No way of paying is set up for vendors yet. Switch on paying vendors for a payment method that has an open bank account." listHref="/admin/settings/payments" listLabel="Open payment methods" source="vendor-payment-methods" choice={method} onChoice={(c) => { setMethod(c); setProposal(null); }} placeholder="Choose a way of paying" />
           <Field id={`${uid}-due`} label="Pay invoices due on or before"><input id={`${uid}-due`} type="date" value={dueOn} onChange={(e) => { setDueOn(e.target.value); setProposal(null); }} className={fieldClass} /></Field>
           <ChoicePicker label="Only this vendor (optional)" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => { setVendor(c); setProposal(null); }} placeholder="All vendors" />
           <div className="grid grid-cols-2 gap-3">

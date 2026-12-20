@@ -79,7 +79,7 @@ function Detail({ view }: { view: View }) {
       {view.requiresAdvancePayment ? (
         <section className={cardClass} aria-label="Advance payment">
           <h2 className="text-sm font-bold text-fg-strong">Advance payment</h2>
-          {view.advance === null ? <p className="mt-1 text-sm text-fg-muted">This order needs an advance payment. It has not been approved yet.</p> : <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg">{view.advance.amount} {view.currency}{view.advance.dueDate === null ? '' : `, due ${view.advance.dueDate}`}<Chip tone={ADVANCE_STATUS[view.advance.status]?.tone ?? 'gray'}>{ADVANCE_STATUS[view.advance.status]?.label ?? view.advance.status}</Chip></p>}
+          {view.advance === null ? <p className="mt-1 text-sm text-fg-muted">This order needs an advance payment. It has not been approved yet.</p> : <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg">{view.advance.number === null ? null : <span className="font-semibold">{view.advance.number}</span>}{view.advance.amount} {view.currency}{view.advance.dueDate === null ? '' : `, due ${view.advance.dueDate}`}<Chip tone={ADVANCE_STATUS[view.advance.status]?.tone ?? 'gray'}>{ADVANCE_STATUS[view.advance.status]?.label ?? view.advance.status}</Chip></p>}
         </section>
       ) : null}
     </div>

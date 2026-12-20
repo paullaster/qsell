@@ -80,7 +80,7 @@ export class PurchaseOrderPortalService {
       total: po.total,
       cancelReason: po.status === 'cancelled' ? po.cancelReason : null,
       requiresAdvancePayment: po.requiresAdvancePayment,
-      advance: advances[0] === undefined ? null : { amount: advances[0].amount, status: advances[0].status, dueDate: advances[0].dueDate },
+      advance: advances[0] === undefined ? null : { number: advances[0].number, amount: advances[0].amount, status: advances[0].status, dueDate: advances[0].dueDate },
       confirmedAt: po.confirmedAt?.toISOString() ?? null,
       canConfirm: po.status === 'sent' && (actor.portalRole === 'owner' || actor.portalRole === 'sales'),
       canShip: ['sent', 'confirmed', 'partially_received'].includes(po.status) && (actor.portalRole === 'owner' || actor.portalRole === 'sales'),

@@ -264,6 +264,55 @@ const payableAccounts = tableSource({
   toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} ${text(row.name)}`, description: null, badge: null }),
 });
 
+/** The same open posting accounts, offered on the advance screens under their own permission. */
+const advanceAccounts = (key: string, permission: 'advance_payments:recover' | 'advance_payments:settings' | 'advance_payments:create', category?: 'expense') =>
+  tableSource({
+    key,
+    permission,
+    table: glAccounts,
+    id: glAccounts.id,
+    label: glAccounts.no,
+    searchColumns: [glAccounts.no, glAccounts.name],
+    select: { name: glAccounts.name },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(glAccounts.companyId, companyId), eq(glAccounts.type, 'posting'), eq(glAccounts.blocked, false), eq(glAccounts.directPosting, true), eq(glAccounts.postingSource, 'manual'), ...(category === undefined ? [] : [eq(glAccounts.category, category)])];
+    },
+    toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} ${text(row.name)}`, description: null, badge: null }),
+  });
+
+/** The members of staff an advance may be paid to. */
+const advanceStaff = tableSource({
+  key: 'advance-staff',
+  permission: 'advance_payments:create',
+  table: users,
+  id: users.id,
+  label: users.name,
+  searchColumns: [users.name, users.email],
+  select: {},
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [sql`${users.role} <> 'customer'`, sql`${users.status} = 'active'`];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+});
+
+/** The ways cash handed back on an advance may be received: an enabled method with an open bank or cash account behind it. */
+const advanceReturnMethods = tableSource({
+  key: 'advance-return-methods',
+  permission: 'advance_payments:recover',
+  table: paymentMethods,
+  id: paymentMethods.id,
+  label: paymentMethods.name,
+  searchColumns: [paymentMethods.name, paymentMethods.code],
+  select: { kind: paymentMethods.kind },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null }),
+});
+
 /** Open posting accounts under Expenses: where bank and mobile-money charges post. */
 const expenseAccounts = tableSource({
   key: 'expense-gl-accounts',
@@ -442,6 +491,11 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   customerSource('statement-customers', 'bank_statements:create_receipt'),
   expenseAccounts,
   payableAccounts,
+  advanceAccounts('advance-recovery-accounts', 'advance_payments:recover'),
+  advanceAccounts('advance-rule-accounts', 'advance_payments:settings'),
+  advanceAccounts('advance-expense-accounts', 'advance_payments:create', 'expense'),
+  advanceStaff,
+  advanceReturnMethods,
   statementIncomeAccounts,
   statementProviders,
   statementExpenseAccounts,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advanceCeiling, amendmentNeedsApproval, checkAdvance, checkPoHeader, checkPoLine, describeChanges, discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, type Snapshot, type SnapshotLine } from './purchase-order';
+import { depositOf, depositWords, advanceCeiling, amendmentNeedsApproval, checkAdvance, checkPoHeader, checkPoLine, describeChanges, discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, type Snapshot, type SnapshotLine } from './purchase-order';
 
 describe('a discount in money or in percent', () => {
   const base = { quantity: '10', unitPrice: '1000', discountPercent: '0', taxRate: '16' };
@@ -69,5 +69,32 @@ describe('advance', () => {
     expect(checkAdvance('800', 70000, '', 'Deposit to start').amount).toBeDefined();
     expect(checkAdvance('500', 70000, '', 'x').reason).toBeDefined();
     expect(checkAdvance('500', 70000, '2026-12-01', 'Deposit to start')).toEqual({});
+  });
+});
+
+describe('the deposit an order asks for', () => {
+  it('works out a share of the total, or a fixed amount that never exceeds it', () => {
+    expect(depositOf('percent', '30', 1_595_000_00)).toBe(478_500_00);
+    expect(depositOf('fixed', '100000', 1_595_000_00)).toBe(100_000_00);
+    expect(depositOf('fixed', '9999999', 500_00)).toBe(500_00);
+    expect(depositOf('percent', '150', 1000_00)).toBe(1000_00);
+  });
+  it('asks for nothing when no rule is set or the value is missing', () => {
+    expect(depositOf('', '30', 1000_00)).toBeNull();
+    expect(depositOf('percent', '', 1000_00)).toBeNull();
+    expect(depositOf('fixed', '0', 1000_00)).toBeNull();
+  });
+  it('says the rule in words', () => {
+    expect(depositWords('percent', '30', 'KES', 478_500_00)).toBe('The order asks for 30% of its total, KES 478500.00.');
+    expect(depositWords('fixed', '100000', 'KES', 100_000_00)).toBe('The order asks for a fixed deposit of KES 100000.00.');
+    expect(depositWords('', '', 'KES', 0)).toBeNull();
+  });
+  it('is checked on the order form only when an advance is required and a rule is chosen', () => {
+    const base = { ...emptyPoHeader('2026-12-20'), vendorId: 'v', categoryId: 'c', currency: 'KES' };
+    expect(checkPoHeader({ ...base, advanceBasis: 'percent', advanceValue: '30' }).advanceValue).toBeUndefined();
+    expect(checkPoHeader({ ...base, requiresAdvancePayment: true, advanceBasis: 'percent', advanceValue: '30' }).advanceValue).toBeUndefined();
+    expect(checkPoHeader({ ...base, requiresAdvancePayment: true, advanceBasis: 'percent', advanceValue: '120' }).advanceValue).toBeDefined();
+    expect(checkPoHeader({ ...base, requiresAdvancePayment: true, advanceBasis: 'fixed', advanceValue: '' }).advanceValue).toBeDefined();
+    expect(checkPoHeader({ ...base, requiresAdvancePayment: true, advanceBasis: '', advanceValue: '' }).advanceValue).toBeUndefined();
   });
 });

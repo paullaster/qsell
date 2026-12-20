@@ -1,12 +1,13 @@
 import { eq } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { rfqs, purchaseOrders, supplierInvoices, vendorAdvancePayments, vendorPaymentVouchers, vendors } from '@/server/db/drizzle/schema';
+import { pettyCashVouchers, rfqs, purchaseOrders, supplierInvoices, vendorAdvancePayments, vendorPaymentVouchers, vendors } from '@/server/db/drizzle/schema';
 import type { DocumentHandler } from '@/server/kernel/approvals/engine';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import { vendorApprovals, type VendorApprovalKind } from './approval-gate';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
+const KIND_NOTE = { supplier: '', salary: 'A salary advance, taken back from pay.', expense: 'An expense advance, accounted for by receipts.' } as const;
 const PAYS = { invoices: 'invoices', advance: 'an advance', on_account: 'on account' } as const;
 
 const money = (amount: string, currency: string): string => `${currency} ${Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
@@ -92,11 +93,30 @@ export function vendorApprovalHandlers(db: DrizzleDb): Record<VendorApprovalKind
         return { title: `Payment of ${money(v.amount, v.currency)} to ${v.vendorId === null ? (v.payeeName ?? 'a payee') : await vendorName(v.vendorId)}.`, lines: [v.kind === 'source' ? 'Pays a payee that is not a supplier.' : `Pays ${PAYS[v.kind]}.`] };
       },
     },
+    petty_cash_voucher: {
+      onReleased: async (id, tx) => {
+        const [v] = await tx.select({ companyId: pettyCashVouchers.companyId }).from(pettyCashVouchers).where(eq(pettyCashVouchers.id, id));
+        if (v === undefined) return;
+        await (await services()).pettyCash.approveIn(tx, await released(tx, 'petty_cash_voucher', id, v.companyId, 'approve_petty_cash_voucher'), id);
+      },
+      onRejected: async (id, tx, info) => await (await services()).pettyCash.backFromWorkflow(tx, id, info.comment),
+      onReopened: async (id, tx) => await (await services()).pettyCash.backFromWorkflow(tx, id, 'The approval was reopened.'),
+      onCanceled: async (id, tx) => await (await services()).pettyCash.backFromWorkflow(tx, id, 'The approval request was withdrawn.'),
+      describe: async (id) => {
+        const [v] = await db.select().from(pettyCashVouchers).where(eq(pettyCashVouchers.id, id));
+        if (v === undefined) return null;
+        return { title: `Petty cash voucher of ${money(v.amount, v.currency)} to ${v.payeeName}.`, lines: [v.description] };
+      },
+    },
     vendor_advance: {
       onReleased: async (id, tx) => {
-        const [a] = await tx.select({ companyId: vendorAdvancePayments.companyId }).from(vendorAdvancePayments).where(eq(vendorAdvancePayments.id, id));
+        const [a] = await tx.select({ companyId: vendorAdvancePayments.companyId, kind: vendorAdvancePayments.kind }).from(vendorAdvancePayments).where(eq(vendorAdvancePayments.id, id));
         if (a === undefined) return;
         const c = await services();
+        if (a.kind !== 'supplier') {
+          await c.advanceDocs.approveIn(tx, await released(tx, 'vendor_advance', id, a.companyId, 'approve_advance'), id);
+          return;
+        }
         const done = await c.advances.approveIn(tx, await released(tx, 'vendor_advance', id, a.companyId, 'approve_advance'), id);
         await c.advances.tellApproved(done);
       },
@@ -106,7 +126,7 @@ export function vendorApprovalHandlers(db: DrizzleDb): Record<VendorApprovalKind
       describe: async (id) => {
         const [a] = await db.select().from(vendorAdvancePayments).where(eq(vendorAdvancePayments.id, id));
         if (a === undefined) return null;
-        return { title: `Advance of ${money(a.amount, a.currency)} to ${await vendorName(a.vendorId)}.`, lines: [] };
+        return { title: `Advance of ${money(a.amount, a.currency)} to ${a.kind === 'supplier' ? await vendorName(a.vendorId ?? '') : (a.payeeName ?? 'a member of staff')}.`, lines: [KIND_NOTE[a.kind], a.reason] };
       },
     },
   };

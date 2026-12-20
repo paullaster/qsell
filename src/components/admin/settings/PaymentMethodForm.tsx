@@ -16,6 +16,12 @@ export type SetupMethod = Setup['methods'][number];
 const slug = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30);
 
 /** One payment method under one provider: where it posts, which branch, what number, what must be recorded. */
+/** What a method may be used for: it always takes customer payments; refunds and paying vendors are the company's choice, and any other use it already had is kept. */
+export function usesOf(refundable: boolean, payVendors: boolean, payStaff: boolean, current: readonly string[]): string[] {
+  const kept = current.filter((u) => !['customer_receipt', 'customer_refund', 'vendor_payment', 'staff_payment'].includes(u));
+  return ['customer_receipt', ...(refundable ? ['customer_refund'] : []), ...(payVendors ? ['vendor_payment'] : []), ...(payStaff ? ['staff_payment'] : []), ...kept];
+}
+
 export function PaymentMethodForm({ setup, providerId, providerName, method, onDone, onCancel }: { setup: Setup; providerId: string; providerName: string; method: SetupMethod | null; onDone: (text: string) => void; onCancel: () => void }) {
   const uid = useId();
   const [name, setName] = useState(method?.name ?? '');
@@ -30,6 +36,8 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
   const [reqEv, setReqEv] = useState(method?.requiresEvidence ?? false);
   const [reqCp, setReqCp] = useState(method?.requiresCounterparty ?? false);
   const [refundable, setRefundable] = useState(method ? method.usableFor.includes('customer_refund') : false);
+  const [payVendors, setPayVendors] = useState(method ? method.usableFor.includes('vendor_payment') : false);
+  const [payStaff, setPayStaff] = useState(method ? method.usableFor.includes('staff_payment') : false);
   const [refundDest, setRefundDest] = useState<Choice | null>({ id: method?.refundDestination === 'automatic' ? 'automatic' : 'manual', label: labelOf(MANUAL_OR_AUTOMATIC_REFUND, method?.refundDestination === 'automatic' ? 'automatic' : 'manual') ?? '' });
   const [channels, setChannels] = useState<PaymentChannel[]>(cleanChannels(method?.channels ?? PAYMENT_CHANNELS));
   const [min, setMin] = useState(method?.limits.min ?? '');
@@ -63,7 +71,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
       requiresReference: reqRef,
       requiresEvidence: reqEv,
       requiresCounterparty: reqCp,
-      usableFor: refundable ? ['customer_receipt', 'customer_refund'] : ['customer_receipt'],
+      usableFor: usesOf(refundable, payVendors, payStaff, method?.usableFor ?? []),
       refundDestination: refundDestination(refundable, refundDest?.id),
       channels,
       limits,
@@ -111,6 +119,12 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
           </label>
         ))}
         {channels.length === 0 ? <p role="alert" className="text-xs text-red-700">Choose at least one place.</p> : null}
+      </fieldset>
+      <fieldset className="space-y-1">
+        <legend className="text-xs font-bold uppercase text-fg-muted">Paying out</legend>
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payVendors} onChange={(e) => setPayVendors(e.target.checked)} /> Vendors can be paid through this method</label>
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payStaff} onChange={(e) => setPayStaff(e.target.checked)} /> Staff can be paid through this method</label>
+        <p className="text-xs text-fg-muted">Staff includes anyone who is not a vendor, such as a tax authority. A method then appears under “How it will be paid” on that kind of payment voucher. The bank account chosen above must be open.</p>
       </fieldset>
       <fieldset className="space-y-1">
         <legend className="text-xs font-bold uppercase text-fg-muted">Refunds</legend>

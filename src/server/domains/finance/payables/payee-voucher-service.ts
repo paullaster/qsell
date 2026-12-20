@@ -39,6 +39,13 @@ export interface PayeePaid {
  * own record when the money has gone or been reversed. Supplier vouchers stay with the vendor payment service, which hands these here.
  */
 export class PayeeVoucherService {
+  private gate: ((tx: Tx, input: { companyId: string; documentId: string; requestedBy: string; amount: number; snapshot: Record<string, unknown> }) => Promise<void>) | null = null;
+
+  /** Where the approval workflow takes a voucher that has been sent: set at the composition root, so Finance holds no knowledge of the engine. */
+  useApprovalGate(gate: NonNullable<PayeeVoucherService['gate']>): void {
+    this.gate = gate;
+  }
+
   constructor(
     private readonly db: DrizzleDb,
     private readonly numbering: NumberSeriesService,
@@ -53,7 +60,7 @@ export class PayeeVoucherService {
 
   private async method(tx: Tx, companyId: string, methodId: string) {
     const [m] = await tx.select().from(paymentMethods).where(and(eq(paymentMethods.companyId, companyId), eq(paymentMethods.id, methodId)));
-    if (m === undefined || !m.enabled || !m.usableFor.includes('vendor_payment') || NOT_FOR_PAYEES.includes(m.kind)) throw new FinanceError('METHOD_INVALID', 'Choose a way of paying that is set up for paying out: a bank transfer, a cheque or cash.');
+    if (m === undefined || !m.enabled || !m.usableFor.includes('staff_payment') || NOT_FOR_PAYEES.includes(m.kind)) throw new FinanceError('METHOD_INVALID', 'Choose a way of paying that is set up for paying out: a bank transfer, a cheque or cash.');
     const [bank] = await tx.select().from(bankAccounts).where(eq(bankAccounts.id, m.balancingBankAccountId));
     if (bank === undefined || bank.blocked) throw new FinanceError('METHOD_INVALID', 'The bank account behind that way of paying is blocked.');
     const [fs] = await tx.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, companyId));
@@ -121,6 +128,7 @@ export class PayeeVoucherService {
     if (v.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be sent for approval.');
     await this.recheck(tx, ctx.companyId, v);
     await tx.update(vendorPaymentVouchers).set({ status: 'pending_approval', submittedAt: now, sendBackReason: null, updatedAt: now }).where(eq(vendorPaymentVouchers.id, v.id));
+    await this.gate?.(tx, { companyId: ctx.companyId, documentId: v.id, requestedBy: ctx.actor.id ?? '', amount: Number(v.amount), snapshot: { payee: { type: v.payeeType, name: v.payeeName }, voucherKind: v.kind } });
     await this.event(tx, ctx, v.id, 'submitted', 'draft', 'pending_approval', sentAnyway === undefined ? {} : { reason: `Sent although it looks like ${sentAnyway.overrode.map((l) => l.number ?? 'a draft').join(', ')}: ${sentAnyway.reason}`.slice(0, 500) });
   }
 

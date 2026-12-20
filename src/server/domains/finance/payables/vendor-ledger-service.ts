@@ -165,6 +165,20 @@ export class VendorLedgerService {
     await tx.update(vendorLedgerEntries).set({ remainingAmount: fromCents(open - e.amountCents) }).where(eq(vendorLedgerEntries.id, row.id));
   }
 
+  /**
+   * Closes what is still open on a credit the vendor holds for us (an advance nobody will use) without a payment: a detailed entry that
+   * brings the negative remaining amount back to nothing. The write-off to an expense is booked by the caller in the same transaction.
+   */
+  async writeOffCredit(tx: Writer, e: { companyId: string; entryId: string; amountCents: number; postingDate: string; registerId: string; reasonText: string; createdBy?: string | null }): Promise<void> {
+    if (e.amountCents <= 0) throw new FinanceError('AMOUNT_INVALID', 'The amount must be above zero.');
+    const [row] = await tx.select().from(vendorLedgerEntries).where(and(eq(vendorLedgerEntries.companyId, e.companyId), eq(vendorLedgerEntries.id, e.entryId))).for('update');
+    if (row === undefined) throw new FinanceError('NOT_FOUND', 'That ledger entry does not exist.');
+    const open = -toCents(Number(row.remainingAmount).toFixed(2));
+    if (open <= 0 || e.amountCents > open) throw new FinanceError('NOTHING_OPEN', 'The credit has less open than that.');
+    await tx.insert(vendorDetailedEntries).values({ companyId: e.companyId, vendorId: row.vendorId, ledgerEntryId: row.id, entryType: 'write_off', amount: fromCents(e.amountCents), postingDate: e.postingDate, registerId: e.registerId, reasonText: e.reasonText, createdBy: e.createdBy ?? null });
+    await tx.update(vendorLedgerEntries).set({ remainingAmount: fromCents(-(open - e.amountCents)) }).where(eq(vendorLedgerEntries.id, row.id));
+  }
+
   /** Puts back the discounts and tolerance a reversed payment had taken, found by the payment's own journal. */
   async undoWriteOffs(tx: Writer, e: { companyId: string; registerId: string; postingDate: string; reasonText: string; createdBy?: string | null }): Promise<number> {
     const rows = await tx

@@ -18,7 +18,7 @@ export interface SlipModel {
   /** Colours and logo for the full page version; a slip is always plain black. */
   /** Names of the two figure columns, when they are not detail and amount. */
   columns?: { detail: string; amount: string };
-  look?: { primary: string; accent: string; logoPath: string | null };
+  look?: { primary: string; accent: string; logoPath: string | Buffer | null };
 }
 
 const INK = '#000000';
