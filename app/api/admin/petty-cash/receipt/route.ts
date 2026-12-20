@@ -11,5 +11,5 @@ export const POST = evidenceUpload({
   noun: 'a petty cash voucher',
   surface: 'petty_cash/voucher',
   attach: async (_finance, ctx, id, file) => await getContainer().pettyCash.attach(ctx, id, file),
-  path: (id) => `/admin/vendors/petty-cash/vouchers/${id}`,
+  path: (id) => `/admin/petty-cash/vouchers/${id}`,
 });

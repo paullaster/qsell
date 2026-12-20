@@ -42,7 +42,7 @@ graph TD
 3. **Vendor Accounts**: Created or invited under `/admin/vendors`.
 4. **Payment Rules & Tax Codes**: Withholding VAT and Income Tax percentages set under `/admin/vendors/payment-rules`.
 5. **Vendor Posting Groups**: Linked to General Ledger Accounts Payable under `Finance > Posting Setup`.
-6. **Required Permissions**: `vendors:read`, `purchase_orders:read/write`, `rgn:read/write`, `supplier_invoices:read/write`, `vendor_payments:read/write`.
+6. **Required Permissions**: `vendors:read`, `purchase_orders:read/write`, `rgn:read/write`, `supplier_invoices:read/write`, `payment_vouchers:read/write`.
 
 ---
 
@@ -170,11 +170,8 @@ Under **Vendor Management**, **Vendors** is a group of its own (it opens a page 
 ### 6. Landed Costs (`/admin/vendors/landed-costs`)
 - Import cost capitalization: Apportions shipping freight, marine insurance, and customs duty across received product lines by weight, volume, or value.
 
-### 7. Payments to Vendors (`/admin/vendors/payments`)
-- Payment voucher management:
-  - Select approved due invoices.
-  - Automatically deducts Withholding Tax (WHT).
-  - Routes voucher for **Dual Managerial Approval** before initiating bank EFT transfer or M-Pesa B2B payout.
+### 7. Payments to Vendors (moved to Finance)
+- Payments to suppliers are written, approved and paid on a **payment voucher**, which belongs to Finance and is now under **Finance > Payment Vouchers**. See [Guide 19](19-payment-vouchers-and-petty-cash.md). The vendor card, the payables screens and the vendor portal still show a supplier's payments and remittances.
 
 ### 8. What We Owe / Payables Ageing (`/admin/vendors/payables`)
 - Accounts Payable ageing report: Current, 1-30 days, 31-60 days, 61-90 days, 90+ days overdue, with printable vendor statements.
@@ -188,7 +185,7 @@ Under **Vendor Management**, **Vendors** is a group of its own (it opens a page 
 - **Go-live check:** make a category, set its questions and open it; apply for it from a test vendor; confirm it appears under *Waiting* with its days, take it for evaluation, and confirm the counts on both screens move.
 
 ### 8A. Supplier Statement (`/admin/vendors/payables/<vendor>`, the vendor card, and Reports)
-- **Where it is:** on every vendor card (for people with *Vendor payments: read*), on a page of its own from the payables screens, and in the Reports menu under Vendors and purchasing as *Supplier statement*, where you choose the vendor first.
+- **Where it is:** on every vendor card (for people with *Payment vouchers: read*), on a page of its own from the payables screens, and in the Reports menu under Vendors and purchasing as *Supplier statement*, where you choose the vendor first.
 - **What it shows:** the statement of account with one supplier for a period and a currency. **Balance brought forward**, **invoices and other charges** (they increase what is owed), **payments and credits** (they reduce it), and the **closing balance owed**, which always equals brought forward plus charges less payments. A balance with a minus sign is the supplier owing the business (an advance or a credit not yet used).
 - **Open invoices by how late they are**, as at the statement date: not yet due, 1-30, 31-60, 61-90 and over 90 days late, counted from the due date.
 - **Transactions** with the document type and our number, the supplier's own invoice number, the details, the due date, the amount in the charges or payments column, and the balance owed after each line. The screen shows the newest first and can be turned round; the PDF and CSV always run from the oldest to the newest and end on the closing balance.
@@ -206,8 +203,8 @@ Under **Vendor Management**, **Vendors** is a group of its own (it opens a page 
   - Requires 2nd senior manager sign-off.
   - Enforces a mandatory 72-hour payment cool-off quarantine before funds can be disbursed to the new account.
 
-### 11. Petty Cash Floats (`/admin/vendors/petty-cash`)
-- Office expense float management: Imprest float balance, petty cash expense vouchers with scanned receipts, float replenishment workflows, and GL account allocation.
+### 11. Petty Cash (moved to its own module)
+- Petty cash is no longer part of Vendor Management. It is the **Petty Cash** module in the main menu (`/admin/petty-cash`), described in [Guide 19](19-payment-vouchers-and-petty-cash.md). The old address `/admin/vendors/petty-cash` forwards to it.
 
 ### 12. Vendor Reports (`/admin/reports/vendor-reports`)
 - Cross-vendor reports for buyers and management, behind the permission *Vendor reports: read*: what the business has **committed to buy** (open orders), how suppliers **perform**, what has been **purchased**, and a **watch list** of suppliers that need attention. It answers "what have we committed to, who is delivering, and who should we look at?".

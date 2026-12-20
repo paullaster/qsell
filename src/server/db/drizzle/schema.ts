@@ -12244,6 +12244,12 @@ export const vendorSettings = pgTable('vendor_settings', {
   paymentThreeEyesAbove: numeric('payment_three_eyes_above', { precision: 14, scale: 2 })
     .notNull()
     .default('100000'),
+  /** A payment voucher of at least this value cannot be sent for approval without a supporting document. 0 turns it off. */
+  paymentEvidenceAbove: numeric('payment_evidence_above', { precision: 14, scale: 2 })
+    .notNull()
+    .default('0'),
+  /** A payment to the same payee, for the same amount and currency, within this many days of an earlier one is refused unless someone allowed overrides it. 0 turns it off. */
+  paymentDuplicateDays: integer('payment_duplicate_days').notNull().default(30),
   /** A payment may close a leftover on an invoice of no more than this, as tolerance. 0 turns it off. */
   /** A vendor's invoice with tax on it must carry its eTIMS invoice number before it can be sent, so the input tax can be claimed. */
   requireEtimsForTax: boolean('require_etims_for_tax').notNull().default(false),
@@ -13012,11 +13018,15 @@ export const vendorPaymentVouchers = pgTable(
       .references(() => companySettings.id, { onDelete: 'cascade' }),
     /** Given when it is approved, so abandoned drafts leave no gaps. */
     number: text('number'),
-    kind: text('kind').$type<'invoices' | 'advance' | 'on_account'>().notNull(),
+    /** What is paid. `source` is a payment to a payee that is not a supplier, made up of lines that each name the module they come from. */
+    kind: text('kind').$type<'invoices' | 'advance' | 'on_account' | 'source'>().notNull(),
     status: text('status').$type<VendorVoucherStatus>().notNull().default('draft'),
-    vendorId: uuid('vendor_id')
-      .notNull()
-      .references(() => vendors.id, { onDelete: 'restrict' }),
+    /** Who is paid. A supplier is the vendor; any other payee is named here and has no vendor. */
+    payeeType: text('payee_type').$type<PayeeType>().notNull().default('vendor'),
+    /** The payee's own record in the module it belongs to (an employee, a float), when it has one. */
+    payeeRef: text('payee_ref'),
+    payeeName: text('payee_name'),
+    vendorId: uuid('vendor_id').references(() => vendors.id, { onDelete: 'restrict' }),
     currency: text('currency').notNull(),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     methodId: uuid('method_id')
@@ -13110,6 +13120,10 @@ export const vendorPaymentVouchers = pgTable(
       sql`${t.withholdingAmount} >= 0 AND ${t.discountAmount} >= 0 AND ${t.toleranceAmount} >= 0 AND ${t.cashAmount} >= 0 AND ${t.cashAmount} = ${t.amount} - ${t.discountAmount} - ${t.withholdingAmount}`,
     ),
     check(
+      'vendor_payment_vouchers_payee_chk',
+      sql`(${t.payeeType} = 'vendor' AND ${t.vendorId} IS NOT NULL) OR (${t.payeeType} IN ('employee','authority','custodian','other') AND ${t.vendorId} IS NULL AND ${t.payeeName} IS NOT NULL AND ${t.kind} = 'source')`,
+    ),
+    check(
       'vendor_payment_vouchers_advance_chk',
       sql`(${t.kind} = 'advance') = (${t.advanceId} IS NOT NULL)`,
     ),
@@ -13173,6 +13187,36 @@ export const vendorPaymentEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('vendor_payment_events_idx').on(t.voucherId, t.id)],
+);
+
+export type PayeeType = 'vendor' | 'employee' | 'authority' | 'custodian' | 'other';
+
+/**
+ * The lines of a payment to a payee that is not a supplier. Each says which module the thing being paid comes from (`source_type`,
+ * `source_id`), what it is, how much of it is paid and the account debited when it is paid.
+ */
+export const paymentVoucherLines = pgTable(
+  'payment_voucher_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    voucherId: uuid('voucher_id')
+      .notNull()
+      .references(() => vendorPaymentVouchers.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    sourceType: text('source_type').notNull(),
+    sourceId: text('source_id'),
+    description: text('description').notNull(),
+    amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+    glAccountId: uuid('gl_account_id')
+      .notNull()
+      .references(() => glAccounts.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('payment_voucher_lines_position_uidx').on(t.voucherId, t.position),
+    index('payment_voucher_lines_source_idx').on(t.sourceType, t.sourceId),
+    check('payment_voucher_lines_amount_chk', sql`${t.amount} > 0`),
+  ],
 );
 
 export type VendorPaymentVoucherRow = typeof vendorPaymentVouchers.$inferSelect;
@@ -13646,6 +13690,8 @@ export const pettyCashReplenishments = pgTable(
       .references(() => paymentMethods.id, { onDelete: 'restrict' }),
     /** What the custodian's count of the cash showed against the books, in words (the cash count itself is in Finance). */
     countNote: text('count_note'),
+    /** The payment voucher that pays this top-up. Finance approves and pays it there, like any payment. */
+    voucherId: uuid('voucher_id').references((): AnyPgColumn => vendorPaymentVouchers.id, { onDelete: 'restrict' }),
     createdBy: text('created_by'),
     approvedBy: text('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),

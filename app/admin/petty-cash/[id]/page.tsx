@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
-import { pettyFloatAction } from '@/server/domains/vendors/petty-cash-actions';
-import { PettyFloatClient } from '@/components/admin/vendors/PettyFloatClient';
+import { pettyFloatAction } from '@/server/domains/petty-cash/actions';
+import { PettyFloatClient } from '@/components/admin/petty-cash/PettyFloatClient';
 import { PageSkeleton } from '@/components/ui/screen-kit';
 import { MissingAs404 } from '@/components/ui/missing-record';
 

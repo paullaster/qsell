@@ -48,3 +48,43 @@ describe('ageing', () => {
     expect(ageBucket(null, '2026-06-01', '2026-10-25')).toBe('d90_plus');
   });
 });
+
+describe('voucher views', () => {
+  it('reads a view from the browser, and anything unexpected is "all"', async () => {
+    const { readVoucherView, statusesOfView } = await import('./vendor-payment');
+    expect(readVoucherView('approve')).toBe('approve');
+    expect(readVoucherView('x; drop table')).toBe('all');
+    expect(readVoucherView(undefined)).toBe('all');
+    expect(statusesOfView('pay')).toEqual(['approved']);
+    expect(statusesOfView('all')).toContain('reversed');
+  });
+});
+
+describe('voucher filter', () => {
+  it('reads what the browser sends and drops what it cannot trust', async () => {
+    const { readVoucherFilter, voucherFilterQuery, voucherNarrowedBy, EMPTY_VOUCHER_FILTER } = await import('./vendor-payment');
+    expect(readVoucherFilter({})).toEqual(EMPTY_VOUCHER_FILTER);
+    const f = readVoucherFilter({ view: 'pay', search: '  PV-12 ', kind: 'advance', from: '2026-12-01', to: '2026-13-45' });
+    expect(f).toEqual({ view: 'pay', search: 'PV-12', kind: 'advance', from: '2026-12-01', to: '' });
+    expect(readVoucherFilter({ kind: 'x', from: 'yesterday', search: 5 })).toEqual(EMPTY_VOUCHER_FILTER);
+    expect(voucherNarrowedBy(f)).toBe(2);
+    expect(voucherFilterQuery(f)).toBe('view=pay&search=PV-12&kind=advance&from=2026-12-01');
+    expect(voucherFilterQuery(EMPTY_VOUCHER_FILTER)).toBe('');
+  });
+});
+
+describe('look-alike payments and evidence', () => {
+  it('names the earlier voucher', async () => {
+    const { duplicateWords } = await import('./vendor-payment');
+    expect(duplicateWords([], 30)).toBe('');
+    expect(duplicateWords([{ number: 'PV-12', status: 'paid', createdOn: '2026-12-12' }], 30)).toContain('PV-12 (paid, written 2026-12-12)');
+    expect(duplicateWords([{ number: null, status: 'draft', createdOn: '2026-12-12' }, { number: 'PV-9', status: 'approved', createdOn: '2026-12-01' }], 7)).toContain('a draft (draft, written 2026-12-12) and 1 more');
+  });
+  it('asks for a document only at or above the limit, and never when the limit is 0', async () => {
+    const { needsDocument } = await import('./vendor-payment');
+    expect(needsDocument(5_000_000, 5_000_000, 0)).toBe(true);
+    expect(needsDocument(4_999_999, 5_000_000, 0)).toBe(false);
+    expect(needsDocument(5_000_000, 5_000_000, 1)).toBe(false);
+    expect(needsDocument(99_999_999, 0, 0)).toBe(false);
+  });
+});

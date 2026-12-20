@@ -15,7 +15,7 @@ const id = (value: unknown): string => {
 const optionalId = (value: unknown): string => (typeof value === 'string' && value !== '' ? id(value) : '');
 const str = (value: unknown, max = 500): string => (typeof value === 'string' ? value.slice(0, max) : '');
 const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
-const PATHS = ['/admin/vendors/petty-cash'];
+const PATHS = ['/admin/petty-cash'];
 
 async function flags() {
   const [manage, create, approve, pay, reverse] = await Promise.all([canPermission('petty_cash:manage'), canPermission('petty_cash:create'), canPermission('petty_cash:approve'), canPermission('petty_cash:pay'), canPermission('petty_cash:reverse')]);
@@ -108,18 +108,19 @@ export async function requestTopUpAction(input: unknown) {
   }, PATHS);
 }
 
-export async function approveTopUpAction(topUpId: string) {
-  return await run('petty_cash:approve', { surface: 'petty_cash/float', action: 'approve_top_up' }, async (ctx) => {
-    await getContainer().pettyCash.approveReplenishment(ctx, id(topUpId));
-  }, PATHS);
-}
-
-export async function payTopUpAction(topUpId: string, reference: string) {
-  return await run('petty_cash:pay', { surface: 'petty_cash/float', action: 'pay_top_up' }, async (ctx) => await getContainer().pettyCash.payReplenishment(ctx, id(topUpId), { reference: str(reference, 120) }), PATHS);
-}
-
 export async function cancelTopUpAction(topUpId: string, reason: string) {
   return await run('petty_cash:create', { surface: 'petty_cash/float', action: 'cancel_top_up' }, async (ctx) => {
     await getContainer().pettyCash.cancelReplenishment(ctx, id(topUpId), str(reason));
   }, PATHS);
+}
+
+const VOUCHER_STATUSES = ['draft', 'pending_approval', 'approved', 'paid', 'reversed', 'cancelled'] as const;
+
+/** Every petty cash voucher, newest first, optionally of one float or one status. Read from an untrusted request. */
+export async function pettyVouchersAction(filter: { floatId?: string; status?: string } = {}) {
+  return await run('petty_cash:read', { surface: 'petty_cash/vouchers', action: 'list' }, async (ctx) => {
+    const status = VOUCHER_STATUSES.find((x) => x === filter.status);
+    const rows = await getContainer().pettyCash.list(ctx.companyId, { ...(typeof filter.floatId === 'string' && UUID.test(filter.floatId) ? { floatId: filter.floatId } : {}), ...(status === undefined ? {} : { status }) }, 200);
+    return { rows: rows.map((r) => ({ id: r.v.id, number: r.v.number, status: r.v.status, floatName: r.floatName, payeeName: r.v.payeeName, description: r.v.description, amount: r.v.amount, createdAt: r.v.createdAt.toISOString() })), can: await flags() };
+  });
 }

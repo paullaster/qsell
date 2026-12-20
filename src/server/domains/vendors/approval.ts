@@ -89,7 +89,7 @@ export function vendorApprovalHandlers(db: DrizzleDb): Record<VendorApprovalKind
       describe: async (id) => {
         const [v] = await db.select().from(vendorPaymentVouchers).where(eq(vendorPaymentVouchers.id, id));
         if (v === undefined) return null;
-        return { title: `Payment of ${money(v.amount, v.currency)} to ${await vendorName(v.vendorId)}.`, lines: [`Pays ${PAYS[v.kind]}.`] };
+        return { title: `Payment of ${money(v.amount, v.currency)} to ${v.vendorId === null ? (v.payeeName ?? 'a payee') : await vendorName(v.vendorId)}.`, lines: [v.kind === 'source' ? 'Pays a payee that is not a supplier.' : `Pays ${PAYS[v.kind]}.`] };
       },
     },
     vendor_advance: {

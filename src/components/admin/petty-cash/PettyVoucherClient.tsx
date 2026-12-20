@@ -12,7 +12,7 @@ import {
   sendBackPettyVoucherAction,
   submitPettyVoucherAction,
   type pettyVoucherAction,
-} from '@/server/domains/vendors/petty-cash-actions';
+} from '@/server/domains/petty-cash/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { PETTY_STATUS, fmt } from '@/lib/petty-cash';
 import type { Choice } from '@/lib/payment-options';
@@ -79,7 +79,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
     const id = await save();
     setBusy(false);
     if (id === null) return;
-    if (v === null) router.push(`/admin/vendors/petty-cash/vouchers/${id}`);
+    if (v === null) router.push(`/admin/petty-cash/vouchers/${id}`);
     else {
       setNotice({ kind: 'ok', text: 'Saved.' });
       router.refresh();
@@ -93,8 +93,8 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
       const res = await attempt(submitPettyVoucherAction(id));
       if (!res.ok) {
         setNotice({ kind: 'error', text: res.error });
-        if (v === null) router.push(`/admin/vendors/petty-cash/vouchers/${id}`);
-      } else if (v === null) router.push(`/admin/vendors/petty-cash/vouchers/${id}`);
+        if (v === null) router.push(`/admin/petty-cash/vouchers/${id}`);
+      } else if (v === null) router.push(`/admin/petty-cash/vouchers/${id}`);
       else router.refresh();
     }
     setBusy(false);
@@ -107,7 +107,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
     body.set('file', file);
     body.set('voucherId', v.id);
     try {
-      const response = await fetch('/api/admin/vendors/petty-cash-receipt', { method: 'POST', body });
+      const response = await fetch('/api/admin/petty-cash/receipt', { method: 'POST', body });
       const result = (await response.json()) as { ok: boolean; error?: string };
       setNotice(result.ok ? { kind: 'ok', text: 'Receipt added.' } : { kind: 'error', text: result.error ?? 'The upload failed. Please try again.' });
       if (result.ok) router.refresh();
@@ -127,7 +127,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
       <PageHeader
         title={v === null ? 'New petty cash voucher' : `Petty cash ${v.number ?? '(not numbered yet)'}`}
         intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}<span>{found?.floatName ?? float?.name}</span>{float === null ? null : <span>Cash in the float {fmt(float.balanceCents)}, one voucher at most {float.perVoucherLimit}</span>}</span>}
-        actions={<Link href={`/admin/vendors/petty-cash/${float?.id ?? v?.floatId ?? ''}`} className={buttonClass}>Back to the float</Link>}
+        actions={<Link href={`/admin/petty-cash/${float?.id ?? v?.floatId ?? ''}`} className={buttonClass}>Back to the float</Link>}
       />
       <Message notice={notice} />
       {v?.sendBackReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {v.sendBackReason}</p>}

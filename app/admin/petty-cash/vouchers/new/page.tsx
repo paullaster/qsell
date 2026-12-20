@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
-import { pettyVoucherAction } from '@/server/domains/vendors/petty-cash-actions';
-import { PettyVoucherClient } from '@/components/admin/vendors/PettyVoucherClient';
+import { pettyVoucherAction } from '@/server/domains/petty-cash/actions';
+import { PettyVoucherClient } from '@/components/admin/petty-cash/PettyVoucherClient';
 import { PageSkeleton } from '@/components/ui/screen-kit';
 
 export default function Page({ searchParams }: { searchParams: Promise<{ float?: string }> }) {

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
-  glAccounts, vendorContractLines, vendorContracts, procurementCategories, products, purchaseOrderAmendments, purchaseOrderEvents, purchaseOrderLines, purchaseOrderVersions, purchaseOrders, rfqAwards, rfqLines, rfqQuoteLines, rfqQuotes, productUnits, rfqs, taxCategories, unitsOfMeasure, vendorAdvancePayments, vendorSettings, vendors,
+  glAccounts, vendorContractLines, vendorContracts, procurementCategories, products, purchaseOrderAmendments, purchaseOrderEvents, purchaseOrderLines, purchaseOrderVersions, purchaseOrders, rfqAwards, rfqLines, rfqQuoteLines, rfqQuotes, productUnits, rfqs, taxCategories, unitsOfMeasure, users, vendorAdvancePayments, vendorBankAccounts, vendorLedgerEntries, vendorPaymentVouchers, vendorSettings, vendors,
   type PurchaseOrderRow, type PurchaseOrderStatus,
 } from '@/server/db/drizzle/schema';
 import { vendorApprovals } from './approval-gate';
@@ -78,6 +78,8 @@ export class PurchaseOrderService {
       invoicePriceToleranceAmount: s?.invoicePriceToleranceAmount ?? '100',
       invoiceQuantityTolerancePercent: s?.invoiceQuantityTolerancePercent ?? '0',
       paymentThreeEyesAbove: s?.paymentThreeEyesAbove ?? '100000',
+      paymentEvidenceAbove: s?.paymentEvidenceAbove ?? '0',
+      paymentDuplicateDays: String(s?.paymentDuplicateDays ?? 30),
       watchDuplicateWindowDays: String(s?.watchDuplicateWindowDays ?? 7),
       watchNewVendorDays: String(s?.watchNewVendorDays ?? 30),
       watchNewVendorAmount: s?.watchNewVendorAmount ?? '100000',
@@ -106,7 +108,7 @@ export class PurchaseOrderService {
 
   async saveSettings(
     ctx: FinanceContext,
-    input: { rfqRequiredAbove: string; amendmentTolerancePercent: string; receiptTolerancePercent?: string; inputTaxAccountId?: string; invoicePriceTolerancePercent?: string; invoicePriceToleranceAmount?: string; invoiceQuantityTolerancePercent?: string; paymentThreeEyesAbove?: string; watchDuplicateWindowDays?: string; watchNewVendorDays?: string; watchNewVendorAmount?: string; holdFlaggedPayments?: boolean; requireEtimsForTax?: boolean },
+    input: { rfqRequiredAbove: string; amendmentTolerancePercent: string; receiptTolerancePercent?: string; inputTaxAccountId?: string; invoicePriceTolerancePercent?: string; invoicePriceToleranceAmount?: string; invoiceQuantityTolerancePercent?: string; paymentThreeEyesAbove?: string; paymentEvidenceAbove?: string; paymentDuplicateDays?: string; watchDuplicateWindowDays?: string; watchNewVendorDays?: string; watchNewVendorAmount?: string; holdFlaggedPayments?: boolean; requireEtimsForTax?: boolean },
   ): Promise<void> {
     const above = trimToNull(input.rfqRequiredAbove);
     if (above !== null && !/^\d{1,12}(\.\d{1,2})?$/.test(above)) throw new FinanceError('INVALID', 'The value above which a request for quotation is required is an amount, like 500000, or empty for never.');
@@ -123,6 +125,8 @@ export class PurchaseOrderService {
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(amountText)) throw new FinanceError('INVALID', 'The invoice price tolerance amount is an amount, like 100.');
     const threeText = (input.paymentThreeEyesAbove ?? '').trim() === '' ? '100000' : (input.paymentThreeEyesAbove ?? '').trim();
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(threeText)) throw new FinanceError('INVALID', 'The value from which a payment needs three people is an amount, like 100000, or 0 for never.');
+    const evidenceText = (input.paymentEvidenceAbove ?? '').trim() === '' ? '0' : (input.paymentEvidenceAbove ?? '').trim();
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(evidenceText)) throw new FinanceError('INVALID', 'The value from which a payment needs a supporting document is an amount, like 50000, or 0 for never.');
     const whole = (value: string | undefined, fallback: number, max: number, what: string): number => {
       const t = (value ?? '').trim();
       if (t === '') return fallback;
@@ -130,6 +134,7 @@ export class PurchaseOrderService {
       return Number(t);
     };
     const dupDays = whole(input.watchDuplicateWindowDays, 7, 365, 'The window for look-alike invoices');
+    const payDupDays = whole(input.paymentDuplicateDays, 30, 365, 'The window for a repeated payment');
     const newDays = whole(input.watchNewVendorDays, 30, 3650, 'The time a vendor counts as new');
     const newAmount = (input.watchNewVendorAmount ?? '').trim() === '' ? '100000' : (input.watchNewVendorAmount ?? '').trim();
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(newAmount)) throw new FinanceError('INVALID', 'The payment value to watch for a new vendor is an amount, like 100000, or 0 for never.');
@@ -149,6 +154,8 @@ export class PurchaseOrderService {
       ...(input.invoicePriceToleranceAmount === undefined ? {} : { invoicePriceToleranceAmount: amountText }),
       ...(input.invoiceQuantityTolerancePercent === undefined ? {} : { invoiceQuantityTolerancePercent: qtyPct }),
       ...(input.paymentThreeEyesAbove === undefined ? {} : { paymentThreeEyesAbove: threeText }),
+      ...(input.paymentEvidenceAbove === undefined ? {} : { paymentEvidenceAbove: evidenceText }),
+      ...(input.paymentDuplicateDays === undefined ? {} : { paymentDuplicateDays: payDupDays }),
       ...(input.watchDuplicateWindowDays === undefined ? {} : { watchDuplicateWindowDays: dupDays }),
       ...(input.watchNewVendorDays === undefined ? {} : { watchNewVendorDays: newDays }),
       ...(input.watchNewVendorAmount === undefined ? {} : { watchNewVendorAmount: newAmount }),
@@ -783,7 +790,30 @@ export class PurchaseOrderService {
     const names = productIds.length === 0 ? [] : await this.db.select({ id: products.id, name: products.name }).from(products).where(inArray(products.id, productIds));
     const taxIds = [...new Set(lines.flatMap((l) => (l.taxCategoryId === null ? [] : [l.taxCategoryId])))];
     const taxNames = taxIds.length === 0 ? [] : await this.db.select({ id: taxCategories.id, name: taxCategories.name }).from(taxCategories).where(inArray(taxCategories.id, taxIds));
-    return { lineCount: counts?.n ?? 0, progress: { ordered: Number(counts?.ordered ?? 0), received: Number(counts?.received ?? 0), invoiced: Number(counts?.invoiced ?? 0) }, po: head.po, vendorName: head.vendor, vendorNumber: head.vendorNumber, categoryName: head.category, rfqNumber: head.rfqNumber, lines: lines.map((l) => ({ ...l, productName: names.find((n) => n.id === l.productId)?.name ?? null, taxName: taxNames.find((n) => n.id === l.taxCategoryId)?.name ?? null })), versions, amendments, events, advances };
+    const advanceDetails = await this.advanceDetails(advances);
+    return { lineCount: counts?.n ?? 0, advanceDetails, progress: { ordered: Number(counts?.ordered ?? 0), received: Number(counts?.received ?? 0), invoiced: Number(counts?.invoiced ?? 0) }, po: head.po, vendorName: head.vendor, vendorNumber: head.vendorNumber, categoryName: head.category, rfqNumber: head.rfqNumber, lines: lines.map((l) => ({ ...l, productName: names.find((n) => n.id === l.productId)?.name ?? null, taxName: taxNames.find((n) => n.id === l.taxCategoryId)?.name ?? null })), versions, amendments, events, advances };
+  }
+
+  /** For each advance: the account it pays into, the voucher that paid it and how much of it has been set against invoices. Three reads however many advances. */
+  private async advanceDetails(advances: { id: string; amount: string; bankAccountId: string | null; voucherId: string | null; createdBy: string | null; approvedBy: string | null }[]) {
+    const bankIds = advances.flatMap((a) => (a.bankAccountId === null ? [] : [a.bankAccountId]));
+    const voucherIds = advances.flatMap((a) => (a.voucherId === null ? [] : [a.voucherId]));
+    const [banks, vouchers] = await Promise.all([
+      bankIds.length === 0 ? [] : this.db.select({ id: vendorBankAccounts.id, bankName: vendorBankAccounts.bankName, accountName: vendorBankAccounts.accountName, last4: vendorBankAccounts.accountLast4, kind: vendorBankAccounts.kind }).from(vendorBankAccounts).where(inArray(vendorBankAccounts.id, bankIds)),
+      voucherIds.length === 0 ? [] : this.db.select({ id: vendorPaymentVouchers.id, number: vendorPaymentVouchers.number, ledgerEntryId: vendorPaymentVouchers.ledgerEntryId, paidOn: vendorPaymentVouchers.paidOn }).from(vendorPaymentVouchers).where(inArray(vendorPaymentVouchers.id, voucherIds)),
+    ]);
+    const peopleIds = [...new Set(advances.flatMap((a) => [a.createdBy, a.approvedBy]).filter((x): x is string => x !== null && /^[0-9a-f-]{36}$/i.test(x)))];
+    const people = peopleIds.length === 0 ? [] : await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, peopleIds));
+    const nameOf = (id: string | null): string | null => people.find((x) => x.id === id)?.name ?? null;
+    const entryIds = vouchers.flatMap((v) => (v.ledgerEntryId === null ? [] : [v.ledgerEntryId]));
+    const entries = entryIds.length === 0 ? [] : await this.db.select({ id: vendorLedgerEntries.id, remaining: vendorLedgerEntries.remainingAmount }).from(vendorLedgerEntries).where(inArray(vendorLedgerEntries.id, entryIds));
+    return new Map(advances.map((a) => {
+      const voucher = vouchers.find((v) => v.id === a.voucherId);
+      const entry = entries.find((e) => e.id === voucher?.ledgerEntryId);
+      // The advance is a credit in the vendor's ledger: what is left of it is the (negative) remaining amount.
+      const open = entry === undefined ? Number(a.amount) : Math.min(Number(a.amount), Math.max(0, -Number(entry.remaining)));
+      return [a.id, { writtenBy: nameOf(a.createdBy), approvedBy: nameOf(a.approvedBy), bank: banks.find((b) => b.id === a.bankAccountId) ?? null, voucher: voucher === undefined ? null : { id: voucher.id, number: voucher.number, paidOn: voucher.paidOn }, used: entry === undefined ? '0.00' : (Number(a.amount) - open).toFixed(2) }] as const;
+    }));
   }
 
   /** Orders still to be made from an awarded request: the awarded vendors with no order yet. */

@@ -13,7 +13,9 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import type * as mod_schema from '@/server/db/drizzle/schema';
 import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
-import type { PortalActor } from './profile-service';
+import { businessDate } from '@/server/kernel/numbering/business-date';
+import { payTopUp } from './top-up-testing';
+import type { PortalActor } from '@/server/domains/vendors/profile-service';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -208,8 +210,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
   async function funded(over: Partial<FloatForm> = {}) {
     const f = await newFloat(over);
     const r = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: '' });
-    await c.pettyCash.approveReplenishment(staff('boss'), r.id);
-    await c.pettyCash.payReplenishment(staff('till'), r.id, { reference: 'WD-1' });
+    await payTopUp(c, companyId, staff('boss'), staff('till'), r.id, 'WD-1');
     return { ...f, firstTopUp: r };
   }
   const expenseForm = (floatId: string, over: Partial<PettyVoucherForm> = {}): PettyVoucherForm => ({ floatId, kind: 'expense', payeeName: 'Corner shop', description: 'Tea and sugar', receiptRef: `R-${String(++seq)}`, amount: '350', expenseAccountId: expenseGl, purchaseInvoiceId: '', ...over });
@@ -260,11 +261,13 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
       expect(r).toMatchObject({ amount: '10000.00' });
       expect(r.number).toMatch(/^PCR-\d{4}-\d{5}$/);
       expect(await codeOf(c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '1', countNote: '' }))).toBe('FULL');
-      expect(await codeOf(c.pettyCash.approveReplenishment(staff('clerk'), r.id))).toBe('FOUR_EYES');
-      expect(await codeOf(c.pettyCash.payReplenishment(staff('till'), r.id, { reference: 'X' }))).toBe('WRONG_STATE');
-      await c.pettyCash.approveReplenishment(staff('boss'), r.id);
-      expect(await codeOf(c.pettyCash.payReplenishment(staff('till'), r.id, { reference: ' ' }))).toBe('REFERENCE_REQUIRED');
-      const out = await c.pettyCash.payReplenishment(staff('till'), r.id, { reference: 'WD-77' });
+      const voucherId = await c.pettyCash.topUpVoucherId(companyId, r.id);
+      if (voucherId === null) throw new Error('the top-up has no payment voucher');
+      expect(await codeOf(c.vendorPayments.approve(staff('clerk'), voucherId))).toBe('FOUR_EYES');
+      expect(await codeOf(c.vendorPayments.pay(staff('till'), voucherId, { reference: 'X', paidOn: businessDate() }))).toBe('WRONG_STATE');
+      await c.vendorPayments.approve(staff('boss'), voucherId);
+      expect(await codeOf(c.vendorPayments.pay(staff('till'), voucherId, { reference: ' ', paidOn: businessDate() }))).toBe('REFERENCE_REQUIRED');
+      const out = await c.vendorPayments.pay(staff('till'), voucherId, { reference: 'WD-77', paidOn: businessDate() });
       expect(await balanceOf(f.bankId)).toBe(1_000_000);
       const topUp = await glLines(out.registerId);
       expect(topUp).toHaveLength(2);
@@ -361,8 +364,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
       await c.pettyCash.cancelReplenishment(staff('clerk'), r.id, 'Wrong bank');
       expect((await row(one.id)).replenishmentId).toBeNull();
       const again = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: '' });
-      await c.pettyCash.approveReplenishment(staff('boss'), again.id);
-      await c.pettyCash.payReplenishment(staff('till'), again.id, { reference: 'WD-2' });
+      await payTopUp(c, companyId, staff('boss'), staff('till'), again.id, 'WD-2');
       expect(await balanceOf(f.bankId)).toBe(1_000_000);
       expect((await c.pettyCash.floatDetail(companyId, f.id))?.replenishments.map((x) => x.status).sort()).toEqual(['cancelled', 'paid', 'paid']);
     });

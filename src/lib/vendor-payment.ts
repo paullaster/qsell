@@ -1,7 +1,10 @@
 import { has } from '@/lib/values';
 
 export type VoucherStatus = 'draft' | 'pending_approval' | 'approved' | 'paid' | 'reversed' | 'cancelled';
-export type VoucherKind = 'invoices' | 'advance' | 'on_account';
+export type VoucherKind = 'invoices' | 'advance' | 'on_account' | 'source';
+export type PayeeType = 'vendor' | 'employee' | 'authority' | 'custodian' | 'other';
+
+export const PAYEE_TYPE: Record<PayeeType, string> = { vendor: 'Supplier', employee: 'Employee', authority: 'Tax or other authority', custodian: 'Petty cash custodian', other: 'Someone else' };
 
 type Tone = 'green' | 'amber' | 'red' | 'sky' | 'gray';
 
@@ -14,7 +17,7 @@ export const VOUCHER_STATUS: Record<VoucherStatus, { label: string; tone: Tone }
   cancelled: { label: 'Cancelled', tone: 'gray' },
 };
 
-export const VOUCHER_KIND: Record<VoucherKind, string> = { invoices: 'Payment of invoices', advance: 'Advance payment', on_account: 'Payment on account' };
+export const VOUCHER_KIND: Record<VoucherKind, string> = { invoices: 'Payment of invoices', advance: 'Advance payment', on_account: 'Payment on account', source: 'Other payment' };
 
 /** States in which a voucher still holds a claim on the invoices (or the advance) it names. */
 export const LIVE_VOUCHER: readonly VoucherStatus[] = ['draft', 'pending_approval', 'approved'];
@@ -122,3 +125,78 @@ export function ageBucket(dueDate: string | null, invoiceDate: string, asOf: str
   if (days <= 90) return 'd61_90';
   return 'd90_plus';
 }
+
+/** The quick views of the vouchers list, each the vouchers in the statuses named. Anything from the browser is read here, so a made-up view falls back to "all". */
+export const VOUCHER_VIEWS = [
+  { id: 'approve', label: 'To approve', statuses: ['pending_approval'] },
+  { id: 'pay', label: 'To pay', statuses: ['approved'] },
+  { id: 'paid', label: 'Paid', statuses: ['paid'] },
+  { id: 'all', label: 'All', statuses: ['draft', 'pending_approval', 'approved', 'paid', 'reversed', 'cancelled'] },
+] as const satisfies readonly { id: string; label: string; statuses: readonly VoucherStatus[] }[];
+export type VoucherView = (typeof VOUCHER_VIEWS)[number]['id'];
+export const readVoucherView = (v: unknown): VoucherView => VOUCHER_VIEWS.find((x) => x.id === v)?.id ?? 'all';
+export const statusesOfView = (view: VoucherView): readonly VoucherStatus[] => VOUCHER_VIEWS.find((x) => x.id === view)?.statuses ?? [];
+
+/** What narrows the vouchers list. Read from an untrusted request: anything unexpected falls back to "no narrowing". */
+export interface VoucherFilter {
+  view: VoucherView;
+  search: string;
+  kind: '' | VoucherKind;
+  /** Written on or after / on or before, as plain days. */
+  from: string;
+  to: string;
+}
+export const EMPTY_VOUCHER_FILTER: VoucherFilter = { view: 'all', search: '', kind: '', from: '', to: '' };
+
+const PLAIN_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+export function readVoucherFilter(raw: Record<string, unknown>): VoucherFilter {
+  const kind = text(raw.kind, 12);
+  const day = (v: unknown): string => {
+    const d = text(v, 10);
+    return PLAIN_DAY.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) ? d : '';
+  };
+  return {
+    view: readVoucherView(raw.view),
+    search: text(raw.search, 80),
+    kind: kind === 'invoices' || kind === 'advance' || kind === 'on_account' || kind === 'source' ? kind : '',
+    from: day(raw.from),
+    to: day(raw.to),
+  };
+}
+
+/** The narrowing as an address query (what the download links carry); only what differs from the default. */
+export function voucherFilterQuery(f: VoucherFilter): string {
+  const q = new URLSearchParams();
+  if (f.view !== 'all') q.set('view', f.view);
+  if (f.search !== '') q.set('search', f.search);
+  if (f.kind !== '') q.set('kind', f.kind);
+  if (f.from !== '') q.set('from', f.from);
+  if (f.to !== '') q.set('to', f.to);
+  return q.toString();
+}
+
+/** How many narrowing choices are in use, not counting the search box or the view. */
+export const voucherNarrowedBy = (f: VoucherFilter): number => [f.kind, f.from, f.to].filter((x) => x !== '').length;
+
+/** What an earlier voucher tells a person who is about to send a look-alike: its number, when it was written and where it stands. */
+export interface LookAlike {
+  number: string | null;
+  status: VoucherStatus;
+  createdOn: string;
+}
+
+/** The refusal for a payment that looks like one already made, in words that name the earlier voucher. */
+export function duplicateWords(found: readonly LookAlike[], days: number): string {
+  const first = found[0];
+  if (first === undefined) return '';
+  const which = `${first.number ?? 'a draft'} (${VOUCHER_STATUS[first.status].label.toLowerCase()}, written ${first.createdOn})`;
+  const more = found.length > 1 ? ` and ${String(found.length - 1)} more` : '';
+  return `This looks like a payment already made: ${which}${more} is to the same payee for the same amount within ${String(days)} days. If it is a second payment on purpose, someone allowed to can send it anyway and say why.`;
+}
+
+/** Whether a payment of this size needs a supporting document before it goes for approval. */
+export const needsDocument = (amountCents: number, aboveCents: number, documents: number): boolean => aboveCents > 0 && amountCents >= aboveCents && documents === 0;
+
+export const EVIDENCE_WORDS = 'A payment of this size needs a supporting document first. Add the invoice copy, a receipt or the bank slip to the voucher, then send it.';

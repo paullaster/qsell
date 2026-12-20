@@ -46,7 +46,7 @@ export class PurchaseOrderPortalService {
     const page = found.slice(0, take);
     const last = page.at(-1);
     return {
-      rows: page.map((x) => ({ id: x.po.id, number: x.po.number, status: x.po.status, total: x.po.total, currency: x.po.currency, expectedDate: x.po.expectedDate, version: x.po.version, needsConfirmation: x.po.status === 'sent' })),
+      rows: page.map((x) => ({ id: x.po.id, number: x.po.number, status: x.po.status, total: x.po.total, currency: x.po.currency, expectedDate: x.po.expectedDate, version: x.po.version, sentAt: new Date(x.stamp).toISOString(), needsConfirmation: x.po.status === 'sent' })),
       next: found.length > take && last !== undefined ? { sentAt: last.stamp, id: last.po.id } : null,
       counts: { confirm: sum(['sent']), open: sum(OPEN_ORDER_STATUSES), all: sum(VISIBLE) },
     };

@@ -13,6 +13,9 @@ import {
   purchaseOrders,
   supplierInvoices,
   users,
+  financeAttachments,
+  glAccounts,
+  paymentVoucherLines,
   vendorAdvancePayments,
   vendorBankAccounts,
   vendorCreditMemoEvents,
@@ -27,9 +30,12 @@ import {
   withholdingCodes,
   type VendorBankAccountRow,
   type VendorPaymentVoucherRow,
-  type VendorVoucherStatus,
+ 
 } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
+import type { EmailAttachment } from '@/server/ports/communications';
+import { voucherConditions } from './payment-register';
+import type { PayeeVoucherService } from '@/server/domains/finance/payables/payee-voucher-service';
 import { daysBetween, paymentFlags } from '@/lib/vendor-insights';
 import {
   DEFAULT_THREE_EYES_ABOVE_CENTS,
@@ -43,6 +49,8 @@ import {
   toCents,
   type AllocationForm,
   type VoucherHeaderForm,
+  VOUCHER_VIEWS, type VoucherFilter, type VoucherView,
+  EVIDENCE_WORDS, duplicateWords, needsDocument, type LookAlike,
 } from '@/lib/vendor-payment';
 import { SettlementError, settle, type Settlement } from '@/lib/vendor-settlement';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -71,7 +79,18 @@ export interface PaidResult {
   currency: string;
   reference: string;
   invoiceNos: string[];
+  voucherId: string;
 }
+
+/** A supplier's voucher: the vendor is always there. A payee that is not a supplier has none, and goes through the payee voucher service. */
+type SupplierVoucher = VendorPaymentVoucherRow & { vendorId: string };
+const supplier = (v: VendorPaymentVoucherRow): SupplierVoucher => {
+  if (v.vendorId === null) throw new FinanceError('NOT_SUPPLIER', 'This is not a payment to a supplier.');
+  return { ...v, vendorId: v.vendorId };
+};
+
+/** What the voucher's supporting documents are filed under in the finance attachments. */
+const DOCUMENT_SUBJECT = 'payment_voucher';
 
 const describePayment = (kind: string, vendorName: string, invoiceNos: string[]): string => {
   if (kind === 'advance') return `${vendorName}: advance payment`;
@@ -97,6 +116,22 @@ export class VendorPaymentService {
     private readonly fx: FxService,
     private readonly notify?: VendorNotifier,
   ) {}
+
+  private payeeVouchers: PayeeVoucherService | null = null;
+  /** The service for payees that are not suppliers. Set by the container: Finance's payee vouchers and the supplier payments share one voucher table and screen. */
+  usePayeeVouchers(service: PayeeVoucherService): void {
+    this.payeeVouchers = service;
+  }
+  private payees(): PayeeVoucherService {
+    if (this.payeeVouchers === null) throw new FinanceError('NOT_AVAILABLE', 'Payments to other payees are not set up.');
+    return this.payeeVouchers;
+  }
+
+  private remittanceAdvice: ((voucherId: string) => Promise<EmailAttachment | null>) | undefined;
+  /** Makes the PDF remittance advice that goes with the "payment made" mail. Set by the container so this service does not depend on the PDF adapter. */
+  useRemittanceAdvice(make: (voucherId: string) => Promise<EmailAttachment | null>): void {
+    this.remittanceAdvice = make;
+  }
 
   /** Closes a bank statement line against the bank entry of a payment made from it. Set by the container so this service does not depend on the bank module. */
   private statementMatcher: ((tx: Tx, ctx: FinanceContext, lineId: number, bankEntryId: number) => Promise<void>) | null = null;
@@ -135,6 +170,47 @@ export class VendorPaymentService {
     const age = vendor === undefined ? 0 : daysBetween(vendor.createdAt.toISOString().slice(0, 10), now.toISOString().slice(0, 10));
     const reasons = paymentFlags({ amountCents, vendorAgeDays: age, sharesBankAccount: shares }, { newVendorDays: s?.watchNewVendorDays ?? 30, newVendorAmountCents: toCents(s?.watchNewVendorAmount ?? '100000') });
     return { reasons, hold: reasons.length > 0 && (s?.holdFlaggedPayments ?? true) };
+  }
+
+  // ── the controls every voucher passes, whoever is paid ───────────────────
+
+  /** The company's limits for evidence and for look-alike payments. */
+  private async controls(tx: Tx | DrizzleDb, companyId: string): Promise<{ evidenceAboveCents: number; duplicateDays: number }> {
+    const [s] = await tx.select({ evidence: vendorSettings.paymentEvidenceAbove, days: vendorSettings.paymentDuplicateDays }).from(vendorSettings).where(eq(vendorSettings.companyId, companyId));
+    return { evidenceAboveCents: s === undefined ? 0 : toCents(s.evidence), duplicateDays: s?.days ?? 30 };
+  }
+
+  /** A voucher at or above the company's limit carries at least one supporting document before it goes for approval and again when it is approved. */
+  async requireEvidence(tx: Tx | DrizzleDb, companyId: string, v: Pick<VendorPaymentVoucherRow, 'id' | 'amount'>): Promise<void> {
+    const { evidenceAboveCents } = await this.controls(tx, companyId);
+    if (evidenceAboveCents === 0 || toCents(v.amount) < evidenceAboveCents) return;
+    if (needsDocument(toCents(v.amount), evidenceAboveCents, await this.documentCount(tx, v.id))) throw new FinanceError('EVIDENCE_REQUIRED', EVIDENCE_WORDS);
+  }
+
+  /**
+   * A payment to the same payee for the same amount and currency, written within the company's window and not cancelled, reversed or
+   * this one, is refused with the earlier voucher named. Someone allowed to override gives their reason, which is kept on the voucher's history.
+   */
+  async refuseLookAlike(tx: Tx | DrizzleDb, companyId: string, v: VendorPaymentVoucherRow, override: { reason: string } | null): Promise<{ overridden: LookAlike[] }> {
+    const { duplicateDays } = await this.controls(tx, companyId);
+    if (duplicateDays === 0) return { overridden: [] };
+    const same = v.vendorId === null ? sql`lower(${vendorPaymentVouchers.payeeName}) = lower(${v.payeeName ?? ''}) AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}` : sql`${vendorPaymentVouchers.vendorId} = ${v.vendorId}`;
+    const found = await tx
+      .select({ number: vendorPaymentVouchers.number, status: vendorPaymentVouchers.status, createdAt: vendorPaymentVouchers.createdAt })
+      .from(vendorPaymentVouchers)
+      .where(and(eq(vendorPaymentVouchers.companyId, companyId), ne(vendorPaymentVouchers.id, v.id), same, eq(vendorPaymentVouchers.currency, v.currency), eq(vendorPaymentVouchers.amount, v.amount), inArray(vendorPaymentVouchers.status, ['pending_approval', 'approved', 'paid']), sql`${vendorPaymentVouchers.createdAt} >= now() - (${duplicateDays} * interval '1 day')`))
+      .orderBy(desc(vendorPaymentVouchers.createdAt))
+      .limit(5);
+    const likes: LookAlike[] = found.map((f) => ({ number: f.number, status: f.status, createdOn: f.createdAt.toISOString().slice(0, 10) }));
+    if (likes.length === 0) return { overridden: [] };
+    if (override === null || override.reason.trim().length < 3) throw new FinanceError('DUPLICATE', duplicateWords(likes, duplicateDays));
+    return { overridden: likes };
+  }
+
+  /** A payment reference (a transfer, cheque or receipt number) is used for one payment: another paid voucher by the same way of paying already has it. */
+  async refuseReusedReference(tx: Tx | DrizzleDb, companyId: string, methodId: string, reference: string, exceptId: string): Promise<void> {
+    const [used] = await tx.select({ number: vendorPaymentVouchers.number }).from(vendorPaymentVouchers).where(and(eq(vendorPaymentVouchers.companyId, companyId), eq(vendorPaymentVouchers.methodId, methodId), ne(vendorPaymentVouchers.id, exceptId), eq(vendorPaymentVouchers.status, 'paid'), sql`lower(${vendorPaymentVouchers.paymentReference}) = lower(${reference.trim()})`)).limit(1);
+    if (used !== undefined) throw new FinanceError('REFERENCE_USED', `That reference was already used to pay ${used.number ?? 'another voucher'}. A reference stands for one payment: check it against the bank statement or the cheque.`);
   }
 
   async thresholdCents(db: Tx | DrizzleDb, companyId: string): Promise<number> {
@@ -373,21 +449,31 @@ export class VendorPaymentService {
     });
   }
 
-  async submit(ctx: FinanceContext, id: string, now: Date = new Date(), outer?: Tx): Promise<void> {
+  async submit(ctx: FinanceContext, id: string, now: Date = new Date(), outer?: Tx, override: { reason: string } | null = null): Promise<void> {
     await this.inTx(outer, async (tx) => {
-      const v = await this.lock(tx, ctx.companyId, id);
+      const locked = await this.lock(tx, ctx.companyId, id);
+      if (locked.payeeType !== 'vendor') {
+        if (locked.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be sent for approval.');
+        await this.requireEvidence(tx, ctx.companyId, locked);
+        const likes = await this.refuseLookAlike(tx, ctx.companyId, locked, override);
+        await this.payees().submit(tx, ctx, locked, now, likes.overridden.length === 0 ? undefined : { overrode: likes.overridden, reason: override?.reason ?? '' });
+        return;
+      }
+      const v = supplier(locked);
       if (v.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be sent for approval.');
+      await this.requireEvidence(tx, ctx.companyId, v);
+      const likes = await this.refuseLookAlike(tx, ctx.companyId, v, override);
       await this.vendorMayBePaid(tx, ctx.companyId, v.vendorId);
       if (v.kind === 'invoices') await this.recheckLines(tx, ctx.companyId, v);
       await tx.update(vendorPaymentVouchers).set({ status: 'pending_approval', submittedAt: now, sendBackReason: null, updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
       const { method } = await this.method(tx, ctx.companyId, v.methodId);
       const route = await vendorApprovals.submit(tx, { companyId: ctx.companyId, trigger: 'vendor.payment', documentId: id, requestedBy: ctx.actor.id ?? '', amount: Number(v.amount), snapshot: { vendor: { id: v.vendorId }, voucherKind: v.kind, methodKind: method.kind, currency: v.currency } });
-      await this.event(tx, ctx.actor, id, 'submitted', 'draft', 'pending_approval', route === 'waiting' ? { data: { workflow: true } } : undefined);
+      await this.event(tx, ctx.actor, id, 'submitted', 'draft', 'pending_approval', { ...(likes.overridden.length === 0 ? {} : { reason: `Sent although it looks like ${likes.overridden.map((l) => l.number ?? 'a draft').join(', ')}: ${override?.reason ?? ''}`.slice(0, 500) }), ...(route === 'waiting' ? { data: { workflow: true } } : {}) });
     });
   }
 
   /** Every invoice on the voucher still has at least what the voucher pays open (other live vouchers are already excluded by the claim rule). */
-  private async recheckLines(tx: Tx, companyId: string, v: VendorPaymentVoucherRow): Promise<void> {
+  private async recheckLines(tx: Tx, companyId: string, v: SupplierVoucher): Promise<void> {
     const lines = await tx.select().from(vendorPaymentVoucherLines).where(eq(vendorPaymentVoucherLines.voucherId, v.id));
     const items = await this.openItems(companyId, v.vendorId, v.id);
     const checked = checkAllocations(items, lines.map((l) => ({ purchaseInvoiceId: l.purchaseInvoiceId, amount: l.amount })));
@@ -404,11 +490,17 @@ export class VendorPaymentService {
 
   /** The approval inside the caller's transaction: by a person here, or by the engine when its workflow is complete. */
   async approveIn(tx: Tx, ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
-    const v = await this.lock(tx, ctx.companyId, id);
+    const locked = await this.lock(tx, ctx.companyId, id);
+    if (locked.payeeType !== 'vendor') {
+      await this.requireEvidence(tx, ctx.companyId, locked);
+      return await this.payees().approveIn(tx, ctx, locked, now);
+    }
+    const v = supplier(locked);
     if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This payment voucher is not waiting for approval.');
     const refusal = approvalRefusal(ctx.actor.id ?? '', v.createdBy);
     if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal);
     await this.vendorMayBePaid(tx, ctx.companyId, v.vendorId);
+    await this.requireEvidence(tx, ctx.companyId, v);
     if (v.kind === 'invoices') await this.recheckLines(tx, ctx.companyId, v);
     const { method } = await this.method(tx, ctx.companyId, v.methodId);
     // What the payment settles is fixed now, on the day it is approved: the discount in time, the tax withheld, the cash.
@@ -460,6 +552,44 @@ export class VendorPaymentService {
     });
   }
 
+  // ── supporting documents ─────────────────────────────────────────────────
+
+  /** How many supporting documents the voucher holds. */
+  async documentCount(db: Tx | DrizzleDb, id: string): Promise<number> {
+    const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(financeAttachments).where(and(eq(financeAttachments.subjectType, DOCUMENT_SUBJECT), eq(financeAttachments.subjectId, id)));
+    return r?.n ?? 0;
+  }
+
+  /** A photo or scan kept with the voucher: the invoice copy, the receipt, the bank slip. Allowed until the voucher ends in cancelled or reversed. */
+  async attach(ctx: FinanceContext, id: string, file: { mediaAssetId: string; fileName: string; note?: string | null }): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const v = await this.lock(tx, ctx.companyId, id);
+      if (v.status === 'cancelled' || v.status === 'reversed') throw new FinanceError('WRONG_STATE', `This payment voucher is ${v.status}; nothing more is added to it.`);
+      await tx.insert(financeAttachments).values({ companyId: ctx.companyId, subjectType: DOCUMENT_SUBJECT, subjectId: id, mediaAssetId: file.mediaAssetId, fileName: file.fileName, note: file.note ?? null, uploadedBy: ctx.actor.id ?? 'unknown' });
+      await this.event(tx, ctx.actor, id, 'document_added', v.status, v.status, { data: { fileName: file.fileName } });
+    });
+  }
+
+  /** The documents of a voucher, newest first, with who added each. */
+  async documents(companyId: string, id: string) {
+    const rows = await this.db.select().from(financeAttachments).where(and(eq(financeAttachments.companyId, companyId), eq(financeAttachments.subjectType, DOCUMENT_SUBJECT), eq(financeAttachments.subjectId, id))).orderBy(desc(financeAttachments.createdAt));
+    const names = await this.names(rows.map((r) => r.uploadedBy));
+    return rows.map((r) => ({ id: r.id, mediaAssetId: r.mediaAssetId, fileName: r.fileName, note: r.note, by: names.get(r.uploadedBy) ?? null, uploadedBy: r.uploadedBy, at: r.createdAt.toISOString() }));
+  }
+
+  /** A document is taken off only before the money moves, and only by the person who added it: after that it is part of the record. */
+  async removeDocument(ctx: FinanceContext, id: string, documentId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const v = await this.lock(tx, ctx.companyId, id);
+      if (v.status !== 'draft' && v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'A document is kept once the voucher is approved.');
+      const [doc] = await tx.select().from(financeAttachments).where(and(eq(financeAttachments.id, documentId), eq(financeAttachments.companyId, ctx.companyId), eq(financeAttachments.subjectType, DOCUMENT_SUBJECT), eq(financeAttachments.subjectId, id)));
+      if (doc === undefined) throw new FinanceError('NOT_FOUND', 'That document is not on this voucher.');
+      if (doc.uploadedBy !== ctx.actor.id) throw new FinanceError('NOT_YOURS', 'Only the person who added a document takes it off.');
+      await tx.delete(financeAttachments).where(eq(financeAttachments.id, documentId));
+      await this.event(tx, ctx.actor, id, 'document_removed', v.status, v.status, { data: { fileName: doc.fileName } });
+    });
+  }
+
   async cancel(ctx: FinanceContext, id: string, reason: string, now: Date = new Date(), outer?: Tx): Promise<void> {
     const text = trimToNull(reason);
     if (!has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say why the payment is cancelled.');
@@ -468,6 +598,7 @@ export class VendorPaymentService {
       await vendorApprovals.refuseIfHeld(tx, ctx.companyId, 'vendor_payment', id);
       if (!(LIVE_VOUCHER as readonly string[]).includes(v.status)) throw new FinanceError('WRONG_STATE', v.status === 'paid' ? 'A paid voucher cannot be cancelled. Reverse it.' : 'This payment voucher is finished.');
       await tx.update(vendorPaymentVouchers).set({ status: 'cancelled', cancelReason: text.slice(0, 500), updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
+      if (v.payeeType !== 'vendor') await this.payees().afterCancelled(tx, ctx, v, text.slice(0, 500));
       await this.event(tx, ctx.actor, id, 'cancelled', v.status, 'cancelled', { reason: text.slice(0, 500) });
     });
   }
@@ -481,7 +612,15 @@ export class VendorPaymentService {
 
   /** Tells the vendor, after the transaction that paid has committed. A mail that cannot be sent never undoes a payment. */
   async tellPaid(done: PaidResult): Promise<void> {
-    await this.notify?.paymentMade(done.vendorId, done.number, done.amount, done.currency, done.reference, done.invoiceNos);
+    if (done.vendorId === '') return; // a payee that is not a supplier has no vendor to tell
+    let advice: EmailAttachment | null = null;
+    try {
+      advice = (await this.remittanceAdvice?.(done.voucherId)) ?? null;
+    } catch (error) {
+      // The notice still goes out without its attachment; the advice can be printed from the voucher.
+      console.error('[vendor payment] remittance advice not made', { voucher: done.number, error });
+    }
+    await this.notify?.paymentMade(done.vendorId, done.number, done.amount, done.currency, done.reference, done.invoiceNos, advice === null ? undefined : [advice]);
   }
 
   /** The payment inside the caller's transaction, so many vouchers can be paid together or not at all. */
@@ -490,7 +629,14 @@ export class VendorPaymentService {
     const today = businessDate(now);
     if (!has(reference)) throw new FinanceError('REFERENCE_REQUIRED', 'Enter the reference of the payment: the transfer, cheque or receipt number.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn) || input.paidOn > today) throw new FinanceError('INVALID', 'Enter the date the money was paid, not in the future.');
-    const v = await this.lock(tx, ctx.companyId, id);
+    const locked = await this.lock(tx, ctx.companyId, id);
+    if (locked.payeeType !== 'vendor') {
+      await this.refuseReusedReference(tx, ctx.companyId, locked.methodId, reference, locked.id);
+      const done = await this.payees().payIn(tx, ctx, locked, input, now);
+      return { ...done, vendorId: '', invoiceNos: [], voucherId: locked.id };
+    }
+    const v = supplier(locked);
+    await this.refuseReusedReference(tx, ctx.companyId, v.methodId, reference, v.id);
     if (v.status !== 'approved') throw new FinanceError('WRONG_STATE', v.status === 'paid' ? 'This voucher has already been paid.' : 'Only an approved voucher can be paid.');
     const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, v.needsThree);
     if (refusal !== null) throw new FinanceError('THREE_PEOPLE', refusal);
@@ -620,7 +766,7 @@ export class VendorPaymentService {
     if (v.kind === 'advance' && v.advanceId !== null) await this.advances.payIn(tx, ctx.companyId, v.advanceId, id, now);
     await tx.update(vendorPaymentVouchers).set({ status: 'paid', paidBy: ctx.actor.id, paidAt: now, paidOn: input.paidOn, paymentReference: reference.slice(0, 120), registerId, ledgerEntryId: entryId, rate, fxRegisterId, fxDifference: fromCents(gainCents), updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
     await this.event(tx, ctx.actor, id, 'paid', 'approved', 'paid', { data: { reference, paidOn: input.paidOn, registerId } });
-    return { vendorId: v.vendorId, number: v.number ?? '', registerId, amount: v.cashAmount, currency: v.currency, reference, invoiceNos: invoices.map((i) => i.vendorInvoiceNo) };
+    return { vendorId: v.vendorId, number: v.number ?? '', registerId, amount: v.cashAmount, currency: v.currency, reference, invoiceNos: invoices.map((i) => i.vendorInvoiceNo), voucherId: v.id };
   }
 
   /** Opens a sealed destination number. Set by the container so this service does not depend on the profile module. */
@@ -688,7 +834,12 @@ export class VendorPaymentService {
     const text = trimToNull(reason);
     if (!has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say why the payment is reversed.');
     await this.db.transaction(async (tx) => {
-      const v = await this.lock(tx, ctx.companyId, id);
+      const locked = await this.lock(tx, ctx.companyId, id);
+      if (locked.payeeType !== 'vendor') {
+        await this.payees().reverse(tx, ctx, locked, text, now);
+        return;
+      }
+      const v = supplier(locked);
       if (v.status !== 'paid' || v.registerId === null || v.ledgerEntryId === null) throw new FinanceError('NOT_PAID', 'Only a paid voucher can be reversed.');
       const today = businessDate(now);
       if (v.kind === 'on_account') {
@@ -825,6 +976,16 @@ export class VendorPaymentService {
     return row ?? null;
   }
 
+  /** The vendor and advance a new voucher starts from when it is opened from the order's advance payment card; only an approved advance of this company qualifies. */
+  async prefillAdvance(companyId: string, advanceId: string) {
+    const [row] = await this.db
+      .select({ vendorId: vendorAdvancePayments.vendorId, vendorName: vendors.legalName, advanceId: vendorAdvancePayments.id })
+      .from(vendorAdvancePayments)
+      .innerJoin(vendors, eq(vendors.id, vendorAdvancePayments.vendorId))
+      .where(and(eq(vendorAdvancePayments.companyId, companyId), eq(vendorAdvancePayments.id, advanceId), eq(vendorAdvancePayments.status, 'approved')));
+    return row ?? null;
+  }
+
   private async names(ids: readonly (string | null)[]): Promise<Map<string, string>> {
     const clean = [...new Set(ids.filter((x): x is string => x !== null && /^[0-9a-f-]{36}$/i.test(x)))];
     if (clean.length === 0) return new Map();
@@ -832,34 +993,42 @@ export class VendorPaymentService {
     return new Map(rows.map((r) => [r.id, r.name]));
   }
 
-  async list(companyId: string, filter: { status?: string; vendorId?: string; before?: { stamp: string; id: string } | null }, limit = 50) {
+  async list(companyId: string, filter: VoucherFilter & { vendorId?: string; before?: { stamp: string; id: string } | null }, limit = 50) {
     const take = Math.min(Math.max(limit, 1), 100);
+    const byVendor = has(filter.vendorId) ? eq(vendorPaymentVouchers.vendorId, filter.vendorId) : undefined;
     const found = await this.db
-      .select({ v: vendorPaymentVouchers, vendorName: vendors.legalName, methodName: paymentMethods.name, stamp: sql<string>`${vendorPaymentVouchers.createdAt}::text` })
+      .select({ v: vendorPaymentVouchers, vendorName: sql<string>`coalesce(${vendors.legalName}, ${vendorPaymentVouchers.payeeName}, '')`, methodName: paymentMethods.name, stamp: sql<string>`${vendorPaymentVouchers.createdAt}::text` })
       .from(vendorPaymentVouchers)
-      .innerJoin(vendors, eq(vendors.id, vendorPaymentVouchers.vendorId))
+      .leftJoin(vendors, eq(vendors.id, vendorPaymentVouchers.vendorId))
       .innerJoin(paymentMethods, eq(paymentMethods.id, vendorPaymentVouchers.methodId))
       .where(and(
-        eq(vendorPaymentVouchers.companyId, companyId),
-        has(filter.status) ? eq(vendorPaymentVouchers.status, filter.status as VendorVoucherStatus) : undefined,
-        has(filter.vendorId) ? eq(vendorPaymentVouchers.vendorId, filter.vendorId) : undefined,
+        ...voucherConditions(companyId, filter),
+        byVendor,
         filter.before === undefined || filter.before === null ? undefined : sql`(${vendorPaymentVouchers.createdAt}::text, ${vendorPaymentVouchers.id}::text) < (${filter.before.stamp}, ${filter.before.id})`,
       ))
       .orderBy(desc(vendorPaymentVouchers.createdAt), desc(vendorPaymentVouchers.id))
       .limit(take + 1);
+    const counted = await this.db
+      .select({ status: vendorPaymentVouchers.status, n: sql<number>`count(*)::int` })
+      .from(vendorPaymentVouchers)
+      .leftJoin(vendors, eq(vendors.id, vendorPaymentVouchers.vendorId))
+      .where(and(...voucherConditions(companyId, filter, false), byVendor))
+      .groupBy(vendorPaymentVouchers.status);
+    const counts = Object.fromEntries(VOUCHER_VIEWS.map((view) => [view.id, counted.filter((c) => (view.statuses as readonly string[]).includes(c.status)).reduce((n, c) => n + c.n, 0)])) as Record<VoucherView, number>;
     const page = found.slice(0, take);
     const last = page.at(-1);
     return {
-      rows: page.map((x) => ({ id: x.v.id, number: x.v.number, status: x.v.status, kind: x.v.kind, vendorName: x.vendorName, methodName: x.methodName, amount: x.v.amount, currency: x.v.currency, createdAt: x.v.createdAt.toISOString() })),
+      rows: page.map((x) => ({ id: x.v.id, number: x.v.number, status: x.v.status, kind: x.v.kind, payeeType: x.v.payeeType, vendorName: x.vendorName, methodName: x.methodName, amount: x.v.amount, currency: x.v.currency, createdAt: x.v.createdAt.toISOString(), paidOn: x.v.paidOn })),
       next: found.length > take && last !== undefined ? { stamp: last.stamp, id: last.v.id } : null,
+      counts,
     };
   }
 
   async get(companyId: string, id: string) {
     const [head] = await this.db
-      .select({ v: vendorPaymentVouchers, vendorName: vendors.legalName, methodName: paymentMethods.name, methodKind: paymentMethods.kind })
+      .select({ v: vendorPaymentVouchers, vendorName: sql<string>`coalesce(${vendors.legalName}, ${vendorPaymentVouchers.payeeName}, '')`, methodName: paymentMethods.name, methodKind: paymentMethods.kind })
       .from(vendorPaymentVouchers)
-      .innerJoin(vendors, eq(vendors.id, vendorPaymentVouchers.vendorId))
+      .leftJoin(vendors, eq(vendors.id, vendorPaymentVouchers.vendorId))
       .innerJoin(paymentMethods, eq(paymentMethods.id, vendorPaymentVouchers.methodId))
       .where(and(eq(vendorPaymentVouchers.companyId, companyId), eq(vendorPaymentVouchers.id, id)));
     if (head === undefined) return null;
@@ -869,9 +1038,11 @@ export class VendorPaymentService {
       this.db.select().from(vendorPaymentEvents).where(eq(vendorPaymentEvents.voucherId, id)).orderBy(desc(vendorPaymentEvents.id)).limit(100),
       v.advanceId === null ? Promise.resolve(undefined) : this.db.select({ a: vendorAdvancePayments, poNumber: purchaseOrders.number }).from(vendorAdvancePayments).innerJoin(purchaseOrders, eq(purchaseOrders.id, vendorAdvancePayments.poId)).where(eq(vendorAdvancePayments.id, v.advanceId)).then((r) => r[0]),
     ]);
+    const payeeLines = v.kind === 'source' ? await this.db.select({ l: paymentVoucherLines, accountNo: glAccounts.no, accountName: glAccounts.name }).from(paymentVoucherLines).innerJoin(glAccounts, eq(glAccounts.id, paymentVoucherLines.glAccountId)).where(eq(paymentVoucherLines.voucherId, id)).orderBy(asc(paymentVoucherLines.position)) : [];
     const names = await this.names([v.createdBy, v.approvedBy, v.paidBy, v.reversedBy, ...events.map((e) => e.actorId)]);
     const who = (x: string | null): string | null => (x === null ? null : (names.get(x) ?? 'Someone'));
     return {
+      payee: { type: v.payeeType, ref: v.payeeRef, name: v.payeeName },
       voucher: { ...v, createdAt: v.createdAt.toISOString(), updatedAt: v.updatedAt.toISOString(), submittedAt: v.submittedAt?.toISOString() ?? null, approvedAt: v.approvedAt?.toISOString() ?? null, paidAt: v.paidAt?.toISOString() ?? null, reversedAt: v.reversedAt?.toISOString() ?? null },
       vendorName: head.vendorName,
       methodName: head.methodName,
@@ -879,6 +1050,7 @@ export class VendorPaymentService {
       createdName: who(v.createdBy),
       approvedName: who(v.approvedBy),
       paidName: who(v.paidBy),
+      payeeLines: payeeLines.map((x) => ({ id: x.l.id, sourceType: x.l.sourceType, description: x.l.description, amount: x.l.amount, glAccountId: x.l.glAccountId, account: `${x.accountNo} ${x.accountName}` })),
       advance: adv === undefined ? null : { id: adv.a.id, orderNumber: adv.poNumber ?? '', amount: adv.a.amount, reason: adv.a.reason },
       lines: lines.map((x) => ({ purchaseInvoiceId: x.l.purchaseInvoiceId, number: x.number, vendorInvoiceNo: x.vendorInvoiceNo, invoiceTotal: x.total, amount: x.l.amount, closeRemainder: x.l.closeRemainder, discount: x.l.discount, tolerance: x.l.tolerance, withholding: x.l.withholding })),
       events: events.map((e) => ({ id: e.id, event: e.event, reason: e.reasonText, at: e.createdAt.toISOString(), who: who(e.actorId) })),

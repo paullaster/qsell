@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
-import { saveFloatAction, setFloatActiveAction, type pettyFloatsAction } from '@/server/domains/vendors/petty-cash-actions';
+import { saveFloatAction, setFloatActiveAction, type pettyFloatsAction } from '@/server/domains/petty-cash/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { fmt } from '@/lib/petty-cash';
@@ -39,7 +39,7 @@ function Floats({ data }: { data: Data }) {
         <ul className="space-y-2" aria-label="Floats">
           {data.floats.map((f) => (
             <li key={f.id} className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
-              <Link href={`/admin/vendors/petty-cash/${f.id}`} className="min-w-0 flex-1">
+              <Link href={`/admin/petty-cash/${f.id}`} className="min-w-0 flex-1">
                 <span className="block text-sm font-bold text-fg-strong">{f.name} <span className="font-normal text-fg-muted">({f.code})</span></span>
                 <span className="block text-xs text-fg-muted">Looked after by {f.custodianName} · limit {f.perVoucherLimit} a voucher, {f.dailyLimit} a day · topped up to {f.floatAmount}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg"><span>Cash in the float: <span className="font-semibold tabular-nums">{fmt(f.balanceCents)} {f.currency}</span></span>{f.low ? <Chip tone="red">Below its minimum</Chip> : null}{f.active ? null : <Chip tone="gray">Switched off</Chip>}{f.uncovered > 0 ? <Chip tone="amber">{String(f.uncovered)} paid, not yet topped up</Chip> : null}</span>

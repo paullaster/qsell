@@ -14,6 +14,7 @@ import {
   purchaseInvoices,
   users,
   vendorLedgerEntries,
+  vendorPaymentVouchers,
   vendorPostingGroups,
   vendors,
   type PettyCashFloatRow,
@@ -31,6 +32,16 @@ import type { VendorLedgerService } from '@/server/domains/finance/payables/vend
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
+
+/**
+ * How a top-up reaches Finance: as a payment voucher. Petty cash does not know how a voucher is written or paid; the composition root
+ * gives it a desk that writes the voucher for the top-up (a draft, sent for approval when it can be) and cancels it again.
+ */
+export interface TopUpVoucherDesk {
+  write(ctx: FinanceContext, input: { floatId: string; payeeName: string; methodId: string; amount: string; replenishmentId: string; description: string }): Promise<{ voucherId: string }>;
+  cancel(ctx: FinanceContext, voucherId: string, reason: string): Promise<void>;
+}
+
 const ENGINE = { canPostSoftClosed: false, canPostControlAccounts: true };
 
 /**
@@ -46,6 +57,12 @@ export class PettyCashService {
     private readonly engine: PostingEngine,
     private readonly ledger: VendorLedgerService,
   ) {}
+
+  private desk: TopUpVoucherDesk | null = null;
+  /** Where a top-up is paid. Set by the container. */
+  useVoucherDesk(desk: TopUpVoucherDesk): void {
+    this.desk = desk;
+  }
 
   private async event(tx: Tx | DrizzleDb, ctx: FinanceContext, subjectType: 'float' | 'voucher' | 'replenishment', subjectId: string, event: string, extra: { reason?: string | null; data?: Record<string, unknown> } = {}): Promise<void> {
     await tx.insert(pettyCashEvents).values({ companyId: ctx.companyId, subjectType, subjectId, event, reasonText: extra.reason ?? null, data: extra.data ?? {}, actorType: ctx.actor.type, actorId: ctx.actor.id });
@@ -340,7 +357,7 @@ export class PettyCashService {
   // ── topping the float up ─────────────────────────────────────────────────
 
   async requestReplenishment(ctx: FinanceContext, input: { floatId: string; fromMethodId: string; amount: string; countNote: string }, now: Date = new Date()): Promise<{ id: string; number: string; amount: string }> {
-    return await this.db.transaction(async (tx) => {
+    const made = await this.db.transaction(async (tx) => {
       const f = await this.floatOf(tx, ctx.companyId, input.floatId);
       const [m] = await tx.select().from(paymentMethods).where(and(eq(paymentMethods.companyId, ctx.companyId), eq(paymentMethods.id, input.fromMethodId)));
       if (m === undefined || !m.enabled || m.balancingBankAccountId === f.bankAccountId) throw new FinanceError('INVALID', 'Choose the way of paying that the money comes from. It cannot be the float itself.');
@@ -357,66 +374,26 @@ export class PettyCashService {
       await tx.insert(pettyCashReplenishments).values({ id, companyId: ctx.companyId, floatId: f.id, number, amount: fmt(asked), fromMethodId: m.id, countNote: trimToNull(input.countNote), createdBy: ctx.actor.id });
       const covered = await tx.update(pettyCashVouchers).set({ replenishmentId: id }).where(and(eq(pettyCashVouchers.floatId, f.id), eq(pettyCashVouchers.status, 'paid'), isNull(pettyCashVouchers.replenishmentId))).returning({ id: pettyCashVouchers.id });
       await this.event(tx, ctx, 'replenishment', id, 'requested', { data: { amount: fmt(asked), vouchers: covered.length } });
-      return { id, number, amount: fmt(asked) };
+      return { id, number, amount: fmt(asked), floatId: f.id, floatName: f.name, methodId: m.id };
     });
+    // The top-up is committed; now it becomes a payment voucher that Finance approves and pays. A voucher that cannot be written leaves nothing waiting.
+    const desk = this.desk;
+    if (desk === null) throw new FinanceError('NOT_AVAILABLE', 'Top-ups are not set up.');
+    try {
+      const { voucherId } = await desk.write(ctx, { floatId: made.floatId, payeeName: made.floatName, methodId: made.methodId, amount: made.amount, replenishmentId: made.id, description: `Top-up ${made.number} of ${made.floatName}` });
+      await this.db.update(pettyCashReplenishments).set({ voucherId, updatedAt: new Date() }).where(eq(pettyCashReplenishments.id, made.id));
+    } catch (error) {
+      await this.db.update(pettyCashReplenishments).set({ status: 'cancelled', cancelReason: 'The payment voucher could not be written.', updatedAt: new Date() }).where(eq(pettyCashReplenishments.id, made.id));
+      await this.db.update(pettyCashVouchers).set({ replenishmentId: null }).where(eq(pettyCashVouchers.replenishmentId, made.id));
+      throw error;
+    }
+    return { id: made.id, number: made.number, amount: made.amount };
   }
 
-  async approveReplenishment(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const [r] = await tx.select().from(pettyCashReplenishments).where(and(eq(pettyCashReplenishments.companyId, ctx.companyId), eq(pettyCashReplenishments.id, id))).for('update');
-      if (r === undefined) throw new FinanceError('NOT_FOUND', 'That top-up does not exist.');
-      if (r.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This top-up is not waiting for approval.');
-      const refusal = approvalRefusal(ctx.actor.id ?? '', r.createdBy);
-      if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal.replace('payment', 'top-up'));
-      await tx.update(pettyCashReplenishments).set({ status: 'approved', approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(pettyCashReplenishments.id, id));
-      await this.event(tx, ctx, 'replenishment', id, 'approved');
-    });
-  }
-
-  /** The money moves from the bank account to the float; the reference is the transfer or withdrawal slip. */
-  async payReplenishment(ctx: FinanceContext, id: string, input: { reference: string }, now: Date = new Date()): Promise<{ registerId: string }> {
-    const reference = trimToNull(input.reference);
-    if (!has(reference)) throw new FinanceError('REFERENCE_REQUIRED', 'Enter the reference of the transfer or withdrawal.');
-    return await this.db.transaction(async (tx) => {
-      const [r] = await tx.select().from(pettyCashReplenishments).where(and(eq(pettyCashReplenishments.companyId, ctx.companyId), eq(pettyCashReplenishments.id, id))).for('update');
-      if (r === undefined) throw new FinanceError('NOT_FOUND', 'That top-up does not exist.');
-      if (r.status !== 'approved') throw new FinanceError('WRONG_STATE', 'Only an approved top-up can be paid.');
-      const f = await this.floatOf(tx, ctx.companyId, r.floatId);
-      const [m] = await tx.select().from(paymentMethods).where(eq(paymentMethods.id, r.fromMethodId));
-      if (m === undefined) throw new FinanceError('NOT_FOUND', 'The way of paying is missing.');
-      const today = businessDate(now);
-      const description = `Petty cash top-up ${r.number} ${reference}`;
-      const { registerId } = await this.engine.post(
-        {
-          companyId: ctx.companyId,
-          idempotencyKey: `petty-cash-top-up:${id}`,
-          postingDate: today,
-          documentType: 'petty_cash_replenishment',
-          documentNo: r.number,
-          description,
-          currency: f.currency,
-          rate: '1',
-          rateSource: 'base',
-          lines: [
-            { accountId: f.glAccountId, debit: r.amount, credit: '0', description, sourceLedger: 'bank', sourceEntryId: f.bankAccountId },
-            { accountId: m.glAccountId, debit: '0', credit: r.amount, description, sourceLedger: 'bank', sourceEntryId: m.balancingBankAccountId },
-          ],
-          chainKey: 'general',
-          origin: ctx.origin,
-          source: { type: 'petty_cash_replenishment', id },
-          postedBy: 'engine',
-        },
-        ENGINE,
-        tx,
-      );
-      await tx.insert(bankLedgerEntries).values([
-        { companyId: ctx.companyId, bankAccountId: m.balancingBankAccountId, glAccountId: m.glAccountId, postingDate: today, documentType: 'petty_cash_replenishment', documentNo: r.number, documentId: id, description, amount: fmt(-cents(r.amount)), currency: f.currency, registerId, createdBy: ctx.actor.id },
-        { companyId: ctx.companyId, bankAccountId: f.bankAccountId, glAccountId: f.glAccountId, postingDate: today, documentType: 'petty_cash_replenishment', documentNo: r.number, documentId: id, description, amount: r.amount, currency: f.currency, registerId, createdBy: ctx.actor.id },
-      ]);
-      await tx.update(pettyCashReplenishments).set({ status: 'paid', paidBy: ctx.actor.id, paidAt: now, paidOn: today, reference: reference.slice(0, 120), registerId, updatedAt: now }).where(eq(pettyCashReplenishments.id, id));
-      await this.event(tx, ctx, 'replenishment', id, 'paid', { data: { reference, registerId } });
-      return { registerId };
-    });
+  /** The payment voucher that pays a top-up, once it has been written. */
+  async topUpVoucherId(companyId: string, topUpId: string): Promise<string | null> {
+    const [r] = await this.db.select({ voucherId: pettyCashReplenishments.voucherId }).from(pettyCashReplenishments).where(and(eq(pettyCashReplenishments.companyId, companyId), eq(pettyCashReplenishments.id, topUpId)));
+    return r?.voucherId ?? null;
   }
 
   async cancelReplenishment(ctx: FinanceContext, id: string, reason: string, now: Date = new Date()): Promise<void> {
@@ -426,6 +403,11 @@ export class PettyCashService {
       const [r] = await tx.select().from(pettyCashReplenishments).where(and(eq(pettyCashReplenishments.companyId, ctx.companyId), eq(pettyCashReplenishments.id, id))).for('update');
       if (r === undefined) throw new FinanceError('NOT_FOUND', 'That top-up does not exist.');
       if (r.status === 'paid' || r.status === 'cancelled') throw new FinanceError('WRONG_STATE', 'This top-up is finished.');
+      if (r.voucherId !== null) {
+        // The payment voucher owns the payment: cancelling it lets this top-up go (the voucher tells us back), and a voucher already past cancelling refuses in its own words.
+        await this.desk?.cancel(ctx, r.voucherId, text);
+        return;
+      }
       await tx.update(pettyCashReplenishments).set({ status: 'cancelled', cancelReason: text.slice(0, 500), updatedAt: now }).where(eq(pettyCashReplenishments.id, id));
       await tx.update(pettyCashVouchers).set({ replenishmentId: null }).where(eq(pettyCashVouchers.replenishmentId, id));
       await this.event(tx, ctx, 'replenishment', id, 'cancelled', { reason: text.slice(0, 500) });
@@ -446,13 +428,13 @@ export class PettyCashService {
     if (f === undefined) return null;
     const [vouchers, replenishments] = await Promise.all([
       this.db.select().from(pettyCashVouchers).where(eq(pettyCashVouchers.floatId, id)).orderBy(desc(pettyCashVouchers.createdAt)).limit(100),
-      this.db.select().from(pettyCashReplenishments).where(eq(pettyCashReplenishments.floatId, id)).orderBy(desc(pettyCashReplenishments.createdAt)).limit(50),
+      this.db.select({ r: pettyCashReplenishments, voucherNumber: vendorPaymentVouchers.number, voucherStatus: vendorPaymentVouchers.status }).from(pettyCashReplenishments).leftJoin(vendorPaymentVouchers, eq(vendorPaymentVouchers.id, pettyCashReplenishments.voucherId)).where(eq(pettyCashReplenishments.floatId, id)).orderBy(desc(pettyCashReplenishments.createdAt)).limit(50),
     ]);
-    const names = await this.names(replenishments.flatMap((r) => [r.createdBy, r.approvedBy]));
+    const names = await this.names(replenishments.flatMap((x) => [x.r.createdBy, x.r.approvedBy]));
     return {
       float: f,
       vouchers: vouchers.map((v) => ({ id: v.id, number: v.number, status: v.status, kind: v.kind, payeeName: v.payeeName, description: v.description, amount: v.amount, createdAt: v.createdAt.toISOString(), covered: v.replenishmentId !== null })),
-      replenishments: replenishments.map((r) => ({ id: r.id, number: r.number, status: r.status, amount: r.amount, createdAt: r.createdAt.toISOString(), createdName: r.createdBy === null ? null : (names.get(r.createdBy) ?? 'Someone'), approvedName: r.approvedBy === null ? null : (names.get(r.approvedBy) ?? 'Someone'), reference: r.reference, countNote: r.countNote })),
+      replenishments: replenishments.map(({ r, voucherNumber, voucherStatus }) => ({ id: r.id, number: r.number, status: r.status, amount: r.amount, createdAt: r.createdAt.toISOString(), createdName: r.createdBy === null ? null : (names.get(r.createdBy) ?? 'Someone'), reference: r.reference, countNote: r.countNote, cancelReason: r.cancelReason, voucher: r.voucherId === null ? null : { id: r.voucherId, number: voucherNumber, status: voucherStatus ?? 'draft' } })),
     };
   }
 

@@ -18,7 +18,7 @@ export default function Page({ params, searchParams }: { params: Promise<{ id: s
   const review = params.then(({ id }) => vendorReviewAction(id));
   const idOf = params.then(({ id }) => id);
   const terms = params.then(({ id }) => vendorTermsAction(id));
-  const canEditTerms = canPermission('vendor_payments:manage_terms');
+  const canEditTerms = canPermission('payment_vouchers:manage_terms');
   const statement = startStatement(idOf);
   return (
     <Suspense fallback={<PageSkeleton label="the vendor" />}>

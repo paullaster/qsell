@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
-import { approveTopUpAction, cancelTopUpAction, payTopUpAction, requestTopUpAction, type pettyFloatAction } from '@/server/domains/vendors/petty-cash-actions';
+import { cancelTopUpAction, requestTopUpAction, type pettyFloatAction } from '@/server/domains/petty-cash/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { PETTY_STATUS, REPLENISHMENT_STATUS, fmt } from '@/lib/petty-cash';
+import { VOUCHER_STATUS } from '@/lib/vendor-payment';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
@@ -28,7 +29,6 @@ function FloatView({ data }: { data: Data }) {
   const [method, setMethod] = useState<Choice | null>(null);
   const [amount, setAmount] = useState('');
   const [countNote, setCountNote] = useState('');
-  const [reference, setReference] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   const act = async (call: Promise<Result>, done: string): Promise<boolean> => {
     setBusy(true);
@@ -48,7 +48,7 @@ function FloatView({ data }: { data: Data }) {
       <PageHeader
         title={`${f.name} (${f.code})`}
         intro={<span className="flex flex-wrap items-center gap-2"><span>Looked after by {f.custodianName}</span>{f.low ? <Chip tone="red">Below its minimum</Chip> : null}{f.active ? null : <Chip tone="gray">Switched off</Chip>}</span>}
-        actions={<><Link href="/admin/vendors/petty-cash" className={buttonClass}>All floats</Link>{data.can.create && f.active ? <Link href={`/admin/vendors/petty-cash/vouchers/new?float=${f.id}`} className={primaryClass}>New voucher</Link> : null}</>}
+        actions={<><Link href="/admin/petty-cash" className={buttonClass}>All floats</Link>{data.can.create && f.active ? <Link href={`/admin/petty-cash/vouchers/new?float=${f.id}`} className={primaryClass}>New voucher</Link> : null}</>}
       />
       <Message notice={notice} />
       <section className={`${cardClass} space-y-1`} aria-label="Cash in the float">
@@ -68,7 +68,7 @@ function FloatView({ data }: { data: Data }) {
               const s = PETTY_STATUS[v.status];
               return (
                 <li key={v.id}>
-                  <Link href={`/admin/vendors/petty-cash/vouchers/${v.id}`} className="flex min-h-10 flex-wrap items-center justify-between gap-2 py-2 hover:bg-hover">
+                  <Link href={`/admin/petty-cash/vouchers/${v.id}`} className="flex min-h-10 flex-wrap items-center justify-between gap-2 py-2 hover:bg-hover">
                     <span className="min-w-0 text-sm text-fg"><span className="font-semibold">{v.number ?? 'Not numbered yet'}</span> · {v.payeeName}<span className="block text-xs text-fg-muted">{v.description}{v.covered ? ' · covered by a top-up' : ''}</span></span>
                     <span className="flex items-center gap-2"><span className="text-sm font-semibold tabular-nums">{v.amount}</span><Chip tone={s.tone}>{s.label}</Chip></span>
                   </Link>
@@ -102,15 +102,15 @@ function FloatView({ data }: { data: Data }) {
               return (
                 <li key={r.id} className="rounded-lg border border-line p-3 text-sm text-fg">
                   <p className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{r.number} · {r.amount}</span><Chip tone={s.tone}>{s.label}</Chip></p>
-                  <p className="text-xs text-fg-muted">Asked by {r.createdName ?? 'someone'}{r.approvedName === null ? '' : `, approved by ${r.approvedName}`}{r.reference === null ? '' : `, reference ${r.reference}`}{r.countNote === null ? '' : ` · ${r.countNote}`}</p>
-                  {r.status === 'pending_approval' && data.can.approve ? <button type="button" className={`${primaryClass} mt-2`} disabled={busy} onClick={() => void act(approveTopUpAction(r.id), 'Approved.')}>Approve</button> : null}
-                  {r.status === 'approved' && data.can.pay ? (
-                    <div className="mt-2 flex flex-wrap items-end gap-2">
-                      <Field id={`${uid}-ref-${r.id}`} label="Reference of the transfer or withdrawal"><input id={`${uid}-ref-${r.id}`} value={reference[r.id] ?? ''} maxLength={120} onChange={(e) => setReference((p) => ({ ...p, [r.id]: e.target.value }))} className={fieldClass} autoComplete="off" /></Field>
-                      <button type="button" className={primaryClass} disabled={busy || (reference[r.id] ?? '').trim() === ''} onClick={() => void act(payTopUpAction(r.id, reference[r.id] ?? ''), 'Paid. The cash is in the float.')}>Record it as paid</button>
-                    </div>
-                  ) : null}
-                  {(r.status === 'pending_approval' || r.status === 'approved') && data.can.create ? (
+                  <p className="text-xs text-fg-muted">Asked by {r.createdName ?? 'someone'}{r.reference === null ? '' : `, reference ${r.reference}`}{r.countNote === null ? '' : ` · ${r.countNote}`}</p>
+                  {r.voucher === null ? null : (
+                    <p className="mt-2 text-sm">
+                      <Link href={`/admin/vendors/payments/${r.voucher.id}`} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">Payment voucher {r.voucher.number ?? '(draft)'}</Link>
+                      <span className="text-fg-muted"> · {VOUCHER_STATUS[r.voucher.status].label.toLowerCase()}. Finance approves and pays it there.</span>
+                    </p>
+                  )}
+                  {r.status === 'cancelled' && r.cancelReason !== null ? <p className="mt-1 text-xs text-fg-muted">{r.cancelReason}</p> : null}
+                  {r.status === 'pending_approval' && data.can.create ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <input aria-label={`Why cancel ${r.number}?`} placeholder="Why cancel it?" value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} className={`${fieldClass} w-56`} autoComplete="off" />
                       <InlineConfirm label={`Cancel top-up ${r.number}`} action="Cancel" confirm="Yes, cancel it" busy={busy || reason.trim() === ''} onConfirm={() => void act(cancelTopUpAction(r.id, reason), 'The top-up is cancelled.')} />

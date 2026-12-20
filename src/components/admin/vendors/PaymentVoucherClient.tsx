@@ -4,29 +4,25 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import {
-  approveVoucherAction,
   cancelVoucherAction,
-  payVoucherAction,
   paymentCandidatesAction,
-  reverseVoucherAction,
   saveVoucherAction,
-  sendBackVoucherAction,
   submitVoucherAction,
-  payVoucherThroughMpesaAction,
   type paymentAction,
 } from '@/server/domains/vendors/payment-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { VOUCHER_KIND, VOUCHER_STATUS, fromCents, needsThreePeople, toCents, type VoucherKind } from '@/lib/vendor-payment';
+import { PAYEE_TYPE, VOUCHER_KIND, fromCents, needsThreePeople, toCents } from '@/lib/vendor-payment';
 import type { Choice } from '@/lib/payment-options';
-import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
-import { useWhen } from '@/components/business-time';
+import { Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { DuplicatePanel } from '@/components/admin/vendors/DuplicatePanel';
+import { VoucherDocuments } from '@/components/admin/vendors/VoucherDocuments';
+import { PayeeVoucherEditor, OTHER_PAYEES, type OtherPayee } from '@/components/admin/vendors/PayeeVoucherEditor';
+import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
+import { PaymentVoucherReader } from '@/components/admin/vendors/PaymentVoucherReader';
 
 type View = Extract<Awaited<ReturnType<typeof paymentAction>>, { ok: true }>['data'];
 type Candidates = Extract<Awaited<ReturnType<typeof paymentCandidatesAction>>, { ok: true }>['data'];
-type Result = { ok: true; data?: unknown } | { ok: false; error: string };
-
-const EVENT_WORDS: Record<string, string> = { created: 'Prepared', submitted: 'Sent for approval', approved: 'Approved', sent_back: 'Sent back', cancelled: 'Cancelled', paid: 'Paid', reversed: 'Reversed', advance_applied: 'Advance set against an invoice' };
 
 export function PaymentVoucherClient({ viewPromise }: { viewPromise: ReturnType<typeof paymentAction> }) {
   const res = use(viewPromise);
@@ -36,12 +32,26 @@ export function PaymentVoucherClient({ viewPromise }: { viewPromise: ReturnType<
 function Voucher({ view }: { view: View }) {
   const found = view.found;
   const editing = view.can.create && (found === null || found.voucher.status === 'draft');
+  const [who, setWho] = useState<'vendor' | OtherPayee>('vendor');
+  const isPayee = found !== null && found.voucher.kind === 'source';
   return (
     <div className="w-full space-y-5">
-      {found === null ? <PageHeader title="New payment" intro="Choose the vendor and what to pay. Another person will approve it before it can be paid." actions={<Link href="/admin/vendors/payments" className={buttonClass}>Cancel</Link>} /> : null}
-      {editing ? <Editor view={view} /> : null}
+      {found === null ? <PageHeader title="New payment" intro="Choose who is paid and what for. Another person will approve it before it can be paid." actions={<Link href="/admin/vendors/payments" className={buttonClass}>Cancel</Link>} /> : null}
+      {editing && found === null ? <WhoIsPaid value={who} onChange={setWho} /> : null}
+      {editing && !isPayee && who === 'vendor' ? <Editor view={view} /> : null}
+      {editing && found === null && who !== 'vendor' ? <PayeeVoucherEditor view={view} type={who} /> : null}
+      {editing && isPayee ? <PayeeVoucherEditor view={view} type={found.payee.type === 'vendor' || found.payee.type === 'custodian' ? 'other' : found.payee.type} /> : null}
       {!editing && found === null ? <p className="text-sm text-fg-muted">You are not allowed to prepare payments.</p> : null}
-      {!editing && found !== null ? <Reader view={view} found={found} /> : null}
+      {!editing && found !== null ? <PaymentVoucherReader view={view} found={found} /> : null}
+    </div>
+  );
+}
+
+/** The first choice on a new payment: a supplier is paid for its invoices; anyone else is paid by lines charged to an account. */
+function WhoIsPaid({ value, onChange }: { value: 'vendor' | OtherPayee; onChange: (v: 'vendor' | OtherPayee) => void }) {
+  return (
+    <div className={cardClass}>
+      <SegmentedChoice label="Who is paid" value={value} options={[{ value: 'vendor', label: PAYEE_TYPE.vendor }, ...OTHER_PAYEES]} onChange={onChange} />
     </div>
   );
 }
@@ -52,10 +62,11 @@ function Editor({ view }: { view: View }) {
   const found = view.found;
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
-  const [kind, setKind] = useState<'invoices' | 'advance' | 'on_account'>(found?.voucher.kind ?? 'invoices');
+  const [kind, setKind] = useState<'invoices' | 'advance' | 'on_account'>(supplierKind(found?.voucher.kind) ?? (view.advancePrefill === null ? 'invoices' : 'advance'));
   const [onAccountAmount, setOnAccountAmount] = useState(found?.voucher.kind === 'on_account' ? found.voucher.amount : '');
   const [vendor, setVendor] = useState<Choice | null>(() => {
-    if (found !== null) return { id: found.voucher.vendorId, label: found.vendorName };
+    if (found !== null && found.voucher.vendorId !== null) return { id: found.voucher.vendorId, label: found.vendorName };
+    if (view.advancePrefill !== null) return { id: view.advancePrefill.vendorId, label: view.advancePrefill.vendorName };
     return view.prefill === null ? null : { id: view.prefill.vendorId, label: view.prefill.vendorName };
   });
   const [method, setMethod] = useState<Choice | null>(found === null ? null : { id: found.voucher.methodId, label: found.methodName });
@@ -67,7 +78,7 @@ function Editor({ view }: { view: View }) {
     return wanted === undefined ? {} : { [wanted.purchaseInvoiceId]: wanted.available };
   });
   const [closing, setClosing] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.lines ?? []).map((l) => [l.purchaseInvoiceId, l.closeRemainder])));
-  const [advanceId, setAdvanceId] = useState(found?.voucher.advanceId ?? '');
+  const [advanceId, setAdvanceId] = useState(found?.voucher.advanceId ?? view.advancePrefill?.advanceId ?? '');
 
   const loadCandidates = async (v: Choice | null) => {
     if (v === null) return;
@@ -104,15 +115,23 @@ function Editor({ view }: { view: View }) {
     if (found === null) router.push(`/admin/vendors/payments/${id}`);
     else setNotice({ kind: 'ok', text: 'Saved.' });
   };
-  const send = async () => {
+  const [lookAlike, setLookAlike] = useState<{ id: string; message: string } | null>(null);
+  const send = async (reason?: string) => {
     setBusy(true);
     setNotice(null);
-    const id = await save();
+    setLookAlike(null);
+    const id = lookAlike === null ? await save() : lookAlike.id;
     if (id !== null) {
-      const res = await attempt(submitVoucherAction(id));
-      if (!res.ok) setNotice({ kind: 'error', text: res.error });
-      else if (found === null) router.push(`/admin/vendors/payments/${id}`);
-      else router.refresh();
+      const res = await attempt(submitVoucherAction(id, reason));
+      if (res.ok) {
+        if (found === null) router.push(`/admin/vendors/payments/${id}`);
+        else router.refresh();
+      } else if ('code' in res && res.code === 'DUPLICATE') {
+        setLookAlike({ id, message: res.error });
+      } else {
+        setNotice({ kind: 'error', text: res.error });
+        if (found === null && 'code' in res && res.code === 'EVIDENCE_REQUIRED') router.push(`/admin/vendors/payments/${id}`);
+      }
     }
     setBusy(false);
   };
@@ -120,6 +139,7 @@ function Editor({ view }: { view: View }) {
     <section className="space-y-4" aria-label="Payment voucher">
       {found === null ? null : <PageHeader title="Payment voucher (draft)" intro={found.voucher.sendBackReason === null ? undefined : `Sent back: ${found.voucher.sendBackReason}`} actions={<Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link>} />}
       <Message notice={notice} />
+      {lookAlike === null ? null : <DuplicatePanel message={lookAlike.message} canOverride={view.can.overrideDuplicate} busy={busy} onSend={(reason) => void send(reason)} onKeep={() => setLookAlike(null)} />}
       <div className={`${cardClass} space-y-3`}>
         <div role="group" aria-label="What to pay" className="flex flex-wrap gap-2">
           {kindsOf(view.can.onAccount).map((k) => (
@@ -168,6 +188,7 @@ function Editor({ view }: { view: View }) {
           )}
         </div>
       ) : null}
+      {found === null ? null : <VoucherDocuments voucherId={found.voucher.id} documents={view.documents} canAdd canRemove />}
       <div className={`${cardClass} space-y-2`}>
         {found === null ? null : <Settlement v={found.voucher} />}
         <p className="text-sm text-fg" aria-live="polite">Total to pay: <span className="font-semibold">{fromCents(amountCents)}</span>{needsThreePeople(amountCents, view.thresholdCents) ? <span className="block text-xs text-amber-700">This is large enough that a third person, who neither prepares nor approves it, has to pay it.</span> : null}</p>
@@ -194,123 +215,13 @@ function CancelBox({ id }: { id: string }) {
   );
 }
 
-function Reader({ view, found }: { view: View; found: NonNullable<View['found']> }) {
-  const when = useWhen();
-  const uid = useId();
-  const router = useRouter();
-  const v = found.voucher;
-  const s = VOUCHER_STATUS[v.status];
-  const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
-  const [text, setText] = useState('');
-  const [reference, setReference] = useState('');
-  const [paidOn, setPaidOn] = useState(view.today);
-  const [panel, setPanel] = useState<'back' | 'reverse' | null>(null);
-  const act = async (call: Promise<Result>, done: string): Promise<boolean> => {
-    setBusy(true);
-    setNotice(null);
-    const res = await attempt(call);
-    setBusy(false);
-    if (!res.ok) {
-      setNotice({ kind: 'error', text: res.error });
-      return false;
-    }
-    setNotice({ kind: 'ok', text: done });
-    router.refresh();
-    return true;
-  };
-  const mine = view.me;
-  const iPrepared = mine !== null && mine === v.createdBy;
-  return (
-    <section className="space-y-4" aria-label="Payment voucher">
-      <PageHeader
-        title={`Payment ${v.number ?? '(not numbered yet)'} to ${found.vendorName}`}
-        intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{VOUCHER_KIND[v.kind]}</span><span>{found.methodName}</span>{v.needsThree ? <span>Three people</span> : null}</span>}
-        actions={<Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link>}
-      />
-      <Message notice={notice} />
-      <div className={`${cardClass} space-y-2`}>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-          <div><dt className="text-xs text-fg-muted">Amount</dt><dd className="font-medium text-fg-strong">{v.amount} {v.currency}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Prepared by</dt><dd className="font-medium text-fg-strong">{found.createdName ?? '—'}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Approved by</dt><dd className="font-medium text-fg-strong">{found.approvedName ?? '—'}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Paid by</dt><dd className="font-medium text-fg-strong">{found.paidName ?? '—'}</dd></div>
-        </dl>
-        <Settlement v={v} />
-        {v.destination === null ? null : <p className="text-sm text-fg">Goes to: {v.destination}</p>}
-        {v.narration === null ? null : <p className="text-sm text-fg">{v.narration}</p>}
-        {v.status === 'paid' ? <p className="text-sm text-fg">Paid on {v.paidOn}, reference <span className="font-semibold">{v.paymentReference}</span>.</p> : null}
-        {v.status === 'paid' && Number(v.rate) !== 1 ? <p className="text-sm text-fg">Valued at {Number(v.rate).toString()} to the shilling on the day it was paid. {Number(v.fxDifference) === 0 ? 'No exchange difference.' : `Exchange ${Number(v.fxDifference) > 0 ? 'gain' : 'loss'}: ${Math.abs(Number(v.fxDifference)).toFixed(2)} in the books’ currency, against the rates the invoices were booked at.`}</p> : null}
-        {v.status === 'reversed' ? <p className="text-sm text-fg">Reversed: {v.reverseReason}</p> : null}
-        {v.status === 'cancelled' ? <p className="text-sm text-fg">Cancelled: {v.cancelReason}</p> : null}
-        {found.advance === null ? null : <p className="text-sm text-fg">Advance for order {found.advance.orderNumber}: {found.advance.reason}</p>}
-        {found.lines.length === 0 ? null : (
-          <ul className="divide-y divide-line text-sm" aria-label="Invoices paid">
-            {found.lines.map((l) => <li key={l.purchaseInvoiceId} className="flex flex-wrap justify-between gap-2 py-2"><span>{l.vendorInvoiceNo} <span className="text-xs text-fg-muted">({l.number}, total {l.invoiceTotal})</span></span><span className="font-semibold">{l.amount}</span></li>)}
-          </ul>
-        )}
-      </div>
-
-      {v.status === 'pending_approval' && view.inWorkflow ? <div className={cardClass}><p role="status" className="text-sm text-fg-muted">Waiting in the Approvals inbox: an approval workflow covers this, so it is approved there.</p></div> : null}
-      {v.status === 'pending_approval' && view.can.approve && !view.inWorkflow ? (
-        <div className={`${cardClass} space-y-2`} aria-label="Approve">
-          {iPrepared ? <p className="text-xs text-amber-700">You prepared this payment, so another person has to approve it.</p> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveVoucherAction(v.id), 'Approved. It can be paid now.')}>Approve</button>}
-          <button type="button" className={`${buttonClass} ml-2`} onClick={() => setPanel('back')}>Send back…</button>
-          {panel === 'back' ? (
-            <div role="group" aria-label="Send back" className="space-y-2 rounded-lg border border-line p-3">
-              <Field id={`${uid}-sb`} label="Why is it sent back?"><input id={`${uid}-sb`} value={text} maxLength={500} onChange={(e) => setText(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-              <button type="button" className={primaryClass} disabled={busy || text.trim() === ''} onClick={() => void act(sendBackVoucherAction(v.id, text), 'Sent back to the person who prepared it.').then((ok) => { if (ok) setPanel(null); })}>Send it back</button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {v.status === 'approved' && view.can.release && view.found?.methodKind === 'mobile_money' ? (
-        <section className={`${cardClass} space-y-2`} aria-label="Pay through M-Pesa">
-          <h2 className="text-sm font-bold text-fg-strong">Pay through M-Pesa</h2>
-          <p className="text-xs text-fg-muted">Sends {v.cashAmount} to {v.destination ?? 'the vendor’s M-Pesa destination'} now. The voucher is recorded as paid when Safaricom confirms it, with its receipt. Whole shillings only.</p>
-          <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(payVoucherThroughMpesaAction(v.id), 'Sent to M-Pesa. It is recorded as paid when Safaricom confirms; see Payment activity.')}>Pay {v.cashAmount} through M-Pesa</button>
-        </section>
-      ) : null}
-
-      {v.status === 'approved' && view.can.release ? (
-        <form className={`${cardClass} space-y-3`} aria-label="Record the payment" onSubmit={(e) => { e.preventDefault(); void act(payVoucherAction(v.id, reference, paidOn), 'Paid. The payment is booked and the vendor has its remittance.'); }}>
-          <h2 className="text-sm font-bold text-fg-strong">Record the payment</h2>
-          <p className="text-xs text-fg-muted">Pay the money first, by the way chosen, then record it here with the reference you were given.</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field id={`${uid}-ref`} label="Payment reference"><input id={`${uid}-ref`} value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-            <Field id={`${uid}-on`} label="Date paid"><input id={`${uid}-on`} type="date" value={paidOn} max={view.today} onChange={(e) => setPaidOn(e.target.value)} className={fieldClass} /></Field>
-          </div>
-          <button type="submit" className={primaryClass} disabled={busy || reference.trim() === ''}>Record the payment</button>
-        </form>
-      ) : null}
-
-      {(v.status === 'approved' || v.status === 'pending_approval') && view.can.create ? <div className={cardClass}><CancelBox id={v.id} /></div> : null}
-
-      {v.status === 'paid' && view.can.reverse ? (
-        <div className={`${cardClass} space-y-2`}>
-          <button type="button" className={buttonClass} onClick={() => setPanel('reverse')}>Reverse this payment…</button>
-          {panel === 'reverse' ? (
-            <form role="group" aria-label="Reverse the payment" className="space-y-2 rounded-lg border border-line p-3" onSubmit={(e) => { e.preventDefault(); void act(reverseVoucherAction(v.id, text), 'Reversed. The invoices are open again.').then((ok) => { if (ok) setPanel(null); }); }}>
-              <Field id={`${uid}-rv`} label="Why is it reversed?"><input id={`${uid}-rv`} value={text} maxLength={500} onChange={(e) => setText(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-              <button type="submit" className={primaryClass} disabled={busy || text.trim() === ''}>Reverse the payment</button>
-            </form>
-          ) : null}
-        </div>
-      ) : null}
-
-      <section className={cardClass} aria-label="History">
-        <h2 className="text-sm font-bold text-fg-strong">History</h2>
-        <ol className="mt-1 space-y-1 text-sm text-fg">
-          {found.events.map((e) => <li key={e.id}>{EVENT_WORDS[e.event] ?? e.event} <span className="text-xs text-fg-muted">· {e.who ?? 'System'} · {when(e.at)}</span>{e.reason === null || e.reason === '' ? null : <span className="block text-xs text-fg-muted">{e.reason}</span>}</li>)}
-        </ol>
-      </section>
-    </section>
-  );
+/** The kind of a supplier payment; a payment to any other payee has none of these. */
+function supplierKind(kind: string | undefined): 'invoices' | 'advance' | 'on_account' | undefined {
+  return kind === 'invoices' || kind === 'advance' || kind === 'on_account' ? kind : undefined;
 }
 
 /** The kinds of payment a person may start: a payment with no invoice behind it needs a permission of its own. */
-function kindsOf(onAccount: boolean): VoucherKind[] {
+function kindsOf(onAccount: boolean): ('invoices' | 'advance' | 'on_account')[] {
   return onAccount ? ['invoices', 'advance', 'on_account'] : ['invoices', 'advance'];
 }
 
