@@ -283,6 +283,18 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     subModules: [],
   },
   {
+    navId: 'petty-cash',
+    name: 'Petty cash control',
+    summary: 'Keep cash for small payments under control: a float for each custodian, a voucher and a receipt for every cash-out, and top-ups paid by Finance.',
+    features: [
+      'Floats with a custodian, a limit for one payment and for a day',
+      'Cash-out vouchers that need a receipt and another person’s approval',
+      'Top-ups paid through a payment voucher, with the vouchers they replace listed',
+    ],
+    keywords: ['petty cash software', 'petty cash management Kenya', 'petty cash voucher system'],
+    subModules: ['Floats', 'Cash-outs'],
+  },
+  {
     navId: 'vendor-management',
     name: 'Suppliers and purchasing',
     summary:
@@ -292,7 +304,6 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Goods received and supplier invoices',
       'Payments to suppliers by bank or M-Pesa',
       'What you owe, supplier scorecards and contracts',
-      'Petty cash with receipts',
       'Withholding tax certificates',
     ],
     keywords: [
@@ -301,7 +312,6 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'accounts payable software',
       'procurement software',
       'vendor management system',
-      'petty cash software',
     ],
     subModules: [
       'Vendors',
@@ -310,7 +320,6 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Received goods',
       'Supplier invoices',
       'Credit memos',
-      'Payments to vendors',
       'What we owe',
       'Vendor reports',
       'Vendor scorecard',
@@ -319,8 +328,6 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Purchase requisitions',
       'Goods sent back',
       'Refunds from vendors',
-      'Petty cash',
-      'Payment rules',
       'Withholding certificates',
       'Ordering rules',
       'Prequalification',
@@ -352,6 +359,8 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'bank reconciliation software',
     ],
     subModules: [
+      'Payment Vouchers',
+      'Advance Payments',
       'General Ledger',
       'Accounts Receivable',
       'Bank & Cash',
@@ -443,6 +452,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Order Targets',
       'SMS Providers',
       'Email',
+      'Finance',
       'Sales',
       'Purchases',
       'Reports',

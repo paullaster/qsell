@@ -17,6 +17,7 @@ import 'dotenv/config';
 import { deflateSync, crc32 } from 'node:zlib';
 import { MediaPortRegistry, configuredMediaDriver } from '@/server/adapters/media/registry';
 import { cloudinaryConfigFromEnv } from '@/server/adapters/media/cloudinary.adapter';
+import { stableMediaUrl } from '@/lib/media-urls';
 import type { MediaObjectRef } from '@/server/ports/media';
 
 /** A real, decodable PNG: providers reject files that merely look like images. */
@@ -49,6 +50,15 @@ function report(passed: boolean, label: string, detail = ''): void {
   if (!passed) failures += 1;
 }
 
+/** The first of these environment variables that has a value, without a trailing slash; empty when none has. */
+function firstEnv(...names: string[]): string {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value !== undefined && value !== '') return value.replace(/\/+$/, '');
+  }
+  return '';
+}
+
 async function status(url: string): Promise<{ code: number; type: string }> {
   let response: Response;
   try {
@@ -79,11 +89,22 @@ async function main(): Promise<void> {
     created.push(publicRef);
     report(true, 'upload (public)', `${publicFile.storageKey}${publicFile.width !== undefined && publicFile.height !== undefined ? ` ${publicFile.width}x${publicFile.height}` : ''}`);
 
-    const base = provider === 'local' ? `http://localhost:${process.env.PORT ?? 3000}` : '';
-    const original = await status(base + port.urlFor(publicRef));
-    report(original.code === 200 && original.type.startsWith('image/'), 'public URL serves the image', `HTTP ${original.code} ${original.type}`);
-    const thumb = await status(base + port.urlFor(publicRef, { variant: 'thumb' }));
-    report(thumb.code === 200 && thumb.type.startsWith('image/'), 'thumbnail variant is generated', `HTTP ${thumb.code} ${thumb.type}`);
+    // The app's own address for a public picture is a path (/api/media/public/...), so it needs the app's address in front;
+    // with S3_PUBLIC_URL set the picture is a plain link on the store and is used as it is.
+    const appOrigin = provider === 'local' ? `http://localhost:${process.env.PORT ?? 3000}` : firstEnv('NEXT_PUBLIC_APP_URL', 'APP_URL', 'AUTH_URL');
+    const checkPublic = async (label: string, link: string): Promise<void> => {
+      if (link.startsWith('/') && appOrigin === '') {
+        report(false, label, `the link is the app's own path (${link}) and no app address is set; set NEXT_PUBLIC_APP_URL`);
+        return;
+      }
+      const target = stableMediaUrl(link, appOrigin);
+      const answer = await status(target);
+      const refused = answer.code === 401 || answer.code === 403;
+      const hint = refused && provider === 's3' ? `; the store refuses an unsigned read of ${new URL(target).host}: make the files under public/ readable there, or leave S3_PUBLIC_URL empty` : '';
+      report(answer.code === 200 && answer.type.startsWith('image/'), label, `HTTP ${answer.code} ${answer.type}${hint}`);
+    };
+    await checkPublic('public URL serves the image', port.urlFor(publicRef));
+    await checkPublic('thumbnail variant is generated', port.urlFor(publicRef, { variant: 'thumb' }));
 
     // Private image
     const privateFile = await port.put({ data: solidPng(32, 32, [40, 70, 200]), mime: 'image/png', folder: 'smoke-test', visibility: 'private' });

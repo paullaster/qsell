@@ -2052,6 +2052,76 @@
       "when": 1797650562589,
       "tag": "0292_permanent_picture_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1797650563589,
+      "tag": "0293_payment_voucher_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1797713606003,
+      "tag": "0294_payee_vouchers",
+      "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1797714690774,
+      "tag": "0295_payment_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1797715426192,
+      "tag": "0296_petty_top_up_voucher",
+      "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1797738241049,
+      "tag": "0297_payee_paid_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797756491207,
+      "tag": "0298_advance_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1797766031541,
+      "tag": "0299_advance_block_and_approval",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1797767302941,
+      "tag": "0300_order_deposit_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797767807939,
+      "tag": "0301_advance_purpose",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1797770442682,
+      "tag": "0302_staff_payment_use",
+      "breakpoints": true
     }
   ]
 }

@@ -12,12 +12,12 @@ test.describe('petty cash', () => {
     const made = invoiceTool('petty-float', tag);
     const floatId = made.floatId ?? '';
 
-    await open(page, '/admin/vendors/petty-cash', 'Petty cash');
+    await open(page, '/admin/petty-cash', 'Petty cash');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     await expect(page.getByText(made.name ?? '').first()).toBeVisible({ timeout: 60_000 });
 
-    await open(page, `/admin/vendors/petty-cash/vouchers/new?float=${floatId}`, 'New petty cash voucher');
+    await open(page, `/admin/petty-cash/vouchers/new?float=${floatId}`, 'New petty cash voucher');
     await page.getByLabel('Who is paid').fill('Corner shop');
     await page.getByLabel('Amount', { exact: true }).fill('250');
     await page.getByLabel('What it is for').fill('Tea and sugar for the office');
@@ -43,7 +43,7 @@ test.describe('petty cash', () => {
     await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('heading', { name: /^Petty cash PCV-\d{4}-\d{5}/, level: 2 })).toBeVisible();
 
-    await open(page, `/admin/vendors/petty-cash/${floatId}`, /^Front office/);
+    await open(page, `/admin/petty-cash/${floatId}`, /^Front office/);
     await expect(page.getByText('9750.00 KES')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('250.00 of 3000.00')).toBeVisible();
     await noHorizontalScroll(page);
@@ -54,9 +54,13 @@ test.describe('petty cash', () => {
     await expect(page.getByRole('list', { name: 'Top-up requests' }).getByText(/PCR-\d{4}-\d{5} · 250\.00/)).toBeVisible({ timeout: 60_000 });
     invoiceTool('petty-approve-topup', floatId);
     await page.reload();
+    // The top-up is paid by its payment voucher: approved by another person, then paid here with the bank's reference.
     const list = page.getByRole('list', { name: 'Top-up requests' });
-    await list.getByLabel('Reference of the transfer or withdrawal').fill(`WD-${tag}`);
-    await list.getByRole('button', { name: 'Record it as paid' }).dispatchEvent('click');
+    await list.getByRole('link', { name: /Payment voucher/ }).first().click();
+    await page.getByLabel('Payment reference').fill(`WD-${tag}`);
+    await page.getByRole('button', { name: 'Record the payment' }).dispatchEvent('click');
+    await expect(page.getByText(/Paid\./).first()).toBeVisible({ timeout: 60_000 });
+    await page.goto(`/admin/petty-cash/${floatId}`);
     await expect(page.getByText('10000.00 KES').first()).toBeVisible({ timeout: 60_000 });
   });
 });

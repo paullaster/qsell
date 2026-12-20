@@ -128,3 +128,14 @@ export function settlementJournal(s: Settlement): JournalPlanLine[] {
   ];
   return lines.filter((l) => l.cents > 0);
 }
+
+/**
+ * The tax withheld from an advance, worked out on the day it is paid as it will be on the invoice it settles. On a gross basis the whole
+ * advance is the base; on a net basis the advance is taken as the same share of its order as the order's subtotal is of its total, so the
+ * tax in it is not counted. Rounded as the invoice payment rounds. Nothing is withheld when the supplier has no code.
+ */
+export function advanceWithholding(amountCents: number, order: { subtotalCents: number; totalCents: number }, code: { ratePercent: number; base: WithholdingBase } | null): { baseCents: number; withholdingCents: number } {
+  if (code === null || !(code.ratePercent > 0) || amountCents <= 0) return { baseCents: 0, withholdingCents: 0 };
+  const baseCents = code.base === 'gross' || order.totalCents <= 0 ? amountCents : Math.round((amountCents * order.subtotalCents) / order.totalCents);
+  return { baseCents, withholdingCents: Math.round((baseCents * code.ratePercent) / 100) };
+}

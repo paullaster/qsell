@@ -86,6 +86,8 @@ graph TD
 | [**Guide 16**](16-van-sales-and-pre-sales.md) | Van Sales & Pre-Sales | `/admin/settings/sales/van-sales` | Selling from a loaded van and taking orders on a route, alone or together: van and rep custody, routes and visits, loading, day-end count, offline selling and van reports (built slice by slice: settings, vans and sales reps so far). |
 | [**Guide 17**](17-returns.md) | Returns | `/admin/sales-returns/cash`, `/admin/finance/receivables/returns`, `/admin/vendors/returns` | Goods coming back from customers (cash sale, web shop and invoice returns, with goods, condition and refund followed to the end) and goods sent back to suppliers, kept apart. |
 | [**Guide 18**](18-bins-and-layout.md) | Bins and Layout | `/admin/inventory/bins` | The zones, aisles, racks and bins inside a location, named in the company's own words and made from a pattern, with bin types, blocks and retiring (stock is not yet placed in bins). |
+| [**Guide 19**](19-payment-vouchers-and-petty-cash.md) | Payment Vouchers and Petty Cash | `/admin/hub/payment-vouchers`, `/admin/hub/petty-cash` | The one document for every payment going out (suppliers, staff, authorities, petty cash top-ups), its controls, documents and printouts; and petty cash as a module of its own. |
+| [**Guide 20**](20-advance-payments.md) | Advance Payments | `/admin/hub/advance-payments` | Money paid before the work or the spending: supplier deposits, salary advances and expense advances, written, approved, paid by a payment voucher and cleared, with the register and the rules. |
 
 ---
 

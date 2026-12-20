@@ -13,6 +13,7 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import type * as mod_schema from '@/server/db/drizzle/schema';
 import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
+import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { PortalActor } from './profile-service';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
@@ -435,6 +436,11 @@ describe.skipIf(!has(url))('vendor payments (database)', () => {
       const entries = await db.select().from(schema.glEntries).where(eq(schema.glEntries.registerId, required(row.registerId)));
       const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
       expect(entries.map((e) => accounts.find((a) => a.id === e.accountId)?.no).sort()).toContain('1430');
+      // The advance's own number is on what the books and the supplier's account say about it.
+      expect(required((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, adv.id)))[0]).number).toMatch(/^ADV-/);
+      const advNo = required((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, adv.id)))[0]).number ?? '';
+      expect(entries.some((e) => (e.description ?? '').includes(advNo))).toBe(true);
+      expect((await c.vendorPayments.get(companyId, id))?.advance?.number).toBe(advNo);
       const [doc] = await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, adv.id));
       expect(doc).toMatchObject({ status: 'paid', voucherId: id });
       expect(await remaining(required(row.ledgerEntryId))).toBe('-300.00');
@@ -451,6 +457,108 @@ describe.skipIf(!has(url))('vendor payments (database)', () => {
       expect((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, adv.id)))[0]?.status).toBe('applied');
       expect(await codeOf(c.vendorPayments.applyAdvance(staff('finance'), required(pinv).id))).toBe('NO_ADVANCE');
       expect(await codeOf(c.vendorPayments.reverse(staff('boss'), id, 'x'))).toBe('ADVANCE_APPLIED');
+      expect(await c.finance.vendorLedger.drift(companyId)).toEqual([]);
+    });
+
+    it('writes off a paid supplier advance nobody will use, to an expense, and a refund of the rest closes it as refunded', async () => {
+      const paidAdvance = async (amount: string, ref: string) => {
+        const v = await approvedVendor();
+        const prod = await product(0, '10');
+        const order = await sentOrder(v, [stockLine(prod, { quantity: '4', discountPercent: '0', unitPrice: '100' })], { confirm: true, advance: true });
+        const adv = await c.advances.create(staff('buyer'), order.id, { amount, dueDate: '', reason: 'Deposit' });
+        await c.advances.submit(staff('buyer'), adv.id);
+        await c.advances.approve(staff('boss'), adv.id);
+        const { id } = await c.vendorPayments.saveDraft(staff('clerk'), null, voucherHeader(v.vendorId, cash, { kind: 'advance', advanceId: adv.id }), []);
+        await c.vendorPayments.submit(staff('clerk'), id);
+        await c.vendorPayments.approve(staff('boss'), id);
+        await c.vendorPayments.pay(staff('till'), id, { reference: ref, paidOn: TODAY });
+        return { v, adv, voucherId: id };
+      };
+      const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
+      const expense = required(accounts.find((a) => a.type === 'posting' && a.category === 'expense' && a.directPosting && a.postingSource === 'manual')).id;
+      const a = await paidAdvance('300', `WO-${run}-1`);
+      expect(await codeOf(c.advanceDocs.writeOffSupplier(staff('finance'), a.adv.id, { accountId: expense, reason: 'no' }))).toBe('NOTE_REQUIRED');
+      await c.advanceDocs.writeOffSupplier(staff('finance'), a.adv.id, { accountId: expense, reason: 'The supplier closed and forfeited the deposit' });
+      expect((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, a.adv.id)))[0]).toMatchObject({ status: 'written_off', recovered: '300.00' });
+      const voucherRow = required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, a.voucherId)))[0]);
+      expect(await remaining(required(voucherRow.ledgerEntryId))).toBe('0.00');
+      expect(await c.finance.vendorLedger.drift(companyId)).toEqual([]);
+      expect(await codeOf(c.advanceDocs.writeOffSupplier(staff('finance'), a.adv.id, { accountId: expense, reason: 'Again for good measure' }))).toBe('NOT_PAID');
+      // A refund of the whole balance closes the advance as refunded.
+      const b = await paidAdvance('200', `WO-${run}-2`);
+      const balance = await c.advanceDocs.supplierBalance(companyId, b.adv.id);
+      expect(balance).toMatchObject({ open: '200.00', used: [], refunds: [] });
+      const entry = required(await c.advanceDocs.creditEntryOf(companyId, b.adv.id));
+      const asked = await c.vendorRefunds.request(staff('clerk'), { creditEntryId: entry, methodId: cash, amount: '', note: '' });
+      expect(await codeOf(c.advanceDocs.writeOffSupplier(staff('finance'), b.adv.id, { accountId: expense, reason: 'While a refund waits' }))).toBe('REFUND_WAITING');
+      await c.vendorRefunds.post(staff('boss'), asked.id, { reference: `RF-${run}`, receivedOn: TODAY });
+      expect((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, b.adv.id)))[0]?.status).toBe('refunded');
+      expect(await c.finance.vendorLedger.drift(companyId)).toEqual([]);
+    });
+
+    it('starts an advance from the deposit the order asks for, and the database refuses a rule that makes no sense', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '4', discountPercent: '0', unitPrice: '100' })], { confirm: true, advance: true });
+      const total = Number(required((await db.select().from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, order.id)))[0]).total);
+      expect((await c.advanceDocs.orderPrefill(companyId, order.id))?.deposit).toBeNull();
+      await db.update(schema.purchaseOrders).set({ advanceBasis: 'percent', advanceValue: '30' }).where(eq(schema.purchaseOrders.id, order.id));
+      expect((await c.advanceDocs.orderPrefill(companyId, order.id))?.deposit).toMatchObject({ cents: Math.round(total * 30) });
+      await db.update(schema.purchaseOrders).set({ advanceBasis: 'fixed', advanceValue: '999999' }).where(eq(schema.purchaseOrders.id, order.id));
+      expect((await c.advanceDocs.orderPrefill(companyId, order.id))?.deposit?.cents).toBe(Math.round(total * 100));
+      expect(await codeOf(db.update(schema.purchaseOrders).set({ advanceBasis: 'percent', advanceValue: '120' }).where(eq(schema.purchaseOrders.id, order.id)))).toBe('23514');
+      expect(await codeOf(db.update(schema.purchaseOrders).set({ advanceBasis: 'fixed', advanceValue: '0' }).where(eq(schema.purchaseOrders.id, order.id)))).toBe('23514');
+      expect(await codeOf(db.update(schema.purchaseOrders).set({ advanceBasis: 'other' as never }).where(eq(schema.purchaseOrders.id, order.id)))).toBe('23514');
+    });
+
+    it('holds an advance for a service as a prepaid expense and charges it to expense a month at a time, and one for a capital asset in its own account', async () => {
+      const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
+      const expense = required(accounts.find((a) => a.type === 'posting' && a.category === 'expense' && a.directPosting && a.postingSource === 'manual')).id;
+      const prepaid = required(accounts.find((a) => a.type === 'posting' && a.category === 'assets' && a.directPosting && a.postingSource === 'manual' && a.no !== '1430')).id;
+      const capital = required(accounts.find((a) => a.type === 'posting' && a.category === 'assets' && a.directPosting && a.postingSource === 'manual' && a.id !== prepaid && a.no !== '1430')).id;
+      const advanced = async (purpose: 'service' | 'capital', amount: string, ref: string) => {
+        const v = await approvedVendor();
+        const prod = await product(0, '10');
+        const order = await sentOrder(v, [stockLine(prod, { quantity: '4', discountPercent: '0', unitPrice: '100' })], { confirm: true, advance: true });
+        const adv = await c.advances.create(staff('buyer'), order.id, { amount, dueDate: '', reason: 'Paid ahead', purpose, months: '3', startsOn: businessDate(new Date(Date.now() - 80 * 86_400_000)), expenseAccountId: expense });
+        await c.advances.submit(staff('buyer'), adv.id);
+        await c.advances.approve(staff('boss'), adv.id);
+        const { id } = await c.vendorPayments.saveDraft(staff('clerk'), null, voucherHeader(v.vendorId, cash, { kind: 'advance', advanceId: adv.id }), []);
+        await c.vendorPayments.submit(staff('clerk'), id);
+        await c.vendorPayments.approve(staff('boss'), id);
+        return { v, adv, voucherId: id, pay: () => c.vendorPayments.pay(staff('till'), id, { reference: ref, paidOn: TODAY }) };
+      };
+      // Neither can be paid until its account is chosen.
+      const s = await advanced('service', '300', `PS-${run}`);
+      expect(await codeOf(s.pay())).toBe('NOT_SET_UP');
+      await db.insert(schema.vendorSettings).values({ companyId, prepaidExpenseAccountId: prepaid, capitalAdvanceAccountId: capital }).onConflictDoUpdate({ target: schema.vendorSettings.companyId, set: { prepaidExpenseAccountId: prepaid, capitalAdvanceAccountId: capital } });
+      await s.pay();
+      const paidRow = required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, s.voucherId)))[0]);
+      const glNo = async (registerId: string) => (await db.select().from(schema.glEntries).where(eq(schema.glEntries.registerId, registerId))).map((e) => [e.accountId, Number(e.debit), Number(e.credit)]);
+      expect(await glNo(required(paidRow.registerId))).toEqual(expect.arrayContaining([[prepaid, 300, 0]]));
+      const months = await db.select().from(schema.advanceAmortisations).where(eq(schema.advanceAmortisations.advanceId, s.adv.id)).orderBy(schema.advanceAmortisations.dueOn);
+      expect(months.map((m) => m.amount)).toEqual(['100.00', '100.00', '100.00']);
+      // It is not set against an invoice, and nothing is charged before it is due.
+      expect(await codeOf(c.vendorPayments.applyAdvance(staff('finance'), randomUUID()))).toBe('NOT_FOUND');
+      const ctx = { companyId, actor: { type: 'system' as const, id: null }, origin: { surface: 'test', action: 'amortise' } };
+      const day = (n: number) => businessDate(new Date(Date.now() + n * 86_400_000));
+      expect(await c.advanceDocs.amortise(ctx, day(-100))).toEqual({ posted: 0 });
+      expect(await c.advanceDocs.amortise(ctx, day(-60))).toEqual({ posted: 1 });
+      expect(await c.advanceDocs.amortise(ctx, day(-60))).toEqual({ posted: 0 });
+      expect(await codeOf(c.vendorPayments.reverse(staff('boss'), s.voucherId, 'Wrong'))).toBe('ADVANCE_APPLIED');
+      expect((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, s.adv.id)))[0]).toMatchObject({ status: 'paid', recovered: '100.00' });
+      // The rest fall due, and the advance is then used up.
+      expect(await c.advanceDocs.amortise(ctx, TODAY)).toEqual({ posted: 2 });
+      expect((await db.select().from(schema.vendorLedgerEntries).where(eq(schema.vendorLedgerEntries.id, required(paidRow.ledgerEntryId))))[0]?.remainingAmount).toBe('0.00');
+      expect((await db.select().from(schema.vendorAdvancePayments).where(eq(schema.vendorAdvancePayments.id, s.adv.id)))[0]).toMatchObject({ status: 'applied', recovered: '300.00' });
+      const charged = await db.select().from(schema.advanceAmortisations).where(eq(schema.advanceAmortisations.advanceId, s.adv.id));
+      expect(charged.every((m) => m.status === 'posted' && m.registerId !== null)).toBe(true);
+      expect(await glNo(required(charged[0]?.registerId))).toEqual(expect.arrayContaining([[expense, 100, 0], [prepaid, 0, 100]]));
+      // A capital advance is held in its own account.
+      const k = await advanced('capital', '200', `PC-${run}`);
+      await k.pay();
+      const capRow = required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, k.voucherId)))[0]);
+      expect(await glNo(required(capRow.registerId))).toEqual(expect.arrayContaining([[capital, 200, 0]]));
       expect(await c.finance.vendorLedger.drift(companyId)).toEqual([]);
     });
 

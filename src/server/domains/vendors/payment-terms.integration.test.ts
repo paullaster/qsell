@@ -288,6 +288,32 @@ describe.skipIf(!has(url))('withholding, discounts and tolerance (database)', ()
       expect(await c.finance.vendorLedger.drift(companyId)).toEqual([]);
     });
 
+    it('is taken from an advance on the day it is paid, with its own certificate, and is not taken again when the advance is applied', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      // 4 units at 100 with 16% tax: the order is 464.00, of which 400.00 is net.
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '4', discountPercent: '0', unitPrice: '100' })], { confirm: true, advance: true });
+      await withCode(v.vendorId);
+      const adv = await c.advances.create(staff('buyer'), order.id, { amount: '232', dueDate: '', reason: 'Half up front' });
+      await c.advances.submit(staff('buyer'), adv.id);
+      await c.advances.approve(staff('boss'), adv.id);
+      const { id } = await c.vendorPayments.saveDraft(staff('clerk'), null, voucherHeader(v.vendorId, cash, { kind: 'advance', advanceId: adv.id }), []);
+      await c.vendorPayments.submit(staff('clerk'), id);
+      await c.vendorPayments.approve(staff('boss'), id);
+      // 232.00 of a 464.00 order is half of it: a net base of 200.00, 5% of it is 10.00.
+      expect(required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, id)))[0])).toMatchObject({ amount: '232.00', withholdingAmount: '10.00', cashAmount: '222.00' });
+      await c.vendorPayments.pay(staff('till'), id, { reference: `WHT-ADV-${run}`, paidOn: today });
+      const row = required((await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.id, id)))[0]);
+      expect(await glLines(required(row.registerId))).toEqual([['1110', 0, 222], ['1430', 232, 0], ['2350', 0, 10]].sort());
+      const [cert] = await db.select().from(schema.withholdingCertificates).where(eq(schema.withholdingCertificates.voucherId, id));
+      expect(cert).toMatchObject({ amount: '10.00', baseAmount: '200.00' });
+      // The supplier is still credited with the whole advance, so it settles the invoice in full.
+      expect(await remaining(required(row.ledgerEntryId))).toBe('-232.00');
+      // Reversing the payment withdraws the certificate.
+      await c.vendorPayments.reverse(staff('boss'), id, 'Wrong supplier');
+      expect((await db.select().from(schema.withholdingCertificates).where(eq(schema.withholdingCertificates.voucherId, id)))[0]?.status).toBe('cancelled');
+    });
+
     it('takes a gross-based code on all that is paid, and follows a part payment', async () => {
       const b = await booked();
       await withCode(b.v.vendorId, { percent: '10', base: 'gross' });

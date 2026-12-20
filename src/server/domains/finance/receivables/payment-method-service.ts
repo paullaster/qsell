@@ -25,7 +25,7 @@ import { cleanChannels, isPaymentChannel, PAYMENT_CHANNELS } from '@/lib/payment
 export const METHOD_KINDS: PaymentMethodKind[] = [
   'cash', 'bank_transfer', 'bank_deposit', 'cheque', 'mobile_money', 'card', 'gateway', 'wallet', 'gift_card', 'offset', 'other',
 ];
-export const USABLE_FOR = ['customer_receipt', 'customer_refund', 'vendor_payment', 'vendor_receipt'] as const;
+export const USABLE_FOR = ['customer_receipt', 'customer_refund', 'vendor_payment', 'staff_payment', 'vendor_receipt'] as const;
 
 export interface PaymentMethodInput {
   code: string;

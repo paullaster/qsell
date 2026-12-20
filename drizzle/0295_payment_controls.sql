@@ -1,0 +1,2 @@
+ALTER TABLE "vendor_settings" ADD COLUMN "payment_evidence_above" numeric(14, 2) DEFAULT '0' NOT NULL;--> statement-breakpoint
+ALTER TABLE "vendor_settings" ADD COLUMN "payment_duplicate_days" integer DEFAULT 30 NOT NULL;

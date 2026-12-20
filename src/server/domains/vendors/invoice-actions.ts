@@ -47,8 +47,8 @@ export async function invoiceAction(invoiceId: string) {
       canPermission('supplier_invoices:reject'),
       canPermission('supplier_invoices:approve'),
       canPermission('purchase_invoices:post'),
-      canPermission('vendor_payments:create'),
-      canPermission('vendor_payments:apply_advance'),
+      canPermission('payment_vouchers:create'),
+      canPermission('payment_vouchers:apply_advance'),
     ]);
     const me = ctx.actor.id;
     const separate = me === null || (me !== found.invoice.linkedBy && me !== found.invoice.matchedBy);

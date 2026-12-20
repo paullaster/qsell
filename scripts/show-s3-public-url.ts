@@ -10,6 +10,7 @@
 import 'dotenv/config';
 import { ListBucketsCommand, S3Client } from '@aws-sdk/client-s3';
 import { s3ConfigFromEnv } from '@/server/adapters/media/s3.adapter';
+import { tenantFromOwnerId } from '@/lib/media-urls';
 
 async function main(): Promise<void> {
   const config = s3ConfigFromEnv();
@@ -21,7 +22,7 @@ async function main(): Promise<void> {
   });
   const answer = await client.send(new ListBucketsCommand({}));
   const owner = answer.Owner?.ID ?? '';
-  const tenant = owner.split(':')[0] ?? '';
+  const tenant = tenantFromOwnerId(owner);
   if (tenant === '') {
     console.log('The store did not report an owner id. Open the bucket in the Contabo panel and copy its address.');
     return;

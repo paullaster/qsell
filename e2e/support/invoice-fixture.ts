@@ -8,6 +8,9 @@
  *   tsx e2e/support/invoice-fixture.ts run <stage:vendorId:purchaseInvoiceId>  a payment run approved or released by other people
  *   tsx e2e/support/invoice-fixture.ts approve-run <runId>          approves a run's vouchers as `e2e-boss`
  *   tsx e2e/support/invoice-fixture.ts approve-credit <vendorCreditNo>  approves a vendor credit memo as `e2e-boss`
+ *   tsx e2e/support/invoice-fixture.ts advance-prepare <tag>       the advance rules set, and a member of staff to pay
+ *   tsx e2e/support/invoice-fixture.ts advance-approve <advanceId>  approves an advance as `e2e-boss`
+ *   tsx e2e/support/invoice-fixture.ts advance-pay <advanceId>      approves and pays the advance's payment voucher as other people
  * Prints one JSON line.
  */
 export {};
@@ -37,7 +40,7 @@ async function main(): Promise<void> {
     return;
   }
   if (action === 'payments-prepare') {
-    await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'customer_refund', 'vendor_payment'] }).where(and(eq(schema.paymentMethods.companyId, company.id), eq(schema.paymentMethods.code, 'E2ECASH')));
+    await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'customer_refund', 'vendor_payment', 'staff_payment'] }).where(and(eq(schema.paymentMethods.companyId, company.id), eq(schema.paymentMethods.code, 'E2ECASH')));
     process.stdout.write(`FIXTURE ${JSON.stringify({ ok: true })}\n`);
     return;
   }
@@ -110,8 +113,11 @@ async function main(): Promise<void> {
     const bank = await container.finance.bankAccounts.create(staff('e2e-admin'), { code: `PC${arg}`.toUpperCase().slice(0, 20), name: `Petty cash ${arg}`, kind: 'cash', currency: 'KES' });
     const made = await container.pettyCash.saveFloat(staff('e2e-admin'), null, { code: `PC${arg}`.slice(0, 20), name: `Front office ${arg}`, bankAccountId: bank.id, glAccountId: cashGl.id, custodianId: admin.id, floatAmount: '10000', perVoucherLimit: '1000', dailyLimit: '3000', minimumBalance: '0' });
     const top = await container.pettyCash.requestReplenishment(staff('e2e-clerk'), { floatId: made.id, fromMethodId: method.id, amount: '', countNote: '' });
-    await container.pettyCash.approveReplenishment(staff('e2e-boss'), top.id);
-    await container.pettyCash.payReplenishment(staff('e2e-till'), top.id, { reference: `E2E-${arg}` });
+    // A top-up is paid by its payment voucher: approved by one person and paid by another, as Finance does it.
+    const topVoucher = await container.pettyCash.topUpVoucherId(company.id, top.id);
+    if (topVoucher === null) throw new Error('the top-up has no payment voucher');
+    await container.vendorPayments.approve(staff('e2e-boss'), topVoucher);
+    await container.vendorPayments.pay(staff('e2e-till'), topVoucher, { reference: `E2E-${arg}`, paidOn: new Date().toISOString().slice(0, 10) });
     process.stdout.write(`FIXTURE ${JSON.stringify({ floatId: made.id, name: `Front office ${arg}` })}\n`);
     return;
   }
@@ -213,8 +219,35 @@ async function main(): Promise<void> {
   if (action === 'petty-approve-topup' && arg !== undefined) {
     const [r] = await db.select().from(schema.pettyCashReplenishments).where(and(eq(schema.pettyCashReplenishments.floatId, arg), eq(schema.pettyCashReplenishments.status, 'pending_approval')));
     if (r === undefined) throw new Error('no top-up is waiting');
-    await container.pettyCash.approveReplenishment({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, r.id);
+    const voucherId = await container.pettyCash.topUpVoucherId(company.id, r.id);
+    if (voucherId === null) throw new Error('the top-up has no payment voucher');
+    await container.vendorPayments.approve({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, voucherId);
     process.stdout.write(`FIXTURE ${JSON.stringify({ id: r.id })}\n`);
+    return;
+  }
+  if (action === 'advance-prepare' && arg !== undefined) {
+    const accounts = await db.select().from(schema.glAccounts).where(and(eq(schema.glAccounts.companyId, company.id), eq(schema.glAccounts.type, 'posting'), eq(schema.glAccounts.directPosting, true), eq(schema.glAccounts.postingSource, 'manual')));
+    const advances = accounts.find((a) => a.category === 'assets');
+    if (advances === undefined) throw new Error('no account to keep staff advances in');
+    await container.advanceDocs.saveRules({ companyId: company.id, actor: { type: 'user', id: 'e2e-admin' }, origin: { surface: 'e2e', action: 'fixture' } }, { accountId: advances.id, salaryLimit: '0', expenseLimit: '0', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
+    const name = `Advance Staff ${arg}`;
+    await db.insert(schema.users).values({ email: `advance.${arg}@example.test`, passwordHash: 'x', name, role: 'staff' });
+    process.stdout.write(`FIXTURE ${JSON.stringify({ name })}\n`);
+    return;
+  }
+  if (action === 'advance-approve' && arg !== undefined) {
+    await container.advanceDocs.approve({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, arg);
+    process.stdout.write(`FIXTURE ${JSON.stringify({ id: arg })}\n`);
+    return;
+  }
+  if (action === 'advance-pay' && arg !== undefined) {
+    const staff = (id: string) => ({ companyId: company.id, actor: { type: 'user' as const, id }, origin: { surface: 'e2e', action: 'fixture' } });
+    const live = await container.advanceDocs.liveVoucher(db, arg);
+    if (live === null) throw new Error('the advance has no payment voucher');
+    if (live.status === 'draft') await container.vendorPayments.submit(staff('e2e-clerk'), live.id);
+    await container.vendorPayments.approve(staff('e2e-boss'), live.id);
+    await container.vendorPayments.pay(staff('e2e-till'), live.id, { reference: `E2E-ADV-${Date.now()}`, paidOn: new Date().toISOString().slice(0, 10) });
+    process.stdout.write(`FIXTURE ${JSON.stringify({ id: live.id })}\n`);
     return;
   }
   throw new Error('usage: invoice-fixture prepare | approve <vendorInvoiceNo> | payments-prepare | book <tag:vendorId:poId:deliveryNote> | approve-voucher <voucherId>');

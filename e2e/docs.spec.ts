@@ -37,7 +37,7 @@ async function openChapter(page: Page, slug: string, title: RegExp): Promise<voi
 const CHAPTER_04 = '04-pricing-engine-promotions-and-margins';
 const CHAPTER_05 = '05-products-catalog-and-inventory-control';
 const PDF_HREF = /\/downloads\/omnicommerce-implementor-guide-v\d+\.\d+\.\d+-[0-9a-f]+\.pdf$/;
-const VERSION_STAMP = /^v\d+\.\d+\.\d+-[0-9a-f]{7}$/;
+const VERSION_STAMP = /^v\d+\.\d+\.\d+-[0-9a-f]{7,8}$/;
 
 test.describe('implementor guide', () => {
   test('the manual index opens at once with its version stamp, its PDF pack and its chapter cards', async ({

@@ -1,14 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { use, useRef, useState } from 'react';
 import { vendorOrdersAction } from '@/server/domains/vendors/po-portal-actions';
 import { DataList } from '@/components/ui/data-list/DataList';
 import { FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
-import { Chip, LoadFailed, Message, PageHeader, attempt, buttonClass, money, type Notice } from '@/components/ui/screen-kit';
-import { ORDER_VIEWS } from '@/lib/vendor-lists';
+import { Chip, LoadFailed, Message, PageHeader, attempt, money, type Notice } from '@/components/ui/screen-kit';
+import { ORDER_VIEWS, VENDOR_ORDER_STATUS } from '@/lib/vendor-lists';
 import { PO_STATUS } from '@/lib/purchase-order';
 import { useDate } from '@/components/business-time';
+import { dayOf } from '@/lib/business-time-format';
 
 type Answer = Awaited<ReturnType<typeof vendorOrdersAction>>;
 type Data = Extract<Answer, { ok: true }>['data'];
@@ -53,11 +53,15 @@ function ListView({ first }: { first: Data }) {
     else void load(next, false);
   };
 
+  const hasExpected = data.rows.some((r) => r.expectedDate !== null);
+
   return (
     <div className="w-full space-y-4">
-      <PageHeader title="Purchase orders" actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
-      <QuickViews views={ORDER_VIEWS.map((v) => ({ id: v.id, label: `${v.label} (${String(data.counts[v.id])})` }))} active={view} onPick={(v) => change({ view: v })} />
-      <FilterPanel search={search} onSearch={(v) => change({ search: v }, true)} searchPlaceholder="Order number" inUse={0} onClear={() => change({ search: '' })} />
+      <PageHeader title="Purchase orders" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <QuickViews views={ORDER_VIEWS.map((v) => ({ id: v.id, label: `${v.label} (${String(data.counts[v.id])})` }))} active={view} onPick={(v) => change({ view: v })} />
+        <FilterPanel compact search={search} onSearch={(v) => change({ search: v }, true)} searchPlaceholder="Find an order number" inUse={0} onClear={() => change({ search: '' })} />
+      </div>
       <Message notice={notice} />
       <div aria-busy={busy} className={busy ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
         <DataList
@@ -70,9 +74,10 @@ function ListView({ first }: { first: Data }) {
           moreBusy={busy}
           columns={[
             { id: 'number', header: 'Order', card: 'title', cell: (r) => r.number ?? '' },
-            { id: 'total', header: 'Total', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.total)}` },
-            { id: 'expected', header: 'Expected', width: 'w-[14%]', card: 'detail', cell: (r) => (r.expectedDate === null ? null : date(r.expectedDate)) },
-            { id: 'status', header: 'Status', width: 'w-[26%]', card: 'status', cell: (r) => { const s = PO_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const }; return <span className="flex flex-wrap gap-1.5">{r.needsConfirmation ? <Chip tone="amber">Please confirm</Chip> : null}<Chip tone={s.tone}>{s.label}</Chip></span>; } },
+            { id: 'sent', header: 'Sent', width: 'w-[16%]', card: 'subtitle', cell: (r) => date(r.sentAt) },
+            ...(hasExpected ? [{ id: 'expected', header: 'Expected', width: 'w-[16%]', card: 'detail' as const, cell: (r: Data['rows'][number]) => (r.expectedDate === null ? null : dayOf(r.expectedDate)) }] : []),
+            { id: 'total', header: 'Total', width: 'w-[18%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.total)}` },
+            { id: 'status', header: 'Status', width: 'w-[20%]', card: 'status', cell: (r) => { const s = PO_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const }; return <Chip tone={r.needsConfirmation ? 'amber' : s.tone}>{VENDOR_ORDER_STATUS[r.status] ?? s.label}</Chip>; } },
           ]}
         />
       </div>

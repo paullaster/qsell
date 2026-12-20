@@ -46,7 +46,7 @@ export class PurchaseOrderPortalService {
     const page = found.slice(0, take);
     const last = page.at(-1);
     return {
-      rows: page.map((x) => ({ id: x.po.id, number: x.po.number, status: x.po.status, total: x.po.total, currency: x.po.currency, expectedDate: x.po.expectedDate, version: x.po.version, needsConfirmation: x.po.status === 'sent' })),
+      rows: page.map((x) => ({ id: x.po.id, number: x.po.number, status: x.po.status, total: x.po.total, currency: x.po.currency, expectedDate: x.po.expectedDate, version: x.po.version, sentAt: new Date(x.stamp).toISOString(), needsConfirmation: x.po.status === 'sent' })),
       next: found.length > take && last !== undefined ? { sentAt: last.stamp, id: last.po.id } : null,
       counts: { confirm: sum(['sent']), open: sum(OPEN_ORDER_STATUSES), all: sum(VISIBLE) },
     };
@@ -80,7 +80,7 @@ export class PurchaseOrderPortalService {
       total: po.total,
       cancelReason: po.status === 'cancelled' ? po.cancelReason : null,
       requiresAdvancePayment: po.requiresAdvancePayment,
-      advance: advances[0] === undefined ? null : { amount: advances[0].amount, status: advances[0].status, dueDate: advances[0].dueDate },
+      advance: advances[0] === undefined ? null : { number: advances[0].number, amount: advances[0].amount, status: advances[0].status, dueDate: advances[0].dueDate },
       confirmedAt: po.confirmedAt?.toISOString() ?? null,
       canConfirm: po.status === 'sent' && (actor.portalRole === 'owner' || actor.portalRole === 'sales'),
       canShip: ['sent', 'confirmed', 'partially_received'].includes(po.status) && (actor.portalRole === 'owner' || actor.portalRole === 'sales'),

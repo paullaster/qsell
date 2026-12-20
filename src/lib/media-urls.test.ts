@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExpiringUrl, publicKeyFromSignedUrl, stableMediaUrl } from './media-urls';
+import { isExpiringUrl, publicKeyFromSignedUrl, stableMediaUrl, tenantFromOwnerId } from './media-urls';
 
 const signed =
   'https://usc1.contabostorage.com/noels-deliveries/qsell/public/product/a-b.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86400&X-Amz-Signature=abc';
@@ -34,5 +34,14 @@ describe('stableMediaUrl', () => {
   it('does not guess when a signed link has no public folder', () => {
     const other = 'https://s.example/b/private/x.jpg?X-Amz-Signature=1';
     expect(stableMediaUrl(other, 'https://q.test')).toBe(other);
+  });
+});
+
+describe('tenantFromOwnerId', () => {
+  it('keeps only the tenant id, not the account number or the user', () => {
+    expect(tenantFromOwnerId('f623f3c5a07b43c49ff3f0694278d977$15543321')).toBe('f623f3c5a07b43c49ff3f0694278d977');
+    expect(tenantFromOwnerId('abc123:someone')).toBe('abc123');
+    expect(tenantFromOwnerId(' abc123 ')).toBe('abc123');
+    expect(tenantFromOwnerId('')).toBe('');
   });
 });

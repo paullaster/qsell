@@ -8,6 +8,8 @@ import { renderCustomerStatementPdf } from './pdfkit-customer-statement.adapter'
 import { renderDeliveryNotePdf } from './pdfkit-delivery-note.adapter';
 import { buildGoodsReceivedNote } from '@/server/domains/vendors/rgn-document';
 import { renderGoodsReceivedNotePdf } from './pdfkit-goods-received-note.adapter';
+import { buildPaymentVoucherDocument, type PaymentVoucherInput } from '@/server/domains/vendors/payment-voucher-document';
+import { renderPaymentVoucherPdf } from './pdfkit-payment-voucher.adapter';
 
 /**
  * Every printed document, given details that were saved as stand-in words, must print without them: a missing detail is left out,
@@ -73,4 +75,36 @@ describe('a goods received note with stand-in words saved on it', () => {
     expect(text.some((t) => t.includes('Gin 750ml'))).toBe(true);
     expect(text.some((t) => t.includes('2 refused: Damaged'))).toBe(true);
   });
+});
+
+describe('a payment voucher with stand-in words saved on it', () => {
+  const input: PaymentVoucherInput = {
+    voucher: { number: 'PV-2026-00007', status: 'paid', kind: 'invoices', currency: 'KES', amount: '100000', discountAmount: '0', withholdingAmount: '5000', toleranceAmount: '0', cashAmount: '95000', destination: 'Not given', chequeNo: 'N/A', paymentReference: 'RTGS-1', paidOn: '2026-12-17', narration: 'None', createdAt: '2026-12-15T07:00:00Z', approvedAt: '2026-12-16T08:00:00Z', paidAt: '2026-12-17T09:00:00Z' },
+    vendorName: 'Highland Distillers Ltd', methodName: 'Bank transfer', createdName: 'Wanjiru', approvedName: 'Otieno', paidName: null, advance: null,
+    lines: [{ vendorInvoiceNo: 'INV-88', number: 'PI-1', invoiceTotal: '100000', amount: '100000' }],
+  };
+  const format = { day: (iso: string) => iso.slice(0, 10), at: (iso: string) => iso.slice(0, 16) };
+  it('prints the lines of a payee that is not a supplier without invoice columns', async () => {
+    const payee: PaymentVoucherInput = { ...input, voucher: { ...input.voucher, kind: 'source' }, lines: [{ vendorInvoiceNo: 'Mileage claim', number: '', invoiceTotal: '95000', amount: '95000' }] };
+    const document = buildPaymentVoucherDocument('voucher', payee, company, format);
+    expect(document.layout).toBe('items');
+    const text = await drawn(() => renderPaymentVoucherPdf(document));
+    expect(text).toContain('What it is for');
+    expect(text).not.toContain('Vendor invoice');
+    expect(text.filter((t) => STAND_IN.test(t))).toEqual([]);
+  });
+
+  for (const mode of ['voucher', 'remittance'] as const) {
+    it(`draws only the real details on the ${mode}`, async () => {
+      const document = buildPaymentVoucherDocument(mode, input, { ...company, kraPin: 'Not given', email: 'N/A' }, format);
+      expect(document.destination).toBeNull();
+      expect(document.cheque).toBeNull();
+      expect(document.narration).toBeNull();
+      const text = await drawn(() => renderPaymentVoucherPdf(document));
+      expect(text.filter((t) => STAND_IN.test(t))).toEqual([]);
+      expect(text.some((t) => t.includes('Highland Distillers Ltd'))).toBe(true);
+      expect(text.some((t) => t.includes('95,000.00'))).toBe(true);
+      expect(text.some((t) => t.includes('Received by payee'))).toBe(mode === 'voucher');
+    });
+  }
 });

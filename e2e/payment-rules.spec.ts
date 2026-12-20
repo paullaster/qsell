@@ -39,8 +39,8 @@ test.describe('withholding tax', () => {
     await expect(page.getByLabel('Amount to pay')).toHaveValue('464.00', { timeout: 60_000 });
     await pick(page, page.getByRole('combobox', { name: 'How it will be paid' }), 'E2E Cash', /^E2E Cash/);
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
-    await expect(page.getByRole('heading', { name: /^Payment .* to /, level: 2 })).toBeVisible({ timeout: 60_000 });
-    const settles = page.getByLabel('What this payment settles');
+    await expect(page.getByRole('heading', { name: /^Payment voucher/, level: 2 })).toBeVisible({ timeout: 60_000 });
+    const settles = page.getByRole('region', { name: 'Settlement' });
     await expect(settles).toContainText('20.00');
     await expect(settles).toContainText('444.00');
     const voucherId = /\/payments\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';

@@ -16,7 +16,7 @@ const optionalId = (value: unknown): string => (has(str(value, 40)) ? id(value) 
 const PATHS = ['/admin/vendors/payment-rules'];
 
 export async function paymentRulesAction() {
-  return await run('vendor_payments:manage_terms', { surface: 'vendor_payments/rules', action: 'view' }, async (ctx) => {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'view' }, async (ctx) => {
     const container = getContainer();
     const [codes, accounts] = await Promise.all([container.paymentTerms.codes(ctx.companyId), container.paymentTerms.accounts(ctx.companyId)]);
     return { codes: codes.map((c) => ({ id: c.id, code: c.code, name: c.name, ratePercent: c.ratePercent, base: c.base, active: c.active })), accounts };
@@ -24,14 +24,14 @@ export async function paymentRulesAction() {
 }
 
 export async function saveWithholdingCodeAction(codeId: string | null, input: unknown) {
-  return await run('vendor_payments:manage_terms', { surface: 'vendor_payments/rules', action: 'save_code' }, async (ctx) => {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'save_code' }, async (ctx) => {
     const i = obj(input);
     return await getContainer().paymentTerms.saveCode(ctx, codeId === null ? null : id(codeId), { code: str(i.code, 30), name: str(i.name, 150), ratePercent: str(i.ratePercent, 8), base: str(i.base, 8), active: i.active !== false });
   }, PATHS);
 }
 
 export async function savePaymentAccountsAction(input: unknown) {
-  return await run('vendor_payments:manage_terms', { surface: 'vendor_payments/rules', action: 'save_accounts' }, async (ctx) => {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'save_accounts' }, async (ctx) => {
     const i = obj(input);
     await getContainer().paymentTerms.saveAccounts(ctx, { payables: optionalId(i.payables), prepayments: optionalId(i.prepayments), paymentDiscount: optionalId(i.paymentDiscount), paymentTolerance: optionalId(i.paymentTolerance), withholdingPayable: optionalId(i.withholdingPayable), toleranceAmount: str(i.toleranceAmount, 20) });
   }, PATHS);
@@ -47,14 +47,14 @@ export async function vendorTermsAction(vendorId: string) {
 }
 
 export async function saveVendorTermsAction(vendorId: string, input: unknown) {
-  return await run('vendor_payments:manage_terms', { surface: 'vendors/terms', action: 'save' }, async (ctx) => {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendors/terms', action: 'save' }, async (ctx) => {
     const i = obj(input);
     await getContainer().paymentTerms.saveVendorTerms(ctx, id(vendorId), { withholdingCodeId: optionalId(i.withholdingCodeId), earlyDiscountPercent: str(i.earlyDiscountPercent, 8), earlyDiscountDays: str(i.earlyDiscountDays, 5) });
   }, ['/admin/vendors']);
 }
 
 export async function certificatesAction(filter: { period?: string; vendorId?: string; before?: { stamp: string; id: string } | null } = {}) {
-  return await run('vendor_payments:read', { surface: 'vendor_payments/certificates', action: 'list' }, async (ctx) => {
+  return await run('payment_vouchers:read', { surface: 'vendor_payments/certificates', action: 'list' }, async (ctx) => {
     const before = filter.before !== undefined && filter.before !== null && UUID.test(filter.before.id) && filter.before.stamp.length <= 40 ? filter.before : null;
     const period = has(filter.period) && /^\d{4}-\d{2}$/.test(filter.period) ? filter.period : undefined;
     return await getContainer().paymentTerms.certificates(ctx.companyId, { period, vendorId: has(filter.vendorId) && UUID.test(filter.vendorId) ? filter.vendorId : undefined, before });
@@ -62,7 +62,7 @@ export async function certificatesAction(filter: { period?: string; vendorId?: s
 }
 
 export async function certificateAction(certificateId: string) {
-  return await run('vendor_payments:read', { surface: 'vendor_payments/certificates', action: 'view' }, async (ctx) => {
+  return await run('payment_vouchers:read', { surface: 'vendor_payments/certificates', action: 'view' }, async (ctx) => {
     const found = await getContainer().paymentTerms.certificate(ctx.companyId, id(certificateId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That certificate does not exist.');
     return found;

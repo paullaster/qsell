@@ -177,7 +177,7 @@ Accounts Receivable and Accounts Payable are two sub-ledgers on one engine. Buil
 | Refund lifecycle | pay customer back | payment **proposal and batch** lifecycle (suggest due invoices, approve, execute, reconcile): the same state-machine, approvals, evidence and permissions model |
 | Bank statements and matching | match receipts | match payments |
 
-Vendor master, purchase documents and goods receipt belong to the future purchasing flow; Finance owns only the ledgers, posting and payment side. Permission keys for AP follow the same pattern as §12 (`vendor_payments:create|approve|post|…`) and are added when that slice is specified.
+Vendor master, purchase documents and goods receipt belong to the future purchasing flow; Finance owns only the ledgers, posting and payment side. Permission keys for AP follow the same pattern as §12 (`payment_vouchers:create|approve|post|…`) and are added when that slice is specified.
 
 ---
 

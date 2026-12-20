@@ -21,7 +21,7 @@ async function flags() {
 }
 
 export async function refundsAction(status?: string) {
-  return await run('vendor_payments:read', { surface: 'vendor_refunds', action: 'list' }, async (ctx) => {
+  return await run('payment_vouchers:read', { surface: 'vendor_refunds', action: 'list' }, async (ctx) => {
     const allowed = ['pending', 'posted', 'cancelled', 'reversed'];
     return { refunds: await getContainer().vendorRefunds.list(ctx.companyId, { status: allowed.includes(status ?? '') ? status : undefined }), can: await flags() };
   });
@@ -40,7 +40,7 @@ export async function requestRefundAction(input: unknown) {
 }
 
 export async function refundAction(refundId: string) {
-  return await run('vendor_payments:read', { surface: 'vendor_refunds', action: 'view' }, async (ctx) => {
+  return await run('payment_vouchers:read', { surface: 'vendor_refunds', action: 'view' }, async (ctx) => {
     const found = await getContainer().vendorRefunds.get(ctx.companyId, id(refundId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That refund does not exist.');
     return { ...found, can: await flags(), me: ctx.actor.id, today: businessDate() };

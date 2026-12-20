@@ -181,10 +181,12 @@ export const TRIGGERS: TriggerDefinition[] = [
     code: 'vendor.payment',
     module: 'vendors',
     documentKind: 'vendor_payment',
-    label: 'Vendor payment voucher sent for approval',
+    label: 'Payment voucher sent for approval',
     fields: [
       ...common,
       { path: 'vendor.id', label: 'Vendor', type: 'text' },
+      { path: 'payee.type', label: 'Kind of payee, when not a supplier (employee, authority, custodian, other)', type: 'text' },
+      { path: 'payee.name', label: 'Name of the payee, when not a supplier', type: 'text' },
       { path: 'voucherKind', label: 'What it pays (invoices, on account, advance)', type: 'text' },
       { path: 'methodKind', label: 'How it is paid (cash, mobile money, bank, cheque)', type: 'text' },
       { path: 'currency', label: 'Currency', type: 'text' },
@@ -194,8 +196,15 @@ export const TRIGGERS: TriggerDefinition[] = [
     code: 'vendor.advance_payment',
     module: 'vendors',
     documentKind: 'vendor_advance',
-    label: 'Advance payment to a vendor',
-    fields: [...common, { path: 'vendor.id', label: 'Vendor', type: 'text' }, { path: 'currency', label: 'Currency', type: 'text' }],
+    label: 'Advance payment sent for approval',
+    fields: [...common, { path: 'vendor.id', label: 'Vendor', type: 'text' }, { path: 'advanceKind', label: 'Kind of advance (supplier, salary, expense)', type: 'text' }, { path: 'payee.id', label: 'Member of staff paid', type: 'text' }, { path: 'currency', label: 'Currency', type: 'text' }],
+  },
+  {
+    code: 'petty_cash.voucher',
+    module: 'finance',
+    documentKind: 'petty_cash_voucher',
+    label: 'Petty cash voucher sent for approval',
+    fields: [...common, { path: 'float.id', label: 'Petty cash float', type: 'text' }, { path: 'voucherKind', label: 'What it pays (expense, vendor invoice)', type: 'text' }, { path: 'currency', label: 'Currency', type: 'text' }],
   },
   {
     code: 'stock_adjustment.submitted',
@@ -309,7 +318,8 @@ export const DOCUMENT_KIND_LABELS: Record<string, string> = {
   vendor_po: 'Purchase orders',
   vendor_invoice: 'Supplier invoices',
   vendor_payment: 'Vendor payments',
-  vendor_advance: 'Vendor advance payments',
+  vendor_advance: 'Advance payments',
+  petty_cash_voucher: 'Petty cash vouchers',
 };
 
 export const MODULE_LABELS: Record<string, string> = {

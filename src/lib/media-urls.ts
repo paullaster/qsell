@@ -56,3 +56,11 @@ export function stableMediaUrl(value: string, origin: string): string {
   if (value.startsWith('/') && !value.startsWith('//')) return `${base}${value}`;
   return value;
 }
+
+/**
+ * The tenant id in a Contabo public address, from the owner id the store reports. The owner id reads
+ * `<tenant id>$<account number>` (some stores add `:<user>`); only the part before either mark belongs in the address.
+ */
+export function tenantFromOwnerId(ownerId: string): string {
+  return ownerId.trim().split(/[$:]/)[0] ?? '';
+}

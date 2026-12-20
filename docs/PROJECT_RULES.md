@@ -263,3 +263,49 @@ This binds every person, agent, session and tool that works here, whichever mode
 3. **Exports and downloads follow what is on the screen**, and a printed or emailed history is newest first unless it is a ledger that must read from the start (a statement, a journal), where the document says so in its title.
 4. **Documents with lines are the exception that proves the rule**: the lines of an order, an invoice or a count keep the order the person entered them in; what is newest-first is the list of those documents.
 5. **New screens are not finished** until their default order is newest first and, where the screen is interactive, the order can be changed. A screen found ordered the other way is brought up to this when it is touched.
+
+## 26. Everything that needs approval goes through the approval workflow (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. It has no exception for a small document, a new module or a deadline.
+
+1. **Every step that needs someone's approval is an approval workflow trigger.** A purchase order, a payment voucher, an advance payment, a petty cash voucher, a refund, a price change, a write-off, a count adjustment, a leave request, anything that one person asks and another decides, is registered as a trigger in the approval module (`src/server/kernel/approvals`) and configured there: who approves, in what order, from what amount or condition, with what escalation and what delegate.
+2. **Every pending approval appears in the Approvals module**, in the one inbox where an approver sees what waits for them, whatever module it came from. A decision made anywhere else (a button on the document, a screen of the module) must go through the same engine, so the inbox, the history and the audit trail are never out of step.
+3. **The built-in two-person rule is a default setting, not a law.** Where a company has configured no workflow for a trigger, the document follows the company's own choice of minimum control (see section 28); the shipped default is that the writer never approves their own. When a workflow is configured, the workflow decides, and the document is held in it and cannot be approved on its own screen.
+4. **How a document is approved is a setting where more than one design is sensible.** For example, whether an advance payment is approved on its own and then by its payment voucher, or only by the voucher, is chosen by the company in Settings and Configuration > Finance, never fixed in code.
+5. **A new document that needs approval is not finished** until its trigger is registered with a plain-language name, its conditions and fields are available to the workflow rules, it appears in the inbox, it is covered by a test (a workflow holds it, the inbox lists it, the decision moves it), and the implementor guide says how to configure it. A document found approved by a path of its own is brought onto the workflow in the change that touches it, or the gap is named in the hand-over.
+
+## 27. Every upload and every document goes to the company's media provider (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. It has no exception for a small file, a private file, a PDF or a deadline.
+
+1. **One place for files.** A picture, a scan, a PDF, a spreadsheet, a receipt, a logo, an attachment or any other file a person or the system uploads, or the system makes and keeps (a printout saved with a record, a downloaded copy), is stored through the media module, on the media provider the company has set up (Cloudinary, Contabo or another S3-compatible store, or the local driver in development and tests). Nothing stores a file in a database column, in the application's own folders, or on a provider chosen by the feature itself.
+2. **Records keep a reference, not the file.** A table holds the media asset's id (and the name, size, type and checksum worth showing), never the bytes. Every query that lists files reads the reference and asks the media module for the address.
+3. **The media module is the only gate.** It checks the type, the size and the content, scans or refuses what it must, gives each file its permanent address (never a link that expires, see the picture-address rule in `DEPLOYMENT.md`), and is where a new file type or a new provider is added. A feature that needs a type the module does not take (PDF, for example) extends the module; it does not work around it.
+4. **Access is checked on the server.** A private file is served only to a person allowed to see its record. A public file is public by the record's design, not by the file's address.
+5. **A new feature that keeps files is not finished** until its files go through the media module, it has a test that a file is stored on the media provider and shown from its address, and the implementor guide says which provider setting it uses. A feature found storing files any other way is moved onto the media module in the change that touches it, or the gap is named in the hand-over.
+6. **Known gaps to be closed** when their code is touched: vendor documents and supplier invoice scans are kept as bytes in the database (`vendor_files`), and the company logo is written to the application's `public/uploads/company` folder. Both must move to the media provider.
+
+
+## 28. Nothing a business may reasonably want different is fixed in code (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. This product serves businesses of every size and kind, from one person with a till to a group with a finance department. A rule that suits one of them and cannot be changed is a defect for the rest.
+
+1. **Every control, limit, threshold, period, wording of a policy and choice of method is a setting.** That includes who may approve what, whether the writer may approve their own document, how many people a large payment needs, from what value, how many days a rule counts, what is refused and what is only warned about, which documents are required, and which of several sensible designs a flow follows. The code holds the mechanism; the company holds the policy.
+2. **Every setting has a sensible shipped default, and a business can change it, up to switching a control off.** A control that protects money or stock may be switched off only by a person with its own permission, and the change is recorded with who and when. Where the law or a tax authority fixes a rule, the code enforces it and says so on the setting.
+3. **Where a setting lives.** In Settings and Configuration, grouped by domain, in plain words, with what the default is. Approval behaviour is set in the approval workflow (section 26). A setting is read from the company's data on the server, never from a constant, and is covered by a test that a different value changes the behaviour.
+4. **The two-person rule is such a setting.** Whether the writer may approve their own document, whether a second or third person is needed, and from what value, are chosen by the company per kind of document. The database may not forbid what the company has allowed: a constraint that enforces a policy (for example that the approver differs from the writer) is replaced by a check the service makes against the company's setting.
+5. **A new feature is not finished** while it hard-codes a number, a period, a limit, an approval path or a policy a business could want to change. It is reviewed for this before it is called done, and the hand-over names every setting it added and its default.
+6. **Known gaps to be closed** when the code is touched: the approver-differs-from-writer rule is a database constraint on purchase orders, supplier invoices, payment vouchers, advance payments and petty cash vouchers, and a fixed rule in their services; the three-person threshold and several tolerances have a settings screen, but the two-person rule itself has none.
+
+## 29. Do not burn the owner's tokens (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. The owner pays for every token. Spending them carelessly is a breach of these rules, the same as shipping broken code.
+
+1. **Do what was asked, and stop.** Build the thing that was named. A larger idea (another screen, another module, a clean-up on the side) is offered in one sentence and waits for a yes. It is never built first and reported afterwards.
+2. **Ask when it is cheaper than guessing.** One short question before a long piece of work costs far less than hours spent on the wrong one.
+3. **Say what you are doing, in a few words, every few minutes.** Never go quiet while work runs. When something takes longer than expected, say so and say why, instead of continuing silently.
+4. **Do not loop on a failing check.** When a run fails the same way twice, stop and find the cause by reading the error once. Do not re-run, wait and re-run. When the machine is too loaded or too slow to verify something, say so, name what is unverified, and let the owner decide. Do not build elaborate workarounds to get a green tick.
+5. **No long waits.** Do not sleep in minutes at a time to watch a run. Start it in the background, do useful work or stop, and read the result once.
+6. **Keep the output short.** Do not paste logs, repeat what was already said or write long reports. State the result, what was verified, what was not, and what is left.
+7. **Clean up what you start.** Temporary copies, servers, databases and worktrees made for a check are removed as soon as the check is done, in the same turn.
+8. **When the owner says stop, or that tokens are being wasted, stop at once**, report exactly what was done and what is left, and wait.

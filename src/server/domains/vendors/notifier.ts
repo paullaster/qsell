@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { users, vendorContacts, vendors } from '@/server/db/drizzle/schema';
 import type { CompanySettingsRepository } from '@/server/domains/company/repository';
-import type { EmailPort } from '@/server/ports/communications';
+import type { EmailAttachment, EmailPort } from '@/server/ports/communications';
 import { resolvePublicBaseUrl } from '@/server/domains/auth/account-service';
 import { composeEmail } from '@/server/domains/email-templates/compose';
 import { sectionLabel } from '@/lib/vendor-profile';
@@ -22,7 +22,7 @@ export class VendorNotifier {
   ) {}
 
   /** Writes one mail from its template. The words are the company's (Settings, Email, Templates); this works out who gets it and the values. */
-  private async send(to: string[], key: string, vars: Record<string, string>, path: string, details?: Details): Promise<boolean> {
+  private async send(to: string[], key: string, vars: Record<string, string>, path: string, details?: Details, attachments?: EmailAttachment[]): Promise<boolean> {
     const recipients = [...new Set(to.map((a) => a.trim().toLowerCase()).filter((a) => a !== ''))];
     if (recipients.length === 0) return false;
     try {
@@ -31,7 +31,7 @@ export class VendorNotifier {
       const store = settings.tradingName.trim() === '' ? 'our store' : settings.tradingName;
       const message = await composeEmail({ key, vars: { tradingName: store, ...vars }, actionUrl: `${base}${path}`, details });
       for (const to1 of recipients) {
-        const result = await this.email.send({ to: to1, ...message });
+        const result = await this.email.send({ to: to1, ...message, ...(attachments === undefined ? {} : { attachments }) });
         if (result.provider === 'console') return false;
       }
       return true;
@@ -283,9 +283,9 @@ export class VendorNotifier {
     await this.send(addresses, 'vendor_invoice_booked', { number, vendorNo }, '/vendor/invoices', [['Our number', number], ['Your number', vendorNo], ['Amount', `${total} ${currency}`]]);
   }
 
-  async paymentMade(vendorId: string, number: string, amount: string, currency: string, reference: string, invoiceNos: string[]): Promise<void> {
+  async paymentMade(vendorId: string, number: string, amount: string, currency: string, reference: string, invoiceNos: string[], attachments?: EmailAttachment[]): Promise<void> {
     const { addresses } = await this.vendorAddresses(vendorId, 'finance');
-    await this.send(addresses, 'vendor_payment_made', { number }, '/vendor/payments', [['Payment', number], ['Amount', `${amount} ${currency}`], ['Reference', reference], ['For', invoiceNos.length === 0 ? 'An advance payment' : invoiceNos.join(', ')]]);
+    await this.send(addresses, 'vendor_payment_made', { number }, '/vendor/payments', [['Payment', number], ['Amount', `${amount} ${currency}`], ['Reference', reference], ['For', invoiceNos.length === 0 ? 'An advance payment' : invoiceNos.join(', ')]], attachments);
   }
 
   async creditSubmitted(vendorId: string, number: string): Promise<void> {

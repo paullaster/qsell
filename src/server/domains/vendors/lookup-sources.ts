@@ -9,6 +9,9 @@ import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
 import { PO_STATUS } from '@/lib/purchase-order';
 import { PO_SORTS } from '@/lib/po-register';
+import { FLOAT_SORTS, FLOAT_STATES } from '@/lib/petty-float-register';
+import { VOUCHER_KINDS, VOUCHER_SORTS } from '@/lib/petty-voucher-register';
+import { PETTY_STATUS } from '@/lib/petty-cash';
 import { REQ_SORTS } from '@/lib/requisition-register';
 import { REQUISITION_STATUS } from '@/lib/purchase-requisition';
 import { DISPOSITION_WORDS, RGN_STATUS, type RefusedDisposition } from '@/lib/rgn';
@@ -104,7 +107,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'ageing-bases',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [
@@ -115,7 +118,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'ageing-groups',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [
@@ -758,7 +761,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'voucher-statuses',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return Object.entries(VOUCHER_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
@@ -767,7 +770,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   /** The ways of paying a vendor: switched on for vendor payments, with an open bank account behind them. */
   tableSource({
     key: 'vendor-payment-methods',
-    permission: 'vendor_payments:read',
+    permission: 'payment_vouchers:read',
     table: paymentMethods,
     id: paymentMethods.id,
     label: paymentMethods.name,
@@ -784,9 +787,29 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null, meta: { kind: text(row.kind) } }),
   }),
+  /** The ways of paying staff and anyone else who is not a supplier: switched on for staff payments, with an open bank account behind them. */
+  tableSource({
+    key: 'staff-payment-methods',
+    permission: 'payment_vouchers:read',
+    table: paymentMethods,
+    id: paymentMethods.id,
+    label: paymentMethods.name,
+    searchColumns: [paymentMethods.name, paymentMethods.code],
+    select: { kind: paymentMethods.kind },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [
+        eq(paymentMethods.companyId, companyId),
+        eq(paymentMethods.enabled, true),
+        sql`${paymentMethods.usableFor} @> '["staff_payment"]'::jsonb`,
+        sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`,
+      ];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null, meta: { kind: text(row.kind) } }),
+  }),
   staticSource({
     key: 'bank-file-formats',
-    permission: 'vendor_payments:release',
+    permission: 'payment_vouchers:release',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [{ id: 'csv', label: 'CSV', description: 'A spreadsheet the bank can read' }, { id: 'pain001', label: 'ISO 20022 (pain.001)', description: 'The standard bulk payment file' }];
@@ -795,7 +818,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   /** Any account that can be posted to, for choosing the accounts payments post to. */
   tableSource({
     key: 'payment-gl-accounts',
-    permission: 'vendor_payments:manage_terms',
+    permission: 'payment_vouchers:manage_terms',
     table: glAccounts,
     id: glAccounts.id,
     label: glAccounts.no,
@@ -809,7 +832,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
   }),
   staticSource({
     key: 'withholding-bases',
-    permission: 'vendor_payments:manage_terms',
+    permission: 'payment_vouchers:manage_terms',
     items: ({ filters }) => {
       acceptFilters(filters, {});
       return [{ id: 'net', label: 'The net amount (before tax)', description: null }, { id: 'gross', label: 'Everything that is paid', description: null }];
@@ -899,6 +922,90 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       return [{ id: 'expense', label: 'An expense', description: 'No vendor: tea, fuel, a small repair' }, { id: 'vendor_invoice', label: 'A small vendor invoice', description: 'Pays an invoice already booked' }];
     },
   }),
+  staticSource({
+    key: 'petty-float-sorts',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(FLOAT_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'petty-float-states',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(FLOAT_STATES).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  /** Only the staff who look after a float, so the register's filter offers who it can actually narrow to. */
+  tableSource({
+    key: 'petty-float-custodians',
+    permission: 'petty_cash:read',
+    table: users,
+    id: users.id,
+    label: users.name,
+    searchColumns: [users.name, users.email],
+    select: { email: users.email },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [sql`${users.id}::text IN (SELECT custodian_id FROM petty_cash_floats WHERE company_id = ${companyId})`];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
+  }),
+  tableSource({
+    key: 'petty-float-currencies',
+    permission: 'petty_cash:read',
+    table: currencies,
+    id: currencies.code,
+    label: currencies.code,
+    searchColumns: [currencies.code, currencies.name],
+    select: { name: currencies.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(currencies.isEnabled, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
+  }),
+  staticSource({
+    key: 'petty-voucher-sorts',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(VOUCHER_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'petty-voucher-statuses',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(PETTY_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'petty-voucher-kinds',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(VOUCHER_KINDS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  /** Every float, switched off ones included, because a cash-out stays on its float after it is switched off. */
+  tableSource({
+    key: 'petty-register-floats',
+    permission: 'petty_cash:read',
+    table: pettyCashFloats,
+    id: pettyCashFloats.id,
+    label: pettyCashFloats.name,
+    searchColumns: [pettyCashFloats.name, pettyCashFloats.code],
+    select: { code: pettyCashFloats.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(pettyCashFloats.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+  }),
   tableSource({
     key: 'petty-cash-floats',
     permission: 'petty_cash:read',
@@ -939,7 +1046,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     select: { kind: paymentMethods.kind },
     scope: ({ companyId, filters }) => {
       acceptFilters(filters, {});
-      return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`];
+      return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`${paymentMethods.usableFor} @> '["staff_payment"]'::jsonb`, sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null }),
   }),

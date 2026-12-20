@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
     const settings: [string, string][] = ['registers', 'offline-selling', 'partial-billing'].map(
       (name) => [`/admin/settings/${name}`, `/admin/settings/sales/${name}`],
     );
+    settings.push(['/admin/finance/advances/rules', '/admin/settings/finance/advance-payments']);
     const reports: [string, string][] = [
       ['/admin/finance/trial-balance', '/admin/reports/trial-balance'],
       ['/admin/finance/receivables/ageing', '/admin/reports/receivables-ageing'],
@@ -59,7 +60,12 @@ const nextConfig: NextConfig = {
       ['/admin/pricing/insights', '/admin/reports/pricing-insights'],
       ['/admin/analytics', '/admin/reports/customer-analytics'],
     ];
-    return [...settings, ...reports].map(([source, destination]) => ({
+    // Petty cash is its own module now; its old addresses under Vendor Management keep working.
+    const pettyCash: [string, string][] = [
+      ['/admin/vendors/petty-cash', '/admin/petty-cash'],
+      ['/admin/vendors/petty-cash/:path*', '/admin/petty-cash/:path*'],
+    ];
+    return [...settings, ...reports, ...pettyCash].map(([source, destination]) => ({
       source,
       destination,
       permanent: true,

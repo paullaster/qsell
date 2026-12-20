@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useId, useState } from 'react';
 import {
   approveEntryAction,
+  type builtInPendingAction,
   getRequestDetailAction,
   inboxCountsAction,
   inboxPageAction,
@@ -34,6 +35,8 @@ import {
 } from './shared';
 
 import { has, orElse } from '@/lib/values';
+import { DataList } from '@/components/ui/data-list/DataList';
+import { dayOf } from '@/lib/business-time-format';
 
 type FirstPage = Extract<Awaited<ReturnType<typeof inboxPageAction>>, { ok: true }>;
 type Counts = Extract<Awaited<ReturnType<typeof inboxCountsAction>>, { ok: true }>['data'];
@@ -41,14 +44,21 @@ type Counts = Extract<Awaited<ReturnType<typeof inboxCountsAction>>, { ok: true 
 interface Props {
   firstPage: ReturnType<typeof inboxPageAction>;
   counts: ReturnType<typeof inboxCountsAction>;
+  builtIn: ReturnType<typeof builtInPendingAction>;
 }
 
-export function ApprovalInboxClient({ firstPage, counts }: Props) {
+export function ApprovalInboxClient({ firstPage, counts, builtIn }: Props) {
   const first = use(firstPage);
   const total = use(counts);
+  const waitingWithoutWorkflow = use(builtIn);
   if (!first.ok) return <LoadFailed error={first.error} />;
   if (!total.ok) return <LoadFailed error={total.error} />;
-  return <Inbox first={first} initialCounts={total.data} />;
+  return (
+    <div className="space-y-6">
+      <Inbox first={first} initialCounts={total.data} />
+      {waitingWithoutWorkflow.ok ? <WithoutWorkflow items={waitingWithoutWorkflow.data.items} /> : null}
+    </div>
+  );
 }
 
 function Inbox({ first, initialCounts }: { first: FirstPage; initialCounts: Counts }) {
@@ -403,5 +413,38 @@ function Review({
         </form>
       )}
     </div>
+  );
+}
+
+type Waiting = Extract<Awaited<ReturnType<typeof builtInPendingAction>>, { ok: true }>['data']['items'][number];
+
+/**
+ * Documents that wait for approval where no workflow has been set up. They are approved on their own screens, by someone other than the
+ * person who wrote them, so each row opens the document. Setting up a workflow for the kind moves its documents into the list above.
+ */
+function WithoutWorkflow({ items }: { items: readonly Waiting[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="space-y-3" aria-label="Waiting for approval, with no workflow">
+      <div>
+        <h2 className="text-sm font-bold text-fg-strong">Waiting for approval, with no workflow set up</h2>
+        <p className="text-sm text-fg-muted">These are approved on their own screen by someone other than the person who wrote them. A workflow for the kind of document brings them into the list above.</p>
+      </div>
+      <DataList
+        label="Documents waiting for approval with no workflow"
+        rows={items}
+        rowKey={(r) => `${r.kind}:${r.id}`}
+        href={(r) => r.href}
+        empty=""
+        columns={[
+          { id: 'kind', header: 'Kind', width: 'w-[16%]', card: 'subtitle', cell: (r) => r.kindLabel },
+          { id: 'title', header: 'What', card: 'title', cell: (r) => r.title },
+          { id: 'amount', header: 'Amount', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => <span className="font-mono tabular-nums">{r.currency} {Number(r.amount).toLocaleString("en-KE", { minimumFractionDigits: 2 })}</span> },
+          { id: 'by', header: 'Written by', width: 'w-[16%]', cell: (r) => (r.mine ? 'You' : r.requestedByName) },
+          { id: 'since', header: 'Waiting since', width: 'w-[14%]', cell: (r) => dayOf(r.since.slice(0, 10)) },
+          { id: 'turn', header: 'Your turn', width: 'w-[14%]', card: 'status', cell: (r) => (r.mine ? <Chip tone="grey">Another person approves</Chip> : <Chip tone="amber">You can approve</Chip>) },
+        ]}
+      />
+    </section>
   );
 }

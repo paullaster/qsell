@@ -50,6 +50,7 @@ export function FilterPanel({
   more,
   inUse,
   onClear,
+  compact = false,
 }: {
   label?: string;
   search: string;
@@ -62,9 +63,35 @@ export function FilterPanel({
   /** How many narrowing choices are in use (not counting the search box). */
   inUse: number;
   onClear: () => void;
+  /** Just the search box, with no card around it: for a list with no other choices to narrow by. */
+  compact?: boolean;
 }) {
   const uid = useId();
   const [open, setOpen] = useState(false);
+  if (compact) {
+    return (
+      <div role="search" aria-label={label} className="flex w-full flex-wrap items-center gap-2 sm:w-96">
+        <label htmlFor={`${uid}-q`} className="sr-only">
+          Search
+        </label>
+        <input
+          id={`${uid}-q`}
+          type="search"
+          className={`${fieldClass} min-w-0 flex-1`}
+          placeholder={searchPlaceholder}
+          autoComplete="off"
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+        />
+        {search !== '' ? (
+          <button type="button" className={buttonClass} onClick={onClear}>
+            Clear
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+  const hasActions = more !== undefined || inUse > 0 || search !== '';
   return (
     <section
       aria-label={label}
@@ -87,6 +114,7 @@ export function FilterPanel({
         </div>
         {main}
       </div>
+      {hasActions ? (
       <div className="flex flex-wrap items-center gap-2">
         {more === undefined ? null : (
           <button
@@ -106,6 +134,7 @@ export function FilterPanel({
           </button>
         ) : null}
       </div>
+      ) : null}
       {open && more !== undefined ? (
         <div className="grid grid-cols-1 gap-3 border-t border-line pt-3 sm:grid-cols-2 xl:grid-cols-4">
           {more}

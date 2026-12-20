@@ -24,9 +24,9 @@ test.describe('paying vendors', () => {
     await expect(page.getByLabel('Amount to pay')).toHaveValue('464.00', { timeout: 60_000 });
     await pick(page, page.getByRole('combobox', { name: 'How it will be paid' }), 'E2E Cash', /^E2E Cash/);
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
-    await expect(page.getByRole('heading', { name: /^Payment .* to /, level: 2 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: /^Payment voucher/, level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Waiting for approval').first()).toBeVisible();
-    await expect(page.getByText('You prepared this payment, so another person has to approve it.')).toBeVisible();
+    await expect(page.getByText('You prepared this payment, so another person approves it.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
     const voucherId = /\/payments\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
@@ -39,7 +39,7 @@ test.describe('paying vendors', () => {
     await form.getByRole('button', { name: 'Record the payment' }).dispatchEvent('click');
     await expect(page.getByText(`reference CASH-${tag}`)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Paid', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Reverse this payment…' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reverse this payment' })).toBeVisible();
 
     const w = await signedOutPage(browser, testInfo);
     try {
@@ -68,19 +68,20 @@ test.describe('paying vendors', () => {
     const form = page.getByRole('form', { name: 'Record the payment' });
     await form.getByLabel('Payment reference').fill(`REV-${tag}`);
     await form.getByRole('button', { name: 'Record the payment' }).dispatchEvent('click');
-    await expect(page.getByRole('button', { name: 'Reverse this payment…' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Reverse this payment' })).toBeVisible({ timeout: 60_000 });
 
     // Paid in full: the vendor is not in what we owe.
     await open(page, '/admin/vendors/payables', 'What we owe');
     await expect(page.getByText(b.vendor.legalName).locator('visible=true')).toHaveCount(0);
 
     await open(page, `/admin/vendors/payments/${voucherId}`, /Payment /);
-    await page.getByRole('button', { name: 'Reverse this payment…' }).dispatchEvent('click');
-    const reverse = page.getByRole('group', { name: 'Reverse the payment' });
+    await page.getByRole('button', { name: 'Reverse this payment' }).dispatchEvent('click');
+    const reverse = page.getByRole('form', { name: 'Reverse this payment' });
     await expect(reverse.getByRole('button', { name: 'Reverse the payment' })).toBeDisabled();
     await reverse.getByLabel('Why is it reversed?').fill('Paid twice by mistake');
     await reverse.getByRole('button', { name: 'Reverse the payment' }).dispatchEvent('click');
-    await expect(page.getByText('Reversed: Paid twice by mistake')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Paid twice by mistake').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Reversed', { exact: true }).first()).toBeVisible();
 
     await open(page, '/admin/vendors/payables', 'What we owe');
     await noHorizontalScroll(page);

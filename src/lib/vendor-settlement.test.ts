@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SettlementError, discountOpen, settle, settlementJournal, type SettlementLineInput, type SettlementTerms } from './vendor-settlement';
+import { advanceWithholding, SettlementError, discountOpen, settle, settlementJournal, type SettlementLineInput, type SettlementTerms } from './vendor-settlement';
 
 const line = (over: Partial<SettlementLineInput> = {}): SettlementLineInput => ({ purchaseInvoiceId: 'a', grossCents: 46400, invoiceDate: '2026-10-01', invoiceTotalCents: 46400, invoiceSubtotalCents: 40000, openCents: 46400, closeRemainder: false, ...over });
 const terms = (over: Partial<SettlementTerms> = {}): SettlementTerms => ({ discountPercent: 0, discountDays: 0, withholding: null, toleranceCents: 0, asOf: '2026-10-10', ...over });
@@ -73,5 +73,21 @@ describe('several invoices', () => {
     expect(s.grossCents).toBe(56400);
     expect(s.withholdingCents).toBe(4000 + 1000);
     expect(s.cashCents).toBe(56400 - 5000);
+  });
+});
+
+describe('tax withheld from an advance', () => {
+  const order = { subtotalCents: 40000, totalCents: 46400 };
+  it('takes the net share of the order on a net basis, and the whole advance on a gross basis', () => {
+    expect(advanceWithholding(23200, order, { ratePercent: 5, base: 'net' })).toEqual({ baseCents: 20000, withholdingCents: 1000 });
+    expect(advanceWithholding(23200, order, { ratePercent: 5, base: 'gross' })).toEqual({ baseCents: 23200, withholdingCents: 1160 });
+  });
+  it('takes nothing when the supplier has no code, the rate is nil or the advance is nothing', () => {
+    expect(advanceWithholding(23200, order, null)).toEqual({ baseCents: 0, withholdingCents: 0 });
+    expect(advanceWithholding(23200, order, { ratePercent: 0, base: 'net' })).toEqual({ baseCents: 0, withholdingCents: 0 });
+    expect(advanceWithholding(0, order, { ratePercent: 5, base: 'net' })).toEqual({ baseCents: 0, withholdingCents: 0 });
+  });
+  it('falls back to the whole advance when the order has no total', () => {
+    expect(advanceWithholding(1000, { subtotalCents: 0, totalCents: 0 }, { ratePercent: 5, base: 'net' }).baseCents).toBe(1000);
   });
 });
