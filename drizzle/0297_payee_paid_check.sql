@@ -1,0 +1,2 @@
+ALTER TABLE "vendor_payment_vouchers" DROP CONSTRAINT "vendor_payment_vouchers_paid_chk";--> statement-breakpoint
+ALTER TABLE "vendor_payment_vouchers" ADD CONSTRAINT "vendor_payment_vouchers_paid_chk" CHECK ("vendor_payment_vouchers"."status" NOT IN ('paid','reversed') OR ("vendor_payment_vouchers"."register_id" IS NOT NULL AND ("vendor_payment_vouchers"."ledger_entry_id" IS NOT NULL OR "vendor_payment_vouchers"."payee_type" <> 'vendor') AND "vendor_payment_vouchers"."paid_by" IS NOT NULL AND "vendor_payment_vouchers"."payment_reference" IS NOT NULL));

@@ -210,7 +210,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
   async function funded(over: Partial<FloatForm> = {}) {
     const f = await newFloat(over);
     const r = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: '' });
-    await payTopUp(c, companyId, staff('boss'), staff('till'), r.id, 'WD-1');
+    await payTopUp(c, companyId, staff('boss'), staff('till'), r.id, `WD-${run}-${String(seq)}`);
     return { ...f, firstTopUp: r };
   }
   const expenseForm = (floatId: string, over: Partial<PettyVoucherForm> = {}): PettyVoucherForm => ({ floatId, kind: 'expense', payeeName: 'Corner shop', description: 'Tea and sugar', receiptRef: `R-${String(++seq)}`, amount: '350', expenseAccountId: expenseGl, purchaseInvoiceId: '', ...over });
@@ -364,7 +364,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
       await c.pettyCash.cancelReplenishment(staff('clerk'), r.id, 'Wrong bank');
       expect((await row(one.id)).replenishmentId).toBeNull();
       const again = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: '' });
-      await payTopUp(c, companyId, staff('boss'), staff('till'), again.id, 'WD-2');
+      await payTopUp(c, companyId, staff('boss'), staff('till'), again.id, `WD-${run}-again-${String(seq)}`);
       expect(await balanceOf(f.bankId)).toBe(1_000_000);
       expect((await c.pettyCash.floatDetail(companyId, f.id))?.replenishments.map((x) => x.status).sort()).toEqual(['cancelled', 'paid', 'paid']);
     });

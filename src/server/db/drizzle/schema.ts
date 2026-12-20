@@ -13137,7 +13137,7 @@ export const vendorPaymentVouchers = pgTable(
     ),
     check(
       'vendor_payment_vouchers_paid_chk',
-      sql`${t.status} NOT IN ('paid','reversed') OR (${t.registerId} IS NOT NULL AND ${t.ledgerEntryId} IS NOT NULL AND ${t.paidBy} IS NOT NULL AND ${t.paymentReference} IS NOT NULL)`,
+      sql`${t.status} NOT IN ('paid','reversed') OR (${t.registerId} IS NOT NULL AND (${t.ledgerEntryId} IS NOT NULL OR ${t.payeeType} <> 'vendor') AND ${t.paidBy} IS NOT NULL AND ${t.paymentReference} IS NOT NULL)`,
     ),
   ],
 );

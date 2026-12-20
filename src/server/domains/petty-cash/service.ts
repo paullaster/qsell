@@ -399,15 +399,18 @@ export class PettyCashService {
   async cancelReplenishment(ctx: FinanceContext, id: string, reason: string, now: Date = new Date()): Promise<void> {
     const text = trimToNull(reason);
     if (!has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say why the top-up is cancelled.');
+    const [seen] = await this.db.select().from(pettyCashReplenishments).where(and(eq(pettyCashReplenishments.companyId, ctx.companyId), eq(pettyCashReplenishments.id, id)));
+    if (seen === undefined) throw new FinanceError('NOT_FOUND', 'That top-up does not exist.');
+    if (seen.status === 'paid' || seen.status === 'cancelled') throw new FinanceError('WRONG_STATE', 'This top-up is finished.');
+    if (seen.voucherId !== null) {
+      // The payment voucher owns the payment: cancelling it lets this top-up go (the voucher tells us back), and a voucher already past cancelling refuses in its own words. This runs outside any lock on the top-up, because the voucher's answer comes back through here on another connection and would wait for it for ever.
+      await this.desk?.cancel(ctx, seen.voucherId, text);
+      return;
+    }
     await this.db.transaction(async (tx) => {
       const [r] = await tx.select().from(pettyCashReplenishments).where(and(eq(pettyCashReplenishments.companyId, ctx.companyId), eq(pettyCashReplenishments.id, id))).for('update');
       if (r === undefined) throw new FinanceError('NOT_FOUND', 'That top-up does not exist.');
       if (r.status === 'paid' || r.status === 'cancelled') throw new FinanceError('WRONG_STATE', 'This top-up is finished.');
-      if (r.voucherId !== null) {
-        // The payment voucher owns the payment: cancelling it lets this top-up go (the voucher tells us back), and a voucher already past cancelling refuses in its own words.
-        await this.desk?.cancel(ctx, r.voucherId, text);
-        return;
-      }
       await tx.update(pettyCashReplenishments).set({ status: 'cancelled', cancelReason: text.slice(0, 500), updatedAt: now }).where(eq(pettyCashReplenishments.id, id));
       await tx.update(pettyCashVouchers).set({ replenishmentId: null }).where(eq(pettyCashVouchers.replenishmentId, id));
       await this.event(tx, ctx, 'replenishment', id, 'cancelled', { reason: text.slice(0, 500) });
