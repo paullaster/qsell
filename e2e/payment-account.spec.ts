@@ -20,7 +20,7 @@ test.describe('paying on account', () => {
     await page.getByLabel('Note (optional)').fill('Deposit for next season');
     await pick(page, page.getByRole('combobox', { name: 'How it will be paid' }), 'E2E Cash', /^E2E Cash/);
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
-    await expect(page.getByRole('heading', { name: /^Payment .* to /, level: 2 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: /^Payment voucher/, level: 2 })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Payment on account').first()).toBeVisible();
     const voucherId = /\/payments\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
     invoiceTool('approve-voucher', voucherId);

@@ -310,7 +310,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
         </>
       )}
 
-      {view !== null && view.form.requiresAdvancePayment && released ? <AdvancePaymentCard view={view} today={today} busy={busy} act={act} /> : null}
+      {view !== null && view.form.requiresAdvancePayment && released ? <AdvancePaymentCard view={view} /> : null}
 
       {view === null || view.versions.length <= 1 ? null : (
         <section className={cardClass} aria-label="Versions"><h3 className="text-sm font-bold text-fg-strong">Versions</h3><ul className="mt-1 text-sm">{view.versions.map((v) => <li key={v.version}>Version {v.version}: {v.reason ?? ''} <span className="text-xs text-fg-muted">({when(v.at)})</span></li>)}</ul></section>

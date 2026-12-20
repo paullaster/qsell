@@ -187,6 +187,13 @@ export class VendorPaymentService {
     if (needsDocument(toCents(v.amount), evidenceAboveCents, await this.documentCount(tx, v.id))) throw new FinanceError('EVIDENCE_REQUIRED', EVIDENCE_WORDS);
   }
 
+  /** Who counts as the same payee: the supplier, else the person or float by its id, else the name given. */
+  private samePayee(v: VendorPaymentVoucherRow) {
+    if (v.vendorId !== null) return sql`${vendorPaymentVouchers.vendorId} = ${v.vendorId}`;
+    if (v.payeeRef !== null) return sql`${vendorPaymentVouchers.payeeRef} = ${v.payeeRef} AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}`;
+    return sql`lower(${vendorPaymentVouchers.payeeName}) = lower(${v.payeeName ?? ''}) AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}`;
+  }
+
   /**
    * A payment to the same payee for the same amount and currency, written within the company's window and not cancelled, reversed or
    * this one, is refused with the earlier voucher named. Someone allowed to override gives their reason, which is kept on the voucher's history.
@@ -194,7 +201,7 @@ export class VendorPaymentService {
   async refuseLookAlike(tx: Tx | DrizzleDb, companyId: string, v: VendorPaymentVoucherRow, override: { reason: string } | null): Promise<{ overridden: LookAlike[] }> {
     const { duplicateDays } = await this.controls(tx, companyId);
     if (duplicateDays === 0) return { overridden: [] };
-    const same = v.vendorId === null ? sql`lower(${vendorPaymentVouchers.payeeName}) = lower(${v.payeeName ?? ''}) AND ${vendorPaymentVouchers.payeeType} = ${v.payeeType}` : sql`${vendorPaymentVouchers.vendorId} = ${v.vendorId}`;
+    const same = this.samePayee(v);
     const found = await tx
       .select({ number: vendorPaymentVouchers.number, status: vendorPaymentVouchers.status, createdAt: vendorPaymentVouchers.createdAt })
       .from(vendorPaymentVouchers)
@@ -915,6 +922,7 @@ export class VendorPaymentService {
         tx,
       );
       await this.ledger.apply(tx, { companyId: ctx.companyId, vendorId: inv.p.vendorId, creditEntryId: advEntry.id, invoiceEntryId: invEntry.id, amountCents: cents, postingDate: today, entryType: 'advance_application', registerId, createdBy: ctx.actor.id });
+      await tx.update(vendorAdvancePayments).set({ recovered: sql`${vendorAdvancePayments.recovered} + ${fromCents(cents)}::numeric` }).where(eq(vendorAdvancePayments.id, adv.id));
       if (advOpen - cents === 0) await this.advances.appliedIn(tx, ctx.companyId, adv.id, now);
       await this.event(tx, ctx.actor, voucher.id, 'advance_applied', null, null, { data: { invoice: inv.p.number, amount: fromCents(cents), registerId } });
       return { appliedCents: cents };
@@ -983,7 +991,7 @@ export class VendorPaymentService {
       .from(vendorAdvancePayments)
       .innerJoin(vendors, eq(vendors.id, vendorAdvancePayments.vendorId))
       .where(and(eq(vendorAdvancePayments.companyId, companyId), eq(vendorAdvancePayments.id, advanceId), eq(vendorAdvancePayments.status, 'approved')));
-    return row ?? null;
+    return row?.vendorId == null ? null : { ...row, vendorId: row.vendorId };
   }
 
   private async names(ids: readonly (string | null)[]): Promise<Map<string, string>> {

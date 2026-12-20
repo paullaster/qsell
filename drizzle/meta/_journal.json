@@ -2080,6 +2080,13 @@
       "when": 1797715426192,
       "tag": "0296_petty_top_up_voucher",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1797733688380,
+      "tag": "0297_advance_payments",
+      "breakpoints": true
     }
   ]
 }

@@ -56,7 +56,7 @@ test.describe('petty cash', () => {
     await page.reload();
     // The top-up is paid by its payment voucher: approved by another person, then paid here with the bank's reference.
     const list = page.getByRole('list', { name: 'Top-up requests' });
-    await list.getByRole('link', { name: /Payment voucher/ }).click();
+    await list.getByRole('link', { name: /Payment voucher/ }).first().click();
     await page.getByLabel('Payment reference').fill(`WD-${tag}`);
     await page.getByRole('button', { name: 'Record the payment' }).dispatchEvent('click');
     await expect(page.getByText(/Paid\./).first()).toBeVisible({ timeout: 60_000 });

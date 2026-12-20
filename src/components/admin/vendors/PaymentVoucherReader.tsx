@@ -104,7 +104,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
 
   return (
     <section className="space-y-4" aria-label="Payment voucher">
-      <PageHeader title={`Payment voucher ${v.number ?? '(draft)'}`} actions={<>{v.number === null ? null : <a href={`/api/admin/payment-vouchers/${v.id}/print?inline=1`} target="_blank" rel="noreferrer" className={`${buttonClass} gap-1.5`}><Printer className="size-4" aria-hidden />Print voucher</a>}{v.status === 'paid' ? <a href={`/api/admin/payment-vouchers/${v.id}/print?mode=remittance&inline=1`} target="_blank" rel="noreferrer" className={buttonClass}>Remittance advice</a> : null}<Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link></>} />
+      <PageHeader title={v.number === null ? 'Payment voucher' : `Payment voucher ${v.number}`} actions={<>{v.number === null ? null : <a href={`/api/admin/payment-vouchers/${v.id}/print?inline=1`} target="_blank" rel="noreferrer" className={`${buttonClass} gap-1.5`}><Printer className="size-4" aria-hidden />Print voucher</a>}{v.status === 'paid' ? <a href={`/api/admin/payment-vouchers/${v.id}/print?mode=remittance&inline=1`} target="_blank" rel="noreferrer" className={buttonClass}>Remittance advice</a> : null}<Link href="/admin/vendors/payments" className={buttonClass}>All payments</Link></>} />
       <Message notice={notice} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">

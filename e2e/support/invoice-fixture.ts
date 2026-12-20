@@ -8,6 +8,9 @@
  *   tsx e2e/support/invoice-fixture.ts run <stage:vendorId:purchaseInvoiceId>  a payment run approved or released by other people
  *   tsx e2e/support/invoice-fixture.ts approve-run <runId>          approves a run's vouchers as `e2e-boss`
  *   tsx e2e/support/invoice-fixture.ts approve-credit <vendorCreditNo>  approves a vendor credit memo as `e2e-boss`
+ *   tsx e2e/support/invoice-fixture.ts advance-prepare <tag>       the advance rules set, and a member of staff to pay
+ *   tsx e2e/support/invoice-fixture.ts advance-approve <advanceId>  approves an advance as `e2e-boss`
+ *   tsx e2e/support/invoice-fixture.ts advance-pay <advanceId>      approves and pays the advance's payment voucher as other people
  * Prints one JSON line.
  */
 export {};
@@ -220,6 +223,31 @@ async function main(): Promise<void> {
     if (voucherId === null) throw new Error('the top-up has no payment voucher');
     await container.vendorPayments.approve({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, voucherId);
     process.stdout.write(`FIXTURE ${JSON.stringify({ id: r.id })}\n`);
+    return;
+  }
+  if (action === 'advance-prepare' && arg !== undefined) {
+    const accounts = await db.select().from(schema.glAccounts).where(and(eq(schema.glAccounts.companyId, company.id), eq(schema.glAccounts.type, 'posting'), eq(schema.glAccounts.directPosting, true), eq(schema.glAccounts.postingSource, 'manual')));
+    const advances = accounts.find((a) => a.category === 'assets');
+    if (advances === undefined) throw new Error('no account to keep staff advances in');
+    await container.advanceDocs.saveRules({ companyId: company.id, actor: { type: 'user', id: 'e2e-admin' }, origin: { surface: 'e2e', action: 'fixture' } }, { accountId: advances.id, salaryLimit: '0', expenseLimit: '0', retireDays: 14 });
+    const name = `Advance Staff ${arg}`;
+    await db.insert(schema.users).values({ email: `advance.${arg}@example.test`, passwordHash: 'x', name, role: 'staff' });
+    process.stdout.write(`FIXTURE ${JSON.stringify({ name })}\n`);
+    return;
+  }
+  if (action === 'advance-approve' && arg !== undefined) {
+    await container.advanceDocs.approve({ companyId: company.id, actor: { type: 'user', id: 'e2e-boss' }, origin: { surface: 'e2e', action: 'fixture' } }, arg);
+    process.stdout.write(`FIXTURE ${JSON.stringify({ id: arg })}\n`);
+    return;
+  }
+  if (action === 'advance-pay' && arg !== undefined) {
+    const staff = (id: string) => ({ companyId: company.id, actor: { type: 'user' as const, id }, origin: { surface: 'e2e', action: 'fixture' } });
+    const live = await container.advanceDocs.liveVoucher(db, arg);
+    if (live === null) throw new Error('the advance has no payment voucher');
+    if (live.status === 'draft') await container.vendorPayments.submit(staff('e2e-clerk'), live.id);
+    await container.vendorPayments.approve(staff('e2e-boss'), live.id);
+    await container.vendorPayments.pay(staff('e2e-till'), live.id, { reference: `E2E-ADV-${Date.now()}`, paidOn: new Date().toISOString().slice(0, 10) });
+    process.stdout.write(`FIXTURE ${JSON.stringify({ id: live.id })}\n`);
     return;
   }
   throw new Error('usage: invoice-fixture prepare | approve <vendorInvoiceNo> | payments-prepare | book <tag:vendorId:poId:deliveryNote> | approve-voucher <voucherId>');

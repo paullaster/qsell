@@ -1506,17 +1506,41 @@ export const PERMISSIONS = {
     category: 'Vendor Management',
     description: 'Order from a vendor that is not qualified in the category, with a reason that is reported',
   },
-  'vendor_advance:create': {
-    resource: 'vendor_advance',
-    action: 'create',
-    category: 'Vendor Management',
-    description: 'Write an advance payment document for a purchase order',
+  'advance_payments:read': {
+    resource: 'advance_payments',
+    action: 'read',
+    category: 'Finance & Payments',
+    description: 'See advance payments and what is left to recover on each',
   },
-  'vendor_advance:approve': {
-    resource: 'vendor_advance',
+  'advance_payments:create': {
+    resource: 'advance_payments',
+    action: 'create',
+    category: 'Finance & Payments',
+    description: 'Write an advance payment, for a supplier or for a member of staff, and send it for approval',
+  },
+  'advance_payments:approve': {
+    resource: 'advance_payments',
     action: 'approve',
-    category: 'Vendor Management',
-    description: 'Approve an advance payment document (never your own)',
+    category: 'Finance & Payments',
+    description: 'Approve or send back an advance payment (never your own)',
+  },
+  'advance_payments:recover': {
+    resource: 'advance_payments',
+    action: 'recover',
+    category: 'Finance & Payments',
+    description: 'Record what has been taken back or accounted for on a staff advance: pay deducted, receipts, cash returned',
+  },
+  'advance_payments:write_off': {
+    resource: 'advance_payments',
+    action: 'write_off',
+    category: 'Finance & Payments',
+    description: 'Write off what is left of a staff advance that will not be recovered, with a reason',
+  },
+  'advance_payments:settings': {
+    resource: 'advance_payments',
+    action: 'settings',
+    category: 'Finance & Payments',
+    description: 'Change the advance rules: limits, the staff advance account and the deadline to account for an expense advance',
   },
   'rgn:read': {
     resource: 'rgn',
