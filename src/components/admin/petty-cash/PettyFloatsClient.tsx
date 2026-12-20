@@ -1,96 +1,361 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { use, useId, useState } from 'react';
-import { saveFloatAction, setFloatActiveAction, type pettyFloatsAction } from '@/server/domains/petty-cash/actions';
+import { use, useEffect, useId, useMemo, useState } from 'react';
+import { pettyFloatBulkAction, pettyFloatRegisterAction, pettyFloatTotalsAction } from '@/server/domains/petty-cash/actions';
+import type { FloatRow, FloatTotals } from '@/server/domains/petty-cash/float-register';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { fmt } from '@/lib/petty-cash';
+import { usePagedList } from '@/components/ui/usePagedList';
+import { Chip, LoadFailed, PageHeader, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
+import { DataList, type Column } from '@/components/ui/data-list/DataList';
+import { BulkBar, ExportLinks, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { EMPTY_FLOAT_FILTER, FLOAT_SORTS, FLOAT_STATES, floatFilterQuery, floatsNarrowedBy, floatsUnfiltered, type FloatFilter } from '@/lib/petty-float-register';
 import type { Choice } from '@/lib/payment-options';
-import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
-type Data = Extract<Awaited<ReturnType<typeof pettyFloatsAction>>, { ok: true }>['data'];
+type First = Extract<Awaited<ReturnType<typeof pettyFloatRegisterAction>>, { ok: true }>;
 
-export function PettyFloatsClient({ initialPromise }: { initialPromise: ReturnType<typeof pettyFloatsAction> }) {
-  const res = use(initialPromise);
-  return res.ok ? <Floats data={res.data} /> : <LoadFailed error={res.error} />;
+export function PettyFloatsClient({ firstPage }: { firstPage: ReturnType<typeof pettyFloatRegisterAction> }) {
+  const first = use(firstPage);
+  return first.ok ? <Register first={first} /> : <LoadFailed error={first.error} />;
 }
 
-function Floats({ data }: { data: Data }) {
-  const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState(false);
-  const toggle = async (id: string, active: boolean) => {
-    setBusy(true);
-    setNotice(null);
-    const res = await attempt(setFloatActiveAction(id, active));
-    setBusy(false);
-    if (!res.ok) setNotice({ kind: 'error', text: res.error });
-    else router.refresh();
+const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+
+/** The views people ask for most, each one tap away. */
+const VIEWS: { id: string; label: string; set: Partial<FloatFilter> }[] = [
+  { id: 'all', label: 'All', set: {} },
+  { id: 'use', label: 'In use', set: { state: 'on' } },
+  { id: 'low', label: 'Below the minimum', set: { lowOnly: true } },
+  { id: 'topup', label: 'Waiting for a top-up', set: { needsTopUp: true } },
+  { id: 'mine', label: 'Looked after by me', set: { mine: true } },
+  { id: 'off', label: 'Switched off', set: { state: 'off' } },
+];
+
+interface BulkState {
+  busy: boolean;
+  error: string | null;
+  done: { action: 'on' | 'off'; results: { id: string; ok: boolean; error?: string }[] } | null;
+}
+
+function Register({ first }: { first: First }) {
+  const uid = useId();
+  const [filter, setFilter] = useState<FloatFilter>(EMPTY_FLOAT_FILTER);
+  // What the pickers show for the chosen ids; the filter itself holds only the ids.
+  const [picked, setPicked] = useState<Record<string, Choice | null>>({});
+  const [totals, setTotals] = useState<FloatTotals | null>(null);
+  const [totalsFailed, setTotalsFailed] = useState(false);
+  const [stamp, setStamp] = useState(0);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [bulk, setBulk] = useState<BulkState>({ busy: false, error: null, done: null });
+
+  const patch = (p: Partial<FloatFilter>) => setFilter((f) => ({ ...f, ...p }));
+  const pick = (key: 'state' | 'custodianId' | 'currency' | 'sort', c: Choice | null) => {
+    setPicked((x) => ({ ...x, [key]: c }));
+    patch({ [key]: c?.id ?? (key === 'sort' ? 'newest' : '') });
   };
+
+  const list = usePagedList<FloatRow, FloatFilter>({
+    load: async (f, cursor) => {
+      const res = await pettyFloatRegisterAction({ ...f, cursor });
+      return res.ok ? { ok: true as const, data: { rows: res.data.rows, nextCursor: res.data.nextCursor } } : res;
+    },
+    filters: { ...filter, query: filter.query.trim() },
+    initialPage: { ok: true, data: { rows: first.data.rows, nextCursor: first.data.nextCursor } },
+  });
+
+  const shownIds = list.rows.map((r) => r.id);
+  // A tick on a float that is no longer listed (the filter changed) is dropped, so a step never reaches a float that is not on screen.
+  const shown = new Set(shownIds);
+  const live = new Set([...ticked].filter((id) => shown.has(id)));
+  const chosen = list.rows.filter((r) => live.has(r.id));
+  const eligible = { on: chosen.filter((r) => !r.active), off: chosen.filter((r) => r.active) };
+  const toggle = (id: string) =>
+    setTicked((t) => {
+      const n = new Set(t);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const allTicked = list.rows.length > 0 && list.rows.every((r) => live.has(r.id));
+  const run = async (action: 'on' | 'off') => {
+    const rows = eligible[action];
+    if (rows.length === 0) return;
+    setBulk({ busy: true, error: null, done: null });
+    const res = await pettyFloatBulkAction({ action, ids: rows.map((r) => r.id) });
+    if (!res.ok) {
+      setBulk({ busy: false, error: res.error, done: null });
+      return;
+    }
+    setTicked(new Set(res.data.results.filter((x) => !x.ok).map((x) => x.id)));
+    setBulk({ busy: false, error: null, done: res.data });
+    list.reload();
+    setStamp((n) => n + 1);
+  };
+
+  const signature = JSON.stringify({ ...filter, sort: 'newest', query: filter.query.trim() });
+  useEffect(() => {
+    let current = true;
+    const wait = setTimeout(() => {
+      void pettyFloatTotalsAction(JSON.parse(signature)).then((r) => {
+        if (!current) return;
+        setTotalsFailed(!r.ok);
+        if (r.ok) setTotals(r.data);
+      });
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(wait);
+    };
+  }, [signature, stamp]);
+
+  const narrowed = floatsNarrowedBy(filter);
+  const activeView = useMemo(
+    () =>
+      VIEWS.find((v) => v.id !== 'all' && Object.entries(v.set).every(([k, val]) => filter[k as keyof FloatFilter] === val) && floatsNarrowedBy(filter) === Object.keys(v.set).length)?.id ??
+      (narrowed === 0 ? 'all' : ''),
+    [filter, narrowed],
+  );
+  const clear = () => {
+    setFilter({ ...EMPTY_FLOAT_FILTER, sort: filter.sort });
+    setPicked((x) => ({ sort: x.sort ?? null }));
+  };
+  const applyView = (id: string) => {
+    const view = VIEWS.find((v) => v.id === id);
+    if (view === undefined) return;
+    setFilter({ ...EMPTY_FLOAT_FILTER, sort: filter.sort, ...view.set });
+    setPicked((x) => ({ sort: x.sort ?? null }));
+  };
+
+  const columns: Column<FloatRow>[] = [
+    {
+      id: 'float',
+      header: 'Float',
+      width: 'w-[19%]',
+      card: 'title',
+      sort: { asc: 'name', desc: 'newest' },
+      cell: (r) => (
+        <>
+          <span className="block font-semibold text-fg-strong">{r.name}</span>
+          <span className="block text-xs font-normal text-fg-muted">{r.code}</span>
+        </>
+      ),
+    },
+    { id: 'who', header: 'Looked after by', width: 'w-[13%]', card: 'subtitle', cell: (r) => r.custodianName ?? '' },
+    {
+      id: 'cash',
+      header: 'Cash in the float',
+      width: 'w-[16%]',
+      align: 'right',
+      card: 'end',
+      sort: { asc: 'lowest', desc: 'highest' },
+      cell: (r) => (
+        <span className="font-mono tabular-nums">
+          <span className="block font-bold text-fg-strong">{money(r.balance)}</span>
+          <span className="block text-xs font-normal text-fg-muted">{r.currency}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'level',
+      header: 'Topped up to',
+      width: 'w-[14%]',
+      align: 'right',
+      card: 'detail',
+      cell: (r) => (
+        <span className="font-mono tabular-nums">
+          <span className="block">{money(r.floatAmount)}</span>
+          <span className="block text-xs text-fg-muted">Minimum {money(r.minimumBalance)}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'limits',
+      header: 'Limits',
+      width: 'w-[22%]',
+      align: 'right',
+      card: 'detail',
+      cell: (r) => (
+        <span className="font-mono tabular-nums">
+          <span className="block whitespace-nowrap">{money(r.perVoucherLimit)} a voucher</span>
+          <span className="block whitespace-nowrap text-xs text-fg-muted">{money(r.dailyLimit)} a day</span>
+          <span className="block whitespace-nowrap text-xs text-fg-muted">{money(r.spentToday)} paid today</span>
+        </span>
+      ),
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 'w-[16%]',
+      card: 'status',
+      cell: (r) => (
+        <span className="flex flex-wrap gap-1">
+          <Chip tone={r.active ? 'green' : 'gray'}>{r.active ? FLOAT_STATES.on : FLOAT_STATES.off}</Chip>
+          {r.active && r.low ? <Chip tone="red">Below its minimum</Chip> : null}
+          {r.active && r.waitingForTopUp > 0 ? <Chip tone="amber">{whole(r.waitingForTopUp)} to top up</Chip> : null}
+        </span>
+      ),
+    },
+  ];
+
+  const bulkResult =
+    bulk.done === null ? undefined : (
+      <div role="status" className="text-sm">
+        <p className="font-semibold text-fg-strong">
+          {bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'float' : 'floats'}{' '}
+          {bulk.done.action === 'on' ? 'switched on' : 'switched off'}.
+        </p>
+        {bulk.done.results.some((x) => !x.ok) ? (
+          <ul className="mt-1 space-y-0.5 text-xs text-red-700">
+            {bulk.done.results.filter((x) => !x.ok).map((x) => (
+              <li key={x.id}>{list.rows.find((r) => r.id === x.id)?.name ?? 'A float'}: {x.error}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+
+  const cash = totals?.byCurrency ?? [];
   return (
     <div className="w-full space-y-5">
-      <PageHeader title="Petty cash" intro="Cash kept for small payments. Each float has one person looking after it, limits, and a level it is topped back up to." actions={data.can.manage ? <button type="button" className={primaryClass} onClick={() => setEditing(true)}>New float</button> : undefined} />
-      <Message notice={notice} />
-      {editing ? <FloatForm onDone={() => { setEditing(false); router.refresh(); }} /> : null}
-      {data.floats.length === 0 ? <p className="text-sm text-fg-muted">There are no petty cash floats yet.</p> : (
-        <ul className="space-y-2" aria-label="Floats">
-          {data.floats.map((f) => (
-            <li key={f.id} className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}>
-              <Link href={`/admin/petty-cash/${f.id}`} className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-fg-strong">{f.name} <span className="font-normal text-fg-muted">({f.code})</span></span>
-                <span className="block text-xs text-fg-muted">Looked after by {f.custodianName} · limit {f.perVoucherLimit} a voucher, {f.dailyLimit} a day · topped up to {f.floatAmount}</span>
-                <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg"><span>Cash in the float: <span className="font-semibold tabular-nums">{fmt(f.balanceCents)} {f.currency}</span></span>{f.low ? <Chip tone="red">Below its minimum</Chip> : null}{f.active ? null : <Chip tone="gray">Switched off</Chip>}{f.uncovered > 0 ? <Chip tone="amber">{String(f.uncovered)} paid, not yet topped up</Chip> : null}</span>
-              </Link>
-              {data.can.manage ? <FloatSwitch f={f} busy={busy} onToggle={toggle} /> : null}
-            </li>
-          ))}
-        </ul>
-      )}
+      <PageHeader
+        title="Petty cash"
+        intro="Cash kept for small payments, one float for each person looking after it."
+        actions={
+          <>
+            {first.data.can.export ? <ExportLinks base="/api/admin/petty-cash/floats/export" query={floatFilterQuery({ ...filter, query: filter.query.trim() })} testId="float-download" /> : null}
+            {first.data.can.manage ? <Link href="/admin/petty-cash/new" className={primaryClass}>New float</Link> : null}
+          </>
+        }
+      />
+
+      <FigureTiles
+        label="Figures for this list"
+        tiles={[
+          { key: 'count', title: 'Floats', body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.count)}</span> },
+          {
+            key: 'cash',
+            title: 'Cash held',
+            body: (
+              <span className="block space-y-0.5">
+                {cash.map((c) => (
+                  <span key={c.currency} className="block text-sm tabular-nums">
+                    <span className="text-lg font-bold">{money(c.cash)}</span> <span className="text-fg-muted">{c.currency}</span>
+                    <span className="block text-xs text-fg-muted">{money(c.toppedUpTo)} is the level they are topped up to</span>
+                  </span>
+                ))}
+              </span>
+            ),
+          },
+          {
+            key: 'low',
+            title: 'Below the minimum',
+            pressLabel: 'Show the floats below their minimum',
+            onPress: () => applyView('low'),
+            ...(totals !== null && totals.low > 0 ? { tone: 'attention' as const } : {}),
+            body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.low)}</span>,
+          },
+          {
+            key: 'topup',
+            title: 'Waiting for a top-up',
+            pressLabel: 'Show the floats waiting for a top-up',
+            onPress: () => applyView('topup'),
+            ...(totals !== null && totals.waitingForTopUp > 0 ? { tone: 'warn' as const } : {}),
+            body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.waitingForTopUp)}</span>,
+          },
+        ]}
+      />
+      {totalsFailed ? <p role="alert" className="text-sm text-red-700">The figures above could not be worked out. The list below is not affected.</p> : null}
+
+      <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
+
+      <FilterPanel
+        search={filter.query}
+        onSearch={(query) => patch({ query })}
+        searchPlaceholder="Name, code or who looks after it"
+        inUse={narrowed}
+        onClear={clear}
+        main={
+          <>
+            <ChoicePicker
+              label="State"
+              source="petty-float-states"
+              choice={picked.state ?? (filter.state === '' ? null : { id: filter.state, label: FLOAT_STATES[filter.state] })}
+              onChoice={(c) => pick('state', c)}
+              placeholder="Any state"
+              clearable
+            />
+            <ChoicePicker label="Looked after by" source="petty-float-custodians" choice={picked.custodianId ?? null} onChoice={(c) => pick('custodianId', c)} placeholder="Anyone" clearable />
+            <ChoicePicker label="Sort" source="petty-float-sorts" choice={picked.sort ?? { id: filter.sort, label: FLOAT_SORTS[filter.sort] }} onChoice={(c) => pick('sort', c)} clearable={false} />
+          </>
+        }
+        more={
+          <>
+            <ChoicePicker label="Currency" source="petty-float-currencies" choice={picked.currency ?? null} onChoice={(c) => pick('currency', c)} placeholder="Any currency" clearable />
+            {([['minCash', 'Cash at least'], ['maxCash', 'Cash at most']] as const).map(([k, label]) => (
+              <div key={k}>
+                <label htmlFor={`${uid}-${k}`} className="mb-1 block text-xs font-semibold text-fg">{label}</label>
+                <input
+                  id={`${uid}-${k}`}
+                  type="text"
+                  inputMode="decimal"
+                  className={`${fieldClass} text-right font-mono tabular-nums`}
+                  value={filter[k]}
+                  onChange={(e) => patch({ [k]: e.target.value.replace(/[^\d.]/g, '') })}
+                  autoComplete="off"
+                />
+              </div>
+            ))}
+          </>
+        }
+      />
+
+      {list.phase === 'error' ? (
+        <p role="alert" className="text-sm text-red-700">
+          {list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button>
+        </p>
+      ) : null}
+
+      {first.data.can.manage ? (
+        <BulkBar
+          count={live.size}
+          noun="float"
+          error={bulk.error}
+          result={bulkResult}
+          onClear={() => {
+            setTicked(new Set());
+            setBulk((b) => ({ ...b, done: null, error: null }));
+          }}
+        >
+          <button type="button" className={buttonClass} disabled={bulk.busy || eligible.on.length === 0} onClick={() => void run('on')}>
+            Switch on{eligible.on.length === 0 ? '' : ` (${String(eligible.on.length)})`}
+          </button>
+          <button type="button" className={buttonClass} disabled={bulk.busy || eligible.off.length === 0} onClick={() => void run('off')}>
+            Switch off{eligible.off.length === 0 ? '' : ` (${String(eligible.off.length)})`}
+          </button>
+        </BulkBar>
+      ) : null}
+
+      <DataList
+        label="Floats"
+        rows={list.rows}
+        rowKey={(r) => r.id}
+        columns={columns}
+        href={(r) => `/admin/petty-cash/${r.id}`}
+        {...(first.data.can.manage
+          ? {
+              selection: { ids: live, onToggle: toggle, onToggleAll: () => setTicked(allTicked ? new Set() : new Set(shownIds)) },
+              selectLabel: (r: FloatRow) => `Select float ${r.name}`,
+            }
+          : {})}
+        sort={filter.sort}
+        onSort={(key) => pick('sort', { id: key, label: FLOAT_SORTS[key as keyof typeof FLOAT_SORTS] })}
+        loading={list.phase === 'loading'}
+        empty={floatsUnfiltered(filter) ? 'There are no petty cash floats yet.' : 'No float matches that.'}
+        onMore={list.cursor === null ? undefined : list.loadMore}
+        moreBusy={list.phase === 'more'}
+        rowTone={(r) => (r.active && (r.low || r.waitingForTopUp > 0) ? 'attention' : undefined)}
+      />
     </div>
   );
-}
-
-function FloatForm({ onDone }: { onDone: () => void }) {
-  const uid = useId();
-  const [f, setF] = useState({ code: '', name: '', floatAmount: '', perVoucherLimit: '', dailyLimit: '', minimumBalance: '' });
-  const [bank, setBank] = useState<Choice | null>(null);
-  const [gl, setGl] = useState<Choice | null>(null);
-  const [who, setWho] = useState<Choice | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
-  const save = async () => {
-    setBusy(true);
-    setNotice(null);
-    const res = await attempt(saveFloatAction(null, { ...f, bankAccountId: bank?.id ?? '', glAccountId: gl?.id ?? '', custodianId: who?.id ?? '' }));
-    setBusy(false);
-    if (!res.ok) setNotice({ kind: 'error', text: res.error });
-    else onDone();
-  };
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
-  return (
-    <form className={`${cardClass} space-y-3`} aria-label="New float" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <h2 className="text-sm font-bold text-fg-strong">New float</h2>
-      <Message notice={notice} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field id={`${uid}-c`} label="Code"><input id={`${uid}-c`} value={f.code} maxLength={20} onChange={set('code')} className={fieldClass} autoComplete="off" /></Field>
-        <Field id={`${uid}-n`} label="Name"><input id={`${uid}-n`} value={f.name} maxLength={120} onChange={set('name')} className={fieldClass} autoComplete="off" /></Field>
-        <ChoicePicker label="Cash account the float is kept in" source="petty-cash-accounts" choice={bank} onChoice={setBank} placeholder="A cash account of its own" />
-        <ChoicePicker label="Ledger account for the cash" source="petty-cash-gl-accounts" choice={gl} onChoice={setGl} placeholder="Search by number or name" />
-        <ChoicePicker label="Looked after by" source="petty-custodians" choice={who} onChoice={setWho} placeholder="Search staff" />
-        <Field id={`${uid}-fa`} label="Topped up to"><input id={`${uid}-fa`} inputMode="decimal" value={f.floatAmount} onChange={set('floatAmount')} className={fieldClass} autoComplete="off" /></Field>
-        <Field id={`${uid}-pv`} label="Most one voucher may pay"><input id={`${uid}-pv`} inputMode="decimal" value={f.perVoucherLimit} onChange={set('perVoucherLimit')} className={fieldClass} autoComplete="off" /></Field>
-        <Field id={`${uid}-dl`} label="Most that may be paid in a day"><input id={`${uid}-dl`} inputMode="decimal" value={f.dailyLimit} onChange={set('dailyLimit')} className={fieldClass} autoComplete="off" /></Field>
-        <Field id={`${uid}-mb`} label="Minimum balance" hint="Below it, no new voucher can be written. Leave empty for none."><input id={`${uid}-mb`} inputMode="decimal" value={f.minimumBalance} onChange={set('minimumBalance')} className={fieldClass} autoComplete="off" /></Field>
-      </div>
-      <div className="flex gap-2"><button type="submit" className={primaryClass} disabled={busy}>Save the float</button><button type="button" className={buttonClass} onClick={onDone}>Cancel</button></div>
-    </form>
-  );
-}
-
-function FloatSwitch({ f, busy, onToggle }: { f: { id: string; code: string; active: boolean }; busy: boolean; onToggle: (id: string, active: boolean) => Promise<void> }) {
-  if (f.active) return <InlineConfirm label={`Switch off float ${f.code}`} action="Switch off" confirm="Yes, switch it off" busy={busy} onConfirm={() => void onToggle(f.id, false)} />;
-  return <button type="button" className={buttonClass} disabled={busy} onClick={() => void onToggle(f.id, true)}>Switch on</button>;
 }

@@ -20,7 +20,6 @@ import {
   type PettyCashFloatRow,
   type PettyCashReplenishmentRow,
   type PettyCashVoucherRow,
-  type PettyVoucherStatus,
 } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { PETTY_LIVE, cents, checkFloatForm, checkPettyVoucher, floatLow, fmt, notEnoughCash, overDaily, overLimit, topUpAmount, type FloatForm, type PettyVoucherForm } from '@/lib/petty-cash';
@@ -460,16 +459,6 @@ export class PettyCashService {
       attachments: attachments.map((a) => ({ id: a.id, mediaAssetId: a.mediaAssetId, fileName: a.fileName, note: a.note, createdAt: a.createdAt.toISOString() })),
       events: events.map((e) => ({ id: e.id, event: e.event, reason: e.reasonText, at: e.createdAt.toISOString(), who: who(e.actorId) })),
     };
-  }
-
-  async list(companyId: string, f: { floatId?: string; status?: PettyVoucherStatus }, limit = 100) {
-    return await this.db
-      .select({ v: pettyCashVouchers, floatName: pettyCashFloats.name })
-      .from(pettyCashVouchers)
-      .innerJoin(pettyCashFloats, eq(pettyCashFloats.id, pettyCashVouchers.floatId))
-      .where(and(eq(pettyCashVouchers.companyId, companyId), has(f.floatId) ? eq(pettyCashVouchers.floatId, f.floatId) : undefined, has(f.status) ? eq(pettyCashVouchers.status, f.status) : undefined))
-      .orderBy(desc(pettyCashVouchers.createdAt))
-      .limit(Math.min(limit, 200));
   }
 }
 
