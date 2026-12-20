@@ -29,7 +29,7 @@ test.describe('a payment found on the bank statement', () => {
     await noHorizontalScroll(page);
 
     const approved = invoiceTool('statement-voucher', String(seeded.lineId));
-    await open(page, `/admin/vendors/payments/${approved.id ?? ''}`, /^Payment .* to /);
+    await open(page, `/admin/vendors/payments/${approved.id ?? ''}`, /^Payment voucher/);
     const pay = page.getByRole('form', { name: 'Record the payment' });
     await pay.getByLabel('Payment reference').fill(`E2E-BANK-${tag}`);
     await pay.getByRole('button', { name: 'Record the payment' }).dispatchEvent('click');

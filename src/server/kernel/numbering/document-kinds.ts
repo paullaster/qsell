@@ -290,6 +290,11 @@ export const DOCUMENT_KINDS = {
     fiscal: false,
     suggested: { code: 'PCV', prefix: 'PCV-{YYYY}-', digits: 5, reset: 'yearly', blockSize: 20 },
   },
+  advance_payment: {
+    label: 'Advance payment',
+    fiscal: false,
+    suggested: { code: 'ADV', prefix: 'ADV-{YYYY}-', digits: 5, reset: 'yearly', blockSize: 20 },
+  },
   petty_cash_replenishment: {
     label: 'Petty cash replenishment',
     fiscal: false,

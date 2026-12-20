@@ -151,7 +151,7 @@ export async function poAction(poId: string) {
     if (got === null) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
     const [create, approve, release, amend, flag, cancel, skip, override, advCreate, advApprove, settings] = await Promise.all([
       canPermission('purchase_orders:create'), canPermission('purchase_orders:approve'), canPermission('purchase_orders:release'), canPermission('purchase_orders:amend'), canPermission('purchase_orders:flag_advance'),
-      canPermission('purchase_orders:cancel'), canPermission('purchase_orders:skip_rfq'), canPermission('purchase_orders:override_qualification'), canPermission('vendor_advance:create'), canPermission('vendor_advance:approve'),
+      canPermission('purchase_orders:cancel'), canPermission('purchase_orders:skip_rfq'), canPermission('purchase_orders:override_qualification'), canPermission('advance_payments:create'), canPermission('advance_payments:approve'),
       container.purchaseOrders.settings(ctx.companyId),
     ]);
     const p = got.po;
@@ -195,7 +195,7 @@ export async function poAction(poId: string) {
       lines: got.lines.map((l) => ({ id: l.id, productId: l.productId ?? '', productLabel: l.productName ?? undefined, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, unitSize: l.unitSize, discountAmount: l.discountAmount ?? '', taxRate: l.taxRate, taxCategoryId: l.taxCategoryId ?? '', taxName: l.taxName, expectedDate: l.expectedDate ?? '', received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
       versions: got.versions.map((v) => ({ version: v.version, reason: v.reason, at: v.createdAt.toISOString() })),
       amendments: got.amendments.map((a) => ({ id: a.id, status: a.status, reason: a.reason, needsApproval: a.needsApproval, mine: a.proposedBy === ctx.actor.id, decisionNote: a.decisionNote, at: a.createdAt.toISOString() })),
-      advances: got.advances.map((a) => { const d = got.advanceDetails.get(a.id); return { id: a.id, status: a.status, amount: a.amount, currency: a.currency, dueDate: a.dueDate, reason: a.reason, mine: a.createdBy === ctx.actor.id, inWorkflow: heldAdvances.has(a.id), decisionNote: a.decisionNote, createdAt: a.createdAt.toISOString(), approvedAt: a.approvedAt === null ? null : a.approvedAt.toISOString(), paidAt: a.paidAt === null ? null : a.paidAt.toISOString(), writtenBy: d?.writtenBy ?? null, approvedBy: d?.approvedBy ?? null, payTo: d?.bank ?? null, voucher: d?.voucher ?? null, used: d?.used ?? '0.00' }; }),
+      advances: got.advances.map((a) => { const d = got.advanceDetails.get(a.id); return { id: a.id, number: a.number, status: a.status, amount: a.amount, currency: a.currency, dueDate: a.dueDate, reason: a.reason, mine: a.createdBy === ctx.actor.id, inWorkflow: heldAdvances.has(a.id), decisionNote: a.decisionNote, createdAt: a.createdAt.toISOString(), approvedAt: a.approvedAt === null ? null : a.approvedAt.toISOString(), paidAt: a.paidAt === null ? null : a.paidAt.toISOString(), writtenBy: d?.writtenBy ?? null, approvedBy: d?.approvedBy ?? null, payTo: d?.bank ?? null, voucher: d?.voucher ?? null, used: d?.used ?? '0.00' }; }),
       events: got.events.map((e) => ({ id: String(e.id), event: e.event, reason: e.reasonText, at: e.createdAt.toISOString(), actor: e.actorType })),
       cancelReason: p.cancelReason,
       confirmationNote: p.confirmationNote,
@@ -277,39 +277,6 @@ export async function decideAmendmentAction(amendmentId: string, approve: boolea
   return await run('purchase_orders:approve', { surface: 'po/edit', action: approve ? 'amendment_approve' : 'amendment_refuse' }, async (ctx) => {
     await getContainer().purchaseOrders.decideAmendment(ctx, id(amendmentId), approve, str(note));
   }, ['/admin/vendors/orders']);
-}
-
-// ── Advance payment document ──────────────────────────────────────────────────────────────────
-
-export async function createAdvanceAction(poId: string, input: unknown) {
-  return await run('vendor_advance:create', { surface: 'po/advance', action: 'create' }, async (ctx) => {
-    const i = obj(input);
-    return await getContainer().advances.create(ctx, id(poId), { amount: str(i.amount, 20), dueDate: str(i.dueDate, 12), reason: str(i.reason) });
-  });
-}
-
-export async function submitAdvanceAction(advanceId: string) {
-  return await run('vendor_advance:create', { surface: 'po/advance', action: 'submit' }, async (ctx) => {
-    await getContainer().advances.submit(ctx, id(advanceId));
-  });
-}
-
-export async function approveAdvanceAction(advanceId: string) {
-  return await run('vendor_advance:approve', { surface: 'po/advance', action: 'approve' }, async (ctx) => {
-    await getContainer().advances.approve(ctx, id(advanceId));
-  });
-}
-
-export async function rejectAdvanceAction(advanceId: string, reason: string) {
-  return await run('vendor_advance:approve', { surface: 'po/advance', action: 'reject' }, async (ctx) => {
-    await getContainer().advances.reject(ctx, id(advanceId), str(reason));
-  });
-}
-
-export async function cancelAdvanceAction(advanceId: string, reason: string) {
-  return await run('vendor_advance:create', { surface: 'po/advance', action: 'cancel' }, async (ctx) => {
-    await getContainer().advances.cancel(ctx, id(advanceId), str(reason));
-  });
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────────────────────────

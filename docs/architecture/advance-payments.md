@@ -1,6 +1,6 @@
 # Advance Payments: a Finance document with its own hub (design)
 
-Status: draft for approval, 2026-12-19. Nothing in section 9 is built. It replaces the "Advance payment" block on the purchase order screen, which treated an advance as a field of the order.
+Status: built 2026-12-20 (slices AD-0 to AD-5), with the differences listed in section 11. Decisions 1 to 4 of section 10 were taken as recommended (asset until cleared, staff advances now, one live advance per source, permissions renamed with no alias). It replaces the "Advance payment" block on the purchase order screen, which treated an advance as a field of the order.
 
 ## 1. What it is
 
@@ -93,3 +93,10 @@ Each slice ships with unit, integration, API and browser tests, and is looked at
 2. **Salary and expense advances are in scope now** (AD-4) even though payroll does not exist; payroll plugs into the recovery port later. Agree?
 3. **One live advance per source by default**, with a setting to allow stage payments on an order. Agree?
 4. **Rename `vendor_advance:*` to `advance_payments:*`** by migration with no alias, as you decided for the voucher. Agree?
+
+## 11. What was built, and where it differs from the design
+
+- The table `vendor_advance_payments` was generalised in place (migration 0297): a number from the `advance_payment` series, `kind`, the staff payee, the source, `recovered`, `instalments` and `deadline`. `advance_recoveries` records each step of clearing (append-only). Staff kinds have no order and no vendor; a check constraint ties each kind to its own shape.
+- A supplier advance keeps its money path in the supplier modules (the supplier voucher, `applyAdvance`); the register lists it, and `recovered` rises as invoices use it. Staff advances are paid by a payment voucher through the payable source `advance_payment`, and cleared by `AdvanceService.recover` and `writeOff`.
+- The "Recoveries and retirements" screen became the quick view *Out and not cleared*, with the account-for-by day and an *Overdue* mark, instead of a screen of its own.
+- Not built: the per-kind "expense when paid" choice for cash-basis companies, stage payments on one order, approval workflows for staff advances (the two-person rule applies), photos of receipts, refund and write-off of a supplier advance from the register, the payroll recovery port (instalments are recorded by hand), and emails for the steps (so no template was added).

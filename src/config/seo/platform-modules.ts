@@ -360,6 +360,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     ],
     subModules: [
       'Payment Vouchers',
+      'Advance Payments',
       'General Ledger',
       'Accounts Receivable',
       'Bank & Cash',

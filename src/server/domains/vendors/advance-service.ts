@@ -6,6 +6,8 @@ import { has, trimToNull } from '@/lib/values';
 import { advanceCeiling, checkAdvance } from '@/lib/purchase-order';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
+import { businessDate } from '@/server/kernel/numbering/business-date';
+import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
@@ -23,6 +25,7 @@ export class AdvancePaymentService {
   constructor(
     private readonly db: DrizzleDb,
     private readonly notify?: VendorNotifier,
+    private readonly numbering?: NumberSeriesService,
   ) {}
 
   private async lock(tx: Tx, companyId: string, id: string): Promise<VendorAdvancePaymentRow> {
@@ -42,7 +45,9 @@ export class AdvancePaymentService {
       const problems = checkAdvance(input.amount, advanceCeiling(Math.round(Number(po.total) * 100), 0), input.dueDate, input.reason);
       const first = Object.values(problems)[0];
       if (has(first)) throw new FinanceError('INVALID', first);
-      const [made] = await tx.insert(vendorAdvancePayments).values({ companyId: ctx.companyId, poId, vendorId: po.vendorId, amount: Number(input.amount).toFixed(2), currency: po.currency, dueDate: trimToNull(input.dueDate), reason: input.reason.trim().slice(0, 500), createdBy: ctx.actor.id }).returning({ id: vendorAdvancePayments.id });
+      const advanceId = crypto.randomUUID();
+      const number = this.numbering === undefined ? null : (await this.numbering.assign('advance_payment', { companyId: ctx.companyId, branchId: null, date: businessDate(new Date()), document: { kind: 'advance_payment', id: advanceId } }, tx)).number;
+      const [made] = await tx.insert(vendorAdvancePayments).values({ id: advanceId, number, kind: 'supplier', sourceType: 'purchase_order', sourceId: poId, companyId: ctx.companyId, poId, vendorId: po.vendorId, amount: Number(input.amount).toFixed(2), currency: po.currency, dueDate: trimToNull(input.dueDate), reason: input.reason.trim().slice(0, 500), createdBy: ctx.actor.id }).returning({ id: vendorAdvancePayments.id });
       if (made === undefined) throw new FinanceError('NOT_SAVED', 'The advance payment could not be saved.');
       return made;
     });
@@ -54,7 +59,7 @@ export class AdvancePaymentService {
       if (a.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'This advance payment was already sent for approval.');
       if (a.createdBy !== ctx.actor.id) throw new FinanceError('NOT_YOURS', 'Only the person who wrote it sends it for approval.');
       await tx.update(vendorAdvancePayments).set({ status: 'pending_approval', updatedAt: new Date() }).where(eq(vendorAdvancePayments.id, id));
-      await vendorApprovals.submit(tx, { companyId: ctx.companyId, trigger: 'vendor.advance_payment', documentId: id, requestedBy: ctx.actor.id ?? '', amount: Number(a.amount), snapshot: { vendor: { id: a.vendorId }, currency: a.currency } });
+      await vendorApprovals.submit(tx, { companyId: ctx.companyId, trigger: 'vendor.advance_payment', documentId: id, requestedBy: ctx.actor.id ?? '', amount: Number(a.amount), snapshot: { vendor: { id: a.vendorId ?? '' }, currency: a.currency } });
     });
   }
 
@@ -72,13 +77,13 @@ export class AdvancePaymentService {
     const a = await this.lock(tx, ctx.companyId, id);
     if (a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This advance payment is not waiting for approval.');
     if (a.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'You wrote this advance payment, so someone else must approve it.');
-    const [bank] = await tx.select().from(vendorBankAccounts).where(and(eq(vendorBankAccounts.vendorId, a.vendorId), eq(vendorBankAccounts.status, 'active'))).orderBy(asc(vendorBankAccounts.createdAt)).limit(1);
+    const [bank] = await tx.select().from(vendorBankAccounts).where(and(eq(vendorBankAccounts.vendorId, a.vendorId ?? ''), eq(vendorBankAccounts.status, 'active'))).orderBy(asc(vendorBankAccounts.createdAt)).limit(1);
     if (bank === undefined) throw new FinanceError('NO_BANK_ACCOUNT', 'The vendor has no bank account in use to be paid into.');
-    const [po] = await tx.select({ number: purchaseOrders.number, status: purchaseOrders.status, total: purchaseOrders.total }).from(purchaseOrders).where(eq(purchaseOrders.id, a.poId));
+    const [po] = await tx.select({ number: purchaseOrders.number, status: purchaseOrders.status, total: purchaseOrders.total }).from(purchaseOrders).where(eq(purchaseOrders.id, a.poId ?? ''));
     if (po === undefined || !(RELEASED as readonly string[]).includes(po.status)) throw new FinanceError('NOT_RELEASED', 'The order is no longer open for an advance.');
     if (Number(a.amount) > Number(po.total)) throw new FinanceError('INVALID', 'The advance is now more than the order total.');
     await tx.update(vendorAdvancePayments).set({ status: 'approved', approvedBy: ctx.actor.id, approvedAt: now, bankAccountId: bank.id, updatedAt: now }).where(eq(vendorAdvancePayments.id, id));
-    return { vendorId: a.vendorId, number: po.number ?? '', amount: a.amount, currency: a.currency };
+    return { vendorId: a.vendorId ?? '', number: po.number ?? '', amount: a.amount, currency: a.currency };
   }
 
   /** Tells the vendor an advance was approved. */
