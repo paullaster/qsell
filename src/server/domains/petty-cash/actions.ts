@@ -5,6 +5,11 @@ import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { readFloatFilter } from '@/lib/petty-float-register';
+import { floatTotals, listFloats } from './float-register';
+import { readVoucherFilter } from '@/lib/petty-voucher-register';
+import { listVouchers, voucherTotals } from './voucher-register';
 import type { FloatForm, PettyVoucherForm } from '@/lib/petty-cash';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,6 +29,46 @@ async function flags() {
 
 export async function pettyFloatsAction() {
   return await run('petty_cash:read', { surface: 'petty_cash/floats', action: 'view' }, async (ctx) => ({ floats: await getContainer().pettyCash.floats(ctx.companyId, businessDate()), can: await flags() }));
+}
+
+/** The float register: a page of floats for what was asked (the request is untrusted and read again here), each page with the cursor for the next. */
+export async function pettyFloatRegisterAction(input: unknown) {
+  return await run('petty_cash:read', { surface: 'petty_cash/floats', action: 'view' }, async (ctx) => {
+    const raw = obj(input);
+    const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
+    const page = await listFloats(drizzleDb, ctx.companyId, readFloatFilter(raw), ctx.actor.id ?? '', businessDate(), cursor);
+    const [can, exportFiles] = await Promise.all([flags(), canPermission('reports:export')]);
+    return { rows: page.rows, nextCursor: page.next, can: { ...can, export: exportFiles } };
+  });
+}
+
+/** The figures over everything a register request matches: how many floats, the cash they hold in each currency, how many are low or waiting for a top-up. */
+export async function pettyFloatTotalsAction(input: unknown) {
+  return await run('petty_cash:read', { surface: 'petty_cash/floats', action: 'totals' }, async (ctx) => await floatTotals(drizzleDb, ctx.companyId, readFloatFilter(obj(input)), ctx.actor.id ?? ''));
+}
+
+const BULK_MAX = 100;
+
+/** Switches several floats on or off at once. Each is done on its own, so one that cannot be switched off (cash-outs still open) does not stop the rest. */
+export async function pettyFloatBulkAction(input: unknown) {
+  return await run('petty_cash:manage', { surface: 'petty_cash/floats', action: 'bulk' }, async (ctx) => {
+    const raw = obj(input);
+    const on = raw.action === 'on';
+    if (raw.action !== 'on' && raw.action !== 'off') throw new FinanceError('INVALID', 'Choose switch on or switch off.');
+    const ids = [...new Set(Array.isArray(raw.ids) ? raw.ids.map((x) => id(x)) : [])];
+    if (ids.length === 0) throw new FinanceError('INVALID', 'Tick at least one float.');
+    if (ids.length > BULK_MAX) throw new FinanceError('INVALID', `Tick no more than ${String(BULK_MAX)} floats at a time.`);
+    const results: { id: string; ok: boolean; error?: string }[] = [];
+    for (const floatId of ids) {
+      try {
+        await getContainer().pettyCash.setActive(ctx, floatId, on);
+        results.push({ id: floatId, ok: true });
+      } catch (error) {
+        results.push({ id: floatId, ok: false, error: error instanceof FinanceError ? error.message : 'It could not be changed.' });
+      }
+    }
+    return { action: on ? ('on' as const) : ('off' as const), results };
+  }, PATHS);
 }
 
 export async function saveFloatAction(floatId: string | null, form: unknown) {
@@ -114,13 +159,41 @@ export async function cancelTopUpAction(topUpId: string, reason: string) {
   }, PATHS);
 }
 
-const VOUCHER_STATUSES = ['draft', 'pending_approval', 'approved', 'paid', 'reversed', 'cancelled'] as const;
 
 /** Every petty cash voucher, newest first, optionally of one float or one status. Read from an untrusted request. */
-export async function pettyVouchersAction(filter: { floatId?: string; status?: string } = {}) {
-  return await run('petty_cash:read', { surface: 'petty_cash/vouchers', action: 'list' }, async (ctx) => {
-    const status = VOUCHER_STATUSES.find((x) => x === filter.status);
-    const rows = await getContainer().pettyCash.list(ctx.companyId, { ...(typeof filter.floatId === 'string' && UUID.test(filter.floatId) ? { floatId: filter.floatId } : {}), ...(status === undefined ? {} : { status }) }, 200);
-    return { rows: rows.map((r) => ({ id: r.v.id, number: r.v.number, status: r.v.status, floatName: r.floatName, payeeName: r.v.payeeName, description: r.v.description, amount: r.v.amount, createdAt: r.v.createdAt.toISOString() })), can: await flags() };
+/** The cash-out register: a page of cash-outs for what was asked (the request is untrusted and read again here), each page with the cursor for the next. */
+export async function pettyVoucherRegisterAction(input: unknown) {
+  return await run('petty_cash:read', { surface: 'petty_cash/vouchers', action: 'view' }, async (ctx) => {
+    const raw = obj(input);
+    const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
+    const page = await listVouchers(drizzleDb, ctx.companyId, readVoucherFilter(raw), ctx.actor.id ?? '', cursor);
+    const [can, exportFiles] = await Promise.all([flags(), canPermission('reports:export')]);
+    return { rows: page.rows, nextCursor: page.next, can: { ...can, export: exportFiles } };
   });
 }
+
+/** The figures over everything a register request matches: how many cash-outs, what was paid out in each currency, how many wait for approval or for the cash. */
+export async function pettyVoucherTotalsAction(input: unknown) {
+  return await run('petty_cash:read', { surface: 'petty_cash/vouchers', action: 'totals' }, async (ctx) => await voucherTotals(drizzleDb, ctx.companyId, readVoucherFilter(obj(input)), ctx.actor.id ?? ''));
+}
+
+/** Approves several cash-outs at once. Each is done on its own, so one the person may not approve (their own, or one not waiting) is named and the rest go through. */
+export async function pettyVoucherBulkAction(input: unknown) {
+  return await run('petty_cash:approve', { surface: 'petty_cash/vouchers', action: 'bulk_approve' }, async (ctx) => {
+    const raw = obj(input);
+    const ids = [...new Set(Array.isArray(raw.ids) ? raw.ids.map((x) => id(x)) : [])];
+    if (ids.length === 0) throw new FinanceError('INVALID', 'Tick at least one cash-out.');
+    if (ids.length > BULK_MAX) throw new FinanceError('INVALID', `Tick no more than ${String(BULK_MAX)} cash-outs at a time.`);
+    const results: { id: string; ok: boolean; error?: string }[] = [];
+    for (const voucherId of ids) {
+      try {
+        await getContainer().pettyCash.approve(ctx, voucherId);
+        results.push({ id: voucherId, ok: true });
+      } catch (error) {
+        results.push({ id: voucherId, ok: false, error: error instanceof FinanceError ? error.message : 'It could not be approved.' });
+      }
+    }
+    return { results };
+  }, PATHS);
+}
+

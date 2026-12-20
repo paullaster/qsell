@@ -121,7 +121,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
   const status = v === null ? null : PETTY_STATUS[v.status];
   const iWrote = v !== null && data.me !== null && data.me === v.createdBy;
 
-  if (float === null && v === null) return <p className="text-sm text-fg-muted">Choose a float first.</p>;
+  if (float === null && v === null) return <ChooseFloat />;
   return (
     <div className="w-full space-y-5">
       <PageHeader
@@ -218,6 +218,20 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
           <ol className="mt-1 space-y-1 text-sm text-fg">{found.events.map((e) => <li key={e.id}>{EVENT_WORDS[e.event] ?? e.event} <span className="text-xs text-fg-muted">· {e.who ?? 'System'} · {when(e.at)}</span>{e.reason === null || e.reason === '' ? null : <span className="block text-xs text-fg-muted">{e.reason}</span>}</li>)}</ol>
         </section>
       )}
+    </div>
+  );
+}
+
+/** A cash-out is written on a float, so a new one that did not start from a float starts by choosing it. */
+function ChooseFloat() {
+  const router = useRouter();
+  const [chosen, setChosen] = useState<Choice | null>(null);
+  return (
+    <div className="w-full space-y-4">
+      <PageHeader title="New petty cash voucher" intro="Choose the float the cash is paid out of." actions={<Link href="/admin/petty-cash/vouchers" className={buttonClass}>Cancel</Link>} />
+      <div className={`${cardClass} max-w-xl`}>
+        <ChoicePicker label="Float" source="petty-cash-floats" choice={chosen} onChoice={(c) => { setChosen(c); if (c !== null) router.replace(`/admin/petty-cash/vouchers/new?float=${c.id}`); }} placeholder="Search by name or code" />
+      </div>
     </div>
   );
 }
