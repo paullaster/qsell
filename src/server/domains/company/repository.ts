@@ -1,3 +1,4 @@
+import { primeLogo } from './logo-source';
 import { followBusinessTimeZone } from '@/server/kernel/numbering/business-date';
 import { cache } from 'react';
 import { desc, eq, sql } from 'drizzle-orm';
@@ -151,6 +152,8 @@ export class CompanySettingsRepository {
 
   async getProfile(): Promise<CompanyProfile> {
     const row = await this.ensureSeeded();
+    // Printouts draw the logo from memory, so it is fetched from the media provider here, where the profile is read for them.
+    await primeLogo(row.logoUrl);
     return toCompanyProfile(row);
   }
 

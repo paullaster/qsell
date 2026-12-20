@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { actionsFor, advanceSteps, amountChoices, checkStaffAdvance, checkSupplierAdvance, limitOf, startingKind, instalmentOf, isLate, leftOf, readAdvanceFilter, recoveredPercent, retireBy, statusWords, statusesOfAdvanceView, type Can } from './advance-payment';
+import { amortisationSchedule, checkPurpose, bandOf, readAgeingFilter, ageingQuery, isPastDue, shareOfOrder, waitingNote, actionsFor, advanceSteps, amountChoices, checkStaffAdvance, checkSupplierAdvance, limitOf, startingKind, instalmentOf, isLate, leftOf, readAdvanceFilter, recoveredPercent, retireBy, statusWords, statusesOfAdvanceView, type Can } from './advance-payment';
 
-const all: Can = { create: true, approve: true, pay: true, recover: true, writeOff: true };
-const none: Can = { create: false, approve: false, pay: false, recover: false, writeOff: false };
+const all: Can = { create: true, approve: true, pay: true, recover: true, writeOff: true, refund: true };
+const none: Can = { create: false, approve: false, pay: false, recover: false, writeOff: false, refund: false };
 const row = (status: Parameters<typeof actionsFor>[0]['status'], over: Partial<Parameters<typeof actionsFor>[0]> = {}) => ({ status, kind: 'expense' as const, createdBy: 'writer', amount: '1000.00', recovered: '0.00', ...over });
 
 describe('what a person may do to an advance', () => {
@@ -23,7 +23,8 @@ describe('what a person may do to an advance', () => {
     expect(actionsFor(row('paid'), all, 'other')).toEqual(['recover', 'write_off']);
     expect(actionsFor(row('paid'), { ...all, writeOff: false }, 'other')).toEqual(['recover']);
     expect(actionsFor(row('paid', { recovered: '1000.00' }), all, 'other')).toEqual([]);
-    expect(actionsFor(row('paid', { kind: 'supplier' }), all, 'other')).toEqual([]);
+    expect(actionsFor(row('paid', { kind: 'supplier' }), all, 'other')).toEqual(['refund', 'write_off']);
+    expect(actionsFor(row('paid', { kind: 'supplier' }), { ...all, refund: false }, 'other')).toEqual(['write_off']);
   });
   it('offers nothing on one that has ended', () => {
     for (const s of ['applied', 'refunded', 'written_off', 'cancelled'] as const) expect(actionsFor(row(s), all, 'other')).toEqual([]);
@@ -134,5 +135,63 @@ describe('the amounts offered against an order', () => {
   });
   it('offers nothing when nothing is allowed', () => {
     expect(amountChoices('0.00')).toEqual([]);
+  });
+});
+
+describe('telling a person whose turn it is', () => {
+  it('tells the writer another person approves, and others with no right to approve what they wait for', () => {
+    expect(waitingNote({ status: 'pending_approval', createdBy: 'a' }, 'a', true)).toBe('You wrote this advance, so another person approves it.');
+    expect(waitingNote({ status: 'pending_approval', createdBy: 'a' }, 'b', false)).toBe('It waits for a person with the right to approve advances.');
+  });
+  it('says nothing to someone who can approve it, or when it is not waiting', () => {
+    expect(waitingNote({ status: 'pending_approval', createdBy: 'a' }, 'b', true)).toBeNull();
+    expect(waitingNote({ status: 'approved', createdBy: 'a' }, 'a', true)).toBeNull();
+  });
+});
+
+describe('a day that has passed, and the share of an order', () => {
+  it('is past due only while unpaid', () => {
+    expect(isPastDue({ status: 'pending_approval', dueDate: '2026-12-19' }, '2026-12-20')).toBe(true);
+    expect(isPastDue({ status: 'paid', dueDate: '2026-12-19' }, '2026-12-20')).toBe(false);
+    expect(isPastDue({ status: 'draft', dueDate: null }, '2026-12-20')).toBe(false);
+  });
+  it('works out the share of the order', () => {
+    expect(shareOfOrder('500000.00', '1595000.00')).toBe(31);
+    expect(shareOfOrder('1.00', null)).toBe(0);
+  });
+});
+
+describe('the age bands', () => {
+  it('puts an advance in the band of the days since it was paid', () => {
+    expect([0, 30, 31, 60, 61, 90, 91, 400, -3].map(bandOf)).toEqual(['d0_30', 'd0_30', 'd31_60', 'd31_60', 'd61_90', 'd61_90', 'd91_plus', 'd91_plus', 'd0_30']);
+  });
+  it('reads the filter from an untrusted request, defaulting to today', () => {
+    expect(readAgeingFilter({ kind: 'x', asOf: '2026-13-40' }, '2026-12-20')).toEqual({ kind: '', asOf: '2026-12-20' });
+    expect(readAgeingFilter({ kind: 'salary', asOf: '2026-11-30' }, '2026-12-20')).toEqual({ kind: 'salary', asOf: '2026-11-30' });
+    expect(ageingQuery({ kind: 'expense', asOf: '2026-12-20' })).toBe('kind=expense&asOf=2026-12-20');
+  });
+});
+
+describe('charging a service advance to expense month by month', () => {
+  it('lays out equal months from the starting day, the last taking the rounding', () => {
+    expect(amortisationSchedule(120000, 3, '2026-12-20')).toEqual([{ dueOn: '2026-12-20', cents: 40000 }, { dueOn: '2027-01-20', cents: 40000 }, { dueOn: '2027-02-20', cents: 40000 }]);
+    const odd = amortisationSchedule(10000, 3, '2026-01-31');
+    expect(odd.map((r) => r.cents)).toEqual([3333, 3333, 3334]);
+    expect(odd.reduce((n, r) => n + r.cents, 0)).toBe(10000);
+  });
+  it('keeps the day of the month, or the last day of a shorter month', () => {
+    expect(amortisationSchedule(300, 3, '2026-01-31').map((r) => r.dueOn)).toEqual(['2026-01-31', '2026-02-28', '2026-03-31']);
+    expect(amortisationSchedule(100, 2, '2027-12-15').map((r) => r.dueOn)).toEqual(['2027-12-15', '2028-01-15']);
+  });
+  it('lays out nothing for no months or no money', () => {
+    expect(amortisationSchedule(0, 3, '2026-01-01')).toEqual([]);
+    expect(amortisationSchedule(100, 0, '2026-01-01')).toEqual([]);
+  });
+  it('asks for months, a starting day and an expense account only for a service', () => {
+    expect(checkPurpose({ purpose: 'goods', months: '', startsOn: '', expenseAccountId: '' })).toEqual({});
+    expect(checkPurpose({ purpose: 'capital', months: '', startsOn: '', expenseAccountId: '' })).toEqual({});
+    expect(Object.keys(checkPurpose({ purpose: 'service', months: '0', startsOn: '', expenseAccountId: '' }))).toEqual(['months', 'startsOn', 'expenseAccountId']);
+    expect(checkPurpose({ purpose: 'service', months: '12', startsOn: '2026-12-20', expenseAccountId: 'a' })).toEqual({});
+    expect(checkPurpose({ purpose: 'service', months: '121', startsOn: '2026-12-20', expenseAccountId: 'a' }).months).toBeDefined();
   });
 });

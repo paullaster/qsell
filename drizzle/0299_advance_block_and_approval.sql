@@ -1,0 +1,2 @@
+ALTER TABLE "vendor_settings" ADD COLUMN "advance_block_days" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "vendor_settings" ADD COLUMN "advance_approval_mode" text DEFAULT 'own_and_voucher' NOT NULL;

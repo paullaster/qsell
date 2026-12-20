@@ -787,6 +787,26 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null, meta: { kind: text(row.kind) } }),
   }),
+  /** The ways of paying staff and anyone else who is not a supplier: switched on for staff payments, with an open bank account behind them. */
+  tableSource({
+    key: 'staff-payment-methods',
+    permission: 'payment_vouchers:read',
+    table: paymentMethods,
+    id: paymentMethods.id,
+    label: paymentMethods.name,
+    searchColumns: [paymentMethods.name, paymentMethods.code],
+    select: { kind: paymentMethods.kind },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [
+        eq(paymentMethods.companyId, companyId),
+        eq(paymentMethods.enabled, true),
+        sql`${paymentMethods.usableFor} @> '["staff_payment"]'::jsonb`,
+        sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`,
+      ];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null, meta: { kind: text(row.kind) } }),
+  }),
   staticSource({
     key: 'bank-file-formats',
     permission: 'payment_vouchers:release',
@@ -1026,7 +1046,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     select: { kind: paymentMethods.kind },
     scope: ({ companyId, filters }) => {
       acceptFilters(filters, {});
-      return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`];
+      return [eq(paymentMethods.companyId, companyId), eq(paymentMethods.enabled, true), sql`${paymentMethods.usableFor} @> '["staff_payment"]'::jsonb`, sql`exists (select 1 from ${bankAccounts} where ${bankAccounts.id} = ${paymentMethods.balancingBankAccountId} and ${bankAccounts.blocked} = false)`];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.kind).replace('_', ' '), badge: null }),
   }),

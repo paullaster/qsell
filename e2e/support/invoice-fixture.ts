@@ -40,7 +40,7 @@ async function main(): Promise<void> {
     return;
   }
   if (action === 'payments-prepare') {
-    await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'customer_refund', 'vendor_payment'] }).where(and(eq(schema.paymentMethods.companyId, company.id), eq(schema.paymentMethods.code, 'E2ECASH')));
+    await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'customer_refund', 'vendor_payment', 'staff_payment'] }).where(and(eq(schema.paymentMethods.companyId, company.id), eq(schema.paymentMethods.code, 'E2ECASH')));
     process.stdout.write(`FIXTURE ${JSON.stringify({ ok: true })}\n`);
     return;
   }
@@ -229,7 +229,7 @@ async function main(): Promise<void> {
     const accounts = await db.select().from(schema.glAccounts).where(and(eq(schema.glAccounts.companyId, company.id), eq(schema.glAccounts.type, 'posting'), eq(schema.glAccounts.directPosting, true), eq(schema.glAccounts.postingSource, 'manual')));
     const advances = accounts.find((a) => a.category === 'assets');
     if (advances === undefined) throw new Error('no account to keep staff advances in');
-    await container.advanceDocs.saveRules({ companyId: company.id, actor: { type: 'user', id: 'e2e-admin' }, origin: { surface: 'e2e', action: 'fixture' } }, { accountId: advances.id, salaryLimit: '0', expenseLimit: '0', retireDays: 14 });
+    await container.advanceDocs.saveRules({ companyId: company.id, actor: { type: 'user', id: 'e2e-admin' }, origin: { surface: 'e2e', action: 'fixture' } }, { accountId: advances.id, salaryLimit: '0', expenseLimit: '0', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
     const name = `Advance Staff ${arg}`;
     await db.insert(schema.users).values({ email: `advance.${arg}@example.test`, passwordHash: 'x', name, role: 'staff' });
     process.stdout.write(`FIXTURE ${JSON.stringify({ name })}\n`);

@@ -452,6 +452,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Order Targets',
       'SMS Providers',
       'Email',
+      'Finance',
       'Sales',
       'Purchases',
       'Reports',

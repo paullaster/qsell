@@ -3,8 +3,8 @@ import { exportFileName } from '@/server/domains/reports/export/file-name';
 import { buildPdf } from '@/server/domains/reports/export/pdf';
 import { buildXlsx } from '@/server/domains/reports/export/xlsx';
 import type { ExportCell, ExportFacts, ExportTable } from '@/server/domains/reports/export/table';
-import { ADVANCE_KIND, ADVANCE_VIEWS, statusWords, type AdvanceFilter } from '@/lib/advance-payment';
-import type { AdvanceExportRow } from './advance-service';
+import { ADVANCE_KIND, ADVANCE_VIEWS, AGE_BANDS, statusWords, type AdvanceFilter, type AgeingFilter } from '@/lib/advance-payment';
+import type { AdvanceExportRow, AgeingLine } from './advance-service';
 
 export const ADVANCE_FORMATS = ['csv', 'xlsx', 'pdf'] as const;
 export type AdvanceFormat = (typeof ADVANCE_FORMATS)[number];
@@ -83,4 +83,37 @@ export async function buildAdvanceFile(
   const facts: ExportFacts = { companyName: input.company, reportTitle: 'Advance payments', question: `${advanceFilterWords(input.filter)}, newest first`, asOf: input.now.toISOString(), scope: '', definitionsVersion: 'Advance payment register 1', printedAt: input.printedAt };
   const content = await render(format, table, facts);
   return { content, mime: MIME[format], fileName: exportFileName({ business: input.company, report: 'advance-payments', now: input.now, timeZone: input.timeZone, extension: format }) };
+}
+
+/** What is still out, by holder and age, as one table: the oldest first, money as numbers so a spreadsheet adds them. */
+export function ageingTable(lines: readonly AgeingLine[]): ExportTable {
+  const one = new Set(lines.map((l) => l.currency)).size === 1;
+  const body: ExportCell[][] = lines.map((l) => [l.name, ADVANCE_KIND[l.kind], l.advances, l.oldest, l.currency, Number(l.d0_30), Number(l.d31_60), Number(l.d61_90), Number(l.d91_plus), Number(l.total)]);
+  const sum = (i: 5 | 6 | 7 | 8 | 9) => body.reduce((n, row) => n + Number(row[i] ?? 0), 0);
+  return {
+    title: 'Advances still out',
+    columns: [
+      { label: 'Held by', kind: 'text' },
+      { label: 'Kind', kind: 'text' },
+      { label: 'Advances', kind: 'count' },
+      { label: 'Oldest, days', kind: 'count' },
+      { label: 'Currency', kind: 'text' },
+      ...AGE_BANDS.map((b) => ({ label: b.label, kind: 'money' as const })),
+      { label: 'Total left', kind: 'money' },
+    ],
+    rows: body,
+    ...(one && body.length > 0 ? { totals: ['Total', '', '', '', '', sum(5), sum(6), sum(7), sum(8), sum(9)] as ExportCell[] } : {}),
+  };
+}
+
+export async function buildAgeingFile(
+  lines: readonly AgeingLine[],
+  format: AdvanceFormat,
+  input: { company: string; filter: AgeingFilter; now: Date; timeZone: string; printedAt: string },
+): Promise<{ content: Buffer; mime: string; fileName: string }> {
+  const table = ageingTable(lines);
+  const kind = input.filter.kind === '' ? 'all kinds' : ADVANCE_KIND[input.filter.kind].toLowerCase();
+  const facts: ExportFacts = { companyName: input.company, reportTitle: 'Advances still out', question: `Advances paid and not yet cleared, ${kind}, aged at ${input.filter.asOf}, oldest first`, asOf: input.now.toISOString(), scope: '', definitionsVersion: 'Advance ageing 1', printedAt: input.printedAt };
+  const content = await render(format, table, facts);
+  return { content, mime: MIME[format], fileName: exportFileName({ business: input.company, report: 'advances-still-out', now: input.now, timeZone: input.timeZone, extension: format }) };
 }

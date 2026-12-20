@@ -1,5 +1,8 @@
 import { FinanceError } from '@/server/domains/finance/errors';
 import { PETTY_TOP_UP, pettyCashTopUpSource } from '@/server/domains/petty-cash/top-up-source';
+import { vendorApprovals } from '@/server/domains/vendors/approval-gate';
+import { BuiltInPendingRegistry } from '@/server/kernel/approvals/built-in-pending';
+import { pendingApprovalSources } from '@/server/domains/finance/pending-approvals';
 import { AdvanceService } from '@/server/domains/finance/advances/advance-service';
 import { ADVANCE_SOURCE, advancePaymentSource } from '@/server/domains/finance/advances/advance-source';
 import { PayableSourceRegistry, manualSource } from '@/server/domains/finance/payables/payable-source';
@@ -368,6 +371,8 @@ export interface AppContainer {
   advances: AdvancePaymentService;
   /** The advance payment as a Finance document: the register, staff advances, recoveries and write-offs. */
   advanceDocs: AdvanceService;
+  /** Documents waiting for approval that no workflow holds, so the Approvals inbox can list them too. */
+  builtInPending: BuiltInPendingRegistry;
   /** Received goods notes: what arrived against an order, stock in, reversal, and received-not-invoiced. */
   rgns: RgnService;
   /** Supplier invoices: the vendor's own side, the staff pipeline, and booking to payables. */
@@ -772,7 +777,8 @@ export function getContainer(): AppContainer {
   const payableSources = new PayableSourceRegistry().register(manualSource).register(pettyCashTopUpSource).register(advancePaymentSource);
   const payeeVouchers = new PayeeVoucherService(drizzleDb, numbering, finance.engine, payableSources, async (tx, companyId) => await vendorPaymentService.thresholdCents(tx, companyId));
   vendorPaymentService.usePayeeVouchers(payeeVouchers);
-  const advanceDocs = new AdvanceService(drizzleDb, numbering, finance.engine, advancePayments);
+  payeeVouchers.useApprovalGate(async (tx, input) => { await vendorApprovals.submit(tx, { ...input, trigger: 'vendor.payment' }); });
+  const advanceDocs = new AdvanceService(drizzleDb, numbering, finance.engine, advancePayments, finance.vendorLedger);
   // A staff advance is paid by a payment voucher to the person: written here as a draft and sent for approval when the company's controls allow.
   advanceDocs.useDesk({
     async write(ctx, input) {
@@ -781,6 +787,7 @@ export function getContainer(): AppContainer {
     },
   });
   const pettyCash = new PettyCashService(drizzleDb, numbering, finance.engine, finance.vendorLedger);
+  pettyCash.useApprovalGate({ submit: async (tx, input) => { await vendorApprovals.submit(tx, { ...input, trigger: 'petty_cash.voucher' }); }, refuseIfHeld: async (tx, companyId, id) => await vendorApprovals.refuseIfHeld(tx, companyId, 'petty_cash_voucher', id) });
   // A top-up is paid by a payment voucher: written here as a draft payment to the float and sent for approval when the company's controls allow.
   pettyCash.useVoucherDesk({
     async write(ctx, input) {
@@ -1006,6 +1013,7 @@ export function getContainer(): AppContainer {
     asns: new AsnService(drizzleDb),
     advances: advancePayments,
     advanceDocs,
+    builtInPending: pendingApprovalSources(drizzleDb).reduce((r, s) => r.register(s), new BuiltInPendingRegistry()),
     rgns: rgnService,
     invoicePortal,
     supplierInvoices: new SupplierInvoiceService(drizzleDb, vendorNotifier),

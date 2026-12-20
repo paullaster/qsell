@@ -265,7 +265,7 @@ const payableAccounts = tableSource({
 });
 
 /** The same open posting accounts, offered on the advance screens under their own permission. */
-const advanceAccounts = (key: string, permission: 'advance_payments:recover' | 'advance_payments:settings') =>
+const advanceAccounts = (key: string, permission: 'advance_payments:recover' | 'advance_payments:settings' | 'advance_payments:create', category?: 'expense') =>
   tableSource({
     key,
     permission,
@@ -276,7 +276,7 @@ const advanceAccounts = (key: string, permission: 'advance_payments:recover' | '
     select: { name: glAccounts.name },
     scope: ({ companyId, filters }) => {
       acceptFilters(filters, {});
-      return [eq(glAccounts.companyId, companyId), eq(glAccounts.type, 'posting'), eq(glAccounts.blocked, false), eq(glAccounts.directPosting, true), eq(glAccounts.postingSource, 'manual')];
+      return [eq(glAccounts.companyId, companyId), eq(glAccounts.type, 'posting'), eq(glAccounts.blocked, false), eq(glAccounts.directPosting, true), eq(glAccounts.postingSource, 'manual'), ...(category === undefined ? [] : [eq(glAccounts.category, category)])];
     },
     toOption: (row) => ({ id: text(row.id), label: `${text(row.label)} ${text(row.name)}`, description: null, badge: null }),
   });
@@ -493,6 +493,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   payableAccounts,
   advanceAccounts('advance-recovery-accounts', 'advance_payments:recover'),
   advanceAccounts('advance-rule-accounts', 'advance_payments:settings'),
+  advanceAccounts('advance-expense-accounts', 'advance_payments:create', 'expense'),
   advanceStaff,
   advanceReturnMethods,
   statementIncomeAccounts,

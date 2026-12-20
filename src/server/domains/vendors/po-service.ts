@@ -311,6 +311,8 @@ export class PurchaseOrderService {
         notesToVendor: trimToNull(header.notesToVendor),
         internalNotes: trimToNull(header.internalNotes),
         requiresAdvancePayment: header.requiresAdvancePayment,
+        advanceBasis: header.requiresAdvancePayment ? header.advanceBasis : '',
+        advanceValue: header.requiresAdvancePayment && header.advanceBasis !== '' ? Number(header.advanceValue).toFixed(2) : '0',
         noRfq: !fromRfq,
         noRfqReason: fromRfq ? null : header.noRfqReason.trim().slice(0, 500),
         subtotal: toMoney(totals.subtotal),
@@ -358,7 +360,7 @@ export class PurchaseOrderService {
       const values = {
         vendorId: header.vendorId, categoryId: header.categoryId, orderDate: header.orderDate, expectedDate: trimToNull(header.expectedDate), currency: header.currency.trim().toUpperCase(),
         paymentTerms: trimToNull(header.paymentTerms), deliveryTerms: trimToNull(header.deliveryTerms), notesToVendor: trimToNull(header.notesToVendor), internalNotes: trimToNull(header.internalNotes),
-        requiresAdvancePayment: header.requiresAdvancePayment, noRfq: !fromRfq, noRfqReason: fromRfq ? null : header.noRfqReason.trim().slice(0, 500), updatedAt: new Date(),
+        requiresAdvancePayment: header.requiresAdvancePayment, advanceBasis: header.requiresAdvancePayment ? header.advanceBasis : '', advanceValue: header.requiresAdvancePayment && header.advanceBasis !== '' ? Number(header.advanceValue).toFixed(2) : '0', noRfq: !fromRfq, noRfqReason: fromRfq ? null : header.noRfqReason.trim().slice(0, 500), updatedAt: new Date(),
       };
       if (existing === null) {
         const [made] = await tx.insert(purchaseOrders).values({ companyId: ctx.companyId, ...values, buyerId: ctx.actor.id, createdBy: ctx.actor.id }).returning({ id: purchaseOrders.id });

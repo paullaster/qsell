@@ -1,9 +1,7 @@
 'use server';
 
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { getContainer } from '@/server/di/container';
+import { MediaConfigError, MediaError } from '@/server/domains/media/service';
 import type { CompanySettingsRow } from '@/server/db/drizzle/schema';
 import { runSetting } from '@/server/domains/settings/action-runner';
 import { SettingsError } from '@/server/domains/settings/errors';
@@ -28,7 +26,7 @@ import {
   type ProfileForm,
   type ProfileView,
 } from '@/lib/company-forms';
-import { detectLogoKind, MAX_LOGO_BYTES } from '@/lib/logo-file';
+import { MAX_LOGO_BYTES } from '@/lib/logo-file';
 import { toPublicCompany, type PublicCompany } from '@/lib/company-view';
 import {
   documentLayoutsProblem,
@@ -215,28 +213,28 @@ export async function saveCompanyBannersAction(banners: Partial<PromoBanner>[]) 
   );
 }
 
-/** Stores a new logo. What the file is comes from its own bytes, not from its name or the type the
- * browser reported; a picture that could run anything is refused.
+/** Stores a new logo on the company's media provider. What the file is comes from its own bytes, not from its name or the type the
+ * browser reported; the media module refuses anything that is not a picture.
  */
 export async function uploadCompanyLogoAction(formData: FormData) {
   return runSetting(
     'company:manage',
-    async (): Promise<{ logoUrl: string }> => {
+    async (ctx): Promise<{ logoUrl: string }> => {
       const file = formData.get('logo');
       if (!(file instanceof File) || file.size === 0)
         throw new SettingsError('Choose a logo image to upload.');
       if (file.size > MAX_LOGO_BYTES) throw new SettingsError('The logo must be 2 MB or smaller.');
-      const buffer = Buffer.from(await file.arrayBuffer());
-      const kind = detectLogoKind(buffer);
-      if (kind === null)
-        throw new SettingsError('The logo must be a PNG, JPEG, WebP or plain SVG picture.');
-      const dir = path.join(process.cwd(), 'public', 'uploads', 'company');
-      await mkdir(dir, { recursive: true });
-      const filename = `logo-${String(Date.now())}-${randomUUID()}.${kind}`;
-      await writeFile(path.join(dir, filename), buffer);
-      const logoUrl = `/api/company/logo/${filename}`;
-      const updated: CompanySettingsRow = await getContainer().companySettings.update({ logoUrl });
-      return { logoUrl: updated.logoUrl ?? logoUrl };
+      const { media, companySettings } = getContainer();
+      try {
+        const { asset } = await media.uploadImage({ data: Buffer.from(await file.arrayBuffer()), originalName: file.name, purpose: 'company', visibility: 'public', altText: 'Company logo', actor: { id: ctx.userId, email: '' } });
+        await media.markReady([asset.id]);
+        const updated: CompanySettingsRow = await companySettings.update({ logoUrl: asset.url });
+        return { logoUrl: updated.logoUrl ?? asset.url };
+      } catch (error) {
+        if (error instanceof MediaConfigError) throw new SettingsError('The logo cannot be saved yet: this installation has no place to keep pictures. Ask whoever runs the server to set it up.');
+        if (error instanceof MediaError) throw new SettingsError(`The logo must be a PNG, JPEG or WebP picture. ${error.message}`);
+        throw error;
+      }
     },
     { paths: PAGES },
   );

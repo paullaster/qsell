@@ -290,6 +290,12 @@ function Editor({ view, today }: { view: View | null; today: string }) {
             {draft && view?.rfqId == null ? <div className="sm:col-span-2 xl:col-span-4"><Field id={`${uid}-nr`} label="Why this order is not from a request for quotation" hint={view?.rfqRequiredAbove == null ? undefined : `An order above ${view.rfqRequiredAbove} needs a request unless someone allowed to skip it sends it.`}><input id={`${uid}-nr`} value={f.noRfqReason} onChange={(e) => set('noRfqReason', e.target.value)} className={fieldClass} maxLength={500} autoComplete="off" /></Field></div> : null}
           </div>
           {(view === null || view.can.flag) ? <Check id={`${uid}-adv`} label="Requires an advance payment" hint="Only people allowed to flag it can change this. It is approved with the order." checked={f.requiresAdvancePayment} onChange={(v) => set('requiresAdvancePayment', v)} disabled={!draft && !amending} /> : <p className="text-sm text-fg">{f.requiresAdvancePayment ? 'An advance payment is required.' : 'No advance payment is required.'}</p>}
+          {f.requiresAdvancePayment && (view === null || view.can.flag) ? (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <SegmentedChoice label="The deposit asked for" value={f.advanceBasis} options={[{ value: '' as const, label: 'Not fixed' }, { value: 'percent' as const, label: 'Share of the order' }, { value: 'fixed' as const, label: 'Fixed amount' }]} onChange={(v) => set('advanceBasis', v)} disabled={!draft} />
+              {f.advanceBasis === '' ? null : <Field id={`${uid}-advv`} label={f.advanceBasis === 'percent' ? 'Percent of the order total' : 'Amount'}><input id={`${uid}-advv`} inputMode="decimal" value={f.advanceValue} onChange={(e) => set('advanceValue', e.target.value)} disabled={!draft} className={fieldClass} autoComplete="off" /></Field>}
+            </div>
+          ) : null}
         </form>
       <section className={`${cardClass} space-y-3`} aria-label="Lines">
           <h3 className="text-sm font-bold text-fg-strong">What is ordered</h3>

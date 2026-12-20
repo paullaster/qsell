@@ -14,7 +14,7 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { PAYEE_TYPE, VOUCHER_KIND, fromCents, needsThreePeople, toCents } from '@/lib/vendor-payment';
 import type { Choice } from '@/lib/payment-options';
-import { Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, money, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { DuplicatePanel } from '@/components/admin/vendors/DuplicatePanel';
 import { VoucherDocuments } from '@/components/admin/vendors/VoucherDocuments';
 import { PayeeVoucherEditor, OTHER_PAYEES, type OtherPayee } from '@/components/admin/vendors/PayeeVoucherEditor';
@@ -29,6 +29,17 @@ export function PaymentVoucherClient({ viewPromise }: { viewPromise: ReturnType<
   return res.ok ? <Voucher key={res.data.found?.voucher.updatedAt ?? 'new'} view={res.data} /> : <LoadFailed error={res.error} />;
 }
 
+/** The advance a payment pays, when it pays one: the one it was started from, or the one a saved draft already holds. */
+function fixedAdvanceOf(view: View): { id: string; number: string | null; amount: string; currency: string; reason: string; orderNumber: string | null; vendorName: string } | null {
+  const found = view.found;
+  if (found === null) {
+    const a = view.advancePrefill;
+    return a === null ? null : { id: a.advanceId, number: a.number, amount: a.amount, currency: a.currency, reason: a.reason, orderNumber: a.orderNumber, vendorName: a.vendorName };
+  }
+  if (found.voucher.kind !== 'advance' || found.advance === null) return null;
+  return { id: found.advance.id, number: found.advance.number, amount: found.advance.amount, currency: found.voucher.currency, reason: found.advance.reason, orderNumber: found.advance.orderNumber === '' ? null : found.advance.orderNumber, vendorName: found.vendorName };
+}
+
 function Voucher({ view }: { view: View }) {
   const found = view.found;
   const editing = view.can.create && (found === null || found.voucher.status === 'draft');
@@ -36,8 +47,8 @@ function Voucher({ view }: { view: View }) {
   const isPayee = found !== null && found.voucher.kind === 'source';
   return (
     <div className="w-full space-y-5">
-      {found === null ? <PageHeader title="New payment" intro="Choose who is paid and what for. Another person will approve it before it can be paid." actions={<Link href="/admin/vendors/payments" className={buttonClass}>Cancel</Link>} /> : null}
-      {editing && found === null ? <WhoIsPaid value={who} onChange={setWho} /> : null}
+      {found === null ? <PageHeader title="New payment" intro={view.advancePrefill === null ? 'Choose who is paid and what for. Another person will approve it before it can be paid.' : 'Choose how the advance will be paid. Another person will approve it before it can be paid.'} actions={<Link href="/admin/vendors/payments" className={buttonClass}>Cancel</Link>} /> : null}
+      {editing && found === null && view.advancePrefill === null ? <WhoIsPaid value={who} onChange={setWho} /> : null}
       {editing && !isPayee && who === 'vendor' ? <Editor view={view} /> : null}
       {editing && found === null && who !== 'vendor' ? <PayeeVoucherEditor view={view} type={who} /> : null}
       {editing && isPayee ? <PayeeVoucherEditor view={view} type={found.payee.type === 'vendor' || found.payee.type === 'custodian' ? 'other' : found.payee.type} /> : null}
@@ -79,6 +90,9 @@ function Editor({ view }: { view: View }) {
   });
   const [closing, setClosing] = useState<Record<string, boolean>>(() => Object.fromEntries((found?.lines ?? []).map((l) => [l.purchaseInvoiceId, l.closeRemainder])));
   const [advanceId, setAdvanceId] = useState(found?.voucher.advanceId ?? view.advancePrefill?.advanceId ?? '');
+  // Started from an advance: what is paid, and to whom, is already settled, so only how it will be paid is asked.
+  const fixed = fixedAdvanceOf(view);
+  const locked = fixed !== null;
 
   const loadCandidates = async (v: Choice | null) => {
     if (v === null) return;
@@ -92,7 +106,8 @@ function Editor({ view }: { view: View }) {
   const chosen = Object.entries(amounts).filter(([, a]) => a.trim() !== '');
   const total = chosen.reduce((s, [, a]) => s + (Number.isFinite(Number(a)) ? toCents(a) : 0), 0);
   const advance = cand.advances.find((a) => a.id === advanceId);
-  const advanceCents = advance === undefined ? 0 : toCents(advance.amount);
+  const chosenAdvance = fixed ?? advance;
+  const advanceCents = chosenAdvance === undefined ? 0 : toCents(chosenAdvance.amount);
   const typedCents = Number.isFinite(Number(onAccountAmount)) && onAccountAmount !== '' ? toCents(onAccountAmount) : 0;
   const amountByKind = { invoices: total, advance: advanceCents, on_account: typedCents };
   const amountCents = amountByKind[kind];
@@ -141,14 +156,16 @@ function Editor({ view }: { view: View }) {
       <Message notice={notice} />
       {lookAlike === null ? null : <DuplicatePanel message={lookAlike.message} canOverride={view.can.overrideDuplicate} busy={busy} onSend={(reason) => void send(reason)} onKeep={() => setLookAlike(null)} />}
       <div className={`${cardClass} space-y-3`}>
-        <div role="group" aria-label="What to pay" className="flex flex-wrap gap-2">
+        {locked ? null : <div role="group" aria-label="What to pay" className="flex flex-wrap gap-2">
           {kindsOf(view.can.onAccount).map((k) => (
             <button key={k} type="button" aria-pressed={kind === k} disabled={found !== null} className={`${buttonClass} ${kind === k ? 'ring-2 ring-indigo-500' : ''}`} onClick={() => setKind(k)}>{VOUCHER_KIND[k]}</button>
           ))}
-        </div>
+        </div>}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {fixed !== null ? <div className="min-w-0"><p className="text-xs font-semibold text-fg-subtle">Supplier</p><p className="mt-1 text-sm font-semibold text-fg-strong">{fixed.vendorName}</p></div> : (
           <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => { setVendor(c); setAmounts({}); setAdvanceId(''); setCand({ items: [], advances: [] }); void loadCandidates(c); }} placeholder="Search by name or number" disabled={found !== null} />
-          <ChoicePicker label="How it will be paid" source="vendor-payment-methods" choice={method} onChoice={setMethod} placeholder="Choose a way of paying" />
+          )}
+          <ChoicePicker label="How it will be paid" emptyMessage="No way of paying is set up for vendors yet. Switch on paying vendors for a payment method that has an open bank account." listHref="/admin/settings/payments" listLabel="Open payment methods" source="vendor-payment-methods" choice={method} onChoice={setMethod} placeholder="Choose a way of paying" />
         </div>
         <Field id={`${uid}-n`} label="Note (optional)"><input id={`${uid}-n`} value={narration} maxLength={500} onChange={(e) => setNarration(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
       </div>
@@ -176,13 +193,21 @@ function Editor({ view }: { view: View }) {
           <Field id={`${uid}-oa`} label="Amount to pay"><input id={`${uid}-oa`} inputMode="decimal" value={onAccountAmount} onChange={(e) => setOnAccountAmount(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
         </div>
       ) : null}
-      {vendor !== null && kind === 'advance' ? (
+      {fixed === null ? null : (
+        <section className={`${cardClass} space-y-1`} aria-label="Advance to pay">
+          <h2 className="text-sm font-bold text-fg-strong">{fixed.number === null ? 'Paying the advance' : `Paying advance ${fixed.number}`}</h2>
+          <p className="text-2xl font-bold tabular-nums text-fg-strong">{fixed.currency} {money(fixed.amount)}</p>
+          <p className="text-sm text-fg-muted">To {fixed.vendorName}{fixed.orderNumber === null ? '' : `, on order ${fixed.orderNumber}`}. {fixed.reason}</p>
+          <Link href={`/admin/finance/advances/${fixed.id}`} className="text-sm font-semibold underline underline-offset-2">Open the advance</Link>
+        </section>
+      )}
+      {!locked && vendor !== null && kind === 'advance' ? (
         <div className={`${cardClass} space-y-2`} aria-label="Advance to pay">
           <h2 className="text-sm font-bold text-fg-strong">Advance payment to pay</h2>
           {cand.advances.length === 0 ? <p className="text-sm text-fg-muted">This vendor has no approved advance payment waiting to be paid.</p> : (
             <div role="group" aria-label="Advance payments" className="space-y-2">
               {cand.advances.map((a) => (
-                <button key={a.id} type="button" aria-pressed={advanceId === a.id} onClick={() => setAdvanceId(a.id)} className={`${buttonClass} w-full justify-start text-left ${advanceId === a.id ? 'ring-2 ring-indigo-500' : ''}`}>Order {a.orderNumber} · {a.amount} {a.currency} · {a.reason}</button>
+                <button key={a.id} type="button" aria-pressed={advanceId === a.id} onClick={() => setAdvanceId(a.id)} className={`${buttonClass} w-full justify-start text-left ${advanceId === a.id ? 'ring-2 ring-indigo-500' : ''}`}>{a.number === null ? '' : `${a.number} · `}Order {a.orderNumber} · {a.amount} {a.currency} · {a.reason}</button>
               ))}
             </div>
           )}

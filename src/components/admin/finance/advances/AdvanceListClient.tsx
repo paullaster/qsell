@@ -92,7 +92,7 @@ function ListView({ first, today }: { first: Data; today: string }) {
         actions={
           <>
 {data.can.export ? <ExportLinks base="/api/admin/advance-payments/export" query={advanceFilterQuery(filter)} testId="advance-download" /> : null}
-            <Link href="/admin/finance/advances/rules" className={buttonClass}>Advance rules</Link>
+            <Link href="/admin/settings/finance/advance-payments" className={buttonClass}>Advance settings</Link>
             {data.can.create ? <Link href="/admin/finance/advances/new" className={primaryClass}>New advance</Link> : null}
           </>
         }

@@ -79,7 +79,7 @@ describe.skipIf(!has(url))('payments to staff and others (database)', () => {
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(as('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
-    for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment'] }).where(eq(schema.paymentMethods.id, m.id));
+    for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment', 'staff_payment'] }).where(eq(schema.paymentMethods.id, m.id));
     transfer = required(methods.find((m) => m.kind === 'bank_transfer')).id;
     const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
     expenseGl = required(accounts.find((a) => a.type === 'posting' && a.category === 'expense' && a.directPosting && a.postingSource === 'manual')).id;
@@ -96,6 +96,20 @@ describe.skipIf(!has(url))('payments to staff and others (database)', () => {
     await c.vendorPayments.reverse(as('boss'), id, 'Paid to the wrong account');
     expect((await row(id)).status).toBe('reversed');
     expect(await balance(expenseGl)).toBe(expenseBefore);
+  });
+
+  it('uses a way of paying for staff only when it is switched on for staff, whatever it may do for vendors', async () => {
+    const only = async (uses: string[]) => { await db.update(schema.paymentMethods).set({ usableFor: uses }).where(eq(schema.paymentMethods.id, transfer)); };
+    try {
+      await only(['customer_receipt', 'vendor_payment']);
+      expect(await codeOf(c.payeeVouchers.saveDraft(as('clerk'), null, head(nextName()), claim('100')))).toBe('METHOD_INVALID');
+      await only(['customer_receipt', 'staff_payment']);
+      expect(await codeOf(c.payeeVouchers.saveDraft(as('clerk'), null, head(nextName()), claim('100')))).toBe('OK');
+      // And the other way: a method for staff alone does not pay a supplier.
+      expect(await codeOf(c.vendorPayments.saveDraft(as('clerk'), null, { kind: 'on_account', vendorId: randomUUID(), methodId: transfer, narration: '', advanceId: '', amount: '10' }, []))).not.toBe('OK');
+    } finally {
+      await only(['customer_receipt', 'vendor_payment', 'staff_payment']);
+    }
   });
 
   it('checks every line itself: no account, a control account, no words, no amount', async () => {

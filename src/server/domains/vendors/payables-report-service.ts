@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { businessDate } from '@/server/kernel/numbering/business-date';
-import { glAccounts, glAccountBalances, payablesChecks, procurementCategories, purchaseInvoices, purchaseOrders, supplierInvoices, vendorAdvancePayments, vendorLedgerEntries, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
+import { glAccounts, glAccountBalances, payablesChecks, procurementCategories, purchaseInvoices, purchaseOrders, supplierInvoices, vendorAdvancePayments, vendorLedgerEntries, vendorPostingGroups, vendors, vendorPaymentVouchers, vendorSettings } from '@/server/db/drizzle/schema';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
 import { has } from '@/lib/values';
 import type { PayablesFxService } from './payables-fx-service';
@@ -212,16 +212,21 @@ export class PayablesReportService {
       .innerJoin(vendorPostingGroups, eq(vendorPostingGroups.id, vendors.postingGroupId))
       .where(eq(vendorLedgerEntries.companyId, companyId))
       .groupBy(vendorPostingGroups.payablesAccountId);
+    // A paid advance is held in the account its purpose names: the supplier's prepayments for goods, the company's prepaid expenses for a service, its capital advances for an asset.
+    const heldIn = sql<string | null>`CASE ${vendorAdvancePayments.purpose} WHEN 'service' THEN ${vendorSettings.prepaidExpenseAccountId} WHEN 'capital' THEN ${vendorSettings.capitalAdvanceAccountId} ELSE ${vendorPostingGroups.prepaymentsAccountId} END`;
     const advances = await this.db
       .select({
-        accountId: vendorPostingGroups.prepaymentsAccountId,
+        accountId: heldIn,
         total: sql<string>`COALESCE(SUM(CASE WHEN ${vendorLedgerEntries.documentType} = 'advance' THEN ROUND(${vendorLedgerEntries.remainingAmount} * ${vendorLedgerEntries.rate}, 2) ELSE 0 END), 0)::text`,
       })
       .from(vendorLedgerEntries)
       .innerJoin(vendors, eq(vendors.id, vendorLedgerEntries.vendorId))
       .innerJoin(vendorPostingGroups, eq(vendorPostingGroups.id, vendors.postingGroupId))
+      .leftJoin(vendorPaymentVouchers, eq(vendorPaymentVouchers.ledgerEntryId, vendorLedgerEntries.id))
+      .leftJoin(vendorAdvancePayments, eq(vendorAdvancePayments.voucherId, vendorPaymentVouchers.id))
+      .leftJoin(vendorSettings, eq(vendorSettings.companyId, vendorLedgerEntries.companyId))
       .where(eq(vendorLedgerEntries.companyId, companyId))
-      .groupBy(vendorPostingGroups.prepaymentsAccountId);
+      .groupBy(heldIn);
     const wanted = [...owed.map((o) => o.accountId), ...advances.map((a) => a.accountId)].filter((x): x is string => x !== null);
     const accounts = wanted.length === 0 ? [] : await this.db.select({ id: glAccounts.id, no: glAccounts.no, name: glAccounts.name }).from(glAccounts).where(inArray(glAccounts.id, wanted));
     const balances = wanted.length === 0 ? [] : await this.db

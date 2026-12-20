@@ -41,6 +41,13 @@ export interface TopUpVoucherDesk {
   cancel(ctx: FinanceContext, voucherId: string, reason: string): Promise<void>;
 }
 
+/** Where the approval workflow takes a petty cash voucher that has been sent, set at the composition root so petty cash holds no knowledge of the engine. */
+export interface PettyApprovalGate {
+  submit(tx: Tx, input: { companyId: string; documentId: string; requestedBy: string; amount: number; snapshot: Record<string, unknown> }): Promise<void>;
+  /** Refuses with a plain message while a workflow holds the voucher, so it is decided only in the Approvals inbox. */
+  refuseIfHeld(tx: Tx, companyId: string, id: string): Promise<void>;
+}
+
 const ENGINE = { canPostSoftClosed: false, canPostControlAccounts: true };
 
 /**
@@ -59,6 +66,12 @@ export class PettyCashService {
 
   private desk: TopUpVoucherDesk | null = null;
   /** Where a top-up is paid. Set by the container. */
+  private gate: PettyApprovalGate | null = null;
+
+  useApprovalGate(gate: PettyApprovalGate): void {
+    this.gate = gate;
+  }
+
   useVoucherDesk(desk: TopUpVoucherDesk): void {
     this.desk = desk;
   }
@@ -223,32 +236,48 @@ export class PettyCashService {
       const low = floatLow(await this.balanceCents(tx, f.bankAccountId), cents(f.minimumBalance));
       if (low !== null) throw new FinanceError('FLOAT_LOW', low);
       await tx.update(pettyCashVouchers).set({ status: 'pending_approval', submittedAt: now, sendBackReason: null, updatedAt: now }).where(eq(pettyCashVouchers.id, id));
+      await this.gate?.submit(tx, { companyId: ctx.companyId, documentId: id, requestedBy: ctx.actor.id ?? '', amount: Number(v.amount), snapshot: { float: { id: v.floatId }, voucherKind: v.kind, currency: v.currency } });
       await this.event(tx, ctx, 'voucher', id, 'submitted');
     });
   }
 
   async approve(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
     return await this.db.transaction(async (tx) => {
-      const v = await this.lockVoucher(tx, ctx.companyId, id);
-      if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This voucher is not waiting for approval.');
-      const refusal = approvalRefusal(ctx.actor.id ?? '', v.createdBy);
-      if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal.replace('payment', 'voucher'));
-      const f = await this.floatOf(tx, ctx.companyId, v.floatId);
-      const amount = cents(v.amount);
-      const today = businessDate(now);
-      const daily = overDaily((await this.paidOn(tx, f.id, today, null)) + (await this.approvedWaiting(tx, f.id, id)), amount, cents(f.dailyLimit));
-      if (daily !== null) throw new FinanceError('OVER_DAILY', daily);
-      const number = v.number ?? (await this.numbering.assign('petty_cash_voucher', { companyId: ctx.companyId, branchId: null, date: today, document: { kind: 'petty_cash_voucher', id } }, tx)).number;
-      await tx.update(pettyCashVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(pettyCashVouchers.id, id));
-      await this.event(tx, ctx, 'voucher', id, 'approved', { data: { number } });
-      return { number };
+      await this.gate?.refuseIfHeld(tx, ctx.companyId, id);
+      return await this.approveIn(tx, ctx, id, now);
     });
+  }
+
+  /** The approval inside the caller's transaction: by a person here, or by the approval engine when its workflow is complete. */
+  async approveIn(tx: Tx, ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
+    const v = await this.lockVoucher(tx, ctx.companyId, id);
+    if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This voucher is not waiting for approval.');
+    const refusal = approvalRefusal(ctx.actor.id ?? '', v.createdBy);
+    if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal.replace('payment', 'voucher'));
+    const f = await this.floatOf(tx, ctx.companyId, v.floatId);
+    const amount = cents(v.amount);
+    const today = businessDate(now);
+    const daily = overDaily((await this.paidOn(tx, f.id, today, null)) + (await this.approvedWaiting(tx, f.id, id)), amount, cents(f.dailyLimit));
+    if (daily !== null) throw new FinanceError('OVER_DAILY', daily);
+    const number = v.number ?? (await this.numbering.assign('petty_cash_voucher', { companyId: ctx.companyId, branchId: null, date: today, document: { kind: 'petty_cash_voucher', id } }, tx)).number;
+    await tx.update(pettyCashVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(pettyCashVouchers.id, id));
+    await this.event(tx, ctx, 'voucher', id, 'approved', { data: { number } });
+    return { number };
+  }
+
+  /** The workflow refused the voucher, it was reopened or withdrawn: back to a draft for the writer. */
+  async backFromWorkflow(tx: Tx, id: string, why: string, now: Date = new Date()): Promise<void> {
+    const [v] = await tx.select().from(pettyCashVouchers).where(eq(pettyCashVouchers.id, id)).for('update');
+    if (v?.status !== 'pending_approval') return;
+    await tx.update(pettyCashVouchers).set({ status: 'draft', sendBackReason: why.slice(0, 500), updatedAt: now }).where(eq(pettyCashVouchers.id, id));
+    await this.event(tx, { companyId: v.companyId, actor: { type: 'system', id: null }, origin: { surface: 'approvals', action: 'back_from_workflow' } }, 'voucher', id, 'sent_back', { reason: why.slice(0, 500) });
   }
 
   async sendBack(ctx: FinanceContext, id: string, reason: string, now: Date = new Date()): Promise<void> {
     const text = trimToNull(reason);
     if (!has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say why the voucher is sent back.');
     await this.db.transaction(async (tx) => {
+      await this.gate?.refuseIfHeld(tx, ctx.companyId, id);
       const v = await this.lockVoucher(tx, ctx.companyId, id);
       if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This voucher is not waiting for approval.');
       await tx.update(pettyCashVouchers).set({ status: 'draft', sendBackReason: text.slice(0, 500), updatedAt: now }).where(eq(pettyCashVouchers.id, id));
@@ -260,6 +289,7 @@ export class PettyCashService {
     const text = trimToNull(reason);
     if (!has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say why the voucher is cancelled.');
     await this.db.transaction(async (tx) => {
+      await this.gate?.refuseIfHeld(tx, ctx.companyId, id);
       const v = await this.lockVoucher(tx, ctx.companyId, id);
       if (!(PETTY_LIVE as readonly string[]).includes(v.status)) throw new FinanceError('WRONG_STATE', v.status === 'paid' ? 'A paid voucher cannot be cancelled. Reverse it.' : 'This voucher is finished.');
       await tx.update(pettyCashVouchers).set({ status: 'cancelled', cancelReason: text.slice(0, 500), updatedAt: now }).where(eq(pettyCashVouchers.id, id));

@@ -52,6 +52,23 @@ describe('the new advance form', () => {
     expect((v.getByText('Save as a draft') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('starts the amount from the deposit the order asks for, and says so', async () => {
+    const v = await show(start({ order: order({ deposit: { cents: 47850000, words: 'The order asks for 30% of its total, KES 478500.00.' } }) }));
+    expect((v.getByLabelText(/^Amount/) as HTMLInputElement).value).toBe('478500.00');
+    expect(v.getByText('The order asks for 30% of its total, KES 478500.00.')).toBeTruthy();
+  });
+
+  it('asks for the months, the first month and the expense account when the advance is for a service', async () => {
+    const v = await show(start({ order: order() }));
+    expect(v.queryByLabelText('Charged over (months)')).toBeNull();
+    fireEvent.click(v.getByText('A service'));
+    expect(v.getByLabelText('Charged over (months)')).toBeTruthy();
+    expect(v.getByText('Each month is charged to')).toBeTruthy();
+    fireEvent.change(v.getByLabelText(/^Amount/), { target: { value: '12000' } });
+    fireEvent.change(v.getByLabelText('What it is for'), { target: { value: 'A year of hosting' } });
+    expect((v.getByText('Save as a draft') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('says why an order cannot take an advance', async () => {
     const taken = await show(start({ order: order({ taken: true }) }));
     expect(taken.getByRole('alert').textContent).toContain('already has an advance payment');

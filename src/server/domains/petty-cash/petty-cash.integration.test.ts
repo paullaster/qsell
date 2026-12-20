@@ -176,7 +176,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(staff('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
-    for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment'] }).where(eq(schema.paymentMethods.id, m.id));
+    for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment', 'staff_payment'] }).where(eq(schema.paymentMethods.id, m.id));
     transfer = required(methods.find((m) => m.kind === 'bank_transfer')).id;
     await db.update(schema.financeSettings).set({ inventoryGlGoLive: '2026-01-01' }).where(eq(schema.financeSettings.companyId, companyId));
     const accounts = await db.select().from(schema.glAccounts).where(eq(schema.glAccounts.companyId, companyId));
@@ -311,6 +311,31 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
       expect(await codeOf(db.update(schema.pettyCashVouchers).set({ amount: '1.00' }).where(eq(schema.pettyCashVouchers.id, v.id)))).toBe('23001');
       expect(await codeOf(db.delete(schema.pettyCashVouchers).where(eq(schema.pettyCashVouchers.id, v.id)))).toBe('23001');
       expect((await c.pettyCash.floats(companyId)).find((x) => x.id === f.id)).toMatchObject({ balanceCents: 965_000, spentTodayCents: 35_000, uncovered: 1 });
+    });
+
+    it('is held by the approval workflow when the company has one for its float, and decided in the inbox', async () => {
+      const mk = async (label: string) => required((await db.insert(schema.users).values({ email: `${label}-${randomUUID()}@example.test`, passwordHash: 'x', name: label, role: 'manager' }).returning())[0]).id;
+      const [owner, writer] = await Promise.all([mk('petty-boss'), mk('petty-writer')]);
+      const actor = { type: 'user' as const, id: 'wf-test' };
+      const reason = { code: 'POLICY_CHANGE' };
+      const f = await funded();
+      await c.approvalConfig.saveProfile(companyId, { userId: owner, limits: [] }, actor, reason);
+      const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Petty test', trigger: 'petty_cash.voucher' }, actor);
+      await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field: 'float.id', value: f.id }, steps: [{ sequence: 1, name: 'Boss', approver: { type: 'user', userId: owner } }] } as never, actor);
+      await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+      const v = await c.pettyCash.saveDraft(staff(writer), null, expenseForm(f.id));
+      await receipt(v.id);
+      await c.pettyCash.submit(staff(writer), v.id);
+      const entryOf = async () => required((await c.approvals.forDocument(companyId, 'petty_cash_voucher', v.id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+      expect(await codeOf(c.pettyCash.approve(staff('boss'), v.id))).toBe('USE_APPROVALS');
+      expect(await codeOf(c.pettyCash.sendBack(staff('boss'), v.id, 'No'))).toBe('USE_APPROVALS');
+      expect(await codeOf(c.pettyCash.cancel(staff(writer), v.id, 'Changed my mind'))).toBe('USE_APPROVALS');
+      await db.transaction(async (tx) => await c.approvals.reject((await entryOf()).id, owner, { reasonCode: 'OTHER', comment: 'Not today' }, tx));
+      expect(await row(v.id)).toMatchObject({ status: 'draft', sendBackReason: 'Not today' });
+      await c.pettyCash.submit(staff(writer), v.id);
+      await db.transaction(async (tx) => await c.approvals.approve((await entryOf()).id, owner, null, tx));
+      expect(await row(v.id)).toMatchObject({ status: 'approved' });
+      expect((await row(v.id)).number).toMatch(/^PCV-/);
     });
 
     it('respects the day’s limit, the cash in the float, and a float that has fallen below its minimum', async () => {
