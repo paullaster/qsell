@@ -48,3 +48,8 @@ Everything built or changed is tested, the tests are run (browser specs in a bro
 ## Newest first by default (permanent, mandatory)
 
 Everything in an order, lists, histories, audit trails, timelines, activity and files, is shown newest first by default, and on an interactive screen the person can change the order. See section 25 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Do not burn the owner's tokens (permanent, mandatory, nothing supersedes this)
+
+Do what was asked and stop; ask before building anything larger; say what you are doing every few minutes; never loop, sleep or re-run a failing check; keep every answer short; remove what you start; stop the moment the owner says so. This binds every agent, human and tool that works here. See section 26 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
