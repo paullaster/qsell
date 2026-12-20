@@ -62,7 +62,7 @@ test.describe('a shopper sending goods back', () => {
         await expect(office.getByLabel(/^Why is it declined/)).toBeVisible({ timeout: 3000 });
       }).toPass({ timeout: 60_000 });
       await office.getByLabel(/^Why is it declined/).fill('The seal was broken when it came back to us.');
-      await office.getByRole('button', { name: 'Decline the request' }).click();
+      await office.getByRole('button', { name: 'Decline the request', exact: true }).click();
       await expect(office.getByRole('button', { name: `Accept the request for order ${orderNumber}` })).toHaveCount(0, { timeout: 30_000 });
     } finally {
       await staff.close();
