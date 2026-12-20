@@ -296,3 +296,16 @@ This binds every person, agent, session and tool that works here, whichever mode
 4. **The two-person rule is such a setting.** Whether the writer may approve their own document, whether a second or third person is needed, and from what value, are chosen by the company per kind of document. The database may not forbid what the company has allowed: a constraint that enforces a policy (for example that the approver differs from the writer) is replaced by a check the service makes against the company's setting.
 5. **A new feature is not finished** while it hard-codes a number, a period, a limit, an approval path or a policy a business could want to change. It is reviewed for this before it is called done, and the hand-over names every setting it added and its default.
 6. **Known gaps to be closed** when the code is touched: the approver-differs-from-writer rule is a database constraint on purchase orders, supplier invoices, payment vouchers, advance payments and petty cash vouchers, and a fixed rule in their services; the three-person threshold and several tolerances have a settings screen, but the two-person rule itself has none.
+
+## 29. Do not burn the owner's tokens (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. The owner pays for every token. Spending them carelessly is a breach of these rules, the same as shipping broken code.
+
+1. **Do what was asked, and stop.** Build the thing that was named. A larger idea (another screen, another module, a clean-up on the side) is offered in one sentence and waits for a yes. It is never built first and reported afterwards.
+2. **Ask when it is cheaper than guessing.** One short question before a long piece of work costs far less than hours spent on the wrong one.
+3. **Say what you are doing, in a few words, every few minutes.** Never go quiet while work runs. When something takes longer than expected, say so and say why, instead of continuing silently.
+4. **Do not loop on a failing check.** When a run fails the same way twice, stop and find the cause by reading the error once. Do not re-run, wait and re-run. When the machine is too loaded or too slow to verify something, say so, name what is unverified, and let the owner decide. Do not build elaborate workarounds to get a green tick.
+5. **No long waits.** Do not sleep in minutes at a time to watch a run. Start it in the background, do useful work or stop, and read the result once.
+6. **Keep the output short.** Do not paste logs, repeat what was already said or write long reports. State the result, what was verified, what was not, and what is left.
+7. **Clean up what you start.** Temporary copies, servers, databases and worktrees made for a check are removed as soon as the check is done, in the same turn.
+8. **When the owner says stop, or that tokens are being wasted, stop at once**, report exactly what was done and what is left, and wait.
