@@ -15,6 +15,12 @@ import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { payTopUp } from './top-up-testing';
+import { EMPTY_FLOAT_FILTER, type FloatFilter } from '@/lib/petty-float-register';
+import { buildFloatFile, floatTable } from './float-export';
+import { exportFloats, floatTotals, listFloats } from './float-register';
+import { EMPTY_VOUCHER_FILTER, type VoucherFilter } from '@/lib/petty-voucher-register';
+import { buildVoucherFile, voucherTable } from './voucher-export';
+import { exportVouchers, listVouchers, voucherTotals } from './voucher-register';
 import type { PortalActor } from '@/server/domains/vendors/profile-service';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
@@ -210,7 +216,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
   async function funded(over: Partial<FloatForm> = {}) {
     const f = await newFloat(over);
     const r = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: '' });
-    await payTopUp(c, companyId, staff('boss'), staff('till'), r.id, `WD-${run}-${String(++seq)}`);
+    await payTopUp(c, companyId, staff('boss'), staff('till'), r.id, `WD-${run}-${String(seq)}`);
     return { ...f, firstTopUp: r };
   }
   const expenseForm = (floatId: string, over: Partial<PettyVoucherForm> = {}): PettyVoucherForm => ({ floatId, kind: 'expense', payeeName: 'Corner shop', description: 'Tea and sugar', receiptRef: `R-${String(++seq)}`, amount: '350', expenseAccountId: expenseGl, purchaseInvoiceId: '', ...over });
@@ -352,6 +358,182 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
     });
   });
 
+  describe('the float register', () => {
+    const ask = (f: Partial<FloatFilter>, over: { me?: string; cursor?: string | null; size?: number } = {}) =>
+      listFloats(db, companyId, { ...EMPTY_FLOAT_FILTER, ...f }, over.me ?? custodian, businessDate(), over.cursor ?? null, over.size);
+
+    /** Four floats with a name of their own: one funded, one empty below its minimum, one funded with a cash-out not yet topped up, one switched off. */
+    async function four() {
+      const tag = `Reg${run}${String(seq + 1)}`;
+      const alpha = await funded({ name: `${tag} Alpha` });
+      const beta = await newFloat({ name: `${tag} Beta`, minimumBalance: '500' });
+      const gamma = await funded({ name: `${tag} Gamma` });
+      await paidVoucher(gamma.id, '400');
+      const delta = await newFloat({ name: `${tag} Delta` });
+      await c.pettyCash.setActive(staff('admin'), delta.id, false);
+      return { tag, alpha, beta, gamma, delta };
+    }
+
+    it('finds floats by name and narrows them by state, low cash, waiting top-ups and who looks after them', async () => {
+      const { tag, alpha, beta, gamma, delta } = await four();
+      const names = async (f: Partial<FloatFilter>, me?: string) => (await ask({ query: tag, sort: 'name', ...f }, me === undefined ? {} : { me })).rows.map((r) => r.name.slice(tag.length + 1));
+      expect(await names({})).toEqual(['Alpha', 'Beta', 'Delta', 'Gamma']);
+      expect(await names({ query: `${tag} gamma` })).toEqual(['Gamma']);
+      expect(await names({ state: 'off' })).toEqual(['Delta']);
+      expect(await names({ state: 'on' })).toEqual(['Alpha', 'Beta', 'Gamma']);
+      expect(await names({ lowOnly: true })).toEqual(['Beta']);
+      expect(await names({ needsTopUp: true })).toEqual(['Gamma']);
+      expect(await names({ mine: true })).toHaveLength(4);
+      expect(await names({ mine: true }, randomUUID())).toEqual([]);
+      expect(await names({ custodianId: custodian })).toHaveLength(4);
+      expect(await names({ custodianId: randomUUID() })).toEqual([]);
+      expect(await names({ currency: 'USD' })).toEqual([]);
+      // Cash: the funded floats hold 10,000, the one with a paid cash-out 9,600, the empty ones nothing.
+      expect(await names({ minCash: '9000' })).toEqual(['Alpha', 'Gamma']);
+      expect(await names({ minCash: '9000', maxCash: '9999' })).toEqual(['Gamma']);
+      expect(await names({ maxCash: '0' })).toEqual(['Beta', 'Delta']);
+      // Another company's search term or an attempt to break out of the pattern finds nothing and does no harm.
+      expect(await names({ query: `${tag}%'; drop table petty_cash_floats; --` })).toEqual([]);
+      const row = (await ask({ query: `${tag} Gamma` })).rows[0];
+      expect(row).toMatchObject({ id: gamma.id, active: true, balance: 9600, waitingForTopUp: 1, low: false, custodianName: 'Custodian', currency: 'KES' });
+      expect((await ask({ query: `${tag} Beta` })).rows[0]).toMatchObject({ id: beta.id, low: true, balance: 0 });
+      expect((await ask({ query: `${tag} Alpha` })).rows[0]).toMatchObject({ id: alpha.id, waitingForTopUp: 0 });
+      expect((await ask({ query: `${tag} Delta` })).rows[0]).toMatchObject({ id: delta.id, active: false });
+    });
+
+    it('sorts by cash and by name, and pages through with a cursor without repeating or missing a float', async () => {
+      const { tag } = await four();
+      const sorted = async (sort: FloatFilter['sort']) => (await ask({ query: tag, sort })).rows.map((r) => r.balance);
+      const lowest = await sorted('lowest');
+      expect(lowest).toEqual([...lowest].sort((a, b) => a - b));
+      const highest = await sorted('highest');
+      expect(highest).toEqual([...highest].sort((a, b) => b - a));
+      for (const sort of ['name', 'lowest', 'highest', 'newest', 'oldest'] as const) {
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await ask({ query: tag, sort }, { cursor, size: 3 });
+          expect(page.rows.length).toBeLessThanOrEqual(3);
+          seen.push(...page.rows.map((r) => r.id));
+          cursor = page.next;
+        } while (cursor !== null);
+        const whole = (await ask({ query: tag, sort })).rows.map((r) => r.id);
+        expect(seen).toEqual(whole);
+        expect(new Set(seen).size).toBe(4);
+      }
+      // A cursor that is not ours starts from the top.
+      expect((await ask({ query: tag, sort: 'name' }, { cursor: 'not-a-cursor', size: 3 })).rows).toHaveLength(3);
+    });
+
+    it('gives figures over everything the request matches, and a file of the same list', async () => {
+      const { tag } = await four();
+      const t = await floatTotals(db, companyId, { ...EMPTY_FLOAT_FILTER, query: tag }, custodian);
+      expect(t).toMatchObject({ count: 4, inUse: 3, switchedOff: 1, low: 1, waitingForTopUp: 1 });
+      expect(t.byCurrency).toEqual([{ currency: 'KES', cash: 19600, toppedUpTo: 30000 }]);
+      const none = await floatTotals(db, companyId, { ...EMPTY_FLOAT_FILTER, query: `${tag}-nothing` }, custodian);
+      expect(none).toMatchObject({ count: 0, inUse: 0, switchedOff: 0, low: 0, waitingForTopUp: 0, byCurrency: [] });
+      const rows = await exportFloats(db, companyId, { ...EMPTY_FLOAT_FILTER, query: tag, sort: 'name' }, custodian, businessDate());
+      expect(rows).toHaveLength(4);
+      const table = floatTable(rows ?? []);
+      expect(table.rows.every((r) => r.length === table.columns.length)).toBe(true);
+      expect(table.totals).toBeDefined();
+      const csv = await buildFloatFile(rows ?? [], 'csv', { company: 'PC', filter: { ...EMPTY_FLOAT_FILTER, query: tag }, names: {}, now: new Date(), timeZone: 'Africa/Nairobi', printedAt: 'now' });
+      expect(csv.fileName.endsWith('.csv')).toBe(true);
+      expect(csv.content.toString('utf8')).toContain(`${tag} Alpha`);
+    });
+  });
+
+  describe('the cash-out register', () => {
+    const clerk = (): string => staff('clerk').actor.id ?? '';
+    const ask = (f: Partial<VoucherFilter>, over: { me?: string; cursor?: string | null; size?: number } = {}) =>
+      listVouchers(db, companyId, { ...EMPTY_VOUCHER_FILTER, ...f }, over.me ?? clerk(), over.cursor ?? null, over.size);
+
+    /** On a float of its own: one paid, one waiting for approval, one approved and not yet paid, one draft. */
+    async function mix() {
+      const tag = `Reg${run}${String(seq + 1)}`;
+      const f = await funded({ name: `${tag} float` });
+      const paid = await paidVoucher(f.id, '400');
+      const send = async (amount: string, payee: string, approve: boolean) => {
+        const v = await c.pettyCash.saveDraft(staff('clerk'), null, expenseForm(f.id, { amount, payeeName: payee }));
+        await receipt(v.id);
+        await c.pettyCash.submit(staff('clerk'), v.id);
+        if (approve) await c.pettyCash.approve(staff('boss'), v.id);
+        return v;
+      };
+      const waiting = await send('120', `Stationer ${tag}`, false);
+      const approved = await send('80', `Hardware ${tag}`, true);
+      const draft = await c.pettyCash.saveDraft(staff('clerk'), null, expenseForm(f.id, { amount: '60', payeeName: `Baker ${tag}` }));
+      return { tag, f, paid, waiting, approved, draft };
+    }
+
+    it('finds cash-outs and narrows them by status, float, kind, amount, day and who wrote them', async () => {
+      const { tag, f, paid, waiting, approved, draft } = await mix();
+      const payees = async (x: Partial<VoucherFilter>, me?: string) => (await ask({ floatId: f.id, sort: 'payee', ...x }, me === undefined ? {} : { me })).rows.map((r) => r.payeeName.split(' ')[0]);
+      expect(await payees({})).toEqual(['Baker', 'Corner', 'Hardware', 'Stationer']);
+      expect(await payees({ status: 'paid' })).toEqual(['Corner']);
+      expect(await payees({ status: 'pending_approval' })).toEqual(['Stationer']);
+      expect(await payees({ status: 'approved' })).toEqual(['Hardware']);
+      expect(await payees({ status: 'draft' })).toEqual(['Baker']);
+      expect(await payees({ status: 'reversed' })).toEqual([]);
+      expect(await payees({ query: `hardware ${tag}` })).toEqual(['Hardware']);
+      expect(await payees({ query: paid.number })).toEqual(['Corner']);
+      expect(await payees({ query: `${tag} float` })).toHaveLength(4);
+      expect(await payees({ kind: 'vendor_invoice' })).toEqual([]);
+      expect(await payees({ kind: 'expense' })).toHaveLength(4);
+      expect(await payees({ minAmount: '100' })).toEqual(['Corner', 'Stationer']);
+      expect(await payees({ maxAmount: '80' })).toEqual(['Baker', 'Hardware']);
+      expect(await payees({ minAmount: '80', maxAmount: '120' })).toEqual(['Hardware', 'Stationer']);
+      expect(await payees({ writtenFrom: '2000-01-01', writtenTo: '2000-01-02' })).toEqual([]);
+      expect(await payees({ writtenFrom: '2000-01-01', writtenTo: '2999-01-01' })).toHaveLength(4);
+      expect(await payees({ mine: true })).toHaveLength(4);
+      expect(await payees({ mine: true }, randomUUID())).toEqual([]);
+      expect(await ask({ floatId: randomUUID() })).toMatchObject({ rows: [], next: null });
+      // A search made to break out of the pattern finds nothing and does no harm.
+      expect(await payees({ query: `${tag}%'; drop table petty_cash_vouchers; --` })).toEqual([]);
+      const first = (await ask({ floatId: f.id, query: `Stationer ${tag}` })).rows[0];
+      expect(first).toMatchObject({ id: waiting.id, status: 'pending_approval', amount: 120, currency: 'KES', floatId: f.id, kind: 'expense', number: null });
+      expect((await ask({ floatId: f.id, query: `Hardware ${tag}` })).rows[0]).toMatchObject({ id: approved.id, status: 'approved' });
+      expect((await ask({ floatId: f.id, query: `Baker ${tag}` })).rows[0]).toMatchObject({ id: draft.id, status: 'draft' });
+      expect((await ask({ floatId: f.id, query: paid.number })).rows[0]).toMatchObject({ id: paid.id, status: 'paid', number: paid.number });
+    });
+
+    it('sorts by amount and by payee, and pages through with a cursor without repeating or missing a cash-out', async () => {
+      const { f } = await mix();
+      const amounts = async (sort: VoucherFilter['sort']) => (await ask({ floatId: f.id, sort })).rows.map((r) => r.amount);
+      expect(await amounts('largest')).toEqual([400, 120, 80, 60]);
+      expect(await amounts('smallest')).toEqual([60, 80, 120, 400]);
+      for (const sort of ['newest', 'oldest', 'largest', 'smallest', 'payee'] as const) {
+        const seen: string[] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await ask({ floatId: f.id, sort }, { cursor, size: 3 });
+          expect(page.rows.length).toBeLessThanOrEqual(3);
+          seen.push(...page.rows.map((r) => r.id));
+          cursor = page.next;
+        } while (cursor !== null);
+        expect(seen).toEqual((await ask({ floatId: f.id, sort })).rows.map((r) => r.id));
+        expect(new Set(seen).size).toBe(4);
+      }
+      expect((await ask({ floatId: f.id, sort: 'payee' }, { cursor: 'not-a-cursor', size: 3 })).rows).toHaveLength(3);
+    });
+
+    it('gives figures over everything the request matches, and a file of the same list', async () => {
+      const { tag, f } = await mix();
+      const t = await voucherTotals(db, companyId, { ...EMPTY_VOUCHER_FILTER, floatId: f.id }, clerk());
+      expect(t).toEqual({ count: 4, paidOut: [{ currency: 'KES', amount: 400 }], toApprove: 1, toPay: 1 });
+      const none = await voucherTotals(db, companyId, { ...EMPTY_VOUCHER_FILTER, floatId: randomUUID() }, clerk());
+      expect(none).toEqual({ count: 0, paidOut: [], toApprove: 0, toPay: 0 });
+      const rows = await exportVouchers(db, companyId, { ...EMPTY_VOUCHER_FILTER, floatId: f.id, sort: 'payee' }, clerk());
+      expect(rows).toHaveLength(4);
+      const table = voucherTable(rows ?? []);
+      expect(table.rows.every((r) => r.length === table.columns.length)).toBe(true);
+      expect(table.totals).toBeDefined();
+      const csv = await buildVoucherFile(rows ?? [], 'csv', { company: 'PC', filter: { ...EMPTY_VOUCHER_FILTER, floatId: f.id }, names: { float: `${tag} float` }, now: new Date(), timeZone: 'Africa/Nairobi', printedAt: 'now' });
+      expect(csv.fileName.endsWith('.csv')).toBe(true);
+      expect(csv.content.toString('utf8')).toContain(`Hardware ${tag}`);
+    });
+  });
+
   describe('topping up', () => {
     it('covers the vouchers paid since the last top-up, tops the float back up, and a covered payment cannot be reversed', async () => {
       const f = await funded();
@@ -364,7 +546,7 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
       await c.pettyCash.cancelReplenishment(staff('clerk'), r.id, 'Wrong bank');
       expect((await row(one.id)).replenishmentId).toBeNull();
       const again = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: '' });
-      await payTopUp(c, companyId, staff('boss'), staff('till'), again.id, `WD-${run}-${String(++seq)}`);
+      await payTopUp(c, companyId, staff('boss'), staff('till'), again.id, `WD-${run}-again-${String(seq)}`);
       expect(await balanceOf(f.bankId)).toBe(1_000_000);
       expect((await c.pettyCash.floatDetail(companyId, f.id))?.replenishments.map((x) => x.status).sort()).toEqual(['cancelled', 'paid', 'paid']);
     });

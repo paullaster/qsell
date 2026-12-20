@@ -16,7 +16,6 @@ CREATE TABLE "advance_recoveries" (
 	CONSTRAINT "advance_recoveries_kind_chk" CHECK ("advance_recoveries"."kind" IN ('instalment','receipt','cash','write_off'))
 );
 --> statement-breakpoint
-ALTER TABLE "vendor_payment_vouchers" DROP CONSTRAINT "vendor_payment_vouchers_paid_chk";--> statement-breakpoint
 DROP INDEX "vendor_advance_payments_live_uidx";--> statement-breakpoint
 ALTER TABLE "vendor_advance_payments" ALTER COLUMN "po_id" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "vendor_advance_payments" ALTER COLUMN "vendor_id" DROP NOT NULL;--> statement-breakpoint
@@ -47,7 +46,6 @@ CREATE UNIQUE INDEX "vendor_advance_payments_live_uidx" ON "vendor_advance_payme
 ALTER TABLE "vendor_advance_payments" ADD CONSTRAINT "vendor_advance_payments_kind_chk" CHECK ("vendor_advance_payments"."kind" IN ('supplier','salary','expense'));--> statement-breakpoint
 ALTER TABLE "vendor_advance_payments" ADD CONSTRAINT "vendor_advance_payments_payee_chk" CHECK (("vendor_advance_payments"."kind" = 'supplier' AND "vendor_advance_payments"."po_id" IS NOT NULL AND "vendor_advance_payments"."vendor_id" IS NOT NULL AND "vendor_advance_payments"."payee_type" = 'vendor') OR ("vendor_advance_payments"."kind" <> 'supplier' AND "vendor_advance_payments"."po_id" IS NULL AND "vendor_advance_payments"."vendor_id" IS NULL AND "vendor_advance_payments"."payee_type" = 'employee' AND "vendor_advance_payments"."payee_ref" IS NOT NULL AND "vendor_advance_payments"."payee_name" IS NOT NULL));--> statement-breakpoint
 ALTER TABLE "vendor_advance_payments" ADD CONSTRAINT "vendor_advance_payments_recovered_chk" CHECK ("vendor_advance_payments"."recovered" >= 0 AND "vendor_advance_payments"."recovered" <= "vendor_advance_payments"."amount");--> statement-breakpoint
-ALTER TABLE "vendor_payment_vouchers" ADD CONSTRAINT "vendor_payment_vouchers_paid_chk" CHECK ("vendor_payment_vouchers"."status" NOT IN ('paid','reversed') OR ("vendor_payment_vouchers"."register_id" IS NOT NULL AND ("vendor_payment_vouchers"."ledger_entry_id" IS NOT NULL OR "vendor_payment_vouchers"."payee_type" <> 'vendor') AND "vendor_payment_vouchers"."paid_by" IS NOT NULL AND "vendor_payment_vouchers"."payment_reference" IS NOT NULL));--> statement-breakpoint
 -- The advance payment belongs to Finance: vendor_advance:* becomes advance_payments:*, in place, so every role keeps what it had.
 -- Anyone who could write an advance may now see them, and anyone who could approve one may also see them.
 INSERT INTO "role_permissions" ("role_id", "permission_id", "effect")

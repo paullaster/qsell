@@ -1,5 +1,5 @@
 {
-  "id": "85a13b09-8d75-4956-b059-15515397d89a",
+  "id": "31c8c4c9-2764-4eff-b0ba-043088c69831",
   "prevId": "45f42ef8-407c-4dd9-a844-69e47006315c",
   "version": "7",
   "dialect": "postgresql",
@@ -340,183 +340,6 @@
         "accounting_periods_dates_chk": {
           "name": "accounting_periods_dates_chk",
           "value": "\"accounting_periods\".\"ends_on\" >= \"accounting_periods\".\"starts_on\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.advance_recoveries": {
-      "name": "advance_recoveries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "advance_id": {
-          "name": "advance_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "posting_date": {
-          "name": "posting_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "gl_account_id": {
-          "name": "gl_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bank_account_id": {
-          "name": "bank_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reference": {
-          "name": "reference",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "register_id": {
-          "name": "register_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "advance_recoveries_advance_idx": {
-          "name": "advance_recoveries_advance_idx",
-          "columns": [
-            {
-              "expression": "advance_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "advance_recoveries_company_id_company_settings_id_fk": {
-          "name": "advance_recoveries_company_id_company_settings_id_fk",
-          "tableFrom": "advance_recoveries",
-          "tableTo": "company_settings",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "advance_recoveries_advance_id_vendor_advance_payments_id_fk": {
-          "name": "advance_recoveries_advance_id_vendor_advance_payments_id_fk",
-          "tableFrom": "advance_recoveries",
-          "tableTo": "vendor_advance_payments",
-          "columnsFrom": [
-            "advance_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "advance_recoveries_gl_account_id_gl_accounts_id_fk": {
-          "name": "advance_recoveries_gl_account_id_gl_accounts_id_fk",
-          "tableFrom": "advance_recoveries",
-          "tableTo": "gl_accounts",
-          "columnsFrom": [
-            "gl_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "advance_recoveries_bank_account_id_bank_accounts_id_fk": {
-          "name": "advance_recoveries_bank_account_id_bank_accounts_id_fk",
-          "tableFrom": "advance_recoveries",
-          "tableTo": "bank_accounts",
-          "columnsFrom": [
-            "bank_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "advance_recoveries_amount_chk": {
-          "name": "advance_recoveries_amount_chk",
-          "value": "\"advance_recoveries\".\"amount\" > 0"
-        },
-        "advance_recoveries_kind_chk": {
-          "name": "advance_recoveries_kind_chk",
-          "value": "\"advance_recoveries\".\"kind\" IN ('instalment','receipt','cash','write_off')"
         }
       },
       "isRLSEnabled": false
@@ -67624,61 +67447,17 @@
           "primaryKey": false,
           "notNull": true
         },
-        "number": {
-          "name": "number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'supplier'"
-        },
         "po_id": {
           "name": "po_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "vendor_id": {
           "name": "vendor_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "payee_type": {
-          "name": "payee_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'vendor'"
-        },
-        "payee_ref": {
-          "name": "payee_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "payee_name": {
-          "name": "payee_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_type": {
-          "name": "source_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source_id": {
-          "name": "source_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "status": {
           "name": "status",
@@ -67692,25 +67471,6 @@
           "type": "numeric(14, 2)",
           "primaryKey": false,
           "notNull": true
-        },
-        "recovered": {
-          "name": "recovered",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "instalments": {
-          "name": "instalments",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deadline": {
-          "name": "deadline",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         },
         "currency": {
           "name": "currency",
@@ -67799,28 +67559,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"vendor_advance_payments\".\"status\" IN ('draft','pending_approval','approved','paid') AND \"vendor_advance_payments\".\"kind\" = 'supplier'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "vendor_advance_payments_number_uidx": {
-          "name": "vendor_advance_payments_number_uidx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
+          "where": "\"vendor_advance_payments\".\"status\" IN ('draft','pending_approval','approved','paid')",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -67836,54 +67575,6 @@
             },
             {
               "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "vendor_advance_payments_created_idx": {
-          "name": "vendor_advance_payments_created_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "vendor_advance_payments_payee_idx": {
-          "name": "vendor_advance_payments_payee_idx",
-          "columns": [
-            {
-              "expression": "company_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "payee_ref",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -67957,21 +67648,9 @@
           "name": "vendor_advance_payments_status_chk",
           "value": "\"vendor_advance_payments\".\"status\" IN ('draft','pending_approval','approved','paid','applied','refunded','written_off','cancelled')"
         },
-        "vendor_advance_payments_kind_chk": {
-          "name": "vendor_advance_payments_kind_chk",
-          "value": "\"vendor_advance_payments\".\"kind\" IN ('supplier','salary','expense')"
-        },
-        "vendor_advance_payments_payee_chk": {
-          "name": "vendor_advance_payments_payee_chk",
-          "value": "(\"vendor_advance_payments\".\"kind\" = 'supplier' AND \"vendor_advance_payments\".\"po_id\" IS NOT NULL AND \"vendor_advance_payments\".\"vendor_id\" IS NOT NULL AND \"vendor_advance_payments\".\"payee_type\" = 'vendor') OR (\"vendor_advance_payments\".\"kind\" <> 'supplier' AND \"vendor_advance_payments\".\"po_id\" IS NULL AND \"vendor_advance_payments\".\"vendor_id\" IS NULL AND \"vendor_advance_payments\".\"payee_type\" = 'employee' AND \"vendor_advance_payments\".\"payee_ref\" IS NOT NULL AND \"vendor_advance_payments\".\"payee_name\" IS NOT NULL)"
-        },
         "vendor_advance_payments_amount_chk": {
           "name": "vendor_advance_payments_amount_chk",
           "value": "\"vendor_advance_payments\".\"amount\" > 0"
-        },
-        "vendor_advance_payments_recovered_chk": {
-          "name": "vendor_advance_payments_recovered_chk",
-          "value": "\"vendor_advance_payments\".\"recovered\" >= 0 AND \"vendor_advance_payments\".\"recovered\" <= \"vendor_advance_payments\".\"amount\""
         },
         "vendor_advance_payments_approver_chk": {
           "name": "vendor_advance_payments_approver_chk",
@@ -73614,33 +73293,6 @@
           "notNull": true,
           "default": 30
         },
-        "staff_advance_account_id": {
-          "name": "staff_advance_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "advance_salary_limit": {
-          "name": "advance_salary_limit",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "advance_expense_limit": {
-          "name": "advance_expense_limit",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "advance_retire_days": {
-          "name": "advance_retire_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 14
-        },
         "require_etims_for_tax": {
           "name": "require_etims_for_tax",
           "type": "boolean",
@@ -73712,19 +73364,6 @@
           "tableTo": "gl_accounts",
           "columnsFrom": [
             "input_tax_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "vendor_settings_staff_advance_account_id_gl_accounts_id_fk": {
-          "name": "vendor_settings_staff_advance_account_id_gl_accounts_id_fk",
-          "tableFrom": "vendor_settings",
-          "tableTo": "gl_accounts",
-          "columnsFrom": [
-            "staff_advance_account_id"
           ],
           "columnsTo": [
             "id"

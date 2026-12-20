@@ -9,6 +9,9 @@ import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
 import { PO_STATUS } from '@/lib/purchase-order';
 import { PO_SORTS } from '@/lib/po-register';
+import { FLOAT_SORTS, FLOAT_STATES } from '@/lib/petty-float-register';
+import { VOUCHER_KINDS, VOUCHER_SORTS } from '@/lib/petty-voucher-register';
+import { PETTY_STATUS } from '@/lib/petty-cash';
 import { REQ_SORTS } from '@/lib/requisition-register';
 import { REQUISITION_STATUS } from '@/lib/purchase-requisition';
 import { DISPOSITION_WORDS, RGN_STATUS, type RefusedDisposition } from '@/lib/rgn';
@@ -898,6 +901,90 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       acceptFilters(filters, {});
       return [{ id: 'expense', label: 'An expense', description: 'No vendor: tea, fuel, a small repair' }, { id: 'vendor_invoice', label: 'A small vendor invoice', description: 'Pays an invoice already booked' }];
     },
+  }),
+  staticSource({
+    key: 'petty-float-sorts',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(FLOAT_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'petty-float-states',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(FLOAT_STATES).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  /** Only the staff who look after a float, so the register's filter offers who it can actually narrow to. */
+  tableSource({
+    key: 'petty-float-custodians',
+    permission: 'petty_cash:read',
+    table: users,
+    id: users.id,
+    label: users.name,
+    searchColumns: [users.name, users.email],
+    select: { email: users.email },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [sql`${users.id}::text IN (SELECT custodian_id FROM petty_cash_floats WHERE company_id = ${companyId})`];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
+  }),
+  tableSource({
+    key: 'petty-float-currencies',
+    permission: 'petty_cash:read',
+    table: currencies,
+    id: currencies.code,
+    label: currencies.code,
+    searchColumns: [currencies.code, currencies.name],
+    select: { name: currencies.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(currencies.isEnabled, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
+  }),
+  staticSource({
+    key: 'petty-voucher-sorts',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(VOUCHER_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'petty-voucher-statuses',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(PETTY_STATUS).map(([id, v]) => ({ id, label: v.label, description: null }));
+    },
+  }),
+  staticSource({
+    key: 'petty-voucher-kinds',
+    permission: 'petty_cash:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(VOUCHER_KINDS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  /** Every float, switched off ones included, because a cash-out stays on its float after it is switched off. */
+  tableSource({
+    key: 'petty-register-floats',
+    permission: 'petty_cash:read',
+    table: pettyCashFloats,
+    id: pettyCashFloats.id,
+    label: pettyCashFloats.name,
+    searchColumns: [pettyCashFloats.name, pettyCashFloats.code],
+    select: { code: pettyCashFloats.code },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(pettyCashFloats.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
   }),
   tableSource({
     key: 'petty-cash-floats',
