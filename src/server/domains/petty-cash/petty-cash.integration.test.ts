@@ -261,6 +261,12 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
   });
 
   describe('filling the float', () => {
+    it('keeps its code in capital letters, however it was typed', async () => {
+      const f = await newFloat({ code: `low${run}${String(++seq)}`.slice(0, 20) });
+      const [row] = await db.select({ code: schema.pettyCashFloats.code }).from(schema.pettyCashFloats).where(eq(schema.pettyCashFloats.id, f.id));
+      expect(required(row).code).toBe(f.form.code.toUpperCase());
+    });
+
     it('is a top-up approved by another person and paid with a reference, moving money from the bank to the float', async () => {
       const f = await newFloat();
       const r = await c.pettyCash.requestReplenishment(staff('clerk'), { floatId: f.id, fromMethodId: transfer, amount: '', countNote: 'Opening cash' });

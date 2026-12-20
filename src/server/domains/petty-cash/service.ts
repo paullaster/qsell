@@ -112,7 +112,7 @@ export class PettyCashService {
     if (gl?.type !== 'posting' || gl.blocked || gl.category !== 'assets') throw new FinanceError('INVALID', 'Choose an open asset account for the cash.');
     const [who] = await this.db.select({ id: users.id }).from(users).where(and(eq(users.id, form.custodianId), eq(users.status, 'active')));
     if (who === undefined) throw new FinanceError('INVALID', 'Choose an active member of staff to look after the cash.');
-    const fixed = { code: form.code.trim(), name: form.name.trim(), bankAccountId: bank.id, glAccountId: gl.id, custodianId: who.id, currency: bank.currency, floatAmount: fmt(cents(form.floatAmount)), perVoucherLimit: fmt(cents(form.perVoucherLimit)), dailyLimit: fmt(cents(form.dailyLimit)), minimumBalance: fmt(cents(form.minimumBalance === '' ? '0' : form.minimumBalance)), updatedAt: new Date() };
+    const fixed = { code: form.code.trim().toUpperCase(), name: form.name.trim(), bankAccountId: bank.id, glAccountId: gl.id, custodianId: who.id, currency: bank.currency, floatAmount: fmt(cents(form.floatAmount)), perVoucherLimit: fmt(cents(form.perVoucherLimit)), dailyLimit: fmt(cents(form.dailyLimit)), minimumBalance: fmt(cents(form.minimumBalance === '' ? '0' : form.minimumBalance)), updatedAt: new Date() };
     try {
       if (id === null) {
         const [made] = await this.db.insert(pettyCashFloats).values({ companyId: ctx.companyId, createdBy: ctx.actor.id, ...fixed }).returning({ id: pettyCashFloats.id });
