@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getContainer } from '@/server/di/container';
+import { captureInbound, finishInbound } from '@/server/kernel/call-audit';
 import { MAX_FEED_BYTES } from '@/server/domains/finance/domain/bank-feed';
 
 export const runtime = 'nodejs';
@@ -14,11 +15,17 @@ const noStore = { 'Cache-Control': 'no-store' };
  */
 export async function POST(request: Request, { params }: { params: Promise<{ accountId: string; secret: string }> }) {
   const { accountId, secret } = await params;
+  // The request is written down as it came, before it is read as a feed; the answer is added when it is sent.
+  const input = await captureInbound(request, 'bank_feed', 'statement_lines');
+  return await finishInbound(input.auditId, await handle(request, input, accountId, secret));
+}
+
+async function handle(request: Request, input: { rawText: string; sourceIp: string | null }, accountId: string, secret: string): Promise<Response> {
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > MAX_FEED_BYTES) {
     return NextResponse.json({ ok: false, error: 'That delivery is larger than 5 MB. Send fewer lines at a time.' }, { status: 413, headers: noStore });
   }
-  const text = await request.text();
+  const text = input.rawText;
   if (Buffer.byteLength(text) > MAX_FEED_BYTES) {
     return NextResponse.json({ ok: false, error: 'That delivery is larger than 5 MB. Send fewer lines at a time.' }, { status: 413, headers: noStore });
   }
@@ -28,8 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ acc
   } catch {
     body = undefined;
   }
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip');
-  const out = await getContainer().finance.bankFeeds.ingest(accountId, secret, body, { ip });
+  const out = await getContainer().finance.bankFeeds.ingest(accountId, secret, body, { ip: input.sourceIp });
   if (!out.ok) return NextResponse.json({ ok: false, error: out.error }, { status: out.status, headers: noStore });
   return NextResponse.json({ ok: true, ...out.result }, { headers: noStore });
 }

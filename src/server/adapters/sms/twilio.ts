@@ -1,3 +1,4 @@
+import { auditedFetcher } from '@/server/kernel/call-audit';
 import { SmsSendError, type SmsMessage, type SmsPort, type SmsReceipt } from '@/server/ports/sms';
 import { callProvider, wordsForStatus, type Fetch } from './http';
 
@@ -16,7 +17,7 @@ export class TwilioSms implements SmsPort {
   constructor(
     private readonly settings: { accountSid: string; from: string },
     private readonly authToken: string,
-    private readonly fetchFn: Fetch = (url, init) => fetch(url, init),
+    private readonly fetchFn: Fetch = (url, init) => auditedFetcher('twilio')(url, init),
   ) {}
 
   async send(message: SmsMessage): Promise<SmsReceipt> {

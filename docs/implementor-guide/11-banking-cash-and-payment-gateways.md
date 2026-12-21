@@ -250,12 +250,14 @@ Each payment method is marked for the places it may be offered. The list is on t
 - The signed notice proves who sent it, not that the money arrived. Verification, by KCB or by the uploaded bank statement, is what makes it a payment. Protect who may edit the provider, because the signature is only as strong as KCB's key.
 - A KCB notice for money leaving the account (a supplier, tax or other debit) is not yet told apart from one for money arriving. Until KCB says how the two differ, such a notice would be recorded as an unverified payment received and must not be placed on a customer.
 
-### The call audit: every payment call in and out
-- Every payment callback that arrives (KCB notices, M-Pesa and Pesapal callbacks, Jenga and other hooks) is written to the integration call log as it came, before it is processed: the exact body, the headers (credentials replaced), the address called, the sender's address and software, and then the exact answer we returned with its status.
-- Every call to a payment platform (access tokens, payment requests, status queries) is written with the address, the headers (credentials replaced), the exact body sent, the exact answer, its status and headers, the address the server's name resolved to and the software it said it was (its *Server* header), and how long it took. A call that got no answer is kept too.
-- Nothing in these records is changed or deleted before its retention date (about 13 months); the database refuses it. Phone numbers are kept as sent here, so who may read the log matters; credentials are never kept.
+### The call audit: every call to and from another system
+- Every call from another system is written to the integration call log as it came, before it is processed: the exact body, the headers (credentials replaced), the address called, the sender's address and software, and then the exact answer we returned with its status. This covers payment callbacks (KCB notices, M-Pesa, Pesapal, Jenga and other hooks), courier pushes and bank feeds.
+- Every call we make is written with the address, the headers (credentials replaced), the exact body sent, the exact answer with its status and headers, the address the server's name resolved to, the software it said it was (its *Server* header) and how long it took. A call that got no answer is kept too. This covers payment platforms, KRA eTIMS, SMS providers (Africa's Talking, Twilio), maps (OpenStreetMap), courier systems and the time zone list.
+- Email is kept as the message handed to the mail server (sender, envelope, recipients, subject, text and HTML; attachments by name, type and size only) with the server's answer or refusal. A one-time token in a link (a password reset, an invitation) is replaced.
+- Credentials are never kept: authorization and any header or field called a key, token, secret or password is replaced, in requests and in answers. Phone numbers and other details are kept exactly as sent, so who may read the log matters: the listing needs a signed-in person with the audit permission.
+- Nothing in these records is changed or deleted before its retention date (about 13 months); the database refuses it.
 - The address our own server left from is not recorded, because a server behind a router or a hosting provider cannot tell its public address from the inside. KCB's whitelist needs your public address from your hosting provider.
-- Calls to services other than payments (email, SMS, maps, tax, couriers, media) are not yet in this log.
+- Not in this log: media provider calls (pictures and documents), the sign-in provider's own calls, and the shop's own screens and apps talking to this system.
 
 ### Reconciling Multi-Currency Bank Accounts
 - A bank account denominated in USD can only be reconciled against statement CSVs in USD.
