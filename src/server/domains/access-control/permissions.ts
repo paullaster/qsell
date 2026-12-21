@@ -2010,6 +2010,12 @@ export const PERMISSIONS = {
     category: 'Finance & Payments',
     description: 'Enter or replace payment provider credentials',
   },
+  'payment_providers:set_kcb_verification': {
+    resource: 'payment_providers',
+    action: 'set_kcb_verification',
+    category: 'Finance & Payments',
+    description: 'Choose whether KCB Buni payments are counted only after KCB or a bank statement confirms them, or on a valid signature from an allowed sender',
+  },
   'payment_providers:enable': {
     resource: 'payment_providers',
     action: 'enable',

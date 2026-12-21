@@ -74,6 +74,7 @@ export async function paymentSetupAction() {
         createProvider: await canPermission('payment_providers:create'),
         editProvider: await canPermission('payment_providers:edit'),
         setCredentials: await canPermission('payment_providers:set_credentials'),
+        setKcbVerification: await canPermission('payment_providers:set_kcb_verification'),
         enable: await canPermission('payment_providers:enable'),
         test: await canPermission('payment_providers:test'),
         runOperations: await canPermission('payment_operations:run'),
