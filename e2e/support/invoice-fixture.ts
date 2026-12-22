@@ -231,7 +231,7 @@ async function main(): Promise<void> {
     if (advances === undefined) throw new Error('no account to keep staff advances in');
     await container.advanceDocs.saveRules({ companyId: company.id, actor: { type: 'user', id: 'e2e-admin' }, origin: { surface: 'e2e', action: 'fixture' } }, { accountId: advances.id, salaryLimit: '0', expenseLimit: '0', retireDays: 14, blockDays: 0, approvalMode: 'own_and_voucher' });
     const name = `Advance Staff ${arg}`;
-    await db.insert(schema.users).values({ email: `advance.${arg}@example.test`, passwordHash: 'x', name, role: 'staff' });
+    await db.insert(schema.users).values({ email: `advance.${arg}@example.test`, passwordHash: 'x', name, role: 'manager' });
     process.stdout.write(`FIXTURE ${JSON.stringify({ name })}\n`);
     return;
   }

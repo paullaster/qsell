@@ -24,7 +24,7 @@ test.describe('refunds from vendors', () => {
     await form.getByLabel('Amount').fill('120');
     await form.getByRole('button', { name: 'Ask for the refund to be booked' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Refund \(not booked yet\)/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You asked for this refund, so another person has to book it.')).toBeVisible();
+    await expect(page.getByText(/You asked for this refund, so another person books it\./)).toBeVisible();
     await noHorizontalScroll(page);
     const refundId = /refunds\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 

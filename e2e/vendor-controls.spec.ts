@@ -247,7 +247,7 @@ test.describe('changing where a vendor is paid', () => {
       await card.getByLabel(/Who you spoke to/).fill('Phoned the finance manager on the number in our records; confirmed.');
       await card.getByRole('button', { name: 'Save the call-back' }).click();
       await expect(card.getByText('The call-back is recorded.')).toBeVisible({ timeout: 30_000 });
-      await expect(card.getByText(/different person must approve/)).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByText(/so another person approves it/)).toBeVisible({ timeout: 30_000 });
       await expect(card.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     } finally {
       await w.close();

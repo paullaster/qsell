@@ -270,7 +270,7 @@ describe.skipIf(url === undefined || url === '')('loading a van (database)', () 
         const made = await load(s.day.id, [[p, 5]]);
         expect(made?.steps).toMatchObject({ approve: true, ship: false, cancel: true });
         await expect(c.vanLoads.ship(companyId, actor, made?.id ?? '')).rejects.toThrow('needs a second person to approve');
-        await expect(c.vanLoads.approve(companyId, actor, made?.id ?? '')).rejects.toThrow('Someone other than the person who asked');
+        await expect(c.vanLoads.approve(companyId, actor, made?.id ?? '')).rejects.toThrow('so another person must approve it');
         const approved = (await c.vanLoads.approve(companyId, { type: 'user', id: 'second-person' }, made?.id ?? '')).at(-1);
         expect(approved).toMatchObject({ state: 'approved', steps: { approve: false, ship: true } });
         expect((await c.vanLoads.ship(companyId, actor, made?.id ?? '')).at(-1)?.state).toBe('shipped');
