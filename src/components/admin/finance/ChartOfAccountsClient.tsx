@@ -1,19 +1,19 @@
 'use client';
 
-import { use, useId, useRef, useState } from 'react';
+import Link from 'next/link';
+import { use, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  createAccountAction,
   deleteAccountAction,
   listAccountsPageAction,
   setAccountBlockedAction,
   updateAccountAction,
   type AccountView,
 } from '@/server/domains/finance/actions';
-import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
-import { accountInput, blankDraft, draftIsTotal, draftOf, typeWords, type AccountDraft } from '@/lib/ledger-forms';
-import { Chip, Field, LoadFailed, Message, PageHeader, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice, attempt } from './ui';
+import { accountInput, draftOf, typeWords, type AccountDraft } from '@/lib/ledger-forms';
+import { AccountFields } from './AccountFields';
+import { Chip, LoadFailed, Message, PageHeader, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice, attempt } from './ui';
 
 interface Can {
   createAccounts: boolean;
@@ -45,6 +45,14 @@ function ChartView({ first, can }: { first: FirstPage; can: Can }) {
     initialPage: first,
   });
 
+  const seen = useRef(first);
+  const { reload } = list;
+  useEffect(() => {
+    if (seen.current === first) return;
+    seen.current = first;
+    reload();
+  }, [first, reload]);
+
   const open = (next: AccountDraft | null) => {
     setNotice(null);
     setDraft(next);
@@ -55,13 +63,14 @@ function ChartView({ first, can }: { first: FirstPage; can: Can }) {
     setBusy(true);
     setNotice(null);
     const input = accountInput(draft);
-    const res = draft.id === null ? await attempt(createAccountAction(input)) : await attempt(updateAccountAction(draft.id, input));
+    if (draft.id === null) return;
+    const res = await attempt(updateAccountAction(draft.id, input));
     setBusy(false);
     if (!res.ok) {
       setNotice({ kind: 'error', text: res.error });
       return;
     }
-    setNotice({ kind: 'ok', text: draft.id === null ? 'Account created.' : 'Account saved.' });
+    setNotice({ kind: 'ok', text: 'Account saved.' });
     setDraft(null);
     list.reload();
     router.refresh();
@@ -82,56 +91,18 @@ function ChartView({ first, can }: { first: FirstPage; can: Can }) {
     if (res.ok) list.reload();
   };
 
-  const set = <K extends keyof AccountDraft>(k: K, v: AccountDraft[K]) => setDraft((d) => (d === null ? d : { ...d, [k]: v }));
-  const posting = draft?.type.id === 'posting';
-
   return (
     <div className="w-full space-y-5">
       <PageHeader
         title="Chart of accounts"
         intro="Every account the books can post to. Control accounts (marked) are posted only by their sub-ledger. Once an account has postings its number, type and currency are frozen."
-        actions={can.createAccounts ? <button type="button" className={primaryClass} onClick={() => { open(blankDraft()); firstField.current?.focus(); }}>New account</button> : null}
+        actions={can.createAccounts ? <Link href="/admin/finance/accounts/new" className={primaryClass}>New account</Link> : null}
       />
       <Message notice={notice} />
 
       {draft === null ? null : (
-        <form onSubmit={(e) => void save(e)} className={`${cardClass} space-y-4`} aria-label={draft.id === null ? 'New account' : 'Edit account'}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Field id={`${uid}-no`} label="Account number">
-              <input ref={firstField} id={`${uid}-no`} value={draft.no} onChange={(e) => set('no', e.target.value)} className={`${fieldClass} font-mono`} disabled={draft.used} required autoFocus />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field id={`${uid}-name`} label="Name">
-                <input id={`${uid}-name`} value={draft.name} onChange={(e) => set('name', e.target.value)} className={fieldClass} required />
-              </Field>
-            </div>
-            <ChoicePicker label="Type" source="gl-account-types" choice={draft.type} onChoice={(c) => set('type', c ?? draft.type)} clearable={false} required disabled={draft.used} />
-            {posting ? <ChoicePicker label="Category" source="gl-account-categories" choice={draft.category} onChoice={(c) => set('category', c ?? draft.category)} clearable={false} required /> : null}
-            <ChoicePicker label="Normal balance" source="gl-normal-balances" choice={draft.normalBalance} onChoice={(c) => set('normalBalance', c ?? draft.normalBalance)} clearable={false} required disabled={draft.used} />
-            {draftIsTotal(draft) ? (
-              <div className="sm:col-span-3">
-                <Field id={`${uid}-tot`} label="Adds up" hint="Account numbers or ranges, like 1000..1999|2100">
-                  <input id={`${uid}-tot`} value={draft.totaling} onChange={(e) => set('totaling', e.target.value)} className={`${fieldClass} font-mono`} />
-                </Field>
-              </div>
-            ) : null}
-            {posting ? (
-              <>
-                <Field id={`${uid}-cur`} label="Currency" hint='"any", or one code like USD'>
-                  <input id={`${uid}-cur`} value={draft.currencyPolicy} onChange={(e) => set('currencyPolicy', e.target.value)} className={`${fieldClass} uppercase`} disabled={draft.used} />
-                </Field>
-                <ChoicePicker label="Dimensions on lines" source="gl-dimension-rules" choice={draft.dimensionRule} onChoice={(c) => set('dimensionRule', c ?? draft.dimensionRule)} clearable={false} required />
-                <div className="flex flex-col justify-end gap-2 pb-1">
-                  <label className="flex min-h-10 items-center gap-2 text-sm text-fg">
-                    <input type="checkbox" checked={draft.directPosting} onChange={(e) => set('directPosting', e.target.checked)} /> Allow direct posting
-                  </label>
-                  <label className="flex min-h-10 items-center gap-2 text-sm text-fg">
-                    <input type="checkbox" checked={draft.control} onChange={(e) => set('control', e.target.checked)} /> Control account (sub-ledger only)
-                  </label>
-                </div>
-              </>
-            ) : null}
-          </div>
+        <form onSubmit={(e) => void save(e)} className={`${cardClass} space-y-4`} aria-label="Edit account">
+          <AccountFields uid={uid} draft={draft} setDraft={setDraft} firstField={firstField} />
           {draft.used ? <p className="text-xs text-fg-muted">This account has postings: number, type, normal balance and currency are locked.</p> : null}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy} className={primaryClass}>{busy ? 'Saving…' : 'Save account'}</button>

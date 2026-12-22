@@ -12,6 +12,8 @@ import { needsComment } from '@/lib/receipt-detail';
 import { has, historyDetail, historyHeadline, historyReason, submitMessage } from '@/lib/finance-history';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, buttonClass, cardClass, dangerClass, fieldClass, money, primaryClass, today, type Notice, attempt } from './ui';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { useWhen } from '@/components/business-time';
 
 type View = Extract<Awaited<ReturnType<typeof refundDetailAction>>, { ok: true }>['data'];
@@ -68,6 +70,7 @@ function RefundDetailView({ view }: { view: View }) {
   };
 
   const s = view.status;
+  const payOpen = separationState(view.separation) === 'button';
   const canCancel = view.can.cancel && ['draft', 'pending_approval', 'approved'].includes(s);
   return (
     <div className="w-full space-y-5">
@@ -83,11 +86,12 @@ function RefundDetailView({ view }: { view: View }) {
         ))}
       </section>
 
+      {s === 'approved' && (view.can.pay || view.can.payAutomatic) && view.inFile === null ? <SeparationNote sep={view.separation} did="approved this refund" verb="pay" /> : null}
       <div className="flex flex-wrap gap-2">
         {s === 'draft' && view.can.submit ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void submit()}>Send on</button> : null}
-        {s === 'approved' && view.method.automatic && view.can.payAutomatic ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void sendMpesa()}>Pay through M-Pesa</button> : null}
+        {s === 'approved' && view.method.automatic && view.can.payAutomatic && payOpen ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void sendMpesa()}>Pay through M-Pesa</button> : null}
         {s === 'approved' && view.reversal?.ok === true && view.can.reversePayment ? <button type="button" className={primaryClass} disabled={busy} aria-expanded={panel === 'reverse'} onClick={() => setPanel('reverse')}>Reverse the customer&apos;s M-Pesa payment</button> : null}
-        {s === 'approved' && view.can.pay && view.inFile === null ? <button type="button" className={primaryClass} disabled={busy} aria-expanded={panel === 'pay'} onClick={() => setPanel('pay')}>Record payment</button> : null}
+        {s === 'approved' && view.can.pay && payOpen && view.inFile === null ? <button type="button" className={primaryClass} disabled={busy} aria-expanded={panel === 'pay'} onClick={() => setPanel('pay')}>Record payment</button> : null}
         {canCancel ? <button type="button" className={dangerClass} disabled={busy} aria-expanded={panel === 'cancel'} onClick={() => setPanel('cancel')}>Cancel refund</button> : null}
       </div>
 

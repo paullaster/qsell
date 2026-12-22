@@ -59,7 +59,7 @@ function Reader({ view, first, today }: { view: View; first: Panel; today: strin
   const [newest, setNewest] = useState(true);
   const words = statusWords(a);
   const late = isLate(a, today) || isPastDue(a, today);
-  const waiting = waitingNote(a, view.me, view.can.approve);
+  const waiting = waitingNote(a, view.me, view.can.approve, view.can.approveOwn);
   const share = shareOfOrder(a.amount, view.orderTotal);
   const left = leftOf(a);
 

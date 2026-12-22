@@ -120,6 +120,7 @@ export function LinesWorkspace<L extends LineBase>({
   importWords,
   refreshKey,
   onTotal,
+  onFlush,
 }: {
   api: LinesApi<L>;
   editable: boolean;
@@ -147,6 +148,8 @@ export function LinesWorkspace<L extends LineBase>({
   /** Changes when the document's lines were changed from outside this workspace. */
   refreshKey?: number;
   onTotal?: (total: string) => void;
+  /** Given a function that saves what is waiting to be saved and says whether all of it was kept: a screen calls it before it sends the document on. */
+  onFlush?: (flush: () => Promise<boolean>) => void;
 }) {
   const [query, setQuery] = useState('');
   const settled = useDebouncedValue(query.trim(), 350);
@@ -227,6 +230,9 @@ export function LinesWorkspace<L extends LineBase>({
     );
     return true;
   }, [api, onTotal]);
+  useEffect(() => {
+    onFlush?.(flush);
+  }, [flush, onFlush]);
   useEffect(() => {
     if (Object.keys(edits).length === 0) return undefined;
     const timer = setTimeout(() => void flush(), 900);

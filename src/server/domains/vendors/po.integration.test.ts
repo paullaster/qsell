@@ -388,6 +388,28 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       expect((await portal.load(v, id)).status).toBe('confirmed');
     });
 
+    it('puts right an order written with the wrong size for a unit, though no word or figure of it changes', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const itemTypeId = `it_am_${run}`;
+      await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
+      const productId = `prod_am_${randomUUID()}`;
+      await db.insert(schema.products).values({ id: productId, sku: `AM-${run}`.toUpperCase(), stockCode: `AMS-${run}`.toUpperCase(), name: 'Crated item', slug: `am-${randomUUID()}`, itemTypeId, price: '10', costPrice: '5', stockQuantity: 0 });
+      const [crate] = await db.insert(schema.unitsOfMeasure).values({ code: `CR${run}`.toUpperCase(), name: `Crate ${run}`, kind: 'packaging' }).returning();
+      await db.insert(schema.productUnits).values({ productId, unitId: required(crate).id, qtyPerBase: '24' });
+      const { id } = await orders.saveDraft(staff('buyer'), null, header(v, cat), [{ ...emptyPoLine(), productId, description: 'Crated item', quantity: '5', unit: `CR${run}`.toUpperCase(), unitPrice: '100' }], true);
+      // Written the way the lines screen used to write it: the crate held as one.
+      await db.update(schema.purchaseOrderLines).set({ unitSize: '1' }).where(eq(schema.purchaseOrderLines.poId, id));
+      await orders.submit(staff('buyer'), id, NO);
+      await orders.approve(staff('boss'), id);
+      await orders.send(staff('buyer'), id);
+      const got = required(await orders.get(companyId, id));
+      const same = { header: { expectedDate: got.po.expectedDate ?? '', paymentTerms: got.po.paymentTerms ?? '', deliveryTerms: got.po.deliveryTerms ?? '', notesToVendor: '', requiresAdvancePayment: got.po.requiresAdvancePayment }, lines: got.lines.map((l) => ({ id: l.id, productId, description: l.description, specification: '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxRate: l.taxRate, expectedDate: '' })), reason: 'The crate holds 24' };
+      expect(await orders.amend(staff('buyer'), id, same, false)).toEqual({ applied: true, version: 2 });
+      expect(Number(required((await orders.get(companyId, id))?.lines[0]).unitSize)).toBe(24);
+      expect(await codeOf(orders.amend(staff('buyer'), id, same, false))).toBe('NO_CHANGE');
+    });
+
     it('a smaller or later order applies at once; a refused change returns the order to where it was; nothing changed is refused', async () => {
       const v = await approvedVendor();
       const cat = await qualifiedIn(v);

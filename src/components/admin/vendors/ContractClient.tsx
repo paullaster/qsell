@@ -16,6 +16,8 @@ import {
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { CONTRACT_STATUS, emptyContractLine, type ContractLineForm } from '@/lib/vendor-contract';
 import type { Choice } from '@/lib/payment-options';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -129,15 +131,14 @@ function View({ data }: { data: Data }) {
 
       {c?.status === 'pending_approval' && data.can.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Decide">
-          {iWrote ? <p className="text-xs text-amber-700">You wrote this contract, so another person has to approve it.</p> : (
-            <>
-              <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveContractAction(c.id), 'Approved. The contract is in force.')}>Approve</button>
-              <div className="flex flex-wrap items-end gap-2">
-                <Field id={`${uid}-sb`} label="Or send it back, saying why"><input id={`${uid}-sb`} value={text} maxLength={400} onChange={(e) => setText(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-                <button type="button" className={buttonClass} disabled={busy || text.trim() === ''} onClick={() => void act(sendBackContractAction(c.id, text), 'Sent back.')}>Send back</button>
-              </div>
-            </>
-          )}
+          {data.separation === null ? null : <SeparationNote sep={data.separation} did="wrote this contract" verb="approve" />}
+          {data.separation !== null && separationState(data.separation) === 'button' ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveContractAction(c.id), 'Approved. The contract is in force.')}>Approve</button> : null}
+          {data.separation !== null && separationState(data.separation) !== 'waiting' && !(data.separation.own && !data.separation.allowed) ? (
+            <div className="flex flex-wrap items-end gap-2">
+              <Field id={`${uid}-sb`} label="Or send it back, saying why"><input id={`${uid}-sb`} value={text} maxLength={400} onChange={(e) => setText(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
+              <button type="button" className={buttonClass} disabled={busy || text.trim() === ''} onClick={() => void act(sendBackContractAction(c.id, text), 'Sent back.')}>Send back</button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

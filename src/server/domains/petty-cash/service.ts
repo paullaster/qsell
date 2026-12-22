@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -28,7 +29,8 @@ import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '@/server/domains/finance/engine';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
-import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
+import { refusalText } from '@/lib/separation';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
@@ -252,8 +254,8 @@ export class PettyCashService {
   async approveIn(tx: Tx, ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
     const v = await this.lockVoucher(tx, ctx.companyId, id);
     if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This voucher is not waiting for approval.');
-    const refusal = approvalRefusal(ctx.actor.id ?? '', v.createdBy);
-    if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal.replace('payment', 'voucher'));
+    const refusal = releasedByWorkflow(ctx) || (await isRelaxed(tx, ctx.companyId, 'petty_voucher_writer_approves')) ? null : approvalRefusal(ctx.actor.id ?? '', v.createdBy);
+    if (refusal !== null) throw new FinanceError('FOUR_EYES', refusalText('wrote this voucher', 'approve', 'petty_cash'));
     const f = await this.floatOf(tx, ctx.companyId, v.floatId);
     const amount = cents(v.amount);
     const today = businessDate(now);

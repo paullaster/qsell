@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
       (name) => [`/admin/settings/${name}`, `/admin/settings/sales/${name}`],
     );
     settings.push(['/admin/finance/advances/rules', '/admin/settings/finance/advance-payments']);
+    settings.push(['/admin/vendors/payment-rules', '/admin/settings/finance/payment-voucher']);
     const reports: [string, string][] = [
       ['/admin/finance/trial-balance', '/admin/reports/trial-balance'],
       ['/admin/finance/receivables/ageing', '/admin/reports/receivables-ageing'],

@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -128,7 +130,10 @@ export async function bankChangesAction() {
       canPermission('vendor_bank:approve_change'),
       canPermission('vendors:view_documents'),
     ]);
-    return { rows, me: ctx.actor.id, can: { callback: canCall, approve: canApprove, viewDocuments: canOpen } };
+    const me = ctx.actor.id;
+    // Each change waiting for approval says whether the person asking may approve it: they may not if they asked for it or recorded the call-back, unless the company allows it or a workflow decides.
+    const withSeparation = await Promise.all(rows.map(async (r) => ({ ...r, separation: await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'bank_change_same_person', own: me !== null && (r.callbackBy === me || r.proposedBy === me), step: 'bank_change.approve', documentId: r.id }) })));
+    return { rows: withSeparation, me, can: { callback: canCall, approve: canApprove, viewDocuments: canOpen } };
   });
 }
 

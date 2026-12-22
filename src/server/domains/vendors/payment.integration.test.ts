@@ -232,6 +232,74 @@ describe.skipIf(!has(url))('vendor payments (database)', () => {
     });
   });
 
+  describe('the third person who pays', () => {
+    const base = { rfqRequiredAbove: '', amendmentTolerancePercent: '0' };
+    it('is not asked for until the company enters a value, and not at all when the company lets the writer pay', async () => {
+      const b = await booked();
+      const v = await approvedVoucher(b.v.vendorId, transfer, [alloc(b.pinv.id, '464')]);
+      expect((await voucher(v.id)).needsThree).toBe(false);
+      await c.purchaseOrders.saveSettings(staff('admin'), { ...base, paymentThreeEyesAbove: '400' });
+      await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: true, threeAbove: '400' });
+      try {
+        const b2 = await booked();
+        const lone = await approvedVoucher(b2.v.vendorId, transfer, [alloc(b2.pinv.id, '464')]);
+        expect((await voucher(lone.id)).needsThree).toBe(false);
+        expect(await codeOf(c.vendorPayments.pay(staff('boss'), lone.id, { reference: 'LONE-1', paidOn: TODAY }))).toBe('OK');
+      } finally {
+        await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: false, threeAbove: '0' });
+      }
+      expect(await codeOf(c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: false, threeAbove: '-5' }))).toBe('INVALID');
+    });
+
+    it('lets a voucher approved earlier be paid once the company switches the rule off', async () => {
+      await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: false, threeAbove: '400' });
+      try {
+        const b = await booked();
+        const v = await approvedVoucher(b.v.vendorId, transfer, [alloc(b.pinv.id, '464')]);
+        expect((await voucher(v.id)).needsThree).toBe(true);
+        expect(await codeOf(c.vendorPayments.pay(staff('clerk'), v.id, { reference: 'LATE-1', paidOn: TODAY }))).toBe('THREE_PEOPLE');
+        await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: true });
+        expect(await codeOf(c.vendorPayments.pay(staff('clerk'), v.id, { reference: 'LATE-1', paidOn: TODAY }))).toBe('OK');
+        expect(await voucher(v.id)).toMatchObject({ status: 'paid', needsThree: false });
+      } finally {
+        await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: false, threeAbove: '0' });
+      }
+    });
+
+    it('goes to the release workflow where one is set up: held until its approver decides, refused if they refuse', async () => {
+      const actor = { type: 'user' as const, id: 'wf-test' };
+      const reason = { code: 'POLICY_CHANGE' };
+      const mk = async (label: string) => required((await db.insert(schema.users).values({ email: `${label}-${randomUUID()}@example.test`, passwordHash: 'x', name: label, role: 'manager' }).returning())[0]).id;
+      const [releaser, approver] = await Promise.all([mk('releaser'), mk('approver')]);
+      await c.approvalConfig.saveProfile(companyId, { userId: releaser, limits: [] }, actor, reason);
+      await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: false, threeAbove: '400' });
+      try {
+        const run = async (decide: 'approve' | 'reject') => {
+          const b = await booked();
+          const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Release test', trigger: 'vendor.payment_release' }, actor);
+          await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field: 'vendor.id', value: b.v.vendorId }, steps: [{ sequence: 1, name: 'Release', approver: { type: 'user', userId: releaser } }] } as never, actor);
+          await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+          const { id } = await c.vendorPayments.saveDraft(staff('clerk'), null, voucherHeader(b.v.vendorId, transfer), [alloc(b.pinv.id, '464')]);
+          await c.vendorPayments.submit(staff('clerk'), id);
+          await c.vendorPayments.approve(staff(approver), id);
+          expect((await voucher(id)).needsThree).toBe(true);
+          expect(await codeOf(c.vendorPayments.pay(staff('till'), id, { reference: `REL-${decide}`, paidOn: TODAY }))).toBe('USE_APPROVALS');
+          const entry = required((await c.approvals.forDocument(companyId, 'vendor_payment_release', id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+          if (decide === 'approve') await db.transaction(async (tx) => await c.approvals.approve(entry.id, releaser, null, tx));
+          else await db.transaction(async (tx) => await c.approvals.reject(entry.id, releaser, { reasonCode: 'OTHER', comment: 'Not this week' }, tx));
+          return id;
+        };
+        const released = await run('approve');
+        expect((await voucher(released)).needsThree).toBe(false);
+        expect(await codeOf(c.vendorPayments.pay(staff('till'), released, { reference: 'REL-OK', paidOn: TODAY }))).toBe('OK');
+        const refused = await run('reject');
+        expect(await codeOf(c.vendorPayments.pay(staff('till'), refused, { reference: 'REL-NO', paidOn: TODAY }))).toBe('RELEASE_REFUSED');
+      } finally {
+        await c.paymentTerms.saveApproval(staff('admin'), { writerMayApprove: false, writerMayPay: false, threeAbove: '0' });
+      }
+    });
+  });
+
   describe('writing a voucher', () => {
     it('is for open invoices of a vendor within what is open, with a way of paying set up for vendors', async () => {
       const b = await booked();
@@ -255,6 +323,21 @@ describe.skipIf(!has(url))('vendor payments (database)', () => {
       // Editing the first one frees and re-takes its own claim.
       await c.vendorPayments.saveDraft(staff('clerk'), first.id, h, [alloc(b.pinv.id, '464')]);
       expect((await voucher(first.id)).amount).toBe('464.00');
+    });
+
+    it('is approved by the person who prepared it only when the company allows that', async () => {
+      const b = await booked();
+      const { id } = await c.vendorPayments.saveDraft(staff('clerk'), null, voucherHeader(b.v.vendorId, transfer), [alloc(b.pinv.id, '464')]);
+      await c.vendorPayments.submit(staff('clerk'), id);
+      expect(await codeOf(c.vendorPayments.approve(staff('clerk'), id))).toBe('FOUR_EYES');
+      await c.paymentTerms.saveApproval(staff('boss'), { writerMayApprove: true });
+      try {
+        const { number } = await c.vendorPayments.approve(staff('clerk'), id);
+        expect(number).toMatch(/^VPV-/);
+        expect(await voucher(id)).toMatchObject({ status: 'approved', approvedBy: 'clerk', createdBy: 'clerk' });
+      } finally {
+        await c.paymentTerms.saveApproval(staff('boss'), { writerMayApprove: false });
+      }
     });
 
     it('is approved by another person, gets its number then, and fixes the vendor’s bank account', async () => {
@@ -335,7 +418,7 @@ describe.skipIf(!has(url))('vendor payments (database)', () => {
       expect(await codeOf(c.vendorPayments.pay(staff('till'), v.id, { reference: 'T1', paidOn: TODAY }))).toBe('DESTINATION_CHANGED');
       await db.update(schema.vendorBankAccounts).set({ status: 'active' }).where(eq(schema.vendorBankAccounts.id, required(vb).id));
       expect(await codeOf(c.vendorPayments.pay(staff('till'), v.id, { reference: 'T1', paidOn: TODAY }))).toBe('OK');
-      await c.purchaseOrders.saveSettings(staff('admin'), { rfqRequiredAbove: '', amendmentTolerancePercent: '0', paymentThreeEyesAbove: '100000' });
+      await c.purchaseOrders.saveSettings(staff('admin'), { rfqRequiredAbove: '', amendmentTolerancePercent: '0', paymentThreeEyesAbove: '0' });
     });
 
     it('holds a flagged payment for three people: a large payment to a new vendor, or a bank account another vendor also uses, unless the rule is off', async () => {

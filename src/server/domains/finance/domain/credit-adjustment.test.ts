@@ -9,7 +9,7 @@ describe('credit adjustment rules', () => {
   });
 
   it('the person who asked can never be the one who decides', () => {
-    expect(canDecide({ requestedBy: 'a', decidedBy: 'a' })).toContain('cannot be the one');
+    expect(canDecide({ requestedBy: 'a', decidedBy: 'a' })).toContain('another person must decide it');
     expect(canDecide({ requestedBy: 'a', decidedBy: null })).toContain('Sign in');
     expect(canDecide({ requestedBy: 'a', decidedBy: 'b' })).toBeNull();
   });

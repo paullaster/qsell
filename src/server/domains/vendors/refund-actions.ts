@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { separationOf } from '@/server/domains/controls/separation';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -43,7 +45,8 @@ export async function refundAction(refundId: string) {
   return await run('payment_vouchers:read', { surface: 'vendor_refunds', action: 'view' }, async (ctx) => {
     const found = await getContainer().vendorRefunds.get(ctx.companyId, id(refundId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That refund does not exist.');
-    return { ...found, can: await flags(), me: ctx.actor.id, today: businessDate() };
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'vendor_refund_writer_books', own: found.refund.createdBy !== null && found.refund.createdBy === ctx.actor.id, step: 'vendor_refund.book', documentId: found.refund.id });
+    return { ...found, can: await flags(), me: ctx.actor.id, today: businessDate(), separation };
   });
 }
 

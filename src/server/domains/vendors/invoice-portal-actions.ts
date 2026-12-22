@@ -2,17 +2,8 @@
 
 import { getContainer } from '@/server/di/container';
 import { portal } from './portal-runner';
-import { ProfileError } from './profile-service';
-import type { DeliveryNoteForm, InvoiceHeaderForm, InvoiceLineForm } from '@/lib/supplier-invoice';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const idOf = (value: unknown): string => {
-  if (typeof value !== 'string' || !UUID.test(value)) throw new ProfileError('NOT_FOUND', 'That invoice does not exist.');
-  return value;
-};
-const str = (value: unknown, max = 500): string => (typeof value === 'string' ? value.slice(0, max) : '');
-const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
-const list = (value: unknown, max: number): unknown[] => (Array.isArray(value) ? value.slice(0, max) : []);
+import { INVOICE_IMPORT_MAX } from './invoice-lines-service';
+import { UUID, headerOf, idOf, lineFormsOf, list, notesOf, obj, pageOf, rowOf, selectorOf, str } from './invoice-action-input';
 
 export async function vendorInvoicesAction(before: { createdAt: string; id: string } | null = null) {
   return await portal('invoice_list', async (me) => {
@@ -26,7 +17,7 @@ export async function invoiceableOrdersAction() {
 }
 
 export async function vendorInvoiceAction(invoiceId: string) {
-  return await portal('invoice_view', async (me) => await getContainer().invoicePortal.load(me, idOf(invoiceId)));
+  return await portal('invoice_view', async (me) => await getContainer().invoicePortal.view(me, idOf(invoiceId)));
 }
 
 export async function startInvoiceAction(poId: string, vendorInvoiceNo: string) {
@@ -38,15 +29,40 @@ export async function startInvoiceFromUblAction(xml: string) {
   return await portal('invoice_start_ubl', async (me) => await getContainer().edi.startInvoice(me, me.companyId, str(xml, 1_000_001)), 'vendor_submit');
 }
 
-export async function saveInvoiceAction(invoiceId: string, input: unknown) {
+/** Saves the header, the delivery notes and the scan. The lines save themselves, a page at a time. */
+export async function saveInvoiceDetailsAction(invoiceId: string, input: unknown) {
   return await portal('invoice_save', async (me) => {
     const x = obj(input);
-    const h = obj(x.header);
-    const header: InvoiceHeaderForm = { vendorInvoiceNo: str(h.vendorInvoiceNo, 60), invoiceDate: str(h.invoiceDate, 12), dueDate: str(h.dueDate, 12), notes: str(h.notes, 1100), declaration: h.declaration === true, etimsInvoiceNo: str(h.etimsInvoiceNo, 60), etimsVerificationUrl: str(h.etimsVerificationUrl, 320) };
-    const lines: InvoiceLineForm[] = list(x.lines, 200).map((l) => ({ poLineId: str(obj(l).poLineId, 40), quantity: str(obj(l).quantity, 20), unitPrice: str(obj(l).unitPrice, 20) }));
-    const deliveryNotes: DeliveryNoteForm[] = list(x.deliveryNotes, 30).map((n) => ({ noteNo: str(obj(n).noteNo, 60), noteDate: str(obj(n).noteDate, 12), fileId: str(obj(n).fileId, 40) }));
-    return await getContainer().invoicePortal.save(me, idOf(invoiceId), { header, lines, deliveryNotes, invoiceFileId: str(x.invoiceFileId, 40) });
+    await getContainer().invoicePortal.saveDetails(me, idOf(invoiceId), { header: headerOf(x.header), deliveryNotes: notesOf(x.deliveryNotes), invoiceFileId: str(x.invoiceFileId, 40) });
   });
+}
+
+export async function invoiceLinesAction(invoiceId: string, q: unknown) {
+  return await portal('invoice_lines', async (me) => await getContainer().invoiceLines.page(me, idOf(invoiceId), pageOf(q)));
+}
+
+export async function invoiceSummaryAction(invoiceId: string) {
+  return await portal('invoice_summary', async (me) => await getContainer().invoiceLines.summary(me, idOf(invoiceId)));
+}
+
+export async function saveInvoiceLinesAction(invoiceId: string, lines: unknown) {
+  return await portal('invoice_lines_save', async (me) => await getContainer().invoiceLines.save(me, idOf(invoiceId), lineFormsOf(lines, 500)));
+}
+
+export async function importInvoiceRowsAction(invoiceId: string, rows: unknown) {
+  return await portal('invoice_lines_import', async (me) => await getContainer().invoiceLines.importRows(me, idOf(invoiceId), list(rows, INVOICE_IMPORT_MAX).map(rowOf)));
+}
+
+export async function addInvoiceOpenLinesAction(invoiceId: string) {
+  return await portal('invoice_lines_add', async (me) => await getContainer().invoiceLines.addOpen(me, idOf(invoiceId)));
+}
+
+export async function changeInvoiceLinesAction(invoiceId: string, s: unknown, mode: unknown) {
+  return await portal('invoice_lines_change', async (me) => await getContainer().invoiceLines.change(me, idOf(invoiceId), selectorOf(s), { mode: mode === 'order_price' ? 'order_price' : 'all_room' }));
+}
+
+export async function removeInvoiceLinesAction(invoiceId: string, s: unknown) {
+  return await portal('invoice_lines_remove', async (me) => await getContainer().invoiceLines.remove(me, idOf(invoiceId), selectorOf(s)));
 }
 
 export async function submitInvoiceAction(invoiceId: string) {

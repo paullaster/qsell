@@ -2,23 +2,26 @@
 
 import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
-import { use, useId, useImperativeHandle, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
+import { use, useEffect, useId, useImperativeHandle, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { approveRgnAction, cancelRgnDraftAction, postRgnAction, removeRgnFileAction, reverseRgnAction, saveRgnAction, sendBackRgnAction, type rgnAction } from '@/server/domains/vendors/rgn-actions';
+import { approveRgnAction, cancelRgnDraftAction, fillRgnFromNoticeAction, postDeliveryAction, postRgnAction, removeRgnFileAction, reverseRgnAction, rgnSummaryAction, saveRgnHeaderAction, sendBackRgnAction, type rgnAction } from '@/server/domains/vendors/rgn-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { LANDED_KINDS, LANDED_METHODS, LANDED_STATUS } from '@/lib/landed-cost';
-import { acceptedOf, countedInWords, DISPOSITION_WORDS, RGN_STATUS, type RgnHeaderForm } from '@/lib/rgn';
-import { reviewDelivery, reviewLine, type Finding } from '@/lib/rgn-review';
-import { suggestExpiry } from '@/lib/lots';
-import { addScanned, scanTarget } from '@/lib/scan-lines';
-import type { BarcodeHit } from '@/lib/barcodes';
-import { ScanBox } from '@/components/admin/item-card/ScanBox';
+import { RGN_STATUS, type RgnHeaderForm } from '@/lib/rgn';
+import { reviewDelivery, type Finding } from '@/lib/rgn-review';
+import { RgnLinesClient } from './RgnLinesClient';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 const FINDING_TONE: Record<Finding['level'], string> = { blocked: 'text-red-600 dark:text-red-400', approval: 'text-amber-700 dark:text-amber-400', note: 'text-fg' };
+interface Review {
+  counted: number;
+  refused: number;
+  attention: number;
+  findings: { text: string; level: Finding['level'] }[];
+}
 
 type View = Extract<Awaited<ReturnType<typeof rgnAction>>, { ok: true }>['data'];
 type Result = { ok: true } | { ok: false; error: string };
@@ -30,7 +33,7 @@ export function RgnEditorClient({ viewPromise }: { viewPromise: ReturnType<typeo
 
 /** The shared parts of one delivery written for several orders on one worksheet: one header, one place, and a way for the worksheet to save each order's note. */
 export interface EditorHandle {
-  save: (root: string | null) => Promise<{ id: string } | 'skip' | null>;
+  save: (root: string | null) => Promise<{ id: string } | null>;
 }
 export interface EditorGroup {
   header: RgnHeaderForm;
@@ -54,17 +57,15 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   const [ownHeader, setOwnHeader] = useState<RgnHeaderForm>(view.form);
   const f = group?.header ?? ownHeader;
   const setF = group === undefined ? setOwnHeader : group.setHeader;
-  const [rows, setRows] = useState(() => view.lines.map((l) => ({ ...l, stamps: l.stamps.map((x, k) => ({ ...x, key: k })) })));
-  const [nextStamp, setNextStamp] = useState(1000);
   // The place the goods go into: the one chosen here, else the company's usual one. Its bin mode decides whether a bin and a batch are asked for.
   const [ownPlace, setOwnPlace] = useState<Choice | null>(() => (view.form.locationId === '' || view.place === null ? null : { id: view.place.id, label: view.place.label, meta: { binMode: view.place.binMode } }));
   const place = group === undefined ? ownPlace : group.place;
   const setPlace = group === undefined ? setOwnPlace : group.setPlace;
   const placeId = place?.id ?? view.place?.id ?? '';
+  const [counted, setCounted] = useState(0);
+  const [review, setReview] = useState<Review | null>(null);
+  const [linesKey, setLinesKey] = useState(0);
   const binsOn = view.ledgerOn && (place === null ? view.place?.binMode : place.meta?.binMode) !== undefined && (place === null ? view.place?.binMode : place.meta?.binMode) !== 'off';
-  // With no unit chosen, goods are counted in the unit the order line is in (the item's own unit unless the line is in a case or pack).
-  const unitOf = (l: (typeof rows)[number]) => l.units.find((u) => u.id === l.unitId) ?? l.units.find((u) => Number(u.size) === Number(l.unitSize)) ?? l.units[0];
-  const sizeOf = (l: (typeof rows)[number]): number => Number(unitOf(l)?.size ?? '1');
   const [busy, setBusy] = useState(false);
   const posted = useSearchParams().get('posted') === '1';
   const [notice, setNotice] = useState<Notice>(posted ? { kind: 'ok', text: 'Posted. The accepted goods are in stock.' } : null);
@@ -73,37 +74,20 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   const [reversing, setReversing] = useState(false);
   const [reason, setReason] = useState('');
   const state = RGN_STATUS[view.status] ?? { label: view.status, tone: 'gray' as const };
-  const reasonLabel = (id: string): Choice | null => {
-    const r = view.reasons.find((x) => x.code === id);
-    return r === undefined ? null : { id: r.code, label: r.name };
-  };
   const [charges, setCharges] = useState(() => view.charges.listed.map((c, n) => ({ ...c, key: n })));
   const [nextCharge, setNextCharge] = useState(view.charges.listed.length);
   const patchCharge = (key: number, p: Partial<(typeof charges)[number]>) => setCharges((all) => all.map((c) => (c.key === key ? { ...c, ...p } : c)));
   const [sendingBack, setSendingBack] = useState(false);
   const [why, setWhy] = useState('');
-  // What the company's rules say about the lines as they stand, worked out here only to tell the person early; the server decides at posting.
-  const delivery = reviewDelivery({ temperatureC: f.temperatureC === undefined || f.temperatureC.trim() === '' || !Number.isFinite(Number(f.temperatureC)) ? null : Number(f.temperatureC), temperatureLimitC: view.rules.temperatureLimitC, anyRefused: rows.some((r) => Number(r.rejected) > 0), photoRequired: view.rules.photoRequired, attachments: view.attachments.length });
-  const findings: Finding[] = rows.flatMap((l) => {
-    const delivered = Number(l.delivered);
-    if (l.delivered.trim() === '' || !(delivered > 0) || view.blind) return [];
-    const size = sizeOf(l);
-    const reason = view.reasons.find((x) => x.code === l.rejectReason);
-    return reviewLine({ description: l.description, unit: l.unit, ordered: Number(l.ordered), received: Number(l.received), cancelled: 0, delivered: delivered * size, rejected: Number(l.rejected === '' ? '0' : l.rejected) * size, held: Number(l.held === '' ? '0' : l.held) * size, refusedGoes: DISPOSITION_WORDS[reason?.disposition ?? 'return'].goes, tolerancePercent: l.figures.overPercent, overAction: view.rules.overDeliveryAction, expiresOn: l.expiresOn === '' ? null : l.expiresOn, minShelfLifeDays: l.figures.minShelfLifeDays, today: view.today });
-  });
-  const patch = (id: string, p: Partial<(typeof rows)[number]>) => setRows((r) => r.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  // A scan adds what the code stands for to the "Arrived" figure of the one order line of that item (a carton code adds a whole carton).
-  const scanned = (hit: BarcodeHit): string | null => {
-    const target = scanTarget(rows, hit.productId);
-    if (target.kind === 'none') return `${hit.name} is not on this order.`;
-    if (target.kind === 'many') return `${hit.name} is on ${String(target.count)} lines of this order. Fill in the line you mean.`;
-    const line = rows.find((x) => x.id === target.id);
-    const size = line === undefined ? 1 : sizeOf(line);
-    setRows((all) => all.map((x) => (x.id === target.id ? { ...x, delivered: addScanned(x.delivered, hit.qtyPerBase / size) } : x)));
-    return `Added ${String(hit.qtyPerBase)} of ${hit.name}${hit.unitCode === null ? '' : ` (one ${hit.unitCode})`} to what arrived.`;
-  };
-  const batched = (l: (typeof rows)[number]): boolean => l.tracking !== 'none';
-  const data = () => rows.filter((r) => r.delivered.trim() !== '').map((r) => ({ poLineId: r.id, delivered: r.delivered, rejected: r.rejected, rejectReason: r.rejectReason, held: r.held, inBond: r.inBond, stamps: r.stamps, unitId: r.unitId, binId: binsOn ? r.binId : '', lotCode: batched(r) ? r.lotCode : '', madeOn: batched(r) ? r.madeOn : '', expiresOn: batched(r) ? r.expiresOn : '', supplierLot: batched(r) ? r.supplierLot : '' }));
+  // What the company's rules say about the delivery as it stands; the lines are checked on the server, a page at a time, and summed up here.
+  const delivery = reviewDelivery({ temperatureC: f.temperatureC === undefined || f.temperatureC.trim() === '' || !Number.isFinite(Number(f.temperatureC)) ? null : Number(f.temperatureC), temperatureLimitC: view.rules.temperatureLimitC, anyRefused: (review?.refused ?? 0) > 0, photoRequired: view.rules.photoRequired, attachments: view.attachments.length });
+  const findings: Finding[] = (review?.findings ?? []).map((x) => ({ kind: 'over', level: x.level, text: x.text }));
+  useEffect(() => {
+    if (noteId === null || !draft) return undefined;
+    let current = true;
+    void rgnSummaryAction(noteId).then((r) => { if (current && r.ok) setReview(r.data as Review); });
+    return () => { current = false; };
+  }, [noteId, draft, counted]);
 
   const act = async (call: Promise<Result>, done: string): Promise<boolean> => {
     setBusy(true);
@@ -121,7 +105,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   const save = async (leave: boolean): Promise<string | null> => {
     setBusy(true);
     setNotice(null);
-    const res = await attempt(saveRgnAction(noteId, view.po.id, { ...f, locationId: place?.id ?? '' }, data(), view.id === null ? view.groupId : null, charges.map((c) => ({ kind: c.kind, description: c.description, reference: c.reference, amount: c.amount, method: c.method }))));
+    const res = await attempt(saveRgnHeaderAction(noteId, view.po.id, { ...f, locationId: place?.id ?? '' }, noteId === null ? view.groupId : null, charges.map((c) => ({ kind: c.kind, description: c.description, reference: c.reference, amount: c.amount, method: c.method }))));
     setBusy(false);
     if (!res.ok) {
       setNotice({ kind: 'error', text: res.error });
@@ -135,10 +119,9 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   };
   useImperativeHandle(group?.handle, () => ({
     save: async (root: string | null) => {
-      if (rows.every((r) => r.delivered.trim() === '')) return 'skip' as const;
       setBusy(true);
       setNotice(null);
-      const res = await attempt(saveRgnAction(noteId, view.po.id, { ...f, locationId: place?.id ?? '' }, data(), noteId === null ? root : null, charges.map((c) => ({ kind: c.kind, description: c.description, reference: c.reference, amount: c.amount, method: c.method }))));
+      const res = await attempt(saveRgnHeaderAction(noteId, view.po.id, { ...f, locationId: place?.id ?? '' }, noteId === null ? root : null, charges.map((c) => ({ kind: c.kind, description: c.description, reference: c.reference, amount: c.amount, method: c.method }))));
       setBusy(false);
       if (!res.ok) {
         setNotice({ kind: 'error', text: res.error });
@@ -198,10 +181,19 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
             {view.asns.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span>Delivery note {a.deliveryNoteNo}{a.expectedOn === null ? '' : `, expected ${a.expectedOn}`}{a.vehicle === null ? '' : `, ${a.vehicle}`}</span>
-                <button type="button" className={buttonClass} onClick={() => {
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => {
                   setF((p) => ({ ...p, deliveryNoteNo: a.deliveryNoteNo, vehicle: a.vehicle ?? p.vehicle }));
-                  if (!view.blind) setRows((all) => all.map((x) => { const l = a.lines.find((y) => y.poLineId === x.id); return l === undefined ? x : { ...x, unitId: '', delivered: String(Number(l.quantity)), ...(l.lotCode === null ? {} : { lotCode: l.lotCode }), ...(l.expiresOn === null ? {} : { expiresOn: l.expiresOn }) }; }));
-                }}>{view.blind ? 'Use its delivery note number' : 'Fill in from this notice'}</button>
+                  if (view.blind || noteId === null) return;
+                  setBusy(true);
+                  void attempt(fillRgnFromNoticeAction(noteId, a.id)).then((r) => {
+                    setBusy(false);
+                    if (!r.ok) setNotice({ kind: 'error', text: r.error });
+                    else {
+                      setNotice({ kind: 'ok', text: `${String(r.data.filled)} lines filled in from the notice.` });
+                      setLinesKey((n) => n + 1);
+                    }
+                  });
+                }}>{view.blind || noteId === null ? 'Use its delivery note number' : 'Fill in from this notice'}</button>
               </li>
             ))}
           </ul>
@@ -224,7 +216,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
           <Field id={`${uid}-vh`} label="Vehicle or driver (optional)"><input id={`${uid}-vh`} value={f.vehicle} onChange={(e) => setF((p) => ({ ...p, vehicle: e.target.value }))} className={fieldClass} disabled={!draft} maxLength={80} autoComplete="off" /></Field>
           {view.ledgerOn ? (
             <div className="sm:col-span-2">
-              <ChoicePicker label="Goods go into" source="receiving-locations" choice={place} onChoice={(c) => { setPlace(c); setRows((r) => r.map((x) => ({ ...x, binId: '', binLabel: '' }))); }} placeholder={view.place === null ? 'The usual place' : `${view.place.label} (the usual place)`} clearable disabled={!draft} />
+              <ChoicePicker label="Goods go into" source="receiving-locations" choice={place} onChoice={(c) => setPlace(c)} placeholder={view.place === null ? 'The usual place' : `${view.place.label} (the usual place)`} clearable disabled={!draft} />
             </div>
           ) : null}
           {view.rules.coldChain || (f.temperatureC ?? '') !== '' || (f.sealNo ?? '') !== '' ? (
@@ -239,75 +231,14 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
 
       <section className={`${cardClass} space-y-3`} aria-label="What arrived">
         <h3 className="text-sm font-bold text-fg-strong">What arrived</h3>
-        <p className="text-xs text-fg-muted">Fill in only the lines that arrived. What you refuse does not go into stock; say why.</p>
-        {draft ? <ScanBox label="Scan what arrived" disabled={busy} onHit={scanned} /> : null}
-        {rows.map((l, i) => (
-          <fieldset key={l.id} className="grid grid-cols-2 gap-3 rounded-lg border border-line p-3 sm:grid-cols-4" disabled={!draft}>
-            <legend className="px-1 text-sm font-semibold text-fg-strong">{i + 1}. {l.description}</legend>
-            {view.blind ? (
-              <p className="col-span-2 text-xs text-fg-muted sm:col-span-4">Unit <span className="font-semibold text-fg">{l.unit}</span>{l.productId === null ? ' · not a stock item' : ''}</p>
-            ) : (
-              <div role="table" aria-label={`${l.description}: ordered and received`} className="col-span-2 grid grid-cols-4 gap-x-3 gap-y-0.5 text-xs sm:col-span-4">
-                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Ordered</span>
-                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Unit</span>
-                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Received so far</span>
-                <span role="columnheader" className="text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Still to come</span>
-                <span role="cell" className="tabular-nums text-fg">{l.ordered}</span>
-                <span role="cell" className="text-fg">{l.unit}</span>
-                <span role="cell" className="tabular-nums text-fg">{l.received}</span>
-                <span role="cell" className="tabular-nums text-fg">{l.toCome}</span>
-                {l.productId === null ? <span className="col-span-4 text-fg-muted">Not a stock item</span> : null}
-              </div>
-            )}
-            <Field id={`${uid}-d${String(i)}`} label="Arrived"><input id={`${uid}-d${String(i)}`} inputMode="decimal" value={l.delivered} onChange={(e) => patch(l.id, { delivered: e.target.value })} className={fieldClass} /></Field>
-            <Field id={`${uid}-x${String(i)}`} label="Refused"><input id={`${uid}-x${String(i)}`} inputMode="decimal" value={l.rejected} onChange={(e) => patch(l.id, { rejected: e.target.value })} className={fieldClass} /></Field>
-            {l.units.length > 1 ? (
-              <div className="col-span-2">
-                <ChoicePicker label="Counted in" source="receiving-units" filters={{ product: l.productId ?? '' }} choice={{ id: unitOf(l)?.id ?? '', label: unitOf(l)?.name ?? l.unit }} onChoice={(c) => patch(l.id, { unitId: c?.id ?? '' })} disabled={!draft} />
-                {countedInWords(l.delivered, sizeOf(l), unitOf(l)?.name ?? '', l.units[0]?.name ?? l.unit) === null ? null : <p className="mt-1 text-xs text-fg-muted" aria-live="polite">{countedInWords(l.delivered, sizeOf(l), unitOf(l)?.name ?? '', l.units[0]?.name ?? l.unit)}</p>}
-              </div>
-            ) : null}
-            <div className="col-span-2"><ChoicePicker label="Why refused" source="rgn-reject-reasons" choice={reasonLabel(l.rejectReason)} onChoice={(c) => patch(l.id, { rejectReason: c?.id ?? '' })} placeholder="Only if you refused some" disabled={!draft || l.rejected.trim() === ''} /></div>
-            {view.rules.canHold && l.productId !== null ? (
-              <div className="col-span-2">
-                <Field id={`${uid}-h${String(i)}`} label="Hold for inspection" hint="Goes to the quarantine place, not for sale until released."><input id={`${uid}-h${String(i)}`} inputMode="decimal" value={l.held} onChange={(e) => patch(l.id, { held: e.target.value })} className={fieldClass} /></Field>
-              </div>
-            ) : null}
-            {l.productId !== null && (draft || l.stamps.length > 0) ? (
-              <details className="col-span-2 sm:col-span-4" open={l.stamps.length > 0}>
-                <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium text-fg">Excise stamps that came with these goods{l.stamps.length === 0 ? ' (optional)' : ''}</summary>
-                <div className="space-y-2">
-                  {l.stamps.map((s, n) => (
-                    <div key={s.key} className="grid grid-cols-3 gap-2" role="group" aria-label={`Stamp range ${String(n + 1)} of ${l.description}`}>
-                      <Field id={`${uid}-sp${String(i)}-${String(n)}`} label="Series"><input id={`${uid}-sp${String(i)}-${String(n)}`} value={s.prefix} onChange={(e) => patch(l.id, { stamps: l.stamps.map((x, k) => (k === n ? { ...x, prefix: e.target.value } : x)) })} className={fieldClass} maxLength={10} autoComplete="off" disabled={!draft} /></Field>
-                      <Field id={`${uid}-sf${String(i)}-${String(n)}`} label="First serial"><input id={`${uid}-sf${String(i)}-${String(n)}`} inputMode="numeric" value={s.from} onChange={(e) => patch(l.id, { stamps: l.stamps.map((x, k) => (k === n ? { ...x, from: e.target.value } : x)) })} className={fieldClass} disabled={!draft} /></Field>
-                      <Field id={`${uid}-st${String(i)}-${String(n)}`} label="Last serial"><input id={`${uid}-st${String(i)}-${String(n)}`} inputMode="numeric" value={s.to} onChange={(e) => patch(l.id, { stamps: l.stamps.map((x, k) => (k === n ? { ...x, to: e.target.value } : x)) })} className={fieldClass} disabled={!draft} /></Field>
-                    </div>
-                  ))}
-                  {draft ? <button type="button" className={buttonClass} onClick={() => { patch(l.id, { stamps: [...l.stamps, { prefix: '', from: '', to: '', key: nextStamp }] }); setNextStamp((k) => k + 1); }}>Add a range of stamps</button> : null}
-                </div>
-              </details>
-            ) : null}
-            {view.rules.bonded && l.productId !== null ? (
-              <label className="col-span-2 flex min-h-10 items-center gap-3 text-sm text-fg sm:col-span-4">
-                <input type="checkbox" checked={l.inBond} disabled={!draft} onChange={(e) => patch(l.id, { inBond: e.target.checked, ...(e.target.checked ? { binId: '', binLabel: '' } : {}) })} />
-                <span>Under duty suspension: put into the bonded place, not for sale until it is moved out</span>
-              </label>
-            ) : null}
-            {binsOn && l.productId !== null && !l.inBond ? (
-              <div className="col-span-2 sm:col-span-4"><ChoicePicker label="Put into bin" source="receiving-bins" filters={{ location: placeId, for: 'putaway' }} choice={l.binId === '' ? null : { id: l.binId, label: l.binLabel }} onChoice={(c) => patch(l.id, { binId: c?.id ?? '', binLabel: c?.label ?? '' })} placeholder="Left empty, the put-away rules choose" clearable disabled={!draft} /></div>
-            ) : null}
-            {batched(l) ? (
-              <div className="col-span-2 grid grid-cols-2 gap-3 border-t border-line pt-3 sm:col-span-4 sm:grid-cols-4" role="group" aria-label={`Batch of ${l.description}`}>
-                <Field id={`${uid}-b${String(i)}`} label="Batch number" hint="As printed on the goods."><input id={`${uid}-b${String(i)}`} value={l.lotCode} onChange={(e) => patch(l.id, { lotCode: e.target.value })} className={fieldClass} maxLength={40} autoComplete="off" /></Field>
-                <Field id={`${uid}-m${String(i)}`} label="Made on (optional)"><input id={`${uid}-m${String(i)}`} type="date" value={l.madeOn} onChange={(e) => patch(l.id, { madeOn: e.target.value, ...(l.expiresOn === '' ? { expiresOn: suggestExpiry(e.target.value, l.shelfLifeDays) ?? '' } : {}) })} className={fieldClass} /></Field>
-                <Field id={`${uid}-e${String(i)}`} label={l.tracking === 'lot_expiry' ? 'Expires on' : 'Expires on (optional)'} hint={l.shelfLifeDays === null ? undefined : `Keeps ${String(l.shelfLifeDays)} days from the day it was made.`}><input id={`${uid}-e${String(i)}`} type="date" value={l.expiresOn} onChange={(e) => patch(l.id, { expiresOn: e.target.value })} className={fieldClass} /></Field>
-                <Field id={`${uid}-s${String(i)}`} label="Vendor’s batch (optional)"><input id={`${uid}-s${String(i)}`} value={l.supplierLot} onChange={(e) => patch(l.id, { supplierLot: e.target.value })} className={fieldClass} maxLength={60} autoComplete="off" /></Field>
-              </div>
-            ) : null}
-            {l.delivered.trim() === '' ? null : <p className="col-span-2 text-sm text-fg sm:col-span-4" aria-live="polite">Accepted: <span className="font-semibold">{`${String(acceptedOf(l))}${unitOf(l) === undefined || sizeOf(l) === 1 ? '' : ` ${unitOf(l)?.name ?? ''}`}`}</span></p>}
-          </fieldset>
-        ))}
+        {noteId === null ? (
+          <p className="text-sm text-fg-muted">{group === undefined ? 'Write the delivery note number above and start counting. The lines of the order come next, and every count is kept as it is typed.' : `${view.openLines.toLocaleString('en-KE')} lines of this order expect goods. They are listed once the delivery is started.`}</p>
+        ) : (
+          <>
+            {draft ? <p className="text-xs text-fg-muted">Count only the lines that arrived. What you refuse does not go into stock; say why.</p> : null}
+            <RgnLinesClient ctx={{ noteId, editable: draft, blind: view.blind, reasons: view.reasons.map((r) => ({ code: r.code, name: r.name })), binsOn, placeId, canHold: view.rules.canHold, bonded: view.rules.bonded, refreshKey: linesKey, onCounted: (n) => setCounted(Number(n)) }} />
+          </>
+        )}
       </section>
 
       {view.id === null && !view.rules.photoRequired ? null : (
@@ -352,8 +283,9 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       {group !== undefined ? null : <section className={`${cardClass} space-y-2`} aria-label="Actions">
         {draft ? (
           <div className="flex flex-wrap gap-2">
-            {view.can.create ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void save(true)}>Save draft</button> : null}
-            {view.can.post ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void post()}>Post the note</button> : null}
+            {view.can.create ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void save(true)}>{noteId === null ? 'Start counting' : 'Save draft'}</button> : null}
+            {view.can.post && noteId !== null && view.sameDelivery.length > 0 && view.groupId !== null ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(postDeliveryAction(view.groupId ?? '').then((r) => (r.ok ? { ok: true as const } : r)), 'The whole delivery is posted.')}>Post the whole delivery</button> : null}
+            {view.can.post && noteId !== null ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void post()}>Post the note</button> : null}
             {view.id !== null && view.can.create ? <InlineConfirm label="Cancel this draft note" action="Cancel the draft" confirm="Yes, cancel it" busy={busy} onConfirm={() => void act(cancelRgnDraftAction(view.id ?? ''), 'The draft is cancelled.').then((ok) => { if (ok) router.push('/admin/vendors/receipts'); })} /> : null}
           </div>
         ) : null}

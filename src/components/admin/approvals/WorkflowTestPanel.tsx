@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from 'react';
 import { simulateAction, type SimulationView } from '@/server/kernel/approvals/actions';
-import { triggerByCode } from '@/server/kernel/approvals/domain/triggers';
+import { PICK_SOURCES, pickOf, triggerByCode } from '@/server/kernel/approvals/domain/triggers';
 import type { WorkflowDefinition } from '@/server/kernel/approvals/domain/types';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { attempt } from '@/components/ui/screen-kit';
@@ -21,6 +21,8 @@ export function WorkflowTestPanel({ triggerCode, def }: { triggerCode: string; d
   const [requester, setRequester] = useState<Choice | null>(null);
   const [branch, setBranch] = useState<Choice | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  // What a chosen record is called, so the picker shows its name while the example keeps its id.
+  const [named, setNamed] = useState<Record<string, string>>({});
   const [onlyDraft, setOnlyDraft] = useState(true);
   const [result, setResult] = useState<SimulationView | null>(null);
   const [message, setMessage] = useState<Message>(null);
@@ -56,8 +58,24 @@ export function WorkflowTestPanel({ triggerCode, def }: { triggerCode: string; d
           </div>
           <ChoicePicker label="Requested by" source="approval-users" choice={requester} onChoice={setRequester} placeholder="Choose a person…" required />
           <ChoicePicker label="Branch" source="approval-branches" choice={branch} onChoice={setBranch} placeholder="Not specified" />
-          {extra.map((f) =>
-            f.type === 'boolean' ? (
+          {extra.map((f) => {
+            const pick = pickOf(f.path);
+            if (pick !== null) {
+              return (
+                <ChoicePicker
+                  key={f.path}
+                  label={f.label}
+                  source={PICK_SOURCES[pick]}
+                  choice={has(values[f.path]) ? { id: orElse(values[f.path], ''), label: named[f.path] ?? orElse(values[f.path], '') } : null}
+                  onChoice={(c) => {
+                    setValues({ ...values, [f.path]: c?.id ?? '' });
+                    setNamed({ ...named, [f.path]: c?.label ?? '' });
+                  }}
+                  placeholder="Not set"
+                />
+              );
+            }
+            return f.type === 'boolean' ? (
               <ChoicePicker
                 key={f.path}
                 label={f.label}
@@ -73,8 +91,8 @@ export function WorkflowTestPanel({ triggerCode, def }: { triggerCode: string; d
                 </label>
                 <input id={`${uid}-${f.path}`} type={f.type === 'number' ? 'number' : 'text'} value={values[f.path] ?? ''} onChange={(e) => setValues({ ...values, [f.path]: e.target.value })} className={fieldClass} />
               </div>
-            ),
-          )}
+            );
+          })}
         </div>
         <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
           <input type="checkbox" className="size-4" checked={onlyDraft} onChange={(e) => setOnlyDraft(e.target.checked)} />

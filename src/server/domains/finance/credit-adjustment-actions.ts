@@ -7,6 +7,9 @@ import { FinanceError } from './errors';
 import type { AdjustmentInput } from './receivables/credit-adjustment-service';
 import type { CreditAdjustmentKind, CreditAdjustmentStatus } from '@/server/db/drizzle/schema';
 
+import { separationOf } from '@/server/domains/controls/separation';
+import { separationState } from '@/lib/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
 import { has } from '@/lib/values';
 
 const fin = () => getContainer().finance;
@@ -87,7 +90,10 @@ export async function creditAdjustmentDetailAction(id: string) {
     const a = d.a;
     const name = (x: string | null) => (has(x) ? (d.actors[x] ?? x) : null);
     const mine = ctx.actor.id;
+    // The person who asked may decide it themselves only where the company has allowed that.
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'receivables', control: 'credit_adjustment_requester_decides', own: a.requestedBy === mine });
     return {
+      separation,
       id: a.id,
       number: a.number,
       kind: a.kind,
@@ -103,7 +109,8 @@ export async function creditAdjustmentDetailAction(id: string) {
       decidedAt: a.decidedAt ? a.decidedAt.toISOString() : null,
       events: d.events.map((e) => ({ id: String(e.id), event: e.event, from: e.fromStatus, to: e.toStatus, reasonCode: e.reasonCode, reasonText: e.reasonText, by: name(e.actorId) ?? e.actorType, surface: (e.origin as { surface?: string }).surface ?? null, permission: (e.origin as { permissionUsed?: string }).permissionUsed ?? null, at: e.createdAt.toISOString(), data: e.data })),
       can: {
-        decide: d.capabilities.decide && a.requestedBy !== mine && (await canPermission('credit_adjustments:decide')),
+        decide: d.capabilities.decide && separationState(separation) === 'button' && (await canPermission('credit_adjustments:decide')),
+        decideAllowed: d.capabilities.decide && (await canPermission('credit_adjustments:decide')),
         cancel: d.capabilities.cancel && (await canPermission('credit_adjustments:cancel')),
       },
     };

@@ -151,7 +151,7 @@ describe.skipIf(!has(url))('stock transfer actions (database)', () => {
       await ok(a.requestStockTransferAction(id));
       expect((await detail(id)).approvalRequired).toBe(true);
       expect(await words(a.shipStockTransferAction(id, undefined))).toContain('second person to approve');
-      expect(await words(a.approveStockTransferAction(id))).toContain('Someone other than');
+      expect(await words(a.approveStockTransferAction(id))).toContain('You asked for this transfer, so another person must approve it');
       asUser = 'user-b';
       await ok(a.approveStockTransferAction(id));
       asUser = 'user-a';

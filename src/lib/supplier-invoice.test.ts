@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TOLERANCES,
   approvalSeparation,
+  invoiceSteps,
+  joinParts,
+  separationParts,
   canRecall,
   checkDeliveryNote,
   checkInvoiceHeader,
@@ -145,5 +148,47 @@ describe('eTIMS details on a supplier invoice', () => {
     expect(etimsRefusal(0, true, {})).toBeNull();
     expect(etimsRefusal(1600, true, { etimsInvoiceNo: ' ' })).toMatch(/eTIMS invoice number/);
     expect(etimsRefusal(1600, true, { etimsInvoiceNo: 'KRA-1234' })).toBeNull();
+  });
+});
+
+describe('the path an invoice follows on our side', () => {
+  const words = (state: Parameters<typeof invoiceSteps>[0]) => invoiceSteps(state)?.map((s) => `${s.label}:${s.state}`);
+
+  it('shows what is done, where it stands and what is still to come', () => {
+    expect(words('submitted')).toEqual(['Picked up:current', 'Goods linked:next', 'Checked:next', 'Approved:next', 'Booked:next']);
+    expect(words('received')).toEqual(['Picked up:done', 'Goods linked:current', 'Checked:next', 'Approved:next', 'Booked:next']);
+    expect(words('rgn_linked')).toEqual(['Picked up:done', 'Goods linked:done', 'Checked:current', 'Approved:next', 'Booked:next']);
+    expect(words('matched')?.[3]).toBe('Approved:current');
+    expect(words('pending_approval')?.[3]).toBe('Approved:current');
+    expect(words('approved')?.[4]).toBe('Booked:current');
+    expect(words('posted')?.every((s) => s.endsWith(':done'))).toBe(true);
+  });
+
+  it('has no path for an invoice that was returned, refused or closed', () => {
+    for (const state of ['returned', 'rejected', 'closed', 'draft'] as const) expect(invoiceSteps(state)).toBeNull();
+  });
+});
+
+describe('what keeps a person from approving an invoice', () => {
+  const inv = { linkedBy: 'u1', matchedBy: 'u1', enteredBy: 'u1' };
+
+  it('names each thing the person did, and joins them in words', () => {
+    expect(separationParts('u1', inv, { linker: false, enterer: false })).toEqual(['linked', 'checked', 'recorded for the vendor']);
+    expect(joinParts(['linked', 'checked', 'recorded for the vendor'])).toBe('linked, checked and recorded for the vendor');
+    expect(joinParts(['linked', 'checked'])).toBe('linked and checked');
+    expect(joinParts(['recorded for the vendor'])).toBe('recorded for the vendor');
+    expect(separationParts('u1', { linkedBy: 'u1', matchedBy: 'u2', enteredBy: null }, { linker: false, enterer: false })).toEqual(['linked']);
+  });
+
+  it('leaves out what the company has allowed, and a different person is never stopped', () => {
+    expect(separationParts('u1', inv, { linker: true, enterer: false })).toEqual(['recorded for the vendor']);
+    expect(separationParts('u1', inv, { linker: true, enterer: true })).toEqual([]);
+    expect(separationParts('u9', inv, { linker: false, enterer: false })).toEqual([]);
+  });
+
+  it('says in the refusal how to change the rule', () => {
+    expect(approvalSeparation('u1', 'u1', null)).toContain('Settings, Purchases, Approval');
+    expect(approvalSeparation('u1', 'u1', null)).toContain('approval workflow');
+    expect(approvalSeparation('u1', null, null, 'u1')).toContain('recorded this invoice for the vendor');
   });
 });

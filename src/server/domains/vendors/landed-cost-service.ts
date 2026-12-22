@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { landedCostEvents, landedCostLines, landedCosts, products, purchaseOrderLines, rgnLines, rgns, unitsOfMeasure, users, vendors } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
@@ -7,6 +9,7 @@ import { fromCents, toCents } from '@/lib/vendor-payment';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
@@ -90,10 +93,12 @@ export class LandedCostService {
   }
 
   async post(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string; capitalisedCents: number }> {
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'landed_cost.post', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     return await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'This charge was already posted or cancelled.');
-      if (r.createdBy !== null && r.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to post this charge: you wrote it.');
+      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'landed_cost_writer_posts'))) throw new FinanceError('FOUR_EYES', refusalText('entered this charge', 'post', 'purchasing'));
+      await consumeStep(tx, via, ctx.actor.id);
       const lines = await this.eligibleLines(tx, r.rgnId);
       if (lines.length === 0) throw new FinanceError('NO_STOCK_LINES', 'This note has no stock lines left to add the charge to.');
       const weights = lines.map((l) => shareWeight(r.method, { quantity: l.quantity, unitCost: Number(l.unitCost), weightKg: l.weightKg, volumeLitres: l.volumeLitres }));

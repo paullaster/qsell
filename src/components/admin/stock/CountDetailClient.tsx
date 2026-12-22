@@ -35,6 +35,8 @@ import { COUNT_STATE_WORDS, isCountState } from '@/lib/stock-documents';
 import { addScanned, scanTarget } from '@/lib/scan-lines';
 import { ScanBox } from '@/components/admin/item-card/ScanBox';
 import { figure } from '@/lib/item-card';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import type { Choice } from '@/lib/payment-options';
 
 const MODE_WORDS: Record<string, string> = {
@@ -386,7 +388,8 @@ function Detail({ c }: { c: CountDetail }) {
               : 'Posting changes the stock to what was counted.'}
           </p>
           <div className="flex flex-wrap gap-2">
-            {c.needsApproval && c.state === 'counted' && c.may.approve ? (
+            {c.needsApproval && c.state === 'counted' && c.may.approve ? <SeparationNote sep={c.separation} did="took part in this count" verb="approve" className="text-xs text-amber-700" /> : null}
+            {c.needsApproval && c.state === 'counted' && c.may.approve && separationState(c.separation) === 'button' ? (
               <button
                 type="button"
                 className={primaryClass}

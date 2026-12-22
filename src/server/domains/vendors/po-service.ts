@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   glAccounts, vendorContractLines, vendorContracts, procurementCategories, products, purchaseOrderAmendments, purchaseOrderEvents, purchaseOrderLines, purchaseOrderVersions, purchaseOrders, rfqAwards, rfqLines, rfqQuoteLines, rfqQuotes, productUnits, rfqs, taxCategories, unitsOfMeasure, users, vendorAdvancePayments, vendorBankAccounts, vendorLedgerEntries, vendorPaymentVouchers, vendorSettings, vendors,
@@ -10,7 +12,8 @@ import { has, trimToNull } from '@/lib/values';
 import { amendmentNeedsApproval, checkPoHeader, checkPoLine, describeChanges, grossCents, lineAmounts, orderTotals, percentFromAmount, toMoney, type PoHeaderForm, type PoLineForm, type Snapshot } from '@/lib/purchase-order';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import { businessDate } from '@/server/kernel/numbering/business-date';
-import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
+import { refusalText } from '@/lib/separation';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import { callOffProblems, type CallOffLine } from '@/lib/vendor-contract';
 import { toCents } from '@/lib/vendor-payment';
 import { contractUsage } from './contract-support';
@@ -77,7 +80,7 @@ export class PurchaseOrderService {
       invoicePriceTolerancePercent: s?.invoicePriceTolerancePercent ?? '2',
       invoicePriceToleranceAmount: s?.invoicePriceToleranceAmount ?? '100',
       invoiceQuantityTolerancePercent: s?.invoiceQuantityTolerancePercent ?? '0',
-      paymentThreeEyesAbove: s?.paymentThreeEyesAbove ?? '100000',
+      paymentThreeEyesAbove: s?.paymentThreeEyesAbove ?? '0',
       paymentEvidenceAbove: s?.paymentEvidenceAbove ?? '0',
       paymentDuplicateDays: String(s?.paymentDuplicateDays ?? 30),
       watchDuplicateWindowDays: String(s?.watchDuplicateWindowDays ?? 7),
@@ -123,7 +126,7 @@ export class PurchaseOrderService {
     const qtyPct = percent(input.invoiceQuantityTolerancePercent, '0', 'The invoice quantity tolerance');
     const amountText = (input.invoicePriceToleranceAmount ?? '').trim() === '' ? '100' : (input.invoicePriceToleranceAmount ?? '').trim();
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(amountText)) throw new FinanceError('INVALID', 'The invoice price tolerance amount is an amount, like 100.');
-    const threeText = (input.paymentThreeEyesAbove ?? '').trim() === '' ? '100000' : (input.paymentThreeEyesAbove ?? '').trim();
+    const threeText = (input.paymentThreeEyesAbove ?? '').trim() === '' ? '0' : (input.paymentThreeEyesAbove ?? '').trim();
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(threeText)) throw new FinanceError('INVALID', 'The value from which a payment needs three people is an amount, like 100000, or 0 for never.');
     const evidenceText = (input.paymentEvidenceAbove ?? '').trim() === '' ? '0' : (input.paymentEvidenceAbove ?? '').trim();
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(evidenceText)) throw new FinanceError('INVALID', 'The value from which a payment needs a supporting document is an amount, like 50000, or 0 for never.');
@@ -235,7 +238,7 @@ export class PurchaseOrderService {
    * that is not a stock item), the packaging unit's size for a case or pack. A unit that is none of the item's is left at 1; receiving
    * then refuses it, as before.
    */
-  private async unitSizes(tx: Tx, lines: PoLineForm[]): Promise<string[]> {
+  async unitSizes(tx: Tx, lines: PoLineForm[]): Promise<string[]> {
     const productIds = [...new Set(lines.flatMap((l) => (has(l.productId) ? [l.productId] : [])))];
     if (productIds.length === 0) return lines.map(() => '1');
     const own = await tx.select({ id: products.id, code: unitsOfMeasure.code, name: unitsOfMeasure.name, symbol: unitsOfMeasure.symbol }).from(products).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(inArray(products.id, productIds));
@@ -519,7 +522,7 @@ export class PurchaseOrderService {
   async approveIn(tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0], ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
     const po = await this.lock(tx, ctx.companyId, id);
     if (po.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This order is not waiting for approval.');
-    if (po.createdBy === ctx.actor.id && !(await this.writerMayApprove(tx, ctx.companyId))) throw new FinanceError('FOUR_EYES', 'You wrote this order, so someone else must approve it.');
+    if (po.createdBy === ctx.actor.id && !releasedByWorkflow(ctx) && !(await this.writerMayApprove(tx, ctx.companyId))) throw new FinanceError('FOUR_EYES', refusalText('wrote this order', 'approve', 'purchasing'));
     const number = po.number ?? (await this.numbering.assign('purchase_order', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'purchase_order', id } }, tx)).number;
     await tx.update(purchaseOrders).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(purchaseOrders.id, id));
     const lines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.position));
@@ -673,7 +676,12 @@ export class PurchaseOrderService {
         requiresAdvancePayment: input.header.requiresAdvancePayment,
         lines: resolved.map((l) => ({ description: l.description.trim(), quantity: l.quantity.trim(), unit: l.unit.trim(), unitPrice: l.unitPrice.trim(), discountPercent: l.discountPercent.trim() === '' ? '0' : l.discountPercent.trim(), taxRate: l.taxRate.trim() === '' ? '0' : l.taxRate.trim(), expectedDate: trimToNull(l.expectedDate) })),
       };
-      if (describeChanges(before, after).length === 0 && trimToNull(input.header.notesToVendor) === po.notesToVendor) throw new FinanceError('NO_CHANGE', 'Nothing changed.');
+      // An order written with the wrong size for a unit (a crate kept as one piece) is put right by an amendment even when no word or figure of it changes.
+      const sizeCorrected = resolved.some((l) => {
+        const mine = l.id === undefined ? undefined : lines.find((x) => x.id === l.id);
+        return mine !== undefined && Math.abs(Number(mine.unitSize) - Number(l.unitSize ?? '1')) > 1e-9;
+      });
+      if (describeChanges(before, after).length === 0 && trimToNull(input.header.notesToVendor) === po.notesToVendor && !sizeCorrected) throw new FinanceError('NO_CHANGE', 'Nothing changed.');
       const needs = amendmentNeedsApproval(before, after, Number(settings.amendmentTolerancePercent));
       const proposed = { header: input.header, lines: resolved, snapshot: after, previousStatus: po.status };
       const [open] = await tx.select({ id: purchaseOrderAmendments.id }).from(purchaseOrderAmendments).where(and(eq(purchaseOrderAmendments.poId, id), eq(purchaseOrderAmendments.status, 'pending_approval')));
@@ -729,11 +737,13 @@ export class PurchaseOrderService {
   async decideAmendment(ctx: FinanceContext, amendmentId: string, approve: boolean, note: string, now: Date = new Date()): Promise<void> {
     const text = trimToNull(note);
     if (!approve && !has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say why the change is refused.');
+    const via = approve ? await gateStep(this.db, { companyId: ctx.companyId, step: 'po.amend', documentId: amendmentId, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m)) : ({ state: 'fixed' } as const);
     const result = await this.db.transaction(async (tx) => {
       const [a] = await tx.select({ a: purchaseOrderAmendments, companyId: purchaseOrders.companyId }).from(purchaseOrderAmendments).innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderAmendments.poId)).where(eq(purchaseOrderAmendments.id, amendmentId)).for('update', { of: purchaseOrderAmendments });
       if (a?.companyId !== ctx.companyId) throw new FinanceError('NOT_FOUND', 'That change does not exist.');
       if (a.a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'That change is not waiting for a decision.');
-      if (a.a.proposedBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'You proposed this change, so someone else must decide it.');
+      if (a.a.proposedBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'po_amendment_proposer_decides'))) throw new FinanceError('FOUR_EYES', refusalText('proposed this change', 'decide', 'purchasing'));
+      await consumeStep(tx, via, ctx.actor.id);
       const po = await this.lock(tx, ctx.companyId, a.a.poId);
       const previous = (a.a.proposed.previousStatus as PurchaseOrderStatus | undefined) ?? 'approved';
       if (!approve) {

@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
+import { vendorApprovals } from '@/server/domains/vendors/approval-gate';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -102,7 +104,9 @@ export async function pettyVoucherAction(voucherId: string | null, floatId: stri
     const wanted = found?.voucher.floatId ?? (floatId === null ? null : id(floatId));
     const float = wanted === null ? null : ((await container.pettyCash.floats(ctx.companyId, businessDate())).find((f) => f.id === wanted) ?? null);
     const attachments = await Promise.all((found?.attachments ?? []).map(async (a) => ({ ...a, url: await container.media.deliveryUrlById(a.mediaAssetId).catch(() => null) })));
-    return { found: found === null ? null : { ...found, attachments }, float, can: await flags(), me: ctx.actor.id, today: businessDate() };
+    const held = found !== null && (await vendorApprovals.heldSet(drizzleDb, ctx.companyId, 'petty_cash_voucher', [found.voucher.id])).has(found.voucher.id);
+    const separation = found === null ? null : await separationOf(drizzleDb, ctx.companyId, { concern: 'petty_cash', control: 'petty_voucher_writer_approves', own: found.voucher.createdBy !== null && found.voucher.createdBy === ctx.actor.id, workflow: held ? 'held' : 'none' });
+    return { found: found === null ? null : { ...found, attachments }, float, can: await flags(), me: ctx.actor.id, today: businessDate(), separation };
   });
 }
 

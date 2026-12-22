@@ -31,7 +31,7 @@ test.describe('payment runs', () => {
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
     await expect(page.getByText('Waiting for approval').first()).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: /^Approve \d+$/ }).dispatchEvent('click');
-    await expect(page.getByText('You prepared this payment, so another person has to approve it.')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/You prepared this payment, so another person (approves|must approve) it\./)).toBeVisible({ timeout: 60_000 });
 
     invoiceTool('approve-run', runId);
     await page.reload();

@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { generateRefundFileAction, type listRefundFilesAction, type refundFileCandidatesAction } from '@/server/domains/finance/refund-file-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { REFUND_FILE_STATUS, statusInfo } from '@/lib/finance-statuses';
-import { fileProblem, ownApprovals, pickedTotal, toggleAll, toggleOne } from '@/lib/refund-file-form';
+import { blockedPicks, fileProblem, pickedTotal, toggleAll, toggleOne } from '@/lib/refund-file-form';
 import type { Choice } from '@/lib/payment-options';
+import { SEPARATION_PLACES, WORKFLOWS_PLACE } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, money, primaryClass, today, type Notice } from './ui';
 import { useDate } from '@/components/business-time';
 
@@ -33,7 +34,7 @@ function RefundFilesView({ files, candidates }: { files: Files; candidates: Cand
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
-  const mine = ownApprovals(rows, picked, candidates?.me ?? null);
+  const { blocked: mine, waiting } = blockedPicks(rows, picked);
   const make = async (e: React.SyntheticEvent) => {
     e.preventDefault();
     const problem = fileProblem({ methodId: method?.id ?? null, formatId: format?.id ?? null, picked: picked.size, executionDate: when, today: today() });
@@ -78,7 +79,12 @@ function RefundFilesView({ files, candidates }: { files: Files; candidates: Cand
                 </ul>
               </fieldset>
               <p className="text-sm" aria-live="polite"><strong>{picked.size}</strong> chosen · total <strong>{pickedTotal(rows, picked)}</strong></p>
-              {mine.length > 0 ? <p role="alert" className="text-sm text-red-700">You approved {mine.length === 1 ? 'one of these' : `${String(mine.length)} of these`}, so you cannot also send {mine.length === 1 ? 'it' : 'them'} to the bank. Untick {mine.length === 1 ? 'it' : 'them'}; someone else makes the file.</p> : null}
+              {mine.length > 0 ? (
+                <p role="alert" className="text-sm text-red-700">
+                  You approved {mine.length === 1 ? 'one of these' : `${String(mine.length)} of these`}, so another person sends {mine.length === 1 ? 'it' : 'them'} to the bank. Untick {mine.length === 1 ? 'it' : 'them'}, or turn that rule off under <Link href={SEPARATION_PLACES.receivables.href} className="font-semibold underline">{SEPARATION_PLACES.receivables.words}</Link>, or set up who sends them under <Link href={WORKFLOWS_PLACE.href} className="font-semibold underline">{WORKFLOWS_PLACE.words}</Link>.
+                </p>
+              ) : null}
+              {waiting.length > 0 ? <p role="status" className="text-sm text-fg-muted">{waiting.length === 1 ? 'One of these is' : `${String(waiting.length)} of these are`} waiting for the approvers in the Approvals inbox. Untick {waiting.length === 1 ? 'it' : 'them'} until they agree.</p> : null}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <ChoicePicker label="Pay from" source="refund-file-methods" choice={method} onChoice={setMethod} clearable={false} required placeholder="Choose the bank…" />
                 <ChoicePicker label="File format" source="refund-file-formats" choice={format} onChoice={setFormat} clearable={false} required />

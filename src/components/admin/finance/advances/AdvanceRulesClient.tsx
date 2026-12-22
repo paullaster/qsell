@@ -27,6 +27,7 @@ function Rules({ view }: { view: View }) {
   const [days, setDays] = useState(String(r.retireDays));
   const [block, setBlock] = useState(String(r.blockDays));
   const [mode, setMode] = useState<ApprovalMode>(r.approvalMode);
+  const [own, setOwn] = useState(r.writerMayApprove);
   const [prepaid, setPrepaid] = useState<Choice | null>(r.prepaidAccountId === null ? null : { id: r.prepaidAccountId, label: r.prepaidAccountLabel ?? '' });
   const [capital, setCapital] = useState<Choice | null>(r.capitalAccountId === null ? null : { id: r.capitalAccountId, label: r.capitalAccountLabel ?? '' });
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ function Rules({ view }: { view: View }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
-          const res = await attempt(saveAdvanceRulesAction({ accountId: account?.id ?? '', salaryLimit: salary, expenseLimit: expense, retireDays: days, blockDays: block, approvalMode: mode, prepaidAccountId: prepaid?.id ?? '', capitalAccountId: capital?.id ?? '' }));
+          const res = await attempt(saveAdvanceRulesAction({ accountId: account?.id ?? '', salaryLimit: salary, expenseLimit: expense, retireDays: days, blockDays: block, approvalMode: mode, writerMayApprove: own, prepaidAccountId: prepaid?.id ?? '', capitalAccountId: capital?.id ?? '' }));
           setBusy(false);
           if (!res.ok) { setNotice({ kind: 'error', text: res.error }); return; }
           setNotice({ kind: 'ok', text: 'Saved.' });
@@ -51,6 +52,13 @@ function Rules({ view }: { view: View }) {
         <div>
           <SegmentedChoice label="How an advance is approved" value={mode} options={APPROVAL_MODES.map((m) => ({ value: m.value, label: m.label }))} onChange={setMode} disabled={!can} />
           <p className="mt-1.5 text-sm text-fg-muted">{APPROVAL_MODES.find((m) => m.value === mode)?.hint} Who approves, and in what order, is set under Approvals, where advances and payment vouchers each have their own workflow.</p>
+          <label htmlFor={`${uid}-own`} className="mt-3 flex min-h-10 items-start gap-2 text-sm text-fg-strong">
+            <input id={`${uid}-own`} type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} disabled={!can} className="mt-0.5 h-5 w-5" />
+            <span>
+              The person who wrote an advance may also approve it
+              <span className="mt-1 block text-xs text-fg-muted">Only if their role lets them approve advances. Left off, someone else must approve every advance. A business run by one person will want it on.</span>
+            </span>
+          </label>
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div className="md:col-span-2">

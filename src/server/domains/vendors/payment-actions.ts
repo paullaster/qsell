@@ -82,7 +82,7 @@ export async function paymentAction(voucherId: string | null, fromInvoiceId: str
       documents,
       today: businessDate(),
       thresholdCents: threshold,
-      can: { create, approve, release, reverse, apply, onAccount, overrideDuplicate },
+      can: { create, approve, release, reverse, apply, onAccount, overrideDuplicate, approveOwn: (await container.paymentTerms.accounts(ctx.companyId)).writerMayApprove },
       me,
     };
   });

@@ -1,8 +1,24 @@
+import { STEP_TRIGGERS } from './step-triggers';
+
 export interface TriggerField {
   path: string;
   label: string;
   type: 'number' | 'text' | 'boolean';
 }
+
+/** The fields whose value is a record of the company (a vendor, a customer, a currency, a branch, a member of staff): chosen from its list, never typed. */
+export type FieldPick = 'vendor' | 'customer' | 'currency' | 'branch' | 'staff';
+const FIELD_PICKS: Record<string, FieldPick> = {
+  'vendor.id': 'vendor',
+  'customer.id': 'customer',
+  currency: 'currency',
+  branchId: 'branch',
+  requestedBy: 'staff',
+  'payee.id': 'staff',
+};
+export const pickOf = (path: string): FieldPick | null => FIELD_PICKS[path] ?? null;
+/** The lookup each kind of record is chosen from, under the approvals permission. */
+export const PICK_SOURCES: Record<FieldPick, string> = { vendor: 'approval-vendors', customer: 'approval-customers', currency: 'approval-currencies', branch: 'approval-branches', staff: 'approval-users' };
 
 export interface TriggerDefinition {
   code: string;
@@ -193,6 +209,20 @@ export const TRIGGERS: TriggerDefinition[] = [
     ],
   },
   {
+    code: 'vendor.payment_release',
+    module: 'vendors',
+    documentKind: 'vendor_payment_release',
+    label: 'Approved payment ready to be paid',
+    fields: [
+      ...common,
+      { path: 'vendor.id', label: 'Vendor', type: 'text' },
+      { path: 'payee.type', label: 'Kind of payee, when not a supplier (employee, authority, custodian, other)', type: 'text' },
+      { path: 'voucherKind', label: 'What it pays (invoices, on account, advance)', type: 'text' },
+      { path: 'methodKind', label: 'How it is paid (cash, mobile money, bank, cheque)', type: 'text' },
+      { path: 'currency', label: 'Currency', type: 'text' },
+    ],
+  },
+  {
     code: 'vendor.advance_payment',
     module: 'vendors',
     documentKind: 'vendor_advance',
@@ -318,6 +348,7 @@ export const DOCUMENT_KIND_LABELS: Record<string, string> = {
   vendor_po: 'Purchase orders',
   vendor_invoice: 'Supplier invoices',
   vendor_payment: 'Vendor payments',
+  vendor_payment_release: 'Payment releases',
   vendor_advance: 'Advance payments',
   petty_cash_voucher: 'Petty cash vouchers',
 };
@@ -328,6 +359,9 @@ export const MODULE_LABELS: Record<string, string> = {
   inventory: 'Inventory',
   vendors: 'Vendors and payables',
 };
+
+// The steps one person takes and another approves (see step-triggers.ts) join the list.
+TRIGGERS.push(...STEP_TRIGGERS.map(({ code, module, documentKind, label, fields }) => ({ code, module, documentKind, label, fields })));
 
 export function triggerByCode(code: string): TriggerDefinition | undefined {
   return TRIGGERS.find((t) => t.code === code);

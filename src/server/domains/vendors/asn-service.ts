@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { poAsnLines, poAsns, purchaseOrderLines, purchaseOrders } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
@@ -67,7 +67,7 @@ export class AsnService {
 
   /** The vendor's open notices for one of its orders. */
   async openForVendor(vendorId: string, poId: string) {
-    const rows = await this.db.select().from(poAsns).where(and(eq(poAsns.vendorId, vendorId), eq(poAsns.poId, poId), eq(poAsns.status, 'open'))).orderBy(asc(poAsns.createdAt));
+    const rows = await this.db.select().from(poAsns).where(and(eq(poAsns.vendorId, vendorId), eq(poAsns.poId, poId), eq(poAsns.status, 'open'))).orderBy(desc(poAsns.createdAt));
     return rows.map((a) => ({ id: a.id, deliveryNoteNo: a.deliveryNoteNo, expectedOn: a.expectedOn, shipsOn: a.shipsOn, vehicle: a.vehicle }));
   }
 

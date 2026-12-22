@@ -11,6 +11,7 @@ import { has, historyDetail, historyHeadline, historyReason } from '@/lib/financ
 import { needsComment } from '@/lib/receipt-detail';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, money, primaryClass, type Notice } from './ui';
+import { SeparationNote } from '@/components/ui/SeparationNote';
 import { useWhen } from '@/components/business-time';
 
 type View = Extract<Awaited<ReturnType<typeof creditAdjustmentDetailAction>>, { ok: true }>['data'];
@@ -64,6 +65,7 @@ function CreditAdjustmentView({ view }: { view: View }) {
         ))}
       </section>
 
+      {view.can.decideAllowed ? <SeparationNote sep={view.separation} did="asked for this adjustment" verb="decide" /> : null}
       <div className="flex flex-wrap gap-2">
         {view.can.decide ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void approve()}>Approve</button> : null}
         {view.can.decide ? <button type="button" className={dangerClass} disabled={busy} aria-expanded={panel === 'reject'} onClick={() => setPanel('reject')}>Turn down…</button> : null}

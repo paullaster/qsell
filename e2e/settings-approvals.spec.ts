@@ -52,7 +52,8 @@ test.describe('approvals', () => {
     await open(page, '/admin/settings/approvals/workflows', 'Approval workflows');
     await noNativeSelect(page);
     const form = page.getByRole('form', { name: 'New workflow' });
-    await clickUntilVisible(page.getByRole('button', { name: 'New workflow' }), form);
+    await clickUntilVisible(page.getByRole('link', { name: 'New workflow' }), form);
+    await expect(page).toHaveURL(/\/workflows\/new$/);
     await form.getByLabel('Name').fill(`E2E ${code}`);
     await form.getByLabel('Code').fill(code);
     await form.getByRole('button', { name: 'Create and design' }).click();

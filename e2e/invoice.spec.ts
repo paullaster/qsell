@@ -14,12 +14,14 @@ async function vendorSends(page: Page, invoiceNo: string, orderNumber: string, d
   await page.getByRole('button', { name: `Invoice order ${orderNumber}` }).dispatchEvent('click');
   await expect(page.getByRole('heading', { name: `Invoice ${invoiceNo}`, level: 2 })).toBeVisible({ timeout: 60_000 });
   await noHorizontalScroll(page);
-  if (price !== '') await page.getByLabel(/^Price per /).fill(price);
+  // The lines come a page at a time, with the unit in a column of its own.
+  await expect(page.getByLabel(/^Your price: /).locator('visible=true').first()).toBeVisible({ timeout: 60_000 });
+  if (price !== '') await page.getByLabel(/^Your price: /).locator('visible=true').first().fill(price);
   await page.getByLabel('Choose the file').setInputFiles({ name: 'invoice.pdf', ...PDF });
   await expect(page.getByRole('link', { name: 'invoice.pdf' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Add a delivery note' }).click();
   await page.getByLabel('Delivery note number').fill(deliveryNote);
-  await page.getByLabel('Signed copy').setInputFiles({ name: 'dn.pdf', ...PDF });
+  await page.getByLabel('Choose the signed copy').setInputFiles({ name: 'dn.pdf', ...PDF });
   await expect(page.getByRole('link', { name: 'dn.pdf' })).toBeVisible({ timeout: 30_000 });
   await page.getByLabel('I confirm that this invoice is for goods and services that were delivered.').check();
   await page.getByRole('button', { name: 'Send invoice' }).dispatchEvent('click');
@@ -47,12 +49,12 @@ test.describe('supplier invoices', () => {
       await expect(page.getByRole('heading', { name: /^Invoice SINV-\d{4}-\d{5} from /, level: 2 })).toBeVisible({ timeout: 60_000 });
       await noHorizontalScroll(page);
       await page.getByRole('button', { name: 'Pick up this invoice' }).dispatchEvent('click');
-      await page.getByRole('button', { name: 'Link automatically' }).dispatchEvent('click');
+      await page.getByRole('button', { name: 'Link the goods that arrived' }).dispatchEvent('click');
       await expect(page.getByRole('button', { name: 'Run the check' })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Run the check' }).dispatchEvent('click');
       await expect(page.getByRole('button', { name: 'Send for approval' })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
-      await expect(page.getByText('You linked or checked this invoice, so another person has to approve it.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/You linked and checked this invoice, so another person decides it\./)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
       // The vendor can no longer take it back.
@@ -94,7 +96,7 @@ test.describe('supplier invoices', () => {
       await page.getByRole('link', { name: new RegExp(`Their number ${invoiceNo}`) }).click();
       await expect(page.getByRole('heading', { name: /^Invoice SINV-/, level: 2 })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Pick up this invoice' }).dispatchEvent('click');
-      await expect(page.getByRole('button', { name: 'Link automatically' })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole('button', { name: 'Link the goods that arrived' })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Return to the vendor…' }).dispatchEvent('click');
       const panel = page.getByRole('group', { name: 'Return to the vendor' });
       await pick(page, panel.getByRole('combobox', { name: 'Reason' }), 'Prices differ', /^Prices differ/);
@@ -128,7 +130,7 @@ test.describe('supplier invoices', () => {
       await page.getByRole('link', { name: new RegExp(`Their number ${invoiceNo}`) }).click();
       await expect(page.getByRole('heading', { name: /^Invoice SINV-/, level: 2 })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Pick up this invoice' }).dispatchEvent('click');
-      await page.getByRole('button', { name: 'Link automatically' }).dispatchEvent('click');
+      await page.getByRole('button', { name: 'Link the goods that arrived' }).dispatchEvent('click');
       await expect(page.getByRole('button', { name: 'Run the check' })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Run the check' }).dispatchEvent('click');
       await expect(page.getByText(/The price is above the order by 160\.00 on this line\./)).toBeVisible({ timeout: 60_000 });

@@ -7,6 +7,7 @@ import { cancelShipmentAction, confirmOrderAction, declareShipmentAction, type v
 import { ADVANCE_STATUS, PO_STATUS } from '@/lib/purchase-order';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { DocumentLines } from '@/components/ui/DocumentLines';
+import { DataList, type Column } from '@/components/ui/data-list/DataList';
 
 type View = Extract<Awaited<ReturnType<typeof vendorOrderAction>>, { ok: true }>['data'];
 
@@ -44,14 +45,13 @@ function Detail({ view }: { view: View }) {
           {view.canConfirm ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void confirm()}>{view.version > 1 ? 'Confirm the changed order' : 'Confirm this order'}</button> : <p className="text-xs text-fg-muted">Only the owner or the sales person can confirm.</p>}
         </section>
       ) : null}
-      {view.status === 'sent' || view.status === 'cancelled' || view.status === 'closed' ? null : <p className="text-sm"><Link href="/vendor/invoices/new" className="font-semibold underline">Invoice this order</Link></p>}
+      {view.status === 'sent' || view.status === 'cancelled' || view.status === 'closed' ? null : <p><Link href="/vendor/invoices/new" className={primaryClass}>Invoice this order</Link></p>}
       {view.version > 1 && latest !== undefined && latest.changes.length > 0 ? <section className={cardClass} aria-label="What changed"><h2 className="text-sm font-bold text-fg-strong">What changed in version {latest.version}</h2>{latest.reason === null ? null : <p className="text-xs text-fg-muted">Reason: {latest.reason}</p>}<ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-fg">{latest.changes.map((c) => <li key={c}>{c}</li>)}</ul></section> : null}
       <section className={`${cardClass} space-y-3`} aria-label="The order">
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          <div><dt className="text-xs text-fg-muted">Order date</dt><dd className="font-medium text-fg-strong">{view.orderDate}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Expected delivery</dt><dd className="font-medium text-fg-strong">{view.expectedDate ?? 'To be agreed'}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Payment terms</dt><dd className="font-medium text-fg-strong">{view.paymentTerms ?? '—'}</dd></div>
-          <div><dt className="text-xs text-fg-muted">Delivery terms</dt><dd className="font-medium text-fg-strong">{view.deliveryTerms ?? '—'}</dd></div>
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          {[['Order date', view.orderDate], ['Expected delivery', view.expectedDate], ['Payment terms', view.paymentTerms], ['Delivery terms', view.deliveryTerms]].filter((f): f is [string, string] => f[1] !== null && f[1] !== '').map(([k, v]) => (
+            <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="font-medium text-fg-strong">{v}</dd></div>
+          ))}
         </dl>
         {view.notes === null ? null : <p className="whitespace-pre-line text-sm text-fg">{view.notes}</p>}
         <DocumentLines
@@ -79,7 +79,7 @@ function Detail({ view }: { view: View }) {
       {view.requiresAdvancePayment ? (
         <section className={cardClass} aria-label="Advance payment">
           <h2 className="text-sm font-bold text-fg-strong">Advance payment</h2>
-          {view.advance === null ? <p className="mt-1 text-sm text-fg-muted">This order needs an advance payment. It has not been approved yet.</p> : <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-fg">{view.advance.number === null ? null : <span className="font-semibold">{view.advance.number}</span>}{view.advance.amount} {view.currency}{view.advance.dueDate === null ? '' : `, due ${view.advance.dueDate}`}<Chip tone={ADVANCE_STATUS[view.advance.status]?.tone ?? 'gray'}>{ADVANCE_STATUS[view.advance.status]?.label ?? view.advance.status}</Chip></p>}
+          {view.advance === null ? <p className="mt-1 text-sm text-fg-muted">This order needs an advance payment. It has not been approved yet.</p> : <DataList label="Advance payment" rows={[view.advance]} rowKey={(a) => a.number ?? 'advance'} columns={advanceColumns(view.currency)} empty={null} />}
         </section>
       ) : null}
     </div>
@@ -122,16 +122,7 @@ function Shipment({ view }: { view: View }) {
     <section className={`${cardClass} space-y-3`} aria-label="Goods on their way">
       <h2 className="text-sm font-bold text-fg-strong">Goods on their way</h2>
       <Message notice={notice} />
-      {view.shipments.length === 0 ? null : (
-        <ul className="space-y-1 text-sm text-fg">
-          {view.shipments.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span>Delivery note {s.deliveryNoteNo}{s.expectedOn === null ? '' : `, expected ${s.expectedOn}`}</span>
-              <button type="button" className={buttonClass} disabled={busy} onClick={() => void cancel(s.id)}>Cancel the notice for {s.deliveryNoteNo}</button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {view.shipments.length === 0 ? null : <DataList label="Notices sent" rows={view.shipments} rowKey={(x) => x.id} columns={shipmentColumns(busy, (id) => void cancel(id))} empty={null} />}
       {open ? (
         <form className="space-y-3" aria-label="Tell us what is on its way" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -155,3 +146,20 @@ function Shipment({ view }: { view: View }) {
     </section>
   );
 }
+
+type Advance = NonNullable<View['advance']>;
+type Notice1 = View['shipments'][number];
+
+const advanceColumns = (currency: string): Column<Advance>[] => [
+  { id: 'number', header: 'Advance', card: 'title', cell: (a) => a.number },
+  { id: 'amount', header: `Amount (${currency})`, align: 'right', cell: (a) => <span className="font-semibold tabular-nums">{a.amount}</span> },
+  { id: 'due', header: 'Due', cell: (a) => a.dueDate },
+  { id: 'status', header: 'Status', card: 'status', cell: (a) => <Chip tone={ADVANCE_STATUS[a.status]?.tone ?? 'gray'}>{ADVANCE_STATUS[a.status]?.label ?? a.status}</Chip> },
+];
+
+const shipmentColumns = (busy: boolean, cancel: (id: string) => void): Column<Notice1>[] => [
+  { id: 'note', header: 'Delivery note', card: 'title', cell: (x) => x.deliveryNoteNo },
+  { id: 'expected', header: 'Expected on', cell: (x) => x.expectedOn },
+  { id: 'vehicle', header: 'Vehicle or driver', cell: (x) => x.vehicle },
+  { id: 'act', header: '', card: 'end', align: 'right', cell: (x) => <button type="button" className={buttonClass} disabled={busy} onClick={() => cancel(x.id)}>Cancel the notice for {x.deliveryNoteNo}</button> },
+];

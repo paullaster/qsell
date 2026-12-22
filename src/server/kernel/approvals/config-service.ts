@@ -22,6 +22,7 @@ import type { StepDefinition, WorkflowDefinition } from './domain/types';
 
 import { has, required, trimToNull } from '@/lib/values';
 import { afterCursor, matching, pageOf, PAGE_SIZE, searchText, type PageInput } from '@/server/domains/settings/paging';
+import { ACTIVE_STAFF_ACCOUNT, IS_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
 export class ApprovalConfigError extends Error {
   constructor(
@@ -300,7 +301,7 @@ export class ApprovalConfigService {
     const rows = await this.db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
-      .where(and(sql`${users.role} <> 'customer'`, eq(users.status, 'active'), matching(searchText(input), [users.name, users.email]), afterCursor(input.cursor, users.name, users.id)))
+      .where(and(ACTIVE_STAFF_ACCOUNT, matching(searchText(input), [users.name, users.email]), afterCursor(input.cursor, users.name, users.id)))
       .orderBy(asc(users.name), asc(users.id))
       .limit(PAGE_SIZE + 1);
     return pageOf(rows, PAGE_SIZE, (r) => ({ k: r.name, id: r.id }));
@@ -364,7 +365,7 @@ export class ApprovalConfigService {
     );
     const found = userIds.length !== 0
       ? await this.db
-          .select({ id: users.id, status: users.status })
+          .select({ id: users.id, status: users.status, staff: sql<boolean>`${IS_STAFF_ACCOUNT}` })
           .from(users)
           .where(inArray(users.id, userIds))
       : [];
@@ -413,6 +414,8 @@ export class ApprovalConfigService {
       if (a?.type === 'user') {
         const u = found.find((f) => f.id === a.userId);
         if (!u) issues.push({ path: at, message: 'The chosen approver does not exist.' });
+        else if (!u.staff)
+          issues.push({ path: at, message: 'The chosen approver is not a member of staff. Only staff can approve.' });
         else if (u.status !== 'active')
           issues.push({ path: at, message: 'The chosen approver is suspended.' });
       }
@@ -607,9 +610,9 @@ export class ApprovalConfigService {
     const existing = await this.db
       .select({ id: users.id })
       .from(users)
-      .where(inArray(users.id, ids));
+      .where(and(inArray(users.id, ids), IS_STAFF_ACCOUNT));
     if (existing.length !== new Set(ids).size)
-      throw new ApprovalConfigError('INVALID_PROFILE', 'One of the people chosen does not exist.');
+      throw new ApprovalConfigError('INVALID_PROFILE', 'One of the people chosen does not exist or is not a member of staff.');
     for (const l of input.limits) {
       if (l.unlimited !== true && (l.maxAmount == null || !(l.maxAmount >= 0))) {
         throw new ApprovalConfigError(
@@ -694,9 +697,9 @@ export class ApprovalConfigService {
       const ok = await this.db
         .select({ id: users.id })
         .from(users)
-        .where(inArray(users.id, members));
+        .where(and(inArray(users.id, members), IS_STAFF_ACCOUNT));
       if (ok.length !== members.length)
-        throw new ApprovalConfigError('INVALID_GROUP', 'One of the members does not exist.');
+        throw new ApprovalConfigError('INVALID_GROUP', 'One of the members does not exist or is not a member of staff.');
     }
     const code = input.code.trim().toUpperCase();
     return await this.db.transaction(async (tx) => {

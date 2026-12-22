@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import { cancelLandedCostAction, postLandedCostAction, type landedCostAction } from '@/server/domains/vendors/landed-cost-actions';
 import { LANDED_KINDS, LANDED_STATUS } from '@/lib/landed-cost';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 import { DocumentLines } from '@/components/ui/DocumentLines';
@@ -38,7 +40,6 @@ function View({ data }: { data: Data }) {
       router.refresh();
     }
   };
-  const iEntered = data.me !== null && data.me === r.createdBy;
   const rows = r.status === 'posted' ? data.lines : (data.preview ?? []).map((l) => ({ id: l.rgnLineId, description: l.description, unit: l.unit, quantity: String(l.quantity), share: l.share, costBefore: null, costAfter: null, capitalised: null }));
   return (
     <div className="w-full space-y-5">
@@ -58,7 +59,8 @@ function View({ data }: { data: Data }) {
       </section>
       {r.status === 'draft' && data.can.post ? (
         <section className={`${cardClass} space-y-2`} aria-label="Post the charge">
-          {iEntered ? <p className="text-xs text-amber-700">You entered this charge, so another person has to post it.</p> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(postLandedCostAction(r.id), 'Posted. The goods now cost more.')}>Post the charge</button>}
+          <SeparationNote sep={data.separation} did="entered this charge" verb="post" />
+          {separationState(data.separation) !== 'button' ? null : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(postLandedCostAction(r.id), 'Posted. The goods now cost more.')}>Post the charge</button>}
         </section>
       ) : null}
       {r.status === 'draft' && data.can.create ? (

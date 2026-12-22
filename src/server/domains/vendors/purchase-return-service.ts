@@ -1,4 +1,6 @@
 import type { VendorNotifier } from './notifier';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -20,6 +22,7 @@ import { checkReturnHeader, checkReturnLines, returnable, type ReturnHeaderForm,
 import { receiptStatus } from '@/lib/rgn';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { applyStockDelta as applyStockDeltaFn } from '@/server/domains/inventory/service';
 
@@ -130,10 +133,12 @@ export class PurchaseReturnService {
   }
 
   private async postIn(ctx: FinanceContext, id: string, now: Date, applyStockDelta: ApplyStockDelta): Promise<{ number: string; vendorId: string; orderNumber: string; reason: string }> {
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'purchase_return.post', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     return await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'This return was already posted or cancelled.');
-      if (r.createdBy !== null && r.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to post this return: you wrote it.');
+      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'purchase_return_writer_posts'))) throw new FinanceError('FOUR_EYES', refusalText('wrote this return', 'post', 'purchasing'));
+      await consumeStep(tx, via, ctx.actor.id);
       const [v] = await tx.select({ block: vendors.block }).from(vendors).where(eq(vendors.id, r.vendorId));
       if (v === undefined) throw new FinanceError('NOT_FOUND', 'The vendor does not exist.');
       const [po] = await tx.select().from(purchaseOrders).where(eq(purchaseOrders.id, r.poId)).for('update');

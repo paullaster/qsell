@@ -78,7 +78,7 @@ export const advanceNarrowedBy = (f: AdvanceFilter): number => [f.kind, f.from, 
 export type AdvanceAction = 'submit' | 'approve' | 'send_back' | 'pay' | 'recover' | 'refund' | 'write_off' | 'cancel';
 export const ACTION_LABEL: Record<AdvanceAction, string> = { submit: 'Send for approval', approve: 'Approve', send_back: 'Send back', pay: 'Pay', recover: 'Record recovery', refund: 'Ask for a refund', write_off: 'Write off', cancel: 'Cancel' };
 
-export interface Can { create: boolean; approve: boolean; pay: boolean; recover: boolean; writeOff: boolean; refund: boolean }
+export interface Can { create: boolean; approve: boolean; pay: boolean; recover: boolean; writeOff: boolean; refund: boolean; /** The company lets the writer approve their own advance. */ approveOwn?: boolean }
 export interface ActionFacts { status: AdvanceStatus; kind: AdvanceKind; createdBy: string | null; amount: string; recovered: string }
 
 /**
@@ -89,7 +89,7 @@ export function actionsFor(a: ActionFacts, can: Can, me: string | null): Advance
   const mine = me !== null && a.createdBy === me;
   const out: AdvanceAction[] = [];
   if (a.status === 'draft' && can.create) out.push('submit');
-  if (a.status === 'pending_approval' && can.approve && !mine) out.push('approve', 'send_back');
+  if (a.status === 'pending_approval' && can.approve && (!mine || can.approveOwn === true)) out.push('approve', 'send_back');
   if (a.status === 'approved' && can.pay && isStaffKind(a.kind)) out.push('pay');
   if (a.status === 'paid' && cents(leftOf(a)) > 0) {
     if (isStaffKind(a.kind) && can.recover) out.push('recover');
@@ -221,9 +221,9 @@ export function amountChoices(ceiling: string): { label: string; amount: string 
 }
 
 /** What a person is told while an advance waits for approval, so the page never leaves them wondering whose turn it is. */
-export function waitingNote(a: { status: AdvanceStatus; createdBy: string | null }, me: string | null, canApprove: boolean): string | null {
+export function waitingNote(a: { status: AdvanceStatus; createdBy: string | null }, me: string | null, canApprove: boolean, approveOwn = false): string | null {
   if (a.status !== 'pending_approval') return null;
-  if (me !== null && a.createdBy === me) return 'You wrote this advance, so another person approves it.';
+  if (me !== null && a.createdBy === me && !approveOwn) return 'You wrote this advance, so another person approves it. To approve your own, turn that on under Settings, Advance Payment, or set up an approval workflow whose step lets people approve their own requests.';
   return canApprove ? null : 'It waits for a person with the right to approve advances.';
 }
 
