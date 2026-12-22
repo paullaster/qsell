@@ -1,6 +1,6 @@
 {
-  "id": "672edb46-6e0c-44e5-89a9-c5e6b2e58110",
-  "prevId": "4451052c-758a-4aad-8e3d-af8b0a3c2ba7",
+  "id": "4451052c-758a-4aad-8e3d-af8b0a3c2ba7",
+  "prevId": "8837c64b-8fc6-4c37-9f73-baca61c0c849",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1311,52 +1311,6 @@
             "id"
           ],
           "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.approval_step_uses": {
-      "name": "approval_step_uses",
-      "schema": "",
-      "columns": {
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "used_by": {
-          "name": "used_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "approval_step_uses_request_id_approval_requests_id_fk": {
-          "name": "approval_step_uses_request_id_approval_requests_id_fk",
-          "tableFrom": "approval_step_uses",
-          "tableTo": "approval_requests",
-          "columnsFrom": [
-            "request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -23573,6 +23527,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body_text": {
+          "name": "request_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body_text": {
+          "name": "response_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_ip": {
+          "name": "remote_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_agent": {
+          "name": "remote_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -23588,6 +23578,27 @@
         }
       },
       "indexes": {
+        "integration_audit_provider_created_idx": {
+          "name": "integration_audit_provider_created_idx",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "integration_audit_correlation_idx": {
           "name": "integration_audit_correlation_idx",
           "columns": [

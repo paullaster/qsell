@@ -1,5 +1,5 @@
 {
-  "id": "b1e81f58-85fc-4cb8-8a9e-dc9e5e7cdee2",
+  "id": "85b43f73-e310-48d9-9ef5-3f86fbf2f8c6",
   "prevId": "4ec3ebed-b44e-48bd-946b-fa23e679bed0",
   "version": "7",
   "dialect": "postgresql",
@@ -23460,6 +23460,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body_text": {
+          "name": "request_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body_text": {
+          "name": "response_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_ip": {
+          "name": "remote_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_agent": {
+          "name": "remote_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -23475,6 +23511,27 @@
         }
       },
       "indexes": {
+        "integration_audit_provider_created_idx": {
+          "name": "integration_audit_provider_created_idx",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "integration_audit_correlation_idx": {
           "name": "integration_audit_correlation_idx",
           "columns": [
@@ -35459,6 +35516,10 @@
         "petty_cash_vouchers_kind_chk": {
           "name": "petty_cash_vouchers_kind_chk",
           "value": "(\"petty_cash_vouchers\".\"kind\" = 'vendor_invoice') = (\"petty_cash_vouchers\".\"purchase_invoice_id\" IS NOT NULL) AND (\"petty_cash_vouchers\".\"kind\" = 'vendor_invoice' OR \"petty_cash_vouchers\".\"expense_account_id\" IS NOT NULL)"
+        },
+        "petty_cash_vouchers_approver_chk": {
+          "name": "petty_cash_vouchers_approver_chk",
+          "value": "\"petty_cash_vouchers\".\"approved_by\" IS NULL OR \"petty_cash_vouchers\".\"approved_by\" IS DISTINCT FROM \"petty_cash_vouchers\".\"created_by\""
         },
         "petty_cash_vouchers_paid_chk": {
           "name": "petty_cash_vouchers_paid_chk",
@@ -62233,6 +62294,10 @@
         "supplier_invoices_posted_chk": {
           "name": "supplier_invoices_posted_chk",
           "value": "\"supplier_invoices\".\"state\" <> 'posted' OR \"supplier_invoices\".\"purchase_invoice_id\" IS NOT NULL"
+        },
+        "supplier_invoices_four_eyes_chk": {
+          "name": "supplier_invoices_four_eyes_chk",
+          "value": "\"supplier_invoices\".\"approved_by\" IS NULL OR (\"supplier_invoices\".\"approved_by\" IS DISTINCT FROM \"supplier_invoices\".\"linked_by\" AND \"supplier_invoices\".\"approved_by\" IS DISTINCT FROM \"supplier_invoices\".\"matched_by\")"
         }
       },
       "isRLSEnabled": false
@@ -68177,6 +68242,10 @@
         "vendor_advance_payments_recovered_chk": {
           "name": "vendor_advance_payments_recovered_chk",
           "value": "\"vendor_advance_payments\".\"recovered\" >= 0 AND \"vendor_advance_payments\".\"recovered\" <= \"vendor_advance_payments\".\"amount\""
+        },
+        "vendor_advance_payments_approver_chk": {
+          "name": "vendor_advance_payments_approver_chk",
+          "value": "\"vendor_advance_payments\".\"approved_by\" IS NULL OR \"vendor_advance_payments\".\"approved_by\" IS DISTINCT FROM \"vendor_advance_payments\".\"created_by\""
         }
       },
       "isRLSEnabled": false
@@ -72451,6 +72520,10 @@
         "vendor_payment_vouchers_advance_chk": {
           "name": "vendor_payment_vouchers_advance_chk",
           "value": "(\"vendor_payment_vouchers\".\"kind\" = 'advance') = (\"vendor_payment_vouchers\".\"advance_id\" IS NOT NULL)"
+        },
+        "vendor_payment_vouchers_approver_chk": {
+          "name": "vendor_payment_vouchers_approver_chk",
+          "value": "\"vendor_payment_vouchers\".\"approved_by\" IS NULL OR \"vendor_payment_vouchers\".\"approved_by\" IS DISTINCT FROM \"vendor_payment_vouchers\".\"created_by\""
         },
         "vendor_payment_vouchers_payer_chk": {
           "name": "vendor_payment_vouchers_payer_chk",

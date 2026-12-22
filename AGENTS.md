@@ -61,3 +61,7 @@ Every file, uploaded or made by the system, is stored through the media module o
 ## Nothing a business may reasonably want different is fixed in code (permanent, mandatory)
 
 Every control, limit, threshold, period, approval rule and policy choice is a company setting with a sensible shipped default, changeable by a person with the right permission and recorded when changed, up to switching a control off. The two-person rule is such a setting. The code holds the mechanism; the company holds the policy. This binds every agent, human and tool that works here. See section 28 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Do not burn the owner's tokens (permanent, mandatory, nothing supersedes this)
+
+Do what was asked and stop; ask before building anything larger; say what you are doing every few minutes; never loop, sleep or re-run a failing check; keep every answer short; remove what you start; stop the moment the owner says so. This binds every agent, human and tool that works here. See section 29 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

@@ -31,7 +31,7 @@ export function FloatCreateModal({ presentation }: { presentation: 'intercepted'
   }
   return (
     <div className={`${cardClass} w-full space-y-3`}>
-      <h1 className="text-lg font-bold text-fg-strong">New float</h1>
+      <h2 className="text-lg font-bold text-fg-strong">New float</h2>
       <p className="text-sm text-fg-muted">Each float has one person looking after it, limits, and a level it is topped back up to.</p>
       {form}
     </div>

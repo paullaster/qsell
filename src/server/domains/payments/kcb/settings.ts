@@ -2,11 +2,18 @@ import { asRecord } from '@/lib/values';
 import { engineSettings, type EngineSettings } from '../engine/settings';
 import type { KcbSignatureAlgorithm } from './signature';
 
+export type KcbVerificationMode = 'confirmed_only' | 'signature_and_ip';
+
 export interface KcbBuniSettings extends EngineSettings {
   ipn: {
     signatureAlgorithm: KcbSignatureAlgorithm;
     /** off: a person places the payment. by_customer_number: put it on the customer whose number was given as the reference. */
     autoAllocate: 'off' | 'by_customer_number';
+    /**
+     * confirmed_only (the default): a payment is counted only after KCB's own query or an uploaded bank statement confirms it.
+     * signature_and_ip: a notice with a valid KCB signature from an allowed sender address is counted at once.
+     */
+    verification: KcbVerificationMode;
   };
   /** Where access tokens are asked for. Either the provider's own API address, or an address of its own. */
   auth: {
@@ -24,6 +31,7 @@ export function kcbBuniSettings(raw: unknown): KcbBuniSettings {
     ipn: {
       signatureAlgorithm: ipn.signatureAlgorithm === 'RSA-SHA512' ? 'RSA-SHA512' : 'RSA-SHA256',
       autoAllocate: ipn.autoAllocate === 'by_customer_number' ? 'by_customer_number' : 'off',
+      verification: ipn.verification === 'signature_and_ip' ? 'signature_and_ip' : 'confirmed_only',
     },
     auth: { sameAsApi: auth.sameAsApi !== false, baseUrl: plainHttpsAddress(auth.baseUrl) },
   };

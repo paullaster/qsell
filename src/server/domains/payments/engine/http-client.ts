@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { integrationAuditLog } from '@/server/db/drizzle/schema';
+import { keptText } from '@/server/kernel/call-audit';
+import { lookup } from 'node:dns/promises';
 import { redactDeep, redactHeaders, redactUrl } from './redact';
 
 import { has, isRecord, orElse } from '@/lib/values';
@@ -72,14 +74,20 @@ export async function loggedCall(
   const sentAt = new Date();
   let res: HttpCallResult;
   const controller = new AbortController();
+  let answerHeaders: Record<string, string> = {};
+  const sentBody = input.body === undefined ? '' : JSON.stringify(input.body);
+  const remote = Promise.resolve()
+    .then(() => lookup(new URL(input.url).hostname))
+    .then((a) => a.address, () => null);
   const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 20_000);
   try {
     const response = await fetchImpl(input.url, {
       method: input.method,
       headers: { Accept: 'application/json', ...(input.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(input.headers ?? {}) },
-      body: input.body === undefined ? undefined : JSON.stringify(input.body),
+      body: input.body === undefined ? undefined : sentBody,
       signal: controller.signal,
     });
+    answerHeaders = Object.fromEntries(response.headers.entries());
     const text = await response.text().catch(() => '');
     let json: Record<string, unknown> | null = null;
     try {
@@ -112,6 +120,13 @@ export async function loggedCall(
       requestPayload: input.body === undefined ? null : (redactDeep(input.body) as Record<string, unknown>),
       responsePayload: loggedResponse(res),
       requestHeaders: redactHeaders(input.headers ?? {}),
+      responseHeaders: res.reached ? redactHeaders(answerHeaders) : null,
+      companyId: input.companyId,
+      requestBodyText: keptText(sentBody),
+      responseBodyText: res.reached ? keptText(res.text) : null,
+      remoteIp: await remote,
+      userAgent: input.headers?.['User-Agent'] ?? null,
+      remoteAgent: answerHeaders.server ?? null,
       httpMethod: input.method,
       url: redactUrl(input.url),
       statusCode: res.reached ? res.status : null,

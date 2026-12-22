@@ -1,5 +1,6 @@
+import { has } from '@/lib/values';
 import { getContainer } from '@/server/di/container';
-import { readIngest, reply } from '@/server/domains/payments/engine/http-ingest';
+import { answer, readIngest, reply } from '@/server/domains/payments/engine/http-ingest';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,16 +11,17 @@ export const dynamic = 'force-dynamic';
  * found by Pesapal's tracking id, and that payment is counted only after Pesapal itself confirms it.
  */
 async function handle(req: Request) {
-  const input = await readIngest(req);
-  let body: Record<string, unknown> = {};
+  const input = await readIngest(req, 'pesapal');
+  let body: Record<string, unknown>;
   try {
-    body = input.rawText ? (JSON.parse(input.rawText) as Record<string, unknown>) : {};
+    body = has(input.rawText) ? (JSON.parse(input.rawText) as Record<string, unknown>) : {};
   } catch {
     body = {};
   }
-  const trackingId = String(body.OrderTrackingId ?? body.orderTrackingId ?? input.query.OrderTrackingId ?? '');
-  if (!trackingId) return Response.json({ success: false, message: 'No order tracking id' }, { status: 400 });
-  return reply(await getContainer().paymentEngine.ingestAttemptCallback({ ...input, trackingId }));
+  const named = [body.OrderTrackingId, body.orderTrackingId, input.query.OrderTrackingId].find((v): v is string => typeof v === 'string' && v !== '');
+  const trackingId = named ?? '';
+  if (trackingId === '') return await answer(input.auditId, { success: false, message: 'No order tracking id' }, 400);
+  return await reply(await getContainer().paymentEngine.ingestAttemptCallback({ ...input, trackingId }), input);
 }
 
 export const POST = handle;

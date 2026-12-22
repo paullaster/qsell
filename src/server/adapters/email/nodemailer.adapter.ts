@@ -1,4 +1,6 @@
 import nodemailer from 'nodemailer';
+import type { DrizzleDb } from '@/server/db/drizzle/client';
+import { recordOutbound } from '@/server/kernel/call-audit';
 import type { EmailMessage, EmailPort, EmailSendResult } from '@/server/ports/communications';
 import { isRecord } from '@/lib/values';
 import { emailRuntimeConfig } from './config';
@@ -73,12 +75,17 @@ export class NodemailerSmtpAdapter implements EmailPort {
   readonly name = 'smtp';
   private readonly transporter: Sendable;
   private readonly sender: SenderConfig;
+  /** smtp://host:port when the mail server is ours to name; calls are written to the call audit only then. */
+  private readonly endpoint: string | null = null;
+  private readonly auditDb: DrizzleDb | undefined;
 
   /**
    * Everything comes from the deployment's settings (see config.ts); there is no built-in host, address or name. The options are for
    * tests and for a caller that has its own settings.
    */
-  constructor(options?: { transporter?: Sendable; sender?: SenderConfig; host?: string; port?: number; user?: string; pass?: string; secure?: boolean }) {
+  constructor(options?: { transporter?: Sendable; sender?: SenderConfig; host?: string; port?: number; user?: string; pass?: string; secure?: boolean; auditEndpoint?: string; auditDb?: DrizzleDb }) {
+    this.auditDb = options?.auditDb;
+    this.endpoint = options?.auditEndpoint ?? null;
     if (options?.sender !== undefined) {
       this.sender = options.sender;
     } else {
@@ -97,6 +104,7 @@ export class NodemailerSmtpAdapter implements EmailPort {
     const port = options?.port ?? Number(firstNonEmpty(env.SMTP_PORT, env.EMAIL_SMTP_PORT) ?? 587);
     const user = firstNonEmpty(options?.user, env.SMTP_USER, env.EMAIL_SMTP_USER) ?? '';
     const pass = firstNonEmpty(options?.pass, env.SMTP_PASS, env.EMAIL_SMTP_PASSWORD) ?? '';
+    this.endpoint = `smtp://${host}:${String(port)}`;
     this.transporter = nodemailer.createTransport({
       host,
       port,
@@ -108,8 +116,7 @@ export class NodemailerSmtpAdapter implements EmailPort {
   async send(message: EmailMessage): Promise<EmailSendResult> {
     const resolved = resolveSender(this.sender, message);
     let info: unknown;
-    try {
-      info = await this.transporter.sendMail({
+    const mail = {
         from: resolved.from,
         ...(resolved.sender === null ? {} : { sender: resolved.sender }),
         ...(resolved.replyTo === null ? {} : { replyTo: resolved.replyTo }),
@@ -126,8 +133,13 @@ export class NodemailerSmtpAdapter implements EmailPort {
           content: a.content,
           contentType: a.contentType,
         })),
-      });
+    };
+    const sentAt = new Date();
+    try {
+      info = await this.transporter.sendMail(mail);
+      await this.record(mail, sentAt, info, null);
     } catch (error: unknown) {
+      await this.record(mail, sentAt, null, error);
       if (!refusedSender(error)) throw error;
       throw new EmailSenderRejectedError(
         this.sender.policy === 'business'
@@ -144,5 +156,33 @@ export class NodemailerSmtpAdapter implements EmailPort {
       messageId,
       provider: this.name,
     };
+  }
+
+  /** The message as it was handed to the mail server, and what the server said, written to the call audit. Attachments are kept as name, type and size only. */
+  private async record(mail: { attachments?: { filename?: string; content?: unknown; contentType?: string }[] }, sentAt: Date, info: unknown, error: unknown): Promise<void> {
+    if (this.endpoint === null) return;
+    const sizeOf = (content: unknown): number => (typeof content === 'string' || content instanceof Uint8Array ? Buffer.byteLength(content) : 0);
+    // A link in the message may carry a one-time token (a password reset, an invitation); that is a credential and is replaced.
+    const request = JSON.stringify({ ...mail, attachments: mail.attachments?.map((a) => ({ filename: a.filename, contentType: a.contentType, bytes: sizeOf(a.content) })) }).replace(/([?&](?:token|code|key|signature|sig|otp)(?:=|%3D))[^&\s"'\\<>%]*/gi, '$1[REDACTED]');
+    const failure = error instanceof Error ? error : null;
+    const answer = isRecord(info) ? info : {};
+    const line = typeof answer.response === 'string' ? answer.response : null;
+    const code = failure !== null && isRecord(failure) && typeof failure.responseCode === 'number' ? failure.responseCode : Number(line?.slice(0, 3));
+    await recordOutbound(
+      { provider: 'smtp', operation: 'send_email' },
+      {
+        method: 'SMTP',
+        url: this.endpoint,
+        headers: {},
+        requestText: request,
+        status: Number.isFinite(code) ? code : null,
+        responseText: info === null ? null : JSON.stringify({ response: line, messageId: answer.messageId, accepted: answer.accepted, rejected: answer.rejected, envelope: answer.envelope }),
+        failure: failure === null ? null : failure.message.slice(0, 300),
+        errorCode: failure === null ? null : `SMTP_${Number.isFinite(code) ? String(code) : 'FAILED'}`,
+        sentAt,
+        durationMs: Date.now() - sentAt.getTime(),
+      },
+      this.auditDb,
+    );
   }
 }

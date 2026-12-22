@@ -1,6 +1,6 @@
 {
-  "id": "4451052c-758a-4aad-8e3d-af8b0a3c2ba7",
-  "prevId": "8837c64b-8fc6-4c37-9f73-baca61c0c849",
+  "id": "8837c64b-8fc6-4c37-9f73-baca61c0c849",
+  "prevId": "bb060c8f-a425-431f-bfbc-5148e5122cb7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7369,73 +7369,6 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.company_controls": {
-      "name": "company_controls",
-      "schema": "",
-      "columns": {
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "control": {
-          "name": "control",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "relaxed": {
-          "name": "relaxed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "changed_by": {
-          "name": "changed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "company_controls_company_id_company_settings_id_fk": {
-          "name": "company_controls_company_id_company_settings_id_fk",
-          "tableFrom": "company_controls",
-          "tableTo": "company_settings",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "company_controls_company_id_control_pk": {
-          "name": "company_controls_company_id_control_pk",
-          "columns": [
-            "company_id",
-            "control"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -23527,6 +23460,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body_text": {
+          "name": "request_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body_text": {
+          "name": "response_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_ip": {
+          "name": "remote_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_agent": {
+          "name": "remote_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -23542,6 +23511,27 @@
         }
       },
       "indexes": {
+        "integration_audit_provider_created_idx": {
+          "name": "integration_audit_provider_created_idx",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "integration_audit_correlation_idx": {
           "name": "integration_audit_correlation_idx",
           "columns": [
@@ -35137,6 +35127,10 @@
           "name": "petty_cash_replenishments_amount_chk",
           "value": "\"petty_cash_replenishments\".\"amount\" > 0"
         },
+        "petty_cash_replenishments_approver_chk": {
+          "name": "petty_cash_replenishments_approver_chk",
+          "value": "\"petty_cash_replenishments\".\"approved_by\" IS NULL OR \"petty_cash_replenishments\".\"approved_by\" IS DISTINCT FROM \"petty_cash_replenishments\".\"created_by\""
+        },
         "petty_cash_replenishments_paid_chk": {
           "name": "petty_cash_replenishments_paid_chk",
           "value": "\"petty_cash_replenishments\".\"status\" <> 'paid' OR (\"petty_cash_replenishments\".\"register_id\" IS NOT NULL AND \"petty_cash_replenishments\".\"paid_by\" IS NOT NULL AND \"petty_cash_replenishments\".\"reference\" IS NOT NULL)"
@@ -42182,6 +42176,10 @@
         "purchase_order_amendments_status_chk": {
           "name": "purchase_order_amendments_status_chk",
           "value": "\"purchase_order_amendments\".\"status\" IN ('pending_approval','applied','rejected','withdrawn')"
+        },
+        "purchase_order_amendments_approver_chk": {
+          "name": "purchase_order_amendments_approver_chk",
+          "value": "\"purchase_order_amendments\".\"decided_by\" IS NULL OR \"purchase_order_amendments\".\"status\" <> 'applied' OR NOT \"purchase_order_amendments\".\"needs_approval\" OR \"purchase_order_amendments\".\"decided_by\" IS DISTINCT FROM \"purchase_order_amendments\".\"proposed_by\""
         }
       },
       "isRLSEnabled": false
@@ -68508,6 +68506,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "vendor_bank_four_eyes_chk": {
+          "name": "vendor_bank_four_eyes_chk",
+          "value": "(\"vendor_bank_accounts\".\"approved_by\" IS NULL OR \"vendor_bank_accounts\".\"approved_by\" IS DISTINCT FROM \"vendor_bank_accounts\".\"proposed_by\") AND (\"vendor_bank_accounts\".\"approved_by\" IS NULL OR \"vendor_bank_accounts\".\"approved_by\" IS DISTINCT FROM \"vendor_bank_accounts\".\"callback_by\")"
+        },
         "vendor_bank_kind_chk": {
           "name": "vendor_bank_kind_chk",
           "value": "\"vendor_bank_accounts\".\"kind\" IN ('bank','mpesa_phone','mpesa_paybill','mpesa_till')"
@@ -69138,6 +69140,10 @@
         "vendor_contracts_max_chk": {
           "name": "vendor_contracts_max_chk",
           "value": "\"vendor_contracts\".\"max_value\" IS NULL OR \"vendor_contracts\".\"max_value\" > 0"
+        },
+        "vendor_contracts_approver_chk": {
+          "name": "vendor_contracts_approver_chk",
+          "value": "\"vendor_contracts\".\"approved_by\" IS NULL OR \"vendor_contracts\".\"approved_by\" IS DISTINCT FROM \"vendor_contracts\".\"created_by\""
         },
         "vendor_contracts_active_chk": {
           "name": "vendor_contracts_active_chk",
@@ -69835,6 +69841,10 @@
         "vendor_credit_memos_posted_chk": {
           "name": "vendor_credit_memos_posted_chk",
           "value": "\"vendor_credit_memos\".\"state\" <> 'posted' OR (\"vendor_credit_memos\".\"register_id\" IS NOT NULL AND \"vendor_credit_memos\".\"ledger_entry_id\" IS NOT NULL)"
+        },
+        "vendor_credit_memos_four_eyes_chk": {
+          "name": "vendor_credit_memos_four_eyes_chk",
+          "value": "\"vendor_credit_memos\".\"approved_by\" IS NULL OR \"vendor_credit_memos\".\"approved_by\" IS DISTINCT FROM \"vendor_credit_memos\".\"assigned_to\""
         }
       },
       "isRLSEnabled": false

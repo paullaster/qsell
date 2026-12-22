@@ -136,6 +136,13 @@ export async function saveProviderSettingsAction(id: string, patch: Record<strin
   }, ['/admin/settings/payments']);
 }
 
+/** How KCB Buni payments are verified. Its own permission, apart from editing the provider. */
+export async function saveKcbVerificationAction(id: string, mode: unknown) {
+  return await run('payment_providers:set_kcb_verification', { surface: 'settings/payments', action: 'set_kcb_verification' }, async (ctx) => {
+    await getContainer().finance.paymentProviders.setKcbVerification(ctx, id, mode);
+  }, ['/admin/settings/payments']);
+}
+
 /** The address to give KCB Buni for its payment notifications. It carries a secret, so only someone who may edit providers sees it. */
 export async function kcbIpnAddressAction(providerId: string) {
   return await run('payment_providers:edit', { surface: 'settings/payments', action: 'kcb_ipn_address' }, async (ctx) => {

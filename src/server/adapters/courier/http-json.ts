@@ -1,3 +1,4 @@
+import { auditedFetcher } from '@/server/kernel/call-audit';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { callUrl, linkAt, privateAddress, stateFor, textAt, type HttpCourierSettings } from '@/lib/courier-http';
@@ -32,7 +33,7 @@ export class HttpJsonCourierAdapter implements CourierPort {
   constructor(
     private readonly settings: HttpCourierSettings,
     private readonly key: string,
-    private readonly fetcher: Fetcher = (url, init) => fetch(url, init),
+    private readonly fetcher: Fetcher = (url, init) => auditedFetcher('courier_http_json')(url, init),
     private readonly resolve: Resolver = defaultResolve,
   ) {}
 

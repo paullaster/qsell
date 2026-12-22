@@ -4,7 +4,7 @@ import { paymentMethods, type PaymentMethodRow, type ProviderEventRow } from '@/
 import type { DarajaC2b } from '../daraja/c2b';
 import type { PlatformContexts } from '../engine/context';
 import type { ProviderEventService } from '../engine/event-service';
-import { maskPhone, phoneFingerprint } from '../engine/redact';
+import { ipAllowed, maskPhone, phoneFingerprint } from '../engine/redact';
 import type { ProviderTransactionStore } from '../engine/transaction-store';
 import { asKcbBuniCredentials } from '../types';
 import { isTillShape, parseKcbIpn, type KcbIpn } from './ipn-parser';
@@ -105,7 +105,7 @@ export class KcbBuniIpn {
       return received(event.id);
     }
     try {
-      await this.count(event, read.ipn, ctx.provider.id, ctx.companyId, orElse(asKcbBuniCredentials(ctx.credentials).orgShortCode, null));
+      await this.count(event, read.ipn, ctx.provider.id, ctx.companyId, orElse(asKcbBuniCredentials(ctx.credentials).orgShortCode, null), settings.ipn.autoAllocate, settings.ipn.verification === 'signature_and_ip' && settings.security.allowedCidrs.length > 0 && ipAllowed(input.sourceIp, settings.security.allowedCidrs));
     } catch (error) {
       // Nothing is lost: the notification is written down. KCB is told to try again and the same reference is counted once.
       console.error('[payments] a KCB notification could not be counted', error instanceof Error ? error.message : error);
@@ -138,7 +138,11 @@ export class KcbBuniIpn {
     return rows.find((m) => m.channelNumber === ipn.tillNumber) ?? rows.find((m) => m.channelNumber === ipn.organizationShortCode) ?? null;
   }
 
-  private async count(event: ProviderEventRow, ipn: KcbIpn, providerId: string, companyId: string, orgShortCode: string | null): Promise<void> {
+  /**
+   * `proven` is true only when the company chose to count on the signature and the sender is on its list of allowed addresses.
+   * Otherwise the payment stays a claim until KCB or a bank statement confirms it.
+   */
+  private async count(event: ProviderEventRow, ipn: KcbIpn, providerId: string, companyId: string, orgShortCode: string | null, autoAllocate: 'off' | 'by_customer_number', proven: boolean): Promise<void> {
     const reference = ipn.transactionReference;
     const fail = async (code: string, reason: string): Promise<void> => {
       await this.events.setState(event.id, 'mismatch', { failureCode: code, failureReason: reason, platformReference: reference });
@@ -182,8 +186,14 @@ export class KcbBuniIpn {
     }
     // A signature proves KCB sent the notice, not that the money reached the account. The payment stays a claim until KCB's own
     // verification, or an uploaded bank statement, confirms it; counting it on the notice alone is refused.
-    if (!created) {
+    const open = row.state === 'claimed' || row.state === 'verified';
+    if (!created && !(proven && open)) {
       await this.events.setState(event.id, 'ignored', { platformReference: reference, amount: (ipn.amountCents / 100).toFixed(2), failureCode: 'DUPLICATE', failureReason: 'This transaction was already announced; nothing was counted twice.' });
+      return;
+    }
+    if (proven) {
+      const settled = await this.c2b.settleProven(row.id, 'kcb_signature', autoAllocate);
+      await this.events.setState(event.id, 'verified', { platformReference: reference, amount: (ipn.amountCents / 100).toFixed(2), failureCode: created ? null : 'DUPLICATE', failureReason: created ? null : `Announced again; ${settled.state === 'consumed' ? 'it was already counted' : 'the earlier announcement is now finished'}.` });
       return;
     }
     await this.txs.setState(row.id, 'claimed', { failureCode: 'AWAITING_VERIFICATION', failureReason: 'KCB signed this notice, but a signature does not prove the money arrived. It is counted when KCB confirms it or an uploaded bank statement shows it.' });

@@ -1,3 +1,4 @@
+import { auditedFetcher } from '@/server/kernel/call-audit';
 import { SmsSendError, type SmsMessage, type SmsPort, type SmsReceipt } from '@/server/ports/sms';
 import { callProvider, wordsForStatus, type Fetch } from './http';
 
@@ -26,7 +27,7 @@ export class AfricasTalkingSms implements SmsPort {
   constructor(
     private readonly settings: { username: string; senderId?: string },
     private readonly apiKey: string,
-    private readonly fetchFn: Fetch = (url, init) => fetch(url, init),
+    private readonly fetchFn: Fetch = (url, init) => auditedFetcher('africastalking')(url, init),
   ) {}
 
   async send(message: SmsMessage): Promise<SmsReceipt> {
