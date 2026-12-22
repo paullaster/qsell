@@ -1,4 +1,6 @@
 import type { VendorNotifier } from './notifier';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { procurementCategories, users, vendorContractEvents, vendorContractLines, vendorContracts, vendors, type VendorContractRow } from '@/server/db/drizzle/schema';
@@ -79,10 +81,12 @@ export class ContractService {
   }
 
   async approve(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'contract.approve', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     const done = await this.db.transaction(async (tx) => {
       const c = await this.lock(tx, ctx.companyId, id);
       if (c.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This contract is not waiting for approval.');
-      if (c.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to approve this contract: you wrote it.');
+      if (c.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'contract_writer_approves'))) throw new FinanceError('FOUR_EYES', 'Another person has to approve this contract: you wrote it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      await consumeStep(tx, via, ctx.actor.id);
       const number = (await this.numbering.assign('vendor_contract', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'vendor_contract', id } }, tx)).number;
       await tx.update(vendorContracts).set({ status: 'active', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(vendorContracts.id, id));
       await this.event(tx, ctx, id, 'approved', { data: { number } });
@@ -98,7 +102,7 @@ export class ContractService {
     await this.db.transaction(async (tx) => {
       const c = await this.lock(tx, ctx.companyId, id);
       if (c.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This contract is not waiting for approval.');
-      if (c.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to decide this contract: you wrote it.');
+      if (c.createdBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'contract_writer_approves'))) throw new FinanceError('FOUR_EYES', 'Another person has to decide this contract: you wrote it.');
       await tx.update(vendorContracts).set({ status: 'draft', rejectReason: text.slice(0, 500), updatedAt: now }).where(eq(vendorContracts.id, id));
       await this.event(tx, ctx, id, 'sent_back', { reason: text.slice(0, 500) });
     });

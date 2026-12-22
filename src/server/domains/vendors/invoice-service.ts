@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   glAccounts,
@@ -31,7 +32,7 @@ import {
   reasonLabel,
   suggestLinks,
 } from '@/lib/supplier-invoice';
-import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import { heldByOthers, tolerancesOf, writeEvent, type Tx } from './invoice-support';
 import type { VendorNotifier } from './notifier';
 
@@ -118,7 +119,8 @@ export class SupplierInvoiceService {
   }
 
   /** Everything the workspace shows: the invoice, the order it is for, the received goods to choose from, the match and the history. */
-  async get(companyId: string, id: string) {
+  /** Everything the workspace shows. A screen reads the lines a page at a time (see `InvoiceProcessingService`) and asks for none here. */
+  async get(companyId: string, id: string, withLines = true) {
     const [head] = await this.db
       .select({ i: supplierInvoices, vendorName: vendors.legalName, vendorNumber: vendors.number, po: purchaseOrders })
       .from(supplierInvoices)
@@ -128,15 +130,15 @@ export class SupplierInvoiceService {
     if (head === undefined || head.i.state === 'draft') return null;
     const inv = head.i;
     const [lines, links, matches, notes, events, orderLines, rgnRows, file, tol] = await Promise.all([
-      this.db.select().from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id)).orderBy(asc(supplierInvoiceLines.position)),
-      this.db
+      withLines ? this.db.select().from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id)).orderBy(asc(supplierInvoiceLines.position)) : Promise.resolve([]),
+      (withLines ? this.db
         .select({ l: supplierInvoiceLineRgn, number: rgns.number, noteNo: rgns.deliveryNoteNo })
         .from(supplierInvoiceLineRgn)
         .innerJoin(supplierInvoiceLines, eq(supplierInvoiceLines.id, supplierInvoiceLineRgn.invoiceLineId))
         .innerJoin(rgnLines, eq(rgnLines.id, supplierInvoiceLineRgn.rgnLineId))
         .innerJoin(rgns, eq(rgns.id, rgnLines.rgnId))
-        .where(eq(supplierInvoiceLines.invoiceId, id)),
-      this.db.select({ m: supplierInvoiceMatches }).from(supplierInvoiceMatches).innerJoin(supplierInvoiceLines, eq(supplierInvoiceLines.id, supplierInvoiceMatches.invoiceLineId)).where(eq(supplierInvoiceLines.invoiceId, id)),
+        .where(eq(supplierInvoiceLines.invoiceId, id)) : Promise.resolve([])),
+      (withLines ? this.db.select({ m: supplierInvoiceMatches }).from(supplierInvoiceMatches).innerJoin(supplierInvoiceLines, eq(supplierInvoiceLines.id, supplierInvoiceMatches.invoiceLineId)).where(eq(supplierInvoiceLines.invoiceId, id)) : Promise.resolve([])),
       this.db
         .select({ n: supplierInvoiceDeliveryNotes, fileName: vendorFiles.fileName, rgnNumber: rgns.number })
         .from(supplierInvoiceDeliveryNotes)
@@ -144,17 +146,18 @@ export class SupplierInvoiceService {
         .leftJoin(rgns, eq(rgns.id, supplierInvoiceDeliveryNotes.matchedRgnId))
         .where(eq(supplierInvoiceDeliveryNotes.invoiceId, id)),
       this.db.select().from(supplierInvoiceEvents).where(eq(supplierInvoiceEvents.invoiceId, id)).orderBy(desc(supplierInvoiceEvents.id)).limit(100),
-      this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId)),
-      this.db
+      withLines ? this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId)) : Promise.resolve([]),
+      (withLines ? this.db
         .select({ rl: rgnLines, number: rgns.number, noteNo: rgns.deliveryNoteNo, receivedDate: rgns.receivedDate, rgnId: rgns.id })
         .from(rgnLines)
         .innerJoin(rgns, eq(rgns.id, rgnLines.rgnId))
         .where(and(eq(rgns.poId, inv.poId), eq(rgns.status, 'posted')))
-        .orderBy(asc(rgns.postedAt)),
+        .orderBy(asc(rgns.postedAt)) : Promise.resolve([])),
       inv.invoiceFileId === null ? Promise.resolve(undefined) : this.db.select({ id: vendorFiles.id, name: vendorFiles.fileName }).from(vendorFiles).where(eq(vendorFiles.id, inv.invoiceFileId)).then((r) => r[0]),
       tolerancesOf(this.db, companyId),
     ]);
     const [booked] = inv.purchaseInvoiceId === null ? [] : await this.db.select({ id: purchaseInvoices.id, number: purchaseInvoices.number, ledgerEntryId: purchaseInvoices.ledgerEntryId }).from(purchaseInvoices).where(eq(purchaseInvoices.id, inv.purchaseInvoiceId));
+    const receipts = await this.db.select({ id: rgns.id, number: rgns.number, noteNo: rgns.deliveryNoteNo, receivedDate: rgns.receivedDate }).from(rgns).where(and(eq(rgns.poId, inv.poId), eq(rgns.vendorId, inv.vendorId), eq(rgns.status, 'posted'))).orderBy(desc(rgns.postedAt)).limit(200);
     const held = await heldByOthers(this.db, rgnRows.map((r) => r.rl.id), id);
     const accountIds = [...new Set(lines.map((l) => l.glAccountId).filter((x): x is string => x !== null))];
     const accounts = accountIds.length === 0 ? [] : await this.db.select({ id: glAccounts.id, no: glAccounts.no, name: glAccounts.name }).from(glAccounts).where(inArray(glAccounts.id, accountIds));
@@ -208,6 +211,7 @@ export class SupplierInvoiceService {
         invoiced: r.rl.invoicedQuantity,
         room: String(Math.max(0, round3(Number(r.rl.accepted) - Number(r.rl.invoicedQuantity) - Number(r.rl.returnedQuantity) - (held.get(r.rl.id) ?? 0)))),
       })),
+      receipts: receipts.map((r) => ({ rgnId: r.id, rgnNumber: r.number ?? '', noteNo: r.noteNo, receivedDate: r.receivedDate })),
       deliveryNotes: notes.map((x) => ({ id: x.n.id, noteNo: x.n.noteNo, noteDate: x.n.noteDate, fileId: x.n.fileId, fileName: x.fileName, matchedRgnId: x.n.matchedRgnId, matchedRgnNumber: x.rgnNumber })),
       events: events.map((e) => ({ id: e.id, event: e.event, from: e.fromState, to: e.toState, reason: e.reasonText, at: e.createdAt.toISOString(), who: who(e.actorId) })),
     };
@@ -345,14 +349,17 @@ export class SupplierInvoiceService {
   }
 
   /** The match (design doc §11.6). Every line against the order and the goods linked; the result is kept per line. */
-  async runMatch(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ ok: boolean; exceptions: number }> {
+  async runMatch(ctx: FinanceContext, id: string, now: Date = new Date(), full = false): Promise<{ ok: boolean; exceptions: number }> {
     return await this.db.transaction(async (tx) => {
       const inv = await this.lock(tx, ctx.companyId, id);
       if (inv.state !== 'rgn_linked' && inv.state !== 'matched') throw new FinanceError('WRONG_STATE', 'Link the received goods first; the check comes after.');
       const lines = await tx.select().from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id)).orderBy(asc(supplierInvoiceLines.position));
       const orderLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId));
       const poLine = new Map(orderLines.map((l) => [l.id, l]));
-      const links = await tx.select().from(supplierInvoiceLineRgn).where(inArray(supplierInvoiceLineRgn.invoiceLineId, lines.map((l) => l.id)));
+      const links = await tx.select({ k: supplierInvoiceLineRgn }).from(supplierInvoiceLineRgn).innerJoin(supplierInvoiceLines, eq(supplierInvoiceLines.id, supplierInvoiceLineRgn.invoiceLineId)).where(eq(supplierInvoiceLines.invoiceId, id)).then((r) => r.map((x) => x.k));
+      // Only the lines that have no result are checked, unless everything is asked for again: a link that changed cleared the result of its own line only.
+      const have = new Set((await tx.select({ id: supplierInvoiceMatches.invoiceLineId }).from(supplierInvoiceMatches).innerJoin(supplierInvoiceLines, eq(supplierInvoiceLines.id, supplierInvoiceMatches.invoiceLineId)).where(eq(supplierInvoiceLines.invoiceId, id))).map((r) => r.id));
+      const target = full ? lines : lines.filter((l) => !have.has(l.id));
       const tol = await tolerancesOf(tx, ctx.companyId);
       const problemsAll: string[] = [];
       let advanceCeilingCents: number | null = null;
@@ -361,9 +368,11 @@ export class SupplierInvoiceService {
         advanceCeilingCents = adv === undefined ? 0 : Math.round(Number(adv.amount) * 100);
         if (Math.round(Number(inv.total) * 100) > advanceCeilingCents) problemsAll.push(`The invoice (${inv.total}) is more than the advance payment approved for this order.`);
       }
-      const results = lines.map((l) => {
+      const linkedOf = new Map<string, number>();
+      for (const k of links) linkedOf.set(k.invoiceLineId, (linkedOf.get(k.invoiceLineId) ?? 0) + Number(k.quantity));
+      const results = target.map((l) => {
         const pl = poLine.get(l.poLineId);
-        const linked = inv.advanceBasis ? Number(l.quantity) : links.filter((k) => k.invoiceLineId === l.id).reduce((s, k) => s + Number(k.quantity), 0);
+        const linked = inv.advanceBasis ? Number(l.quantity) : (linkedOf.get(l.id) ?? 0);
         const orderPrice = pl === undefined ? 0 : Math.round(Number(pl.unitPrice) * (1 - Number(pl.discountPercent) / 100) * 100);
         const stock = pl?.productId != null;
         return {
@@ -371,14 +380,16 @@ export class SupplierInvoiceService {
           result: matchLine({ invoiceQuantity: Number(l.quantity), invoiceUnitPriceCents: Math.round(Number(l.unitPrice) * 100), invoiceTaxRate: Number(l.taxRate), linkedQuantity: round3(linked), orderUnitPriceCents: orderPrice, orderTaxRate: Number(pl?.taxRate ?? '0'), needsAccount: !stock && !inv.advanceBasis, hasAccount: l.glAccountId !== null }, tol),
         };
       });
-      await tx.delete(supplierInvoiceMatches).where(inArray(supplierInvoiceMatches.invoiceLineId, lines.map((l) => l.id)));
-      if (results.length > 0) {
-        await tx.insert(supplierInvoiceMatches).values(results.map((r) => ({ invoiceLineId: r.line.id, status: r.result.status, problems: r.result.problems, priceDifference: (r.result.priceDifferenceCents / 100).toFixed(2), quantityDifference: String(r.result.quantityDifference) })));
+      // Differences already found on lines that are not being checked again still count.
+      const [kept] = full ? [{ n: 0 }] : await tx.select({ n: sql<number>`count(*)::int` }).from(supplierInvoiceMatches).where(sql`${supplierInvoiceMatches.status} = 'exception' AND ${supplierInvoiceMatches.invoiceLineId} IN (SELECT id FROM supplier_invoice_lines WHERE invoice_id = ${id}::uuid)`);
+      if (full) await tx.delete(supplierInvoiceMatches).where(sql`${supplierInvoiceMatches.invoiceLineId} IN (SELECT id FROM supplier_invoice_lines WHERE invoice_id = ${id}::uuid)`);
+      for (let at = 0; at < results.length; at += 500) {
+        await tx.insert(supplierInvoiceMatches).values(results.slice(at, at + 500).map((r) => ({ invoiceLineId: r.line.id, status: r.result.status, problems: r.result.problems, priceDifference: (r.result.priceDifferenceCents / 100).toFixed(2), quantityDifference: String(r.result.quantityDifference) })));
       }
-      const exceptions = results.filter((r) => r.result.status === 'exception').length + (problemsAll.length > 0 ? 1 : 0);
+      const exceptions = results.filter((r) => r.result.status === 'exception').length + (kept?.n ?? 0) + (problemsAll.length > 0 ? 1 : 0);
       const ok = exceptions === 0;
-      if (advanceCeilingCents !== null && problemsAll.length > 0 && results.length > 0) {
-        await tx.update(supplierInvoiceMatches).set({ status: 'exception', problems: sql`problems || ${JSON.stringify(problemsAll)}::jsonb` }).where(eq(supplierInvoiceMatches.invoiceLineId, results[0]?.line.id ?? ''));
+      if (advanceCeilingCents !== null && problemsAll.length > 0 && lines.length > 0) {
+        await tx.update(supplierInvoiceMatches).set({ status: 'exception', problems: sql`problems || ${JSON.stringify(problemsAll)}::jsonb` }).where(eq(supplierInvoiceMatches.invoiceLineId, lines[0]?.id ?? ''));
       }
       await tx
         .update(supplierInvoices)
@@ -425,7 +436,9 @@ export class SupplierInvoiceService {
   async approveIn(tx: Tx, ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
     const inv = await this.lock(tx, ctx.companyId, id);
     if (inv.state !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This invoice is not waiting for approval.');
-    const refusal = approvalSeparation(ctx.actor.id ?? '', inv.linkedBy, inv.matchedBy);
+    const linkerMay = await isRelaxed(tx, ctx.companyId, 'invoice_linker_approves');
+    const entererMay = await isRelaxed(tx, ctx.companyId, 'invoice_enterer_approves');
+    const refusal = releasedByWorkflow(ctx) ? null : approvalSeparation(ctx.actor.id ?? '', linkerMay ? null : inv.linkedBy, linkerMay ? null : inv.matchedBy, entererMay ? null : inv.enteredBy);
     if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal);
     await tx.update(supplierInvoices).set({ state: 'approved', approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(supplierInvoices.id, id));
     await writeEvent(tx, ctx.actor, id, 'approved', 'pending_approval', 'approved');
@@ -450,12 +463,13 @@ export class SupplierInvoiceService {
       await this.clear(tx, id);
       await tx
         .update(supplierInvoices)
-        .set({ state: 'returned', returnReasonCode: reasonCode, returnNote: text.slice(0, MAX_NOTE), assignedTo: null, linkedBy: null, linkedAt: null, matchedBy: null, matchedAt: null, matchOverrideReason: null, sentForApprovalBy: null, sentForApprovalAt: null, approvedBy: null, approvedAt: null, updatedAt: now })
+        // An invoice a staff member recorded goes back to that desk as a draft: the vendor never wrote it, so the vendor is not asked to correct it.
+        .set({ state: inv.enteredBy === null ? 'returned' : 'draft', returnReasonCode: reasonCode, returnNote: text.slice(0, MAX_NOTE), assignedTo: null, linkedBy: null, linkedAt: null, matchedBy: null, matchedAt: null, matchOverrideReason: null, sentForApprovalBy: null, sentForApprovalAt: null, approvedBy: null, approvedAt: null, updatedAt: now })
         .where(eq(supplierInvoices.id, id));
-      await writeEvent(tx, ctx.actor, id, 'returned', inv.state, 'returned', { reason: text.slice(0, MAX_NOTE), data: { reasonCode } });
+      await writeEvent(tx, ctx.actor, id, 'returned', inv.state, inv.enteredBy === null ? 'returned' : 'draft', { reason: text.slice(0, MAX_NOTE), data: { reasonCode } });
       return inv;
     });
-    await this.notify?.invoiceReturned(done.vendorId, done.number ?? '', reasonLabel(reasonCode), text.slice(0, MAX_NOTE));
+    if (done.enteredBy === null) await this.notify?.invoiceReturned(done.vendorId, done.number ?? '', reasonLabel(reasonCode), text.slice(0, MAX_NOTE));
   }
 
   async reject(ctx: FinanceContext, id: string, reasonCode: string, note: string, now: Date = new Date()): Promise<void> {

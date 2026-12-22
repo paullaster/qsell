@@ -1,3 +1,4 @@
+import { setControl } from '@/server/domains/controls/controls';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -123,6 +124,50 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     return { v, cat, id, lines: got.lines.map((l) => l.id), number: required(got.contract.number) };
   }
   const callOff = async (id: string, lineId: string, quantity: string) => await c.purchaseOrders.createFromContract(staff('buyer'), id, [{ contractLineId: lineId, quantity }], { expectedDate: '', notes: '' });
+
+  it('is approved by its writer only when the company has relaxed that control, in the service and in the database', async () => {
+    const v = await approvedVendor();
+    const cat = await category();
+    const { id } = await c.contracts.saveDraft(staff('buyer'), null, cHeader(v.vendorId, cat), [cLine()]);
+    await c.contracts.submit(staff('buyer'), id);
+    expect(await codeOf(c.contracts.approve(staff('buyer'), id))).toBe('FOUR_EYES');
+    expect(await codeOf(db.update(schema.vendorContracts).set({ approvedBy: 'buyer' }).where(eq(schema.vendorContracts.id, id)))).toBe('23514');
+    await setControl(db, staff('boss'), 'contract_writer_approves', true);
+    try {
+      const out = await c.contracts.approve(staff('buyer'), id);
+      expect(out.number).toMatch(/^CTR-/);
+    } finally {
+      await setControl(db, staff('boss'), 'contract_writer_approves', false);
+    }
+    expect(await codeOf(setControl(db, staff('boss'), 'no_such_control', true))).toBe('INVALID');
+  });
+
+  it('is held by the approval workflow when the company has one for contracts, decided in the inbox, and then carried out once, by whoever asks', async () => {
+    const mk = async (label: string) => required((await db.insert(schema.users).values({ email: `${label}-${randomUUID()}@example.test`, passwordHash: 'x', name: label, role: 'manager' }).returning())[0]).id;
+    const [owner, writer] = await Promise.all([mk('ctr-boss'), mk('ctr-writer')]);
+    const actor = { type: 'user' as const, id: 'wf-test' };
+    const reason = { code: 'POLICY_CHANGE' };
+    await c.approvalConfig.saveProfile(companyId, { userId: owner, limits: [] }, actor, reason);
+    // Only this writer's contracts are asked about, so the other tests of this file are not held.
+    const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Contracts', trigger: 'contract.approve' }, actor);
+    await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field: 'requestedBy', value: writer }, steps: [{ sequence: 1, name: 'Boss', approver: { type: 'user', userId: owner } }] } as never, actor);
+    await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+    const v = await approvedVendor();
+    const cat = await category();
+    const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
+    await c.contracts.submit(staff(writer), id);
+    // The first attempt is sent to the approvers, and asking again does not send it twice.
+    expect(await codeOf(c.contracts.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
+    expect(await codeOf(c.contracts.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
+    const open = required((await c.approvals.forDocument(companyId, 'vendor_contract', id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+    expect(open).toBeTruthy();
+    await db.transaction(async (tx) => await c.approvals.approve(open.id, owner, null, tx));
+    // Approved: the writer may now carry it out, though the company has not relaxed the rule, and the database agrees.
+    const out = await c.contracts.approve(staff(writer), id);
+    expect(out.number).toMatch(/^CTR-/);
+    expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0])).toMatchObject({ status: 'active', approvedBy: writer, createdBy: writer });
+    expect((await db.select().from(schema.approvalStepUses)).length).toBeGreaterThan(0);
+  });
 
   it('is written, approved by another person, numbered, and then cannot be changed', async () => {
     const v = await approvedVendor();

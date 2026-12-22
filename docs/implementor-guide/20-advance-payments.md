@@ -92,3 +92,5 @@
 - [ ] Test: a salary advance taken back in two instalments.
 - [ ] Test: the register's downloads match what is on screen.
 - [ ] Common pitfall: an old advance on an order shows its order number in the register where the number is blank. It was written before advances were numbered.
+
+**Who may approve an advance.** Under Settings and Configuration > Finance > Advance Payment, the box *The person who wrote an advance may also approve it* is off by default. A business run by one person turns it on. An approval workflow, where one is set up, decides first, and its step can allow self-approval too.

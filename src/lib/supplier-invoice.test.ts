@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TOLERANCES,
   approvalSeparation,
+  invoiceSteps,
   canRecall,
   checkDeliveryNote,
   checkInvoiceHeader,
@@ -145,5 +146,23 @@ describe('eTIMS details on a supplier invoice', () => {
     expect(etimsRefusal(0, true, {})).toBeNull();
     expect(etimsRefusal(1600, true, { etimsInvoiceNo: ' ' })).toMatch(/eTIMS invoice number/);
     expect(etimsRefusal(1600, true, { etimsInvoiceNo: 'KRA-1234' })).toBeNull();
+  });
+});
+
+describe('the path an invoice follows on our side', () => {
+  const words = (state: Parameters<typeof invoiceSteps>[0]) => invoiceSteps(state)?.map((s) => `${s.label}:${s.state}`);
+
+  it('shows what is done, where it stands and what is still to come', () => {
+    expect(words('submitted')).toEqual(['Picked up:current', 'Goods linked:next', 'Checked:next', 'Approved:next', 'Booked:next']);
+    expect(words('received')).toEqual(['Picked up:done', 'Goods linked:current', 'Checked:next', 'Approved:next', 'Booked:next']);
+    expect(words('rgn_linked')).toEqual(['Picked up:done', 'Goods linked:done', 'Checked:current', 'Approved:next', 'Booked:next']);
+    expect(words('matched')?.[3]).toBe('Approved:current');
+    expect(words('pending_approval')?.[3]).toBe('Approved:current');
+    expect(words('approved')?.[4]).toBe('Booked:current');
+    expect(words('posted')?.every((s) => s.endsWith(':done'))).toBe(true);
+  });
+
+  it('has no path for an invoice that was returned, refused or closed', () => {
+    for (const state of ['returned', 'rejected', 'closed', 'draft'] as const) expect(invoiceSteps(state)).toBeNull();
   });
 });

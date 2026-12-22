@@ -223,8 +223,9 @@ export function suggestLinks(quantity: number, candidates: readonly LinkCandidat
 }
 
 /** The person who linked or checked an invoice cannot approve it (design doc §21). Returns the plain reason, or null. */
-export function approvalSeparation(approver: string, linkedBy: string | null, matchedBy: string | null): string | null {
+export function approvalSeparation(approver: string, linkedBy: string | null, matchedBy: string | null, enteredBy: string | null = null): string | null {
   if (approver === linkedBy || approver === matchedBy) return 'You linked or checked this invoice, so another person has to approve it.';
+  if (enteredBy !== null && approver === enteredBy) return 'You recorded this invoice for the vendor, so another person has to approve it.';
   return null;
 }
 
@@ -287,4 +288,23 @@ export function checkEtims(h: Pick<InvoiceHeaderForm, 'etimsInvoiceNo' | 'etimsV
 export function etimsRefusal(taxCents: number, ruleOn: boolean, h: Pick<InvoiceHeaderForm, 'etimsInvoiceNo'>): string | null {
   if (!ruleOn || taxCents <= 0) return null;
   return (h.etimsInvoiceNo ?? '').trim() === '' ? 'An invoice with tax needs its eTIMS invoice number, so the input tax can be claimed. Enter the number printed on your invoice.' : null;
+}
+
+export const INVOICE_STEPS = ['Picked up', 'Goods linked', 'Checked', 'Approved', 'Booked'] as const;
+export type InvoiceStepState = 'done' | 'current' | 'next';
+
+/**
+ * The path an invoice follows on our side, for the strip on its screen: what is done, where it stands now and what is still to come. An invoice that
+ * was returned, refused or closed has no path to show.
+ */
+export function invoiceSteps(state: InvoiceState): { label: (typeof INVOICE_STEPS)[number]; state: InvoiceStepState }[] | null {
+  const at: Partial<Record<InvoiceState, number>> = { submitted: 0, received: 1, rgn_linked: 2, matched: 3, pending_approval: 3, approved: 4, posted: 5 };
+  const reached = at[state];
+  if (reached === undefined) return null;
+  return INVOICE_STEPS.map((label, i) => {
+    let stepState: InvoiceStepState = 'next';
+    if (i < reached) stepState = 'done';
+    else if (i === reached) stepState = 'current';
+    return { label, state: stepState };
+  });
 }

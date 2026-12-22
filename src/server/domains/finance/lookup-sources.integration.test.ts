@@ -144,6 +144,7 @@ describe.skipIf(url === '')('finance lookup sources (database)', () => {
     expect((await search('gl-account-categories', { query: 'cost' })).options.map((o) => o.id)).toEqual(['cost_of_sales']);
     expect((await search('gl-normal-balances')).options.map((o) => o.id).sort()).toEqual(['credit', 'debit']);
     expect((await search('gl-dimension-rules')).options).toHaveLength(3);
+    expect((await search('gl-account-currencies', { query: 'KES' })).options.map((o) => o.id)).toContain('KES');
     expect((await search('fiscal-calendar-shapes', { query: '4-4-5' })).options.map((o) => o.id)).toEqual(['weeks_445']);
     const open = (await db.insert(schema.glAccounts).values({ companyId, no: `${tag}L1`, name: `${tag} Tax payable`, type: 'posting', category: 'liabilities', normalBalance: 'credit' }).returning())[0];
     await db.insert(schema.glAccounts).values({ companyId, no: `${tag}L2`, name: `${tag} Closed liability`, type: 'posting', category: 'liabilities', normalBalance: 'credit', blocked: true });

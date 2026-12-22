@@ -102,7 +102,7 @@ export class PaymentTermsService {
       const r = rows.find((x) => x.id === id);
       return r === undefined ? null : { id, label: `${r.no} ${r.name}` };
     };
-    const [s] = await this.db.select({ t: vendorSettings.paymentToleranceAmount }).from(vendorSettings).where(eq(vendorSettings.companyId, companyId));
+    const [s] = await this.db.select({ t: vendorSettings.paymentToleranceAmount, w: vendorSettings.writerMayApproveVouchers, p: vendorSettings.writerMayPayVouchers, three: vendorSettings.paymentThreeEyesAbove }).from(vendorSettings).where(eq(vendorSettings.companyId, companyId));
     return {
       groupName: g?.name ?? 'Trade vendors',
       payables: label(g?.payablesAccountId),
@@ -111,7 +111,22 @@ export class PaymentTermsService {
       paymentTolerance: label(g?.paymentToleranceAccountId),
       withholdingPayable: label(g?.withholdingPayableAccountId),
       toleranceAmount: s?.t ?? '0.00',
+      writerMayApprove: s?.w ?? false,
+      writerMayPay: s?.p ?? false,
+      threeAbove: s?.three ?? '0.00',
     };
+  }
+
+  /** Whether the person who prepared a payment voucher may also approve it. */
+  async saveApproval(ctx: FinanceContext, input: { writerMayApprove: boolean; writerMayPay?: boolean; threeAbove?: string }): Promise<void> {
+    const text = (input.threeAbove ?? '').trim() === '' ? '0' : (input.threeAbove ?? '').trim();
+    if (input.threeAbove !== undefined && !/^\d{1,12}(\.\d{1,2})?$/.test(text)) throw new FinanceError('INVALID', 'Give the value as an amount, like 250000, or 0 for no third person.');
+    const values = {
+      writerMayApproveVouchers: input.writerMayApprove,
+      ...(input.writerMayPay === undefined ? {} : { writerMayPayVouchers: input.writerMayPay }),
+      ...(input.threeAbove === undefined ? {} : { paymentThreeEyesAbove: Number(text).toFixed(2) }),
+    };
+    await this.db.insert(vendorSettings).values({ companyId: ctx.companyId, ...values }).onConflictDoUpdate({ target: vendorSettings.companyId, set: { ...values, updatedAt: new Date() } });
   }
 
   async saveAccounts(ctx: FinanceContext, input: AccountsForm & { toleranceAmount: string }): Promise<void> {

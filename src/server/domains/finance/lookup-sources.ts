@@ -1,7 +1,7 @@
 import { eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { APPLIES_ANYWHERE } from '@/server/kernel/reason-codes/lookup-sources';
 import { LIMIT_MODES } from '@/lib/refund-limits-form';
-import { bankAccounts, bankPostingGroups, customerPostingGroups, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, products, reasonCodes, staffPostingGroups, users, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
+import { bankAccounts, bankPostingGroups, currencies, customerPostingGroups, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, products, reasonCodes, staffPostingGroups, users, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
 import { ADJUSTMENT_STATUS, CHEQUE_STATUS, RECEIPT_STATUS, REFUND_FILE_STATUS, REFUND_STATUS, statusChoices } from '@/lib/finance-statuses';
 import { METHOD_KINDS, labelOf } from '@/lib/payment-options';
 import { AUTO_APPLY_MODES, CREDIT_NOTE_MODES, OVERPAYMENT_MODES } from '@/lib/wallet-policy';
@@ -472,7 +472,24 @@ const productPostingGroupSource = tableSource({
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
 });
 
+/** The currencies the company has switched on: an account may be limited to one of them, or left open to any. */
+const accountCurrencies = tableSource({
+  key: 'gl-account-currencies',
+  permission: 'gl_accounts:read',
+  table: currencies,
+  id: currencies.code,
+  label: currencies.code,
+  searchColumns: [currencies.code, currencies.name],
+  select: { name: currencies.name, isBase: currencies.isBaseCurrency },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [eq(currencies.isEnabled, true)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: row.isBase === true ? 'Base' : null }),
+});
+
 export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
+  accountCurrencies,
   productPostingGroupSource,
   fixedChoices('gl-account-types', 'gl_accounts:read', ACCOUNT_TYPES),
   fixedChoices('gl-account-categories', 'gl_accounts:read', ACCOUNT_CATEGORIES),

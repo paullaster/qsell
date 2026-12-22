@@ -1,4 +1,4 @@
-import { vendorApprovals } from './approval-gate';
+import { vendorApprovals, writerMayApprove } from './approval-gate';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
@@ -58,7 +58,7 @@ import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '@/server/domains/finance/engine';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
-import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import type { AdvancePaymentService } from './advance-service';
 import type { FxService } from '@/server/domains/finance/fx-service';
 import { settlementGain } from '@/lib/vendor-fx';
@@ -505,7 +505,7 @@ export class VendorPaymentService {
     }
     const v = supplier(locked);
     if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This payment voucher is not waiting for approval.');
-    const refusal = approvalRefusal(ctx.actor.id ?? '', v.createdBy);
+    const refusal = releasedByWorkflow(ctx) || (await writerMayApprove(tx, ctx.companyId, 'vouchers')) ? null : approvalRefusal(ctx.actor.id ?? '', v.createdBy);
     if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal);
     await this.vendorMayBePaid(tx, ctx.companyId, v.vendorId);
     await this.requireEvidence(tx, ctx.companyId, v);
@@ -541,14 +541,32 @@ export class VendorPaymentService {
     }
     const threshold = await this.thresholdCents(tx, ctx.companyId);
     const flags = await this.flagsFor(tx, ctx.companyId, v.vendorId, accountId, toCents(v.amount), now);
-    const three = needsThreePeople(toCents(v.amount), threshold) || flags.hold;
+    const lone = await writerMayApprove(tx, ctx.companyId, 'payments');
+    const three = !lone && (needsThreePeople(toCents(v.amount), threshold) || flags.hold);
     const number = v.number ?? (await this.numbering.assign('vendor_payment', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'vendor_payment', id } }, tx)).number;
     let settlementFields: Partial<typeof vendorPaymentVouchers.$inferInsert> = {};
     if (plan !== null) settlementFields = { withholdingAmount: fromCents(plan.withholdingCents), discountAmount: fromCents(plan.discountCents), toleranceAmount: fromCents(plan.toleranceCents), cashAmount: fromCents(plan.cashCents) };
     else if (advanceTax.withholdingCents > 0) settlementFields = { withholdingAmount: fromCents(advanceTax.withholdingCents), cashAmount: fromCents(toCents(v.amount) - advanceTax.withholdingCents) };
     await tx.update(vendorPaymentVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, needsThree: three, vendorBankAccountId: accountId, destination, ...settlementFields, updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
+    if (three) await this.askRelease(tx, ctx, id, { amount: Number(v.amount), snapshot: { vendor: { id: v.vendorId }, voucherKind: v.kind, methodKind: method.kind, currency: v.currency } });
     await this.event(tx, ctx.actor, id, 'approved', 'pending_approval', 'approved', { data: { number, needsThree: three, flagged: flags.reasons, destination, cash: fromCents(plan?.cashCents ?? toCents(v.amount) - advanceTax.withholdingCents), withholding: fromCents(plan?.withholdingCents ?? advanceTax.withholdingCents), discount: fromCents(plan?.discountCents ?? 0) } });
     return { number };
+  }
+
+  /** A large payment goes to the company's release workflow, where one is set up; otherwise a third person pays it, as the rule says. */
+  async askRelease(tx: Tx, ctx: FinanceContext, id: string, what: { amount: number; snapshot: Record<string, unknown> }): Promise<void> {
+    const route = await vendorApprovals.submit(tx, { companyId: ctx.companyId, trigger: 'vendor.payment_release', documentId: id, requestedBy: ctx.actor.id ?? '', amount: what.amount, snapshot: what.snapshot });
+    if (route === 'waiting') await this.event(tx, ctx.actor, id, 'release_asked', 'approved', 'approved', { data: { workflow: true } });
+  }
+
+  /** The release workflow approved: the third-person rule is met by it, and the payment may be paid. */
+  async releaseApprovedIn(tx: Tx, ctx: FinanceContext, id: string): Promise<void> {
+    await tx.update(vendorPaymentVouchers).set({ needsThree: false, updatedAt: new Date() }).where(and(eq(vendorPaymentVouchers.id, id), eq(vendorPaymentVouchers.companyId, ctx.companyId)));
+    await this.event(tx, ctx.actor, id, 'release_approved', 'approved', 'approved', {});
+  }
+
+  async releaseRefusedIn(tx: Tx, ctx: FinanceContext, id: string, why: string): Promise<void> {
+    await this.event(tx, ctx.actor, id, 'release_refused', 'approved', 'approved', { reason: why.slice(0, 500) });
   }
 
   /** The workflow refused it, was withdrawn or was reopened: back to a draft, with the reason where the writer will see it. */
@@ -657,7 +675,8 @@ export class VendorPaymentService {
     const v = supplier(locked);
     await this.refuseReusedReference(tx, ctx.companyId, v.methodId, reference, v.id);
     if (v.status !== 'approved') throw new FinanceError('WRONG_STATE', v.status === 'paid' ? 'This voucher has already been paid.' : 'Only an approved voucher can be paid.');
-    const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, v.needsThree);
+    await vendorApprovals.refuseIfReleaseBlocked(tx, ctx.companyId, id);
+    const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, await vendorApprovals.needsThreeNow(tx, ctx.companyId, id, v.needsThree));
     if (refusal !== null) throw new FinanceError('THREE_PEOPLE', refusal);
     const vendor = await this.vendorMayBePaid(tx, ctx.companyId, v.vendorId);
     const { method, base } = await this.method(tx, ctx.companyId, v.methodId);
@@ -807,7 +826,8 @@ export class VendorPaymentService {
     return await this.db.transaction(async (tx) => {
       const v = await this.lock(tx, ctx.companyId, id);
       if (v.status !== 'approved') throw new FinanceError('WRONG_STATE', v.status === 'paid' ? 'This voucher has already been paid.' : 'Only an approved voucher can be paid.');
-      const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, v.needsThree);
+      await vendorApprovals.refuseIfReleaseBlocked(tx, ctx.companyId, id);
+      const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, await vendorApprovals.needsThreeNow(tx, ctx.companyId, id, v.needsThree));
       if (refusal !== null) throw new FinanceError('THREE_PEOPLE', refusal);
       const { method, base } = await this.method(tx, ctx.companyId, v.methodId);
       if (method.kind !== 'mobile_money' || !has(method.providerId)) throw new FinanceError('NOT_MPESA', 'This voucher’s way of paying does not go through an M-Pesa connection. Pay it by hand and record it.');

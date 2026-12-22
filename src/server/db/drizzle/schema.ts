@@ -11507,10 +11507,6 @@ export const vendorBankAccounts = pgTable(
       .on(t.effectiveFrom)
       .where(sql`${t.status} = 'pending_change'`),
     check(
-      'vendor_bank_four_eyes_chk',
-      sql`(${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.proposedBy}) AND (${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.callbackBy})`,
-    ),
-    check(
       'vendor_bank_kind_chk',
       sql`${t.kind} IN ('bank','mpesa_phone','mpesa_paybill','mpesa_till')`,
     ),
@@ -12199,6 +12195,30 @@ export type AdvancePaymentStatus =
   | 'written_off'
   | 'cancelled';
 
+/** A separation of duty the company has relaxed (see `domains/controls/registry.ts`). Absent means enforced. */
+export const companyControls = pgTable(
+  'company_controls',
+  {
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    control: text('control').notNull(),
+    relaxed: boolean('relaxed').notNull().default(false),
+    changedBy: text('changed_by'),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.control] })],
+);
+
+/** An approval a workflow gave for one step of a document (post it, confirm it, decide it), once the step has been carried out with it. An approval is used once. */
+export const approvalStepUses = pgTable('approval_step_uses', {
+  requestId: uuid('request_id')
+    .primaryKey()
+    .references(() => approvalRequests.id, { onDelete: 'cascade' }),
+  usedBy: text('used_by'),
+  usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Company-wide vendor policy that is data, not code. */
 export const vendorSettings = pgTable('vendor_settings', {
   companyId: uuid('company_id')
@@ -12206,6 +12226,9 @@ export const vendorSettings = pgTable('vendor_settings', {
     .references(() => companySettings.id, { onDelete: 'cascade' }),
   /** When on, whoever wrote a purchase order may also approve it (they still need the approve permission). Off: someone else must. */
   writerMayApproveOrders: boolean('writer_may_approve_orders').notNull().default(false),
+  writerMayApproveVouchers: boolean('writer_may_approve_vouchers').notNull().default(false),
+  writerMayApproveAdvances: boolean('writer_may_approve_advances').notNull().default(false),
+  writerMayPayVouchers: boolean('writer_may_pay_vouchers').notNull().default(false),
   /** A purchase order above this value needs a request for quotation, unless someone allowed to skip it says why. Empty: never required. */
   rfqRequiredAbove: numeric('rfq_required_above', { precision: 14, scale: 2 }),
   /** An amendment that raises the value by more than this percent goes to approval again (any price change always does). */
@@ -12243,7 +12266,7 @@ export const vendorSettings = pgTable('vendor_settings', {
   /** A payment voucher of at least this value needs three different people: to prepare, approve and pay it. 0 turns it off. */
   paymentThreeEyesAbove: numeric('payment_three_eyes_above', { precision: 14, scale: 2 })
     .notNull()
-    .default('100000'),
+    .default('0'),
   /** A payment voucher of at least this value cannot be sent for approval without a supporting document. 0 turns it off. */
   paymentEvidenceAbove: numeric('payment_evidence_above', { precision: 14, scale: 2 })
     .notNull()
@@ -12454,10 +12477,6 @@ export const purchaseOrderAmendments = pgTable(
       'purchase_order_amendments_status_chk',
       sql`${t.status} IN ('pending_approval','applied','rejected','withdrawn')`,
     ),
-    check(
-      'purchase_order_amendments_approver_chk',
-      sql`${t.decidedBy} IS NULL OR ${t.status} <> 'applied' OR NOT ${t.needsApproval} OR ${t.decidedBy} IS DISTINCT FROM ${t.proposedBy}`,
-    ),
   ],
 );
 
@@ -12563,10 +12582,6 @@ export const vendorAdvancePayments = pgTable(
     ),
     check('vendor_advance_payments_amount_chk', sql`${t.amount} > 0`),
     check('vendor_advance_payments_recovered_chk', sql`${t.recovered} >= 0 AND ${t.recovered} <= ${t.amount}`),
-    check(
-      'vendor_advance_payments_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
-    ),
   ],
 );
 
@@ -12919,6 +12934,9 @@ export const supplierInvoices = pgTable(
     /** True when it was accepted without a delivery note because the order has an approved advance. */
     advanceBasis: boolean('advance_basis').notNull().default(false),
     createdByPortalUser: text('created_by_portal_user'),
+    /** The staff member who recorded this invoice for the vendor from the paper or file the vendor sent; null when the vendor wrote it. */
+    enteredBy: text('entered_by'),
+    enteredAt: timestamp('entered_at', { withTimezone: true }),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     assignedTo: text('assigned_to'),
     /** Empty until a member of staff first acts. A recall is possible only while it is empty. */
@@ -12967,10 +12985,6 @@ export const supplierInvoices = pgTable(
       sql`${t.state} <> 'posted' OR ${t.purchaseInvoiceId} IS NOT NULL`,
     ),
     // Whoever linked or checked an invoice cannot approve it.
-    check(
-      'supplier_invoices_four_eyes_chk',
-      sql`${t.approvedBy} IS NULL OR (${t.approvedBy} IS DISTINCT FROM ${t.linkedBy} AND ${t.approvedBy} IS DISTINCT FROM ${t.matchedBy})`,
-    ),
   ],
 );
 
@@ -13244,10 +13258,6 @@ export const vendorPaymentVouchers = pgTable(
     check(
       'vendor_payment_vouchers_advance_chk',
       sql`(${t.kind} = 'advance') = (${t.advanceId} IS NOT NULL)`,
-    ),
-    check(
-      'vendor_payment_vouchers_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
     ),
     check(
       'vendor_payment_vouchers_payer_chk',
@@ -13601,10 +13611,6 @@ export const vendorCreditMemos = pgTable(
       sql`${t.state} <> 'posted' OR (${t.registerId} IS NOT NULL AND ${t.ledgerEntryId} IS NOT NULL)`,
     ),
     // Whoever took a credit memo cannot approve it.
-    check(
-      'vendor_credit_memos_four_eyes_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.assignedTo}`,
-    ),
   ],
 );
 
@@ -13777,10 +13783,6 @@ export const pettyCashVouchers = pgTable(
     ),
     // The person who wrote a voucher cannot approve it (so a custodian never approves their own).
     check(
-      'petty_cash_vouchers_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
-    ),
-    check(
       'petty_cash_vouchers_paid_chk',
       sql`${t.status} NOT IN ('paid','reversed') OR (${t.registerId} IS NOT NULL AND ${t.paidBy} IS NOT NULL AND ${t.paidOn} IS NOT NULL)`,
     ),
@@ -13830,10 +13832,6 @@ export const pettyCashReplenishments = pgTable(
       sql`${t.status} IN ('pending_approval','approved','paid','cancelled')`,
     ),
     check('petty_cash_replenishments_amount_chk', sql`${t.amount} > 0`),
-    check(
-      'petty_cash_replenishments_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
-    ),
     check(
       'petty_cash_replenishments_paid_chk',
       sql`${t.status} <> 'paid' OR (${t.registerId} IS NOT NULL AND ${t.paidBy} IS NOT NULL AND ${t.reference} IS NOT NULL)`,
@@ -14329,10 +14327,6 @@ export const vendorContracts = pgTable(
     ),
     check('vendor_contracts_period_chk', sql`${t.validFrom} <= ${t.validTo}`),
     check('vendor_contracts_max_chk', sql`${t.maxValue} IS NULL OR ${t.maxValue} > 0`),
-    check(
-      'vendor_contracts_approver_chk',
-      sql`${t.approvedBy} IS NULL OR ${t.approvedBy} IS DISTINCT FROM ${t.createdBy}`,
-    ),
     check(
       'vendor_contracts_active_chk',
       sql`${t.status} NOT IN ('active','closed') OR ${t.number} IS NOT NULL`,

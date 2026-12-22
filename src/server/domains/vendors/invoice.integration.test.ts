@@ -231,7 +231,8 @@ describe.skipIf(!has(url))('supplier invoices (database)', () => {
       // More than was received.
       await c.invoicePortal.save(s.v, id, { header: { ...emptyInvoiceHeader(TODAY), vendorInvoiceNo: `INV-${run}-B`, declaration: true }, lines: lineForms([[s.line, '11', '100']]), deliveryNotes: [noteForm(s.note, dnFile)], invoiceFileId: scan });
       const over = await c.invoicePortal.submit(s.v, companyId, id).catch((x: unknown) => x as { problems: Record<string, string> });
-      expect((over as { problems: Record<string, string> }).problems['line.0.quantity']).toMatch(/received and not invoiced/);
+      // The refusal is keyed by the order line and names the item, since the screen reads lines a page at a time and has no line position.
+      expect((over as { problems: Record<string, string> }).problems[`line.${s.line}`]).toMatch(/Solar panel 450W: Only 10 of this line have been received and not invoiced/);
       // Someone else's file cannot be attached.
       const other = await approvedVendor();
       const theirs = await file(other);

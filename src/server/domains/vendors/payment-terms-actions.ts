@@ -13,13 +13,20 @@ const id = (value: unknown): string => {
 const str = (value: unknown, max = 200): string => (typeof value === 'string' ? value.slice(0, max) : '');
 const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
 const optionalId = (value: unknown): string => (has(str(value, 40)) ? id(value) : '');
-const PATHS = ['/admin/vendors/payment-rules'];
+const PATHS = ['/admin/settings/finance/payment-voucher', '/admin/vendors/withholding-codes', '/admin/settings/vendors/payment-accounts'];
 
 export async function paymentRulesAction() {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'view' }, async (ctx) => ({ accounts: await getContainer().paymentTerms.accounts(ctx.companyId) }));
+}
+
+export async function paymentAccountsAction() {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/accounts', action: 'view' }, async (ctx) => await getContainer().paymentTerms.accounts(ctx.companyId));
+}
+
+export async function withholdingCodesAction() {
   return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'view' }, async (ctx) => {
-    const container = getContainer();
-    const [codes, accounts] = await Promise.all([container.paymentTerms.codes(ctx.companyId), container.paymentTerms.accounts(ctx.companyId)]);
-    return { codes: codes.map((c) => ({ id: c.id, code: c.code, name: c.name, ratePercent: c.ratePercent, base: c.base, active: c.active })), accounts };
+    const codes = await getContainer().paymentTerms.codes(ctx.companyId);
+    return codes.map((c) => ({ id: c.id, code: c.code, name: c.name, ratePercent: c.ratePercent, base: c.base, active: c.active }));
   });
 }
 
@@ -34,6 +41,12 @@ export async function savePaymentAccountsAction(input: unknown) {
   return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'save_accounts' }, async (ctx) => {
     const i = obj(input);
     await getContainer().paymentTerms.saveAccounts(ctx, { payables: optionalId(i.payables), prepayments: optionalId(i.prepayments), paymentDiscount: optionalId(i.paymentDiscount), paymentTolerance: optionalId(i.paymentTolerance), withholdingPayable: optionalId(i.withholdingPayable), toleranceAmount: str(i.toleranceAmount, 20) });
+  }, PATHS);
+}
+
+export async function savePaymentApprovalAction(input: unknown) {
+  return await run('payment_vouchers:manage_terms', { surface: 'vendor_payments/rules', action: 'save_approval' }, async (ctx) => {
+    await getContainer().paymentTerms.saveApproval(ctx, { writerMayApprove: obj(input).writerMayApprove === true, writerMayPay: obj(input).writerMayPay === true, threeAbove: str(obj(input).threeAbove, 20) });
   }, PATHS);
 }
 

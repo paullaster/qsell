@@ -29,11 +29,11 @@ import { escapeLike } from '@/server/domains/lookups/request';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '@/server/domains/finance/engine';
-import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import type { AdvancePaymentService } from '@/server/domains/vendors/advance-service';
 import { depositOf, depositWords } from '@/lib/purchase-order';
 import { advanceAssetAccount } from '@/server/domains/vendors/advance-accounts';
-import { vendorApprovals } from '@/server/domains/vendors/approval-gate';
+import { vendorApprovals, writerMayApprove } from '@/server/domains/vendors/approval-gate';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
@@ -84,6 +84,7 @@ export interface AdvanceRules {
   retireDays: number;
   blockDays: number;
   approvalMode: ApprovalMode;
+  writerMayApprove: boolean;
   prepaidAccountId: string | null;
   prepaidAccountLabel: string | null;
   capitalAccountId: string | null;
@@ -157,6 +158,7 @@ export class AdvanceService {
       retireDays: row?.s.advanceRetireDays ?? 14,
       blockDays: row?.s.advanceBlockDays ?? 0,
       approvalMode: readApprovalMode(row?.s.advanceApprovalMode),
+      writerMayApprove: row?.s.writerMayApproveAdvances ?? false,
       prepaidAccountId: row?.s.prepaidExpenseAccountId ?? null,
       prepaidAccountLabel: await label(row?.s.prepaidExpenseAccountId),
       capitalAccountId: row?.s.capitalAdvanceAccountId ?? null,
@@ -164,7 +166,7 @@ export class AdvanceService {
     };
   }
 
-  async saveRules(ctx: FinanceContext, input: { accountId: string | null; salaryLimit: string; expenseLimit: string; retireDays: number; blockDays: number; approvalMode: string; prepaidAccountId?: string | null; capitalAccountId?: string | null }): Promise<void> {
+  async saveRules(ctx: FinanceContext, input: { accountId: string | null; salaryLimit: string; expenseLimit: string; retireDays: number; blockDays: number; approvalMode: string; writerMayApprove?: boolean; prepaidAccountId?: string | null; capitalAccountId?: string | null }): Promise<void> {
     const amount = (v: string, what: string): string => {
       if (!/^\d{1,12}(\.\d{1,2})?$/.test(v.trim())) throw new FinanceError('INVALID', `${what}: give a figure, or 0 for no limit.`);
       return Number(v).toFixed(2);
@@ -174,7 +176,7 @@ export class AdvanceService {
     const accountId = input.accountId === null ? null : await this.openAccount(this.db, ctx.companyId, input.accountId, 'the account staff advances are kept in');
     const prepaid = input.prepaidAccountId == null ? null : await this.openAccount(this.db, ctx.companyId, input.prepaidAccountId, 'the prepaid expenses account');
     const capital = input.capitalAccountId == null ? null : await this.openAccount(this.db, ctx.companyId, input.capitalAccountId, 'the capital advances account');
-    const values = { prepaidExpenseAccountId: prepaid, capitalAdvanceAccountId: capital, staffAdvanceAccountId: accountId, advanceSalaryLimit: amount(input.salaryLimit, 'Salary advance limit'), advanceExpenseLimit: amount(input.expenseLimit, 'Expense advance limit'), advanceRetireDays: input.retireDays, advanceBlockDays: input.blockDays, advanceApprovalMode: readApprovalMode(input.approvalMode) };
+    const values = { prepaidExpenseAccountId: prepaid, capitalAdvanceAccountId: capital, staffAdvanceAccountId: accountId, advanceSalaryLimit: amount(input.salaryLimit, 'Salary advance limit'), advanceExpenseLimit: amount(input.expenseLimit, 'Expense advance limit'), advanceRetireDays: input.retireDays, advanceBlockDays: input.blockDays, advanceApprovalMode: readApprovalMode(input.approvalMode), ...(input.writerMayApprove === undefined ? {} : { writerMayApproveAdvances: input.writerMayApprove }) };
     await this.db.insert(vendorSettings).values({ companyId: ctx.companyId, ...values }).onConflictDoUpdate({ target: vendorSettings.companyId, set: values });
   }
 
@@ -255,7 +257,7 @@ export class AdvanceService {
     const a = await this.lock(tx, ctx.companyId, id);
     if (!isStaffKind(a.kind)) throw new FinanceError('NOT_ALLOWED', 'A supplier advance is approved from its order.');
     if (a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This advance payment is not waiting for approval.');
-    const refusal = approvalRefusal(ctx.actor.id ?? '', a.createdBy);
+    const refusal = releasedByWorkflow(ctx) || (await writerMayApprove(tx, ctx.companyId, 'advances')) ? null : approvalRefusal(ctx.actor.id ?? '', a.createdBy);
     if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal);
     const rules = await this.rules(ctx.companyId);
     if (rules.accountId === null) throw new FinanceError('NOT_SET_UP', 'Choose the account staff advances are kept in, under Advance rules, first.');

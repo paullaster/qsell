@@ -1,7 +1,7 @@
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { has, isRecord, readText, required } from '@/lib/values';
 import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@/lib/vendor-profile';
@@ -13,6 +13,7 @@ import type * as mod_schema from '@/server/db/drizzle/schema';
 import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import type { PortalActor } from './profile-service';
+import { RgnLinesService } from './rgn-lines-service';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -79,7 +80,7 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
   const stockOf = async (id: string) => required((await db.select().from(schema.products).where(eq(schema.products.id, id)))[0]);
 
   /** A sent order with the lines given, for a qualified vendor; returns the order and its line ids. */
-  async function sentOrder(v: PortalActor, lines: PoLineForm[], over: { currency?: string; confirm?: boolean } = {}) {
+  async function sentOrder(v: PortalActor, lines: PoLineForm[], over: { currency?: string; confirm?: boolean; bulk?: number } = {}) {
     catSeq += 1;
     const cat = await c.categories.save(companyId, null, { ...emptyCategory(), code: `RG${String(catSeq)}_${run}`.toUpperCase(), name: `RGN category ${String(catSeq)} ${run}` });
     await c.categories.setStatus(companyId, cat.id, 'open');
@@ -88,6 +89,8 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
     await c.prequalReview.take(staff('evaluator'), required(ids[0]));
     await c.prequalReview.approve(staff('decider'), required(ids[0]), { maxOrderValue: '', note: '' }, TODAY);
     const { id } = await c.purchaseOrders.saveDraft(staff('buyer'), null, { ...emptyPoHeader(TODAY), vendorId: v.vendorId, categoryId: cat.id, currency: over.currency ?? 'KES', noRfqReason: 'Test' }, lines, false);
+    // A very large order: the extra lines are written while the order is still a draft, with no price so its value is the first line's alone.
+    if (over.bulk !== undefined) await db.execute(sql`INSERT INTO purchase_order_lines (po_id, position, description, quantity, unit, unit_price, line_total) SELECT ${id}::uuid, n, 'Line ' || lpad(n::text, 5, '0'), 10, ${unit.code}, 0, 0 FROM generate_series(2, ${over.bulk}::int) AS n`);
     await c.purchaseOrders.submit(staff('buyer'), id, NO);
     await c.purchaseOrders.approve(staff('boss'), id);
     await c.purchaseOrders.send(staff('buyer'), id);
@@ -367,6 +370,22 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       expect((await stockOf(prod)).stockQuantity).toBe(12);
       const po = required(await c.purchaseOrders.get(companyId, order.id));
       expect(po.lines[0]?.receivedQuantity).toBe('12.000');
+    });
+
+    it('does not call a delivery over the order when an order in cases is counted in cases', async () => {
+      const v = await approvedVendor();
+      const { prod, caseId } = await withCase('24');
+      const [cs] = await db.select({ code: schema.unitsOfMeasure.code }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, caseId));
+      const order = await sentOrder(v, [stockLine(prod, { quantity: '1000', unit: required(cs).code, unitPrice: '100', discountPercent: '0', taxRate: '0' })]);
+      const lines = () => new RgnLinesService(db, c.rgns);
+      const q = { query: '', offset: 0, limit: 50 };
+      const id = (await c.rgns.saveHeader(staff('storeman'), null, order.id, header(dn()))).id;
+      await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '1000')]);
+      expect(required((await lines().page(companyId, id, q)).rows[0]).findings).toEqual([]);
+      expect((await lines().summary(companyId, id)).findings).toEqual([]);
+      await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '1500')]);
+      const over = required((await lines().page(companyId, id, q)).rows[0]).findings;
+      expect(over[0]?.text).toContain('500 ');
     });
 
     it('takes an order written in a case into stock as pieces: size fixed on the line, cost per piece, counts in cases or pieces, reversal and landed cost in pieces', async () => {
@@ -975,6 +994,143 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       expect(await codeOf(c.landedCosts.post(staff('boss'), draft.id))).toBe('NO_WEIGHT');
     });
   });
+  describe('the lines of a note, a page at a time', () => {
+    const lines = () => new RgnLinesService(db, c.rgns);
+    const q = (query = '', offset = 0, limit = 50) => ({ query, offset, limit });
+    const start = async (poId: string) => (await c.rgns.saveHeader(staff('storeman'), null, poId, header(dn()))).id;
+
+    it('lists every line of the order that expects goods before anything is counted, and keeps what is counted as it is saved', async () => {
+      const v = await approvedVendor();
+      const [a, b, d] = [await product(0, '10'), await product(0, '10'), await product(0, '10')];
+      const order = await sentOrder(v, [stockLine(a, { description: 'Alpha panel' }), stockLine(b, { description: 'Beta panel' }), stockLine(d, { description: 'Gamma panel' })]);
+      const id = await start(order.id);
+      const first = await lines().page(companyId, id, q());
+      expect(first).toMatchObject({ matching: 3, count: 3, total: '0' });
+      expect(first.rows.map((r) => r.description)).toEqual(['Alpha panel', 'Beta panel', 'Gamma panel']);
+      expect(first.rows[0]).toMatchObject({ ordered: '10', toCome: '10', delivered: '', unit: unit.code });
+      const saved = await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '4'), rl(required(order.lines[1]), '10', '2', 'damaged')]);
+      expect(saved).toEqual({ problems: [], total: '2' });
+      const counted = await lines().page(companyId, id, q('@counted'));
+      expect(counted.rows.map((r) => [r.description, r.delivered, r.rejected, r.accepted])).toEqual([['Alpha panel', '4', '', '4.000'], ['Beta panel', '10', '2', '8.000']]);
+      expect((await lines().page(companyId, id, q('@uncounted'))).rows.map((r) => r.description)).toEqual(['Gamma panel']);
+      expect((await lines().page(companyId, id, q('@refused'))).rows.map((r) => r.description)).toEqual(['Beta panel']);
+      expect((await lines().page(companyId, id, q('gamma'))).rows).toHaveLength(1);
+      const cleared = await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '')]);
+      expect(cleared.total).toBe('1');
+    });
+
+    it('names a line that cannot be kept and keeps the others', async () => {
+      const v = await approvedVendor();
+      const [a, b] = [await product(0, '10'), await product(0, '10')];
+      const order = await sentOrder(v, [stockLine(a), stockLine(b)]);
+      const id = await start(order.id);
+      const out = await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '5'), rl(required(order.lines[1]), '5', '2', '')]);
+      expect(out.total).toBe('1');
+      expect(out.problems).toEqual([{ key: required(order.lines[1]), message: 'Say why the goods were refused.' }]);
+      const fake = randomUUID();
+      expect((await lines().save(staff('storeman'), id, [rl(fake, '1')])).problems).toEqual([{ key: fake, message: 'This line is not on the order.' }]);
+    });
+
+    it('is posted from the lines counted on it, and a posted note is no longer counted', async () => {
+      const v = await approvedVendor();
+      const prod = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(prod)]);
+      const id = await start(order.id);
+      expect(await codeOf(c.rgns.post(staff('storeman'), id))).not.toBe('OK');
+      await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '7')]);
+      await c.rgns.post(staff('storeman'), id);
+      expect((await stockOf(prod)).stockQuantity).toBe(7);
+      expect(await codeOf(lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '1')]))).toBe('NOT_DRAFT');
+      expect((await lines().page(companyId, id, q())).rows.map((r) => r.delivered)).toEqual(['7']);
+    });
+
+    it('takes a pasted list by item code, and says which rows it could not use', async () => {
+      const v = await approvedVendor();
+      const [a, b] = [await product(0, '10'), await product(0, '10')];
+      const order = await sentOrder(v, [stockLine(a), stockLine(b)]);
+      const id = await start(order.id);
+      const skuOf = async (p: string) => required((await db.select().from(schema.products).where(eq(schema.products.id, p)))[0]).sku;
+      const out = await lines().importRows(staff('storeman'), id, [
+        { row: 1, code: await skuOf(a), quantity: '6', price: '', unit: '' },
+        { row: 2, code: 'NOT-A-CODE', quantity: '1', price: '', unit: '' },
+        { row: 3, code: await skuOf(b), quantity: 'x', price: '', unit: '' },
+      ]);
+      expect(out.added).toBe(1);
+      expect(out.problems.map((p) => [p.row, p.message])).toEqual([[2, 'This item is not on the order.'], [3, 'Write the quantity that arrived, like 12 or 2.5.']]);
+      expect(out.total).toBe('1');
+    });
+
+    it('counts everything still to come on many lines in one step, leaves tracked items to be counted by hand, and clears the count', async () => {
+      const v = await approvedVendor();
+      const [a, b] = [await product(0, '10'), await product(0, '10')];
+      await db.update(schema.products).set({ tracking: 'lot_expiry' }).where(eq(schema.products.id, b));
+      const order = await sentOrder(v, [stockLine(a), stockLine(b)]);
+      const id = await start(order.id);
+      expect(await lines().change(staff('storeman'), id, { all: true }, { mode: 'as_ordered' })).toEqual({ changed: 1, skipped: 1, total: '1' });
+      expect((await lines().page(companyId, id, q('@counted'))).rows[0]).toMatchObject({ delivered: '10' });
+      expect(await lines().change(staff('storeman'), id, { all: true }, { mode: 'clear' })).toMatchObject({ changed: 1, total: '0' });
+    });
+
+    it('does not fill in a blind count from the order', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(a)]);
+      await db.insert(schema.receivingSettings).values({ companyId, blindReceiving: true }).onConflictDoUpdate({ target: schema.receivingSettings.companyId, set: { blindReceiving: true } });
+      try {
+        const id = await start(order.id);
+        expect((await lines().page(companyId, id, q())).rows[0]).toMatchObject({ ordered: '', received: '', toCome: '' });
+        expect(await codeOf(lines().change(staff('storeman'), id, { all: true }, { mode: 'as_ordered' }))).toBe('INVALID');
+      } finally {
+        await db.update(schema.receivingSettings).set({ blindReceiving: false }).where(eq(schema.receivingSettings.companyId, companyId));
+      }
+    });
+
+    it('says on the line itself that it is ordered in a unit the item is not counted in', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(a, { unit: 'crate' })]);
+      const id = await start(order.id);
+      const row = required((await lines().page(companyId, id, q())).rows[0]);
+      expect(row.findings.map((f) => f.level)).toEqual(['blocked']);
+      expect(row.findings[0]?.text).toContain('ordered in crate');
+      await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '2')]);
+      expect(await codeOf(c.rgns.post(staff('storeman'), id))).toBe('UNIT_MISMATCH');
+      expect((await lines().summary(companyId, id)).findings[0]?.text).toContain('Amend the order line');
+    });
+
+    it('sums up what needs a look before posting', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(a)]);
+      const id = await start(order.id);
+      await lines().save(staff('storeman'), id, [rl(required(order.lines[0]), '14')]);
+      const sum = await lines().summary(companyId, id);
+      expect(sum).toMatchObject({ counted: 1, refused: 0, attention: 1 });
+      expect(sum.findings[0]?.text).toContain('Solar panel 450W');
+    });
+
+    it('moves a note with ten thousand lines: found in, counted in bulk, paged, and read back, within stated times', async () => {
+      const v = await approvedVendor();
+      const a = await product(0, '10');
+      const order = await sentOrder(v, [stockLine(a, { description: 'Line 00001' })], { bulk: 10_000 });
+      const id = await start(order.id);
+      const t0 = Date.now();
+      const everything = await lines().page(companyId, id, q('', 4950));
+      expect(everything).toMatchObject({ matching: 10_000, count: 10_000, total: '0' });
+      expect(everything.rows[0]?.description).toBe('Line 04951');
+      expect((await lines().page(companyId, id, q('Line 07777'))).rows.map((r) => r.description)).toEqual(['Line 07777']);
+      expect(Date.now() - t0).toBeLessThan(10_000);
+      const t1 = Date.now();
+      const bulk = await lines().change(staff('storeman'), id, { all: true }, { mode: 'as_ordered' });
+      expect(bulk).toMatchObject({ changed: 10_000, total: '10000' });
+      expect(Date.now() - t1).toBeLessThan(120_000);
+      expect((await lines().page(companyId, id, q('@counted', 9_950))).rows).toHaveLength(50);
+      expect((await lines().summary(companyId, id)).counted).toBe(10_000);
+      expect(await lines().change(staff('storeman'), id, { query: 'Line 0000' }, { mode: 'clear' })).toMatchObject({ changed: 9 });
+      await c.rgns.cancelDraft(staff('storeman'), id);
+    }, 300_000);
+  });
+
   describe('what the vendor says is on its way', () => {
     const notice = (poLineId: string, quantity: string, over: Record<string, unknown> = {}) => ({ deliveryNoteNo: dn(), shipsOn: '', expectedOn: '2026-12-20', vehicle: 'KDA 123A', notes: '', lines: [{ poLineId, quantity, lotCode: '', expiresOn: '' }], ...over });
 

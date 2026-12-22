@@ -261,6 +261,22 @@ describe.skipIf(!has(url))('purchase order lines at 10,000 (database)', () => {
     expect((await svc.page(companyId, id, { query: '', offset: 0, limit: 50 })).count).toBe(7);
   });
 
+  it('takes the size of a unit from the item, never from what the screen sent', async () => {
+    const productId = `prod_pl_${run}_0`;
+    const [crate] = await db.insert(schema.unitsOfMeasure).values({ code: `CRT${run}`, name: `Crate ${run}`, kind: 'packaging' }).returning();
+    await db.insert(schema.productUnits).values({ productId, unitId: required(crate).id, qtyPerBase: '24' });
+    const id = await draft();
+    const form = (unit: string, unitSize: string) => ({ productId, description: 'Crated item', specification: '', quantity: '3', unit, unitSize, unitPrice: '100', discountPercent: '0', discountAmount: '', taxRate: '0', taxCategoryId: '', expectedDate: '' });
+    const sizes = async () => (await svc.page(companyId, id, { query: '', offset: 0, limit: 50 })).rows.map((r) => [r.unit, r.unitSize]);
+    expect((await svc.upsert(ctx('buyer'), id, [form(`CRT${run}`, '1')])).ok).toBe(true);
+    expect((await sizes())[0]?.[1]).toMatch(/^24(\.0+)?$/);
+    // A size the screen made up is not believed either.
+    const own = (await svc.page(companyId, id, { query: '', offset: 0, limit: 1 })).rows[0];
+    const edited = await svc.upsert(ctx('buyer'), id, [{ id: required(own).id, ...form(`CRT${run}`, '7') }]);
+    expect(edited.ok).toBe(true);
+    expect((await sizes())[0]?.[1]).toMatch(/^24(\.0+)?$/);
+  });
+
   it('is a draft only, and goes on to be sent for approval with its lines intact', async () => {
     const id = await draft();
     await svc.importRows(ctx('buyer'), id, rows(50));

@@ -87,8 +87,10 @@ describe.skipIf(url === '')('approval settings (database)', () => {
     });
 
     it('offer the situations, the fields of one situation and the comparisons for a kind of field', async () => {
-      const triggers = await search('approval-triggers');
+      // The situations run to more than a page, so one is found by what is typed.
+      const triggers = await search('approval-triggers', { query: 'Sales order' });
       expect(triggers.options.map((o) => o.id)).toContain('sales_order.submitted');
+      expect((await search('approval-triggers', { query: 'contract' })).options.map((o) => o.id)).toContain('contract.approve');
       const fields = await search('approval-trigger-fields', { filters: { trigger: 'sales_order.submitted' } });
       expect(fields.options.map((o) => o.id)).toContain('amount');
       const numbers = await search('approval-trigger-fields', { filters: { trigger: 'sales_order.submitted', type: 'number', exclude: 'amount' } });

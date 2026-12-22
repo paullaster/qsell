@@ -241,12 +241,12 @@ function Editor({ view, today }: { view: View | null; today: string }) {
               {pendingAmendment === undefined ? null : (
                 <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3" role="group" aria-label="A change is waiting">
                   <p className="text-sm text-fg">A change is waiting for approval: {pendingAmendment.reason}</p>
-                  {view.can.approve && !pendingAmendment.mine ? (
+                  {view.can.approve && (!pendingAmendment.mine || view.proposerMayDecide) ? (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(decideAmendmentAction(pendingAmendment.id, true, ''), 'The change is applied. The vendor was asked to confirm again.')}>Approve the change</button>
                       <button type="button" className={dangerClass} disabled={busy} onClick={() => { setText('Not agreed'); void act(decideAmendmentAction(pendingAmendment.id, false, 'Not agreed'), 'The change is refused.'); }}>Refuse the change</button>
                     </div>
-                  ) : <p className="text-xs text-fg-muted">{pendingAmendment.mine ? 'You proposed it, so someone else must decide.' : ''}</p>}
+                  ) : <p className="text-xs text-fg-muted">{pendingAmendment.mine ? <>You proposed it, so another person decides. To decide your own changes, turn that on under <Link href="/admin/settings/purchases/approval" className="font-semibold underline">Settings, Purchases, Approval</Link>, or set up who approves changes to a sent order under <Link href="/admin/settings/approvals/workflows" className="font-semibold underline">Approval workflows</Link>.</> : ''}</p>}
                 </div>
               )}
             </section>

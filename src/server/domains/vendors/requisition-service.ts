@@ -1,4 +1,6 @@
 import type { VendorNotifier } from './notifier';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { unitsOfItem } from './po-units';
@@ -151,10 +153,12 @@ export class RequisitionService {
   }
 
   async approve(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'requisition.approve', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     const done = await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'submitted') throw new FinanceError('WRONG_STATE', 'This requisition is not waiting for approval.');
-      if (r.requesterId !== null && r.requesterId === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to approve this requisition: you wrote it.');
+      if (r.requesterId !== null && r.requesterId === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'requisition_writer_approves'))) throw new FinanceError('FOUR_EYES', 'Another person has to approve this requisition: you wrote it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      await consumeStep(tx, via, ctx.actor.id);
       await tx.update(purchaseRequisitions).set({ status: 'approved', decidedBy: ctx.actor.id, decidedAt: now, updatedAt: now }).where(eq(purchaseRequisitions.id, id));
       await this.event(tx, ctx, id, 'approved');
       return r;
@@ -169,7 +173,7 @@ export class RequisitionService {
     const done = await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'submitted') throw new FinanceError('WRONG_STATE', 'This requisition is not waiting for approval.');
-      if (r.requesterId !== null && r.requesterId === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'Another person has to decide this requisition: you wrote it.');
+      if (r.requesterId !== null && r.requesterId === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'requisition_writer_approves'))) throw new FinanceError('FOUR_EYES', 'Another person has to decide this requisition: you wrote it.');
       await tx.update(purchaseRequisitions).set(sendBack ? { status: 'draft', rejectReason: text.slice(0, 500), updatedAt: now } : { status: 'rejected', decidedBy: ctx.actor.id, decidedAt: now, rejectReason: text.slice(0, 500), updatedAt: now }).where(eq(purchaseRequisitions.id, id));
       await this.event(tx, ctx, id, sendBack ? 'sent_back' : 'rejected', { reason: text.slice(0, 500) });
       return r;

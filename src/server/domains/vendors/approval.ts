@@ -93,6 +93,25 @@ export function vendorApprovalHandlers(db: DrizzleDb): Record<VendorApprovalKind
         return { title: `Payment of ${money(v.amount, v.currency)} to ${v.vendorId === null ? (v.payeeName ?? 'a payee') : await vendorName(v.vendorId)}.`, lines: [v.kind === 'source' ? 'Pays a payee that is not a supplier.' : `Pays ${PAYS[v.kind]}.`] };
       },
     },
+    vendor_payment_release: {
+      onReleased: async (id, tx) => {
+        const [v] = await tx.select({ companyId: vendorPaymentVouchers.companyId }).from(vendorPaymentVouchers).where(eq(vendorPaymentVouchers.id, id));
+        if (v === undefined) return;
+        await (await services()).vendorPayments.releaseApprovedIn(tx, await released(tx, 'vendor_payment_release', id, v.companyId, 'release_payment'), id);
+      },
+      onRejected: async (id, tx, info) => {
+        const [v] = await tx.select({ companyId: vendorPaymentVouchers.companyId }).from(vendorPaymentVouchers).where(eq(vendorPaymentVouchers.id, id));
+        if (v === undefined) return;
+        await (await services()).vendorPayments.releaseRefusedIn(tx, { companyId: v.companyId, actor: { type: 'system', id: null }, origin: { surface: 'approvals', action: 'refuse_release' } }, id, info.comment);
+      },
+      onReopened: () => Promise.resolve(),
+      onCanceled: () => Promise.resolve(),
+      describe: async (id) => {
+        const [v] = await db.select().from(vendorPaymentVouchers).where(eq(vendorPaymentVouchers.id, id));
+        if (v === undefined) return null;
+        return { title: `Release the payment of ${money(v.amount, v.currency)} to ${v.vendorId === null ? (v.payeeName ?? 'a payee') : await vendorName(v.vendorId)}.`, lines: ['The approved payment is large, so it is released here before it is paid.'] };
+      },
+    },
     petty_cash_voucher: {
       onReleased: async (id, tx) => {
         const [v] = await tx.select({ companyId: pettyCashVouchers.companyId }).from(pettyCashVouchers).where(eq(pettyCashVouchers.id, id));

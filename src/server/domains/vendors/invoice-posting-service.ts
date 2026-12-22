@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   financeSettings,
   purchaseInvoices,
   purchaseOrderLines,
   purchaseOrders,
-  rgnLines,
-  supplierInvoiceLineRgn,
   supplierInvoiceLines,
   supplierInvoices,
   vendorPostingGroups,
@@ -64,7 +62,6 @@ export class SupplierInvoicePostingService {
       if (fs === undefined) throw new FinanceError('FINANCE_NOT_SET_UP', 'Finance has not been set up yet.');
 
       const lines = await tx.select().from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id)).orderBy(asc(supplierInvoiceLines.position));
-      const links = await tx.select().from(supplierInvoiceLineRgn).where(inArray(supplierInvoiceLineRgn.invoiceLineId, lines.map((l) => l.id)));
       const orderLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId));
       const poLine = new Map(orderLines.map((l) => [l.id, l]));
 
@@ -106,19 +103,18 @@ export class SupplierInvoicePostingService {
       journal.push({ accountId: group.payablesAccountId, debit: '0', credit: fromCents(built.payableCents), description: `${vendor.legalName}: ${inv.vendorInvoiceNo}`, sourceLedger: 'vendor', sourceEntryId: vendor.id });
 
       // The goods and the order are claimed first, so a race with another invoice stops here and rolls the whole booking back.
-      for (const k of links) {
-        const claimed = await tx
-          .update(rgnLines)
-          .set({ invoicedQuantity: sql`${rgnLines.invoicedQuantity} + ${k.quantity}::numeric` })
-          .where(and(eq(rgnLines.id, k.rgnLineId), sql`${rgnLines.invoicedQuantity} + ${k.quantity}::numeric <= ${rgnLines.accepted} - ${rgnLines.returnedQuantity}`))
-          .returning({ id: rgnLines.id });
-        if (claimed.length === 0) throw new FinanceError('ALREADY_INVOICED', 'Some of these goods were invoiced by another invoice in the meantime. Link them again.');
-      }
-      for (const l of lines) {
-        await tx.update(purchaseOrderLines).set({ invoicedQuantity: sql`${purchaseOrderLines.invoicedQuantity} + ${l.quantity}::numeric` }).where(eq(purchaseOrderLines.id, l.poLineId));
-      }
-      const after = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId));
-      const allInvoiced = after.every((l) => Number(l.invoicedQuantity) >= Number(l.quantity) - Number(l.cancelledQuantity));
+      // The goods and the order are claimed first, in two statements however many lines there are, so a race with another invoice stops here and rolls the whole booking back.
+      const owed = await tx.execute<{ n: number }>(sql`SELECT count(DISTINCT lr.rgn_line_id)::int AS n FROM supplier_invoice_line_rgn lr JOIN supplier_invoice_lines il ON il.id = lr.invoice_line_id WHERE il.invoice_id = ${id}::uuid`);
+      const claimed = await tx.execute<{ one: number }>(sql`
+        UPDATE rgn_lines rl SET invoiced_quantity = rl.invoiced_quantity + s.q
+        FROM (SELECT lr.rgn_line_id, SUM(lr.quantity) AS q FROM supplier_invoice_line_rgn lr JOIN supplier_invoice_lines il ON il.id = lr.invoice_line_id WHERE il.invoice_id = ${id}::uuid GROUP BY lr.rgn_line_id) s
+        WHERE rl.id = s.rgn_line_id AND rl.invoiced_quantity + s.q <= rl.accepted - rl.returned_quantity RETURNING 1 AS one`);
+      if (claimed.length !== (owed[0]?.n ?? 0)) throw new FinanceError('ALREADY_INVOICED', 'Some of these goods were invoiced by another invoice in the meantime. Link them again.');
+      await tx.execute(sql`
+        UPDATE purchase_order_lines pl SET invoiced_quantity = pl.invoiced_quantity + s.q
+        FROM (SELECT il.po_line_id, SUM(il.quantity) AS q FROM supplier_invoice_lines il WHERE il.invoice_id = ${id}::uuid GROUP BY il.po_line_id) s WHERE pl.id = s.po_line_id`);
+      const [open] = await tx.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM purchase_order_lines WHERE po_id = ${inv.poId}::uuid AND invoiced_quantity < quantity - cancelled_quantity`);
+      const allInvoiced = (open?.n ?? 0) === 0;
       const [po] = await tx.select({ status: purchaseOrders.status }).from(purchaseOrders).where(eq(purchaseOrders.id, inv.poId)).for('update');
       if (po !== undefined && !['closed', 'cancelled'].includes(po.status)) {
         let next: 'invoiced' | 'partially_invoiced' | null = null;

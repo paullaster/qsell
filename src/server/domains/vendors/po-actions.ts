@@ -9,6 +9,7 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { emptyPoHeader, emptyPoLine, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
 import { has } from '@/lib/values';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, eq } from 'drizzle-orm';
 import { currencies, itemVendors, products, taxCategories, vendors } from '@/server/db/drizzle/schema';
 import { unitsOfItem } from './po-units';
@@ -175,6 +176,7 @@ export async function poAction(poId: string) {
       qualificationOverrideReason: p.qualificationOverrideReason,
       createdByMe: p.createdBy === ctx.actor.id,
       writerMayApprove: settings.writerMayApproveOrders,
+      proposerMayDecide: await isRelaxed(drizzleDb, ctx.companyId, 'po_amendment_proposer_decides'),
       inWorkflow: held.has(p.id),
       form: {
         vendorId: p.vendorId,
@@ -313,7 +315,7 @@ export async function vendorSettingsAction() {
 export async function saveVendorSettingsAction(input: unknown) {
   return await run('vendor_settings:manage', { surface: 'vendors/settings', action: 'save' }, async (ctx) => {
     const i = obj(input);
-    await getContainer().purchaseOrders.saveSettings(ctx, { rfqRequiredAbove: str(i.rfqRequiredAbove, 20), amendmentTolerancePercent: str(i.amendmentTolerancePercent, 8), receiptTolerancePercent: str(i.receiptTolerancePercent, 8), inputTaxAccountId: str(i.inputTaxAccountId, 40), invoicePriceTolerancePercent: str(i.invoicePriceTolerancePercent, 8), invoicePriceToleranceAmount: str(i.invoicePriceToleranceAmount, 20), invoiceQuantityTolerancePercent: str(i.invoiceQuantityTolerancePercent, 8), paymentThreeEyesAbove: str(i.paymentThreeEyesAbove, 20), paymentEvidenceAbove: str(i.paymentEvidenceAbove, 20), paymentDuplicateDays: str(i.paymentDuplicateDays, 6), watchDuplicateWindowDays: str(i.watchDuplicateWindowDays, 6), watchNewVendorDays: str(i.watchNewVendorDays, 6), watchNewVendorAmount: str(i.watchNewVendorAmount, 20), holdFlaggedPayments: i.holdFlaggedPayments !== false, requireEtimsForTax: i.requireEtimsForTax === true });
+    await getContainer().purchaseOrders.saveSettings(ctx, { rfqRequiredAbove: str(i.rfqRequiredAbove, 20), amendmentTolerancePercent: str(i.amendmentTolerancePercent, 8), receiptTolerancePercent: str(i.receiptTolerancePercent, 8), inputTaxAccountId: str(i.inputTaxAccountId, 40), invoicePriceTolerancePercent: str(i.invoicePriceTolerancePercent, 8), invoicePriceToleranceAmount: str(i.invoicePriceToleranceAmount, 20), invoiceQuantityTolerancePercent: str(i.invoiceQuantityTolerancePercent, 8), paymentThreeEyesAbove: i.paymentThreeEyesAbove === undefined ? undefined : str(i.paymentThreeEyesAbove, 20), paymentEvidenceAbove: str(i.paymentEvidenceAbove, 20), paymentDuplicateDays: str(i.paymentDuplicateDays, 6), watchDuplicateWindowDays: str(i.watchDuplicateWindowDays, 6), watchNewVendorDays: str(i.watchNewVendorDays, 6), watchNewVendorAmount: str(i.watchNewVendorAmount, 20), holdFlaggedPayments: i.holdFlaggedPayments !== false, requireEtimsForTax: i.requireEtimsForTax === true });
   });
 }
 

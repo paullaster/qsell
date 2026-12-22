@@ -19,7 +19,7 @@ const obj = (value: unknown): Record<string, unknown> => (typeof value === 'obje
 const paths = (advanceId?: string): string[] => (advanceId === undefined ? [ROOT] : [ROOT, `${ROOT}/${advanceId}`]);
 
 /** What the person may do with advances, for the screen to show only those steps. */
-async function can() {
+async function can(companyId: string) {
   const [create, approve, pay, recover, writeOff, settings, exporting, refund] = await Promise.all([
     canPermission('advance_payments:create'),
     canPermission('advance_payments:approve'),
@@ -30,7 +30,8 @@ async function can() {
     canPermission('reports:export'),
     canPermission('vendor_refunds:create'),
   ]);
-  return { create, approve, pay, recover, writeOff, settings, export: exporting, refund };
+  const approveOwn = (await getContainer().advanceDocs.rules(companyId)).writerMayApprove;
+  return { create, approve, pay, recover, writeOff, settings, export: exporting, refund, approveOwn };
 }
 
 /** One page of the register, with how many each view holds. */
@@ -38,7 +39,7 @@ export async function advanceListAction(filter: Record<string, unknown> & { befo
   return await run('advance_payments:read', { surface: 'finance/advances/list', action: 'view' }, async (ctx) => {
     const before = filter.before !== undefined && filter.before !== null && UUID.test(filter.before.id) && typeof filter.before.stamp === 'string' && filter.before.stamp.length <= 40 ? filter.before : null;
     const page = await getContainer().advanceDocs.list(ctx.companyId, readAdvanceFilter(filter), before);
-    return { ...page, can: await can(), me: ctx.actor.id };
+    return { ...page, can: await can(ctx.companyId), me: ctx.actor.id };
   });
 }
 
@@ -54,7 +55,7 @@ export async function advanceAction(advanceId: string) {
     const found = await c.advanceDocs.get(ctx.companyId, id(advanceId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That advance payment does not exist.');
     const rules = await c.advanceDocs.rules(ctx.companyId);
-    return { ...found, can: await can(), me: ctx.actor.id, retireDays: rules.retireDays };
+    return { ...found, can: await can(ctx.companyId), me: ctx.actor.id, retireDays: rules.retireDays };
   });
 }
 
@@ -164,14 +165,14 @@ export async function refundAdvanceAction(advanceId: string, input: unknown) {
 
 /** The advance rules as they stand. */
 export async function advanceRulesAction() {
-  return await run('advance_payments:read', { surface: 'finance/advances/rules', action: 'view' }, async (ctx) => ({ rules: await getContainer().advanceDocs.rules(ctx.companyId), can: await can() }));
+  return await run('advance_payments:read', { surface: 'finance/advances/rules', action: 'view' }, async (ctx) => ({ rules: await getContainer().advanceDocs.rules(ctx.companyId), can: await can(ctx.companyId) }));
 }
 
 export async function saveAdvanceRulesAction(input: unknown) {
   return await run('advance_payments:settings', { surface: 'finance/advances/rules', action: 'save' }, async (ctx) => {
     const i = obj(input);
     const account = str(i.accountId, 40);
-    await getContainer().advanceDocs.saveRules(ctx, { accountId: has(account) ? id(account) : null, salaryLimit: str(i.salaryLimit, 20), expenseLimit: str(i.expenseLimit, 20), retireDays: Number(str(i.retireDays, 4)), blockDays: Number(str(i.blockDays, 4) === '' ? '0' : str(i.blockDays, 4)), approvalMode: str(i.approvalMode, 20), prepaidAccountId: has(str(i.prepaidAccountId, 40)) ? id(i.prepaidAccountId) : null, capitalAccountId: has(str(i.capitalAccountId, 40)) ? id(i.capitalAccountId) : null });
+    await getContainer().advanceDocs.saveRules(ctx, { accountId: has(account) ? id(account) : null, salaryLimit: str(i.salaryLimit, 20), expenseLimit: str(i.expenseLimit, 20), retireDays: Number(str(i.retireDays, 4)), blockDays: Number(str(i.blockDays, 4) === '' ? '0' : str(i.blockDays, 4)), approvalMode: str(i.approvalMode, 20), writerMayApprove: i.writerMayApprove === true, prepaidAccountId: has(str(i.prepaidAccountId, 40)) ? id(i.prepaidAccountId) : null, capitalAccountId: has(str(i.capitalAccountId, 40)) ? id(i.capitalAccountId) : null });
   }, ["/admin/settings/finance/advance-payments"]);
 }
 

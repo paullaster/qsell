@@ -22,7 +22,8 @@ export const VOUCHER_KIND: Record<VoucherKind, string> = { invoices: 'Payment of
 /** States in which a voucher still holds a claim on the invoices (or the advance) it names. */
 export const LIVE_VOUCHER: readonly VoucherStatus[] = ['draft', 'pending_approval', 'approved'];
 
-export const DEFAULT_THREE_EYES_ABOVE_CENTS = 10_000_000;
+/** No built-in figure: a company chooses the value from which a payment needs a third person. Until it does, the rule is not applied. */
+export const DEFAULT_THREE_EYES_ABOVE_CENTS = 0;
 
 const money = (s: string): boolean => /^\d+(\.\d{1,2})?$/.test(s.trim()) && Number(s) > 0;
 export const toCents = (s: string): number => Math.round(Number(s) * 100);

@@ -98,6 +98,7 @@ graph TD
 #### 1. Chart of Accounts (`/admin/finance/accounts`)
 
 - Master list of accounts organized by category: _1000 Assets_, _2000 Liabilities_, _3000 Equity_, _4000 Revenue_, _5000 Cost of Goods Sold_, _6000 Operating Expenses_.
+- **New account** opens its own screen (`/admin/finance/accounts/new`): a wide dialog over the list, or a full page when the address is opened directly. Changing an account stays in the list.
 - Account configuration: Account Code, Account Name, Account Type (`Posting`, `Heading`, `Total`), Direct Posting Toggle, Blocked Status, and Balance Sheet / Income Statement mapping.
 
 #### 2. General Journals (`/admin/finance/journals`)
@@ -192,6 +193,7 @@ graph TD
 | **Account Name**   | Description of the account.                 | Text (Max 120 chars)        | **Required** | e.g. _"Accounts Receivable - Trade"_.                                          |
 | **Account Type**   | Role in the financial chart.                | Dropdown                    | **Required** | `Posting` (holds entries), `Heading`, `Total` (summary).                       |
 | **Category**       | Primary financial statement classification. | Dropdown                    | **Required** | `Asset`, `Liability`, `Equity`, `Revenue`, `COGS`, `Expense`.                  |
+| **Currency**       | Limits the account to one currency.         | Choice from the company's enabled currencies | Optional | Left empty, the account takes any currency. Fixed once the account has postings. |
 | **Direct Posting** | Allows manual journal entries.              | Toggle (On/Off)             | **Required** | Set to `Off` for control accounts (AR, AP, Stock) to prevent manual tampering. |
 | **Blocked Status** | Prevents future postings.                   | Toggle (On/Off)             | **Required** | Blocked accounts reject all new journal postings.                              |
 

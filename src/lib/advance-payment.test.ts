@@ -12,6 +12,8 @@ describe('what a person may do to an advance', () => {
   });
   it('never lets anyone approve their own', () => {
     expect(actionsFor(row('pending_approval'), all, 'writer')).toEqual(['cancel']);
+    expect(actionsFor(row('pending_approval'), { ...all, approveOwn: true }, 'writer')).toEqual(['approve', 'send_back', 'cancel']);
+    expect(waitingNote({ status: 'pending_approval', createdBy: 'writer' }, 'writer', true, true)).toBeNull();
     expect(actionsFor(row('pending_approval'), all, 'other')).toEqual(['approve', 'send_back', 'cancel']);
   });
   it('offers Pay only for staff advances, only when approved, only with the permission', () => {
@@ -140,7 +142,7 @@ describe('the amounts offered against an order', () => {
 
 describe('telling a person whose turn it is', () => {
   it('tells the writer another person approves, and others with no right to approve what they wait for', () => {
-    expect(waitingNote({ status: 'pending_approval', createdBy: 'a' }, 'a', true)).toBe('You wrote this advance, so another person approves it.');
+    expect(waitingNote({ status: 'pending_approval', createdBy: 'a' }, 'a', true)).toBe('You wrote this advance, so another person approves it. To approve your own, turn that on under Settings, Advance Payment, or set up an approval workflow whose step lets people approve their own requests.');
     expect(waitingNote({ status: 'pending_approval', createdBy: 'a' }, 'b', false)).toBe('It waits for a person with the right to approve advances.');
   });
   it('says nothing to someone who can approve it, or when it is not waiting', () => {

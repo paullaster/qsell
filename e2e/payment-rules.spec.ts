@@ -14,16 +14,18 @@ test.describe('withholding tax', () => {
     const booked = invoiceTool('book', `${tag}:${vendor.vendorId}:${po.poId ?? ''}:${po.deliveryNote ?? ''}`);
     const code = `E${tag}`;
 
-    await open(page, '/admin/vendors/payment-rules', 'Payment rules');
+    await open(page, '/admin/settings/finance/payment-voucher', 'Payment voucher');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
+    await open(page, '/admin/vendors/withholding-codes', 'Withholding tax codes');
     await page.getByRole('button', { name: 'Add a code' }).dispatchEvent('click');
     const codeForm = page.getByRole('form', { name: 'Withholding code' });
     await codeForm.getByLabel('Code', { exact: true }).fill(code);
     await codeForm.getByLabel('Name').fill('E2E withholding');
     await codeForm.getByLabel('Rate (%)').fill('5');
     await codeForm.getByRole('button', { name: 'Save the code' }).dispatchEvent('click');
-    await expect(page.getByRole('list', { name: 'Codes' }).getByText(code)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('table', { name: 'Codes' }).getByText(code)).toBeVisible({ timeout: 60_000 });
+    await open(page, '/admin/settings/vendors/payment-accounts', 'Vendor payment accounts');
     const accounts = page.getByRole('form', { name: 'Payment accounts' });
     await pick(page, accounts.getByRole('combobox', { name: 'Tax withheld (payable to the tax authority)' }), '2320', /^2320/);
     await accounts.getByRole('button', { name: 'Save' }).dispatchEvent('click');

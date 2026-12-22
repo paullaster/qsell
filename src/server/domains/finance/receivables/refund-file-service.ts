@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   bankAccounts,
@@ -84,6 +86,10 @@ export class RefundFileService {
     const latest = new Date(Date.parse(`${today}T00:00:00Z`) + LATEST_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(executionDate) || executionDate < today || executionDate > latest) throw new FinanceError('DATE_INVALID', `The bank should pay from today up to ${String(LATEST_DAYS_AHEAD)} days ahead.`);
 
+    // A refund the person approved themselves needs the approvers' leave to be put in a file by them, where a workflow covers it.
+    const own = await this.db.select({ id: refundRequests.id }).from(refundRequests).where(and(eq(refundRequests.companyId, ctx.companyId), inArray(refundRequests.id, ids), eq(refundRequests.approvedBy, ctx.actor.id ?? ''), eq(refundRequests.status, 'approved')));
+    const sends = new Map<string, Awaited<ReturnType<typeof gateStep>>>();
+    for (const r of own) sends.set(r.id, await gateStep(this.db, { companyId: ctx.companyId, step: 'refund_file.send', documentId: r.id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m)));
     return await this.db.transaction(async (tx) => {
       const [from] = await tx
         .select({ method: paymentMethods, bank: bankAccounts })
@@ -106,7 +112,8 @@ export class RefundFileService {
       if (rows.length !== ids.length) throw new FinanceError('NOT_FOUND', 'One of those refunds does not exist.');
       for (const { r, kind } of rows) {
         if (r.status !== 'approved') throw new FinanceError('NOT_APPROVED', `${r.number} is ${r.status.replace('_', ' ')}; only approved refunds can be put in a file.`);
-        if (has(r.approvedBy) && r.approvedBy === ctx.actor.id) throw new FinanceError('SAME_PERSON', `You approved ${r.number}, so you cannot also be the one who sends its payment to the bank.`);
+        if (has(r.approvedBy) && r.approvedBy === ctx.actor.id && sends.get(r.id)?.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'refund_file_approver_sends'))) throw new FinanceError('SAME_PERSON', `You approved ${r.number}, so you cannot also be the one who sends its payment to the bank. Turn that rule off under Settings, Finance, Refunds, or set up an approval workflow for it.`);
+        await consumeStep(tx, sends.get(r.id) ?? { state: 'fixed' }, ctx.actor.id);
         const problem = lineProblem({ number: r.number, currency: r.currency, kind, details: r.payoutDetails }, currency);
         if (problem !== null) throw new FinanceError('REFUND_NOT_FIT', problem);
         const inFile = await this.refunds.liveFileOf(tx, r.id);
@@ -169,10 +176,12 @@ export class RefundFileService {
    */
   async confirm(ctx: FinanceContext, id: string, input: { bankReference: string; paidOn?: string; permissions?: PostingPermissions }): Promise<{ paid: number }> {
     const perms = input.permissions ?? NO_SPECIAL_PERMISSIONS;
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'refund_file.confirm', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     return await this.db.transaction(async (tx) => {
       const f = await this.lock(tx, ctx.companyId, id);
       if (f.status !== 'generated') throw new FinanceError('BAD_STATE', `This payment file is ${f.status}.`);
-      if (f.createdBy === ctx.actor.id) throw new FinanceError('SAME_PERSON', 'The person who made the file cannot be the one who confirms the bank paid it.');
+      if (f.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'refund_file_creator_confirms'))) throw new FinanceError('SAME_PERSON', 'The person who made the file cannot be the one who confirms the bank paid it. Turn that rule off under Settings, Finance, Refunds, or set up an approval workflow for it.');
+      await consumeStep(tx, via, ctx.actor.id);
       const reference = input.bankReference.trim();
       if (!has(reference)) throw new FinanceError('REFERENCE_REQUIRED', 'Enter the reference the bank gave for the file (its batch or payment number).');
       if ((await this.evidenceCount(tx, id)) === 0) throw new FinanceError('EVIDENCE_REQUIRED', 'Attach the bank\'s confirmation of the file first (a screenshot or statement of the batch).');

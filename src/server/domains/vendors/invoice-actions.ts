@@ -8,6 +8,11 @@ import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
 import type { LinksInput } from './invoice-service';
 import { has } from '@/lib/values';
+import { PROCESS_CALL_MAX, PROCESS_IMPORT_MAX, type ProcessSelector } from './invoice-processing-service';
+import { isRelaxed } from '@/server/domains/controls/controls';
+import { readInvoiceFilter } from '@/lib/supplier-invoice-register';
+import { businessDate } from '@/server/kernel/numbering/business-date';
+import { listSupplierInvoices, supplierInvoiceTotals } from './invoice-register';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -31,6 +36,41 @@ export async function invoiceQueueAction(filter: { state?: string; vendorId?: st
   });
 }
 
+/** The supplier invoice register: a page of invoices for what was asked (the request is untrusted and read again here), each page with the cursor for the next. */
+export async function invoiceRegisterAction(input: unknown) {
+  return await run('supplier_invoices:read', { surface: 'invoices/register', action: 'view' }, async (ctx) => {
+    const raw = obj(input);
+    const page = await listSupplierInvoices(drizzleDb, ctx.companyId, readInvoiceFilter(raw), ctx.actor.id ?? '', businessDate(), typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null);
+    const [create, exportFiles, process] = await Promise.all([canPermission('supplier_invoices:create'), canPermission('reports:export'), canPermission('supplier_invoices:process')]);
+    return { rows: page.rows, nextCursor: page.next, can: { create, export: exportFiles, process } };
+  });
+}
+
+/** The figures over everything a register request matches: how many invoices, what they come to in each currency, how many are not picked up, waiting or past due. */
+export async function invoiceRegisterTotalsAction(input: unknown) {
+  return await run('supplier_invoices:read', { surface: 'invoices/register', action: 'totals' }, async (ctx) => await supplierInvoiceTotals(drizzleDb, ctx.companyId, readInvoiceFilter(obj(input)), ctx.actor.id ?? '', businessDate()));
+}
+
+/** Picks up several submitted invoices at once; each is tried on its own and the answer says which could not be. */
+export async function pickUpInvoicesAction(input: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/register', action: 'bulk_pick_up' }, async (ctx) => {
+    const raw = obj(input);
+    const ids = [...new Set((Array.isArray(raw.ids) ? raw.ids : []).filter((x): x is string => typeof x === 'string' && UUID.test(x)))];
+    if (ids.length === 0) throw new FinanceError('INVALID', 'Choose at least one invoice.');
+    if (ids.length > 200) throw new FinanceError('TOO_MANY', 'Take at most 200 invoices at a time.');
+    const results: { id: string; number: string; ok: boolean; error?: string }[] = [];
+    for (const one of ids) {
+      try {
+        await getContainer().supplierInvoices.pickUp(ctx, one);
+        results.push({ id: one, number: '', ok: true });
+      } catch (error) {
+        results.push({ id: one, number: '', ok: false, error: error instanceof FinanceError ? error.message : 'It could not be picked up.' });
+      }
+    }
+    return { action: 'pick_up' as const, words: 'were picked up', results };
+  }, PATHS);
+}
+
 export async function invoiceCountsAction() {
   return await run('supplier_invoices:read', { surface: 'invoices/queue', action: 'counts' }, async (ctx) => await getContainer().supplierInvoices.countsByState(ctx.companyId));
 }
@@ -38,7 +78,7 @@ export async function invoiceCountsAction() {
 /** The workspace for one invoice, with what the viewer is allowed to do with it. */
 export async function invoiceAction(invoiceId: string) {
   return await run('supplier_invoices:read', { surface: 'invoices/view', action: 'view' }, async (ctx) => {
-    const found = await getContainer().supplierInvoices.get(ctx.companyId, id(invoiceId));
+    const found = await getContainer().supplierInvoices.get(ctx.companyId, id(invoiceId), false);
     if (found === null) throw new FinanceError('NOT_FOUND', 'That invoice does not exist.');
     const [process, override, ret, reject, approve, post, pay, applyAdvance] = await Promise.all([
       canPermission('supplier_invoices:process'),
@@ -51,7 +91,8 @@ export async function invoiceAction(invoiceId: string) {
       canPermission('payment_vouchers:apply_advance'),
     ]);
     const me = ctx.actor.id;
-    const separate = me === null || (me !== found.invoice.linkedBy && me !== found.invoice.matchedBy);
+    const [linkerMay, entererMay] = await Promise.all([isRelaxed(drizzleDb, ctx.companyId, 'invoice_linker_approves'), isRelaxed(drizzleDb, ctx.companyId, 'invoice_enterer_approves')]);
+    const separate = me === null || ((linkerMay || (me !== found.invoice.linkedBy && me !== found.invoice.matchedBy)) && (entererMay || me !== found.invoice.enteredBy));
     const inWorkflow = (await vendorApprovals.heldSet(drizzleDb, ctx.companyId, 'vendor_invoice', [found.invoice.id])).has(found.invoice.id);
     return { ...found, inWorkflow, can: { process, override, return: ret, reject, approve: approve && separate && !inWorkflow, approveBlockedBySeparation: approve && !separate, post, pay, applyAdvance } };
   });
@@ -79,8 +120,9 @@ export async function autoLinkInvoiceAction(invoiceId: string) {
   return await run('supplier_invoices:process', { surface: 'invoices/workspace', action: 'auto_link' }, async (ctx) => await getContainer().supplierInvoices.autoLink(ctx, id(invoiceId)), PATHS);
 }
 
-export async function matchInvoiceAction(invoiceId: string) {
-  return await run('supplier_invoices:process', { surface: 'invoices/workspace', action: 'match' }, async (ctx) => await getContainer().supplierInvoices.runMatch(ctx, id(invoiceId)), PATHS);
+/** Checks the invoice against the order and the goods linked. By default only the lines without a result are checked; `full` checks every line again. */
+export async function matchInvoiceAction(invoiceId: string, full = false) {
+  return await run('supplier_invoices:process', { surface: 'invoices/workspace', action: 'match' }, async (ctx) => await getContainer().supplierInvoices.runMatch(ctx, id(invoiceId), new Date(), full), PATHS);
 }
 
 export async function overrideInvoiceMatchAction(invoiceId: string, reason: string) {
@@ -115,4 +157,53 @@ export async function rejectInvoiceAction(invoiceId: string, reasonCode: string,
 
 export async function postInvoiceAction(invoiceId: string) {
   return await run('purchase_invoices:post', { surface: 'invoices/workspace', action: 'post' }, async (ctx) => await getContainer().invoicePosting.post(ctx, id(invoiceId)), [...PATHS, '/admin/vendors/orders']);
+}
+
+// ── processing the lines of one invoice, a page at a time ─────────────────────
+
+const selectorOf = (value: unknown): ProcessSelector => {
+  const x = obj(value);
+  if (x.all === true) return { all: true };
+  if (typeof x.query === 'string') return { query: x.query.slice(0, 80) };
+  return { ids: list(x.ids, PROCESS_CALL_MAX).map((i) => id(i)) };
+};
+
+export async function processingLinesAction(invoiceId: string, q: unknown) {
+  return await run('supplier_invoices:read', { surface: 'invoices/lines', action: 'view' }, async (ctx) => {
+    const x = obj(q);
+    const n = (v: unknown, d: number): number => (Number.isFinite(Number(v)) ? Math.floor(Number(v)) : d);
+    return await getContainer().invoiceProcessing.page(ctx, id(invoiceId), { query: str(x.query, 80), offset: Math.max(0, n(x.offset, 0)), limit: Math.min(200, Math.max(1, n(x.limit, 50))) });
+  });
+}
+
+export async function processingSummaryAction(invoiceId: string) {
+  return await run('supplier_invoices:read', { surface: 'invoices/lines', action: 'summary' }, async (ctx) => await getContainer().invoiceProcessing.summary(ctx, id(invoiceId)));
+}
+
+export async function saveProcessingLinesAction(invoiceId: string, items: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/lines', action: 'save' }, async (ctx) => await getContainer().invoiceProcessing.save(ctx, id(invoiceId), list(items, PROCESS_CALL_MAX).map((i) => ({ lineId: str(obj(i).lineId, 40), quantity: str(obj(i).quantity, 20), accountId: str(obj(i).accountId, 40) }))));
+}
+
+export async function importProcessingRowsAction(invoiceId: string, rows: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/lines', action: 'import' }, async (ctx) => await getContainer().invoiceProcessing.importRows(ctx, id(invoiceId), list(rows, PROCESS_IMPORT_MAX).map((r) => ({ row: Number.isFinite(Number(obj(r).row)) ? Math.floor(Number(obj(r).row)) : 0, code: str(obj(r).code, 80), quantity: str(obj(r).quantity, 20), price: str(obj(r).price, 20), unit: str(obj(r).unit, 20) }))));
+}
+
+export async function autoLinkLinesAction(invoiceId: string, s: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/lines', action: 'auto_link' }, async (ctx) => await getContainer().invoiceProcessing.autoLink(ctx, id(invoiceId), selectorOf(s)), PATHS);
+}
+
+export async function clearLinksAction(invoiceId: string, s: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/lines', action: 'clear_links' }, async (ctx) => await getContainer().invoiceProcessing.clearLinks(ctx, id(invoiceId), selectorOf(s)), PATHS);
+}
+
+export async function lineDeliveriesAction(invoiceId: string, lineId: string) {
+  return await run('supplier_invoices:read', { surface: 'invoices/lines', action: 'deliveries' }, async (ctx) => await getContainer().invoiceProcessing.deliveries(ctx, id(invoiceId), id(lineId)));
+}
+
+export async function saveLineDeliveriesAction(invoiceId: string, lineId: string, allocations: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/lines', action: 'allocate' }, async (ctx) => await getContainer().invoiceProcessing.saveAllocations(ctx, id(invoiceId), id(lineId), list(allocations, 200).map((a) => ({ rgnLineId: str(obj(a).rgnLineId, 40), quantity: str(obj(a).quantity, 20) }))));
+}
+
+export async function matchDeliveryNotesAction(invoiceId: string, notes: unknown) {
+  return await run('supplier_invoices:process', { surface: 'invoices/lines', action: 'match_notes' }, async (ctx) => await getContainer().invoiceProcessing.matchNotes(ctx, id(invoiceId), list(notes, 30).map((n) => ({ noteId: str(obj(n).noteId, 40), rgnId: typeof obj(n).rgnId === 'string' ? str(obj(n).rgnId, 40) : null }))), PATHS);
 }

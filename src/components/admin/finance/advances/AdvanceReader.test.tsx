@@ -74,7 +74,7 @@ describe('the advance page', () => {
 
   it('tells the writer whose turn it is, names who wrote it, and links the order and supplier', async () => {
     const v = await show(data({ kind: 'supplier', status: 'pending_approval', recovered: '0.00', approvedAt: null, paidAt: null, createdBy: 'boss', dueDate: '2026-12-19' }, { order: 'PO-7', orderId: 'po1', vendorId: 'ven1', orderTotal: '1000000.00', payee: 'Skyshape Limited' }));
-    expect(v.getByText('You wrote this advance, so another person approves it.')).toBeTruthy();
+    expect(v.getByText('You wrote this advance, so another person approves it. To approve your own, turn that on under Settings, Advance Payment, or set up an approval workflow whose step lets people approve their own requests.')).toBeTruthy();
     expect(v.getByRole('link', { name: 'order PO-7' }).getAttribute('href')).toBe('/admin/vendors/orders/po1');
     expect(v.getByRole('link', { name: 'Skyshape Limited' }).getAttribute('href')).toBe('/admin/vendors/ven1');
     expect(v.getByText('Overdue')).toBeTruthy();

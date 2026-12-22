@@ -159,7 +159,7 @@ test.describe('advance payment', () => {
     try {
       await signInAsVendor(w.page, vendor);
       await w.page.goto(`/vendor/orders/${po.poId ?? ''}`);
-      await expect(w.page.getByRole('region', { name: 'Advance payment' }).getByText(/1000\.00 KES/)).toBeVisible({ timeout: 60_000 });
+      await expect(w.page.getByRole('region', { name: 'Advance payment' }).getByText('1000.00')).toBeVisible({ timeout: 60_000 });
       await expect(w.page.getByText('Approved, to be paid')).toBeVisible();
     } finally {
       await w.close();

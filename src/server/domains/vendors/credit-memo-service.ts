@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -133,11 +135,13 @@ export class CreditMemoService {
   }
 
   async approve(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'credit_memo.approve', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     await this.db.transaction(async (tx) => {
       const m = await this.lock(tx, ctx.companyId, id);
       if (m.state !== 'received') throw new FinanceError('WRONG_STATE', 'Only a credit memo that has been picked up can be approved.');
-      const refusal = approvalRefusal(ctx.actor.id ?? '', m.assignedTo);
-      if (refusal !== null) throw new FinanceError('FOUR_EYES', 'You picked this credit memo up, so another person has to approve it.');
+      const refusal = via.state === 'approved' || (await isRelaxed(tx, ctx.companyId, 'credit_memo_picker_approves')) ? null : approvalRefusal(ctx.actor.id ?? '', m.assignedTo);
+      if (refusal !== null) throw new FinanceError('FOUR_EYES', 'You picked this credit memo up, so another person has to approve it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      await consumeStep(tx, via, ctx.actor.id);
       await tx.update(vendorCreditMemos).set({ state: 'approved', approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(vendorCreditMemos.id, id));
       await writeMemoEvent(tx, ctx.actor, id, 'approved', 'received', 'approved');
     });

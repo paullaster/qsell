@@ -1,4 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { underPath } from './bin-paths';
 import { products, stockBins, stockDocumentLines, stockDocuments, stockLocations, stockLots, stockSettings, type StockDocumentLineRow, type StockDocumentRow, type StockLocationRow } from '@/server/db/drizzle/schema';
 import { COUNT_MODES, MAX_DOCUMENT_LINES, checkBinCountEntries, checkCountEntries, countNeedsApproval, countVariance, varianceValue, type CountMode } from '@/lib/stock-documents';
@@ -209,7 +211,7 @@ export class CountService {
           const expected = await this.binExpected(tx, doc, e.productId, e.binId, e.lotCode);
           await tx.insert(stockDocumentLines).values({ documentId: id, lineNo: next, productId: e.productId, binId: e.binId, lotCode: e.lotCode, lotExpiresOn: e.expiresOn, expectedQuantity: expected, countedQuantity: e.quantity, countedBy: actor.id, countedAt: sql`now()` });
         } else {
-          if (doc.twoPerson && existing.secondBy === actor.id) throw new StockError('You counted this line as the second person. The first count has to be someone else.', 'SAME_PERSON');
+          if (doc.twoPerson && existing.secondBy === actor.id && !(await isRelaxed(tx, companyId, 'count_second_counter_same'))) throw new StockError('You counted this line as the second person. The first count has to be someone else.', 'SAME_PERSON');
           await tx.update(stockDocumentLines).set({ countedQuantity: e.quantity, countedBy: actor.id, countedAt: sql`now()` }).where(eq(stockDocumentLines.id, existing.id));
         }
       }
@@ -246,7 +248,7 @@ export class CountService {
           const expected = await this.binExpected(tx, doc, e.productId, e.binId, e.lotCode);
           await tx.insert(stockDocumentLines).values({ documentId: id, lineNo: next, productId: e.productId, binId: e.binId, lotCode: e.lotCode, lotExpiresOn: e.expiresOn, expectedQuantity: expected, secondQuantity: e.quantity, secondBy: actor.id, secondAt: sql`now()` });
         } else {
-          if (existing.countedBy === actor.id) throw new StockError('You counted this line first. The second count has to be someone else.', 'SAME_PERSON');
+          if (existing.countedBy === actor.id && !(await isRelaxed(tx, companyId, 'count_second_counter_same'))) throw new StockError('You counted this line first. The second count has to be someone else.', 'SAME_PERSON');
           await tx.update(stockDocumentLines).set({ secondQuantity: e.quantity, secondBy: actor.id, secondAt: sql`now()` }).where(eq(stockDocumentLines.id, existing.id));
         }
       }
@@ -392,11 +394,13 @@ export class CountService {
 
   /** A second person agrees to the differences. Whoever counted cannot be that person. */
   async approve(companyId: string, actor: DocActor, id: string): Promise<void> {
+    const via = await gateStep(this.deps.db, { companyId, step: 'count.approve', documentId: id, actorId: actor.id }, (m) => new StockError(m, 'WAITING_APPROVAL'));
     await this.deps.db.transaction(async (tx) => {
       const doc = await lockDocument(tx, companyId, id, 'count');
       mustBe(doc, ['counted'], 'approved');
       const lines = await documentLines(tx, id);
-      if (doc.createdBy === actor.id || lines.some((l) => l.countedBy === actor.id)) throw new StockError('Someone who did not take part in the count must approve it.', 'SAME_PERSON');
+      if ((doc.createdBy === actor.id || lines.some((l) => l.countedBy === actor.id)) && via.state !== 'approved' && !(await isRelaxed(tx, companyId, 'count_approver_took_part'))) throw new StockError('Someone who did not take part in the count must approve it. Turn that rule off under Settings, Inventory, Approvals, or set up an approval workflow for it.', 'SAME_PERSON');
+      await consumeStep(tx, via, actor.id);
       await touch(tx, id, { state: 'approved', approvedBy: actor.id, approvedAt: sql`now()` });
       await logStep(this.deps, tx, doc, 'approved', actor, 'counted', 'approved');
     });

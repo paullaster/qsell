@@ -2,16 +2,18 @@
 
 import { use, useId, useState } from 'react';
 import { savePurchaseApprovalRulesAction, type purchaseApprovalRulesAction } from '@/server/domains/vendors/po-actions';
+import { ControlsClient } from '@/components/admin/settings/ControlsClient';
+import type { controlsAction } from '@/server/domains/controls/actions';
 import { LoadFailed, Message, PageHeader, attempt, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type Loaded = Awaited<ReturnType<typeof purchaseApprovalRulesAction>>;
 
-export function PurchaseApprovalClient({ firstPromise }: { firstPromise: ReturnType<typeof purchaseApprovalRulesAction> }) {
+export function PurchaseApprovalClient({ firstPromise, controls }: { firstPromise: ReturnType<typeof purchaseApprovalRulesAction>; controls: ReturnType<typeof controlsAction> }) {
   const res: Loaded = use(firstPromise);
-  return res.ok ? <Body initial={res.data.writerMayApproveOrders} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data.writerMayApproveOrders} controls={controls} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial }: { initial: boolean }) {
+function Body({ initial, controls }: { initial: boolean; controls: ReturnType<typeof controlsAction> }) {
   const uid = useId();
   const [on, setOn] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -41,6 +43,7 @@ function Body({ initial }: { initial: boolean }) {
         </label>
         <button type="submit" className={primaryClass} disabled={busy || on === saved}>{busy ? 'Saving…' : 'Save'}</button>
       </form>
+      <ControlsClient promise={controls} title="Other documents: who may do both steps" />
     </div>
   );
 }

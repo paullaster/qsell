@@ -98,7 +98,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
     router.refresh();
     return true;
   };
-  const step = nextStepOf({ status: v.status, createdBy: v.createdBy, inWorkflow: view.inWorkflow, me: view.me, can: { approve: view.can.approve, release: view.can.release } });
+  const step = nextStepOf({ status: v.status, createdBy: v.createdBy, inWorkflow: view.inWorkflow, me: view.me, can: { approve: view.can.approve, release: view.can.release, approveOwn: view.can.approveOwn } });
   const mobile = found.methodKind === 'mobile_money';
   const open = v.status === 'pending_approval' || v.status === 'approved';
 
@@ -144,7 +144,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
               </div>
             </>
           ) : null}
-          {step === 'wait_other_approver' ? <p className="text-sm text-fg-muted">You prepared this payment, so another person approves it.</p> : null}
+          {step === 'wait_other_approver' ? <p className="text-sm text-fg-muted">You prepared this payment, so another person approves it. To approve your own, turn that on under <Link href="/admin/settings/finance/payment-voucher" className="font-medium text-fg underline">Settings, Payment Voucher</Link>, or set up an <Link href="/admin/settings/approvals/workflows" className="font-medium text-fg underline">approval workflow</Link> whose step lets people approve their own requests.</p> : null}
           {step === 'wait_permission_to_approve' ? <p className="text-sm text-fg-muted">Someone allowed to approve payments will review it.</p> : null}
           {step === 'wait_workflow' ? <p role="status" className="text-sm text-fg-muted">An approval workflow covers this, so it is decided in the Approvals inbox.</p> : null}
           {step === 'pay' && mobile ? (

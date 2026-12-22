@@ -47,7 +47,8 @@ function ListView({ initial }: { initial: Page }) {
         columns={[
           { id: 'invoice', header: 'Your invoice', card: 'title', cell: (r) => <span><span className="font-semibold">{r.vendorInvoiceNo}</span>{r.number === null ? <span className="block text-xs text-fg-muted">Not sent yet</span> : <span className="block text-xs text-fg-muted">Our number {r.number}</span>}</span> },
           { id: 'order', header: 'Order', width: 'w-[16%]', card: 'subtitle', cell: (r) => r.orderNumber },
-          { id: 'total', header: 'Total', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.total)}` },
+          { id: 'total', header: 'Amount inclusive of VAT', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => `${r.currency} ${money(r.total)}` },
+          { id: 'cu', header: 'CU invoice number', width: 'w-[14%]', card: 'detail', cell: (r) => r.cuInvoiceNo },
           { id: 'status', header: 'Status', width: 'w-[26%]', card: 'status', cell: (r) => { const s = INVOICE_STATE[r.state]; return <span className="flex flex-wrap gap-1.5">{r.needsAction ? <Chip tone="amber">Please correct</Chip> : null}<Chip tone={s.tone}>{s.label}</Chip></span>; } },
         ]}
       />

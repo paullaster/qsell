@@ -1,11 +1,11 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { approvalEntries, approvalRequests } from '@/server/db/drizzle/schema';
+import { approvalEntries, approvalRequests, vendorPaymentVouchers, vendorSettings } from '@/server/db/drizzle/schema';
 import { FinanceError } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
-export type VendorApprovalKind = 'rfq_award' | 'vendor_po' | 'vendor_invoice' | 'vendor_payment' | 'vendor_advance' | 'petty_cash_voucher';
+export type VendorApprovalKind = 'rfq_award' | 'vendor_po' | 'vendor_invoice' | 'vendor_payment' | 'vendor_advance' | 'petty_cash_voucher' | 'vendor_payment_release';
 
 export interface GateInput {
   companyId: string;
@@ -66,6 +66,27 @@ export class VendorApprovalGate {
     }
   }
 
+  /**
+   * Whether the third-person rule still applies at the moment of paying. A voucher approved before the company switched the rule off
+   * still says it needs three people, so the setting is read again here and the voucher is released from the rule.
+   */
+  async needsThreeNow(tx: Tx, companyId: string, id: string, stored: boolean): Promise<boolean> {
+    if (!stored) return false;
+    if (!(await writerMayApprove(tx, companyId, 'payments'))) return true;
+    await tx.update(vendorPaymentVouchers).set({ needsThree: false, updatedAt: new Date() }).where(and(eq(vendorPaymentVouchers.id, id), eq(vendorPaymentVouchers.companyId, companyId)));
+    return false;
+  }
+
+  /** Whether a workflow holds the release of an approved payment, or refused it. Either stops the payment. */
+  async refuseIfReleaseBlocked(tx: Tx, companyId: string, id: string): Promise<void> {
+    const rows = await tx
+      .select({ status: approvalRequests.status })
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.companyId, companyId), eq(approvalRequests.documentKind, 'vendor_payment_release'), eq(approvalRequests.documentId, id)));
+    if (rows.some((r) => r.status === 'pending')) throw new FinanceError('USE_APPROVALS', 'An approval workflow holds this payment before it is paid. It is released from the Approvals inbox.');
+    if (rows.length > 0 && !rows.some((r) => r.status === 'approved')) throw new FinanceError('RELEASE_REFUSED', 'The approvers did not release this payment. Cancel the voucher, or ask them to reopen the decision.');
+  }
+
   /** The person whose approval released the document, for the record it leaves. */
   async lastApprover(tx: Tx, kind: VendorApprovalKind, id: string): Promise<string | null> {
     const [last] = await tx
@@ -77,6 +98,12 @@ export class VendorApprovalGate {
       .limit(1);
     return last?.by ?? null;
   }
+}
+
+/** The company's choice: may the person who wrote a payment voucher or an advance also approve it. Off by default. */
+export async function writerMayApprove(db: Tx | DrizzleDb, companyId: string, what: 'vouchers' | 'advances' | 'payments'): Promise<boolean> {
+  const [s] = await db.select({ vouchers: vendorSettings.writerMayApproveVouchers, advances: vendorSettings.writerMayApproveAdvances, payments: vendorSettings.writerMayPayVouchers }).from(vendorSettings).where(eq(vendorSettings.companyId, companyId));
+  return s?.[what] ?? false;
 }
 
 export const vendorApprovals = new VendorApprovalGate();

@@ -1,11 +1,11 @@
-import { vendorApprovals } from './approval-gate';
+import { vendorApprovals, writerMayApprove } from './approval-gate';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { advanceAmortisations, glAccounts, purchaseOrders, vendorAdvancePayments, vendorBankAccounts, vendorSettings, type VendorAdvancePaymentRow } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { advanceCeiling, checkAdvance } from '@/lib/purchase-order';
 import { amortisationSchedule, checkPurpose, type AdvancePurpose } from '@/lib/advance-payment';
-import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
@@ -95,7 +95,7 @@ export class AdvancePaymentService {
   async approveIn(tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0], ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ vendorId: string; number: string; amount: string; currency: string }> {
     const a = await this.lock(tx, ctx.companyId, id);
     if (a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This advance payment is not waiting for approval.');
-    if (a.createdBy === ctx.actor.id) throw new FinanceError('FOUR_EYES', 'You wrote this advance payment, so someone else must approve it.');
+    if (a.createdBy === ctx.actor.id && !releasedByWorkflow(ctx) && !(await writerMayApprove(tx, ctx.companyId, 'advances'))) throw new FinanceError('FOUR_EYES', 'You wrote this advance payment, so someone else must approve it.');
     const [bank] = await tx.select().from(vendorBankAccounts).where(and(eq(vendorBankAccounts.vendorId, a.vendorId ?? ''), eq(vendorBankAccounts.status, 'active'))).orderBy(asc(vendorBankAccounts.createdAt)).limit(1);
     if (bank === undefined) throw new FinanceError('NO_BANK_ACCOUNT', 'The vendor has no bank account in use to be paid into.');
     const [po] = await tx.select({ number: purchaseOrders.number, status: purchaseOrders.status, total: purchaseOrders.total }).from(purchaseOrders).where(eq(purchaseOrders.id, a.poId ?? ''));

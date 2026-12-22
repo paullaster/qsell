@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, ilike, inArray, lt, or, sql } from 'drizzle-orm';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   approvalRequests,
@@ -221,7 +222,7 @@ export class CreditAdjustmentService {
     return await this.db.transaction(async (tx) => {
       const a = await this.lock(tx, ctx.companyId, id);
       if (a.status !== 'requested') throw new FinanceError('BAD_STATE', `Only a request waiting for a decision can be decided; this one is ${a.status.replace('_', ' ')}.`);
-      const verdict = canDecide({ requestedBy: a.requestedBy, decidedBy: ctx.actor.id });
+      const verdict = (await isRelaxed(tx, ctx.companyId, 'credit_adjustment_requester_decides')) ? null : canDecide({ requestedBy: a.requestedBy, decidedBy: ctx.actor.id });
       if (verdict !== null) throw new FinanceError('SAME_PERSON', verdict);
       if (decision === 'reject') {
         if (!has(note) || note.trim().length < 3) throw new FinanceError('NOTE_REQUIRED', 'Say why you are turning it down.');
