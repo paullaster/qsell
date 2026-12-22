@@ -1,3 +1,4 @@
+import { auditedFetch } from '@/server/kernel/call-audit';
 import {
   probeConnection,
   type CallbackInput,
@@ -44,7 +45,7 @@ export class KcbBuniAdapter implements PaymentPort {
 
   private async getAccessToken(tokenUrl: string, creds: KcbBuniCredentials): Promise<string> {
     const auth = Buffer.from(`${creds.consumerKey}:${creds.consumerSecret}`).toString('base64');
-    const res = await fetch(tokenUrl, {
+    const res = await auditedFetch({ provider: 'kcb_buni', operation: 'oauth_token' }, tokenUrl, {
       method: 'POST',
       headers: {
         Authorization: `Basic ${auth}`,
@@ -92,7 +93,7 @@ export class KcbBuniAdapter implements PaymentPort {
         transactionDescription: (orElse(input.description, `Order ${input.orderNumber}`)).slice(0, 50),
       };
 
-      const res = await fetch(`${apiBaseUrl}${path}`, {
+      const res = await auditedFetch({ provider: 'kcb_buni', operation: 'stk_push' }, `${apiBaseUrl}${path}`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

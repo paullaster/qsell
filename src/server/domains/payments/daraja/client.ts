@@ -1,3 +1,4 @@
+import { auditedFetch } from '@/server/kernel/call-audit';
 import type { MpesaDarajaCredentials } from '../types';
 import type { HttpCallResult } from '../engine/http-client';
 import type { PlatformContext } from '../engine/types';
@@ -55,7 +56,7 @@ export function standaloneContext(credentials: Record<string, unknown>, apiBaseU
     call: async (input) => {
       const started = Date.now();
       try {
-        const response = await fetch(input.url, { method: input.method, headers: { Accept: 'application/json', ...(input.headers ?? {}) }, signal: AbortSignal.timeout(input.timeoutMs ?? 15_000) });
+        const response = await auditedFetch({ provider: input.provider, operation: input.label }, input.url, { method: input.method, headers: { Accept: 'application/json', ...(input.headers ?? {}) }, signal: AbortSignal.timeout(input.timeoutMs ?? 15_000) });
         const text = await response.text().catch(() => '');
         let json: Record<string, unknown> | null = null;
         try {
