@@ -268,7 +268,7 @@ export class PaymentRunService {
       const b = await this.lock(tx, ctx.companyId, id);
       if (b.status !== 'released') throw new FinanceError('WRONG_STATE', 'Only a released run can be confirmed as paid.');
       const refusal = via.state === 'approved' || (await isRelaxed(tx, ctx.companyId, 'payment_run_releaser_confirms')) ? null : confirmRefusal(ctx.actor.id ?? '', b.releasedBy);
-      if (refusal !== null) throw new FinanceError('SAME_PERSON', `${refusal} Turn that rule off under Settings, Finance, Payment Voucher, or set up an approval workflow for it.`);
+      if (refusal !== null) throw new FinanceError('SAME_PERSON', refusal);
       await consumeStep(tx, via, ctx.actor.id);
       for (const v of await this.vouchersOf(tx, id)) {
         paid.push(await this.payments.payIn(tx, ctx, v.id, { reference: `${reference} / ${v.chequeNo ?? v.number ?? ''}`, paidOn: input.paidOn }, now));

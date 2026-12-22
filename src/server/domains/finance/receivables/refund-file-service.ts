@@ -22,6 +22,7 @@ import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
 import { fromCents, toCents } from '../domain/receivables';
 import { MAX_FILE_LINES, buildCsv, buildPain001, lineProblem, sha256, type FileLine } from '../domain/refund-file';
 import { NO_SPECIAL_PERMISSIONS, type PostingPermissions, type Tx } from '../engine';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '../errors';
 import type { RefundService } from './refund-service';
 
@@ -112,7 +113,7 @@ export class RefundFileService {
       if (rows.length !== ids.length) throw new FinanceError('NOT_FOUND', 'One of those refunds does not exist.');
       for (const { r, kind } of rows) {
         if (r.status !== 'approved') throw new FinanceError('NOT_APPROVED', `${r.number} is ${r.status.replace('_', ' ')}; only approved refunds can be put in a file.`);
-        if (has(r.approvedBy) && r.approvedBy === ctx.actor.id && sends.get(r.id)?.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'refund_file_approver_sends'))) throw new FinanceError('SAME_PERSON', `You approved ${r.number}, so you cannot also be the one who sends its payment to the bank. Turn that rule off under Settings, Finance, Refunds, or set up an approval workflow for it.`);
+        if (has(r.approvedBy) && r.approvedBy === ctx.actor.id && sends.get(r.id)?.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'refund_file_approver_sends'))) throw new FinanceError('SAME_PERSON', refusalText(`approved ${r.number}`, 'send', 'receivables'));
         await consumeStep(tx, sends.get(r.id) ?? { state: 'fixed' }, ctx.actor.id);
         const problem = lineProblem({ number: r.number, currency: r.currency, kind, details: r.payoutDetails }, currency);
         if (problem !== null) throw new FinanceError('REFUND_NOT_FIT', problem);
@@ -180,7 +181,7 @@ export class RefundFileService {
     return await this.db.transaction(async (tx) => {
       const f = await this.lock(tx, ctx.companyId, id);
       if (f.status !== 'generated') throw new FinanceError('BAD_STATE', `This payment file is ${f.status}.`);
-      if (f.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'refund_file_creator_confirms'))) throw new FinanceError('SAME_PERSON', 'The person who made the file cannot be the one who confirms the bank paid it. Turn that rule off under Settings, Finance, Refunds, or set up an approval workflow for it.');
+      if (f.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'refund_file_creator_confirms'))) throw new FinanceError('SAME_PERSON', refusalText('made this file', 'confirm', 'receivables'));
       await consumeStep(tx, via, ctx.actor.id);
       const reference = input.bankReference.trim();
       if (!has(reference)) throw new FinanceError('REFERENCE_REQUIRED', 'Enter the reference the bank gave for the file (its batch or payment number).');

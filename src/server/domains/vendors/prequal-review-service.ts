@@ -7,6 +7,7 @@ import { has, trimToNull } from '@/lib/values';
 import { passes, scoreTotals, validUntil } from '@/lib/prequalification';
 import { EXPIRING_DAYS, VIEW_STATUSES, type PrequalSort, type PrequalView } from '@/lib/prequal-register';
 import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
 import { heldDocumentTypes } from './prequal-service';
@@ -272,7 +273,7 @@ export class PrequalReviewService {
     if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'approver'))) throw new FinanceError('NOT_ON_PANEL', 'Only the approvers named for this category can decide its applications.');
     if (c.fourEyes) {
       const [mine] = await tx.select().from(prequalEvaluators).where(and(eq(prequalEvaluators.entryId, entryId), eq(prequalEvaluators.userId, ctx.actor.id ?? '')));
-      if (mine !== undefined && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'prequal_evaluator_decides'))) throw new FinanceError('FOUR_EYES', 'Someone who did not evaluate this application must decide it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (mine !== undefined && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'prequal_evaluator_decides'))) throw new FinanceError('FOUR_EYES', refusalText('evaluated this application', 'decide', 'purchasing'));
     }
     await consumeStep(tx, via, ctx.actor.id);
   }

@@ -15,6 +15,8 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { discountCents, emptyPoHeader, emptyPoLine, grossCents, lineAmounts, orderTotals, percentFromAmount, PO_STATUS, toMoney, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import type { Choice } from '@/lib/payment-options';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -206,14 +208,13 @@ function Editor({ view, today }: { view: View | null; today: string }) {
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void submit()}>Save and send for approval</button>
                     </>
                   ) : null}
-                  {view.status === 'pending_approval' && view.inWorkflow ? <p role="status" className="text-sm text-fg-muted">Waiting in the Approvals inbox: an approval workflow covers this, so it is approved there.</p> : null}
-                  {view.status === 'pending_approval' && view.can.approve && (!view.createdByMe || view.writerMayApprove) && !view.inWorkflow ? (
+                  {view.status === 'pending_approval' && (view.inWorkflow || view.can.approve) ? <SeparationNote sep={view.separation} did="wrote this order" verb="approve" className="text-sm text-fg-muted" /> : null}
+                  {view.status === 'pending_approval' && view.can.approve && separationState(view.separation) === 'button' ? (
                     <>
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approvePoAction(view.id).then((r) => (r.ok ? { ok: true as const } : r)), 'Approved. The order has its number.')}>Approve</button>
                       <button type="button" className={dangerClass} disabled={busy} onClick={() => setPanel('reject')}>Send back…</button>
                     </>
                   ) : null}
-                  {view.status === 'pending_approval' && view.createdByMe && !view.writerMayApprove ? <p className="text-sm text-fg-muted">You wrote this order, so someone else must approve it.</p> : null}
                   {['sent', 'confirmed', 'partially_received'].includes(view.status) ? <Link href={`/admin/vendors/receipts/new?po=${view.id}`} className={primaryClass}>Receive goods…</Link> : null}
                   {view.status === 'approved' && view.can.release ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendPoAction(view.id), 'Sent to the vendor.')}>Send to the vendor</button> : null}
                   {view.status === 'sent' && view.can.release ? <button type="button" className={buttonClass} onClick={() => setPanel('confirm')}>Record the vendor’s confirmation…</button> : null}
@@ -241,12 +242,12 @@ function Editor({ view, today }: { view: View | null; today: string }) {
               {pendingAmendment === undefined ? null : (
                 <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3" role="group" aria-label="A change is waiting">
                   <p className="text-sm text-fg">A change is waiting for approval: {pendingAmendment.reason}</p>
-                  {view.can.approve && (!pendingAmendment.mine || view.proposerMayDecide) ? (
+                  {view.can.approve && separationState(pendingAmendment.separation) === 'button' ? (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(decideAmendmentAction(pendingAmendment.id, true, ''), 'The change is applied. The vendor was asked to confirm again.')}>Approve the change</button>
                       <button type="button" className={dangerClass} disabled={busy} onClick={() => { setText('Not agreed'); void act(decideAmendmentAction(pendingAmendment.id, false, 'Not agreed'), 'The change is refused.'); }}>Refuse the change</button>
                     </div>
-                  ) : <p className="text-xs text-fg-muted">{pendingAmendment.mine ? <>You proposed it, so another person decides. To decide your own changes, turn that on under <Link href="/admin/settings/purchases/approval" className="font-semibold underline">Settings, Purchases, Approval</Link>, or set up who approves changes to a sent order under <Link href="/admin/settings/approvals/workflows" className="font-semibold underline">Approval workflows</Link>.</> : ''}</p>}
+                  ) : <SeparationNote sep={pendingAmendment.separation} did="proposed this change" verb="decide" />}
                 </div>
               )}
             </section>

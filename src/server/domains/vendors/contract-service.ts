@@ -9,6 +9,7 @@ import { checkContractHeader, checkContractLine, remainingQuantity, type Contrac
 import { toCents } from '@/lib/vendor-payment';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { contractUsage } from './contract-support';
 
@@ -85,7 +86,7 @@ export class ContractService {
     const done = await this.db.transaction(async (tx) => {
       const c = await this.lock(tx, ctx.companyId, id);
       if (c.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This contract is not waiting for approval.');
-      if (c.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'contract_writer_approves'))) throw new FinanceError('FOUR_EYES', 'Another person has to approve this contract: you wrote it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (c.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'contract_writer_approves'))) throw new FinanceError('FOUR_EYES', refusalText('wrote this contract', 'approve', 'purchasing'));
       await consumeStep(tx, via, ctx.actor.id);
       const number = (await this.numbering.assign('vendor_contract', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'vendor_contract', id } }, tx)).number;
       await tx.update(vendorContracts).set({ status: 'active', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(vendorContracts.id, id));
@@ -102,7 +103,7 @@ export class ContractService {
     await this.db.transaction(async (tx) => {
       const c = await this.lock(tx, ctx.companyId, id);
       if (c.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This contract is not waiting for approval.');
-      if (c.createdBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'contract_writer_approves'))) throw new FinanceError('FOUR_EYES', 'Another person has to decide this contract: you wrote it.');
+      if (c.createdBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'contract_writer_approves'))) throw new FinanceError('FOUR_EYES', refusalText('wrote this contract', 'decide', 'purchasing'));
       await tx.update(vendorContracts).set({ status: 'draft', rejectReason: text.slice(0, 500), updatedAt: now }).where(eq(vendorContracts.id, id));
       await this.event(tx, ctx, id, 'sent_back', { reason: text.slice(0, 500) });
     });

@@ -6,6 +6,20 @@ export interface TriggerField {
   type: 'number' | 'text' | 'boolean';
 }
 
+/** The fields whose value is a record of the company (a vendor, a customer, a currency, a branch, a member of staff): chosen from its list, never typed. */
+export type FieldPick = 'vendor' | 'customer' | 'currency' | 'branch' | 'staff';
+const FIELD_PICKS: Record<string, FieldPick> = {
+  'vendor.id': 'vendor',
+  'customer.id': 'customer',
+  currency: 'currency',
+  branchId: 'branch',
+  requestedBy: 'staff',
+  'payee.id': 'staff',
+};
+export const pickOf = (path: string): FieldPick | null => FIELD_PICKS[path] ?? null;
+/** The lookup each kind of record is chosen from, under the approvals permission. */
+export const PICK_SOURCES: Record<FieldPick, string> = { vendor: 'approval-vendors', customer: 'approval-customers', currency: 'approval-currencies', branch: 'approval-branches', staff: 'approval-users' };
+
 export interface TriggerDefinition {
   code: string;
   module: string;

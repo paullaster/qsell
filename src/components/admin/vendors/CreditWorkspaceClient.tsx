@@ -10,6 +10,7 @@ import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { CREDIT_STAFF_RETURNABLE, CREDIT_STATE } from '@/lib/vendor-credit-memo';
 import { reasonLabel } from '@/lib/supplier-invoice';
 import type { Choice } from '@/lib/payment-options';
+import { SeparationNote } from '@/components/ui/SeparationNote';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useDate, useWhen } from '@/components/business-time';
 
@@ -91,9 +92,9 @@ function Workspace({ view }: { view: View }) {
 
       {m.state === 'received' ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approve">
-          <p className="text-sm text-fg">Check the lines against what the invoice billed. Approval has to come from someone other than the person who picked it up.</p>
+          <p className="text-sm text-fg">Check the lines against what the invoice billed.</p>
           {view.can.approve ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveCreditAction(m.id), 'Approved.')}>Approve</button> : null}
-          {view.can.approveBlockedBySeparation ? <p className="text-xs text-amber-700">You picked this credit memo up, so another person has to approve it.</p> : null}
+          {view.can.approve || view.can.approveBlockedBySeparation ? <SeparationNote sep={view.separation} did="picked this credit memo up" verb="approve" /> : null}
         </section>
       ) : null}
 

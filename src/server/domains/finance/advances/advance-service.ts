@@ -24,6 +24,7 @@ import {
 } from '@/server/db/drizzle/schema';
 import { AGE_BANDS, type AgeingFilter, ADVANCE_VIEWS, readApprovalMode, type ApprovalMode, checkStaffAdvance, isStaffKind, leftOf, retireBy, statusesOfAdvanceView, type AdvanceFilter, type AdvanceForm, type AdvanceView } from '@/lib/advance-payment';
 import { approvalRefusal } from '@/lib/vendor-payment';
+import { refusalText } from '@/lib/separation';
 import { has, trimToNull } from '@/lib/values';
 import { escapeLike } from '@/server/domains/lookups/request';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -258,7 +259,7 @@ export class AdvanceService {
     if (!isStaffKind(a.kind)) throw new FinanceError('NOT_ALLOWED', 'A supplier advance is approved from its order.');
     if (a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This advance payment is not waiting for approval.');
     const refusal = releasedByWorkflow(ctx) || (await writerMayApprove(tx, ctx.companyId, 'advances')) ? null : approvalRefusal(ctx.actor.id ?? '', a.createdBy);
-    if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal);
+    if (refusal !== null) throw new FinanceError('FOUR_EYES', refusalText('wrote this advance payment', 'approve', 'advances'));
     const rules = await this.rules(ctx.companyId);
     if (rules.accountId === null) throw new FinanceError('NOT_SET_UP', 'Choose the account staff advances are kept in, under Advance rules, first.');
     const limit = cents(a.kind === 'salary' ? rules.salaryLimit : rules.expenseLimit);

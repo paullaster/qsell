@@ -27,6 +27,7 @@ import type { PostingEngine } from '@/server/domains/finance/engine';
 import { UnreconciledReceipts } from '@/server/domains/finance/receivables/unreconciled-receipts';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
 import { advanceAssetAccount, advanceOfLedgerEntry } from './advance-accounts';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
@@ -128,7 +129,7 @@ export class VendorRefundService {
       const [r] = await tx.select().from(vendorRefunds).where(and(eq(vendorRefunds.companyId, ctx.companyId), eq(vendorRefunds.id, id))).for('update');
       if (r === undefined) throw new FinanceError('NOT_FOUND', 'That refund does not exist.');
       if (r.status !== 'pending') throw new FinanceError('WRONG_STATE', r.status === 'posted' ? 'This refund has already been booked.' : 'Only a refund that is waiting can be booked.');
-      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'vendor_refund_writer_books'))) throw new FinanceError('FOUR_EYES', 'Another person has to book this refund: you asked for it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'vendor_refund_writer_books'))) throw new FinanceError('FOUR_EYES', refusalText('asked for this refund', 'book', 'purchasing'));
       await consumeStep(tx, via, ctx.actor.id);
       const method = await this.methodFor(tx, ctx.companyId, r.methodId, r.currency);
       const [vendor] = await tx.select().from(vendors).where(eq(vendors.id, r.vendorId));

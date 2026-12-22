@@ -7,6 +7,7 @@ import { COUNT_MODES, MAX_DOCUMENT_LINES, checkBinCountEntries, checkCountEntrie
 import type { TrackingKind } from '@/lib/lots';
 import { StockError } from './errors';
 import { cleanReason, documentLines, journalChange, lockDocument, logStep, mustBe, nextNumber, productFacts, requireLedger, touch, unitProblem, type DocActor, type DocumentDeps, type Tx } from './documents';
+import { refusalText } from '@/lib/separation';
 
 const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
 
@@ -399,7 +400,7 @@ export class CountService {
       const doc = await lockDocument(tx, companyId, id, 'count');
       mustBe(doc, ['counted'], 'approved');
       const lines = await documentLines(tx, id);
-      if ((doc.createdBy === actor.id || lines.some((l) => l.countedBy === actor.id)) && via.state !== 'approved' && !(await isRelaxed(tx, companyId, 'count_approver_took_part'))) throw new StockError('Someone who did not take part in the count must approve it. Turn that rule off under Settings, Inventory, Approvals, or set up an approval workflow for it.', 'SAME_PERSON');
+      if ((doc.createdBy === actor.id || lines.some((l) => l.countedBy === actor.id)) && via.state !== 'approved' && !(await isRelaxed(tx, companyId, 'count_approver_took_part'))) throw new StockError(refusalText('took part in this count', 'approve', 'stock'), 'SAME_PERSON');
       await consumeStep(tx, via, actor.id);
       await touch(tx, id, { state: 'approved', approvedBy: actor.id, approvedAt: sql`now()` });
       await logStep(this.deps, tx, doc, 'approved', actor, 'counted', 'approved');

@@ -1,5 +1,7 @@
 'use client';
 
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
@@ -145,13 +147,15 @@ function Detail({ t }: { t: TransferDetail }) {
 
       {needsApprovalFirst && t.may.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approval">
-          <p className="text-sm text-fg">This company wants a second person to approve a transfer before it is sent. It cannot be you if you asked for it.</p>
-          <button type="button" className={primaryClass} disabled={busy} onClick={() => void run(approveStockTransferAction(t.id), 'Approved.')}>
-            Approve
-          </button>
+          <SeparationNote sep={t.separation} did="asked for this transfer" verb="approve" className="text-sm text-fg-muted" />
+          {separationState(t.separation) === 'button' ? (
+            <button type="button" className={primaryClass} disabled={busy} onClick={() => void run(approveStockTransferAction(t.id), 'Approved.')}>
+              Approve
+            </button>
+          ) : null}
         </section>
       ) : null}
-      {needsApprovalFirst && !t.may.approve ? <p className="text-sm text-fg-muted">Waiting for someone else to approve it before it can be sent.</p> : null}
+      {needsApprovalFirst && !t.may.approve ? <p className="text-sm text-fg-muted">It waits for a person allowed to approve transfers before it can be sent.</p> : null}
 
       {waitingToSend && !needsApprovalFirst && t.may.ship ? (
         <section className={`${cardClass} space-y-3`} aria-label="Send the stock">

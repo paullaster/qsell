@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { approveBankChangeAction, recordBankCallbackAction, rejectBankChangeAction, type bankChangesAction } from '@/server/domains/vendors/admin-actions';
 import { maskAccount } from '@/lib/vendor-profile';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { useWhen } from '@/components/business-time';
 
 type Page = Extract<Awaited<ReturnType<typeof bankChangesAction>>, { ok: true }>['data'];
@@ -82,8 +84,8 @@ function ChangeCard({ row, page }: { row: Row; page: Page }) {
       {mode === null ? (
         <div className="flex flex-wrap gap-2">
           {row.stage === 'awaiting_callback' && page.can.callback ? <button type="button" className={primaryClass} disabled={busy} onClick={() => { setMode('callback'); setNote(''); }}>Record the call-back…</button> : null}
-          {row.stage === 'awaiting_approval' && page.can.approve && iCalled ? <p className="text-xs text-fg-muted">You recorded the call-back, so a different person must approve.</p> : null}
-          {row.stage === 'awaiting_approval' && page.can.approve && !iCalled ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveBankChangeAction(row.id), 'Approved. The account will be used after the cool-off.')}>Approve</button> : null}
+          {row.stage === 'awaiting_approval' && page.can.approve ? <SeparationNote sep={row.separation} did={iCalled ? 'recorded the call-back' : 'asked for this change'} verb="approve" className="text-xs text-amber-700" /> : null}
+          {row.stage === 'awaiting_approval' && page.can.approve && separationState(row.separation) === 'button' ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveBankChangeAction(row.id), 'Approved. The account will be used after the cool-off.')}>Approve</button> : null}
           {row.stage !== 'cooling_off' && page.can.approve ? <button type="button" className={dangerClass} disabled={busy} onClick={() => { setMode('reject'); setNote(''); }}>Refuse…</button> : null}
         </div>
       ) : (

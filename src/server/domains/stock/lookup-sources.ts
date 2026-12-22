@@ -27,6 +27,7 @@ import { drizzleDb } from '@/server/db/drizzle/client';
 import { TRANSFER_SORTS } from '@/lib/transfer-register';
 import { unitsOfItem as unitsOfProduct } from '@/server/domains/vendors/po-units';
 import { MOVE_KINDS, MOVE_WORDS } from '@/lib/stock-moves';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 import {
   COUNT_STATES,
   COUNT_STATE_WORDS,
@@ -596,7 +597,7 @@ const stockStaff = tableSource({
   select: { email: users.email },
   scope: ({ filters }) => {
     acceptFilters(filters, {});
-    return [and(eq(users.status, 'active'), eq(users.isActive, true), ne(users.role, 'customer'), notInArray(users.role, ['vendor', 'rider'])) ?? sql`false`];
+    return [ACTIVE_STAFF_ACCOUNT];
   },
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
 });

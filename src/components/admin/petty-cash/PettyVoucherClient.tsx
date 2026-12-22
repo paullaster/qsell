@@ -16,6 +16,8 @@ import {
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { PETTY_STATUS, fmt } from '@/lib/petty-cash';
 import type { Choice } from '@/lib/payment-options';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -119,7 +121,6 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
     }
   };
   const status = v === null ? null : PETTY_STATUS[v.status];
-  const iWrote = v !== null && data.me !== null && data.me === v.createdBy;
 
   if (float === null && v === null) return <ChooseFloat />;
   return (
@@ -183,7 +184,8 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
 
       {v?.status === 'pending_approval' && data.can.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approve">
-          {iWrote ? <p className="text-xs text-amber-700">You wrote this voucher, so another person has to approve it.</p> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approvePettyVoucherAction(v.id), 'Approved.')}>Approve</button>}
+          {data.separation === null ? null : <SeparationNote sep={data.separation} did="wrote this voucher" verb="approve" />}
+          {data.separation !== null && separationState(data.separation) === 'button' ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approvePettyVoucherAction(v.id), 'Approved.')}>Approve</button> : null}
           <div className="flex flex-wrap items-end gap-2">
             <Field id={`${uid}-sb`} label="Or send it back, saying why"><input id={`${uid}-sb`} value={text} maxLength={400} onChange={(e) => setText(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
             <button type="button" className={buttonClass} disabled={busy || text.trim() === ''} onClick={() => void act(sendBackPettyVoucherAction(v.id, text), 'Sent back.')}>Send back</button>

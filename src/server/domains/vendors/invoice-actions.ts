@@ -9,7 +9,9 @@ import { FinanceError } from '@/server/domains/finance/errors';
 import type { LinksInput } from './invoice-service';
 import { has } from '@/lib/values';
 import { PROCESS_CALL_MAX, PROCESS_IMPORT_MAX, type ProcessSelector } from './invoice-processing-service';
+import { workflowEnabled } from '@/server/domains/controls/separation';
 import { isRelaxed } from '@/server/domains/controls/controls';
+import { separationParts } from '@/lib/supplier-invoice';
 import { readInvoiceFilter } from '@/lib/supplier-invoice-register';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { listSupplierInvoices, supplierInvoiceTotals } from './invoice-register';
@@ -71,6 +73,11 @@ export async function pickUpInvoicesAction(input: unknown) {
   }, PATHS);
 }
 
+/** The files of one invoice, for the dialog that lists them. */
+export async function invoiceAttachmentsAction(invoiceId: string) {
+  return await run('supplier_invoices:read', { surface: 'invoices/files', action: 'list' }, async (ctx) => await getContainer().supplierInvoices.attachments(ctx.companyId, id(invoiceId)));
+}
+
 export async function invoiceCountsAction() {
   return await run('supplier_invoices:read', { surface: 'invoices/queue', action: 'counts' }, async (ctx) => await getContainer().supplierInvoices.countsByState(ctx.companyId));
 }
@@ -92,9 +99,12 @@ export async function invoiceAction(invoiceId: string) {
     ]);
     const me = ctx.actor.id;
     const [linkerMay, entererMay] = await Promise.all([isRelaxed(drizzleDb, ctx.companyId, 'invoice_linker_approves'), isRelaxed(drizzleDb, ctx.companyId, 'invoice_enterer_approves')]);
-    const separate = me === null || ((linkerMay || (me !== found.invoice.linkedBy && me !== found.invoice.matchedBy)) && (entererMay || me !== found.invoice.enteredBy));
+    const separation = me === null ? [] : separationParts(me, found.invoice, { linker: linkerMay, enterer: entererMay });
+    const separate = separation.length === 0;
     const inWorkflow = (await vendorApprovals.heldSet(drizzleDb, ctx.companyId, 'vendor_invoice', [found.invoice.id])).has(found.invoice.id);
-    return { ...found, inWorkflow, can: { process, override, return: ret, reject, approve: approve && separate && !inWorkflow, approveBlockedBySeparation: approve && !separate, post, pay, applyAdvance } };
+    // A workflow is set up for supplier invoices but nothing holds this one yet (it was sent for approval before the workflow existed): it can be sent to the approvers.
+    const workflowCovers = !inWorkflow && found.invoice.state === 'pending_approval' && (await workflowEnabled(drizzleDb, ctx.companyId, 'vendor.invoice'));
+    return { ...found, inWorkflow, workflowCovers, separation: approve && !inWorkflow ? separation : [], can: { process, override, return: ret, reject, approve: approve && separate && !inWorkflow, approveBlockedBySeparation: approve && !separate, post, pay, applyAdvance } };
   });
 }
 
@@ -129,6 +139,11 @@ export async function overrideInvoiceMatchAction(invoiceId: string, reason: stri
   return await run('supplier_invoices:override_match', { surface: 'invoices/workspace', action: 'override' }, async (ctx) => {
     await getContainer().supplierInvoices.override(ctx, id(invoiceId), str(reason));
   }, PATHS);
+}
+
+/** Asks the approval workflow about an invoice that is waiting for approval and is not held by it yet. */
+export async function sendInvoiceToApproversAction(invoiceId: string) {
+  return await run('supplier_invoices:process', { surface: 'invoices/workspace', action: 'send_to_approvers' }, async (ctx) => await getContainer().supplierInvoices.sendToApprovers(ctx, id(invoiceId)), PATHS);
 }
 
 export async function sendInvoiceForApprovalAction(invoiceId: string) {

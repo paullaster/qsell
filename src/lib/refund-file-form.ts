@@ -1,10 +1,14 @@
 /**
  * What the screens for bank payment files ask for and say. Pure: choosing refunds, totals and wording.
  */
+import { separationState, type Separation } from './separation';
+
 export interface Candidate {
   id: string;
   amount: string;
   approvedBy: string | null;
+  /** Whether the person asking may put this refund in a file themselves: the server answers it from the company's rule and any workflow. */
+  separation: Separation;
 }
 
 export const MAX_PICK = 500;
@@ -17,9 +21,10 @@ export function pickedTotal(rows: readonly Candidate[], picked: ReadonlySet<stri
   return fromCents(rows.filter((r) => picked.has(r.id)).reduce((n, r) => n + toCents(r.amount), 0));
 }
 
-/** The ones the person asking approved themselves: the server will refuse them, so say so before they try. */
-export function ownApprovals(rows: readonly Candidate[], picked: ReadonlySet<string>, me: string | null): string[] {
-  return me === null ? [] : rows.filter((r) => picked.has(r.id) && r.approvedBy === me).map((r) => r.id);
+/** The chosen refunds the rule keeps the person from putting in a file (they approved them and the company has not allowed it), and the ones the approvers are still deciding. */
+export function blockedPicks(rows: readonly Candidate[], picked: ReadonlySet<string>): { blocked: string[]; waiting: string[] } {
+  const chosen = rows.filter((r) => picked.has(r.id));
+  return { blocked: chosen.filter((r) => separationState(r.separation) === 'blocked').map((r) => r.id), waiting: chosen.filter((r) => separationState(r.separation) === 'waiting').map((r) => r.id) };
 }
 
 export function fileProblem(input: { methodId: string | null; formatId: string | null; picked: number; executionDate: string; today: string }): string | null {

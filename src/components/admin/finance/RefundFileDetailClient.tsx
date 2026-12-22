@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { cancelRefundFileAction, confirmRefundFileAction, type refundFileDetailAction } from '@/server/domains/finance/refund-file-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { REFUND_FILE_STATUS, statusInfo } from '@/lib/finance-statuses';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { confirmProblem, itemTone, itemWords } from '@/lib/refund-file-form';
 import { needsComment } from '@/lib/receipt-detail';
 import type { Choice } from '@/lib/payment-options';
@@ -23,6 +25,7 @@ function RefundFileView({ view }: { view: View }) {
   const when = useWhen();
   const router = useRouter();
   const [panel, setPanel] = useState<null | 'confirm' | 'cancel'>(null);
+  const canConfirm = separationState(view.separation) === 'button' && separationState(view.approverSeparation) === 'button';
   const [reference, setReference] = useState('');
   const [paidOn, setPaidOn] = useState(today());
   const [reason, setReason] = useState<Choice | null>(null);
@@ -85,22 +88,28 @@ function RefundFileView({ view }: { view: View }) {
       />
       <Message notice={notice} />
       <section className={`${cardClass} grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4`} aria-label="File details">
-        {([['Made by', view.createdBy ?? '—'], ['Made on', when(view.createdAt)], ['Downloaded', `${String(view.downloads)} ${view.downloads === 1 ? 'time' : 'times'}`], ['Bank reference', view.bankReference ?? '—'], ['Confirmed by', view.confirmedBy ?? '—'], ['Fingerprint', view.fingerprint.slice(0, 16)]] as [string, string][]).map(([k, v]) => (
+        {([['Made by', view.createdBy ?? ''], ['Made on', when(view.createdAt)], ['Downloaded', `${String(view.downloads)} ${view.downloads === 1 ? 'time' : 'times'}`], ['Bank reference', view.bankReference ?? ''], ['Confirmed by', view.confirmedBy ?? ''], ['Fingerprint', view.fingerprint.slice(0, 16)]] as [string, string][]).filter(([, v]) => v !== '').map(([k, v]) => (
           <div key={k}><dt className="text-xs text-fg-muted">{k}</dt><dd className="break-words font-semibold text-fg-strong">{v}</dd></div>
         ))}
         {view.cancelReason !== null ? <div className="col-span-full"><dt className="text-xs text-fg-muted">Cancelled because</dt><dd className="font-semibold text-fg-strong">{view.cancelReason}</dd></div> : null}
       </section>
 
+      {view.can.confirm ? (
+        <div className="space-y-1">
+          <SeparationNote sep={view.separation} did="made this file" verb="confirm" />
+          <SeparationNote sep={view.approverSeparation} did="approved a refund in this file" verb="pay" />
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {view.can.download ? <a className={primaryClass} href={`/api/admin/finance/refund-files/${view.id}/download`} download>Download the file</a> : null}
-        {view.can.confirm ? <button type="button" className={primaryClass} disabled={busy} aria-expanded={panel === 'confirm'} onClick={() => setPanel('confirm')}>The bank paid it…</button> : null}
+        {view.can.confirm && canConfirm ? <button type="button" className={primaryClass} disabled={busy} aria-expanded={panel === 'confirm'} onClick={() => setPanel('confirm')}>The bank paid it…</button> : null}
         {view.can.cancel ? <button type="button" className={dangerClass} disabled={busy} aria-expanded={panel === 'cancel'} onClick={() => setPanel('cancel')}>Cancel the file…</button> : null}
       </div>
 
       {panel === 'confirm' ? (
         <form onSubmit={(e) => void confirm(e)} className={`${cardClass} space-y-3`} aria-label="Record that the bank paid the file">
           <h2 className="text-sm font-bold text-fg-strong">Record that the bank paid all {view.count} {view.count === 1 ? 'refund' : 'refunds'}</h2>
-          <p className="text-xs text-fg-muted">Every refund in the file is recorded as paid together, or none is. The person who made the file, and anyone who approved a refund in it, cannot do this. Attach the bank&apos;s confirmation first.</p>
+          <p className="text-xs text-fg-muted">Every refund in the file is recorded as paid together, or none is. Attach the bank&apos;s confirmation first.</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field id="f-ref" label="Bank reference for the file"><input id="f-ref" value={reference} onChange={(e) => setReference(e.target.value)} className={fieldClass} required maxLength={80} autoComplete="off" /></Field>
             <Field id="f-on" label="Date paid"><input id="f-on" type="date" max={today()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className={fieldClass} required /></Field>

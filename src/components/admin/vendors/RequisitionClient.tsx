@@ -17,6 +17,8 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { REQUISITION_STATUS } from '@/lib/purchase-requisition';
 import type { Choice } from '@/lib/payment-options';
 import { RequisitionLines } from '@/components/admin/vendors/RequisitionLines';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -132,8 +134,9 @@ function View({ data }: { data: Data }) {
 
       {r?.status === 'submitted' && data.can.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Decide">
-          {iWrote ? <p className="text-xs text-amber-700">You wrote this requisition, so another person has to decide it.</p> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveRequisitionAction(r.id), 'Approved.')}>Approve</button>}
-          {iWrote ? null : (
+          {data.separation === null ? null : <SeparationNote sep={data.separation} did="wrote this requisition" verb="decide" />}
+          {data.separation === null || separationState(data.separation) !== 'button' ? null : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveRequisitionAction(r.id), 'Approved.')}>Approve</button>}
+          {data.separation === null || (data.separation.own && !data.separation.allowed) || separationState(data.separation) === 'waiting' ? null : (
             <div className="flex flex-wrap items-end gap-2">
               <Field id={`${uid}-why`} label="Or send it back or refuse it, saying why"><input id={`${uid}-why`} value={text} maxLength={400} onChange={(e) => setText(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
               <button type="button" className={buttonClass} disabled={busy || text.trim() === ''} onClick={() => void act(rejectRequisitionAction(r.id, text, true), 'Sent back.')}>Send back</button>

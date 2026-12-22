@@ -38,7 +38,7 @@ describe.skipIf(!has(url))('advance payments (database)', () => {
 
   async function person(name?: string) {
     seq += 1;
-    const [u] = await db.insert(schema.users).values({ email: `adv${String(seq)}.${run}@example.test`, passwordHash: 'x', name: name ?? `Staff ${String(seq)} ${run}`, role: 'staff' }).returning();
+    const [u] = await db.insert(schema.users).values({ email: `adv${String(seq)}.${run}@example.test`, passwordHash: 'x', name: name ?? `Staff ${String(seq)} ${run}`, role: 'manager' }).returning();
     return required(u).id;
   }
   const form = (payeeRef: string, over: Record<string, string> = {}) => ({ kind: 'expense' as const, payeeRef, amount: '10000', reason: 'Travel to the Mombasa depot', dueDate: '', instalments: '', ...over });

@@ -3,13 +3,13 @@
 import { vendorApprovals } from './approval-gate';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { emptyPoHeader, emptyPoLine, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
 import { has } from '@/lib/values';
-import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, eq } from 'drizzle-orm';
 import { currencies, itemVendors, products, taxCategories, vendors } from '@/server/db/drizzle/schema';
 import { unitsOfItem } from './po-units';
@@ -161,7 +161,9 @@ export async function poAction(poId: string) {
     const held = await vendorApprovals.heldSet(drizzleDb, ctx.companyId, 'vendor_po', [p.id]);
     const heldAdvances = await vendorApprovals.heldSet(drizzleDb, ctx.companyId, 'vendor_advance', got.advances.map((a) => a.id));
     const qualified = (await container.prequalLifecycle.qualificationOf(ctx.companyId, p.vendorId, p.categoryId, businessDate())) !== null;
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', own: p.createdBy === ctx.actor.id, allowed: settings.writerMayApproveOrders, workflow: held.has(p.id) ? 'held' : 'none' });
     return {
+      separation,
       id: p.id,
       number: p.number,
       version: p.version,
@@ -176,7 +178,6 @@ export async function poAction(poId: string) {
       qualificationOverrideReason: p.qualificationOverrideReason,
       createdByMe: p.createdBy === ctx.actor.id,
       writerMayApprove: settings.writerMayApproveOrders,
-      proposerMayDecide: await isRelaxed(drizzleDb, ctx.companyId, 'po_amendment_proposer_decides'),
       inWorkflow: held.has(p.id),
       form: {
         vendorId: p.vendorId,
@@ -200,7 +201,7 @@ export async function poAction(poId: string) {
       totals: { subtotal: p.subtotal, tax: p.taxTotal, total: p.total },
       lines: got.lines.map((l) => ({ id: l.id, productId: l.productId ?? '', productLabel: l.productName ?? undefined, description: l.description, specification: l.specification ?? '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, unitSize: l.unitSize, discountAmount: l.discountAmount ?? '', taxRate: l.taxRate, taxCategoryId: l.taxCategoryId ?? '', taxName: l.taxName, expectedDate: l.expectedDate ?? '', received: l.receivedQuantity, invoiced: l.invoicedQuantity })),
       versions: got.versions.map((v) => ({ version: v.version, reason: v.reason, at: v.createdAt.toISOString() })),
-      amendments: got.amendments.map((a) => ({ id: a.id, status: a.status, reason: a.reason, needsApproval: a.needsApproval, mine: a.proposedBy === ctx.actor.id, decisionNote: a.decisionNote, at: a.createdAt.toISOString() })),
+      amendments: await Promise.all(got.amendments.map(async (a) => ({ id: a.id, status: a.status, reason: a.reason, needsApproval: a.needsApproval, mine: a.proposedBy === ctx.actor.id, decisionNote: a.decisionNote, at: a.createdAt.toISOString(), separation: await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'po_amendment_proposer_decides', own: a.proposedBy === ctx.actor.id, step: 'po.amend', documentId: a.id }) }))),
       advances: got.advances.map((a) => { const d = got.advanceDetails.get(a.id); return { id: a.id, number: a.number, status: a.status, amount: a.amount, currency: a.currency, dueDate: a.dueDate, reason: a.reason, mine: a.createdBy === ctx.actor.id, inWorkflow: heldAdvances.has(a.id), decisionNote: a.decisionNote, createdAt: a.createdAt.toISOString(), approvedAt: a.approvedAt === null ? null : a.approvedAt.toISOString(), paidAt: a.paidAt === null ? null : a.paidAt.toISOString(), writtenBy: d?.writtenBy ?? null, approvedBy: d?.approvedBy ?? null, payTo: d?.bank ?? null, voucher: d?.voucher ?? null, used: d?.used ?? '0.00' }; }),
       events: got.events.map((e) => ({ id: String(e.id), event: e.event, reason: e.reasonText, at: e.createdAt.toISOString(), actor: e.actorType })),
       cancelReason: p.cancelReason,

@@ -21,7 +21,8 @@ describe('payment runs', () => {
     expect(csv).toContain('123.45,KES,2026-10-25,VPV-1');
   });
   it('keeps the releaser from confirming', () => {
-    expect(confirmRefusal('u1', 'u1')).toMatch(/cannot be the one/);
+    // The refusal says why and where the company changes the rule, as every refusal of this kind does.
+    expect(confirmRefusal('u1', 'u1')).toBe('You released this run, so another person must confirm it. Turn that rule off under Settings, Payment Voucher, or set up an approval workflow for it.');
     expect(confirmRefusal('u2', 'u1')).toBeNull();
     expect(confirmRefusal('u2', null)).toBeNull();
   });

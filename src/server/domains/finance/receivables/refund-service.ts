@@ -51,6 +51,7 @@ import { decideReversal, type OriginalPayment } from '../domain/refund-reversal'
 import type { PostingRequest } from '../domain/types';
 import type { FxService } from '../fx-service';
 import { NO_SPECIAL_PERMISSIONS, type PostingEngine, type PostingPermissions, type Tx } from '../engine';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '../errors';
 import type { PostingSetupService } from '../posting-setup-service';
 import type { CreditPolicyService } from './credit-policy-service';
@@ -720,7 +721,7 @@ export class RefundService {
       const live = await this.payoutOperations(tx, id, ['pending_approval', 'queued', 'submitted', 'accepted', 'timed_out', 'in_doubt']);
       if (live.length > 0) throw new FinanceError('PAYOUT_IN_PROGRESS', 'This refund is being paid through M-Pesa and that has not finished or been checked yet; it cannot also be recorded as paid by hand until it is settled (see Payment activity).');
     }
-    if (!input.automatic && has(r.approvedBy) && r.approvedBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'refund_approver_pays'))) throw new FinanceError('SAME_PERSON', 'The person who approved a refund cannot be the one who records its payment.');
+    if (!input.automatic && has(r.approvedBy) && r.approvedBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'refund_approver_pays'))) throw new FinanceError('SAME_PERSON', refusalText('approved this refund', 'pay', 'receivables'));
     if (input.evidenceSatisfied !== true) {
       const inFile = await this.liveFileOf(tx, id);
       if (inFile) throw new FinanceError('IN_PAYMENT_FILE', `This refund is in bank payment file ${inFile.number}; it is recorded as paid when that file is confirmed (or cancel the file first).`);
@@ -818,7 +819,7 @@ export class RefundService {
     return await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'approved') throw new FinanceError('NOT_APPROVED', `Only an approved refund can be paid; this one is ${r.status.replace('_', ' ')}.`);
-      if (has(r.approvedBy) && r.approvedBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'refund_approver_pays'))) throw new FinanceError('SAME_PERSON', 'The person who approved a refund cannot be the one who sends its payment.');
+      if (has(r.approvedBy) && r.approvedBy === ctx.actor.id && !(await isRelaxed(tx, ctx.companyId, 'refund_approver_pays'))) throw new FinanceError('SAME_PERSON', refusalText('approved this refund', 'pay', 'receivables'));
       const [m] = await tx.select().from(paymentMethods).where(eq(paymentMethods.id, r.paymentMethodId));
       if (m?.refundDestination !== 'automatic' || m.kind !== 'mobile_money' || !has(m.providerId)) throw new FinanceError('NOT_AUTOMATIC', 'This refund\'s payment method is not set to pay out through M-Pesa.');
       if (!/^\d+$/.test(r.amount.split('.')[0]) || Number(r.amount) % 1 !== 0) throw new FinanceError('AMOUNT_NOT_WHOLE', 'M-Pesa pays whole shillings only; pay this refund by hand.');

@@ -1,3 +1,4 @@
+import { refusalText } from '@/lib/separation';
 import type { CreditAdjustmentStatus } from '@/server/db/drizzle/schema';
 
 import { has } from '@/lib/values';
@@ -26,7 +27,7 @@ export function checkAdjustmentAmount(cents: number): string | null {
 /** Whoever decides must be someone other than whoever asked. Returns the problem, or null. */
 export function canDecide(p: { requestedBy: string; decidedBy: string | null }): string | null {
   if (!has(p.decidedBy)) return 'Sign in to decide this.';
-  return p.decidedBy === p.requestedBy ? 'The person who asked for this cannot be the one who decides it.' : null;
+  return p.decidedBy === p.requestedBy ? refusalText('asked for this adjustment', 'decide', 'receivables') : null;
 }
 
 /** What can still be done to a request in this state. */

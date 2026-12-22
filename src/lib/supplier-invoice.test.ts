@@ -3,6 +3,8 @@ import {
   DEFAULT_TOLERANCES,
   approvalSeparation,
   invoiceSteps,
+  joinParts,
+  separationParts,
   canRecall,
   checkDeliveryNote,
   checkInvoiceHeader,
@@ -164,5 +166,29 @@ describe('the path an invoice follows on our side', () => {
 
   it('has no path for an invoice that was returned, refused or closed', () => {
     for (const state of ['returned', 'rejected', 'closed', 'draft'] as const) expect(invoiceSteps(state)).toBeNull();
+  });
+});
+
+describe('what keeps a person from approving an invoice', () => {
+  const inv = { linkedBy: 'u1', matchedBy: 'u1', enteredBy: 'u1' };
+
+  it('names each thing the person did, and joins them in words', () => {
+    expect(separationParts('u1', inv, { linker: false, enterer: false })).toEqual(['linked', 'checked', 'recorded for the vendor']);
+    expect(joinParts(['linked', 'checked', 'recorded for the vendor'])).toBe('linked, checked and recorded for the vendor');
+    expect(joinParts(['linked', 'checked'])).toBe('linked and checked');
+    expect(joinParts(['recorded for the vendor'])).toBe('recorded for the vendor');
+    expect(separationParts('u1', { linkedBy: 'u1', matchedBy: 'u2', enteredBy: null }, { linker: false, enterer: false })).toEqual(['linked']);
+  });
+
+  it('leaves out what the company has allowed, and a different person is never stopped', () => {
+    expect(separationParts('u1', inv, { linker: true, enterer: false })).toEqual(['recorded for the vendor']);
+    expect(separationParts('u1', inv, { linker: true, enterer: true })).toEqual([]);
+    expect(separationParts('u9', inv, { linker: false, enterer: false })).toEqual([]);
+  });
+
+  it('says in the refusal how to change the rule', () => {
+    expect(approvalSeparation('u1', 'u1', null)).toContain('Settings, Purchases, Approval');
+    expect(approvalSeparation('u1', 'u1', null)).toContain('approval workflow');
+    expect(approvalSeparation('u1', null, null, 'u1')).toContain('recorded this invoice for the vendor');
   });
 });

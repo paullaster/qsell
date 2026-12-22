@@ -1,3 +1,4 @@
+import { refusalText } from './separation';
 import { has } from '@/lib/values';
 
 export type VoucherStatus = 'draft' | 'pending_approval' | 'approved' | 'paid' | 'reversed' | 'cancelled';
@@ -94,7 +95,7 @@ export const needsThreePeople = (amountCents: number, thresholdCents: number): b
 
 /** Returns the plain reason an approver is not allowed, or null. */
 export function approvalRefusal(approver: string, creator: string | null): string | null {
-  if (creator !== null && approver === creator) return 'You prepared this payment, so another person has to approve it.';
+  if (creator !== null && approver === creator) return refusalText('prepared this payment', 'approve', 'payments');
   return null;
 }
 

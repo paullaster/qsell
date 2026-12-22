@@ -1,6 +1,7 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -38,7 +39,8 @@ export async function requisitionAction(requisitionId: string | null) {
   return await run('requisitions:read', { surface: 'requisitions', action: 'view' }, async (ctx) => {
     const found = requisitionId === null ? null : await getContainer().requisitions.get(ctx.companyId, id(requisitionId));
     if (requisitionId !== null && found === null) throw new FinanceError('NOT_FOUND', 'That requisition does not exist.');
-    return { found, can: await flags(), me: ctx.actor.id, today: businessDate() };
+    const separation = found === null ? null : await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'requisition_writer_approves', own: found.req.requesterId !== null && found.req.requesterId === ctx.actor.id, step: 'requisition.approve', documentId: found.req.id });
+    return { found, can: await flags(), me: ctx.actor.id, today: businessDate(), separation };
   });
 }
 

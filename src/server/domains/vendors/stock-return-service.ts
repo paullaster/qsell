@@ -9,6 +9,7 @@ import { has, trimToNull } from '@/lib/values';
 import { checkReturnHeader, stockReturnLinesProblem, type StockReturnForm, type StockReturnLineForm } from '@/lib/purchase-return';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { applyStockDelta as applyStockDeltaFn } from '@/server/domains/inventory/service';
 
@@ -86,7 +87,7 @@ export class StockReturnService {
     return await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'This return was already posted or cancelled.');
-      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'stock_return_writer_posts'))) throw new FinanceError('FOUR_EYES', 'Another person has to post this return: you wrote it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'stock_return_writer_posts'))) throw new FinanceError('FOUR_EYES', refusalText('wrote this return', 'post', 'purchasing'));
       await consumeStep(tx, via, ctx.actor.id);
       const lines = await tx.select().from(vendorStockReturnLines).where(eq(vendorStockReturnLines.returnId, id));
       const number = (await this.numbering.assign('purchase_return', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'purchase_return', id } }, tx)).number;

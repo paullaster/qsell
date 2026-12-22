@@ -15,13 +15,15 @@ import {
   matchDeliveryNotesAction,
   processingSummaryAction,
   sendInvoiceForApprovalAction,
+  sendInvoiceToApproversAction,
   type invoiceAction,
 } from '@/server/domains/vendors/invoice-actions';
 import { applyAdvanceAction, applyCreditAction } from '@/server/domains/vendors/payment-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { INVOICE_STATE, STAFF_RETURNABLE, invoiceSteps, reasonLabel, type InvoiceState } from '@/lib/supplier-invoice';
+import { INVOICE_STATE, STAFF_RETURNABLE, invoiceSteps, joinParts, reasonLabel, type InvoiceState } from '@/lib/supplier-invoice';
 import { Timeline, type TimelineItem } from '@/components/ui/Timeline';
+import { InvoiceAttachmentsDialog } from './InvoiceAttachmentsDialog';
 import { InvoiceProcessingLinesClient } from './InvoiceProcessingLinesClient';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -81,6 +83,7 @@ function Workspace({ view }: { view: View }) {
   const onFlush = useCallback((flush: () => Promise<boolean>) => { flushRef.current = flush; }, []);
   const onChanged = useCallback(() => setChanged((n) => n + 1), []);
   const [noteRgn, setNoteRgn] = useState<Record<string, string | null>>(() => Object.fromEntries(view.deliveryNotes.map((n) => [n.id, n.matchedRgnId])));
+  const [showFiles, setShowFiles] = useState(false);
   const [panel, setPanel] = useState<'override' | 'return' | 'reject' | null>(null);
   const [reason, setReason] = useState<Choice | null>(null);
   const [text, setText] = useState('');
@@ -151,7 +154,7 @@ function Workspace({ view }: { view: View }) {
   };
   const done = (): void => { setPanel(null); setReason(null); setText(''); };
 
-  const next = ((): { words: string; action: React.ReactNode } | null => {
+  const next = ((): { words: React.ReactNode; action: React.ReactNode } | null => {
     if (stage === 'submitted') return { words: 'This invoice is waiting in the queue. Picking it up makes it yours and stops the vendor taking it back.', action: view.can.process ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(pickUpInvoiceAction(inv.id), 'Picked up. Link the received goods next.')}>Pick up this invoice</button> : <span className="text-xs text-fg-muted">You are not allowed to process invoices.</span> };
     if (stage === 'received' && !inv.advanceBasis) {
       const parts = [summary !== null && summary.unlinked > 0 ? `${summary.unlinked.toLocaleString('en-KE')} of ${summary.lines.toLocaleString('en-KE')} lines have no goods linked.` : null, summary !== null && summary.notesUnmatched > 0 ? `${summary.notesUnmatched.toLocaleString('en-KE')} delivery ${summary.notesUnmatched === 1 ? 'note is' : 'notes are'} not matched to a received goods note.` : null].filter((x): x is string => x !== null);
@@ -164,8 +167,9 @@ function Workspace({ view }: { view: View }) {
     }
     if (stage === 'matched' && view.can.process) return { words: 'Checked with no differences.', action: <><button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendInvoiceForApprovalAction(inv.id), 'Sent for approval.')}>Send for approval</button><button type="button" className={buttonClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id, true), 'Checked again, every line.')}>Check every line again</button></> };
     if (stage === 'pending_approval') {
+      if (view.workflowCovers && !view.inWorkflow) return { words: 'An approval workflow is set up for supplier invoices, but this invoice was sent for approval before it existed, so nothing is holding it. Send it to the approvers.', action: view.can.process ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendInvoiceToApproversAction(inv.id).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)), (d) => ((d as { held?: boolean }).held === true ? 'Sent to the approvers. They decide it in the Approvals inbox.' : 'No workflow applies to this invoice, so it is decided here under the company’s own rule.'))}>Send to the approvers</button> : <span className="text-xs text-fg-muted">A person who may process invoices sends it to the approvers.</span> };
       if (view.inWorkflow) return { words: 'Waiting in the Approvals inbox: an approval workflow covers this, so it is approved there.', action: null };
-      return { words: view.can.approveBlockedBySeparation ? 'You linked, checked or recorded this invoice, so another person has to approve it.' : 'Waiting for approval.', action: view.can.approve ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveInvoiceAction(inv.id), 'Approved.')}>Approve</button> : null };
+      return { words: view.can.approveBlockedBySeparation ? <>You {joinParts(view.separation)} this invoice, so another person decides it. To decide it yourself, turn that on under <Link href="/admin/settings/purchases/approval" className="font-semibold underline">Settings, Purchases, Approval</Link>, or set up who approves supplier invoices under <Link href="/admin/settings/approvals/workflows" className="font-semibold underline">Approval workflows</Link>.</> : 'Waiting for approval.', action: view.can.approve ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveInvoiceAction(inv.id), 'Approved.')}>Approve</button> : null };
     }
     if (stage === 'approved' && view.can.post) return { words: 'Approved. It can be booked.', action: <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(postInvoiceAction(inv.id), (d) => `Booked as ${(d as { number: string }).number}.`)}>Book this invoice</button> };
     return null;
@@ -203,9 +207,7 @@ function Workspace({ view }: { view: View }) {
           {inv.etimsInvoiceNo === null ? null : <div><dt className="text-xs text-fg-muted">CU invoice number</dt><dd className="font-medium text-fg-strong">{inv.etimsInvoiceNo}{inv.etimsVerificationUrl === null ? null : <> · <a className="underline" href={inv.etimsVerificationUrl} target="_blank" rel="noreferrer noopener">Verify</a></>}</dd></div>}
         </dl>
         {etimsOwed ? <p role="status" className="text-xs text-amber-700">The vendor gave no CU invoice number, and this invoice has VAT on it. KRA needs it for the input tax to be claimed.</p> : null}
-        <p className="text-sm text-fg empty:hidden">
-          {view.invoiceFile === null ? null : <>Their invoice: <a className="font-semibold underline" href={`/api/admin/vendors/invoice-files/${view.invoiceFile.id}`} target="_blank" rel="noreferrer">{view.invoiceFile.name}</a></>}
-        </p>
+        {view.invoiceFile === null && view.deliveryNotes.length === 0 ? null : <div><button type="button" className={buttonClass} onClick={() => setShowFiles(true)}>View attachments ({(view.invoiceFile === null ? 0 : 1) + view.deliveryNotes.length})</button></div>}
         {inv.notes === null ? null : <p className="whitespace-pre-line text-sm text-fg">{inv.notes}</p>}
       </section>
 
@@ -293,6 +295,8 @@ function Workspace({ view }: { view: View }) {
           </div>
         ) : null}
       </section>
+
+      {showFiles ? <InvoiceAttachmentsDialog invoiceId={inv.id} title={`Files of invoice ${inv.number ?? inv.vendorInvoiceNo}`} onClose={() => setShowFiles(false)} /> : null}
 
       {view.events.length === 0 ? null : (
         <section className={cardClass} aria-label="History">

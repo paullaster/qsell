@@ -235,6 +235,18 @@ describe.skipIf(!has(url))('supplier invoices recorded by staff, and the registe
       expect((await list(filter({ query: `D-${run}-1` }), 'clerk')).rows).toHaveLength(0);
     });
 
+    it('lists the files of an invoice with what each is and who added it, and counts them on the list', async () => {
+      const s = await received();
+      const sent = await vendorSends(s);
+      const files = await c.supplierInvoices.attachments(companyId, sent.id);
+      expect(files.map((f) => f.kind).sort()).toEqual([`Delivery note ${s.note} dated ${TODAY}`, 'The vendor’s invoice'].sort());
+      expect(files.every((f) => f.addedBy === 'The vendor' && f.mime === 'application/pdf' && f.size > 0)).toBe(true);
+      expect(required((await list(filter({ query: sent.number }))).rows[0]).files).toBe(2);
+      const { id } = await c.invoiceEntry.start(staff('clerk'), { poId: (await received()).order.id, vendorInvoiceNo: `F-${run}` });
+      expect(await codeOf(c.supplierInvoices.attachments(companyId, id))).toBe('NOT_FOUND');
+      expect(await codeOf(c.supplierInvoices.attachments(companyId, randomUUID()))).toBe('NOT_FOUND');
+    });
+
     it('makes a file of exactly what the list shows, and refuses nothing it can hold', async () => {
       const sent = await vendorSends(await received('300'));
       const rows = required(await exportSupplierInvoices(db, companyId, filter({ query: sent.number }), 'clerk', TODAY));

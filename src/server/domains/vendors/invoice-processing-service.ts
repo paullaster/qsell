@@ -39,6 +39,10 @@ export interface ProcessingRow {
   free: string;
   accountId: string;
   accountLabel: string;
+  /** The posted received goods notes that accepted this line, oldest first, with the vendor's delivery note number on each. */
+  receipts: { rgnId: string; rgnNumber: string; noteNo: string; delivered: string; rejected: string; accepted: string; returned: string; invoiced: string; linked: string }[];
+  /** Everything received for the order line, over all the received goods notes: what the goods say, beside what the invoice charges. */
+  received: { delivered: string; rejected: string; accepted: string; returned: string; invoiced: string };
   /** Null until the line has been checked. */
   match: { status: 'ok' | 'exception'; problems: string[] } | null;
   findings: { level: 'blocked' | 'note'; text: string }[];
@@ -66,6 +70,8 @@ type Raw = {
   account_label: string | null;
   m_status: 'ok' | 'exception' | null;
   m_problems: string[] | null;
+  receipts: { rgnId: string; number: string | null; noteNo: string; delivered: string; rejected: string; accepted: string; returned: string; invoiced: string; linked: string }[];
+  totals: { delivered: string; rejected: string; accepted: string; returned: string; invoiced: string };
 };
 
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
@@ -140,7 +146,7 @@ export class InvoiceProcessingService {
       return {
         id: r.id, no: r.no, poLineId: r.po_line_id, description: r.description, sku: r.sku ?? '', unit: r.unit, quantity: plain(r.quantity), unitPrice: r.unit_price, orderPrice: r.order_price, taxRate: plain(r.tax_rate),
         net: r.net_amount, tax: r.tax_amount, total: (Number(r.net_amount) + Number(r.tax_amount)).toFixed(2), stock: r.stock, linked: plain(r.linked), free: plain(r.free),
-        accountId: r.account_id ?? '', accountLabel: r.account_label ?? '', match: r.m_status === null ? null : { status: r.m_status, problems: r.m_problems ?? [] }, findings,
+        accountId: r.account_id ?? '', accountLabel: r.account_label ?? '', receipts: r.receipts.map((x) => ({ rgnId: x.rgnId, rgnNumber: x.number ?? '', noteNo: x.noteNo, delivered: plain(x.delivered), rejected: plain(x.rejected), accepted: plain(x.accepted), returned: plain(x.returned), invoiced: plain(x.invoiced), linked: plain(x.linked) })), received: { delivered: plain(r.totals.delivered), rejected: plain(r.totals.rejected), accepted: plain(r.totals.accepted), returned: plain(r.totals.returned), invoiced: plain(r.totals.invoiced) }, match: r.m_status === null ? null : { status: r.m_status, problems: r.m_problems ?? [] }, findings,
       };
     });
   }
@@ -158,7 +164,14 @@ export class InvoiceProcessingService {
         (l.product_id IS NOT NULL) AS stock,
         (SELECT COALESCE(SUM(k.quantity), 0) FROM supplier_invoice_line_rgn k WHERE k.invoice_line_id = il.id)::text AS linked,
         (SELECT COALESCE(SUM(r.room), 0) FROM room r WHERE r.po_line_id = il.po_line_id)::text AS free,
-        il.gl_account_id::text AS account_id, CASE WHEN g.id IS NULL THEN NULL ELSE g.no || ' ' || g.name END AS account_label, m.status AS m_status, m.problems AS m_problems
+        il.gl_account_id::text AS account_id, CASE WHEN g.id IS NULL THEN NULL ELSE g.no || ' ' || g.name END AS account_label, m.status AS m_status, m.problems AS m_problems,
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object('rgnId', x.rgn_id, 'number', x.number, 'noteNo', x.note_no, 'delivered', x.delivered, 'rejected', x.rejected, 'accepted', x.accepted, 'returned', x.returned, 'invoiced', x.invoiced, 'linked', x.linked) ORDER BY x.posted_at, x.rgn_id), '[]'::jsonb)
+          FROM (SELECT rn.id AS rgn_id, rn.number, rn.delivery_note_no AS note_no, rl.delivered::text AS delivered, rl.rejected::text AS rejected, rl.accepted::text AS accepted, rl.returned_quantity::text AS returned, rl.invoiced_quantity::text AS invoiced, COALESCE(k.quantity, 0)::text AS linked, rn.posted_at
+            FROM rgn_lines rl JOIN rgns rn ON rn.id = rl.rgn_id AND rn.status = 'posted' AND rn.po_id = ${inv.poId}::uuid AND rn.vendor_id = ${inv.vendorId}::uuid
+            LEFT JOIN supplier_invoice_line_rgn k ON k.rgn_line_id = rl.id AND k.invoice_line_id = il.id
+            WHERE rl.po_line_id = il.po_line_id AND rl.accepted > 0 ORDER BY rn.posted_at, rn.id LIMIT 6) x) AS receipts,
+        (SELECT jsonb_build_object('delivered', COALESCE(SUM(rl.delivered), 0), 'rejected', COALESCE(SUM(rl.rejected), 0), 'accepted', COALESCE(SUM(rl.accepted), 0), 'returned', COALESCE(SUM(rl.returned_quantity), 0), 'invoiced', COALESCE(SUM(rl.invoiced_quantity), 0))
+          FROM rgn_lines rl JOIN rgns rn ON rn.id = rl.rgn_id AND rn.status = 'posted' AND rn.po_id = ${inv.poId}::uuid AND rn.vendor_id = ${inv.vendorId}::uuid WHERE rl.po_line_id = il.po_line_id) AS totals
       ${this.from(inv, q.query)} ORDER BY il.position LIMIT ${Math.min(Math.max(q.limit, 1), 200)} OFFSET ${Math.max(q.offset, 0)}`);
     return { rows: this.shape([...raw]), matching: counts?.matching ?? 0, count: counts?.everything ?? 0, total: inv.total };
   }

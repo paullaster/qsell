@@ -425,6 +425,22 @@ export class SupplierInvoiceService {
     });
   }
 
+  /**
+   * An invoice that was sent for approval before the company set up a workflow for supplier invoices is held by nothing. This asks the approval
+   * workflow about it now: where one applies the invoice waits in the Approvals inbox, and where none applies (its conditions are not met) the
+   * answer says so and the company's own rule decides it as before.
+   */
+  async sendToApprovers(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ held: boolean }> {
+    return await this.db.transaction(async (tx) => {
+      const inv = await this.lock(tx, ctx.companyId, id);
+      if (inv.state !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'Only an invoice that is waiting for approval can be sent to the approvers.');
+      if (await vendorApprovals.holds(tx, ctx.companyId, 'vendor_invoice', id)) throw new FinanceError('ALREADY_HELD', 'It is already with the approvers, in the Approvals inbox.');
+      const route = await vendorApprovals.submit(tx, { companyId: ctx.companyId, trigger: 'vendor.invoice', documentId: id, requestedBy: ctx.actor.id ?? '', amount: Number(inv.total), snapshot: { vendor: { id: inv.vendorId }, matchOverridden: has(inv.matchOverrideReason), isAdvance: inv.advanceBasis, currency: inv.currency } });
+      await writeEvent(tx, ctx.actor, id, 'sent_for_approval', 'pending_approval', 'pending_approval', route === 'waiting' ? { data: { workflow: true, late: true } } : { data: { workflow: false, late: true } });
+      return { held: route === 'waiting' };
+    });
+  }
+
   async approve(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
     await this.db.transaction(async (tx) => {
       await vendorApprovals.refuseIfHeld(tx, ctx.companyId, 'vendor_invoice', id);
@@ -496,6 +512,21 @@ export class SupplierInvoiceService {
       await tx.update(supplierInvoiceLines).set({ glAccountId: null }).where(inArray(supplierInvoiceLines.id, ids));
     }
     await tx.update(supplierInvoiceDeliveryNotes).set({ matchedRgnId: null }).where(eq(supplierInvoiceDeliveryNotes.invoiceId, invoiceId));
+  }
+
+  /** The files of an invoice: the vendor's own invoice and the copy of each delivery note, newest first, with who added each and when. */
+  async attachments(companyId: string, id: string) {
+    const [inv] = await this.db.select({ id: supplierInvoices.id, file: supplierInvoices.invoiceFileId, state: supplierInvoices.state }).from(supplierInvoices).where(and(eq(supplierInvoices.companyId, companyId), eq(supplierInvoices.id, id)));
+    if (inv === undefined || inv.state === 'draft') throw new FinanceError('NOT_FOUND', 'That invoice does not exist.');
+    const notes = await this.db.select({ noteNo: supplierInvoiceDeliveryNotes.noteNo, noteDate: supplierInvoiceDeliveryNotes.noteDate, fileId: supplierInvoiceDeliveryNotes.fileId }).from(supplierInvoiceDeliveryNotes).where(eq(supplierInvoiceDeliveryNotes.invoiceId, id));
+    const kindOf = new Map<string, string>(notes.map((n) => [n.fileId, `Delivery note ${n.noteNo} dated ${n.noteDate}`]));
+    if (inv.file !== null) kindOf.set(inv.file, 'The vendor’s invoice');
+    const ids = [...kindOf.keys()];
+    if (ids.length === 0) return [];
+    const files = await this.db.select({ id: vendorFiles.id, name: vendorFiles.fileName, mime: vendorFiles.mime, size: vendorFiles.sizeBytes, by: vendorFiles.createdBy, at: vendorFiles.createdAt }).from(vendorFiles).where(inArray(vendorFiles.id, ids)).orderBy(desc(vendorFiles.createdAt), desc(vendorFiles.id));
+    const staffOf = (by: string | null): string | null => (by?.startsWith('staff:') === true ? by.slice(6) : null);
+    const who = await this.names(files.map((f) => staffOf(f.by)));
+    return files.map((f) => ({ id: f.id, name: f.name, kind: kindOf.get(f.id) ?? '', mime: f.mime, size: f.size, addedBy: staffOf(f.by) === null ? 'The vendor' : (who.get(staffOf(f.by) ?? '') ?? 'Staff'), addedAt: f.at.toISOString() }));
   }
 
   /** Opens the invoice's scan or one of its delivery notes. Only files that belong to an invoice can be opened this way. */

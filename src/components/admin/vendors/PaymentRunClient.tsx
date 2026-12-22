@@ -16,6 +16,8 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { RUN_STATUS } from '@/lib/vendor-payment-run';
 import type { Choice } from '@/lib/payment-options';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { useWhen } from '@/components/business-time';
 
 type View = Extract<Awaited<ReturnType<typeof runAction>>, { ok: true }>['data'];
@@ -134,14 +136,15 @@ function Run({ view }: { view: View }) {
       {b.status === 'released' && view.can.release ? (
         <section className={`${cardClass} space-y-3`} aria-label="Confirm the run was paid">
           {b.format === 'none' ? null : <div><button type="button" className={buttonClass} disabled={busy} onClick={() => void download()}>{b.format === 'cheque' ? 'Download the cheque list' : 'Download the bank file'}</button><p className="mt-1 text-xs text-fg-muted">Downloaded {b.downloads} {b.downloads === 1 ? 'time' : 'times'}. Released by {view.releasedName ?? 'someone'}.</p></div>}
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void act(runConfirmAction(b.id, reference, paidOn), (d) => `Paid: ${String((d as { paid: number }).paid)} vouchers.`); }} aria-label="Confirm payment">
-            <p className="text-xs text-fg-muted">When the bank has paid (or the cheques are out), someone other than the person who released the run records it here. Every voucher is then paid together.</p>
+          <SeparationNote sep={view.separation} did="released this run" verb="confirm" />
+          {separationState(view.separation) !== 'button' ? null : <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void act(runConfirmAction(b.id, reference, paidOn), (d) => `Paid: ${String((d as { paid: number }).paid)} vouchers.`); }} aria-label="Confirm payment">
+            <p className="text-xs text-fg-muted">When the bank has paid (or the cheques are out), record it here. Every voucher is then paid together.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field id={`${uid}-ref`} label="Bank reference"><input id={`${uid}-ref`} value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
               <Field id={`${uid}-on`} label="Date paid"><input id={`${uid}-on`} type="date" max={view.today} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className={fieldClass} /></Field>
             </div>
             <button type="submit" className={primaryClass} disabled={busy || reference.trim() === ''}>Confirm it was paid</button>
-          </form>
+          </form>}
         </section>
       ) : null}
 

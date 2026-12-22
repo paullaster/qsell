@@ -6,6 +6,7 @@ import { stockBalances, stockDocumentLines, stockDocuments, stockLocations, stoc
 import { checkTransferLines, inTransit, stateAfterMovement } from '@/lib/stock-documents';
 import { StockError } from './errors';
 import { cleanReason, documentLines, journalChange, lockDocument, logStep, mustBe, nextNumber, productFacts, requireLedger, touch, unitProblem, type DocActor, type DocumentDeps, type Tx } from './documents';
+import { refusalText } from '@/lib/separation';
 
 const round = (n: number): number => Math.round(n * 1000) / 1000 + 0;
 
@@ -149,7 +150,7 @@ export class TransferService {
     await this.deps.db.transaction(async (tx) => {
       const doc = await lockDocument(tx, companyId, id, 'transfer');
       mustBe(doc, ['requested'], 'approved');
-      if (doc.requestedBy === actor.id && via.state !== 'approved' && !(await isRelaxed(tx, companyId, 'transfer_requester_approves'))) throw new StockError('Someone other than the person who asked for this transfer must approve it. Turn that rule off under Settings, Inventory, Approvals, or set up an approval workflow for it.', 'SAME_PERSON');
+      if (doc.requestedBy === actor.id && via.state !== 'approved' && !(await isRelaxed(tx, companyId, 'transfer_requester_approves'))) throw new StockError(refusalText('asked for this transfer', 'approve', 'stock'), 'SAME_PERSON');
       await consumeStep(tx, via, actor.id);
       await touch(tx, id, { state: 'approved', approvedBy: actor.id, approvedAt: sql`now()` });
       await logStep(this.deps, tx, doc, 'approved', actor, 'requested', 'approved');

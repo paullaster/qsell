@@ -23,6 +23,7 @@ import { CONTACT_ROLES, DESTINATION_KINDS, ID_TYPES, TURNOVER_BANDS } from '@/li
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { unitsOfItem } from './po-units';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const joinText = (parts: unknown[]): string | null => {
@@ -962,7 +963,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     select: { email: users.email },
     scope: ({ filters }) => {
       acceptFilters(filters, {});
-      return [ne(users.role, 'customer'), ne(users.role, 'vendor'), eq(users.status, 'active')];
+      return [ACTIVE_STAFF_ACCOUNT];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
   }),

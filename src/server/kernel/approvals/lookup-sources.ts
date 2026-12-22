@@ -1,8 +1,9 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
-import { approverGroupMembers, approverGroups, branches, roles, users } from '@/server/db/drizzle/schema';
+import { approverGroupMembers, approverGroups, branches, currencies, customers, roles, users, vendors } from '@/server/db/drizzle/schema';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 import { AUTHORITY_MODES, CONDITION_MATCH, GROUP_QUORUM, ON_OFF, RULE_TYPES, YES_NO, comparisonChoices, scopeId } from '@/lib/approval-forms';
 import { MODULE_LABELS, TRIGGERS, triggerByCode } from './domain/triggers';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -31,7 +32,7 @@ const staff = tableSource({
   select: { email: users.email },
   scope: ({ filters }) => {
     const exclude = onlyId(filters, 'exclude');
-    return [ne(users.role, 'customer'), eq(users.status, 'active'), ...(exclude === undefined ? [] : [ne(users.id, exclude)])];
+    return [ACTIVE_STAFF_ACCOUNT, ...(exclude === undefined ? [] : [ne(users.id, exclude)])];
   },
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
 });
@@ -65,6 +66,54 @@ const roleList = tableSource({
     return [eq(roles.isActive, true), ne(roles.key, 'customer')];
   },
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
+});
+
+/** The company's vendors, to choose one in a condition or an example. */
+const vendorList = tableSource({
+  key: 'approval-vendors',
+  permission: PERMISSION,
+  table: vendors,
+  id: vendors.id,
+  label: vendors.legalName,
+  searchColumns: [vendors.legalName, vendors.tradingName, vendors.number],
+  select: { number: vendors.number },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(vendors.companyId, companyId)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.number), badge: null }),
+});
+
+/** The company's customers, to choose one in a condition or an example. */
+const customerList = tableSource({
+  key: 'approval-customers',
+  permission: PERMISSION,
+  table: customers,
+  id: customers.id,
+  label: customers.name,
+  searchColumns: [customers.name, customers.number, customers.phone, customers.email],
+  select: { number: customers.number },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(customers.companyId, companyId), eq(customers.isActive, true)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.number), badge: null }),
+});
+
+/** The currencies the company has switched on, by code. */
+const currencyList = tableSource({
+  key: 'approval-currencies',
+  permission: PERMISSION,
+  table: currencies,
+  id: currencies.code,
+  label: currencies.code,
+  searchColumns: [currencies.code, currencies.name],
+  select: { name: currencies.name },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [eq(currencies.isEnabled, true)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.name), badge: null }),
 });
 
 const branchList = tableSource({
@@ -131,6 +180,9 @@ export const APPROVAL_LOOKUP_SOURCES: LookupSource[] = [
   groups,
   roleList,
   branchList,
+  vendorList,
+  customerList,
+  currencyList,
   fixed('approval-triggers', TRIGGERS.map((t) => ({ id: t.code, label: t.label }))),
   fixed('approval-authority-modes', AUTHORITY_MODES),
   fixed('approval-rule-types', RULE_TYPES),

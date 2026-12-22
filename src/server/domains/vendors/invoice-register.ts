@@ -35,6 +35,8 @@ export interface InvoiceRow {
   enteredBy: string | null;
   revision: number;
   pastDue: boolean;
+  /** How many files the invoice has: the vendor's own invoice and each delivery note's copy. */
+  files: number;
 }
 
 const stamp = sql`COALESCE(${supplierInvoices.submittedAt}, ${supplierInvoices.createdAt})`;
@@ -81,7 +83,7 @@ async function rowsOf(db: DrizzleDb, where: SQL[], sort: InvoiceSort, limit: num
   const keyset = after === null ? [] : [sql`(${s.expr}, ${supplierInvoices.id}::text) ${s.dir === 'desc' ? sql`<` : sql`>`} (${after.k}::${sql.raw(s.cast)}, ${after.id})`];
   const order = s.dir === 'desc' ? sql`${s.expr} DESC, ${supplierInvoices.id}::text DESC` : sql`${s.expr} ASC, ${supplierInvoices.id}::text ASC`;
   const found = await db
-    .select({ i: supplierInvoices, key: sql<string>`(${s.expr})::text`, vendor: vendors.legalName, vendorNumber: vendors.number, order: purchaseOrders.number })
+    .select({ i: supplierInvoices, files: sql<number>`((CASE WHEN ${supplierInvoices.invoiceFileId} IS NULL THEN 0 ELSE 1 END) + (SELECT count(*)::int FROM supplier_invoice_delivery_notes d WHERE d.invoice_id = ${supplierInvoices.id}))::int`, key: sql<string>`(${s.expr})::text`, vendor: vendors.legalName, vendorNumber: vendors.number, order: purchaseOrders.number })
     .from(supplierInvoices)
     .innerJoin(vendors, eq(vendors.id, supplierInvoices.vendorId))
     .innerJoin(purchaseOrders, eq(purchaseOrders.id, supplierInvoices.poId))
@@ -112,6 +114,7 @@ async function rowsOf(db: DrizzleDb, where: SQL[], sort: InvoiceSort, limit: num
       enteredBy: x.i.enteredBy === null ? null : (who.get(x.i.enteredBy) ?? 'Someone'),
       revision: x.i.revision,
       pastDue: x.i.dueDate !== null && x.i.dueDate < today && !FINISHED.includes(x.i.state),
+      files: x.files,
     })),
     next: found.length > limit && last !== undefined ? encodeCursor({ k: last.key, id: last.i.id }) : null,
   };

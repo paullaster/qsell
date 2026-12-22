@@ -615,6 +615,45 @@ describe.skipIf(!has(url))('supplier invoices (database)', () => {
       expect(row.approvedBy).toBe(owner);
     });
 
+    it('puts an invoice that was sent for approval before the workflow existed into the approvers’ inbox when it is sent to them', async () => {
+      const s = await setup();
+      const owner = await boss();
+      const clerkId = await boss();
+      const inv = await submitted(s);
+      await c.supplierInvoices.pickUp(staff('clerk'), inv.id);
+      await c.supplierInvoices.autoLink(staff('clerk'), inv.id);
+      await c.supplierInvoices.runMatch(staff('checker'), inv.id);
+      await c.supplierInvoices.sendForApproval(staff(clerkId), inv.id);
+      // Nothing holds it and nothing is in anyone's inbox: this invoice is not covered by a workflow that existed when it was sent.
+      expect((await c.approvals.forDocument(companyId, 'vendor_invoice', inv.id)).flatMap((r) => r.entries)).toHaveLength(0);
+      await workflowFor('vendor.invoice', s.v.vendorId, owner);
+      const { workflowEnabled } = await import('@/server/domains/controls/separation');
+      expect(await workflowEnabled(db, companyId, 'vendor.invoice')).toBe(true);
+      expect(await c.supplierInvoices.sendToApprovers(staff(clerkId), inv.id)).toEqual({ held: true });
+      // Now it waits for the approver in the inbox, and cannot be approved on its own screen.
+      expect((await entryOf('vendor_invoice', inv.id)).status).toBe('open');
+      expect(await codeOf(c.supplierInvoices.approve(staff('boss'), inv.id))).toBe('USE_APPROVALS');
+      expect(await codeOf(c.supplierInvoices.sendToApprovers(staff(clerkId), inv.id))).toBe('ALREADY_HELD');
+      await withAfterCommit(async (tx) => await c.approvals.approve((await entryOf('vendor_invoice', inv.id)).id, owner, null, tx));
+      expect(required(await c.supplierInvoices.get(companyId, inv.id)).invoice).toMatchObject({ state: 'approved', approvedBy: owner });
+    });
+
+    it('says so when no workflow applies to an invoice sent to the approvers, and refuses it for an invoice that is not waiting', async () => {
+      const s = await setup();
+      const owner = await boss();
+      const clerkId = await boss();
+      const other = await approvedVendor();
+      await workflowFor('vendor.invoice', other.vendorId, owner);
+      const inv = await submitted(s);
+      expect(await codeOf(c.supplierInvoices.sendToApprovers(staff(clerkId), inv.id))).toBe('WRONG_STATE');
+      await c.supplierInvoices.pickUp(staff('clerk'), inv.id);
+      await c.supplierInvoices.autoLink(staff('clerk'), inv.id);
+      await c.supplierInvoices.runMatch(staff('checker'), inv.id);
+      await c.supplierInvoices.sendForApproval(staff(clerkId), inv.id);
+      expect(await c.supplierInvoices.sendToApprovers(staff(clerkId), inv.id)).toEqual({ held: false });
+      expect((await c.approvals.forDocument(companyId, 'vendor_invoice', inv.id)).flatMap((r) => r.entries)).toHaveLength(0);
+    });
+
     it('does the same for a purchase order: held for the inbox, released by it', async () => {
       const v = await approvedVendor();
       const owner = await boss();

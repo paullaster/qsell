@@ -7,7 +7,10 @@ import { FinanceError } from './errors';
 import type { GenerateInput } from './receivables/refund-file-service';
 import type { RefundFileStatus } from '@/server/db/drizzle/schema';
 
-import { has } from '@/lib/values';
+import { separationOf } from '@/server/domains/controls/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { sql } from 'drizzle-orm';
+import { has, required } from '@/lib/values';
 
 const fin = () => getContainer().finance;
 const ROOT = '/admin/finance/refunds/files';
@@ -16,9 +19,10 @@ const ROOT = '/admin/finance/refunds/files';
 export async function refundFileCandidatesAction(currency?: string) {
   return await run('refund_files:read', { surface: 'finance/refunds/files', action: 'candidates' }, async (ctx, userId) => {
     const rows = await fin().refundFiles.candidates(ctx.companyId, { currency });
+    const separations = await Promise.all(rows.map(async (x) => await separationOf(drizzleDb, ctx.companyId, { concern: 'receivables', control: 'refund_file_approver_sends', own: has(x.r.approvedBy) && x.r.approvedBy === userId, step: 'refund_file.send', documentId: x.r.id })));
     return {
       me: userId,
-      rows: rows.map((x) => ({ id: x.r.id, number: x.r.number, customer: x.customerName, amount: x.r.amount, currency: x.r.currency, approvedAt: x.r.approvedAt ? x.r.approvedAt.toISOString() : null, approvedBy: x.r.approvedBy })),
+      rows: rows.map((x, i) => ({ separation: required(separations[i]), id: x.r.id, number: x.r.number, customer: x.customerName, amount: x.r.amount, currency: x.r.currency, approvedAt: x.r.approvedAt ? x.r.approvedAt.toISOString() : null, approvedBy: x.r.approvedBy })),
       can: { generate: await canPermission('refund_files:generate') },
     };
   });
@@ -56,8 +60,14 @@ export async function refundFileDetailAction(id: string) {
     const f = d.f;
     const name = (x: string | null) => (has(x) ? (d.actors[x] ?? x) : null);
     const media = getContainer().media;
+    // The person who made the file may not confirm it, and neither may someone who approved a refund in it: each is the company's rule and each has its own answer.
+    const [approvedOne] = await drizzleDb.execute<{ one: number }>(sql`SELECT 1 AS one FROM refund_payment_file_items i JOIN refund_requests r ON r.id = i.refund_id WHERE i.file_id = ${f.id}::uuid AND i.state = 'in_file' AND r.approved_by = ${userId} LIMIT 1`);
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'receivables', control: 'refund_file_creator_confirms', own: f.createdBy === userId, step: 'refund_file.confirm', documentId: f.id });
+    const approverSeparation = await separationOf(drizzleDb, ctx.companyId, { concern: 'receivables', control: 'refund_approver_pays', own: approvedOne !== undefined, workflow: 'none' });
     const attachments = await Promise.all(d.attachments.map(async (a) => ({ id: a.id, fileName: a.fileName, note: a.note, createdAt: a.createdAt.toISOString(), url: await media.deliveryUrlById(a.mediaAssetId).catch(() => null) })));
     return {
+      separation,
+      approverSeparation,
       id: f.id,
       number: f.number,
       format: f.format,

@@ -5,6 +5,7 @@ import { advanceAmortisations, glAccounts, purchaseOrders, vendorAdvancePayments
 import { has, trimToNull } from '@/lib/values';
 import { advanceCeiling, checkAdvance } from '@/lib/purchase-order';
 import { amortisationSchedule, checkPurpose, type AdvancePurpose } from '@/lib/advance-payment';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -95,7 +96,7 @@ export class AdvancePaymentService {
   async approveIn(tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0], ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ vendorId: string; number: string; amount: string; currency: string }> {
     const a = await this.lock(tx, ctx.companyId, id);
     if (a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This advance payment is not waiting for approval.');
-    if (a.createdBy === ctx.actor.id && !releasedByWorkflow(ctx) && !(await writerMayApprove(tx, ctx.companyId, 'advances'))) throw new FinanceError('FOUR_EYES', 'You wrote this advance payment, so someone else must approve it.');
+    if (a.createdBy === ctx.actor.id && !releasedByWorkflow(ctx) && !(await writerMayApprove(tx, ctx.companyId, 'advances'))) throw new FinanceError('FOUR_EYES', refusalText('wrote this advance payment', 'approve', 'advances'));
     const [bank] = await tx.select().from(vendorBankAccounts).where(and(eq(vendorBankAccounts.vendorId, a.vendorId ?? ''), eq(vendorBankAccounts.status, 'active'))).orderBy(asc(vendorBankAccounts.createdAt)).limit(1);
     if (bank === undefined) throw new FinanceError('NO_BANK_ACCOUNT', 'The vendor has no bank account in use to be paid into.');
     const [po] = await tx.select({ number: purchaseOrders.number, status: purchaseOrders.status, total: purchaseOrders.total }).from(purchaseOrders).where(eq(purchaseOrders.id, a.poId ?? ''));

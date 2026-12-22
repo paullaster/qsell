@@ -33,6 +33,7 @@ import type { PostingEngine } from '@/server/domains/finance/engine';
 import type { PostingSetupService } from '@/server/domains/finance/posting-setup-service';
 import { groupCodesOf } from '@/server/domains/finance/item-posting-groups';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { originalLines, writeMemoEvent, type Tx } from './credit-memo-support';
 import type { VendorNotifier } from './notifier';
@@ -140,7 +141,7 @@ export class CreditMemoService {
       const m = await this.lock(tx, ctx.companyId, id);
       if (m.state !== 'received') throw new FinanceError('WRONG_STATE', 'Only a credit memo that has been picked up can be approved.');
       const refusal = via.state === 'approved' || (await isRelaxed(tx, ctx.companyId, 'credit_memo_picker_approves')) ? null : approvalRefusal(ctx.actor.id ?? '', m.assignedTo);
-      if (refusal !== null) throw new FinanceError('FOUR_EYES', 'You picked this credit memo up, so another person has to approve it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (refusal !== null) throw new FinanceError('FOUR_EYES', refusalText('picked this credit memo up', 'approve', 'purchasing'));
       await consumeStep(tx, via, ctx.actor.id);
       await tx.update(vendorCreditMemos).set({ state: 'approved', approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(vendorCreditMemos.id, id));
       await writeMemoEvent(tx, ctx.actor, id, 'approved', 'received', 'approved');

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { autoLinkLinesAction, clearLinksAction, importProcessingRowsAction, lineDeliveriesAction, processingLinesAction, saveLineDeliveriesAction, saveProcessingLinesAction } from '@/server/domains/vendors/invoice-actions';
 import type { ProcessingRow } from '@/server/domains/vendors/invoice-processing-service';
@@ -82,6 +83,37 @@ export function InvoiceProcessingLinesClient({ ctx }: { ctx: ProcessingContext }
   );
 }
 
+/** The received goods notes that accepted the line, each opening that note, with the vendor's delivery note number. */
+function Receipts({ l }: { l: ProcessingLine }) {
+  if (l.receipts.length === 0) return <p className="mt-1 text-xs text-amber-700">Nothing has been received for this line yet.</p>;
+  const t = l.received;
+  const over = Number(l.quantity) > Number(t.accepted);
+  const words = (r: ProcessingLine['receipts'][number]): string => [
+    `delivery note ${r.noteNo}`,
+    `delivered ${figure(r.delivered)}`,
+    Number(r.rejected) > 0 ? `refused ${figure(r.rejected)}` : '',
+    `accepted ${figure(r.accepted)}`,
+    Number(r.returned) > 0 ? `returned ${figure(r.returned)}` : '',
+    Number(r.invoiced) > 0 ? `invoiced before ${figure(r.invoiced)}` : '',
+    Number(r.linked) > 0 ? `${figure(r.linked)} linked here` : '',
+  ].filter((x) => x !== '').join(' · ');
+  return (
+    <div className="mt-1 space-y-0.5">
+      <p className={`text-xs ${over ? 'font-semibold text-red-700 dark:text-red-400' : 'text-fg-muted'}`}>
+        {`The invoice charges ${figure(l.quantity)}. In all, ${figure(t.delivered)} arrived${Number(t.rejected) > 0 ? `, ${figure(t.rejected)} were refused` : ''} and ${figure(t.accepted)} were accepted${Number(t.invoiced) > 0 ? `, ${figure(t.invoiced)} already invoiced` : ''}.`}
+      </p>
+      <ul className="space-y-0.5" aria-label={`Received goods notes of line ${String(l.no)}`}>
+        {l.receipts.map((r) => (
+          <li key={r.rgnId} className="text-xs text-fg-muted">
+            <Link href={`/admin/vendors/receipts/${r.rgnId}`} className="relative z-10 font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-400" aria-label={`Open received goods note ${r.rgnNumber}`}>{r.rgnNumber}</Link>
+            {` · ${words(r)}`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function CheckChip({ l }: { l: ProcessingLine }) {
   if (l.match === null) return <span className="text-xs text-fg-muted">Not checked yet</span>;
   return <Chip tone={l.match.status === 'ok' ? 'green' : 'red'}>{l.match.status === 'ok' ? 'No difference' : 'Difference'}</Chip>;
@@ -98,6 +130,7 @@ function LineCells({ l, edit, problem, ctx }: { l: ProcessingLine; edit: (patch:
         {l.sku === '' ? null : <p className="text-xs text-fg-subtle">{l.sku}</p>}
         {problem === null ? null : <p className="mt-1 text-xs text-red-700">{problem}</p>}
         {l.findings.map((f) => <p key={f.text} className={`mt-1 text-xs ${TONE[f.level]}`}>{f.text}</p>)}
+        <Receipts l={l} />
         {l.stock ? null : (
           <div className="mt-2 max-w-sm">
             <ChoicePicker label="Book this line to the account" source="invoice-gl-accounts" choice={l.accountId === '' ? null : { id: l.accountId, label: l.accountLabel }} onChoice={(c) => edit({ accountId: c?.id ?? '', accountLabel: c?.label ?? '' })} placeholder="Search by number or name" disabled={!ctx.linkable} />
@@ -134,13 +167,31 @@ function LineCells({ l, edit, problem, ctx }: { l: ProcessingLine; edit: (patch:
 
 interface Delivery { rgnLineId: string; rgnNumber: string; noteNo: string; receivedDate: string; free: string; linked: string }
 
-/** The deliveries that can serve a line, so a line can be split across them by hand instead of oldest first. */
+const round3 = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** The goods taken oldest delivery first until the quantity charged is met. */
+function oldestFirst(rows: readonly Delivery[], wanted: number): Record<string, string> {
+  let left = wanted;
+  const out: Record<string, string> = {};
+  for (const d of rows) {
+    const take = Math.max(0, Math.min(left, Number(d.free)));
+    out[d.rgnLineId] = take > 0 ? String(round3(take)) : '';
+    left = round3(left - take);
+  }
+  return out;
+}
+
+/**
+ * One invoice line can be covered by several deliveries. This says which delivery each part of the line is for, so the books know which received goods
+ * are now invoiced. It opens already filled in oldest first, shows what is still to link, and is only needed to split a line or take from a particular delivery.
+ */
 function Deliveries({ l, ctx, onClose, onSaved }: { l: ProcessingLine; ctx: ProcessingContext; onClose: () => void; onSaved: (linked: string) => void }) {
   const uid = useId();
   const [rows, setRows] = useState<Delivery[] | null>(null);
   const [given, setGiven] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const charged = Number(l.quantity);
   useEffect(() => {
     let live = true;
     void lineDeliveriesAction(ctx.invoiceId, l.id).then((res) => {
@@ -150,11 +201,20 @@ function Deliveries({ l, ctx, onClose, onSaved }: { l: ProcessingLine; ctx: Proc
         return;
       }
       setRows(res.data);
-      setGiven(Object.fromEntries(res.data.map((d) => [d.rgnLineId, d.linked === '0' ? '' : d.linked])));
+      const hasLinks = res.data.some((d) => Number(d.linked) > 0);
+      setGiven(hasLinks ? Object.fromEntries(res.data.map((d) => [d.rgnLineId, d.linked === '0' ? '' : d.linked])) : oldestFirst(res.data, charged));
     });
     return () => { live = false; };
-  }, [ctx.invoiceId, l.id]);
-  const total = Object.values(given).reduce((n, v) => n + (Number(v) > 0 ? Number(v) : 0), 0);
+  }, [ctx.invoiceId, l.id, charged]);
+  const total = round3(Object.values(given).reduce((n, v) => n + (Number(v) > 0 ? Number(v) : 0), 0));
+  const left = round3(charged - total);
+  const overFree = (d: Delivery): boolean => Number(given[d.rgnLineId] ?? '0') > Number(d.free) + 1e-9;
+  const invalid = total > charged + 1e-9 || (rows ?? []).some(overFree);
+  const fill = (d: Delivery) => setGiven((g) => {
+    const others = round3(Object.entries(g).reduce((n, [k, v]) => (k === d.rgnLineId ? n : n + (Number(v) > 0 ? Number(v) : 0)), 0));
+    const take = Math.max(0, Math.min(Number(d.free), round3(charged - others)));
+    return { ...g, [d.rgnLineId]: take > 0 ? String(take) : '' };
+  });
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -168,27 +228,40 @@ function Deliveries({ l, ctx, onClose, onSaved }: { l: ProcessingLine; ctx: Proc
     onClose();
   };
   return (
-    <RouteModal title={`Deliveries of ${l.description}`} onClose={onClose} wide>
+    <RouteModal title={`Which delivery is ${l.description} for?`} onClose={onClose} wide>
       <div className="space-y-4">
-        <p className="text-sm text-fg">The invoice charges for {figure(l.quantity)} {l.unit}. Give how much of each delivery it is for; the goods are taken from the oldest delivery first when you use the step on the list.</p>
+        <p className="text-sm text-fg">
+          The invoice charges for <span className="font-semibold">{figure(l.quantity)} {l.unit}</span>. Most lines are for one delivery and the step <span className="font-semibold">Link the goods that arrived</span> does that for every line at once.
+          Use this to split the line across deliveries, or to take it from one in particular.
+        </p>
         {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
         {rows === null ? <p className="text-sm text-fg-muted">Loading…</p> : null}
         {rows !== null && rows.length === 0 ? <p className="text-sm text-amber-700">Nothing has been received for this line yet. Receive the goods first, or return the invoice.</p> : null}
         {rows !== null && rows.length > 0 ? (
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" aria-label="Deliveries">
             {rows.map((d) => (
-              <li key={d.rgnLineId} className="grid grid-cols-[1fr_8rem] items-end gap-3 rounded-lg border border-line p-3">
-                <span className="text-sm text-fg"><span className="font-semibold">{d.rgnNumber}</span> · delivery note {d.noteNo}<span className="block text-xs text-fg-muted">{d.receivedDate} · {figure(d.free)} free</span></span>
-                <div>
-                  <label htmlFor={`${uid}-${d.rgnLineId}`} className="mb-1 block text-xs font-semibold text-fg">Quantity</label>
-                  <input id={`${uid}-${d.rgnLineId}`} inputMode="decimal" className={num} value={given[d.rgnLineId] ?? ''} disabled={!ctx.linkable} onChange={(e) => setGiven((g) => ({ ...g, [d.rgnLineId]: e.target.value }))} />
+              <li key={d.rgnLineId} className={`grid grid-cols-[1fr_auto] items-end gap-3 rounded-lg border p-3 ${overFree(d) ? 'border-red-500/50' : 'border-line'}`}>
+                <span className="text-sm text-fg"><span className="font-semibold">{d.rgnNumber}</span> · delivery note {d.noteNo}<span className="block text-xs text-fg-muted">{d.receivedDate} · {figure(d.free)} {l.unit} free</span>{overFree(d) ? <span role="alert" className="block text-xs text-red-700">Only {figure(d.free)} of this delivery is free.</span> : null}</span>
+                <div className="flex items-end gap-2">
+                  <div className="w-32">
+                    <label htmlFor={`${uid}-${d.rgnLineId}`} className="mb-1 block text-xs font-semibold text-fg">Quantity</label>
+                    <input id={`${uid}-${d.rgnLineId}`} inputMode="decimal" className={num} value={given[d.rgnLineId] ?? ''} disabled={!ctx.linkable} onChange={(e) => setGiven((g) => ({ ...g, [d.rgnLineId]: e.target.value }))} />
+                  </div>
+                  <button type="button" className={`${buttonClass} h-11`} disabled={!ctx.linkable} onClick={() => fill(d)} aria-label={`Take as much as can be taken from ${d.rgnNumber}`}>Fill</button>
                 </div>
               </li>
             ))}
           </ul>
         ) : null}
+        {rows === null || rows.length === 0 ? null : (
+          <p className={`text-sm ${left < -1e-9 ? 'font-semibold text-red-700' : 'text-fg'}`} role="status">
+            {left < -1e-9 ? `That is ${figure(String(-left))} more than the invoice charges for.` : `${figure(String(total))} of ${figure(l.quantity)} linked${left > 1e-9 ? `, ${figure(String(left))} still to link` : ', all of it'}.`}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={primaryClass} disabled={busy || !ctx.linkable || rows === null} onClick={() => void save()}>{busy ? 'Saving…' : `Link ${figure(String(total))}`}</button>
+          <button type="button" className={primaryClass} disabled={busy || !ctx.linkable || rows === null || invalid} onClick={() => void save()}>{busy ? 'Saving…' : `Link ${figure(String(total))}`}</button>
+          {rows === null || rows.length < 2 ? null : <button type="button" className={buttonClass} disabled={!ctx.linkable} onClick={() => setGiven(oldestFirst(rows, charged))}>Oldest first</button>}
+          {rows === null || rows.length === 0 ? null : <button type="button" className={buttonClass} disabled={!ctx.linkable} onClick={() => setGiven({})}>Clear</button>}
           <button type="button" className={buttonClass} onClick={onClose}>Close</button>
         </div>
       </div>

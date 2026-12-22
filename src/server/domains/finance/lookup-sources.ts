@@ -16,6 +16,7 @@ import { CHEQUE_COUNTS_CHOICES } from '@/lib/order-payment';
 import { DATE_FORMATS } from '@/lib/statement-import-form';
 import { CERTAINTY_CHOICES, SUGGEST_CHOICES } from '@/lib/bank-match-form';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
 const ALLOCATION_CHOICES = [
   { id: 'oldest_first', label: 'Apply to oldest invoices' },
@@ -292,7 +293,7 @@ const advanceStaff = tableSource({
   select: {},
   scope: ({ filters }) => {
     acceptFilters(filters, {});
-    return [sql`${users.role} <> 'customer'`, sql`${users.status} = 'active'`];
+    return [ACTIVE_STAFF_ACCOUNT];
   },
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
 });
@@ -565,7 +566,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
     select: {},
     scope: ({ filters }) => {
       acceptFilters(filters, {});
-      return [sql`${users.role} <> 'customer'`];
+      return [ACTIVE_STAFF_ACCOUNT];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
   }),
@@ -622,7 +623,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
     select: {},
     scope: ({ filters }) => {
       acceptFilters(filters, {});
-      return [sql`${users.role} <> 'customer'`];
+      return [ACTIVE_STAFF_ACCOUNT];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: null, badge: null }),
   }),

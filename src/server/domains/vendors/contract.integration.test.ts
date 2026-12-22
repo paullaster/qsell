@@ -13,6 +13,8 @@ import type * as mod_schema from '@/server/db/drizzle/schema';
 import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import type { PortalActor } from './profile-service';
+import { separationOf } from '@/server/domains/controls/separation';
+import { separationState } from '@/lib/separation';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -130,10 +132,15 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     const cat = await category();
     const { id } = await c.contracts.saveDraft(staff('buyer'), null, cHeader(v.vendorId, cat), [cLine()]);
     await c.contracts.submit(staff('buyer'), id);
+    // What the screen is told and what the server does are the same: blocked, and refused in words that name the setting and the workflow.
+    const asked = async () => separationState(await separationOf(db, companyId, { concern: 'purchasing', control: 'contract_writer_approves', own: true, step: 'contract.approve', documentId: id }));
+    expect(await asked()).toBe('blocked');
     expect(await codeOf(c.contracts.approve(staff('buyer'), id))).toBe('FOUR_EYES');
+    await expect(c.contracts.approve(staff('buyer'), id)).rejects.toMatchObject({ message: 'You wrote this contract, so another person must approve it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.' });
     expect(await codeOf(db.update(schema.vendorContracts).set({ approvedBy: 'buyer' }).where(eq(schema.vendorContracts.id, id)))).toBe('23514');
     await setControl(db, staff('boss'), 'contract_writer_approves', true);
     try {
+      expect(await asked()).toBe('button');
       const out = await c.contracts.approve(staff('buyer'), id);
       expect(out.number).toMatch(/^CTR-/);
     } finally {
@@ -156,12 +163,17 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     const cat = await category();
     const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
     await c.contracts.submit(staff(writer), id);
-    // The first attempt is sent to the approvers, and asking again does not send it twice.
+    // A workflow covers the step, so the writer is offered it, and the first attempt is sent to the approvers; asking again does not send it twice.
+    const outlook = async () => separationState(await separationOf(db, companyId, { concern: 'purchasing', control: 'contract_writer_approves', own: true, step: 'contract.approve', documentId: id }));
+    expect(await outlook()).toBe('button');
     expect(await codeOf(c.contracts.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
+    expect(await outlook()).toBe('waiting');
     expect(await codeOf(c.contracts.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
     const open = required((await c.approvals.forDocument(companyId, 'vendor_contract', id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
     expect(open).toBeTruthy();
     await db.transaction(async (tx) => await c.approvals.approve(open.id, owner, null, tx));
+    // Approved but not yet used: the writer is offered the step again.
+    expect(await outlook()).toBe('button');
     // Approved: the writer may now carry it out, though the company has not relaxed the rule, and the database agrees.
     const out = await c.contracts.approve(staff(writer), id);
     expect(out.number).toMatch(/^CTR-/);

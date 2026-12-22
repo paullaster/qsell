@@ -179,6 +179,14 @@ describe.skipIf(!has(url))('processing the lines of a supplier invoice (database
       expect(await proc().summary(staff('clerk'), s.id)).toMatchObject({ lines: 3, linked: 0, unlinked: 3, checked: 0, unchecked: 3, exceptions: 0, notes: 2, notesUnmatched: 2 });
       expect((await rows(s.id, '@unlinked')).matching).toBe(3);
       expect((await rows(s.id, 'brav')).rows.map((r) => r.description)).toEqual(['Bravo']);
+      // Each line says which received goods notes accepted it, oldest first, with the vendor's delivery note number.
+      const [alpha, bravo] = page.rows;
+      expect(alpha?.receipts.map((r) => [r.rgnNumber.startsWith('RGN-'), r.noteNo, r.delivered, r.rejected, r.accepted, r.returned, r.invoiced, r.linked])).toEqual([[true, s.note1, '6', '0', '6', '0', '0', '0'], [true, s.note2, '4', '0', '4', '0', '0', '0']]);
+      expect(alpha?.received).toEqual({ delivered: '10', rejected: '0', accepted: '10', returned: '0', invoiced: '0' });
+      expect(bravo?.receipts.map((r) => [r.noteNo, r.accepted])).toEqual([[s.note1, '20']]);
+      expect(required(alpha?.receipts[0]).rgnId).toMatch(/^[0-9a-f-]{36}$/);
+      await proc().autoLink(staff('clerk'), s.id, { all: true });
+      expect((await rows(s.id)).rows[0]?.receipts.map((r) => r.linked)).toEqual(['6', '4']);
     });
 
     it('links the goods that arrived oldest delivery first, in one step for every line it reaches', async () => {

@@ -116,3 +116,21 @@ export async function gateStep(db: DrizzleDb, input: StepInput, fail: (message: 
   if (via.state === 'waiting') throw fail(STEP_WAITING);
   return via;
 }
+
+/**
+ * Where a step stands with the approval workflow, read without asking anything: `waiting` while the approvers decide, `approved` when they agreed and the
+ * step has not used it yet, `covered` when a workflow is set up for the step and nothing has been asked, and `none` otherwise. The screen shows what the
+ * server will do from this, so the two never disagree.
+ */
+export async function stepOutlook(db: DrizzleDb, companyId: string, step: string, documentId: string): Promise<'none' | 'covered' | 'waiting' | 'approved'> {
+  const def = stepOf(step);
+  const rows = await db
+    .select({ status: approvalRequests.status, used: approvalStepUses.requestId })
+    .from(approvalRequests)
+    .leftJoin(approvalStepUses, eq(approvalStepUses.requestId, approvalRequests.id))
+    .where(and(eq(approvalRequests.companyId, companyId), eq(approvalRequests.documentKind, def.documentKind), eq(approvalRequests.documentId, documentId)));
+  if (rows.some((r) => r.status === 'pending')) return 'waiting';
+  if (rows.some((r) => r.status === 'approved' && r.used === null)) return 'approved';
+  const [any] = await db.select({ id: approvalWorkflows.id }).from(approvalWorkflows).where(and(eq(approvalWorkflows.companyId, companyId), eq(approvalWorkflows.trigger, def.code), eq(approvalWorkflows.status, 'enabled'))).limit(1);
+  return any === undefined ? 'none' : 'covered';
+}

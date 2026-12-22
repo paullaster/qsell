@@ -7,6 +7,7 @@ import { has, trimToNull } from '@/lib/values';
 import { checkBanks, kindOf, mpesaWord, numberOf, type BankInput } from '@/lib/vendor-profile';
 import { addBusinessDays } from '@/lib/vendor-schedule';
 import { encryptCredentials, fingerprintSecret } from '@/server/domains/payments/crypto';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
 import { ProfileError, type PortalActor } from './profile-service';
@@ -140,8 +141,8 @@ export class VendorBankChangeService {
       if (b.approvedAt !== null) throw new FinanceError('ALREADY_DONE', 'This change was already approved.');
       const lone = via.state === 'approved' || (await isRelaxed(tx, ctx.companyId, 'bank_change_same_person'));
       await consumeStep(tx, via, ctx.actor.id);
-      if (b.callbackBy === ctx.actor.id && !lone) throw new FinanceError('FOUR_EYES', 'A different person must approve: you recorded the call-back.');
-      if (b.proposedBy === ctx.actor.id && !lone) throw new FinanceError('FOUR_EYES', 'You cannot approve a change you asked for.');
+      if (b.callbackBy === ctx.actor.id && !lone) throw new FinanceError('FOUR_EYES', refusalText('recorded the call-back', 'approve', 'purchasing'));
+      if (b.proposedBy === ctx.actor.id && !lone) throw new FinanceError('FOUR_EYES', refusalText('asked for this change', 'approve', 'purchasing'));
       const effectiveFrom = this.coolOffDays === 0 ? now : addBusinessDays(now, this.coolOffDays);
       await tx.update(vendorBankAccounts).set({ approvedBy: ctx.actor.id, approvedAt: now, effectiveFrom }).where(eq(vendorBankAccounts.id, id));
       await this.event(tx, b.vendorId, 'bank_change_approved', ctx.actor, { data: { bankAccountId: id, effectiveFrom: effectiveFrom.toISOString() }, origin: { ...ctx.origin } });
@@ -225,6 +226,7 @@ export class VendorBankChangeService {
       stage: bankChangeStage(r.b),
       proposedAt: r.b.createdAt.toISOString(),
       callbackBy: r.b.callbackBy,
+      proposedBy: r.b.proposedBy,
       callbackNote: r.b.callbackNote,
       approvedAt: r.b.approvedAt?.toISOString() ?? null,
       effectiveFrom: r.b.effectiveFrom?.toISOString() ?? null,

@@ -1,6 +1,9 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
+import { separationState } from '@/lib/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -162,7 +165,10 @@ export async function prequalDetailAction(entryId: string) {
     const onPanel = (role: 'evaluator' | 'approver') => named(role).length === 0 || named(role).some((p) => p.userId === ctx.actor.id);
     const e = d.entry;
     const mine = d.evaluators.some((x) => x.userId === ctx.actor.id);
+    // Where the category asks for four eyes, nobody who evaluated may decide, unless the company allows it or an approval workflow decides.
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'prequal_evaluator_decides', own: d.category.fourEyes && mine, step: 'prequal.decide', documentId: e.id });
     return {
+      separation,
       id: e.id,
       status: e.status,
       vendorId: e.vendorId,
@@ -185,7 +191,7 @@ export async function prequalDetailAction(entryId: string) {
       me: { isEvaluator: mine },
       named: { evaluators: named('evaluator').map((p) => p.name), approvers: named('approver').map((p) => p.name) },
       notNamed: { evaluate: evaluate && !onPanel('evaluator'), decide: decide && !onPanel('approver') },
-      can: { evaluate: evaluate && onPanel('evaluator'), decide: decide && onPanel('approver'), decideNow: decide && onPanel('approver') && !(d.category.fourEyes && mine) },
+      can: { evaluate: evaluate && onPanel('evaluator'), decide: decide && onPanel('approver'), decideNow: decide && onPanel('approver') && separationState(separation) === 'button' },
     };
   });
 }

@@ -12,6 +12,7 @@ import { has, trimToNull } from '@/lib/values';
 import { amendmentNeedsApproval, checkPoHeader, checkPoLine, describeChanges, grossCents, lineAmounts, orderTotals, percentFromAmount, toMoney, type PoHeaderForm, type PoLineForm, type Snapshot } from '@/lib/purchase-order';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import { businessDate } from '@/server/kernel/numbering/business-date';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, releasedByWorkflow, type FinanceContext } from '@/server/domains/finance/errors';
 import { callOffProblems, type CallOffLine } from '@/lib/vendor-contract';
 import { toCents } from '@/lib/vendor-payment';
@@ -521,7 +522,7 @@ export class PurchaseOrderService {
   async approveIn(tx: Parameters<Parameters<DrizzleDb['transaction']>[0]>[0], ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
     const po = await this.lock(tx, ctx.companyId, id);
     if (po.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'This order is not waiting for approval.');
-    if (po.createdBy === ctx.actor.id && !releasedByWorkflow(ctx) && !(await this.writerMayApprove(tx, ctx.companyId))) throw new FinanceError('FOUR_EYES', 'You wrote this order, so someone else must approve it.');
+    if (po.createdBy === ctx.actor.id && !releasedByWorkflow(ctx) && !(await this.writerMayApprove(tx, ctx.companyId))) throw new FinanceError('FOUR_EYES', refusalText('wrote this order', 'approve', 'purchasing'));
     const number = po.number ?? (await this.numbering.assign('purchase_order', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'purchase_order', id } }, tx)).number;
     await tx.update(purchaseOrders).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, updatedAt: now }).where(eq(purchaseOrders.id, id));
     const lines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, id)).orderBy(asc(purchaseOrderLines.position));
@@ -741,7 +742,7 @@ export class PurchaseOrderService {
       const [a] = await tx.select({ a: purchaseOrderAmendments, companyId: purchaseOrders.companyId }).from(purchaseOrderAmendments).innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderAmendments.poId)).where(eq(purchaseOrderAmendments.id, amendmentId)).for('update', { of: purchaseOrderAmendments });
       if (a?.companyId !== ctx.companyId) throw new FinanceError('NOT_FOUND', 'That change does not exist.');
       if (a.a.status !== 'pending_approval') throw new FinanceError('NOT_PENDING', 'That change is not waiting for a decision.');
-      if (a.a.proposedBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'po_amendment_proposer_decides'))) throw new FinanceError('FOUR_EYES', 'You proposed this change, so someone else must decide it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (a.a.proposedBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'po_amendment_proposer_decides'))) throw new FinanceError('FOUR_EYES', refusalText('proposed this change', 'decide', 'purchasing'));
       await consumeStep(tx, via, ctx.actor.id);
       const po = await this.lock(tx, ctx.companyId, a.a.poId);
       const previous = (a.a.proposed.previousStatus as PurchaseOrderStatus | undefined) ?? 'approved';

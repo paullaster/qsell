@@ -54,7 +54,7 @@ test.describe('supplier invoices', () => {
       await page.getByRole('button', { name: 'Run the check' }).dispatchEvent('click');
       await expect(page.getByRole('button', { name: 'Send for approval' })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
-      await expect(page.getByText('You linked or checked this invoice, so another person has to approve it.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/You linked and checked this invoice, so another person decides it\./)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
       // The vendor can no longer take it back.

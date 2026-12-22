@@ -9,6 +9,7 @@ import { fromCents, toCents } from '@/lib/vendor-payment';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
@@ -96,7 +97,7 @@ export class LandedCostService {
     return await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'This charge was already posted or cancelled.');
-      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'landed_cost_writer_posts'))) throw new FinanceError('FOUR_EYES', 'Another person has to post this charge: you wrote it. Turn that rule off under Settings, Purchases, Approval, or set up an approval workflow for it.');
+      if (r.createdBy !== null && r.createdBy === ctx.actor.id && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'landed_cost_writer_posts'))) throw new FinanceError('FOUR_EYES', refusalText('entered this charge', 'post', 'purchasing'));
       await consumeStep(tx, via, ctx.actor.id);
       const lines = await this.eligibleLines(tx, r.rgnId);
       if (lines.length === 0) throw new FinanceError('NO_STOCK_LINES', 'This note has no stock lines left to add the charge to.');

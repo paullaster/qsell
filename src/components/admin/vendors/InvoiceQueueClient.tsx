@@ -9,6 +9,7 @@ import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, LoadFailed, PageHeader, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, ExportLinks, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { InvoiceAttachmentsDialog } from './InvoiceAttachmentsDialog';
 import { INVOICE_STATE, type InvoiceState } from '@/lib/supplier-invoice';
 import { EMPTY_INVOICE_FILTER, INVOICE_SORTS, invoiceFilterQuery, isUnfiltered, narrowedBy, type InvoiceFilter } from '@/lib/supplier-invoice-register';
 import type { Choice } from '@/lib/payment-options';
@@ -49,6 +50,7 @@ function Register({ first }: { first: First }) {
   const [totalsFailed, setTotalsFailed] = useState(false);
   const [stamp, setStamp] = useState(0);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [filesOf, setFilesOf] = useState<InvoiceRow | null>(null);
   const [bulk, setBulk] = useState<{ busy: boolean; done: BulkDone | null; error: string | null }>({ busy: false, done: null, error: null });
 
   const patch = (p: Partial<InvoiceFilter>) => setFilter((f) => ({ ...f, ...p }));
@@ -159,6 +161,7 @@ function Register({ first }: { first: First }) {
         <span className="block text-xs font-normal text-fg-muted">{money(r.subtotal)} excl. · VAT {money(r.tax)}</span>
       </span>
     ) },
+    { id: 'files', header: 'Files', width: 'w-[9%]', card: 'detail', cell: (r) => (r.files === 0 ? null : <button type="button" className={`${buttonClass} relative z-10`} onClick={() => setFilesOf(r)} aria-label={`View the files of invoice ${r.number ?? r.vendorInvoiceNo}`}>Files ({r.files})</button>) },
   ];
 
   const bulkResult = bulk.done === null ? undefined : (
@@ -254,6 +257,7 @@ function Register({ first }: { first: First }) {
         moreBusy={list.phase === 'more'}
         rowTone={(r) => (r.pastDue ? 'attention' : undefined)}
       />
+      {filesOf === null ? null : <InvoiceAttachmentsDialog invoiceId={filesOf.id} title={`Files of invoice ${filesOf.number ?? filesOf.vendorInvoiceNo}`} onClose={() => setFilesOf(null)} />}
     </div>
   );
 }
