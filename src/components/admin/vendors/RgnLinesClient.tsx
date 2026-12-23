@@ -82,6 +82,7 @@ export function RgnLinesClient({ ctx }: { ctx: LinesContext }) {
       api={api}
       editable={ctx.editable}
       removable={false}
+      tableFrom="2xl"
       noun="line"
       money={(t) => `${Number(t).toLocaleString('en-KE')} counted`}
       onTotal={ctx.onCounted}

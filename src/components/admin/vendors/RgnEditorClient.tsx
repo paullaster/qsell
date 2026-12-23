@@ -68,7 +68,9 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   const binsOn = view.ledgerOn && (place === null ? view.place?.binMode : place.meta?.binMode) !== undefined && (place === null ? view.place?.binMode : place.meta?.binMode) !== 'off';
   const [busy, setBusy] = useState(false);
   const posted = useSearchParams().get('posted') === '1';
-  const [notice, setNotice] = useState<Notice>(posted ? { kind: 'ok', text: 'Posted. The accepted goods are in stock.' } : null);
+  const [own, setNotice] = useState<Notice>(null);
+  // The address's search part can be known only after the first draw, so the note for a note just posted is worked out here, not kept as the first state.
+  const notice: Notice = own ?? (posted ? { kind: 'ok', text: 'Posted. The accepted goods are in stock.' } : null);
   // A note that was saved on this screen keeps its id, so trying again updates it instead of writing another draft.
   const [noteId, setNoteId] = useState<string | null>(view.id);
   const [reversing, setReversing] = useState(false);

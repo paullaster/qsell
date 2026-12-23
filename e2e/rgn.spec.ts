@@ -15,10 +15,9 @@ test.describe('receiving goods', () => {
     await page.getByRole('link', { name: 'Receive goods…' }).click();
     await expect(page.getByRole('heading', { name: 'New received goods note', level: 2 })).toBeVisible({ timeout: 60_000 });
     await noHorizontalScroll(page);
+    await startCounting(page, `DN-${tag}`);
     await expect(page.getByTestId('lines-workspace')).toContainText('Still to come');
     await expect(page.getByTestId('lines-workspace')).toContainText('10');
-
-    await startCounting(page, `DN-${tag}`);
     await arrived(page).fill('10');
     await refused(page).fill('2');
     await expect(page.getByTestId('lines-workspace')).toContainText('8');

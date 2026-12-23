@@ -135,7 +135,7 @@ test.describe('staff evaluate and decide', () => {
     await open(page, `/admin/vendors/prequalification/${cat.entryId ?? ''}`, vendor.legalName);
     await page.getByRole('button', { name: 'Take for evaluation' }).click();
     await expect(page.getByText('You are now an evaluator of this application.')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/You evaluated this application, so someone else must decide it/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/You evaluated this application, so another person decides it/)).toBeVisible({ timeout: 30_000 });
     // Scores cannot exceed the points a question is worth.
     await page.getByLabel('Your score for question 1').fill('11');
     await page.getByRole('button', { name: 'Save my scores' }).click();
