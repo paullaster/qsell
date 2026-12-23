@@ -11,7 +11,7 @@ import { isUuid } from '@/lib/uuid';
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // Receipts also has pages of its own (new, no-order, not-invoiced, ...); those are not notes.
-  if (!isUuid(id)) return <OpenAsPage />;
+  if (!isUuid(id)) return <OpenAsPage id={id} />;
   const view = rgnAction(id, null);
   return (
     <RgnModal>
