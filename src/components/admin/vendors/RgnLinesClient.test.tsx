@@ -32,7 +32,7 @@ const line = (over: Partial<RgnLine> = {}): RgnLine => ({
   id: 'l1', no: 1, productId: 'p1', description: 'Solar panel 450W', sku: 'SP-450', unit: 'PCS', ordered: '10', received: '0', toCome: '10', tracking: 'none', shelfLifeDays: null, units: [], unitId: '', size: '1', perLine: '1',
   delivered: '', rejected: '', rejectReason: '', held: '', accepted: null, inBond: false, binId: '', binLabel: '', lotCode: '', madeOn: '', expiresOn: '', supplierLot: '', stamps: [], findings: [], ...over,
 });
-const ctx = (over: Partial<LinesContext> = {}): LinesContext => ({ noteId: 'n1', editable: true, blind: false, reasons: [{ code: 'damaged', name: 'Damaged' }], binsOn: false, placeId: '', canHold: false, bonded: false, refreshKey: 0, onCounted: vi.fn(), ...over });
+const ctx = (over: Partial<LinesContext> = {}): LinesContext => ({ noteId: 'n1', editable: true, blind: false, reasons: [{ code: 'damaged', name: 'Damaged' }], binsOn: false, placeId: '', canHold: false, bonded: false, refreshKey: 0, onCounted: vi.fn(), onFlush: () => undefined, ...over });
 
 describe('the lines of a received goods note', () => {
   it('shows what was ordered beside the unit, and takes the count a line at a time', async () => {
