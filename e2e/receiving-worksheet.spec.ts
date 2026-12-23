@@ -52,7 +52,7 @@ test.describe('the receiving worksheet', () => {
     await pick(page, details.getByRole('combobox', { name: 'Counted in' }), po.caseName ?? '', new RegExp(`^${po.caseName ?? ''}`));
     await details.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Post the note' }).click();
-    await expect(page.getByText(/must be a whole number/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/must be a whole number/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   });
 
   test('the receiving settings are found under Settings, Inventory; counting blind hides the order until the note is posted', async ({ page }, testInfo) => {
@@ -73,6 +73,7 @@ test.describe('the receiving worksheet', () => {
       await save.click();
       await expect(page.getByText(/^Saved\. It applies/)).toBeVisible({ timeout: 30_000 });
       await open(page, `/admin/vendors/receipts/new?po=${po.poId ?? ''}`, 'New received goods note');
+      await startCounting(page, `DN-${tag}`);
       await expect(arrived(page)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByText(/Ordered 10/)).toHaveCount(0);
       await expect(page.getByText(/still to come/)).toHaveCount(0);
@@ -127,11 +128,12 @@ test.describe('the receiving worksheet', () => {
     await open(page, `/admin/vendors/receipts/new?po=${po.poId ?? ''}`, 'New received goods note');
     await startCounting(page, `DN-${tag}`);
     await arrived(page).fill('10');
-    await page.getByText(/Excise stamps that came with these goods/).click();
-    await page.getByRole('button', { name: 'Add a range of stamps' }).click();
-    await page.getByLabel('Series', { exact: true }).fill(series);
-    await page.getByLabel('First serial').fill('1000');
-    await page.getByLabel('Last serial').fill('1009');
+    const details = await openDetails(page);
+    await details.getByRole('button', { name: 'Add a range of stamps' }).click();
+    await details.getByLabel('Series', { exact: true }).fill(series);
+    await details.getByLabel('First serial').fill('1000');
+    await details.getByLabel('Last serial').fill('1009');
+    await details.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Add a charge' }).click();
     await page.getByLabel('Amount', { exact: true }).fill('1250');
     await page.getByLabel('Invoice or document number').fill(`FR-${tag}`);

@@ -39,7 +39,7 @@ test.describe('staff write an order', () => {
     await noHorizontalScroll(page);
     await page.getByRole('button', { name: 'Save and send for approval' }).click();
     await expect(page.getByText('Sent for approval.')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/You wrote this order, so someone else must approve it/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/You wrote this order, so another person approves it/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
 });
@@ -217,7 +217,7 @@ test.describe('an approval workflow', () => {
     const vendor = makeVendor(tag, 'approved');
     const po = makePo(tag, vendor.vendorId, 'workflow');
     await open(page, `/admin/vendors/orders/${po.poId ?? ''}`, 'Draft order');
-    await expect(page.getByText(/Waiting in the Approvals inbox/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/An approval workflow covers this, so it is decided in the Approvals inbox/)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await noHorizontalScroll(page);
 
@@ -232,6 +232,6 @@ test.describe('an approval workflow', () => {
 
     await page.goto(`/admin/vendors/orders/${po.poId ?? ''}`);
     await expect(page.getByRole('button', { name: 'Send to the vendor' })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText(/Waiting in the Approvals inbox/)).toHaveCount(0);
+    await expect(page.getByText(/An approval workflow covers this, so it is decided in the Approvals inbox/)).toHaveCount(0);
   });
 });
