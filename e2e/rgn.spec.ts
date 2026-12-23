@@ -22,7 +22,7 @@ test.describe('receiving goods', () => {
     await refused(page).fill('2');
     await expect(page.getByTestId('lines-workspace')).toContainText('8');
     await page.getByRole('button', { name: 'Post the note' }).click();
-    await expect(page.getByText('Say why the goods were refused.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Say why the goods were refused.').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
     await pick(page, page.getByRole('combobox', { name: 'Why refused' }), 'Damaged', /^Damaged/);
     await page.getByRole('button', { name: 'Post the note' }).click();
     await expect(page.getByText('Posted. The accepted goods are in stock.')).toBeVisible({ timeout: 60_000 });
