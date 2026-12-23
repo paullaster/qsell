@@ -2,7 +2,7 @@
 
 import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
-import { use, useEffect, useId, useImperativeHandle, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
+import { use, useEffect, useId, useImperativeHandle, useRef, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { approveRgnAction, cancelRgnDraftAction, fillRgnFromNoticeAction, postDeliveryAction, postRgnAction, removeRgnFileAction, reverseRgnAction, rgnSummaryAction, saveRgnHeaderAction, sendBackRgnAction, type rgnAction } from '@/server/domains/vendors/rgn-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -104,9 +104,16 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
     router.refresh();
     return true;
   };
+  const flushLines = useRef<(() => Promise<boolean>) | null>(null);
   const save = async (leave: boolean): Promise<string | null> => {
     setBusy(true);
     setNotice(null);
+    // A count typed a moment ago is saved on its own after a short wait; the note must not be saved or posted without it.
+    if (flushLines.current !== null && !(await flushLines.current())) {
+      setBusy(false);
+      setNotice({ kind: 'error', text: 'Some counts could not be kept. Fix the lines marked and try again.' });
+      return null;
+    }
     const res = await attempt(saveRgnHeaderAction(noteId, view.po.id, { ...f, locationId: place?.id ?? '' }, noteId === null ? view.groupId : null, charges.map((c) => ({ kind: c.kind, description: c.description, reference: c.reference, amount: c.amount, method: c.method }))));
     setBusy(false);
     if (!res.ok) {
@@ -238,7 +245,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
         ) : (
           <>
             {draft ? <p className="text-xs text-fg-muted">Count only the lines that arrived. What you refuse does not go into stock; say why.</p> : null}
-            <RgnLinesClient ctx={{ noteId, editable: draft, blind: view.blind, reasons: view.reasons.map((r) => ({ code: r.code, name: r.name })), binsOn, placeId, canHold: view.rules.canHold, bonded: view.rules.bonded, refreshKey: linesKey, onCounted: (n) => setCounted(Number(n)) }} />
+            <RgnLinesClient ctx={{ noteId, editable: draft, blind: view.blind, reasons: view.reasons.map((r) => ({ code: r.code, name: r.name })), binsOn, placeId, canHold: view.rules.canHold, bonded: view.rules.bonded, refreshKey: linesKey, onCounted: (n) => setCounted(Number(n)), onFlush: (flush) => { flushLines.current = flush; } }} />
           </>
         )}
       </section>
