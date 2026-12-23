@@ -113,7 +113,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
     }
     setNoteId(res.data.id);
     setNotice({ kind: 'ok', text: 'Saved.' });
-    if (leave && view.id === null) router.push(`/admin/vendors/receipts/${res.data.id}`);
+    if (leave && view.id === null) window.location.assign(`/admin/vendors/receipts/${res.data.id}`);
     else if (leave) router.refresh();
     return res.data.id;
   };
@@ -142,11 +142,11 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       return;
     }
     if (res.data.waiting === true) {
-      if (view.id === null) router.push(`/admin/vendors/receipts/${saved}`);
+      if (view.id === null) window.location.assign(`/admin/vendors/receipts/${saved}`);
       else router.refresh();
       return;
     }
-    if (view.id === null) router.push(`/admin/vendors/receipts/${saved}?posted=1`);
+    if (view.id === null) window.location.assign(`/admin/vendors/receipts/${saved}?posted=1`);
     else {
       setNotice({ kind: 'ok', text: 'Posted. The accepted goods are in stock.' });
       router.refresh();

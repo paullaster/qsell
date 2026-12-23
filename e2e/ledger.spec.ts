@@ -22,7 +22,8 @@ test.describe('the chart of accounts', () => {
     await expect(form.getByRole('combobox', { name: 'Currency' })).toBeVisible();
     await form.getByRole('combobox', { name: 'Normal balance' }).click();
     await expect(page.getByRole('option', { name: 'Credit' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    // Escape would close the dialog the form is in, so the list is closed by choosing an option.
+    await page.getByRole('option', { name: 'Debit' }).click();
     await noHorizontalScroll(page);
     await form.getByRole('button', { name: 'Save account' }).click();
     await expect(page).toHaveURL(/\/admin\/finance\/accounts$/, { timeout: 30_000 });

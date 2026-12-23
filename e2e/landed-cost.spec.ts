@@ -25,7 +25,7 @@ test.describe('landed costs', () => {
     await expect(page.getByRole('table', { name: 'How it would be spread' }).getByText('500.00').first()).toBeVisible({ timeout: 60_000 });
     await form.getByRole('button', { name: 'Save the charge' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Landed cost \(not posted yet\)/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You entered this charge, so another person has to post it.')).toBeVisible();
+    await expect(page.getByText(/You entered this charge, so another person posts it\./)).toBeVisible();
     await noHorizontalScroll(page);
     const id = /landed-costs\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 

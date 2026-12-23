@@ -42,7 +42,7 @@ test.describe('purchase requisitions', () => {
     await expect(page.getByTestId('requisition-footer')).toContainText('45,000.00');
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Requisition PRQ-\d{4}-\d{5}/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You wrote this requisition, so another person has to decide it.')).toBeVisible();
+    await expect(page.getByText(/You wrote this requisition, so another person decides it\./)).toBeVisible();
     await noHorizontalScroll(page);
     const id = /requisitions\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 
