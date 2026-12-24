@@ -347,7 +347,7 @@ test.describe('the receiving worksheet', () => {
       await w.page.getByLabel('Your delivery note number').fill(`VN-${tag}`);
       await w.page.getByLabel(/^On its way:/).fill('7');
       await w.page.getByRole('button', { name: 'Send the notice' }).click();
-      await expect(w.page.getByRole('table', { name: 'Notices sent' }).getByText(`VN-${tag}`).first()).toBeVisible({ timeout: 60_000 });
+      await expect(w.page.getByLabel('Notices sent', { exact: true }).filter({ visible: true }).getByText(`VN-${tag}`).first()).toBeVisible({ timeout: 60_000 });
     } finally {
       await w.close();
     }

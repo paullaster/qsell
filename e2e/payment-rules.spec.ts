@@ -24,7 +24,7 @@ test.describe('withholding tax', () => {
     await codeForm.getByLabel('Name').fill('E2E withholding');
     await codeForm.getByLabel('Rate (%)').fill('5');
     await codeForm.getByRole('button', { name: 'Save the code' }).dispatchEvent('click');
-    await expect(page.getByRole('table', { name: 'Codes' }).getByText(code)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByLabel('Codes', { exact: true }).filter({ visible: true }).getByText(code)).toBeVisible({ timeout: 60_000 });
     await open(page, '/admin/settings/vendors/payment-accounts', 'Vendor payment accounts');
     const accounts = page.getByRole('form', { name: 'Payment accounts' });
     await pick(page, accounts.getByRole('combobox', { name: 'Tax withheld (payable to the tax authority)' }), '2320', /^2320/);
