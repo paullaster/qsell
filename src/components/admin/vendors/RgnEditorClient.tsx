@@ -176,7 +176,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       <Message notice={notice} />
       {view.sameDelivery.length === 0 ? null : (
         <p className="text-sm text-fg-muted">Same delivery, other orders: {view.sameDelivery.map((n, i) => (
-          <span key={n.id}>{i === 0 ? '' : ', '}{n.id === view.id ? (n.number ?? 'a draft') : <Link className="font-semibold text-indigo-700 hover:underline dark:text-indigo-300" href={`/admin/vendors/receipts/${n.id}`}>{n.number ?? 'a draft note'}{n.poNumber === null ? '' : ` (${n.poNumber})`}</Link>}</span>
+          <span key={n.id}>{i === 0 ? '' : ', '}{n.id === view.id ? (n.number ?? 'a draft') : <a className="font-semibold text-indigo-700 hover:underline dark:text-indigo-300" href={`/admin/vendors/receipts/${n.id}`}>{n.number ?? 'a draft note'}{n.poNumber === null ? '' : ` (${n.poNumber})`}</a>}</span>
         ))}</p>
       )}
       {draft && view.asns.length > 0 ? (
