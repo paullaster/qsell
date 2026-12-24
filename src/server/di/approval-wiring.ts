@@ -13,6 +13,7 @@ import { quoteApprovalHandler } from '@/server/domains/quotes/approval';
 import { refundApprovalHandler } from '@/server/domains/finance/refund-approval';
 import { creditAdjustmentApprovalHandler } from '@/server/domains/finance/credit-adjustment-approval';
 import { vendorApprovalHandlers } from '@/server/domains/vendors/approval';
+import { stepApprovalHandlers } from '@/server/domains/controls/step-approval';
 import type { CreditNoteReason } from '@/server/domains/credit-notes/reasons';
 import type { StockOp } from '@/server/domains/inventory/service';
 
@@ -44,6 +45,7 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
   });
 
   for (const [kind, handler] of Object.entries(vendorApprovalHandlers(drizzleDb))) engine.registerDocument(kind, handler);
+  for (const [kind, handler] of Object.entries(stepApprovalHandlers(drizzleDb))) engine.registerDocument(kind, handler);
 
   gate.attach('price_list_change', priceChangeExecutors());
 

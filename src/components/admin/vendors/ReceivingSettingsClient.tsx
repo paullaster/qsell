@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useState } from 'react';
+import Link from 'next/link';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -110,6 +111,7 @@ function Rules({ initial }: { initial: Settings }) {
       <div className="space-y-3 border-t border-line pt-4">
         <h2 className="text-sm font-bold text-fg-strong">When a second person has to agree</h2>
         <SegmentedChoice label="More arrives than the order and its tolerance allow" value={action} options={ACTIONS} onChange={setAction} />
+        <p className="text-xs text-fg-muted">How much extra is allowed is set for the whole company under <Link href="/admin/vendors/settings" className="font-semibold underline">Vendor Management settings</Link>, and can differ for one vendor or category in the rules below.</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block text-sm text-fg">
             <span className="font-medium">Fewest days of life left</span>

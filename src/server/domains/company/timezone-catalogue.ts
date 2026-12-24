@@ -1,3 +1,4 @@
+import { auditedFetcher } from '@/server/kernel/call-audit';
 import { runtimeZones, zonesFromList } from '@/lib/business-timezone';
 
 /**
@@ -28,7 +29,7 @@ export class TimeZoneCatalogue {
   private inflight: Promise<ZoneList> | null = null;
 
   constructor(
-    private readonly fetcher: Fetch = (input, init) => fetch(input, init),
+    private readonly fetcher: Fetch = (input, init) => auditedFetcher('timezone_catalogue')(input, init),
     private readonly clock: () => number = () => Date.now(),
     private readonly url: string = TIME_ZONE_LIST_URL,
   ) {}

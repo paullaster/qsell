@@ -1,10 +1,18 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server';
 import { getContainer } from '@/server/di/container';
+import { canPermission, requireStaff } from '@/server/domains/access-control/guard';
 import { integrationAuditLog } from '@/server/db/drizzle/schema';
 import { eq, desc, and, sql } from 'drizzle-orm';
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  // The records hold what other systems sent us, so only signed-in staff who may read the audit trail see them.
+  try {
+    await requireStaff();
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Please sign in again.' }, { status: 401 });
+  }
+  if (!(await canPermission('audits:read'))) return NextResponse.json({ ok: false, error: 'You do not have the right to read the integration audit.' }, { status: 403 });
   const { searchParams } = new URL(req.url);
   const page = Math.max(1, Number(searchParams.get('page') ?? '1'));
   const pageSize = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') ?? '25')));

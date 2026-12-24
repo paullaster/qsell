@@ -68,6 +68,8 @@ export interface PortalActor {
   vendorId: string;
   userId: string;
   portalRole: string;
+  /** Set when a staff member acts on a vendor's invoice on the vendor's behalf: the staff member's id. The vendor's own session never has it. */
+  staffId?: string;
 }
 
 const DEFAULT_DOCUMENT_TYPES = [

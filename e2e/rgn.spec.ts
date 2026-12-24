@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
+import { arrived, refused, startCounting } from './support/receiving';
 import { attemptTag, makePo, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
 
 test.describe('receiving goods', () => {
@@ -14,21 +15,19 @@ test.describe('receiving goods', () => {
     await page.getByRole('link', { name: 'Receive goods…' }).click();
     await expect(page.getByRole('heading', { name: 'New received goods note', level: 2 })).toBeVisible({ timeout: 60_000 });
     await noHorizontalScroll(page);
-    const counts = page.getByRole('table', { name: /ordered and received/ }).first();
-    await expect(counts).toContainText('10.000');
-    await expect(counts).toContainText('0.000');
-
-    await page.getByLabel('Vendor’s delivery note number').fill(`DN-${tag}`);
-    await page.getByLabel('Arrived', { exact: true }).fill('10');
-    await page.getByLabel('Refused', { exact: true }).fill('2');
-    await expect(page.getByText('Accepted: 8')).toBeVisible();
+    await startCounting(page, `DN-${tag}`);
+    await expect(page.getByTestId('lines-workspace')).toContainText('Still to come');
+    await expect(page.getByTestId('lines-workspace')).toContainText('10');
+    await arrived(page).fill('10');
+    await refused(page).fill('2');
+    await expect(page.getByTestId('lines-workspace')).toContainText('8');
     await page.getByRole('button', { name: 'Post the note' }).click();
-    await expect(page.getByText('Say why the goods were refused.')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Say why the goods were refused.').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
     await pick(page, page.getByRole('combobox', { name: 'Why refused' }), 'Damaged', /^Damaged/);
     await page.getByRole('button', { name: 'Post the note' }).click();
     await expect(page.getByText('Posted. The accepted goods are in stock.')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('heading', { name: /RGN-\d{4}-\d{5}/, level: 2 })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByLabel('Arrived', { exact: true })).toBeDisabled();
+    await expect(arrived(page)).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Post the note' })).toHaveCount(0);
 
     await open(page, `/admin/vendors/orders/${po.poId ?? ''}`, /PO-/);
@@ -54,12 +53,13 @@ test.describe('receiving goods', () => {
     const vendor = makeVendor(tag, 'approved');
     const po = makePo(tag, vendor.vendorId, 'received');
     await open(page, `/admin/vendors/receipts/new?po=${po.poId ?? ''}`, 'New received goods note');
-    await page.getByLabel('Vendor’s delivery note number').fill(`dn-${tag}`);
-    await page.getByLabel('Arrived', { exact: true }).fill('6');
+    await startCounting(page, `dn-${tag}`);
+    await arrived(page).fill('6');
     await page.getByRole('button', { name: 'Post the note' }).click();
     await expect(page.getByText(/A note with this delivery note number was already posted/)).toBeVisible({ timeout: 30_000 });
+    // The note is a draft now, so its delivery note number is changed on it rather than started again.
     await page.getByLabel('Vendor’s delivery note number').fill(`DN-other-${tag}`);
-    await page.getByLabel('Arrived', { exact: true }).fill('7');
+    await arrived(page).fill('7');
     await page.getByRole('button', { name: 'Post the note' }).click();
     await expect(page.getByText(/only 6 more is allowed on the order/)).toBeVisible({ timeout: 30_000 });
   });

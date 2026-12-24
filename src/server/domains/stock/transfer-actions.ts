@@ -3,6 +3,8 @@
 import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
+import { separationOf } from '@/server/domains/controls/separation';
+import type { Separation } from '@/lib/separation';
 import { decisionLog, stockLocations, stockSettings, unitsOfMeasure, users } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
 import { canPermission } from '@/server/domains/access-control/guard';
@@ -60,6 +62,8 @@ export interface TransferDetail {
   approvalRequired: boolean;
   /** What the person looking may do, from their own permissions. */
   may: { request: boolean; approve: boolean; ship: boolean; receive: boolean };
+  /** Whether the person asking may approve it themselves, and where an approval workflow stands. */
+  separation: Separation;
 }
 
 /** User ids as names, for many at once. A person who has gone shows as their id. */
@@ -122,6 +126,7 @@ export async function stockTransferAction(id: unknown, options?: { allLines?: bo
       steps: log.map((l) => ({ at: l.occurredAt.toISOString(), what: WORDS[l.action.replace('stock.transfer.', '')] ?? l.action, from: l.fromState, to: l.toState, reason: l.reasonText, by: names.get(l.actorId ?? '') ?? l.actorId ?? 'The system' })),
       cancelReason: doc.cancelReason,
       approvalRequired: settings?.approval === true,
+      separation: await separationOf(drizzleDb, ctx.companyId, { concern: 'stock', control: 'transfer_requester_approves', own: doc.requestedBy === ctx.userId, step: 'transfer.approve', documentId: doc.id }),
       may: { request, approve, ship, receive },
     };
   });

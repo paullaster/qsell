@@ -1,5 +1,7 @@
 'use server';
 
+import { separationOf } from '@/server/domains/controls/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { postingPermissions, run } from './action-runner';
@@ -182,7 +184,10 @@ export async function refundDetailAction(id: string) {
     const attachments = await Promise.all(d.attachments.map(async (a) => ({ id: a.id, fileName: a.fileName, note: a.note, createdAt: a.createdAt.toISOString(), url: await media.deliveryUrlById(a.mediaAssetId).catch(() => null) })));
     const r = d.r;
     const name = (x: string | null) => (has(x) ? (d.actors[x] ?? x) : null);
+    // The person who approved a refund may record or send its payment only where the company has allowed that.
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'receivables', control: 'refund_approver_pays', own: has(r.approvedBy) && r.approvedBy === ctx.actor.id });
     return {
+      separation,
       id: r.id,
       number: r.number,
       status: r.status,

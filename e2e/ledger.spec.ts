@@ -13,17 +13,20 @@ test.describe('the chart of accounts', () => {
     await page.getByLabel('Search accounts').fill('');
 
     const number = `9${testInfo.project.name === 'phone' ? '2' : '1'}${String(Date.now()).slice(-5)}`;
-    await page.getByRole('button', { name: 'New account' }).click();
+    await page.getByRole('link', { name: 'New account' }).click();
+    await expect(page).toHaveURL(/\/admin\/finance\/accounts\/new$/);
     const form = page.getByRole('form', { name: 'New account' });
     await form.getByLabel('Account number').fill(number);
     await form.getByLabel('Name').fill(`E2E ledger ${testInfo.project.name}`);
     await pick(page, form.getByRole('combobox', { name: 'Category' }), 'Expense', /^Expense$/);
+    await expect(form.getByRole('combobox', { name: 'Currency' })).toBeVisible();
     await form.getByRole('combobox', { name: 'Normal balance' }).click();
     await expect(page.getByRole('option', { name: 'Credit' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    // Escape would close the dialog the form is in, so the list is closed by choosing an option.
+    await page.getByRole('option', { name: 'Debit' }).click();
     await noHorizontalScroll(page);
     await form.getByRole('button', { name: 'Save account' }).click();
-    await expect(page.getByText('Account created.')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/admin\/finance\/accounts$/, { timeout: 30_000 });
     await page.getByLabel('Search accounts').fill(number);
     await expect(page.getByText(`E2E ledger ${testInfo.project.name}`).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   });

@@ -1,6 +1,9 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
+import { separationState } from '@/lib/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -27,8 +30,9 @@ export async function creditMemoAction(memoId: string) {
     if (found === null) throw new FinanceError('NOT_FOUND', 'That credit memo does not exist.');
     const [process, approve, reject, post] = await Promise.all([canPermission('credit_memos:process'), canPermission('credit_memos:approve'), canPermission('credit_memos:reject'), canPermission('credit_memos:post')]);
     const me = ctx.actor.id;
-    const separate = me === null || me !== found.memo.assignedTo;
-    return { ...found, can: { process, reject, post, approve: approve && separate, approveBlockedBySeparation: approve && !separate } };
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'credit_memo_picker_approves', own: me !== null && me === found.memo.assignedTo, step: 'credit_memo.approve', documentId: found.memo.id });
+    const open = separationState(separation) === 'button';
+    return { ...found, separation, can: { process, reject, post, approve: approve && open, approveBlockedBySeparation: approve && !open } };
   });
 }
 

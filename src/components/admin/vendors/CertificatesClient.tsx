@@ -31,7 +31,7 @@ function ListView({ initial }: { initial: Page }) {
   };
   return (
     <div className="w-full space-y-5">
-      <PageHeader title="Withholding tax certificates" intro="Proof of the tax withheld from vendor payments, by month, for the tax return." actions={<Link href="/admin/vendors/payment-rules" className={buttonClass}>Payment rules</Link>} />
+      <PageHeader title="Withholding tax certificates" intro="Proof of the tax withheld from vendor payments, by month, for the tax return." actions={<Link href="/admin/settings/finance/payment-voucher" className={buttonClass}>Payment voucher settings</Link>} />
       <Message notice={notice} />
       <div className={`${cardClass} max-w-xs`}>
         <Field id={`${uid}-p`} label="Month" hint="Like 2026-10. Leave empty for all."><input id={`${uid}-p`} value={period} maxLength={7} onChange={(e) => { setPeriod(e.target.value); if (e.target.value === '' || /^\d{4}-\d{2}$/.test(e.target.value)) void load(e.target.value, null, false); }} className={fieldClass} autoComplete="off" placeholder="YYYY-MM" /></Field>

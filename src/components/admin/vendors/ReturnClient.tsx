@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import { cancelReturnAction, postReturnAction, type returnAction } from '@/server/domains/vendors/purchase-return-actions';
 import { RETURN_REASONS, RETURN_STATUS } from '@/lib/purchase-return';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 import { DocumentLines } from '@/components/ui/DocumentLines';
@@ -38,7 +40,6 @@ function View({ data }: { data: Data }) {
       router.refresh();
     }
   };
-  const iWrote = data.me !== null && data.me === r.createdBy;
   return (
     <div className="w-full space-y-5">
       <PageHeader title={`Return ${r.number ?? '(not posted yet)'}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{data.vendor}</span></span>} actions={<Link href="/admin/vendors/returns" className={buttonClass}>All returns</Link>} />
@@ -63,7 +64,8 @@ function View({ data }: { data: Data }) {
       </section>
       {r.status === 'draft' && data.can.post ? (
         <section className={`${cardClass} space-y-2`} aria-label="Post the return">
-          {iWrote ? <p className="text-xs text-amber-700">You wrote this return, so another person has to post it.</p> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(postReturnAction(r.id), 'Posted. The stock is out and the order’s received quantities are lower.')}>Post the return</button>}
+          <SeparationNote sep={data.separation} did="wrote this return" verb="post" />
+          {separationState(data.separation) !== 'button' ? null : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(postReturnAction(r.id), 'Posted. The stock is out and the order’s received quantities are lower.')}>Post the return</button>}
         </section>
       ) : null}
       {r.status === 'draft' && data.can.create ? (

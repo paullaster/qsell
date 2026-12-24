@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { separationOf } from '@/server/domains/controls/separation';
+import { drizzleDb } from '@/server/db/drizzle/client';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -56,7 +58,8 @@ export async function runAction(runId: string) {
     const found = await getContainer().paymentRuns.get(ctx.companyId, id(runId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That payment run does not exist.');
     const [create, approve, release] = await Promise.all([canPermission('payment_vouchers:create'), canPermission('payment_vouchers:approve'), canPermission('payment_vouchers:release')]);
-    return { ...found, today: businessDate(), me: ctx.actor.id, can: { create, approve, release } };
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'payments', control: 'payment_run_releaser_confirms', own: found.batch.releasedBy !== null && found.batch.releasedBy === ctx.actor.id, step: 'payment_run.confirm', documentId: found.batch.id });
+    return { ...found, today: businessDate(), me: ctx.actor.id, can: { create, approve, release }, separation };
   });
 }
 

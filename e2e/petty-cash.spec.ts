@@ -34,7 +34,7 @@ test.describe('petty cash', () => {
     await expect(page.getByRole('list', { name: 'Receipt pictures' }).getByText('receipt.jpg')).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
     await expect(page.getByText('Waiting for approval').first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You wrote this voucher, so another person has to approve it.')).toBeVisible();
+    await expect(page.getByText(/You wrote this voucher, so another person approves it\./)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
     invoiceTool('petty-approve', voucherId);

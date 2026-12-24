@@ -11,8 +11,10 @@ test.describe('who may approve a purchase order', () => {
     await gotoAdmin(page, '/admin/settings/purchases/approval', 'Approval');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
-    const box = page.getByRole('checkbox', { name: /may also approve it/ });
-    const save = page.getByRole('button', { name: 'Save' });
+    // The page also lists the company's other controls, with Save buttons and checkboxes of their own.
+    const form = page.getByRole('form', { name: 'Purchase approval' });
+    const box = form.getByRole('checkbox', { name: /may also approve it/ });
+    const save = form.getByRole('button', { name: 'Save' });
     await expect(save).toBeDisabled();
     const was = await box.isChecked();
     await expect(async () => {
@@ -23,10 +25,10 @@ test.describe('who may approve a purchase order', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
 
     await page.reload();
-    await expect(page.getByRole('checkbox', { name: /may also approve it/ })).toBeChecked({ checked: !was, timeout: 60_000 });
+    await expect(form.getByRole('checkbox', { name: /may also approve it/ })).toBeChecked({ checked: !was, timeout: 60_000 });
 
-    await page.getByRole('checkbox', { name: /may also approve it/ }).setChecked(was);
-    await page.getByRole('button', { name: 'Save' }).click();
+    await box.setChecked(was);
+    await save.click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   });
 });

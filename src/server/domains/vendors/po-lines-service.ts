@@ -305,7 +305,15 @@ export class PoLinesService {
     return { problems, resolved };
   }
 
-  private async write(tx: Tx, id: string, rows: { id: string; line: PoLineForm }[]): Promise<void> {
+  /** The size of each line's unit is looked up from the item's own units, never taken from what the screen sent: a line in the item's crate holds as many pieces as the item says. */
+  private async sized(tx: Tx, lines: PoLineForm[]): Promise<PoLineForm[]> {
+    const sizes = await this.orders.unitSizes(tx, lines);
+    return lines.map((l, i) => ({ ...l, unitSize: sizes[i] ?? '1' }));
+  }
+
+  private async write(tx: Tx, id: string, given: { id: string; line: PoLineForm }[]): Promise<void> {
+    const sized = await this.sized(tx, given.map((r) => r.line));
+    const rows = given.map((r, i) => ({ id: r.id, line: sized[i] ?? r.line }));
     for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
       const part = rows.slice(i, i + INSERT_CHUNK);
       const values = sql.join(
@@ -321,7 +329,8 @@ export class PoLinesService {
     }
   }
 
-  private async append(tx: Tx, id: string, lines: PoLineForm[]): Promise<void> {
+  private async append(tx: Tx, id: string, given: PoLineForm[]): Promise<void> {
+    const lines = await this.sized(tx, given);
     const [{ n } = { n: 0 }] = await tx.execute<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM purchase_order_lines WHERE po_id = ${id}::uuid`,
     );

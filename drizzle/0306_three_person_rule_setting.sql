@@ -1,0 +1,2 @@
+ALTER TABLE "vendor_settings" ALTER COLUMN "payment_three_eyes_above" SET DEFAULT '0';--> statement-breakpoint
+ALTER TABLE "vendor_settings" ADD COLUMN "writer_may_pay_vouchers" boolean DEFAULT false NOT NULL;

@@ -21,7 +21,7 @@ export interface FlowFacts {
   createdBy: string | null;
   inWorkflow: boolean;
   me: string | null;
-  can: { approve: boolean; release: boolean };
+  can: { approve: boolean; release: boolean; approveOwn?: boolean };
 }
 
 export function nextStepOf(f: FlowFacts): NextStep {
@@ -31,7 +31,7 @@ export function nextStepOf(f: FlowFacts): NextStep {
     case 'pending_approval':
       if (f.inWorkflow) return 'wait_workflow';
       if (!f.can.approve) return 'wait_permission_to_approve';
-      return f.me !== null && f.me === f.createdBy ? 'wait_other_approver' : 'approve';
+      return f.me !== null && f.me === f.createdBy && f.can.approveOwn !== true ? 'wait_other_approver' : 'approve';
     case 'approved':
       return f.can.release ? 'pay' : 'wait_payer';
     case 'paid':

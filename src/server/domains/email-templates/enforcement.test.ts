@@ -33,7 +33,7 @@ describe('every email is a template', () => {
   it('names only templates that exist', () => {
     const unknown: string[] = [];
     for (const f of files) {
-      if (f.file.startsWith(path.join('src', 'lib', 'email-templates')) || f.file.startsWith(path.join('src', 'server', 'domains', 'email-routing'))) continue;
+      if (f.file.startsWith(path.join('src', 'lib', 'email-templates')) || f.file.startsWith(path.join('src', 'server', 'domains', 'email-routing')) || f.file.startsWith(path.join('src', 'server', 'domains', 'controls'))) continue;
       for (const m of f.text.matchAll(/\bkey: '([a-z][a-z0-9_]*)'/g)) {
         const key = m[1] ?? '';
         // Only keys that look like an email template are checked; other code has its own `key` fields.

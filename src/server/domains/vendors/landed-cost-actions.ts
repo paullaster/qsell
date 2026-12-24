@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { separationOf } from '@/server/domains/controls/separation';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -41,7 +43,8 @@ export async function landedCostAction(landedId: string) {
     const found = await getContainer().landedCosts.get(ctx.companyId, id(landedId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That landed cost does not exist.');
     const [create, post] = await Promise.all([canPermission('landed_costs:create'), canPermission('landed_costs:post')]);
-    return { ...found, can: { create, post }, me: ctx.actor.id };
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'landed_cost_writer_posts', own: found.cost.createdBy !== null && found.cost.createdBy === ctx.actor.id, step: 'landed_cost.post', documentId: found.cost.id });
+    return { ...found, can: { create, post }, me: ctx.actor.id, separation };
   });
 }
 

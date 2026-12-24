@@ -1542,6 +1542,12 @@ export const PERMISSIONS = {
     category: 'Finance & Payments',
     description: 'Change the advance rules: limits, the staff advance account and the deadline to account for an expense advance',
   },
+  'controls:manage': {
+    resource: 'controls',
+    action: 'manage',
+    category: 'Finance & Payments',
+    description: 'Allow or require that the person who prepared a document may also approve, post, pay or confirm it, on each settings page',
+  },
   'rgn:read': {
     resource: 'rgn',
     action: 'read',
@@ -1583,6 +1589,12 @@ export const PERMISSIONS = {
     action: 'read',
     category: 'Vendor Management',
     description: 'See supplier invoices and their history',
+  },
+  'supplier_invoices:create': {
+    resource: 'supplier_invoices',
+    action: 'create',
+    category: 'Vendor Management',
+    description: 'Record a supplier invoice on a vendor’s behalf from the paper or file the vendor sent',
   },
   'supplier_invoices:process': {
     resource: 'supplier_invoices',
@@ -2009,6 +2021,12 @@ export const PERMISSIONS = {
     action: 'set_credentials',
     category: 'Finance & Payments',
     description: 'Enter or replace payment provider credentials',
+  },
+  'payment_providers:set_kcb_verification': {
+    resource: 'payment_providers',
+    action: 'set_kcb_verification',
+    category: 'Finance & Payments',
+    description: 'Choose whether KCB Buni payments are counted only after KCB or a bank statement confirms them, or on a valid signature from an allowed sender',
   },
   'payment_providers:enable': {
     resource: 'payment_providers',

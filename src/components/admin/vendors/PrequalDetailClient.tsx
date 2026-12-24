@@ -8,6 +8,7 @@ import { approveEntryAction, reinstateEntryAction, rejectEntryAction, reviseEntr
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import type { Choice } from '@/lib/payment-options';
+import { SeparationNote } from '@/components/ui/SeparationNote';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type View = Extract<Awaited<ReturnType<typeof prequalDetailAction>>, { ok: true }>['data'];
@@ -162,7 +163,7 @@ function Detail({ view }: { view: View }) {
                 <button type="button" className={dangerClass} disabled={busy} onClick={() => open('reject')}>Refuse…</button>
               </>
             ) : null}
-            {decidable && view.can.decide && !view.can.decideNow ? <p className="text-sm text-fg-muted">You evaluated this application, so someone else must decide it.</p> : null}
+            {decidable && view.can.decide ? <SeparationNote sep={view.separation} did="evaluated this application" verb="decide" className="text-sm text-fg-muted" /> : null}
             {(view.status === 'submitted' || view.status === 'in_review') && view.notNamed.evaluate ? <p className="text-sm text-fg-muted">Only the evaluators named for this category can take its applications: {view.named.evaluators.join(', ')}.</p> : null}
             {decidable && view.notNamed.decide ? <p className="text-sm text-fg-muted">Only the approvers named for this category can decide: {view.named.approvers.join(', ')}.</p> : null}
             {view.status === 'approved' && view.can.decide ? (

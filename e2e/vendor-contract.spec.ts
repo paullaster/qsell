@@ -26,7 +26,7 @@ test.describe('vendor contracts', () => {
     await page.getByLabel('Most to order 1').fill('10');
     await page.getByRole('button', { name: 'Send for approval' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Contract \(draft\)/, level: 2 }).or(page.getByRole('heading', { name: /^Contract /, level: 2 }))).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You wrote this contract, so another person has to approve it.')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/You wrote this contract, so another person approves it\./)).toBeVisible({ timeout: 60_000 });
     await noHorizontalScroll(page);
     const id = /contracts\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 

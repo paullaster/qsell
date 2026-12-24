@@ -22,13 +22,13 @@
 1. **Chart of accounts and posting groups** in Finance (the accounts payments are charged to, and each supplier's group).
 2. **Payment methods** for paying out (a bank transfer, a cheque or cash), each tied to a bank account (Finance > Bank & Cash).
 3. **Permissions** (Users & Access): *Payment vouchers: read, create, approve, release, reverse, on account, apply advance, manage terms, override duplicate*; for petty cash: *Petty cash: read, manage, create, approve, pay, reverse*.
-4. **Payment rules** (Finance > Payment Vouchers > Payment rules): withholding tax codes, accounts, tolerance.
+4. **Withholding tax codes** (Vendor Management > Withholding tax codes): the rate and what it is taken on; a vendor is given a code on its card. **Payment accounts** (Settings and Configuration > Vendors > Payment accounts): the accounts vendor payments are booked to and the largest leftover closed as tolerance. **Payment rules** (Settings and Configuration > Finance > Payment Voucher): who approves and pays.
 5. **Ordering rules** (Vendor Management > Ordering rules, under Payments to vendors): the value from which a payment needs three people, the value from which it needs a supporting document, and how many days count for a repeated payment.
 6. For a **supplier**: a bank account or M-Pesa destination that has passed its approval and waiting period.
 
 ## 3. Module architecture
 
-- **Finance > Payment Vouchers** (a hub): *Vouchers*, *Payment runs*, *Payment rules*.
+- **Finance > Payment Vouchers** (a hub): *Vouchers* and *Payment runs*. The payment rules are under Settings and Configuration > Finance > Payment Voucher.
 - **Petty Cash** (a hub in the main menu): *Floats* and *Cash-outs*.
 - A voucher pays one of: supplier invoices; an advance; a payment on account (a supplier); or lines charged to accounts (an employee, an authority, someone else); or a petty cash top-up (a float's custodian).
 - Upstream: supplier invoices and advances from Vendor Management, top-ups from Petty Cash. Downstream: the general ledger, the bank ledger (so bank statements can be matched), the supplier's account and statement, withholding certificates, the supplier's remittance email.
@@ -95,3 +95,29 @@
 6. Pay an employee reimbursement charged to an expense account; check the ledger entry and the bank statement match.
 7. Ask for a petty cash top-up; confirm its payment voucher appears; approve and pay it; confirm the float's cash is full. Reverse it and confirm the top-up waits again.
 8. Common mistakes: a payment method with no bank account; a supplier with no posting group; a bank account still inside its waiting period; users given *Approve* but not *Release*.
+
+**Who may approve a payment voucher.** Under Settings and Configuration > Finance > Payment Voucher, the box *The person who prepared a payment voucher may also approve it* is off by default, so another person approves every voucher. A business run by one person turns it on. Where an approval workflow covers payment vouchers, the workflow decides, and its step can allow self-approval too (*Let people approve their own requests*). Only people whose role may approve payments can approve either way.
+
+**Who pays a large payment.** Under Settings and Configuration > Finance > Payment Voucher the company enters the value from which a payment needs a third person to pay it. There is no built-in figure: 0, the starting point, means no payment needs a third person. A second box, *The person who prepared or approved a voucher may also pay it*, switches the rule off whatever the value. Where the company wants the release decided by named people, it adds an approval workflow for *Approved payment ready to be paid*: the approved voucher is then held until that workflow releases it, it appears in the Approvals inbox, and a refusal stops the payment (cancel the voucher or ask the approvers to reopen). Where no such workflow exists, the third person pays it, as the rule says.
+
+**Who may do both steps of other documents.** Every rule that says "someone else must do this step" can be relaxed by the company, for a business with only a few people. Each switch is on the settings page of its own concern and is recorded with who changed it and when (permission: change who may do both steps):
+- *Settings > Purchases > Approval*: change to an order, vendor contract, purchase requisition, return of goods to a vendor, stock return, landed cost charge, refund from a vendor, vendor application, vendor credit memo, supplier invoice, vendor bank change.
+- *Settings > Finance > Payment Voucher*: the payment run's confirmation, plus who prepares, approves and pays a voucher.
+- *Settings > Finance > Petty Cash*: petty cash voucher and float top-up.
+- *Settings > Finance > Refunds and credits*: customer refund approval, payment file and confirmation, credit adjustment.
+- *Settings > Inventory > Stock approvals*: stock count approval, first and second count of a line, stock transfer.
+Each of these steps is also a trigger in the approval module (Approval workflows, *New workflow*, then choose the situation): *Change to a sent purchase order*, *Vendor contract approved*, *Purchase requisition approved*, *Goods sent back to a vendor, posted*, *Stock returned to a vendor, posted*, *Freight, duty or other charge posted*, *Refund from a vendor booked*, *Vendor qualification decided*, *Vendor credit memo approved*, *Change of a vendor's bank account approved*, *Payment run confirmed as paid*, *Refund put in a payment file by the person who approved it*, *Refund payment file confirmed as paid*, *Stock count approved* and *Stock transfer approved*. Where a workflow covers a step, nobody carries it out on their own authority: the first attempt sends it to the approvers and says so, the request appears in the Approvals inbox, and once the approvers agree the step is carried out again, by whoever asks, and the approval is used once. A refusal sends nothing on; asking again starts a new request and keeps the refused one as history. Where no workflow covers a step, the switch on its settings page applies. The conditions a workflow can use are the amount (where the document has one), the branch and who asked. The petty cash voucher, supplier invoice, customer credit adjustment and refund payout were already workflow triggers, and a petty cash top-up is approved with its payment voucher. A second person counting a line again is a way of counting, not an approval, and stays a switch.
+
+
+## Who may take the next step on what they prepared
+
+For every document one person prepares and another takes on (a contract, a requisition, a return, a landed cost charge, a vendor refund, a prequalification decision, a credit memo, a bank change, a supplier invoice, a payment run, a refund payment file, a customer refund payout, a credit adjustment, a stock transfer, a stock count, a petty cash voucher), the screen shows one of four things, always the same answer the server will give:
+
+- **The button**, when the person did not prepare it, or the company has allowed the person who prepared it to take the step too (Settings, under the area the document belongs to), or an approval workflow covers the step (the first attempt asks the approvers and, once they agree, the step goes ahead).
+- **A note in place of the button**: "You wrote this contract, so another person approves it. To approve it yourself, turn that on under *Settings, Purchases, Approval*, or set up who approves it under *Approval workflows*." It names what the person did (and, for a supplier invoice, which of linking, checking and recording it applies). Both places are links.
+- **"Sent to the approvers"**, while the approvers decide in the Approvals inbox.
+- **"An approval workflow covers this, so it is decided in the Approvals inbox"**, for documents the workflow holds itself (a purchase order, a petty cash voucher, a supplier invoice, a payment voucher).
+
+A supplier invoice that was sent for approval before the workflow for supplier invoices existed is held by nothing: the screen offers **Send to the approvers**, which puts it in the approvers' inbox where a workflow applies to it, and says so where none does.
+
+Only staff accounts can be chosen as approvers, group members, someone's approver or their cover; a vendor's portal login or any account without a staff role is neither offered nor accepted.

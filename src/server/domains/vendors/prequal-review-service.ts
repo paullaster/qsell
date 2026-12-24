@@ -1,10 +1,13 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { consumeStep, gateStep, type StepVia } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categoryDocuments, categoryQuestions, prequalAnswers, prequalCategoryPeople, prequalEntries, prequalEvaluators, prequalScores, procurementCategories, reasonCodes, users, vendorDocumentTypes, vendorEvents, vendors, type PrequalStatus } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { passes, scoreTotals, validUntil } from '@/lib/prequalification';
 import { EXPIRING_DAYS, VIEW_STATUSES, type PrequalSort, type PrequalView } from '@/lib/prequal-register';
 import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
+import { refusalText } from '@/lib/separation';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorNotifier } from './notifier';
 import { heldDocumentTypes } from './prequal-service';
@@ -265,21 +268,23 @@ export class PrequalReviewService {
     });
   }
 
-  private async assertMayDecide(tx: Tx, ctx: FinanceContext, entryId: string, e: { status: PrequalStatus }, c: { id: string; fourEyes: boolean }): Promise<void> {
+  private async assertMayDecide(tx: Tx, ctx: FinanceContext, entryId: string, e: { status: PrequalStatus }, c: { id: string; fourEyes: boolean }, via: Exclude<StepVia, { state: 'waiting' }>): Promise<void> {
     if (e.status !== 'submitted' && e.status !== 'in_review') throw new FinanceError('NOT_SUBMITTED', 'This application is not waiting for a decision.');
     if (!(await this.onPanel(tx, c.id, ctx.actor.id, 'approver'))) throw new FinanceError('NOT_ON_PANEL', 'Only the approvers named for this category can decide its applications.');
     if (c.fourEyes) {
       const [mine] = await tx.select().from(prequalEvaluators).where(and(eq(prequalEvaluators.entryId, entryId), eq(prequalEvaluators.userId, ctx.actor.id ?? '')));
-      if (mine !== undefined) throw new FinanceError('FOUR_EYES', 'Someone who did not evaluate this application must decide it.');
+      if (mine !== undefined && via.state !== 'approved' && !(await isRelaxed(tx, ctx.companyId, 'prequal_evaluator_decides'))) throw new FinanceError('FOUR_EYES', refusalText('evaluated this application', 'decide', 'purchasing'));
     }
+    await consumeStep(tx, via, ctx.actor.id);
   }
 
   async approve(ctx: FinanceContext, entryId: string, conditions: Conditions, today: string): Promise<{ validUntil: string }> {
     const maxOrder = trimToNull(conditions.maxOrderValue);
     if (maxOrder !== null && !(Number.isFinite(Number(maxOrder)) && Number(maxOrder) > 0 && /^\d{1,12}(\.\d{1,2})?$/.test(maxOrder))) throw new FinanceError('INVALID', 'The largest order value is an amount above zero, like 2000000.');
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'prequal.decide', documentId: entryId, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     const done = await this.db.transaction(async (tx) => {
       const { e, c } = await this.lock(tx, ctx, entryId);
-      await this.assertMayDecide(tx, ctx, entryId, e, c);
+      await this.assertMayDecide(tx, ctx, entryId, e, c, via);
       const [questions, scores, docs, held] = await Promise.all([
         tx.select().from(categoryQuestions).where(eq(categoryQuestions.categoryId, c.id)),
         tx.select().from(prequalScores).where(eq(prequalScores.entryId, entryId)),
@@ -303,9 +308,10 @@ export class PrequalReviewService {
   async reject(ctx: FinanceContext, entryId: string, reason: { code: string; text?: string | null }): Promise<void> {
     await this.ensureReasons(ctx.companyId);
     const checked = await this.reasons.require(ctx.companyId, reason, PREQUAL_DECISION);
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'prequal.decide', documentId: entryId, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     const done = await this.db.transaction(async (tx) => {
       const { e, c } = await this.lock(tx, ctx, entryId);
-      await this.assertMayDecide(tx, ctx, entryId, e, c);
+      await this.assertMayDecide(tx, ctx, entryId, e, c, via);
       await tx.update(prequalEntries).set({ status: 'rejected', decidedAt: new Date(), decidedBy: ctx.actor.id, reasonCode: checked.code, decisionComment: checked.text, updatedAt: new Date() }).where(eq(prequalEntries.id, entryId));
       await this.event(tx, ctx, e.vendorId, 'prequalification_rejected', e.status, 'rejected', { reasonCode: checked.code, reasonText: checked.text, data: { entryId, category: c.name } });
       return { vendorId: e.vendorId, name: c.name };
@@ -318,9 +324,10 @@ export class PrequalReviewService {
     if (!has(text)) throw new FinanceError('NOTE_REQUIRED', 'Say what the vendor must change.');
     const due = trimToNull(dueDate);
     if (due !== null && !/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new FinanceError('INVALID', 'Use a due date like 2026-12-31, or leave it empty.');
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'prequal.decide', documentId: entryId, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     const done = await this.db.transaction(async (tx) => {
       const { e, c } = await this.lock(tx, ctx, entryId);
-      await this.assertMayDecide(tx, ctx, entryId, e, c);
+      await this.assertMayDecide(tx, ctx, entryId, e, c, via);
       await tx.update(prequalEntries).set({ status: 'revision_requested', decidedAt: new Date(), decidedBy: ctx.actor.id, decisionComment: text.slice(0, 1000), revisionDue: due, updatedAt: new Date() }).where(eq(prequalEntries.id, entryId));
       await this.event(tx, ctx, e.vendorId, 'prequalification_revision_requested', e.status, 'revision_requested', { reasonText: text.slice(0, 1000), data: { entryId, category: c.name, due } });
       return { vendorId: e.vendorId, name: c.name };

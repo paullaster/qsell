@@ -139,7 +139,7 @@ describe.skipIf(!has(url))('stock count actions (database)', () => {
       await ok(a.submitStockCountAction(id));
       expect(await detail(id)).toMatchObject({ varianceValue: 90, needsApproval: true });
       expect(await words(a.postStockCountAction(id))).toContain('more than can be posted without a second person');
-      expect(await words(a.approveStockCountAction(id))).toContain('did not take part');
+      expect(await words(a.approveStockCountAction(id))).toContain('took part in this count');
       asUser = 'user-b';
       await ok(a.approveStockCountAction(id));
       expect((await detail(id)).state).toBe('approved');

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import { cancelRefundAction, postRefundAction, reverseRefundAction, type refundAction } from '@/server/domains/vendors/refund-actions';
 import { REFUND_STATUS } from '@/lib/vendor-refund';
+import { SeparationNote } from '@/components/ui/SeparationNote';
+import { separationState } from '@/lib/separation';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -39,7 +41,6 @@ function View({ data }: { data: Data }) {
       router.refresh();
     }
   };
-  const iAsked = data.me !== null && data.me === r.createdBy;
   return (
     <div className="w-full space-y-5">
       <PageHeader title={`Refund ${r.number ?? '(not booked yet)'}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip><span>{data.vendor}</span></span>} actions={<Link href="/admin/vendors/refunds" className={buttonClass}>All refunds</Link>} />
@@ -58,7 +59,8 @@ function View({ data }: { data: Data }) {
       </section>
       {r.status === 'pending' && data.can.post ? (
         <section className={`${cardClass} space-y-3`} aria-label="Book the refund">
-          {iAsked ? <p className="text-xs text-amber-700">You asked for this refund, so another person has to book it.</p> : (
+          <SeparationNote sep={data.separation} did="asked for this refund" verb="book" />
+          {separationState(data.separation) !== 'button' ? null : (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field id={`${uid}-ref`} label="Reference of the transfer or receipt"><input id={`${uid}-ref`} value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} className={fieldClass} autoComplete="off" /></Field>

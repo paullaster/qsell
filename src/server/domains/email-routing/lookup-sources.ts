@@ -5,6 +5,7 @@ import { getContainer } from '@/server/di/container';
 import { acceptFilters, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import { SOURCE_KINDS, type SourceKind } from './email-routes';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 
@@ -30,7 +31,7 @@ const staffList = (key: string, permission: PermissionKey) => tableSource({
   select: { email: users.email },
   scope: ({ filters }) => {
     acceptFilters(filters, {});
-    return [ne(users.role, 'customer'), and(eq(users.status, 'active'), eq(users.isActive, true)) ?? eq(users.status, 'active')];
+    return [ACTIVE_STAFF_ACCOUNT];
   },
   toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
 });

@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic';
 /** The address payments started before the payment engine were given. It leads to the same place as the new one. */
 async function handle(req: Request, params: Promise<{ token: string }>) {
   const { token } = await params;
-  const input = await readIngest(req);
-  return reply(await getContainer().paymentEngine.ingestAttemptCallback({ ...input, token }));
+  const input = await readIngest(req, 'jenga');
+  return await reply(await getContainer().paymentEngine.ingestAttemptCallback({ ...input, token }), input);
 }
 
 export const POST = (req: Request, ctx: { params: Promise<{ token: string }> }) => handle(req, ctx.params);

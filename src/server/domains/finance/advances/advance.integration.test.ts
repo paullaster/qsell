@@ -38,7 +38,7 @@ describe.skipIf(!has(url))('advance payments (database)', () => {
 
   async function person(name?: string) {
     seq += 1;
-    const [u] = await db.insert(schema.users).values({ email: `adv${String(seq)}.${run}@example.test`, passwordHash: 'x', name: name ?? `Staff ${String(seq)} ${run}`, role: 'staff' }).returning();
+    const [u] = await db.insert(schema.users).values({ email: `adv${String(seq)}.${run}@example.test`, passwordHash: 'x', name: name ?? `Staff ${String(seq)} ${run}`, role: 'manager' }).returning();
     return required(u).id;
   }
   const form = (payeeRef: string, over: Record<string, string> = {}) => ({ kind: 'expense' as const, payeeRef, amount: '10000', reason: 'Travel to the Mombasa depot', dueDate: '', instalments: '', ...over });
@@ -118,6 +118,21 @@ describe.skipIf(!has(url))('advance payments (database)', () => {
     expect(await codeOf(c.advanceDocs.approve(as('writer'), made.id))).toBe('FOUR_EYES');
     await c.advanceDocs.approve(as('boss'), made.id);
     expect(await codeOf(c.advanceDocs.approve(as('boss2'), made.id))).toBe('NOT_PENDING');
+  });
+
+  it('is approved by its writer only when the company allows that', async () => {
+    const made = await c.advanceDocs.saveStaffDraft(as('writer'), null, form(await person()));
+    await c.advanceDocs.submit(as('writer'), made.id);
+    expect(await codeOf(c.advanceDocs.approve(as('writer'), made.id))).toBe('FOUR_EYES');
+    const rules = await c.advanceDocs.rules(companyId);
+    const save = async (writerMayApprove: boolean) => await c.advanceDocs.saveRules(as('boss'), { accountId: rules.accountId, salaryLimit: rules.salaryLimit, expenseLimit: rules.expenseLimit, retireDays: rules.retireDays, blockDays: rules.blockDays, approvalMode: rules.approvalMode, writerMayApprove, prepaidAccountId: rules.prepaidAccountId, capitalAccountId: rules.capitalAccountId });
+    await save(true);
+    try {
+      await c.advanceDocs.approve(as('writer'), made.id);
+      expect((await c.advanceDocs.rules(companyId)).writerMayApprove).toBe(true);
+    } finally {
+      await save(false);
+    }
   });
 
   it('sent back needs a reason and returns to draft for the writer', async () => {

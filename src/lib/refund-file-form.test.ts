@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PICK, confirmProblem, fileProblem, itemTone, itemWords, ownApprovals, pickedTotal, toggleAll, toggleOne, type Candidate } from './refund-file-form';
+import type { Separation } from './separation';
+import { MAX_PICK, confirmProblem, fileProblem, itemTone, itemWords, blockedPicks, pickedTotal, toggleAll, toggleOne, type Candidate } from './refund-file-form';
 
+const none: Separation = { own: false, allowed: false, workflow: 'none', concern: 'receivables' };
 const rows: Candidate[] = [
-  { id: 'a', amount: '580.00', approvedBy: 'u1' },
-  { id: 'b', amount: '120.50', approvedBy: null },
-  { id: 'c', amount: '0.05', approvedBy: 'u2' },
+  { id: 'a', amount: '580.00', approvedBy: 'u1', separation: none },
+  { id: 'b', amount: '120.50', approvedBy: null, separation: none },
+  { id: 'c', amount: '0.05', approvedBy: 'u2', separation: none },
 ];
 
 describe('choosing refunds for a file', () => {
@@ -13,9 +15,13 @@ describe('choosing refunds for a file', () => {
     expect(pickedTotal(rows, new Set())).toBe('0.00');
   });
 
-  it('warns about refunds the person approved themselves', () => {
-    expect(ownApprovals(rows, new Set(['a', 'c']), 'u1')).toEqual(['a']);
-    expect(ownApprovals(rows, new Set(['a']), null)).toEqual([]);
+  it('warns about refunds the person approved themselves, unless the company allows it or a workflow decides', () => {
+    const sep = (over: Partial<Separation> = {}): Separation => ({ own: false, allowed: false, workflow: 'none', concern: 'receivables', ...over });
+    const marked = rows.map((r) => ({ ...r, separation: sep({ own: r.id === 'a' }) }));
+    expect(blockedPicks(marked, new Set(['a', 'c']))).toEqual({ blocked: ['a'], waiting: [] });
+    expect(blockedPicks(marked.map((r) => ({ ...r, separation: sep({ own: r.id === 'a', allowed: true }) })), new Set(['a']))).toEqual({ blocked: [], waiting: [] });
+    expect(blockedPicks(marked.map((r) => ({ ...r, separation: sep({ own: r.id === 'a', workflow: 'covered' }) })), new Set(['a']))).toEqual({ blocked: [], waiting: [] });
+    expect(blockedPicks(marked.map((r) => ({ ...r, separation: sep({ workflow: 'waiting' }) })), new Set(['b']))).toEqual({ blocked: [], waiting: ['b'] });
   });
 
   it('ticks and clears without touching the set it was given', () => {
@@ -29,7 +35,7 @@ describe('choosing refunds for a file', () => {
   });
 
   it('never ticks more than a file can hold', () => {
-    const many: Candidate[] = Array.from({ length: MAX_PICK + 20 }, (_, i) => ({ id: String(i), amount: '1.00', approvedBy: null }));
+    const many: Candidate[] = Array.from({ length: MAX_PICK + 20 }, (_, i) => ({ id: String(i), amount: '1.00', approvedBy: null, separation: none }));
     expect(toggleAll(many, new Set()).size).toBe(MAX_PICK);
   });
 });

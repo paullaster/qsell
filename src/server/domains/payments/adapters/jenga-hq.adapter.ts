@@ -1,3 +1,4 @@
+import { auditedFetch } from '@/server/kernel/call-audit';
 import { createSign } from 'node:crypto';
 import {
   probeConnection,
@@ -54,7 +55,7 @@ export class JengaHqAdapter implements PaymentPort {
   }
 
   private async authenticate(apiBaseUrl: string, creds: JengaHqCredentials): Promise<string> {
-    const res = await fetch(`${apiBaseUrl}/authentication/api/v3/authenticate/merchant`, {
+    const res = await auditedFetch({ provider: 'jenga', operation: 'authenticate' }, `${apiBaseUrl}/authentication/api/v3/authenticate/merchant`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -117,7 +118,7 @@ export class JengaHqAdapter implements PaymentPort {
         },
       };
 
-      const res = await fetch(`${apiBaseUrl}${path}`, {
+      const res = await auditedFetch({ provider: 'jenga', operation: 'request' }, `${apiBaseUrl}${path}`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

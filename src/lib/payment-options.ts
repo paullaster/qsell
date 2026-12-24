@@ -35,6 +35,11 @@ export const ALLOCATION_MODES: readonly Choice[] = [
   { id: 'by_customer_number', label: 'Put it on the customer whose number was given' },
 ];
 
+export const KCB_VERIFICATION_MODES: readonly Choice[] = [
+  { id: 'confirmed_only', label: 'Only after KCB or a bank statement confirms it' },
+  { id: 'signature_and_ip', label: 'When the signature is valid and the sender is on the allowed list' },
+];
+
 export const SIGNATURE_ALGORITHMS: readonly Choice[] = [
   { id: 'RSA-SHA256', label: 'RSA with SHA-256' },
   { id: 'RSA-SHA512', label: 'RSA with SHA-512' },

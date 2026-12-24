@@ -47,7 +47,7 @@ export class RgnService {
     private readonly files?: VendorFileStore,
   ) {}
 
-  private async lock(tx: Tx, companyId: string, id: string): Promise<RgnRow> {
+  async lock(tx: Tx, companyId: string, id: string): Promise<RgnRow> {
     const [r] = await tx.select().from(rgns).where(and(eq(rgns.companyId, companyId), eq(rgns.id, id))).for('update');
     if (r === undefined) throw new FinanceError('NOT_FOUND', 'That received goods note does not exist.');
     return r;
@@ -171,7 +171,7 @@ export class RgnService {
   }
 
   /** A place goods can be received into: the company's own, in use, and not a transit place. */
-  private async checkLocation(db: Tx | DrizzleDb, companyId: string, locationId: string): Promise<void> {
+  async checkLocation(db: Tx | DrizzleDb, companyId: string, locationId: string): Promise<void> {
     const [l] = await db.select({ id: stockLocations.id }).from(stockLocations).where(and(eq(stockLocations.id, locationId), eq(stockLocations.companyId, companyId), eq(stockLocations.isActive, true), sql`${stockLocations.kind} <> 'transit'`));
     if (l === undefined) throw new FinanceError('INVALID', 'Choose a place that is in use to receive the goods into.');
   }
@@ -180,7 +180,7 @@ export class RgnService {
    * Where the goods of a note go, as the per-location ledger needs it: the place on the note, else the company's receiving place, else
    * the default location. Null when the per-location ledger is not on, because then goods are counted for the item as a whole.
    */
-  private async placeOf(db: Tx | DrizzleDb, companyId: string, given: string | null): Promise<{ id: string; binMode: string } | null> {
+  async placeOf(db: Tx | DrizzleDb, companyId: string, given: string | null): Promise<{ id: string; binMode: string } | null> {
     const [r] = [
       ...(await db.execute<{ ledger: boolean; id: string | null; bin_mode: string | null }>(sql`
         WITH pick AS (
@@ -227,6 +227,16 @@ export class RgnService {
     };
   }
 
+  /** The order a note is written against, its receiving rules and the usual place: everything a note needs except its lines, which are read a page at a time. */
+  async orderHead(companyId: string, poId: string) {
+    const [po] = await this.db.select().from(purchaseOrders).where(and(eq(purchaseOrders.companyId, companyId), eq(purchaseOrders.id, poId)));
+    if (po === undefined) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
+    const settings = await this.settings(companyId);
+    const place = await this.placeOf(this.db, companyId, null);
+    const [open] = await this.db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM purchase_order_lines WHERE po_id = ${poId}::uuid AND (quantity - cancelled_quantity - received_quantity) > 0`);
+    return { po, settings, place: place === null ? null : { id: place.id, binMode: place.binMode }, openLines: open?.n ?? 0 };
+  }
+
   /** What is still to come on an order, line by line: the starting point of a new note. */
   async outstanding(companyId: string, poId: string) {
     const [po] = await this.db.select().from(purchaseOrders).where(and(eq(purchaseOrders.companyId, companyId), eq(purchaseOrders.id, poId)));
@@ -263,7 +273,7 @@ export class RgnService {
    * What each line comes to in the item's own unit, once the unit it was counted in is looked up (never taken from the screen), and
    * whether the quantity fits that unit. Also checks the bin: it must be a bin of the place the goods go into.
    */
-  private async countedLines(tx: Tx, companyId: string, kept: RgnLineForm[], orderLines: { id: string; productId: string | null; description: string; unitSize: string }[], given: string | null) {
+  async countedLines(tx: Tx, companyId: string, kept: RgnLineForm[], orderLines: { id: string; productId: string | null; description: string; unitSize: string }[], given: string | null) {
     const settings = await this.settings(companyId, tx);
     const productIds = [...new Set(orderLines.flatMap((o) => (o.productId === null ? [] : [o.productId])))];
     const items = productIds.length === 0 ? [] : await tx.select({ id: products.id, baseUnitId: products.baseUnitId, unit: unitsOfMeasure.name, decimals: unitsOfMeasure.decimals }).from(products).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(inArray(products.id, productIds));
@@ -328,7 +338,7 @@ export class RgnService {
   }
 
   /** The units each item may be counted in at the dock: its own unit first, then the others it is kept in. Empty when other units are off. */
-  private async unitsOf(productIds: string[], otherUnits: boolean): Promise<Map<string, { id: string; name: string; size: string }[]>> {
+  async unitsOf(productIds: string[], otherUnits: boolean): Promise<Map<string, { id: string; name: string; size: string }[]>> {
     const out = new Map<string, { id: string; name: string; size: string }[]>();
     if (!otherUnits || productIds.length === 0) return out;
     const own = await this.db.select({ productId: products.id, id: unitsOfMeasure.id, name: unitsOfMeasure.name }).from(products).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(inArray(products.id, productIds));
@@ -405,12 +415,56 @@ export class RgnService {
     });
   }
 
+  /** Writes (id null) or rewrites a draft note's header and charges, never its lines: those are counted and saved a page at a time by the lines service. */
+  async saveHeader(ctx: FinanceContext, id: string | null, poId: string, header: RgnHeaderForm, groupId: string | null = null, charges: LandedCostForm[] = []): Promise<{ id: string }> {
+    const first = Object.values(checkRgnHeader(header))[0];
+    if (has(first)) throw new FinanceError('INVALID', first);
+    if (charges.length > 20) throw new FinanceError('INVALID', 'A delivery can list at most 20 charges.');
+    for (const [n, ch] of charges.entries()) {
+      const bad = Object.values(checkLandedCost(ch))[0];
+      if (has(bad)) throw new FinanceError('INVALID', `Charge ${String(n + 1)}: ${bad}`);
+    }
+    if (new Set(charges.map((ch) => `${ch.kind}|${ch.reference.trim().toLowerCase()}`)).size !== charges.length) throw new FinanceError('INVALID', 'The same charge, with the same reference, is listed twice.');
+    return await this.db.transaction(async (tx) => {
+      const [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.companyId, ctx.companyId), eq(purchaseOrders.id, poId)));
+      if (po === undefined) throw new FinanceError('NOT_FOUND', 'That purchase order does not exist.');
+      if (!RECEIVABLE.includes(po.status)) throw new FinanceError('NOT_RECEIVABLE', 'Goods are received against an order that has been sent to the vendor and is not finished or cancelled.');
+      const given = has(header.locationId) ? header.locationId : null;
+      if (given !== null) await this.checkLocation(tx, ctx.companyId, given);
+      const values = { receivedDate: header.receivedDate, deliveryNoteNo: header.deliveryNoteNo.trim(), vehicle: trimToNull(header.vehicle), notes: trimToNull(header.notes), temperatureC: trimToNull(header.temperatureC) === null ? null : Number(header.temperatureC).toFixed(1), sealNo: trimToNull(header.sealNo), locationId: given, updatedAt: new Date() };
+      let rgnId: string;
+      if (id === null) {
+        let group: string | null = null;
+        if (groupId !== null) {
+          const [root] = await tx.select({ id: rgns.id, vendorId: rgns.vendorId, groupId: rgns.groupId }).from(rgns).where(and(eq(rgns.companyId, ctx.companyId), eq(rgns.id, groupId)));
+          if (root?.vendorId !== po.vendorId) throw new FinanceError('INVALID', 'That delivery is not from this order’s vendor.');
+          group = root.groupId ?? root.id;
+          if (root.groupId === null) await tx.update(rgns).set({ groupId: root.id }).where(eq(rgns.id, root.id));
+        }
+        const [made] = await tx.insert(rgns).values({ companyId: ctx.companyId, poId, vendorId: po.vendorId, groupId: group, receivedBy: ctx.actor.id, createdBy: ctx.actor.id, ...values }).returning({ id: rgns.id });
+        if (made === undefined) throw new FinanceError('NOT_SAVED', 'The note could not be saved.');
+        rgnId = made.id;
+      } else {
+        const r = await this.lock(tx, ctx.companyId, id);
+        if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be edited. A posted note is reversed.');
+        if (r.poId !== poId) throw new FinanceError('INVALID', 'A note stays with its order.');
+        await tx.update(rgns).set(values).where(eq(rgns.id, id));
+        // Bins belong to a place: goods going into another place have none chosen yet.
+        if ((r.locationId ?? null) !== given) await tx.update(rgnLines).set({ binId: null }).where(eq(rgnLines.rgnId, id));
+        rgnId = id;
+      }
+      await tx.delete(rgnCharges).where(eq(rgnCharges.rgnId, rgnId));
+      if (charges.length > 0) await tx.insert(rgnCharges).values(charges.map((ch, n) => ({ rgnId, kind: ch.kind, description: ch.description.trim(), reference: ch.reference.trim(), amount: Number(ch.amount).toFixed(2), method: ch.method, position: n })));
+      return { id: rgnId };
+    });
+  }
+
   /**
    * The stamp ranges written on lines, checked: each is a real range, together they are no more than the goods accepted, none
    * shares a serial number with another, and none is already on another note. Serialised for the company so two receivers cannot
    * both take the same range.
    */
-  private async checkStamps(tx: Tx, companyId: string, kept: RgnLineForm[], counted: Map<string, { delivered: string; rejected: string }>): Promise<Map<string, CheckedRange[]>> {
+  async checkStamps(tx: Tx, companyId: string, kept: RgnLineForm[], counted: Map<string, { delivered: string; rejected: string }>): Promise<Map<string, CheckedRange[]>> {
     const out = new Map<string, CheckedRange[]>();
     const all: { poLineId: string; range: CheckedRange }[] = [];
     for (const l of kept) {
@@ -704,7 +758,7 @@ export class RgnService {
   }
 
   /** What each product's rules come to for one vendor: the extra allowed over the order, and the days of life it must have left. */
-  private async figuresFor(db: Tx | DrizzleDb, companyId: string, vendorId: string, productIds: string[]) {
+  async figuresFor(db: Tx | DrizzleDb, companyId: string, vendorId: string, productIds: string[]) {
     const settings = await this.settings(companyId, db);
     const company = { overPercent: await this.toleranceOf(db, companyId), minShelfLifeDays: settings.minShelfLifeDays };
     const rules = (await db.select().from(receivingRules).where(eq(receivingRules.companyId, companyId))).map((r) => ({ vendorId: r.vendorId, categoryId: r.categoryId, overPercent: r.overPercent === null ? null : Number(r.overPercent), minShelfLifeDays: r.minShelfLifeDays }));
@@ -722,6 +776,7 @@ export class RgnService {
       const [v] = await tx.select({ block: vendors.block, status: vendors.status }).from(vendors).where(eq(vendors.id, r.vendorId));
       if (v?.block === 'all') throw new FinanceError('VENDOR_BLOCKED', 'This vendor is blocked from everything, so goods cannot be received from it.');
       const lines = await tx.select().from(rgnLines).where(eq(rgnLines.rgnId, id));
+      if (lines.length === 0) throw new FinanceError('NOTHING_COUNTED', 'Nothing has been counted on this note. Count what arrived before posting it.');
       const poLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, r.poId)).for('update');
       const { of: figuresOf, settings } = await this.figuresFor(tx, ctx.companyId, r.vendorId, [...new Set(poLines.flatMap((x) => (x.productId === null ? [] : [x.productId])))]);
       if (approving && settings.approverMustDiffer && r.submittedBy !== null && r.submittedBy === ctx.actor.id) throw new FinanceError('SAME_PERSON', 'A second person has to agree to this note, not the one who handed it in.');

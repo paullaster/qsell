@@ -2122,6 +2122,55 @@
       "when": 1797770442682,
       "tag": "0302_staff_payment_use",
       "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1797843902394,
+      "tag": "0303_call_audit_exact",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1797843903394,
+      "tag": "0304_approver_by_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1797843904394,
+      "tag": "0305_writer_may_approve_vouchers_advances",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1797843905394,
+      "tag": "0306_three_person_rule_setting",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1797843906394,
+      "tag": "0307_company_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1797843907394,
+      "tag": "0308_approval_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1797937709857,
+      "tag": "0309_staff_entered_invoices",
+      "breakpoints": true
     }
   ]
 }

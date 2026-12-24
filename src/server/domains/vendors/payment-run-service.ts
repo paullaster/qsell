@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -261,11 +263,13 @@ export class PaymentRunService {
     const reference = trimToNull(input.reference);
     if (!has(reference)) throw new FinanceError('REFERENCE_REQUIRED', 'Enter the reference of the payment: the bank’s batch number or, for cheques, a note of the cheque run.');
     const paid: PaidResult[] = [];
+    const via = await gateStep(this.db, { companyId: ctx.companyId, step: 'payment_run.confirm', documentId: id, actorId: ctx.actor.id }, (m) => new FinanceError('WAITING_APPROVAL', m));
     await this.db.transaction(async (tx) => {
       const b = await this.lock(tx, ctx.companyId, id);
       if (b.status !== 'released') throw new FinanceError('WRONG_STATE', 'Only a released run can be confirmed as paid.');
-      const refusal = confirmRefusal(ctx.actor.id ?? '', b.releasedBy);
+      const refusal = via.state === 'approved' || (await isRelaxed(tx, ctx.companyId, 'payment_run_releaser_confirms')) ? null : confirmRefusal(ctx.actor.id ?? '', b.releasedBy);
       if (refusal !== null) throw new FinanceError('SAME_PERSON', refusal);
+      await consumeStep(tx, via, ctx.actor.id);
       for (const v of await this.vouchersOf(tx, id)) {
         paid.push(await this.payments.payIn(tx, ctx, v.id, { reference: `${reference} / ${v.chequeNo ?? v.number ?? ''}`, paidOn: input.paidOn }, now));
       }

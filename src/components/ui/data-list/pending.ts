@@ -68,7 +68,6 @@ export const LISTS_NOT_YET_ON_DATALIST: readonly string[] = [
   'src/components/admin/van-sales/RoutesClient.tsx',
   'src/components/admin/van-sales/VansClient.tsx',
   'src/components/admin/vendors/CreditQueueClient.tsx',
-  'src/components/admin/vendors/InvoiceQueueClient.tsx',
   'src/components/admin/vendors/ReceiveStartClient.tsx',
   'src/components/admin/vendors/ReceivingRegistersClient.tsx',
   'src/components/admin/vendors/RefundListClient.tsx',

@@ -1,14 +1,15 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { RETURN_REASONS } from '@/lib/purchase-return';
 import { LANDED_KINDS, LANDED_METHODS } from '@/lib/landed-cost';
 import { SOURCE_WORDS } from '@/lib/vendor-scorecard';
-import { cities, countries, regions, towns, branches, currencies, bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
+import { cities, countries, regions, towns, branches, currencies, bankAccounts, categories, glAccounts, paymentMethods, pettyCashFloats, purchaseInvoices, receivingReasons, users, procurementCategories, products, purchaseOrders, reasonCodes, taxCategories, unitsOfMeasure, vendors, withholdingCodes } from '@/server/db/drizzle/schema';
 import { VENDOR_STATUS, VENDOR_TYPES } from '@/lib/vendor-forms';
 import { QUESTION_KINDS, STATUS_WORDS } from '@/lib/prequalification';
 import { RFQ_STATUS } from '@/lib/rfq';
 import { PO_STATUS } from '@/lib/purchase-order';
 import { PO_SORTS } from '@/lib/po-register';
+import { INVOICE_SORTS } from '@/lib/supplier-invoice-register';
 import { FLOAT_SORTS, FLOAT_STATES } from '@/lib/petty-float-register';
 import { VOUCHER_KINDS, VOUCHER_SORTS } from '@/lib/petty-voucher-register';
 import { PETTY_STATUS } from '@/lib/petty-cash';
@@ -22,6 +23,7 @@ import { CONTACT_ROLES, DESTINATION_KINDS, ID_TYPES, TURNOVER_BANDS } from '@/li
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { unitsOfItem } from './po-units';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const joinText = (parts: unknown[]): string | null => {
@@ -365,6 +367,20 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       return [eq(branches.companyId, companyId), eq(branches.isActive, true)];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
+  }),
+  tableSource({
+    key: 'invoice-register-currencies',
+    permission: 'supplier_invoices:read',
+    table: currencies,
+    id: currencies.code,
+    label: currencies.code,
+    searchColumns: [currencies.code, currencies.name],
+    select: { name: currencies.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(currencies.isEnabled, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
   }),
   tableSource({
     key: 'po-register-currencies',
@@ -721,12 +737,49 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
       return INVOICE_REASONS.map((r) => ({ id: r.code, label: r.label, description: null }));
     },
   }),
+  /** Orders a staff member can record a vendor's invoice against: sent to the vendor and not yet fully invoiced or finished. The vendor is shown beside each. */
+  tableSource({
+    key: 'invoice-entry-orders',
+    permission: 'supplier_invoices:create',
+    table: purchaseOrders,
+    id: purchaseOrders.id,
+    label: purchaseOrders.number,
+    searchColumns: [purchaseOrders.number],
+    select: { vendor: sql`(SELECT v.legal_name FROM vendors v WHERE v.id = ${purchaseOrders.vendorId})`, currency: purchaseOrders.currency, total: purchaseOrders.total },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(purchaseOrders.companyId, companyId), inArray(purchaseOrders.status, ['sent', 'confirmed', 'partially_received', 'received', 'partially_invoiced']), sql`${purchaseOrders.number} IS NOT NULL`];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.vendor, `${text(row.currency)} ${text(row.total)}`]), badge: null }),
+  }),
+  staticSource({
+    key: 'invoice-sorts',
+    permission: 'supplier_invoices:read',
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(INVOICE_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  }),
+  tableSource({
+    key: 'invoice-register-vendors',
+    permission: 'supplier_invoices:read',
+    table: vendors,
+    id: vendors.id,
+    label: vendors.legalName,
+    searchColumns: [vendors.legalName, vendors.tradingName, vendors.number],
+    select: { number: vendors.number },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(vendors.companyId, companyId)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.number]), badge: null }),
+  }),
   staticSource({
     key: 'invoice-states',
     permission: 'supplier_invoices:read',
     items: ({ filters }) => {
       acceptFilters(filters, {});
-      return Object.entries(INVOICE_STATE).filter(([id]) => id !== 'draft').map(([id, v]) => ({ id, label: v.label, description: null }));
+      return Object.entries(INVOICE_STATE).map(([id, v]) => ({ id, label: v.label, description: null }));
     },
   }),
   /** Accounts a line of a supplier invoice that is not stock can be booked to: open, postable by hand. */
@@ -910,7 +963,7 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     select: { email: users.email },
     scope: ({ filters }) => {
       acceptFilters(filters, {});
-      return [ne(users.role, 'customer'), ne(users.role, 'vendor'), eq(users.status, 'active')];
+      return [ACTIVE_STAFF_ACCOUNT];
     },
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.email), badge: null }),
   }),

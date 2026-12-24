@@ -54,17 +54,41 @@ describe.skipIf(url === '')('approval settings (database)', () => {
     clerk = await user(`${tag} Clerk`);
     await user(`${tag} Customer`, { role: 'customer' });
     await user(`${tag} Suspended`, { status: 'suspended' });
+    // Accounts that are not staff are never offered as someone who approves: a vendor's portal login, a role that is not a back-office role, a role nobody defined, and a staff account switched off.
+    await db.insert(schema.roles).values({ key: `${tag}-plain`, name: `${tag} plain role`, isStaff: false }).onConflictDoNothing();
+    await user(`${tag} Vendor`, { role: 'vendor' });
+    await user(`${tag} Plain role`, { role: `${tag}-plain` });
+    await user(`${tag} Ghost role`, { role: `ghost-${tag}` });
+    await user(`${tag} Switched off`, { isActive: false });
     customerId = randomUUID();
   });
 
   describe('the pickers', () => {
-    it('offer staff who can approve: not customers, not suspended people, never the excluded one', async () => {
+    it('offer staff who can approve: not customers, not a vendor’s login, not an account without a staff role, not suspended or switched-off people, never the excluded one', async () => {
       const found = await search('approval-users', { query: tag });
       expect(found.options.map((o) => o.label).sort()).toEqual([`${tag} Boss`, `${tag} Clerk`]);
       expect(found.options[0]?.description).toMatch(/@approvals-settings\.test$/);
       const without = await search('approval-users', { query: tag, filters: { exclude: boss } });
       expect(without.options.map((o) => o.id)).toEqual([clerk]);
       await expect(search('approval-users', { filters: { exclude: 'nope' } })).rejects.toThrow();
+    });
+
+    it('refuse, when saved, a vendor’s login or any account that is not staff as an approver, a member of a group, or someone’s approver or cover', async () => {
+      const vendor = await user(`${tag} Vendor login`, { role: 'vendor' });
+      const code = async (p: Promise<unknown>): Promise<string> => {
+        try {
+          await p;
+          return 'OK';
+        } catch (e) {
+          return (e as { code?: string }).code ?? 'OTHER';
+        }
+      };
+      expect(await code(c.approvalConfig.saveProfile(companyId, { userId: vendor, limits: [] }, actor, reason))).toBe('INVALID_PROFILE');
+      expect(await code(c.approvalConfig.saveProfile(companyId, { userId: clerk, approverUserId: vendor, limits: [] }, actor, reason))).toBe('INVALID_PROFILE');
+      expect(await code(c.approvalConfig.saveProfile(companyId, { userId: clerk, substituteUserId: vendor, limits: [] }, actor, reason))).toBe('INVALID_PROFILE');
+      expect(await code(c.approvalConfig.saveGroup(companyId, { code: `${tag}V`, name: `${tag} with a vendor`, memberUserIds: [boss, vendor] }, actor, reason))).toBe('INVALID_GROUP');
+      // Staff are still accepted.
+      expect(await code(c.approvalConfig.saveProfile(companyId, { userId: clerk, approverUserId: boss, limits: [] }, actor, reason))).toBe('OK');
     });
 
     it('offer groups with how many people are in them', async () => {
@@ -87,8 +111,10 @@ describe.skipIf(url === '')('approval settings (database)', () => {
     });
 
     it('offer the situations, the fields of one situation and the comparisons for a kind of field', async () => {
-      const triggers = await search('approval-triggers');
+      // The situations run to more than a page, so one is found by what is typed.
+      const triggers = await search('approval-triggers', { query: 'Sales order' });
       expect(triggers.options.map((o) => o.id)).toContain('sales_order.submitted');
+      expect((await search('approval-triggers', { query: 'contract' })).options.map((o) => o.id)).toContain('contract.approve');
       const fields = await search('approval-trigger-fields', { filters: { trigger: 'sales_order.submitted' } });
       expect(fields.options.map((o) => o.id)).toContain('amount');
       const numbers = await search('approval-trigger-fields', { filters: { trigger: 'sales_order.submitted', type: 'number', exclude: 'amount' } });

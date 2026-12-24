@@ -6,7 +6,8 @@ import { approvalRefusal, fromCents, needsThreePeople, releaseRefusal, toCents }
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import type { PostingEngine } from '../engine';
-import { FinanceError, type FinanceContext } from '../errors';
+import { FinanceError, releasedByWorkflow, type FinanceContext } from '../errors';
+import { vendorApprovals, writerMayApprove } from '@/server/domains/vendors/approval-gate';
 import type { PaidInfo, PayableLineClaim, PayableSourceRegistry, PayeeOfVoucher, ReversedInfo, SourceLine, VerifiedLine } from './payable-source';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
@@ -141,14 +142,18 @@ export class PayeeVoucherService {
 
   async approveIn(tx: Tx, ctx: FinanceContext, v: VendorPaymentVoucherRow, now: Date): Promise<{ number: string }> {
     if (v.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This payment voucher is not waiting for approval.');
-    const refusal = approvalRefusal(ctx.actor.id ?? '', v.createdBy);
+    const refusal = releasedByWorkflow(ctx) || (await writerMayApprove(tx, ctx.companyId, 'vouchers')) ? null : approvalRefusal(ctx.actor.id ?? '', v.createdBy);
     if (refusal !== null) throw new FinanceError('FOUR_EYES', refusal);
     await this.recheck(tx, ctx.companyId, v);
     await this.method(tx, ctx.companyId, v.methodId);
-    const three = needsThreePeople(toCents(v.amount), await this.threshold(tx, ctx.companyId));
+    const three = !(await writerMayApprove(tx, ctx.companyId, 'payments')) && needsThreePeople(toCents(v.amount), await this.threshold(tx, ctx.companyId));
     const number = v.number ?? (await this.numbering.assign('vendor_payment', { companyId: ctx.companyId, branchId: null, date: businessDate(now), document: { kind: 'vendor_payment', id: v.id } }, tx)).number;
     await tx.update(vendorPaymentVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, needsThree: three, updatedAt: now }).where(eq(vendorPaymentVouchers.id, v.id));
     await this.event(tx, ctx, v.id, 'approved', 'pending_approval', 'approved', { data: { number, needsThree: three } });
+    if (three) {
+      const route = await vendorApprovals.submit(tx, { companyId: ctx.companyId, trigger: 'vendor.payment_release', documentId: v.id, requestedBy: ctx.actor.id ?? '', amount: Number(v.amount), snapshot: { payee: { type: v.payeeType, name: v.payeeName }, voucherKind: v.kind, currency: v.currency } });
+      if (route === 'waiting') await this.event(tx, ctx, v.id, 'release_asked', 'approved', 'approved', { data: { workflow: true } });
+    }
     return { number };
   }
 
@@ -158,7 +163,8 @@ export class PayeeVoucherService {
     if (!has(reference)) throw new FinanceError('REFERENCE_REQUIRED', 'Enter the reference of the payment: the transfer, cheque or receipt number.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn) || input.paidOn > today) throw new FinanceError('INVALID', 'Enter the date the money was paid, not in the future.');
     if (v.status !== 'approved') throw new FinanceError('WRONG_STATE', v.status === 'paid' ? 'This voucher has already been paid.' : 'Only an approved voucher can be paid.');
-    const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, v.needsThree);
+    await vendorApprovals.refuseIfReleaseBlocked(tx, ctx.companyId, v.id);
+    const refusal = releaseRefusal(ctx.actor.id ?? '', v.createdBy, v.approvedBy, await vendorApprovals.needsThreeNow(tx, ctx.companyId, v.id, v.needsThree));
     if (refusal !== null) throw new FinanceError('THREE_PEOPLE', refusal);
     const { method, base } = await this.method(tx, ctx.companyId, v.methodId);
     if (v.currency !== base) throw new FinanceError('FOREIGN_CURRENCY', `That way of paying is in ${v.currency}. Only payments in ${base} can be made to these payees for now.`);

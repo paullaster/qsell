@@ -1,7 +1,7 @@
 'use client';
 
-import { useId } from 'react';
-import type { TriggerField } from '@/server/kernel/approvals/domain/triggers';
+import { useId, useState } from 'react';
+import { PICK_SOURCES, pickOf, type TriggerField } from '@/server/kernel/approvals/domain/triggers';
 import type { Comparison, ConditionNode } from '@/server/kernel/approvals/domain/types';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import {
@@ -153,6 +153,8 @@ interface RowProps {
 
 function RowEditor({ row, trigger, fields, onChange, onRemove }: RowProps) {
   const uid = useId();
+  // What the chosen record is called, so the picker shows its name while the condition keeps its id.
+  const [shown, setShown] = useState<Choice | null>(null);
   const known = fields.find((f) => f.path === row.field);
   const field = known ?? fields[0];
   if (field === undefined) return null;
@@ -206,6 +208,24 @@ function RowEditor({ row, trigger, fields, onChange, onRemove }: RowProps) {
         clearable={false}
         hideLabel
       />
+    );
+  } else if (pickOf(field.path) !== null && field.type === 'text') {
+    const current = readText('value' in row ? row.value : '', '');
+    const pick = pickOf(field.path);
+    valueInput = (
+      <div className="min-w-52 flex-1">
+        <ChoicePicker
+          label="Value"
+          source={PICK_SOURCES[pick ?? 'staff']}
+          choice={current === '' ? null : { id: current, label: shown?.id === current ? shown.label : current }}
+          onChoice={(c) => {
+            setShown(c);
+            onChange({ ...row, value: c?.id ?? '' } as Comparison);
+          }}
+          placeholder="Choose…"
+          hideLabel
+        />
+      </div>
     );
   } else {
     valueInput = (

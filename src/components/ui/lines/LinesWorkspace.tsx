@@ -120,6 +120,8 @@ export function LinesWorkspace<L extends LineBase>({
   importWords,
   refreshKey,
   onTotal,
+  onFlush,
+  tableFrom = 'xl',
 }: {
   api: LinesApi<L>;
   editable: boolean;
@@ -147,6 +149,10 @@ export function LinesWorkspace<L extends LineBase>({
   /** Changes when the document's lines were changed from outside this workspace. */
   refreshKey?: number;
   onTotal?: (total: string) => void;
+  /** Given a function that saves what is waiting to be saved and says whether all of it was kept: a screen calls it before it sends the document on. */
+  onFlush?: (flush: () => Promise<boolean>) => void;
+  /** The width from which lines are a table; below it they are cards. A table with many columns says '2xl'. */
+  tableFrom?: 'xl' | '2xl';
 }) {
   const [query, setQuery] = useState('');
   const settled = useDebouncedValue(query.trim(), 350);
@@ -227,6 +233,9 @@ export function LinesWorkspace<L extends LineBase>({
     );
     return true;
   }, [api, onTotal]);
+  useEffect(() => {
+    onFlush?.(flush);
+  }, [flush, onFlush]);
   useEffect(() => {
     if (Object.keys(edits).length === 0) return undefined;
     const timer = setTimeout(() => void flush(), 900);
@@ -407,7 +416,7 @@ export function LinesWorkspace<L extends LineBase>({
       ) : null}
 
       <div
-        className="hidden rounded-xl border border-line bg-surface xl:block"
+        className={`hidden rounded-xl border border-line bg-surface ${tableFrom === '2xl' ? '2xl:block' : 'xl:block'}`}
         data-testid="lines-table"
       >
         <table
@@ -473,7 +482,7 @@ export function LinesWorkspace<L extends LineBase>({
         </table>
       </div>
 
-      <ul className="space-y-2 xl:hidden" aria-label="Lines">
+      <ul className={`space-y-2 ${tableFrom === '2xl' ? '2xl:hidden' : 'xl:hidden'}`} aria-label="Lines">
         {rows.map((r) => (
           <li
             key={r.id}

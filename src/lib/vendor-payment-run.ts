@@ -1,3 +1,4 @@
+import { refusalText } from './separation';
 /** A cell that a spreadsheet might read as a formula is made harmless (same rule as the bank files). */
 function csvCell(value: string): string {
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
@@ -46,7 +47,7 @@ export function buildChequeSchedule(lines: readonly ChequeLine[], currency: stri
 
 /** Whoever released a run cannot be the one who confirms the bank paid it. */
 export function confirmRefusal(confirmer: string, releaser: string | null): string | null {
-  return releaser !== null && confirmer === releaser ? 'The person who released the run cannot be the one who confirms it was paid.' : null;
+  return releaser !== null && confirmer === releaser ? refusalText('released this run', 'confirm', 'payments') : null;
 }
 
 export interface Suggestion {

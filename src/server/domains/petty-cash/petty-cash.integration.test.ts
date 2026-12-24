@@ -338,6 +338,31 @@ describe.skipIf(!has(url))('petty cash (database)', () => {
       expect((await row(v.id)).number).toMatch(/^PCV-/);
     });
 
+    it('lets the person who wrote a voucher approve it when the workflow step allows that, and refuses it when the step does not', async () => {
+      const mk = async (label: string) => required((await db.insert(schema.users).values({ email: `${label}-${randomUUID()}@example.test`, passwordHash: 'x', name: label, role: 'manager' }).returning())[0]).id;
+      const owner = await mk('sole-owner');
+      const actor = { type: 'user' as const, id: 'wf-test' };
+      const reason = { code: 'POLICY_CHANGE' };
+      await c.approvalConfig.saveProfile(companyId, { userId: owner, limits: [] }, actor, reason);
+      const run = async (allowSelfApproval: boolean) => {
+        const f = await funded();
+        const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Owner decides', trigger: 'petty_cash.voucher' }, actor);
+        await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field: 'float.id', value: f.id }, steps: [{ sequence: 1, name: 'Owner', approver: { type: 'user', userId: owner }, allowSelfApproval }] } as never, actor);
+        await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+        const v = await c.pettyCash.saveDraft(staff(owner), null, expenseForm(f.id));
+        await receipt(v.id);
+        if (!allowSelfApproval) return { v, open: null };
+        await c.pettyCash.submit(staff(owner), v.id);
+        const open = required((await c.approvals.forDocument(companyId, 'petty_cash_voucher', v.id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+        return { v, open };
+      };
+      const allowed = await run(true);
+      await db.transaction(async (tx) => await c.approvals.approve(required(allowed.open).id, owner, null, tx));
+      expect(await row(allowed.v.id)).toMatchObject({ status: 'approved', approvedBy: owner, createdBy: owner });
+      const refused = await run(false);
+      expect(await codeOf(c.pettyCash.submit(staff(owner), refused.v.id))).toBe('NO_ELIGIBLE_APPROVER');
+    });
+
     it('respects the day’s limit, the cash in the float, and a float that has fallen below its minimum', async () => {
       const f = await funded({ dailyLimit: '1500', minimumBalance: '9500' });
       // Written while the float is still above its minimum.

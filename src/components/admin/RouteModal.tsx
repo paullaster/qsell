@@ -15,13 +15,19 @@ export function RouteModal({
   onClose,
   children,
   wide = false,
+  full = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   /** A form that is laid out in columns, so it is seen whole without scrolling. */
   wide?: boolean;
+  /** A whole screen's worth of content (a document with a table of lines): the dialog takes 95% of the width, like the screens it opens over. */
+  full?: boolean;
 }) {
+  let widthClass = 'max-w-3xl';
+  if (wide) widthClass = 'max-w-5xl';
+  if (full) widthClass = 'max-w-[95vw]';
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -78,7 +84,7 @@ export function RouteModal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[92vh] w-full ${wide ? 'max-w-5xl' : 'max-w-3xl'} flex-col overflow-hidden rounded-t-xl border border-line bg-surface-raised shadow-2xl outline-none sm:rounded-xl`}
+        className={`flex max-h-[92vh] w-full ${widthClass} flex-col overflow-hidden rounded-t-xl border border-line bg-surface-raised shadow-2xl outline-none sm:rounded-xl`}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
           <h2 id={titleId} className="text-base font-bold text-fg-strong">

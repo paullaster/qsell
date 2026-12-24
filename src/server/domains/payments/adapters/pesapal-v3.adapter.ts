@@ -1,3 +1,4 @@
+import { auditedFetch } from '@/server/kernel/call-audit';
 import {
   probeConnection,
   type CallbackInput,
@@ -32,7 +33,7 @@ export class PesapalV3Adapter implements PaymentPort {
 
 
   private async getAccessToken(apiBaseUrl: string, creds: PesapalCredentials): Promise<string> {
-    const res = await fetch(`${apiBaseUrl}/api/Auth/RequestToken`, {
+    const res = await auditedFetch({ provider: 'pesapal', operation: 'oauth_token' }, `${apiBaseUrl}/api/Auth/RequestToken`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -82,7 +83,7 @@ export class PesapalV3Adapter implements PaymentPort {
         },
       };
 
-      const res = await fetch(`${apiBaseUrl}/api/Transactions/SubmitOrderRequest`, {
+      const res = await auditedFetch({ provider: 'pesapal', operation: 'submit_order' }, `${apiBaseUrl}/api/Transactions/SubmitOrderRequest`, {
         method: 'POST',
         headers: {
           Accept: 'application/json',

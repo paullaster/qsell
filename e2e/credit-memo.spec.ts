@@ -43,7 +43,7 @@ test.describe('credit notes from vendors', () => {
       await expect(credited).toContainText('1.000');
       await expect(credited).toContainText('100.00');
       await page.getByRole('button', { name: 'Pick up this credit memo' }).dispatchEvent('click');
-      await expect(page.getByText('You picked this credit memo up, so another person has to approve it.')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/You picked this credit memo up, so another person approves it\./)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
       await w.page.reload();

@@ -3,6 +3,8 @@
 import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
+import { separationOf } from '@/server/domains/controls/separation';
+import type { Separation } from '@/lib/separation';
 import { decisionLog, stockBins, stockDocuments, stockLocations, users } from '@/server/db/drizzle/schema';
 import { getContainer } from '@/server/di/container';
 import { canPermission } from '@/server/domains/access-control/guard';
@@ -82,6 +84,8 @@ export interface CountDetail {
   needsApproval: boolean;
   cancelReason: string | null;
   may: { count: boolean; approve: boolean };
+  /** Whether the person asking may approve the count themselves (they took part), and where an approval workflow stands. */
+  separation: Separation;
 }
 
 const WORDS: Record<string, string> = { opened: 'Opened', handed_in: 'Handed in', reopened: 'Sent back to counting', approved: 'Approved', posted: 'Posted', cancelled: 'Cancelled' };
@@ -189,6 +193,7 @@ export async function stockCountAction(id: unknown) {
       varianceValue: view.varianceValue,
       needsApproval: view.needsApproval,
       cancelReason: doc.cancelReason,
+      separation: await separationOf(drizzleDb, ctx.companyId, { concern: 'stock', control: 'count_approver_took_part', own: doc.createdBy === ctx.userId || view.lines.some((l) => l.line.countedBy === ctx.userId), step: 'count.approve', documentId: doc.id }),
       may: { count, approve },
     };
   });

@@ -6,13 +6,15 @@ import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { isLandedMethod, type LandedMethod } from '@/lib/landed-cost';
-import { countedOfBase, type RgnHeaderForm, type RgnLineForm } from '@/lib/rgn';
+import { type RgnHeaderForm, type RgnLineForm } from '@/lib/rgn';
 import { has } from '@/lib/values';
 import { periodProblem } from '@/lib/vendor-performance';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
-import { categories, products, stockBins, stockLocations } from '@/server/db/drizzle/schema';
+import { categories, products, stockLocations } from '@/server/db/drizzle/schema';
 import { decodeCursor, encodeCursor } from '@/server/domains/lookups/request';
+import { RgnLinesService, type RgnSelector } from '@/server/domains/vendors/rgn-lines-service';
+import type { ImportRow } from '@/lib/line-import';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string => {
@@ -58,7 +60,7 @@ export async function rgnAction(rgnId: string | null, poId: string | null, group
     if (rgnId !== null && note === null) throw new FinanceError('NOT_FOUND', 'That received goods note does not exist.');
     const orderId = note?.rgn.poId ?? (poId === null ? null : id(poId));
     if (orderId === null) throw new FinanceError('NOT_FOUND', 'Choose the order the goods arrived against.');
-    const out = await container.rgns.outstanding(ctx.companyId, orderId);
+    const out = await container.rgns.orderHead(ctx.companyId, orderId);
     const from = note !== null || groupId === null ? null : await container.rgns.root(ctx.companyId, id(groupId));
     if (from !== null && from.vendorId !== out.po.vendorId) throw new FinanceError('INVALID', 'That delivery is not from this order’s vendor.');
     const sameAs = note?.rgn.id ?? from?.id ?? null;
@@ -73,9 +75,6 @@ export async function rgnAction(rgnId: string | null, poId: string | null, group
     const blind = draft && out.settings.blindReceiving;
     const placeId = note?.rgn.locationId ?? out.place?.id ?? null;
     const [chosen] = placeId === null ? [] : await drizzleDb.select({ id: stockLocations.id, code: stockLocations.code, name: stockLocations.name, binMode: stockLocations.binMode }).from(stockLocations).where(eq(stockLocations.id, placeId)).limit(1);
-    const stampMap = note === null ? new Map<string, { prefix: string; from: number; to: number }[]>() : await container.rgns.stampsOf(note.rgn.id);
-    const savedBins = (note?.lines ?? []).flatMap((x) => (x.l.binId === null ? [] : [x.l.binId]));
-    const binNames = savedBins.length === 0 ? [] : await drizzleDb.select({ id: stockBins.id, code: stockBins.fullCode }).from(stockBins).where(inArray(stockBins.id, savedBins));
     return {
       id: note?.rgn.id ?? null,
       number: note?.rgn.number ?? null,
@@ -97,14 +96,7 @@ export async function rgnAction(rgnId: string | null, poId: string | null, group
       vendorName: note?.vendorName ?? null,
       form: { receivedDate: note?.rgn.receivedDate ?? from?.receivedDate ?? businessDate(), deliveryNoteNo: note?.rgn.deliveryNoteNo ?? from?.deliveryNoteNo ?? '', vehicle: note?.rgn.vehicle ?? from?.vehicle ?? '', notes: note?.rgn.notes ?? '', temperatureC: note?.rgn.temperatureC ?? '', sealNo: note?.rgn.sealNo ?? '', locationId: note?.rgn.locationId ?? '' } satisfies RgnHeaderForm,
       reverseReason: note?.rgn.reverseReason ?? null,
-      lines: out.lines.map((l) => {
-        const mine = note?.lines.find((x) => x.l.poLineId === l.id)?.l;
-        // What was counted is shown in the unit it was counted in; with none named, that is the line's own unit.
-        const per = Number(l.unitSize);
-        const size = mine?.unitSize == null ? per : Number(mine.unitSize);
-        const shown = (v: string): string => (size === per ? v : countedOfBase(v, size / per));
-        return { ...l, ...(blind ? { ordered: '', received: '', toCome: '' } : {}), unitId: mine?.unitId ?? '', stamps: (stampMap.get(l.id) ?? []).map((x) => ({ prefix: x.prefix, from: String(x.from), to: String(x.to) })), inBond: mine?.inBond ?? false, binId: mine?.binId ?? '', binLabel: binNames.find((b) => b.id === mine?.binId)?.code ?? '', delivered: mine === undefined ? '' : shown(mine.delivered), rejected: mine === undefined || Number(mine.rejected) === 0 ? '' : shown(mine.rejected), rejectReason: mine?.rejectReason ?? '', held: mine === undefined || Number(mine.heldQuantity) === 0 ? '' : shown(mine.heldQuantity), accepted: mine?.accepted ?? null, lotCode: mine?.lotCode ?? '', madeOn: mine?.lotMadeOn ?? '', expiresOn: mine?.lotExpiresOn ?? '', supplierLot: mine?.supplierLot ?? '' };
-      }),
+      openLines: out.openLines,
       can: { create, post, reverse },
     };
   });
@@ -125,6 +117,87 @@ export async function saveRgnAction(rgnId: string | null, poId: string, header: 
       const c = obj(x);
       return { kind: str(c.kind, 20), description: str(c.description, 200), reference: str(c.reference, 80), amount: str(c.amount, 20), method: isLandedMethod(c.method) ? c.method : 'value' as const };
     }));
+  }, ['/admin/vendors/receipts']);
+}
+
+const rgnLines = () => new RgnLinesService(drizzleDb, getContainer().rgns);
+const lineForm = (x: unknown): RgnLineForm => {
+  const l = obj(x);
+  return { poLineId: id(l.poLineId), delivered: str(l.delivered, 20), rejected: str(l.rejected, 20), rejectReason: str(l.rejectReason, 30), held: str(l.held, 20), lotCode: str(l.lotCode, 60), madeOn: str(l.madeOn, 12), expiresOn: str(l.expiresOn, 12), supplierLot: str(l.supplierLot, 60), unitId: str(l.unitId, 40), binId: str(l.binId, 40), inBond: l.inBond === true, stamps: (Array.isArray(l.stamps) ? l.stamps.slice(0, 20) : []).map((y) => {
+    const r = obj(y);
+    return { prefix: str(r.prefix, 12), from: str(r.from, 20), to: str(r.to, 20) };
+  }) };
+};
+const rgnSelector = (raw: unknown): RgnSelector => {
+  const o = obj(raw);
+  if (Array.isArray(o.ids)) return { ids: o.ids.filter((x): x is string => typeof x === 'string').slice(0, 501).map((x) => x.slice(0, 40)) };
+  if (typeof o.query === 'string') return { query: o.query.slice(0, 100) };
+  if (o.all === true) return { all: true };
+  throw new FinanceError('INVALID', 'Say which lines.');
+};
+
+/** The details and charges of a draft note, written without its lines. A new note is made here, once the delivery note number is known. */
+export async function saveRgnHeaderAction(rgnId: string | null, poId: string, header: unknown, groupId: string | null = null, charges: unknown = []) {
+  return await run('rgn:create', { surface: 'rgn/edit', action: rgnId === null ? 'create' : 'update' }, async (ctx) => {
+    const h = obj(header);
+    const clean: RgnHeaderForm = { receivedDate: str(h.receivedDate, 12), deliveryNoteNo: str(h.deliveryNoteNo, 80), vehicle: str(h.vehicle, 80), notes: str(h.notes, 2000), temperatureC: str(h.temperatureC, 8), sealNo: str(h.sealNo, 60), locationId: str(h.locationId, 40) };
+    return await getContainer().rgns.saveHeader(ctx, rgnId === null ? null : id(rgnId), id(poId), clean, groupId === null || groupId === '' ? null : id(groupId), (Array.isArray(charges) ? charges.slice(0, 20) : []).map((x) => {
+      const c = obj(x);
+      return { kind: str(c.kind, 20), description: str(c.description, 200), reference: str(c.reference, 80), amount: str(c.amount, 20), method: isLandedMethod(c.method) ? c.method : 'value' as const };
+    }));
+  }, ['/admin/vendors/receipts']);
+}
+
+/** A page of a note's lines (50 by default), optionally only those a search finds. */
+export async function rgnLinesAction(rgnId: string, input: unknown) {
+  return await run('rgn:read', { surface: 'rgn/lines', action: 'view' }, async (ctx) => {
+    const i = obj(input);
+    return await rgnLines().page(ctx.companyId, id(rgnId), { query: str(i.query, 100), offset: Number.isFinite(Number(i.offset)) ? Number(i.offset) : 0, limit: Number.isFinite(Number(i.limit)) ? Number(i.limit) : 50 });
+  });
+}
+
+/** Counted lines of a page (500 at most in one call). The answer names the lines that could not be kept. */
+export async function saveRgnLinesAction(rgnId: string, input: unknown) {
+  return await run('rgn:create', { surface: 'rgn/lines', action: 'save' }, async (ctx) => await rgnLines().save(ctx, id(rgnId), (Array.isArray(input) ? input.slice(0, 501) : []).map(lineForm)), ['/admin/vendors/receipts']);
+}
+
+/** A pasted list or a scan (2,000 rows at most in one call): item code and the quantity that arrived. */
+export async function importRgnRowsAction(rgnId: string, input: unknown) {
+  return await run('rgn:create', { surface: 'rgn/lines', action: 'import' }, async (ctx) => {
+    const rows: ImportRow[] = (Array.isArray(input) ? input.slice(0, 2001) : []).map((x) => ({ row: Number.isFinite(Number(obj(x).row)) ? Number(obj(x).row) : 0, code: str(obj(x).code, 80), quantity: str(obj(x).quantity, 20), price: str(obj(x).price, 20), unit: str(obj(x).unit, 24) }));
+    return await rgnLines().importRows(ctx, id(rgnId), rows);
+  }, ['/admin/vendors/receipts']);
+}
+
+/** One step on many lines: everything still to come arrived, or nothing counted. */
+export async function changeRgnLinesAction(rgnId: string, selector: unknown, patch: unknown) {
+  return await run('rgn:create', { surface: 'rgn/lines', action: 'change' }, async (ctx) => {
+    const mode = obj(patch).mode;
+    if (mode !== 'as_ordered' && mode !== 'clear') throw new FinanceError('INVALID', 'That step is not one the lines can take.');
+    return await rgnLines().change(ctx, id(rgnId), rgnSelector(selector), { mode });
+  }, ['/admin/vendors/receipts']);
+}
+
+export async function rgnSummaryAction(rgnId: string) {
+  return await run('rgn:read', { surface: 'rgn/lines', action: 'summary' }, async (ctx) => await rgnLines().summary(ctx.companyId, id(rgnId)));
+}
+
+/** What a scanned code stands for is added to the line of that item. */
+export async function scanRgnAction(rgnId: string, productId: string, perBase: number) {
+  return await run('rgn:create', { surface: 'rgn/lines', action: 'scan' }, async (ctx) => {
+    if (!Number.isFinite(perBase) || perBase <= 0 || perBase > 1_000_000) throw new FinanceError('INVALID', 'That code does not stand for a quantity.');
+    return { refused: await rgnLines().addScanned(ctx, id(rgnId), str(productId, 80), perBase) };
+  }, ['/admin/vendors/receipts']);
+}
+
+/** The vendor's notice taken as a first count of the lines it lists. */
+export async function fillRgnFromNoticeAction(rgnId: string, asnId: string) {
+  return await run('rgn:create', { surface: 'rgn/lines', action: 'fill_from_notice' }, async (ctx) => {
+    const note = await getContainer().rgns.get(ctx.companyId, id(rgnId));
+    if (note === null) throw new FinanceError('NOT_FOUND', 'That received goods note does not exist.');
+    const notice = (await getContainer().asns.openForOrders(ctx.companyId, [note.rgn.poId])).get(note.rgn.poId)?.find((a) => a.id === id(asnId));
+    if (notice === undefined) throw new FinanceError('NOT_FOUND', 'That notice is no longer open.');
+    return await rgnLines().fillFromNotice(ctx, id(rgnId), notice.lines);
   }, ['/admin/vendors/receipts']);
 }
 

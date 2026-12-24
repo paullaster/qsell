@@ -166,6 +166,9 @@ import { PurchaseOrderPortalService } from '@/server/domains/vendors/po-portal-s
 import { AdvancePaymentService } from '@/server/domains/vendors/advance-service';
 import { RgnService } from '@/server/domains/vendors/rgn-service';
 import { SupplierInvoicePortalService } from '@/server/domains/vendors/invoice-portal-service';
+import { InvoiceLinesPortalService } from '@/server/domains/vendors/invoice-lines-service';
+import { InvoiceProcessingService } from '@/server/domains/vendors/invoice-processing-service';
+import { SupplierInvoiceEntryService } from '@/server/domains/vendors/invoice-entry-service';
 import { SupplierInvoiceService } from '@/server/domains/vendors/invoice-service';
 import { SupplierInvoicePostingService } from '@/server/domains/vendors/invoice-posting-service';
 import { VendorPaymentService } from '@/server/domains/vendors/payment-service';
@@ -377,6 +380,9 @@ export interface AppContainer {
   rgns: RgnService;
   /** Supplier invoices: the vendor's own side, the staff pipeline, and booking to payables. */
   invoicePortal: SupplierInvoicePortalService;
+  invoiceLines: InvoiceLinesPortalService;
+  invoiceEntry: SupplierInvoiceEntryService;
+  invoiceProcessing: InvoiceProcessingService;
   supplierInvoices: SupplierInvoiceService;
   invoicePosting: SupplierInvoicePostingService;
   /** Payment vouchers for invoices and advances, and what we owe (ageing, statements). */
@@ -1016,6 +1022,9 @@ export function getContainer(): AppContainer {
     builtInPending: pendingApprovalSources(drizzleDb).reduce((r, s) => r.register(s), new BuiltInPendingRegistry()),
     rgns: rgnService,
     invoicePortal,
+    invoiceLines: new InvoiceLinesPortalService(drizzleDb, advancePayments),
+    invoiceEntry: new SupplierInvoiceEntryService(drizzleDb, invoicePortal),
+    invoiceProcessing: new InvoiceProcessingService(drizzleDb),
     supplierInvoices: new SupplierInvoiceService(drizzleDb, vendorNotifier),
     invoicePosting: new SupplierInvoicePostingService(drizzleDb, numbering, finance.engine, finance.postingSetup, finance.vendorLedger, finance.fx, vendorNotifier),
     vendorPayments: vendorPaymentService,

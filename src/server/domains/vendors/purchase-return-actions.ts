@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { separationOf } from '@/server/domains/controls/separation';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -47,7 +49,8 @@ export async function returnAction(returnId: string) {
   return await run('purchase_returns:read', { surface: 'purchase_returns', action: 'view' }, async (ctx) => {
     const found = await getContainer().purchaseReturns.get(ctx.companyId, id(returnId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That return does not exist.');
-    return { ...found, can: await flags(), me: ctx.actor.id };
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'purchase_return_writer_posts', own: found.ret.createdBy !== null && found.ret.createdBy === ctx.actor.id, step: 'purchase_return.post', documentId: found.ret.id });
+    return { ...found, can: await flags(), me: ctx.actor.id, separation };
   });
 }
 
@@ -84,7 +87,8 @@ export async function stockReturnAction(returnId: string) {
   return await run('purchase_returns:read', { surface: 'purchase_returns', action: 'stock-view' }, async (ctx) => {
     const found = await getContainer().stockReturns.get(ctx.companyId, id(returnId));
     if (found === null) throw new FinanceError('NOT_FOUND', 'That return does not exist.');
-    return { ...found, can: await flags(), me: ctx.actor.id };
+    const separation = await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'stock_return_writer_posts', own: found.ret.createdBy !== null && found.ret.createdBy === ctx.actor.id, step: 'stock_return.post', documentId: found.ret.id });
+    return { ...found, can: await flags(), me: ctx.actor.id, separation };
   });
 }
 

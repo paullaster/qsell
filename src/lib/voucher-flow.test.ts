@@ -7,6 +7,10 @@ describe('the one next step', () => {
   it('another person with the right approves', () => {
     expect(nextStepOf(base)).toBe('approve');
   });
+  it('the writer approves their own when the company allows it', () => {
+    expect(nextStepOf({ ...base, me: 'u1', can: { approve: true, release: true, approveOwn: true } })).toBe('approve');
+    expect(nextStepOf({ ...base, me: 'u1', can: { approve: false, release: true, approveOwn: true } })).toBe('wait_permission_to_approve');
+  });
   it('the writer cannot approve their own', () => {
     expect(nextStepOf({ ...base, me: 'u1' })).toBe('wait_other_approver');
   });

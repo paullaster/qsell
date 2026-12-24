@@ -1,6 +1,8 @@
 'use server';
 
 import { canPermission } from '@/server/domains/access-control/guard';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { separationOf } from '@/server/domains/controls/separation';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -29,7 +31,8 @@ export async function contractAction(contractId: string | null) {
   return await run('contracts:read', { surface: 'contracts', action: 'view' }, async (ctx) => {
     const found = contractId === null ? null : await getContainer().contracts.get(ctx.companyId, id(contractId));
     if (contractId !== null && found === null) throw new FinanceError('NOT_FOUND', 'That contract does not exist.');
-    return { found, can: await flags(), me: ctx.actor.id, today: businessDate() };
+    const separation = found === null ? null : await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'contract_writer_approves', own: found.contract.createdBy !== null && found.contract.createdBy === ctx.actor.id, step: 'contract.approve', documentId: found.contract.id });
+    return { found, can: await flags(), me: ctx.actor.id, today: businessDate(), separation };
   });
 }
 

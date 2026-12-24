@@ -1,3 +1,4 @@
+import { auditedFetcher } from '@/server/kernel/call-audit';
 import type { ResolvedEtimsConfig } from '../types';
 
 import { has } from '@/lib/values';
@@ -103,7 +104,7 @@ export interface EtimsItem {
 export class EtimsClient {
   constructor(
     private readonly config: ResolvedEtimsConfig,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly fetchImpl: typeof fetch = auditedFetcher('kra_etims'),
   ) {}
 
   createInvoice(body: EtimsInvoiceRequest): Promise<EtimsInvoiceResponse> {

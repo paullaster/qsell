@@ -34,7 +34,7 @@ import { businessDate } from '@/server/kernel/numbering/business-date';
 import type { NumberSeriesService } from '@/server/kernel/numbering/service';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import type { AdvancePaymentService } from './advance-service';
-import { roomsFor, writeEvent, type Actor, type Tx } from './invoice-support';
+import { fillFromOrder, refreshTotals, roomsFor, writeEvent, type Actor, type Tx } from './invoice-support';
 import type { VendorNotifier } from './notifier';
 import { ProfileError, type PortalActor } from './profile-service';
 import { FileRejected, type VendorFileStore } from './file-store';
@@ -42,7 +42,7 @@ import { FileRejected, type VendorFileStore } from './file-store';
 /** Orders a vendor may invoice against: sent to them, not yet fully invoiced or finished. */
 const INVOICEABLE: PurchaseOrderStatus[] = ['sent', 'confirmed', 'partially_received', 'received', 'partially_invoiced'];
 const WRITERS = ['owner', 'finance'];
-const actorOf = (a: PortalActor): Actor => ({ type: 'user', id: `vendor:${a.userId}` });
+const actorOf = (a: PortalActor): Actor => ({ type: 'user', id: a.staffId ?? `vendor:${a.userId}` });
 const round3 = (n: number): number => Math.round(n * 1000) / 1000;
 const money = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -68,6 +68,9 @@ export class SupplierInvoicePortalService {
     const q = tx.select().from(supplierInvoices).where(and(eq(supplierInvoices.id, id), eq(supplierInvoices.vendorId, actor.vendorId)));
     const [row] = lock ? await q.for('update') : await q;
     if (row === undefined) throw new ProfileError('NOT_FOUND', 'That invoice does not exist.');
+    // A draft a staff member is recording is the company's until it is recorded: the vendor cannot see it, and a staff member reaches only what staff recorded.
+    if (actor.staffId === undefined && row.enteredBy !== null && row.state === 'draft') throw new ProfileError('NOT_FOUND', 'That invoice does not exist.');
+    if (actor.staffId !== undefined && row.enteredBy === null) throw new ProfileError('NOT_FOUND', 'That invoice does not exist.');
     return row;
   }
 
@@ -88,13 +91,13 @@ export class SupplierInvoicePortalService {
       .select({ i: supplierInvoices, order: purchaseOrders.number, stamp: sql<string>`${supplierInvoices.createdAt}::text` })
       .from(supplierInvoices)
       .innerJoin(purchaseOrders, eq(purchaseOrders.id, supplierInvoices.poId))
-      .where(and(eq(supplierInvoices.vendorId, vendorId), before === null ? sql`true` : sql`(${supplierInvoices.createdAt}::text, ${supplierInvoices.id}::text) < (${before.createdAt}, ${before.id})`))
+      .where(and(eq(supplierInvoices.vendorId, vendorId), sql`NOT (${supplierInvoices.state} = 'draft' AND ${supplierInvoices.enteredBy} IS NOT NULL)`, before === null ? sql`true` : sql`(${supplierInvoices.createdAt}::text, ${supplierInvoices.id}::text) < (${before.createdAt}, ${before.id})`))
       .orderBy(desc(supplierInvoices.createdAt), desc(supplierInvoices.id))
       .limit(take + 1);
     const page = found.slice(0, take);
     const last = page.at(-1);
     return {
-      rows: page.map((x) => ({ id: x.i.id, number: x.i.number, vendorInvoiceNo: x.i.vendorInvoiceNo, state: x.i.state, orderNumber: x.order ?? '', total: x.i.total, currency: x.i.currency, invoiceDate: x.i.invoiceDate, needsAction: x.i.state === 'returned' })),
+      rows: page.map((x) => ({ id: x.i.id, number: x.i.number, vendorInvoiceNo: x.i.vendorInvoiceNo, cuInvoiceNo: x.i.etimsInvoiceNo ?? '', state: x.i.state, orderNumber: x.order ?? '', total: x.i.total, currency: x.i.currency, invoiceDate: x.i.invoiceDate, needsAction: x.i.state === 'returned' })),
       next: found.length > take && last !== undefined ? { createdAt: last.stamp, id: last.i.id } : null,
     };
   }
@@ -108,30 +111,17 @@ export class SupplierInvoicePortalService {
       return await this.db.transaction(async (tx) => {
         const [po] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, input.poId), eq(purchaseOrders.vendorId, actor.vendorId), inArray(purchaseOrders.status, INVOICEABLE)));
         if (po === undefined) throw new ProfileError('NOT_FOUND', 'That order cannot be invoiced. It may not have been sent to you yet, or it is already fully invoiced.');
-        const poLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, po.id)).orderBy(asc(purchaseOrderLines.position));
-        const rooms = await roomsFor(tx, po.id, null);
         const advance = (await this.advances.hasCover(po.id)).ok;
-        const use = poLines
-          .map((l) => ({ l, room: rooms.get(l.id)?.goodsRoom ?? 0 }))
-          .filter((x) => x.room > 0);
-        // With no goods yet, an order that has an approved advance starts from its whole quantity.
-        let chosen = use;
-        if (use.length === 0 && advance) chosen = poLines.map((l) => ({ l, room: rooms.get(l.id)?.advanceRoom ?? 0 })).filter((x) => x.room > 0);
-        if (chosen.length === 0) throw new ProfileError('NOTHING_TO_INVOICE', 'Nothing on this order is waiting to be invoiced. Goods must be received first.');
         const [made] = await tx
           .insert(supplierInvoices)
-          .values({ companyId, vendorId: actor.vendorId, poId: po.id, vendorInvoiceNo: no, currency: po.currency, invoiceDate: businessDate(now), createdByPortalUser: actor.userId })
+          .values({ companyId, vendorId: actor.vendorId, poId: po.id, vendorInvoiceNo: no, currency: po.currency, invoiceDate: businessDate(now), createdByPortalUser: actor.staffId === undefined ? actor.userId : null, ...(actor.staffId === undefined ? {} : { enteredBy: actor.staffId, enteredAt: now }) })
           .returning({ id: supplierInvoices.id });
         if (made === undefined) throw new ProfileError('FAILED', 'The invoice could not be started.');
-        let position = 1;
-        const lines = chosen.map(({ l, room }) => {
-          const price = (Number(l.unitPrice) * (1 - Number(l.discountPercent) / 100)).toFixed(2);
-          const a = invoiceTotals([{ quantity: String(room), unitPrice: price, taxRate: l.taxRate }]);
-          return { invoiceId: made.id, position: position++, poLineId: l.id, description: l.description, unit: l.unit, quantity: String(room), unitPrice: price, taxRate: l.taxRate, netAmount: money(a.subtotal), taxAmount: money(a.tax) };
-        });
-        await tx.insert(supplierInvoiceLines).values(lines);
-        const totals = invoiceTotals(lines.map((x) => ({ quantity: x.quantity, unitPrice: x.unitPrice, taxRate: x.taxRate })));
-        await tx.update(supplierInvoices).set({ subtotal: money(totals.subtotal), taxTotal: money(totals.tax), total: money(totals.total) }).where(eq(supplierInvoices.id, made.id));
+        // The goods that arrived and are not invoiced; with none yet, an order that has an approved advance starts from its whole quantity.
+        let added = await fillFromOrder(tx, { invoiceId: made.id, poId: po.id, basis: 'goods' });
+        if (added === 0 && advance) added = await fillFromOrder(tx, { invoiceId: made.id, poId: po.id, basis: 'advance' });
+        if (added === 0) throw new ProfileError('NOTHING_TO_INVOICE', 'Nothing on this order is waiting to be invoiced. Goods must be received first.');
+        await refreshTotals(tx, made.id);
         await writeEvent(tx, actorOf(actor), made.id, 'created', null, 'draft', { data: { order: po.number } });
         return { id: made.id };
       });
@@ -141,11 +131,12 @@ export class SupplierInvoicePortalService {
     }
   }
 
-  async load(actor: PortalActor, id: string) {
+  /** The whole invoice with every line: for a document small enough to hold at once (tests, imports). A screen uses `view` and reads the lines by the page. */
+  async load(actor: PortalActor, id: string, withLines = true) {
     const inv = await this.mine(this.db, actor, id);
     const [po, lines, notes, events, file, orderLines] = await Promise.all([
       this.db.select().from(purchaseOrders).where(eq(purchaseOrders.id, inv.poId)).then((r) => r[0]),
-      this.db.select().from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id)).orderBy(asc(supplierInvoiceLines.position)),
+      withLines ? this.db.select().from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id)).orderBy(asc(supplierInvoiceLines.position)) : Promise.resolve([]),
       this.db
         .select({ n: supplierInvoiceDeliveryNotes, fileName: vendorFiles.fileName })
         .from(supplierInvoiceDeliveryNotes)
@@ -154,15 +145,18 @@ export class SupplierInvoicePortalService {
         .orderBy(asc(supplierInvoiceDeliveryNotes.noteDate)),
       this.db.select().from(supplierInvoiceEvents).where(eq(supplierInvoiceEvents.invoiceId, id)).orderBy(asc(supplierInvoiceEvents.id)),
       inv.invoiceFileId === null ? Promise.resolve(undefined) : this.db.select({ id: vendorFiles.id, fileName: vendorFiles.fileName }).from(vendorFiles).where(eq(vendorFiles.id, inv.invoiceFileId)).then((r) => r[0]),
-      this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId)),
+      withLines ? this.db.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, inv.poId)) : Promise.resolve([]),
     ]);
-    const rooms = await roomsFor(this.db, inv.poId, id);
+    const rooms = withLines ? await roomsFor(this.db, inv.poId, id) : new Map<string, Awaited<ReturnType<typeof roomsFor>> extends Map<string, infer R> ? R : never>();
     const byLine = new Map(orderLines.map((l) => [l.id, l]));
     const cover = await this.advances.hasCover(inv.poId);
     const rule = deliveryNoteRule({ deliveryNotes: notes.length, orders: [{ number: po?.number ?? '', flagged: po?.requiresAdvancePayment ?? false, cover: cover.ok }] });
-    const editable = (VENDOR_EDITABLE as readonly string[]).includes(inv.state);
+    const recorded = inv.enteredBy !== null;
+    // What a staff member recorded is changed by staff only; the vendor reads it.
+    const editable = (VENDOR_EDITABLE as readonly string[]).includes(inv.state) && (!recorded || actor.staffId !== undefined);
     return {
       id: inv.id,
+      recordedByStaff: recorded,
       number: inv.number,
       vendorInvoiceNo: inv.vendorInvoiceNo,
       state: inv.state,
@@ -186,9 +180,9 @@ export class SupplierInvoicePortalService {
       noteRuleReason: rule.reason,
       editable,
       canWrite: WRITERS.includes(actor.portalRole),
-      canRecall: canRecall(inv.state, inv.firstActionAt?.toISOString() ?? null),
+      canRecall: !recorded && canRecall(inv.state, inv.firstActionAt?.toISOString() ?? null),
       canClose: editable,
-      returnReason: inv.state === 'returned' ? { label: reasonLabel(inv.returnReasonCode ?? 'other'), note: inv.returnNote ?? '' } : null,
+      returnReason: inv.state === 'returned' || (inv.state === 'draft' && inv.returnReasonCode !== null) ? { label: reasonLabel(inv.returnReasonCode ?? 'other'), note: inv.returnNote ?? '' } : null,
       rejectReason: inv.state === 'rejected' ? { label: reasonLabel(inv.rejectReasonCode ?? 'other'), note: inv.rejectNote ?? '' } : null,
       lines: lines.map((l) => {
         const pl = byLine.get(l.poLineId);
@@ -202,11 +196,51 @@ export class SupplierInvoicePortalService {
     };
   }
 
+  /** The invoice as the screen needs it, without its lines: they are read a page at a time (see `InvoiceLinesPortalService`). */
+  async view(actor: PortalActor, id: string) {
+    const { lines: _lines, ...rest } = await this.load(actor, id, false);
+    const [n] = await this.db.select({ n: sql<number>`count(*)::int` }).from(supplierInvoiceLines).where(eq(supplierInvoiceLines.invoiceId, id));
+    return { ...rest, lineCount: n?.n ?? 0 };
+  }
+
+  /** Saves the header, the delivery notes and the scan, and leaves the lines alone: they save themselves as they are changed. */
+  async saveDetails(actor: PortalActor, id: string, input: { header: InvoiceHeaderForm; deliveryNotes: DeliveryNoteForm[]; invoiceFileId: string }, now: Date = new Date()): Promise<void> {
+    this.mayWrite(actor);
+    const today = businessDate(now);
+    const problems: Record<string, string> = {};
+    for (const [k, v] of Object.entries(checkInvoiceHeader(input.header, today))) problems[k] = v;
+    input.deliveryNotes.forEach((n, i) => {
+      for (const [k, v] of Object.entries(checkDeliveryNote(n, today))) problems[`note.${String(i)}.${k}`] = v;
+    });
+    if (new Set(input.deliveryNotes.map((n) => n.noteNo.trim().toLowerCase())).size !== input.deliveryNotes.length) problems.notes = 'Each delivery note can be added once.';
+    if (Object.keys(problems).length > 0) throw new ProfileError('INVALID', 'Please correct the highlighted fields.', problems);
+    try {
+      await this.db.transaction(async (tx) => {
+        const inv = await this.mine(tx, actor, id, true);
+        if (!(VENDOR_EDITABLE as readonly string[]).includes(inv.state)) throw new ProfileError('LOCKED', 'This invoice has been sent and cannot be changed now. If it has not been opened yet you can take it back first.');
+        const fileIds = [...new Set([input.invoiceFileId, ...input.deliveryNotes.map((n) => n.fileId)].filter(has))];
+        if (fileIds.length > 0) {
+          const owned = await tx.select({ id: vendorFiles.id }).from(vendorFiles).where(and(eq(vendorFiles.vendorId, actor.vendorId), inArray(vendorFiles.id, fileIds)));
+          if (owned.length !== fileIds.length) throw new ProfileError('FILE', 'One of the files is not available. Please add it again.');
+        }
+        await tx.delete(supplierInvoiceDeliveryNotes).where(eq(supplierInvoiceDeliveryNotes.invoiceId, id));
+        if (input.deliveryNotes.length > 0) await tx.insert(supplierInvoiceDeliveryNotes).values(input.deliveryNotes.map((n) => ({ invoiceId: id, noteNo: n.noteNo.trim(), noteDate: n.noteDate, fileId: n.fileId })));
+        await tx
+          .update(supplierInvoices)
+          .set({ vendorInvoiceNo: input.header.vendorInvoiceNo.trim(), invoiceDate: input.header.invoiceDate, dueDate: trimToNull(input.header.dueDate), notes: trimToNull(input.header.notes), declaration: input.header.declaration, etimsInvoiceNo: trimToNull(input.header.etimsInvoiceNo ?? ''), etimsVerificationUrl: trimToNull(input.header.etimsVerificationUrl ?? ''), invoiceFileId: trimToNull(input.invoiceFileId), updatedAt: now })
+          .where(eq(supplierInvoices.id, id));
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ProfileError('DUPLICATE', 'You already have an invoice with this number.', { vendorInvoiceNo: 'You already have an invoice with this number.' });
+      throw error;
+    }
+  }
+
   /** The vendor's own files only: a scan of the invoice or a signed delivery note. */
   async addFile(actor: PortalActor, companyId: string, input: { originalName: string; data: Buffer }): Promise<{ id: string; name: string }> {
     this.mayWrite(actor);
     try {
-      const stored = await this.files.put({ companyId, vendorId: actor.vendorId, originalName: input.originalName, data: input.data, createdBy: `vendor:${actor.userId}` });
+      const stored = await this.files.put({ companyId, vendorId: actor.vendorId, originalName: input.originalName, data: input.data, createdBy: actor.staffId === undefined ? `vendor:${actor.userId}` : `staff:${actor.staffId}` });
       return { id: stored.id, name: stored.fileName };
     } catch (error) {
       if (error instanceof FileRejected) throw new ProfileError('FILE', error.message);
@@ -295,26 +329,30 @@ export class SupplierInvoicePortalService {
       const rule = deliveryNoteRule({ deliveryNotes: notes.length, orders: [{ number: po?.number ?? '', flagged: po?.requiresAdvancePayment ?? false, cover: cover.ok }] });
       if (!rule.ok) problems.notes = rule.reason;
       const rooms = await roomsFor(tx, inv.poId, id);
+      const over: string[] = [];
       for (const l of lines) {
         const room = rooms.get(l.poLineId);
         const allowed = rule.advance ? (room?.advanceRoom ?? 0) : (room?.goodsRoom ?? 0);
         if (round3(Number(l.quantity)) > allowed) {
-          problems[`line.${String(l.position - 1)}.quantity`] = rule.advance ? `Only ${String(allowed)} of this line is left to invoice.` : `Only ${String(allowed)} of this line have been received and not invoiced yet.`;
+          const said = rule.advance ? `Only ${String(allowed)} of this line is left to invoice.` : `Only ${String(allowed)} of this line have been received and not invoiced yet.`;
+          if (over.length < 20) problems[`line.${l.poLineId}`] = `${l.description}: ${said}`;
+          over.push(l.poLineId);
         }
       }
+      if (over.length > 20) problems.lines = `${String(over.length)} lines are over what can be invoiced. The first 20 are listed; find the rest with the filter "Over what can be invoiced".`;
       if (Number(inv.total) <= 0) problems.lines = 'The invoice total must be above zero.';
       if (Object.keys(problems).length > 0) throw new ProfileError('INVALID', 'The invoice cannot be sent yet. Please correct the highlighted fields.', problems);
       let number = inv.number;
       number ??= (await this.numbering.assign('supplier_invoice', { companyId, branchId: null, date: businessDate(now), document: { kind: 'supplier_invoice', id } }, tx)).number;
-      const fromReturned = inv.state === 'returned';
+      const fromReturned = inv.state === 'returned' || inv.returnReasonCode !== null;
       await tx
         .update(supplierInvoices)
         .set({ state: 'submitted', number, submittedAt: now, firstActionAt: null, advanceBasis: rule.advance, revision: fromReturned ? inv.revision + 1 : inv.revision, returnReasonCode: null, returnNote: null, updatedAt: now })
         .where(eq(supplierInvoices.id, id));
-      await writeEvent(tx, actorOf(actor), id, 'submitted', inv.state, 'submitted', { data: { number, revision: fromReturned ? inv.revision + 1 : inv.revision, total: inv.total } });
+      await writeEvent(tx, actorOf(actor), id, 'submitted', inv.state, 'submitted', { data: { number, revision: fromReturned ? inv.revision + 1 : inv.revision, total: inv.total, ...(actor.staffId === undefined ? {} : { recordedByStaff: true }) } });
       return { number, vendorId: inv.vendorId };
     });
-    await this.notify?.invoiceSubmitted(result.vendorId, result.number);
+    if (actor.staffId === undefined) await this.notify?.invoiceSubmitted(result.vendorId, result.number);
     return { number: result.number };
   }
 
@@ -323,6 +361,7 @@ export class SupplierInvoicePortalService {
     this.mayWrite(actor);
     await this.db.transaction(async (tx) => {
       const inv = await this.mine(tx, actor, id);
+      if (inv.enteredBy !== null) throw new ProfileError('TOO_LATE', 'Our team recorded this invoice for you, so it cannot be taken back. Ask us if it needs to change.');
       const back = await tx
         .update(supplierInvoices)
         .set({ state: 'draft', submittedAt: null, updatedAt: now })
