@@ -274,7 +274,7 @@ test.describe('the receiving worksheet', () => {
       if (page.url() === firstUrl) await page.getByRole('link', { name: /a draft note/ }).click({ timeout: 5_000 });
       await expect(page).not.toHaveURL(firstUrl, { timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
-    await expect(page.getByText(/Same delivery, other orders: /)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/Same delivery, other orders: /).first()).toBeVisible({ timeout: 60_000 });
     await arrived(page).fill('4');
     await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByTestId('lines-workspace').filter({ hasText: 'All changes saved' }).first()).toBeVisible({ timeout: 30_000 });

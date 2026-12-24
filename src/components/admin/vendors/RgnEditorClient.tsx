@@ -3,7 +3,7 @@
 import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
 import { use, useEffect, useId, useImperativeHandle, useRef, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { approveRgnAction, cancelRgnDraftAction, fillRgnFromNoticeAction, postDeliveryAction, postRgnAction, removeRgnFileAction, reverseRgnAction, rgnSummaryAction, saveRgnHeaderAction, sendBackRgnAction, type rgnAction } from '@/server/domains/vendors/rgn-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -67,10 +67,9 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
   const [linesKey, setLinesKey] = useState(0);
   const binsOn = view.ledgerOn && (place === null ? view.place?.binMode : place.meta?.binMode) !== undefined && (place === null ? view.place?.binMode : place.meta?.binMode) !== 'off';
   const [busy, setBusy] = useState(false);
-  const posted = useSearchParams().get('posted') === '1';
   const [own, setNotice] = useState<Notice>(null);
-  // The address's search part can be known only after the first draw, so the note for a note just posted is worked out here, not kept as the first state.
-  const notice: Notice = own ?? (posted ? { kind: 'ok', text: 'Posted. The accepted goods are in stock.' } : null);
+  // A note just posted by this person says so, also after the page was loaded again.
+  const notice: Notice = own ?? (view.justPosted ? { kind: 'ok', text: 'Posted. The accepted goods are in stock.' } : null);
   // A note that was saved on this screen keeps its id, so trying again updates it instead of writing another draft.
   const [noteId, setNoteId] = useState<string | null>(view.id);
   const [reversing, setReversing] = useState(false);
@@ -156,7 +155,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       return;
     }
     // The page is loaded again either way: a refresh shows the posted note in a new tree that would lose a note kept here.
-    window.location.assign(`/admin/vendors/receipts/${saved}?posted=1`);
+    window.location.assign(`/admin/vendors/receipts/${saved}`);
   };
 
   const approvalControls = sendingBack ? (

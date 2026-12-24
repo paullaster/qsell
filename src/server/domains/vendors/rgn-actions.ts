@@ -97,6 +97,8 @@ export async function rgnAction(rgnId: string | null, poId: string | null, group
       form: { receivedDate: note?.rgn.receivedDate ?? from?.receivedDate ?? businessDate(), deliveryNoteNo: note?.rgn.deliveryNoteNo ?? from?.deliveryNoteNo ?? '', vehicle: note?.rgn.vehicle ?? from?.vehicle ?? '', notes: note?.rgn.notes ?? '', temperatureC: note?.rgn.temperatureC ?? '', sealNo: note?.rgn.sealNo ?? '', locationId: note?.rgn.locationId ?? '' } satisfies RgnHeaderForm,
       reverseReason: note?.rgn.reverseReason ?? null,
       openLines: out.openLines,
+      // The person who posted it sees the note for a few minutes after, however the page was reached or reloaded.
+      justPosted: status === 'posted' && note?.rgn.postedBy === ctx.actor.id && note.rgn.postedAt !== null && Date.now() - note.rgn.postedAt.getTime() < 120_000,
       can: { create, post, reverse },
     };
   });
