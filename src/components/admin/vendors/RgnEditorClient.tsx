@@ -155,11 +155,8 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       else router.refresh();
       return;
     }
-    if (view.id === null) window.location.assign(`/admin/vendors/receipts/${saved}?posted=1`);
-    else {
-      setNotice({ kind: 'ok', text: 'Posted. The accepted goods are in stock.' });
-      router.refresh();
-    }
+    // The page is loaded again either way: a refresh shows the posted note in a new tree that would lose a note kept here.
+    window.location.assign(`/admin/vendors/receipts/${saved}?posted=1`);
   };
 
   const approvalControls = sendingBack ? (
