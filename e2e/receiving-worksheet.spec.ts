@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
+import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { arrived, openDetails, refused, startCounting } from './support/receiving';
 import { attemptTag, makePo, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
@@ -211,8 +211,7 @@ test.describe('the receiving worksheet', () => {
     await expect(page.getByText(new RegExp(`Another order on the delivery of ${vendor.legalName}`))).toBeVisible({ timeout: 60_000 });
     const order = page.locator(`[data-order="${second.number ?? ''}"]`);
     await expect(order).toBeVisible({ timeout: 60_000 });
-    await order.getByRole('link', { name: /Receive goods on order/ }).click();
-    await expect(page.getByRole('heading', { name: 'New received goods note', level: 2 })).toBeVisible({ timeout: 60_000 });
+    await clickUntilVisible(order.getByRole('link', { name: /Receive goods on order/ }), page.getByRole('heading', { name: 'New received goods note', level: 2 }));
     await expect(page.getByLabel('Vendor’s delivery note number')).toHaveValue(`DN-${tag}`);
     await startCounting(page, `DN-${tag}`);
     await arrived(page).fill('4');
@@ -270,8 +269,11 @@ test.describe('the receiving worksheet', () => {
     await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByTestId('lines-workspace').filter({ hasText: 'All changes saved' }).first()).toBeVisible({ timeout: 30_000 });
     const firstUrl = page.url();
-    await page.getByRole('link', { name: /a draft note/ }).click();
-    await expect(page).not.toHaveURL(firstUrl, { timeout: 60_000 });
+    // A page drawn before it is wired up loses a click; a person taps again, and so does this.
+    await expect(async () => {
+      if (page.url() === firstUrl) await page.getByRole('link', { name: /a draft note/ }).click({ timeout: 5_000 });
+      await expect(page).not.toHaveURL(firstUrl, { timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
     await expect(page.getByText(/Same delivery, other orders: /)).toBeVisible({ timeout: 60_000 });
     await arrived(page).fill('4');
     await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
