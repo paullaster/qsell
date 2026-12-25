@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -37,8 +38,8 @@ describe.skipIf(!has(url))('checkout through payment methods (database)', () => 
   const order = async (branchId: string) => {
     seq += 1;
     const id = `co_${run}_${seq}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status)
-      VALUES (${id}, ${`CO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '254700000001', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', 'pending')`);
+    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
+      VALUES (${id}, ${`CO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '254700000001', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', 'pending', ${await testCustomerId(db)}::uuid)`);
     return { id, number: `CO-${run}-${seq}` };
   };
 
@@ -146,9 +147,11 @@ describe.skipIf(!has(url))('checkout through payment methods (database)', () => 
       customerName: 'n', customerEmail: 'e@x.io', customerPhone: '254700000001', shippingAddress: { street: 's', city: 'c', countyOrState: 'x', country: 'k' } as never,
       items: [], subtotal: 100, tax: 16, shippingFee: 0, totalAmount: 116, currency: 'KES', status: 'pending' as const, paymentStatus: 'pending' as const, paymentMethod: 'mpesa_daraja' as const,
     };
-    const rows = await Promise.all([branchA, branchB].map(async (b) => {
+    // The cards are made first, so the two orders still start together as this test means them to.
+    const cards = [await testCustomerId(db), await testCustomerId(db)];
+    const rows = await Promise.all([branchA, branchB].map(async (b, n) => {
       seq += 1;
-      const created = await repo.create({ ...base, id: `cr_${run}_${seq}`, orderNumber: `CR-${run}-${seq}` } as never, b.id).catch((e: unknown) => e);
+      const created = await repo.create({ ...base, tradeCustomerId: cards[n], id: `cr_${run}_${seq}`, orderNumber: `CR-${run}-${seq}` } as never, b.id).catch((e: unknown) => e);
       return created;
     }));
     const [a, b] = await Promise.all(rows.map(async (r) => (r instanceof Error ? null : (await db.select().from(schema.orders).where(eq(schema.orders.id, (r as { id: string }).id)))[0] ?? null)));

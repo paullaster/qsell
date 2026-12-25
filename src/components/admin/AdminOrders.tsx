@@ -1,5 +1,6 @@
 'use client';
 
+import { has } from '@/lib/values';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { RefreshCw, Search, ShoppingBag } from 'lucide-react';
@@ -146,7 +147,9 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
                 </div>
                 <div>
                   <p className="font-semibold text-fg-strong">{o.customerName}</p>
+                  {has(o.customerNumber) ? <p className="font-mono text-[11px] text-fg-muted">{o.customerNumber}</p> : null}
                   <p className="font-mono text-[11px] text-fg-muted">{o.customerPhone}</p>
+                  {has(o.branchName) ? <p className="text-[11px] text-fg-muted">Branch: {o.branchName}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono font-bold text-fg-strong">
@@ -176,6 +179,9 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
                   <th scope="col" className="px-4 py-3">
                     Customer
                   </th>
+                  <th scope="col" className="px-4 py-3">
+                    Branch
+                  </th>
                   <th scope="col" className="px-4 py-3 text-center">
                     Items
                   </th>
@@ -204,8 +210,10 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="font-semibold text-fg-strong">{o.customerName}</div>
+                      {has(o.customerNumber) ? <div className="font-mono text-[11px] text-fg-muted">{o.customerNumber}</div> : null}
                       <div className="font-mono text-[11px] text-fg-muted">{o.customerPhone}</div>
                     </td>
+                    <td className="px-4 py-3.5 text-fg">{o.branchName ?? ''}</td>
                     <td className="px-4 py-3.5 text-center font-mono font-bold text-fg">
                       {unitsIn(o)}
                     </td>

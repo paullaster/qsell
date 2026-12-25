@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -336,9 +337,9 @@ describe.skipIf(!has(url))('the order stage timeline (database)', () => {
     const oldOrder = async (over: { status?: string; paymentStatus?: string; shipped?: boolean; delivered?: boolean } = {}) => {
       const id = `old_${randomUUID()}`;
       const created = new Date('2026-01-10T08:00:00Z');
-      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, shipped_at, delivered_at, created_at, updated_at)
+      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, shipped_at, delivered_at, created_at, updated_at, trade_customer_id)
         VALUES (${id}, ${`OLD-${randomUUID()}`}, 'u', ${branchId}::uuid, 'Old', 'old@x.io', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', ${over.status ?? 'delivered'}, ${over.paymentStatus ?? 'paid'},
-          ${over.shipped === false ? null : '2026-01-11T09:00:00Z'}::timestamptz, ${over.delivered === false ? null : '2026-01-12T10:00:00Z'}::timestamptz, ${created.toISOString()}::timestamptz, '2026-01-12T10:00:00Z'::timestamptz)`);
+          ${over.shipped === false ? null : '2026-01-11T09:00:00Z'}::timestamptz, ${over.delivered === false ? null : '2026-01-12T10:00:00Z'}::timestamptz, ${created.toISOString()}::timestamptz, '2026-01-12T10:00:00Z'::timestamptz, ${await testCustomerId(db)}::uuid)`);
       return id;
     };
 

@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
@@ -39,8 +40,8 @@ describe.skipIf(!has(url))('the orders list (database)', () => {
     const id = `op_${tag}_${String(n).padStart(2, '0')}`;
     ids.push(id);
     const created = o.at ?? new Date(Date.now() - (o.minutesAgo ?? n) * 60_000).toISOString();
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, tracking_number, created_at, sales_module)
-      VALUES (${id}, ${`OP-${tag}-${String(n).padStart(2, '0')}`}, 'u', ${branchId}::uuid, ${o.name ?? `Buyer ${tag} ${n}`}, ${o.email ?? `b${n}-${tag}@x.test`}, ${o.phone ?? `07000${String(n).padStart(5, '0')}`}, '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', ${o.status ?? 'pending'}, ${o.tracking ?? null}, ${created}::timestamptz, ${o.salesModule ?? 'ecommerce'})`);
+    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, tracking_number, created_at, sales_module, trade_customer_id)
+      VALUES (${id}, ${`OP-${tag}-${String(n).padStart(2, '0')}`}, 'u', ${branchId}::uuid, ${o.name ?? `Buyer ${tag} ${n}`}, ${o.email ?? `b${n}-${tag}@x.test`}, ${o.phone ?? `07000${String(n).padStart(5, '0')}`}, '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', ${o.status ?? 'pending'}, ${o.tracking ?? null}, ${created}::timestamptz, ${o.salesModule ?? 'ecommerce'}, ${await testCustomerId(db)}::uuid)`);
     if (o.webShopOrigin === true) {
       await db.execute(sql`INSERT INTO checkout_attempts (company_id, channel, outcome, order_id) VALUES (${companyId}::uuid, 'ecommerce', 'placed', ${id})`);
     }

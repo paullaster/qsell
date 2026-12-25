@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -93,8 +94,8 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
     seq += 1;
     const id = `pe_${run}_${seq}`;
     const number = `PE-${run}-${seq}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status)
-      VALUES (${id}, ${number}, 'u', ${branch.id}::uuid, 'n', 'e@x.io', '0712345678', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${(o.amount ?? 100) / 1.16}, ${(o.amount ?? 100) - (o.amount ?? 100) / 1.16}, 0, ${o.amount ?? 100}, ${o.code ?? 'mpesa_daraja'}, 'pending')`);
+    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
+      VALUES (${id}, ${number}, 'u', ${branch.id}::uuid, 'n', 'e@x.io', '0712345678', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${(o.amount ?? 100) / 1.16}, ${(o.amount ?? 100) - (o.amount ?? 100) / 1.16}, 0, ${o.amount ?? 100}, ${o.code ?? 'mpesa_daraja'}, 'pending', ${await testCustomerId(db)}::uuid)`);
     const out = await payments.initiatePayment({ branch, providerCode: o.code ?? 'mpesa_daraja', orderId: id, orderNumber: number, amount: o.amount ?? 100, currency: 'KES', customerName: 'n', customerEmail: 'e@x.io', customerPhone: o.phone ?? '0712345678' });
     return { attempt: out.attempt, orderId: id, number };
   }
@@ -399,8 +400,8 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
       const p = existing ?? (await provider({ code: 'jenga_hq' }));
       seq += 1;
       const orderId = `jg_${run}_${seq}`;
-      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status)
-        VALUES (${orderId}, ${`JG-${run}-${seq}`}, 'u', ${branch.id}::uuid, 'n', 'e@x.io', '0712345678', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 86.2, 13.8, 0, 100, 'jenga_hq', 'pending')`);
+      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
+        VALUES (${orderId}, ${`JG-${run}-${seq}`}, 'u', ${branch.id}::uuid, 'n', 'e@x.io', '0712345678', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 86.2, 13.8, 0, 100, 'jenga_hq', 'pending', ${await testCustomerId(db)}::uuid)`);
       const [attempt] = await db.insert(schema.paymentAttempts).values({ branchId: branch.id, providerConfigId: p.providerId, providerCode: 'jenga_hq', orderId, orderNumber: `JG-${run}-${seq}`, amount: '100.00', currency: 'KES', status: 'pending', callbackToken: `jg-token-${run}-${seq}-padding-padding`, callbackUrl: 'https://x.test', customerPhone: '0712345678' }).returning();
       return { p, attempt, orderId };
     }

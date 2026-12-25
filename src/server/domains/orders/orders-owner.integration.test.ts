@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
@@ -20,8 +21,8 @@ describe.skipIf(!has(url))('a shopper’s own orders (database)', () => {
   async function order(n: number, userId: string, minutesAgo: number) {
     const id = `ow_${tag}_${String(n).padStart(2, '0')}`;
     const created = new Date(Date.now() - minutesAgo * 60_000).toISOString();
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, created_at)
-      VALUES (${id}, ${`OW-${tag}-${String(n).padStart(2, '0')}`}, ${userId}, ${branchId}::uuid, 'Buyer', ${`b${n}-${tag}@x.test`}, '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', 'pending', ${created}::timestamptz)`);
+    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, created_at, trade_customer_id)
+      VALUES (${id}, ${`OW-${tag}-${String(n).padStart(2, '0')}`}, ${userId}, ${branchId}::uuid, 'Buyer', ${`b${n}-${tag}@x.test`}, '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', 'pending', ${created}::timestamptz, ${await testCustomerId(db)}::uuid)`);
     return id;
   }
 

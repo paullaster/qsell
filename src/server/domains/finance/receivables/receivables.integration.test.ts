@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
@@ -135,7 +136,7 @@ describe.skipIf(!has(url))('receivables (database)', () => {
       const orderCols = `id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method`;
       const run = Math.random().toString(36).slice(2, 8);
       for (let i = 0; i < 3; i++) {
-        await db.execute(sql.raw(`INSERT INTO orders (${orderCols}) VALUES ('legacy_${run}_${i}', 'O-${run}-${i}', 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}', 1, 0, 0, 1, '${i === 2 ? 'on_account' : 'mpesa_daraja'}')`));
+        await db.execute(sql.raw(`INSERT INTO orders (${orderCols}, trade_customer_id) VALUES ('legacy_${run}_${i}', 'O-${run}-${i}', 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}', 1, 0, 0, 1, '${i === 2 ? 'on_account' : 'mpesa_daraja'}', '${await testCustomerId(db)}')`));
       }
       const n = await fin.paymentMethods.backfillOrders(ctx);
       expect(n).toBeGreaterThanOrEqual(2);

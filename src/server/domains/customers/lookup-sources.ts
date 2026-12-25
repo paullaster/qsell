@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
-import { customerProfiles, dimensionValues, dimensions } from '@/server/db/drizzle/schema';
+import { customerGroups, customerProfiles, dimensionValues, dimensions } from '@/server/db/drizzle/schema';
+import { BLOCK_WORDS, CUSTOMER_SORTS } from '@/lib/customer-register';
 import { ACCOUNT_TYPES, BLOCKS } from '@/lib/customer-forms';
 import { CREDIT_LIMIT_DISPLAYS } from '@/lib/customer-credit-settings';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
@@ -71,4 +72,30 @@ const creditLimitDisplays = staticSource({
   },
 });
 
-export const CUSTOMER_LOOKUP_SOURCES: LookupSource[] = [dimensionChoices, fixed('customer-account-types', ACCOUNT_TYPES), fixed('customer-blocks', BLOCKS), profiles, creditLimitDisplays];
+/** The customer groups the list can be narrowed to, or ticked customers added to. */
+const registerGroups = tableSource({
+  key: 'customer-register-groups',
+  permission: 'customers:read',
+  table: customerGroups,
+  id: customerGroups.id,
+  label: customerGroups.name,
+  searchColumns: [customerGroups.name, customerGroups.code],
+  select: { code: customerGroups.code },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(customerGroups.companyId, companyId)];
+  },
+  toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
+});
+
+export const CUSTOMER_LOOKUP_SOURCES: LookupSource[] = [
+  dimensionChoices,
+  fixed('customer-account-types', ACCOUNT_TYPES),
+  fixed('customer-blocks', BLOCKS),
+  fixed('customer-register-sorts', Object.entries(CUSTOMER_SORTS).map(([id, label]) => ({ id, label }))),
+  fixed('customer-register-blocks', Object.entries(BLOCK_WORDS).map(([id, label]) => ({ id, label }))),
+  fixed('customer-register-statuses', [{ id: 'active', label: 'Active' }, { id: 'inactive', label: 'Inactive' }]),
+  registerGroups,
+  profiles,
+  creditLimitDisplays,
+];

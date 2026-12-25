@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect } from './support/page';
 import { longStatementCustomer } from './support/statement-fixture';
+import { listCustomers } from './support/customer-list-fixture';
 
 async function openCustomers(page: Page): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -48,9 +49,9 @@ test.describe('customers screen', () => {
   test('a long statement loads as the person scrolls and downloads the whole period', async ({ page }, info) => {
     const who = longStatementCustomer(`${info.project.name}${String(Date.now()).slice(-6)}`);
     await openCustomers(page);
-    await page.getByLabel('Search customers').fill(who.number);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(who.number);
     await expect(async () => {
-      if (/\/admin\/customers\/(list)?$/.test(page.url())) await page.getByRole('link', { name: `Open ${who.name}` }).click({ timeout: 5_000 });
+      if (/\/admin\/customers\/(list)?$/.test(page.url())) await page.getByRole('link', { name: who.name }).click({ timeout: 5_000 });
       await expect(page).toHaveURL(/\/admin\/customers\/(?!list$)[^/]+$/, { timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
     await expect(page.getByRole('heading', { name: 'Statement of Account' })).toBeVisible({ timeout: 60_000 });
@@ -84,10 +85,10 @@ test.describe('customers screen', () => {
     isMobile,
   }) => {
     await openCustomers(page);
-    await page.getByLabel('Search customers').fill('E2E001');
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('E2E001');
     // A click before the page has hydrated is lost, so it is repeated until the page has moved.
     await expect(async () => {
-      if (/\/admin\/customers\/(list)?$/.test(page.url())) await page.getByRole('link', { name: 'Open Alice Cash' }).click({ timeout: 5_000 });
+      if (/\/admin\/customers\/(list)?$/.test(page.url())) await page.getByRole('link', { name: 'Alice Cash' }).click({ timeout: 5_000 });
       await expect(page).toHaveURL(/\/admin\/customers\/(?!list$)[^/]+$/, { timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
     await expect(page.getByRole('heading', { name: 'Statement of Account' })).toBeVisible({ timeout: 60_000 });
@@ -169,12 +170,11 @@ test.describe('customers screen', () => {
     await noHorizontalScroll(page);
   });
 
-  test('the list is paged and searched on the server, a customer is made, found, changed and deleted after asking', async ({
+  test('the list is searched on the server, a customer is opened, changed from its edit page and deleted after asking', async ({
     page,
     isMobile,
   }, testInfo) => {
-    const stamp = `${testInfo.project.name}${String(Date.now()).slice(-6)}`;
-    const name = `E2E Card ${stamp}`;
+    const who = listCustomers(`${testInfo.project.name}${String(Date.now()).slice(-6)}`);
     await openCustomers(page);
     await noNativeSelect(page);
     // A phone shows the customers as cards, a wider screen as a table with a header row.
@@ -183,106 +183,51 @@ test.describe('customers screen', () => {
       : page.getByRole('table', { name: 'Customers' });
     const rows = isMobile ? table.getByRole('listitem') : table.getByRole('row');
     const header = isMobile ? 0 : 1;
-    await expect(rows).toHaveCount(25 + header, { timeout: 30_000 }); // one page of 25
-    // The button sits at the very bottom of a long phone page; press it from the keyboard, as a keyboard user would.
-    const more = page.getByRole('button', { name: 'Show more customers' });
-    await expect(async () => {
-      await more.focus();
-      await page.keyboard.press('Enter');
-      await expect(rows.nth(25 + header)).toBeVisible({ timeout: 4000 });
-    }).toPass({ timeout: 60_000 });
+    await expect(page.getByTestId('customer-row').first()).toBeVisible({ timeout: 30_000 });
+    // A page is thirty at most; the rest comes when asked for.
+    expect(await page.getByTestId('customer-row').count()).toBeLessThanOrEqual(30);
 
     // Text is searched in the database.
-    await page.getByLabel('Search customers').fill('E2E001');
+    const find = page.getByRole('searchbox', { name: 'Search', exact: true });
+    await find.fill('E2E001');
     await expect(rows).toHaveCount(1 + header, { timeout: 30_000 });
-    await page.getByLabel('Search customers').fill('no-such-customer-zzz');
-    await expect(page.getByText(/No customers match/).locator('visible=true')).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.getByLabel('Search customers').fill('');
-
-    // A new card: the type is a picker, credit terms matter only for credit.
-    await page.getByRole('button', { name: 'New customer' }).click();
-    const card = page.getByRole('form', { name: 'New customer card' });
-    await expect(card).toBeVisible();
-    await noNativeSelect(page);
-    await card.getByLabel('Name', { exact: true }).fill(name);
-    await card.getByLabel('Email').fill(`card-${stamp.toLowerCase()}@example.test`);
-    // On account unless someone picks cash.
-    await expect(card.getByRole('combobox', { name: 'Account type' })).toHaveValue(/Credit \(pays later\)/);
-    await expect(card.getByLabel('Credit limit')).toBeEnabled();
-    await card.getByLabel('Credit limit').fill('750');
-    await card.getByLabel('Payment terms (days)').fill('14');
-    await pick(
-      page,
-      card.getByRole('combobox', { name: 'Blocked' }),
-      'Cannot be invoiced',
-      /Cannot be invoiced/,
-    );
-    await card.getByRole('button', { name: 'Save customer' }).click();
-    await expect(page.getByRole('status').filter({ hasText: `${name} saved.` })).toBeVisible({
-      timeout: 30_000,
-    });
-
-    // Found. Open goes to the customer centre; Edit is a separate way into the card.
-    await page.getByLabel('Search customers').fill(stamp);
+    await find.fill('no-such-customer-zzz');
+    await expect(page.getByText('No customer matches that.').locator('visible=true')).toBeVisible({ timeout: 30_000 });
+    await find.fill(who.target.number);
     await expect(rows).toHaveCount(1 + header, { timeout: 30_000 });
-    await expect(table.getByRole('link', { name: `Edit ${name}` })).toHaveAttribute(
-      'href',
-      /\/edit$/,
-    );
-    await expect(table.getByRole('link', { name: `Record a receipt for ${name}` })).toHaveAttribute(
-      'href',
-      /\/admin\/finance\/receipts\/new\?customer=/,
-    );
-    if (!isMobile) {
-      await expect(table.getByRole('link', { name: `Open ${name}` })).toHaveAttribute(
-        'title',
-        'Open customer',
-      );
-      await expect(table.getByRole('link', { name: `Edit ${name}` })).toHaveAttribute(
-        'title',
-        'Edit customer',
-      );
-      await expect(
-        table.getByRole('link', { name: `Record a receipt for ${name}` }),
-      ).toHaveAttribute('title', 'Record a receipt against this customer');
-    }
-    await table.getByRole('link', { name: `Open ${name}` }).click();
-    await expect(page).toHaveURL(/\/admin\/customers\/[^/]+$/);
+
+    // Opening goes to the customer centre, which has the way into the card and the receipt.
+    await expect(async () => {
+      if (/\/admin\/customers\/(list)?$/.test(page.url())) await page.getByRole('link', { name: who.target.name }).click({ timeout: 5_000 });
+      await expect(page).toHaveURL(/\/admin\/customers\/(?!list$)[^/]+$/, { timeout: 10_000 });
+    }).toPass({ timeout: 60_000 });
     await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Customer list' })).toHaveAttribute(
-      'href',
-      '/admin/customers/list',
-    );
+    await expect(page.getByRole('link', { name: 'Customer list' })).toHaveAttribute('href', '/admin/customers/list');
     await expect(page.getByRole('heading', { name: 'Customer information' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Statement and transactions' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Record a receipt' }).first()).toHaveAttribute('href', /\/admin\/finance\/receipts\/new\?customer=/);
     await expect(async () => {
       if (!page.url().endsWith('/edit')) await page.getByRole('link', { name: 'Edit customer' }).click({ timeout: 5_000 });
       await expect(page).toHaveURL(/\/admin\/customers\/[^/]+\/edit$/, { timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
-    const again = page.getByRole('form', { name: 'Customer card' });
-    await expect(again.getByLabel('Credit limit')).toHaveValue('750.00', { timeout: 30_000 });
-    await expect(again.getByRole('combobox', { name: 'Blocked' })).toHaveValue(/invoiced/i);
+    const card = page.getByRole('form', { name: 'Customer card' });
+    await expect(card.getByLabel('Credit limit')).toHaveValue('20000.00', { timeout: 30_000 });
+    await card.getByLabel('Credit limit').fill('750');
+    await card.getByRole('button', { name: 'Save customer' }).click();
+    await expect(page).toHaveURL(/\/admin\/customers\/(?!list$)[^/]+$/, { timeout: 30_000 });
 
-    // Back to the list: deleting asks first, and "Keep it" changes nothing.
-    await page.goto('/admin/customers/list');
-    await page.getByLabel('Search customers').fill(stamp);
-    await expect(rows).toHaveCount(1 + header, { timeout: 30_000 });
-    await table.getByRole('button', { name: `Delete ${name}` }).click();
-    await table.getByRole('button', { name: 'Keep it' }).click();
-    await expect(rows).toHaveCount(1 + header);
-    await clickUntilVisible(
-      table.getByRole('button', { name: `Delete ${name}` }),
-      table.getByRole('button', { name: `Confirm: Delete ${name}` }),
-    );
-    await table.getByRole('button', { name: `Confirm: Delete ${name}` }).click();
-    await expect(page.getByRole('status').filter({ hasText: `${name} deleted.` })).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(page.getByText(/No customers match/).locator('visible=true')).toBeVisible({
-      timeout: 30_000,
-    });
+    // Deleting asks first, and "Keep it" changes nothing.
+    await page.getByRole('link', { name: 'Edit customer' }).click();
+    await expect(page).toHaveURL(/\/edit$/, { timeout: 30_000 });
+    await expect(page.getByRole('form', { name: 'Customer card' }).getByLabel('Credit limit')).toHaveValue('750.00', { timeout: 30_000 });
+    await clickUntilVisible(page.getByRole('button', { name: `Delete ${who.target.name}` }), page.getByRole('button', { name: 'Keep it' }));
+    await page.getByRole('button', { name: 'Keep it' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+    await clickUntilVisible(page.getByRole('button', { name: `Delete ${who.target.name}` }), page.getByRole('button', { name: `Confirm: Delete ${who.target.name}` }));
+    await page.getByRole('button', { name: `Confirm: Delete ${who.target.name}` }).click();
+    await expect(page).toHaveURL(/\/admin\/customers\/list$/, { timeout: 30_000 });
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(who.target.number);
+    await expect(page.getByText('No customer matches that.').locator('visible=true')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 

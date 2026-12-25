@@ -1,3 +1,4 @@
+import { testCustomerId } from '../../src/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { FAKE_BANK_PORT } from './constants';
@@ -548,8 +549,8 @@ async function seedUnitDocuments(): Promise<void> {
   for (const label of ['Desktop', 'Phone']) {
     const id = `e2e_crate_${label.toLowerCase()}`;
     const number = `E2E-CR-${label.toUpperCase()}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status)
-      VALUES (${id}, ${number}, 'u', ${branch.id}::uuid, ${`Crate buyer ${label}`}, 'crate@e2e.test', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 18000, 0, 0, 18000, 'mpesa_daraja', 'paid')`);
+    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
+      VALUES (${id}, ${number}, 'u', ${branch.id}::uuid, ${`Crate buyer ${label}`}, 'crate@e2e.test', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 18000, 0, 0, 18000, 'mpesa_daraja', 'paid', ${await testCustomerId(db)}::uuid)`);
     await db.insert(schema.orderItems).values({
       orderId: id,
       productId: fish,

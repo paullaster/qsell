@@ -110,6 +110,12 @@ export type QuoteStatus =
   | 'converted'
   | 'cancelled';
 
+/** Who a document without a customer is converted for: a card chosen by its id, or a new one made from what is typed on it; with neither, the walk-in customer. */
+export interface QuoteBuyer {
+  customerId?: string | null;
+  fromDetails?: boolean;
+}
+
 export interface QuoteInput {
   customerId?: string | null;
   customerName: string;
@@ -217,6 +223,8 @@ export interface SalesQuote extends SalesQuoteRow {
   convertedOrderNumber?: string | null;
   /** What it became, in words: Sales order, Sales invoice, Credit sale or Cash sale. */
   convertedAs?: string | null;
+  /** The number on the customer's own card, when the quote is for a customer on file. */
+  customerNumber?: string | null;
   createdByName: string | null;
   sentByName: string | null;
   /** The proforma invoice made from this quote, if any, and where it stands. */
@@ -880,8 +888,10 @@ export class SalesQuoteService {
     const [made] = quote.convertedOrderId === null ? [] : await drizzleDb.select({ number: orders.orderNumber, module: orders.salesModule }).from(orders).where(eq(orders.id, quote.convertedOrderId)).limit(1);
     const [pro] = await drizzleDb.select({ id: proformaInvoices.id, number: proformaInvoices.proformaNumber, emailedAt: proformaInvoices.emailedAt }).from(proformaInvoices).where(eq(proformaInvoices.quoteId, quote.id)).limit(1);
     const [settled] = pro === undefined || quote.convertedOrderId === null ? [] : await drizzleDb.select({ number: invoiceDocuments.invoiceNumber }).from(invoiceDocuments).where(and(eq(invoiceDocuments.orderId, quote.convertedOrderId), inArray(invoiceDocuments.documentType, ['tax_invoice', 'tax_invoice_part']))).orderBy(invoiceDocuments.createdAt).limit(1);
+    const [card] = quote.customerId === null ? [] : await drizzleDb.select({ number: customers.number }).from(customers).where(and(eq(customers.id, quote.customerId), eq(customers.companyId, companyId))).limit(1);
     return {
       ...quote,
+      customerNumber: card?.number ?? null,
       proforma: pro === undefined ? null : { id: pro.id, proformaNumber: pro.number, emailedAt: pro.emailedAt, state: proformaStateOf({ quoteStatus: quote.status, approvalStatus: quote.approvalStatus, orderId: quote.convertedOrderId, settledBy: settled?.number ?? null, validUntil: quote.validUntil }, new Date()) },
       convertedOrderNumber: made?.number ?? null,
       convertedAs: made === undefined ? null : ({ sales_invoice: 'Sales invoice', credit_sale: 'Credit sale', pos_cash_sale: 'Cash sale' } as Record<string, string>)[made.module] ?? 'Sales order',
@@ -987,9 +997,26 @@ export class SalesQuoteService {
     return (await this.get(revised.id))!;
   }
 
+  /**
+   * The customer card for the details typed on a document. A staff member who types someone already on file is refused with the card's
+   * number, so they choose it: a second card is never made for an email or phone that exists. A shopper asking on the web shop is the card
+   * already on file for their email, re-used, and is told nothing about who is on file when it cannot be used.
+   */
+  private async newCustomerFor(companyId: string, input: Pick<QuoteInput, 'customerName' | 'customerEmail' | 'customerPhone' | 'billingAddress' | 'deliveryAddress' | 'source'>) {
+    const home = { ...input.billingAddress, ...input.deliveryAddress };
+    const details = { name: input.customerName, email: input.customerEmail, phone: input.customerPhone, address: { street: home.street, city: home.city, countyOrState: home.countyOrState, postalCode: home.postalCode, country: home.country } };
+    if (input.source === 'shop' && has(input.customerEmail)) return await getContainer().customers.ensureStorefrontCustomer(companyId, { name: input.customerName, email: input.customerEmail, phone: input.customerPhone });
+    try {
+      return await getContainer().customers.createFromDetails(companyId, details);
+    } catch (error) {
+      if (error instanceof Error && /already exists/.test(error.message)) throw new Error(`${error.message} Choose that customer from the list instead of typing them again.`, { cause: error });
+      throw error;
+    }
+  }
+
   private async save(userId: string, id: string | null, sent: QuoteInput, kind: 'quote' | 'proforma' = 'quote'): Promise<SalesQuote> {
     // Free gifts are decided by the rules each time, never typed in.
-    const input: QuoteInput = { ...sent, lines: sent.lines.filter((line) => !line.isGift) };
+    let input: QuoteInput = { ...sent, lines: sent.lines.filter((line) => !line.isGift) };
     const companyId = await this.companyId();
     const settings = await this.getSettings(companyId);
     // An existing quote keeps its number; a new one is numbered by the series inside the same
@@ -1015,6 +1042,12 @@ export class SalesQuoteService {
     const customerName = input.customerName.trim();
     // A proforma invoice may be raised before anyone is named: it is the request for payment, and the customer can be added by a revision.
     if (!customerName && kind !== 'proforma' && existing?.documentKind !== 'proforma') throw new Error('Choose a customer or enter a customer name.');
+    // Every quotation belongs to a customer card, by its id, and that id is how it is found from now on. Someone typed on the fly is made
+    // a customer first; a proforma invoice raised on its own may stay anonymous until it is converted.
+    if (!has(input.customerId) && kind !== 'proforma' && existing?.documentKind !== 'proforma') {
+      const made = await this.newCustomerFor(companyId, input);
+      input = { ...input, customerId: made.id };
+    }
     if (!input.lines.length) throw new Error('Add at least one item to the quote.');
     await this.assertCurrencyAndPayment(companyId, input);
     if (input.lines.some((line) => !Number.isFinite(line.quantity) || line.quantity <= 0)) {
@@ -1819,6 +1852,42 @@ export class SalesQuoteService {
   }
 
   /** The company's settings for what a quote becomes. A sales invoice is made with its tax invoice, because that is what it is. */
+  /**
+   * Makes sure the document is on a customer card before anything is made from it, and says which. A document that already has one keeps it.
+   * One without (a proforma invoice raised with no one named) is given the card the person chose, or a new one made from the details on the
+   * document when they asked for that, or otherwise the walk-in customer. The card exists, with its id, before the sale begins, and the
+   * document keeps that id from then on.
+   */
+  async attachCustomer(userId: string, id: string, who?: QuoteBuyer): Promise<void> {
+    const quote = await this.get(id);
+    if (!quote) throw new Error('Quote not found.');
+    if (quote.customerId !== null || quote.convertedOrderId !== null) return;
+    const companyId = quote.companyId;
+    const c = getContainer();
+    let card: { id: string; name: string; email: string | null; phone: string | null; isActive: boolean; blocked: string } | null;
+    let how: 'chosen' | 'from_details' | 'walk_in';
+    if (has(who?.customerId)) {
+      card = await c.customers.byId(companyId, who.customerId);
+      if (card === null) throw new Error('That customer could not be found.');
+      how = 'chosen';
+    } else if (who?.fromDetails === true) {
+      if (!has(quote.customerName)) throw new Error('Name the customer on the document, or choose one, before converting it.');
+      card = await this.newCustomerFor(companyId, quote);
+      how = 'from_details';
+    } else {
+      card = await c.customers.byId(companyId, await c.cashSales.walkIn(companyId));
+      how = 'walk_in';
+    }
+    if (card === null) throw new Error('That customer could not be found.');
+    if (!card.isActive || card.blocked === 'invoice' || card.blocked === 'all') throw new Error(`${card.name} cannot be sold to.`);
+    // The card is the customer from here on: the document shows its details, whatever was typed before.
+    await drizzleDb
+      .update(salesQuotes)
+      .set(how === 'from_details' ? { customerId: card.id, updatedAt: new Date() } : { customerId: card.id, customerName: card.name, customerEmail: card.email, customerPhone: card.phone, updatedAt: new Date() })
+      .where(and(eq(salesQuotes.id, id), sql`${salesQuotes.customerId} IS NULL`));
+    await this.event(id, 'customer_attached', userId, { customerId: card.id, how });
+  }
+
   private async sellingFor(target: 'sales_order' | 'sales_invoice' | 'credit_sale') {
     const settings = await getContainer().sellingSettings.get((await getContainer().companySettings.ensureSeeded()).id, target);
     return target === 'sales_invoice' ? { ...settings, invoice: 'with_document' as const } : settings;
@@ -1829,7 +1898,8 @@ export class SalesQuoteService {
    * who says yes on the phone), which is what marking it accepted does. A cash sale is taken in the person's open shift with the payment
    * they enter; the others are placed as the company's settings for them say.
    */
-  async convert(userId: string, id: string, target: QuoteTarget, payment?: QuoteCashPayment): Promise<QuoteConversion> {
+  async convert(userId: string, id: string, target: QuoteTarget, payment?: QuoteCashPayment, who?: QuoteBuyer): Promise<QuoteConversion> {
+    await this.attachCustomer(userId, id, who);
     const quote = await this.get(id);
     if (!quote) throw new Error('Quote not found.');
     // A quote that is only sent is accepted on the customer's behalf (a customer who says yes on the phone). A proforma invoice has no
@@ -2011,6 +2081,7 @@ export class SalesQuoteService {
     }
     if (quote.status !== 'accepted')
       throw new Error('Only accepted quotes can be converted to orders.');
+    if (quote.customerId === null) throw new Error('This document is not on a customer yet. Choose the customer, or the walk-in customer, when you convert it.');
     if (quote.validUntil && quote.validUntil < new Date())
       throw new Error('This quote has expired.');
     const address = quote.deliveryAddress;
@@ -2046,6 +2117,8 @@ export class SalesQuoteService {
         // Staff placing it: approvals (if configured) are asked on their behalf.
         requestedBy: userId,
         userId: quote.customerId,
+        // The sale is booked to the customer the quote is for, not to whoever the quote's email or phone happen to match.
+        customerId: quote.customerId,
         branchId: quote.branchId,
         customerName: quote.customerName,
         customerEmail: quote.customerEmail ?? '',

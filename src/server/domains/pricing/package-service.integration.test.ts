@@ -165,11 +165,15 @@ describe.skipIf(!url)('configurable packages (database)', () => {
   });
 
   it('warns in Pricing Insights about a package that can be chosen below cost and about an option that cannot be chosen', async () => {
+    // The findings show only a few examples, so this runs in a company of its own: what other tests left behind must not matter.
+    const [own] = await db.insert(schema.companySettings).values({ legalName: `Pk ${randomUUID().slice(0, 6)}`, tradingName: 'Pk', email: `pk-${randomUUID().slice(0, 6)}@pk.test`, phone: '1', streetAddress: 's', city: 'c', countyOrState: 'x', postalCode: '1', kraPin: 'P' }).returning();
+    const alone = own?.id ?? '';
+    await c.reasonCodes.ensureSystemReasons(alone);
     const p = await lunchParts();
     await db.update(schema.products).set({ price: '100' }).where(eq(schema.products.id, p.lunch));
-    const view = await c.packageConfig.save(companyId, lunchInput(p), actor, reason);
+    const view = await c.packageConfig.save(alone, lunchInput(p), actor, reason);
     await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, p.cabbage));
-    const findings = await c.insights.findings(companyId);
+    const findings = await c.insights.findings(alone);
     const below = findings.find((f) => f.code === 'package_below_cost');
     expect(below?.examples?.some((e) => e.startsWith(view.productName))).toBe(true);
     expect(below?.href).toBe('/admin/pricing/packages');

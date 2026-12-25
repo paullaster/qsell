@@ -61,4 +61,13 @@ describe('the order details window', () => {
     expect(screen.getByRole('dialog', { name: 'Web shop order ORD-2026-1' })).toBeTruthy();
     for (const part of ['Customer', 'Items', 'Fulfilment', 'Payments', 'Invoices', 'History']) expect(screen.getByRole('button', { name: part })).toBeTruthy();
   });
+
+  it('shows the number on the customer\'s card under their name, and nothing when the order has none', () => {
+    const props = { busy: false, invoiceBusy: false, error: null, notice: null, onClose: vi.fn(), onPreview: vi.fn(), onInvoice: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), onChanged: vi.fn() };
+    const view = render(<OrderDetailsModal order={{ ...order, customerNumber: 'C000000905' }} {...props} />);
+    expect(screen.getByTestId('order-summary').textContent).toContain('C000000905');
+    view.unmount();
+    render(<OrderDetailsModal order={{ ...order, customerNumber: null }} {...props} />);
+    expect(screen.getByTestId('order-summary').textContent).not.toMatch(/C0000/);
+  });
 });

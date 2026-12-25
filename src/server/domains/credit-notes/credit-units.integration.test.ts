@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -98,8 +99,8 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))(
       const id = `cru_${tag}_${seq}`;
       const total = items.reduce((n, i) => n + i.quantity * 300, 0);
       await k.db
-        .execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method)
-      VALUES (${id}, ${`CRUO-${tag}-${seq}`}, 'u', ${k.branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${total}, 0, 0, ${total}, 'mpesa_daraja')`);
+        .execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
+      VALUES (${id}, ${`CRUO-${tag}-${seq}`}, 'u', ${k.branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${total}, 0, 0, ${total}, 'mpesa_daraja', ${await testCustomerId(k.db)}::uuid)`);
       for (const item of items) {
         await k.db.insert(k.schema.orderItems).values({
           orderId: id,

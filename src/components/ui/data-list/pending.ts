@@ -4,7 +4,6 @@
  * has been moved and was left on the list. Move a screen, then take it off.
  */
 export const LISTS_NOT_YET_ON_DATALIST: readonly string[] = [
-  'src/components/admin/AdminCustomersClient.tsx',
   'src/components/admin/AdminNewsletterClient.tsx',
   'src/components/admin/AdminOrders.tsx',
   'src/components/admin/AdminReviewsClient.tsx',
