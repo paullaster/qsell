@@ -299,7 +299,20 @@ This binds every person, agent, session and tool that works here, whichever mode
 7. **A screen never decides this for itself.** Whether the person who prepared a document may also take its next step is answered once, on the server, from the company's setting and from the approval workflow (`separationOf`, `src/server/domains/controls/separation.ts`), and the screen only shows that answer (`separationState`, `SeparationNote`). The refusal the server gives and the note the screen shows come from the same wording (`src/lib/separation.ts`), name the person's part ("You wrote this contract"), and say where the company changes it: the setting, or the approval workflows. A screen or a message that states the policy as fixed ("another person has to approve it") with no way to change it is a defect. The people offered, and saved, as approvers are staff accounts only (`src/server/domains/auth/staff-accounts.ts`).
 8. **Known gaps to be closed** when the code is touched: other amounts still ship with a built-in figure (the order value that needs a request for quotation, the payment value that needs a supporting document, the watch-list amount for a new vendor); the approver-differs-from-writer rule on purchase orders, supplier invoices, petty cash vouchers and similar documents still has no setting of its own for every kind. Payment vouchers and advances have theirs, and the third-person payment rule has its own value and switch.
 
-## 29. A record tied to a customer (or any entity) is found by that entity's id, and by nothing else (permanent, mandatory, nothing supersedes this)
+## 29. Do not burn the owner's tokens (permanent, mandatory, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. The owner pays for every token. Spending them carelessly is a breach of these rules, the same as shipping broken code.
+
+1. **Do what was asked, and stop.** Build the thing that was named. A larger idea (another screen, another module, a clean-up on the side) is offered in one sentence and waits for a yes. It is never built first and reported afterwards.
+2. **Ask when it is cheaper than guessing.** One short question before a long piece of work costs far less than hours spent on the wrong one.
+3. **Say what you are doing, in a few words, every few minutes.** Never go quiet while work runs. When something takes longer than expected, say so and say why, instead of continuing silently.
+4. **Do not loop on a failing check.** When a run fails the same way twice, stop and find the cause by reading the error once. Do not re-run, wait and re-run. When the machine is too loaded or too slow to verify something, say so, name what is unverified, and let the owner decide. Do not build elaborate workarounds to get a green tick.
+5. **No long waits.** Do not sleep in minutes at a time to watch a run. Start it in the background, do useful work or stop, and read the result once.
+6. **Keep the output short.** Do not paste logs, repeat what was already said or write long reports. State the result, what was verified, what was not, and what is left.
+7. **Clean up what you start.** Temporary copies, servers, databases and worktrees made for a check are removed as soon as the check is done, in the same turn.
+8. **When the owner says stop, or that tokens are being wasted, stop at once**, report exactly what was done and what is left, and wait.
+
+## 30. A record tied to a customer (or any entity) is found by that entity's id, and by nothing else (permanent, mandatory, nothing supersedes this)
 
 This binds every person, agent, session and tool that works here, whichever model or tool it runs on. It has no exception for a guest, an import, a quote, a payment or a deadline.
 

@@ -1,3 +1,4 @@
+import { auditedFetcher } from '@/server/kernel/call-audit';
 import { estimatedRoadKm } from '@/lib/geo';
 import { OSM_DEFAULTS, PUBLIC_OSM_HOSTS, type OsmConfig } from '@/lib/geo-config';
 import { GeoUnavailableError, type GeoCapabilities, type GeoPoint, type GeoPort, type PlaceSuggestion, type ResolvedPlace, type RouteEstimate, type SearchOptions } from '@/server/ports/geo';
@@ -15,7 +16,7 @@ export interface OsmDeps {
 }
 
 const defaultDeps = (): OsmDeps => ({
-  fetch: (url, init) => fetch(url, init),
+  fetch: (url, init) => auditedFetcher('osm')(url, init),
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeoutMs: 8000,

@@ -27,6 +27,8 @@ export interface LinesContext {
   /** Changes when the lines were changed from outside the table (a notice taken in). */
   refreshKey: number;
   onCounted: (counted: string) => void;
+  /** Given a function that saves the counts still waiting, for the buttons that save or post the note to call first. */
+  onFlush: (flush: () => Promise<boolean>) => void;
 }
 
 const num = `${fieldClass} h-11 text-right font-mono tabular-nums`;
@@ -82,9 +84,11 @@ export function RgnLinesClient({ ctx }: { ctx: LinesContext }) {
       api={api}
       editable={ctx.editable}
       removable={false}
+      tableFrom="2xl"
       noun="line"
       money={(t) => `${Number(t).toLocaleString('en-KE')} counted`}
       onTotal={ctx.onCounted}
+      onFlush={ctx.onFlush}
       refreshKey={ctx.refreshKey + reload}
       quickSearches={[{ label: 'Counted', query: '@counted' }, { label: 'Not counted yet', query: '@uncounted' }, { label: 'Refused', query: '@refused' }]}
       importWords={{ title: 'Paste or scan what arrived', help: <>One item a row: <strong>code, quantity</strong>. The code is the item&apos;s SKU or stock code and the quantity is what arrived, in the unit of the order line. What is already counted on a line is replaced.</>, done: 'counted', verb: 'Count', busy: 'Counting…' }}

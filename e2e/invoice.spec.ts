@@ -100,7 +100,7 @@ test.describe('supplier invoices', () => {
       await page.getByRole('button', { name: 'Return to the vendor…' }).dispatchEvent('click');
       const panel = page.getByRole('group', { name: 'Return to the vendor' });
       await pick(page, panel.getByRole('combobox', { name: 'Reason' }), 'Prices differ', /^Prices differ/);
-      await panel.getByLabel('What does the vendor have to fix?').fill('Use the price on the order');
+      await panel.getByLabel('What has to be fixed?').fill('Use the price on the order');
       await expect(panel.getByRole('button', { name: 'Return it' })).toBeEnabled();
       await panel.getByRole('button', { name: 'Return it' }).dispatchEvent('click');
       await expect(page.getByText(/Returned to the vendor: Prices differ/)).toBeVisible({ timeout: 60_000 });
@@ -133,7 +133,7 @@ test.describe('supplier invoices', () => {
       await page.getByRole('button', { name: 'Link the goods that arrived' }).dispatchEvent('click');
       await expect(page.getByRole('button', { name: 'Run the check' })).toBeVisible({ timeout: 60_000 });
       await page.getByRole('button', { name: 'Run the check' }).dispatchEvent('click');
-      await expect(page.getByText(/The price is above the order by 160\.00 on this line\./)).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/The price is above the order by 160\.00 on this line\./).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
       await expect(page.getByRole('button', { name: 'Send for approval' })).toHaveCount(0);
       await page.getByRole('button', { name: 'Accept the differences…' }).dispatchEvent('click');
       const panel = page.getByRole('group', { name: 'Accept the differences' });

@@ -12,7 +12,7 @@ import { has, usable } from '@/lib/values';
 
 /**
  * Gives every order that was saved before orders were required to name a customer the customer it belongs to, by that customer's id.
- * Section 29 of the project rules: an email or phone is looked at only to find the person once, here, and the order then keeps the id.
+ * Section 30 of the project rules: an email or phone is looked at only to find the person once, here, and the order then keeps the id.
  */
 
 export type BackfillSource = 'sign_in' | 'email' | 'phone' | 'new_card' | 'walk_in';

@@ -173,6 +173,8 @@ export class PaymentProviderService {
     const { darajaSettings } = await import('@/server/domains/payments/daraja/config');
     const merged: Record<string, unknown> = { ...row.settings };
     for (const [k, v] of Object.entries(patch)) merged[k] = isRecord(v) ? { ...asRecord(merged[k]), ...v } : v;
+    // How KCB payments are verified has its own permission and its own method; an ordinary settings save never changes it.
+    if (row.providerCode === 'kcb_buni') merged.ipn = { ...asRecord(merged.ipn), verification: kcbBuniSettings(row.settings).ipn.verification };
     const { engineSettings } = await import('@/server/domains/payments/engine/settings');
     const cleaners: Record<string, (raw: unknown) => { security: { allowedCidrs: string[] } }> = { mpesa_daraja: darajaSettings, kcb_buni: kcbBuniSettings };
     const clean = (cleaners[row.providerCode] ?? engineSettings)(merged);
@@ -185,6 +187,26 @@ export class PaymentProviderService {
     }
     await this.configs.update(id, { settings: { ...merged, ...clean } });
     await this.decisions.record({ companyId: ctx.companyId, subject: { type: 'payment_provider', id }, action: 'finance.payment_provider_settings_changed', actor: ctx.actor, inputs: { origin: ctx.origin, changed: Object.keys(patch) } });
+  }
+
+  /**
+   * How a KCB Buni payment is verified. The safe default counts a payment only after KCB or a bank statement confirms it.
+   * The other choice counts a notice with a valid KCB signature from an allowed sender, so it needs KCB's public key and a list of senders.
+   */
+  async setKcbVerification(ctx: FinanceContext, id: string, mode: unknown) {
+    const row = await this.load(ctx.companyId, id);
+    this.notSystem(row);
+    if (row.providerCode !== 'kcb_buni') throw new FinanceError('NOT_KCB', 'This setting belongs to KCB Buni.');
+    if (mode !== 'confirmed_only' && mode !== 'signature_and_ip') throw new FinanceError('INVALID', 'Choose how KCB payments are verified.');
+    const before = kcbBuniSettings(row.settings);
+    if (mode === 'signature_and_ip') {
+      const creds = openCredentials(row.credentialsEncrypted);
+      if (!has(creds.ipnPublicKey)) throw new FinanceError('NO_PUBLIC_KEY', "Save KCB's public key first; without it no notice can be checked.");
+      if (before.security.allowedCidrs.length === 0) throw new FinanceError('NO_SENDERS', "List KCB's sender addresses first; without them any sender could pass.");
+    }
+    if (before.ipn.verification === mode) return;
+    await this.configs.update(id, { settings: { ...row.settings, ipn: { ...asRecord(row.settings.ipn), verification: mode } } });
+    await this.decisions.record({ companyId: ctx.companyId, subject: { type: 'payment_provider', id }, action: 'finance.kcb_verification_changed', actor: ctx.actor, inputs: { origin: ctx.origin, before: before.ipn.verification }, outcome: { verification: mode } });
   }
 
   async setCredentials(ctx: FinanceContext, id: string, credentials: Record<string, string>) {

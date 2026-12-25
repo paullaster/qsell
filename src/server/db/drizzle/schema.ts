@@ -5848,11 +5848,23 @@ export const integrationAuditLog = pgTable(
     /** Which provider connection, and which operation, this call or callback belongs to. */
     providerId: uuid('provider_id'),
     operationId: uuid('operation_id'),
+    /** Who called us (inbound): the address the request came from. */
     sourceIp: text('source_ip'),
+    companyId: uuid('company_id'),
+    /** The request body exactly as it was sent or as it arrived, before anything was read from it. Credentials in a header are replaced. */
+    requestBodyText: text('request_body_text'),
+    /** The answer exactly as it was received (outbound) or as we sent it back (inbound). */
+    responseBodyText: text('response_body_text'),
+    /** The server we called, as the address its name resolved to. */
+    remoteIp: text('remote_ip'),
+    /** The software that sent the request (inbound: the caller's User-Agent; outbound: ours) and the one that answered (its Server header). */
+    userAgent: text('user_agent'),
+    remoteAgent: text('remote_agent'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     retentionUntil: timestamp('retention_until', { withTimezone: true }),
   },
   (t) => [
+    index('integration_audit_provider_created_idx').on(t.providerId, t.createdAt),
     index('integration_audit_correlation_idx').on(t.correlationId),
     index('integration_audit_provider_op_idx').on(t.provider, t.operation),
     index('integration_audit_created_idx').on(t.createdAt),

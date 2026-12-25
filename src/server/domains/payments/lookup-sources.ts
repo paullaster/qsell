@@ -3,6 +3,7 @@ import { drizzleDb } from '@/server/db/drizzle/client';
 import { bankAccounts, branches, glAccounts, paymentMethods, paymentProviderConfigs } from '@/server/db/drizzle/schema';
 import {
   ALLOCATION_MODES,
+  KCB_VERIFICATION_MODES,
   SIGNATURE_ALGORITHMS,
   CHANNEL_KINDS,
   EVENT_STATES,
@@ -183,6 +184,7 @@ export const PAYMENT_LOOKUP_SOURCES: readonly LookupSource[] = [
   fixed('mpesa-validation-answers', 'payment_providers:read', VALIDATION_ANSWERS),
   fixed('mpesa-allocation-modes', 'payment_providers:read', ALLOCATION_MODES),
   fixed('kcb-signature-algorithms', 'payment_providers:read', SIGNATURE_ALGORITHMS),
+  fixed('kcb-verification-modes', 'payment_providers:read', KCB_VERIFICATION_MODES),
   fixed('payment-method-kinds', 'payment_methods:read', METHOD_KINDS),
   fixed('payment-channel-kinds', 'payment_methods:read', CHANNEL_KINDS),
   fixed('refund-payout-modes', 'payment_methods:read', MANUAL_OR_AUTOMATIC_REFUND),

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
+import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { arrived, openDetails, refused, startCounting } from './support/receiving';
 import { attemptTag, makePo, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
@@ -52,7 +52,7 @@ test.describe('the receiving worksheet', () => {
     await pick(page, details.getByRole('combobox', { name: 'Counted in' }), po.caseName ?? '', new RegExp(`^${po.caseName ?? ''}`));
     await details.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Post the note' }).click();
-    await expect(page.getByText(/must be a whole number/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/must be a whole number/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   });
 
   test('the receiving settings are found under Settings, Inventory; counting blind hides the order until the note is posted', async ({ page }, testInfo) => {
@@ -73,6 +73,7 @@ test.describe('the receiving worksheet', () => {
       await save.click();
       await expect(page.getByText(/^Saved\. It applies/)).toBeVisible({ timeout: 30_000 });
       await open(page, `/admin/vendors/receipts/new?po=${po.poId ?? ''}`, 'New received goods note');
+      await startCounting(page, `DN-${tag}`);
       await expect(arrived(page)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByText(/Ordered 10/)).toHaveCount(0);
       await expect(page.getByText(/still to come/)).toHaveCount(0);
@@ -127,11 +128,12 @@ test.describe('the receiving worksheet', () => {
     await open(page, `/admin/vendors/receipts/new?po=${po.poId ?? ''}`, 'New received goods note');
     await startCounting(page, `DN-${tag}`);
     await arrived(page).fill('10');
-    await page.getByText(/Excise stamps that came with these goods/).click();
-    await page.getByRole('button', { name: 'Add a range of stamps' }).click();
-    await page.getByLabel('Series', { exact: true }).fill(series);
-    await page.getByLabel('First serial').fill('1000');
-    await page.getByLabel('Last serial').fill('1009');
+    const details = await openDetails(page);
+    await details.getByRole('button', { name: 'Add a range of stamps' }).click();
+    await details.getByLabel('Series', { exact: true }).fill(series);
+    await details.getByLabel('First serial').fill('1000');
+    await details.getByLabel('Last serial').fill('1009');
+    await details.getByRole('button', { name: 'Done' }).click();
     await page.getByRole('button', { name: 'Add a charge' }).click();
     await page.getByLabel('Amount', { exact: true }).fill('1250');
     await page.getByLabel('Invoice or document number').fill(`FR-${tag}`);
@@ -209,8 +211,7 @@ test.describe('the receiving worksheet', () => {
     await expect(page.getByText(new RegExp(`Another order on the delivery of ${vendor.legalName}`))).toBeVisible({ timeout: 60_000 });
     const order = page.locator(`[data-order="${second.number ?? ''}"]`);
     await expect(order).toBeVisible({ timeout: 60_000 });
-    await order.getByRole('link', { name: /Receive goods on order/ }).click();
-    await expect(page.getByRole('heading', { name: 'New received goods note', level: 2 })).toBeVisible({ timeout: 60_000 });
+    await clickUntilVisible(order.getByRole('link', { name: /Receive goods on order/ }), page.getByRole('heading', { name: 'New received goods note', level: 2 }));
     await expect(page.getByLabel('Vendor’s delivery note number')).toHaveValue(`DN-${tag}`);
     await startCounting(page, `DN-${tag}`);
     await arrived(page).fill('4');
@@ -265,10 +266,18 @@ test.describe('the receiving worksheet', () => {
     await expect(page).toHaveURL(/\/admin\/vendors\/receipts\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     await expect(page.getByText(/Same delivery, other orders: /)).toBeVisible({ timeout: 60_000 });
     await arrived(page).fill('10');
-    await expect(page.getByTestId('lines-workspace')).toContainText('All changes saved', { timeout: 30_000 });
-    await page.getByRole('link', { name: /a draft note/ }).click();
+    await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('lines-workspace').filter({ hasText: 'All changes saved' }).first()).toBeVisible({ timeout: 30_000 });
+    const firstUrl = page.url();
+    // A page drawn before it is wired up loses a click; a person taps again, and so does this.
+    await expect(async () => {
+      if (page.url() === firstUrl) await page.getByRole('link', { name: /a draft note/ }).click({ timeout: 5_000 });
+      await expect(page).not.toHaveURL(firstUrl, { timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(page.getByText(/Same delivery, other orders: /).first()).toBeVisible({ timeout: 60_000 });
     await arrived(page).fill('4');
-    await expect(page.getByTestId('lines-workspace')).toContainText('All changes saved', { timeout: 30_000 });
+    await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('lines-workspace').filter({ hasText: 'All changes saved' }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Post the whole delivery' }).click();
     await expect(page.getByText('The whole delivery is posted.')).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/Same delivery, other orders: RGN-/)).toBeVisible({ timeout: 30_000 });
@@ -340,7 +349,7 @@ test.describe('the receiving worksheet', () => {
       await w.page.getByLabel('Your delivery note number').fill(`VN-${tag}`);
       await w.page.getByLabel(/^On its way:/).fill('7');
       await w.page.getByRole('button', { name: 'Send the notice' }).click();
-      await expect(w.page.getByText(`Delivery note VN-${tag}`)).toBeVisible({ timeout: 60_000 });
+      await expect(w.page.getByLabel('Notices sent', { exact: true }).filter({ visible: true }).getByText(`VN-${tag}`).first()).toBeVisible({ timeout: 60_000 });
     } finally {
       await w.close();
     }

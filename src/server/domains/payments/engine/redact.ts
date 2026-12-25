@@ -7,7 +7,7 @@ import { has, readText } from '@/lib/values';
  * path segment of a callback address is hidden. Applied to everything sent to or received from a
  * payment platform before it is stored.
  */
-const SECRET_KEY = /(pass(word|key)?|secret|securitycredential|credential|authorization|api[-_]?key|private[-_]?key|consumer(key|secret)|app[-_]?key|^token$|access[-_]?token|certificate|cert$)/i;
+const SECRET_KEY = /(pass(word|key)?|secret|securitycredential|credential|authorization|api[-_]?key|private[-_]?key|consumer[-_]?(key|secret)|app[-_]?key|^token$|access[-_]?token|certificate|cert$)/i;
 const PHONE_KEY = /^(phone(number)?|msisdn|partya|partyb|billedphonenumber|nominatednumber|receiverparty|customerphone|customermobilenumber)$/i;
 
 export function maskPhone(value: string): string {
@@ -46,10 +46,44 @@ export function redactDeep<T>(value: T): T {
   return walk(value) as T;
 }
 
+/** A header that carries a credential, whatever a service calls it. (A signature is proof, not a credential, and is kept.) */
+const SECRET_HEADER = /^(authorization|proxy-authorization|cookie|set-cookie)$|(api[-_]?key|token|secret|password|passwd)/i;
+
 export function redactHeaders(headers: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(headers).map(([k, v]) => [k, /^(authorization|cookie|x-api-key|api-key|proxy-authorization)$/i.test(k) ? '[REDACTED]' : v]),
-  );
+  return Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, SECRET_HEADER.test(k) ? '[REDACTED]' : v]));
+}
+
+/**
+ * A body exactly as it was, except for the values of credentials (a password, a secret, a key, a token), which are replaced.
+ * Nothing else is touched: phone numbers and addresses stay as sent. A body with no credential in it is returned unchanged, byte for byte.
+ */
+export function sealSecrets(text: string): string {
+  const head = text.trimStart()[0];
+  if (head === '{' || head === '[') {
+    try {
+      const seen = { replaced: false };
+      const walk = (v: unknown): unknown => {
+        if (Array.isArray(v)) return v.map(walk);
+        if (typeof v === 'object' && v !== null) {
+          return Object.fromEntries(
+            Object.entries(v as Record<string, unknown>).map(([k, x]) => {
+              if (SECRET_KEY.test(k) && x !== '[REDACTED]') {
+                seen.replaced = true;
+                return [k, '[REDACTED]'];
+              }
+              return [k, walk(x)];
+            }),
+          );
+        }
+        return v;
+      };
+      const sealed = walk(JSON.parse(text));
+      return seen.replaced ? JSON.stringify(sealed) : text;
+    } catch {
+      return text;
+    }
+  }
+  return text.replace(/((?:^|[&?\s])[^=&\s]*(?:pass(?:word)?|secret|token|api[-_]?key|credential)[^=&\s]*=)[^&\s]*/gi, '$1[REDACTED]');
 }
 
 /** A callback address carries a secret as its last path segment; the log keeps only the shape. */

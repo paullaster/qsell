@@ -192,13 +192,13 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
       expect(line.some((e) => e.source === 'trigger')).toBe(false);
       // it is not counted twice
       expect((await engine.verification.verifyAttempt(attempt.id)).outcome).toBe('already_final');
-      // what was sent and received is on record, without secrets or phone numbers
+      // what was sent and received is on record exactly as it was, phone numbers included (the owner's rule for the call audit); secrets are never in it
       const log = await db.select().from(schema.integrationAuditLog).where(eq(schema.integrationAuditLog.providerId, p.providerId));
       const text = JSON.stringify(log);
       expect(log.map((l) => l.operation)).toEqual(expect.arrayContaining(['oauth', 'stk_push', 'stk_query']));
       expect(text).not.toContain('pk-secret-value');
       expect(text).not.toContain('Bearer tok');
-      expect(text).not.toContain('254712345678');
+      expect(log.some((l) => (l.requestBodyText ?? '').includes('254712345678'))).toBe(true);
     });
 
     it('a callback for the wrong amount or another payer is refused without asking Safaricom to settle it', async () => {

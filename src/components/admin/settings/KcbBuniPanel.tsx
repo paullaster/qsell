@@ -1,10 +1,10 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { kcbIpnAddressAction, saveProviderSettingsAction } from '@/server/domains/payments/activity-actions';
+import { kcbIpnAddressAction, saveKcbVerificationAction, saveProviderSettingsAction } from '@/server/domains/payments/activity-actions';
 import type { paymentSetupAction } from '@/server/domains/finance/payment-setup-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { ALLOCATION_MODES, SIGNATURE_ALGORITHMS, labelOf, type Choice } from '@/lib/payment-options';
+import { ALLOCATION_MODES, KCB_VERIFICATION_MODES, SIGNATURE_ALGORITHMS, labelOf, type Choice } from '@/lib/payment-options';
 import { parseAddressList } from '@/lib/mpesa-settings-form';
 import { Chip, Field, Message, buttonClass, fieldClass, primaryClass, type Notice, attempt } from '../finance/ui';
 
@@ -14,7 +14,7 @@ type Kcb = NonNullable<Setup['providers'][number]['kcb']>;
 const pick = (list: readonly Choice[], id: string): Choice => ({ id, label: labelOf(list, id) ?? id });
 
 /** Where KCB Buni sends payment notifications, and how they are accepted and placed. */
-export function KcbBuniPanel({ providerId, label, apiBaseUrl, kcb, canEdit, onChanged }: { providerId: string; label: string; apiBaseUrl: string; kcb: Kcb; canEdit: boolean; onChanged: (text?: string) => void }) {
+export function KcbBuniPanel({ providerId, label, apiBaseUrl, kcb, canEdit, canSetVerification, onChanged }: { providerId: string; label: string; apiBaseUrl: string; kcb: Kcb; canEdit: boolean; canSetVerification: boolean; onChanged: (text?: string) => void }) {
   const uid = useId();
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -26,6 +26,23 @@ export function KcbBuniPanel({ providerId, label, apiBaseUrl, kcb, canEdit, onCh
   const [authNotice, setAuthNotice] = useState<Notice>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [cidrs, setCidrs] = useState(kcb.allowedCidrs.join('\n'));
+  const [verification, setVerification] = useState<Choice | null>(pick(KCB_VERIFICATION_MODES, kcb.settings.verification));
+  const [verifyNotice, setVerifyNotice] = useState<Notice>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+
+  const saveVerification = async (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    setVerifyBusy(true);
+    setVerifyNotice(null);
+    const r = await attempt(saveKcbVerificationAction(providerId, verification?.id ?? 'confirmed_only'));
+    setVerifyBusy(false);
+    if (!r.ok) {
+      setVerifyNotice({ kind: 'error', text: r.error });
+      return;
+    }
+    setVerifyNotice({ kind: 'ok', text: 'How KCB payments are verified is saved.' });
+    onChanged();
+  };
 
   const showAddress = async () => {
     setNotice(null);
@@ -101,6 +118,15 @@ export function KcbBuniPanel({ providerId, label, apiBaseUrl, kcb, canEdit, onCh
         </Field>
       </div>
       {canEdit ? <button type="submit" className={primaryClass} disabled={busy}>Save notification settings</button> : null}
+    </form>
+    <form onSubmit={(e) => void saveVerification(e)} className="space-y-3 border-t border-line pt-4" aria-label={`How KCB payments are verified for ${label}`}>
+      <h4 className="text-sm font-bold text-fg-strong">When a KCB payment is counted</h4>
+      <Message notice={verifyNotice} />
+      <p className="text-xs text-fg-muted">A payment that is not confirmed is kept as unverified and cannot be posted. The second choice counts it as soon as the notice carries KCB&apos;s valid signature and comes from an address listed above.</p>
+      <div className="max-w-xl">
+        <ChoicePicker label="Count a payment" source="kcb-verification-modes" choice={verification} onChoice={setVerification} clearable={false} required disabled={!canSetVerification} />
+      </div>
+      {canSetVerification ? <button type="submit" className={primaryClass} disabled={verifyBusy}>Save</button> : <p className="text-xs text-fg-muted" data-quiet>Changing this needs its own permission.</p>}
     </form>
     </>
   );

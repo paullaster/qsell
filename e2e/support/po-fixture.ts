@@ -65,7 +65,7 @@ async function main(): Promise<void> {
     const [cs] = await db.insert(schema.unitsOfMeasure).values({ code: `CS${tag}`.toUpperCase().slice(0, 20), name: caseName, kind: 'packaging', decimals: 0 }).returning({ id: schema.unitsOfMeasure.id });
     await db.insert(schema.productUnits).values({ productId, unitId: cs?.id ?? '', qtyPerBase: '5' });
     const [u] = await db.select({ code: schema.unitsOfMeasure.code }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, p?.unitId ?? ''));
-    const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: false, noRfqReason: 'Fixture order' };
+    const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: false, advanceBasis: '' as const, advanceValue: '', noRfqReason: 'Fixture order' };
     const lines = [{ productId, description: productName, specification: '', quantity: '10', unit: u?.code ?? 'PCS', unitPrice: '100', discountPercent: '0', taxRate: '16', expectedDate: '' }];
     const draft = await container.purchaseOrders.saveDraft(staff('e2e-buyer'), null, header, lines, false);
     await container.purchaseOrders.submit(staff('e2e-buyer'), draft.id, { maySkipRfq: false, mayOverrideQualification: false });
@@ -88,7 +88,7 @@ async function main(): Promise<void> {
   }
 
   const flagged = mode === 'sent_flagged' || mode === 'advance_pending';
-  const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: flagged, noRfqReason: 'Fixture order' };
+  const header = { vendorId, categoryId: cat.id, orderDate: today, expectedDate: '', currency: 'KES', paymentTerms: '30 days', deliveryTerms: '', notesToVendor: '', internalNotes: '', requiresAdvancePayment: flagged, advanceBasis: flagged ? 'percent' as const : '' as const, advanceValue: flagged ? '30' : '', noRfqReason: 'Fixture order' };
   const lines = [{ productId: '', description: 'Inverter 5kW', specification: '', quantity: '4', unit: 'PCS', unitPrice: '1000', discountPercent: '0', taxRate: '16', expectedDate: '' }, { productId: '', description: 'Cable 6mm', specification: '', quantity: '100', unit: 'm', unitPrice: '2.50', discountPercent: '0', taxRate: '0', expectedDate: '' }];
   let buyer = 'e2e-buyer';
   if (mode === 'workflow') {

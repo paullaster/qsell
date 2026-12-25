@@ -22,7 +22,7 @@ test.describe('goods sent back to a vendor', () => {
     await form.getByLabel(/^Quantity of /).first().fill('1');
     await form.getByRole('button', { name: 'Save the return' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Return \(not posted yet\)/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You wrote this return, so another person has to post it.')).toBeVisible();
+    await expect(page.getByText(/You wrote this return, so another person posts it\./)).toBeVisible();
     await noHorizontalScroll(page);
     const returnId = /returns\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 

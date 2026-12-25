@@ -38,10 +38,9 @@ test.describe('payment runs', () => {
     await expect(page.getByText('Approved, to be released').first()).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Release the run' }).dispatchEvent('click');
     await expect(page.getByText('Released, waiting for the bank').first()).toBeVisible({ timeout: 60_000 });
-    const confirm = page.getByRole('form', { name: 'Confirm payment' });
-    await confirm.getByLabel('Bank reference').fill(`RUN-${tag}`);
-    await confirm.getByRole('button', { name: 'Confirm it was paid' }).dispatchEvent('click');
-    await expect(page.getByText('The person who released the run cannot be the one who confirms it was paid.')).toBeVisible({ timeout: 60_000 });
+    // The person who released it is shown who has to confirm instead of a form that would be refused.
+    await expect(page.getByText(/You released this run, so another person confirms it\./)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('form', { name: 'Confirm payment' })).toHaveCount(0);
   });
 
   test('a released run is confirmed by another person and every voucher is paid together', async ({ page }, testInfo) => {

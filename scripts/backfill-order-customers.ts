@@ -1,5 +1,5 @@
 /**
- * Gives every order, and every quotation, that has no customer the customer it belongs to, by id (section 29 of the project rules).
+ * Gives every order, and every quotation, that has no customer the customer it belongs to, by id (section 30 of the project rules).
  *
  *   npx tsx scripts/backfill-order-customers.ts            # dry run: says what it would do and changes nothing
  *   npx tsx scripts/backfill-order-customers.ts --apply    # does it, then checks the database rules once nothing is left without one

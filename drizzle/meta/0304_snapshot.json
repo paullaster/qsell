@@ -1,6 +1,6 @@
 {
-  "id": "bb060c8f-a425-431f-bfbc-5148e5122cb7",
-  "prevId": "b1e81f58-85fc-4cb8-8a9e-dc9e5e7cdee2",
+  "id": "b1e81f58-85fc-4cb8-8a9e-dc9e5e7cdee2",
+  "prevId": "85b43f73-e310-48d9-9ef5-3f86fbf2f8c6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -23460,6 +23460,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_body_text": {
+          "name": "request_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response_body_text": {
+          "name": "response_body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_ip": {
+          "name": "remote_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remote_agent": {
+          "name": "remote_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -23475,6 +23511,27 @@
         }
       },
       "indexes": {
+        "integration_audit_provider_created_idx": {
+          "name": "integration_audit_provider_created_idx",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "integration_audit_correlation_idx": {
           "name": "integration_audit_correlation_idx",
           "columns": [
@@ -73738,20 +73795,6 @@
         },
         "writer_may_approve_orders": {
           "name": "writer_may_approve_orders",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "writer_may_approve_vouchers": {
-          "name": "writer_may_approve_vouchers",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "writer_may_approve_advances": {
-          "name": "writer_may_approve_advances",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

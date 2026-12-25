@@ -1,6 +1,6 @@
 {
-  "id": "e825d8c0-6bff-4db9-8b6b-e720b13fe388",
-  "prevId": "94f76ff1-547b-46bc-b10d-06ef7ba77134",
+  "id": "94f76ff1-547b-46bc-b10d-06ef7ba77134",
+  "prevId": "224c44bc-86e5-457b-9829-e2b89aea0b43",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -31775,7 +31775,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "restrict",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "orders_shift_id_shifts_id_fk": {
@@ -31812,10 +31812,6 @@
         "orders_stock_release_chk": {
           "name": "orders_stock_release_chk",
           "value": "\"orders\".\"stock_release\" IS NULL OR \"orders\".\"stock_release\" IN ('on_issue', 'on_payment', 'on_delivery')"
-        },
-        "orders_customer_chk": {
-          "name": "orders_customer_chk",
-          "value": "\"orders\".\"trade_customer_id\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false

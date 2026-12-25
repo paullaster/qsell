@@ -43,6 +43,9 @@ if (typeof window !== 'undefined') {
 // wants a company of its own still makes it after that.
 const testDatabase = process.env.TEST_DATABASE_URL;
 if (typeof window === 'undefined' && testDatabase !== undefined && testDatabase !== '') {
+  // The database client reads its address when it is first imported, which for some files is before they set it themselves; with no
+  // address it falls back to a default password. Setting it here, before any file's imports, makes every file use the test database.
+  process.env.DATABASE_URL = testDatabase;
   const putFirstCompanyForward = async (): Promise<void> => {
     const sql = postgres(testDatabase, { max: 1, onnotice: () => undefined });
     try {

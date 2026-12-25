@@ -27,7 +27,7 @@ test.describe('stock sent back to a vendor with no goods note', () => {
     await form.getByLabel('Cost each 1').fill('25');
     await form.getByRole('button', { name: 'Save the return' }).dispatchEvent('click');
     await expect(page.getByRole('heading', { name: /^Stock return \(not posted yet\)/, level: 2 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('You wrote this return, so another person has to post it.')).toBeVisible();
+    await expect(page.getByText(/You wrote this return, so another person posts it\./)).toBeVisible();
     await noHorizontalScroll(page);
     const returnId = /store\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
 

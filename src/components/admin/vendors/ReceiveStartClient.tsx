@@ -113,10 +113,11 @@ function StartView({ first, itemId, group }: { first: FirstPage; itemId: string;
                 ) : null}
                 {o.overdueDays === null ? null : <Chip tone="amber">Late</Chip>}
                 {o.onTheWay.length === 0 ? null : <Chip tone="sky">On the way: {o.onTheWay.map((a) => a.deliveryNoteNo).join(', ')}</Chip>}
+                {/* A plain link: the dialog route beside this page would catch a soft move to the same page with another query. */}
                 {first.data.may ? (
-                  <Link href={`/admin/vendors/receipts/new?po=${o.id}${group === '' ? '' : `&group=${group}`}`} className={primaryClass} aria-label={`Receive goods on order ${o.number ?? ''}`}>
+                  <a href={`/admin/vendors/receipts/new?po=${o.id}${group === '' ? '' : `&group=${group}`}`} className={primaryClass} aria-label={`Receive goods on order ${o.number ?? ''}`}>
                     Receive
-                  </Link>
+                  </a>
                 ) : null}
               </div>
             </div>

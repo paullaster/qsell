@@ -215,6 +215,71 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     expect((await txOf(p.providerId, payload.transactionReference)).state).toBe('claimed');
   });
 
+  describe('how a payment is verified is the company\'s choice', () => {
+    const allowed = { security: { allowedCidrs: ['41.90.1.0/24'] } };
+
+    it('with the choice on, a valid signature from an allowed sender is counted at once', async () => {
+      const p = await provider({ settings: { ...allowed, ipn: { autoAllocate: 'by_customer_number', verification: 'signature_and_ip' } } });
+      const number = `V${run}${++seq}`;
+      await customer(number);
+      const payload = body({ customerReference: number });
+      expect((await send(p, payload)).httpStatus).toBe(200);
+      const tx = await txOf(p.providerId, payload.transactionReference);
+      expect(tx.state).not.toBe('claimed');
+      expect(tx.verifiedBy).toBe('kcb_signature');
+      expect(await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.externalReference, payload.transactionReference))).toHaveLength(1);
+    });
+
+    it('with the choice on, a sender outside the list is refused and nothing is counted', async () => {
+      const p = await provider({ settings: { ...allowed, ipn: { verification: 'signature_and_ip' } } });
+      const payload = body();
+      expect((await send(p, payload, { ip: '8.8.8.8' })).httpStatus).toBe(403);
+      expect(await txOf(p.providerId, payload.transactionReference)).toBeUndefined();
+    });
+
+    it('with the choice on but no senders listed, the notice stays a claim', async () => {
+      const p = await provider({ settings: { ipn: { verification: 'signature_and_ip' } } });
+      const payload = body();
+      expect((await send(p, payload)).httpStatus).toBe(200);
+      expect(await txOf(p.providerId, payload.transactionReference)).toMatchObject({ state: 'claimed', verifiedBy: null });
+    });
+
+    it('with the default choice, a valid signature from an allowed sender is still only a claim', async () => {
+      const p = await provider({ settings: allowed });
+      const payload = body();
+      await send(p, payload);
+      expect(await txOf(p.providerId, payload.transactionReference)).toMatchObject({ state: 'claimed', verifiedBy: null });
+    });
+
+    it('a claim kept before the choice was switched on is finished when KCB announces it again', async () => {
+      const p = await provider({ settings: { ...allowed, ipn: { autoAllocate: 'by_customer_number' } } });
+      const number = `W${run}${++seq}`;
+      await customer(number);
+      const payload = body({ customerReference: number });
+      await send(p, payload);
+      expect((await txOf(p.providerId, payload.transactionReference)).state).toBe('claimed');
+      await fin.paymentProviders.setKcbVerification(ctx(), p.providerId, 'signature_and_ip');
+      await send(p, payload);
+      expect((await txOf(p.providerId, payload.transactionReference)).verifiedBy).toBe('kcb_signature');
+    });
+
+    it('the choice cannot be switched on without KCB\'s key or without a list of senders, and an ordinary settings save never changes it', async () => {
+      const noKey = await provider({ key: null, settings: allowed });
+      await expect(fin.paymentProviders.setKcbVerification(ctx(), noKey.providerId, 'signature_and_ip')).rejects.toMatchObject({ code: 'NO_PUBLIC_KEY' });
+      const noList = await provider();
+      await expect(fin.paymentProviders.setKcbVerification(ctx(), noList.providerId, 'signature_and_ip')).rejects.toMatchObject({ code: 'NO_SENDERS' });
+      await expect(fin.paymentProviders.setKcbVerification(ctx(), noList.providerId, 'anything')).rejects.toMatchObject({ code: 'INVALID' });
+      const p = await provider({ settings: allowed });
+      await fin.paymentProviders.setKcbVerification(ctx(), p.providerId, 'signature_and_ip');
+      await fin.paymentProviders.updateSettings(ctx(), p.providerId, { ipn: { verification: 'confirmed_only', autoAllocate: 'off' } });
+      const [row] = await db.select().from(schema.paymentProviderConfigs).where(eq(schema.paymentProviderConfigs.id, p.providerId));
+      expect(row?.settings).toMatchObject({ ipn: { verification: 'signature_and_ip' } });
+      await fin.paymentProviders.setKcbVerification(ctx(), p.providerId, 'confirmed_only');
+      const [back] = await db.select().from(schema.paymentProviderConfigs).where(eq(schema.paymentProviderConfigs.id, p.providerId));
+      expect(back?.settings).toMatchObject({ ipn: { verification: 'confirmed_only' } });
+    });
+  });
+
   describe('a notification that is announced again', () => {
     it('is counted once, whether KCB resends the same request or a new one for the same transaction', async () => {
       const p = await provider({ settings: { ipn: { autoAllocate: 'by_customer_number' } } });

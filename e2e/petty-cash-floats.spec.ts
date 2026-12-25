@@ -81,7 +81,8 @@ test.describe('petty cash floats', () => {
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     const form = page.getByRole('form', { name: 'New float' });
-    await expect(form.getByRole('button', { name: 'Save the float' })).toBeInViewport();
+    // A phone may run the form past one screen (rule 19); a wide screen shows the whole form and its save button.
+    if (testInfo.project.name === 'desktop') await expect(form.getByRole('button', { name: 'Save the float' })).toBeInViewport();
 
     // Nothing filled in is refused in words, in the page.
     await form.getByRole('button', { name: 'Save the float' }).dispatchEvent('click');

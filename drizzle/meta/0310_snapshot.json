@@ -1,6 +1,6 @@
 {
-  "id": "94f76ff1-547b-46bc-b10d-06ef7ba77134",
-  "prevId": "224c44bc-86e5-457b-9829-e2b89aea0b43",
+  "id": "224c44bc-86e5-457b-9829-e2b89aea0b43",
+  "prevId": "8db136c2-2c4b-4431-a60e-7532c757d1d3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -53305,10 +53305,6 @@
         "sales_quotes_kind_chk": {
           "name": "sales_quotes_kind_chk",
           "value": "\"sales_quotes\".\"document_kind\" IN ('quote', 'proforma')"
-        },
-        "sales_quotes_customer_chk": {
-          "name": "sales_quotes_customer_chk",
-          "value": "\"sales_quotes\".\"document_kind\" <> 'quote' OR \"sales_quotes\".\"customer_id\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false
