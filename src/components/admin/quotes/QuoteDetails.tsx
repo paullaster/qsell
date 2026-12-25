@@ -97,7 +97,7 @@ export function QuoteDetails({
           <Summary
             label="Customer"
             value={quote.customerName}
-            detail={quote.customerEmail ?? undefined}
+            detail={joinPresent([quote.customerNumber, quote.customerEmail], ' · ')}
           />
           <Summary
             label="Quote total"

@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 
@@ -56,6 +57,7 @@ describe.skipIf(!url)('business overview (database)', () => {
   ) => {
     const id = `ord_${randomUUID()}`;
     await db.insert(schema.orders).values({
+      tradeCustomerId: await testCustomerId(db),
       id,
       orderNumber: `RPT-${randomUUID().slice(0, 12)}`,
       branchId,
@@ -68,6 +70,8 @@ describe.skipIf(!url)('business overview (database)', () => {
       shippingFee: '0',
       totalAmount: '0',
       paymentMethod: 'mpesa_daraja',
+      // A shop order by a cash customer: unpaid, it is an abandoned cart, not a sale on account.
+      customerAccountType: 'cash',
       paymentStatus: 'paid',
       status: 'processing',
       createdAt: at('10:00'),
@@ -180,7 +184,6 @@ describe.skipIf(!url)('business overview (database)', () => {
       totalAmount: '200',
       paymentStatus: 'unpaid',
       status: 'pending',
-      tradeCustomerId: null,
     }); // still an abandoned cart
     await order({ totalAmount: '300', currency: 'USD' }); // other currency
     await order({ totalAmount: '50', paymentStatus: 'discrepancy' }); // counts as a sale AND needs attention

@@ -319,12 +319,10 @@ export const OrderWriteService = {
     let saleCompanyId: string;
     let saleCustomerId: string | null;
     {
-      const { companySettings, customers, pricing } = getContainer();
+      const { companySettings, pricing } = getContainer();
       const company = await companySettings.ensureSeeded();
-      // The web shop trusts only the signed-in customer: an email typed into a form must never unlock another customer's prices.
-      const known =
-        params.customerId ??
-        (channel === 'ecommerce' ? null : ((await customers.lookupByEmail(company.id, params.customerEmail))?.id ?? null));
+      // Prices follow the customer the order carries by id. An email typed on an order never finds a customer or unlocks their prices.
+      const known = params.customerId ?? null;
       saleCompanyId = company.id;
       saleCustomerId = known;
       const toPrice: number[] = [];
@@ -914,6 +912,7 @@ export const OrderWriteService = {
       const onAccount = params.paymentMethod === 'on_account';
       const tradeCustomer = await customers.prepareSale({
         companyId: company.id,
+        customerId: params.customerId,
         name: params.customerName,
         email: params.customerEmail,
         phone: params.customerPhone,

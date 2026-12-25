@@ -35,8 +35,7 @@ interface Props {
 const shown = (value: string | null | undefined): string =>
   value === null || value === undefined || value.trim() === '' ? '—' : value;
 
-const balanceMoney = (value: string): string =>
-  value.startsWith('-') ? `(${money(value.slice(1))})` : money(value);
+const balanceMoney = (value: string): string => money(value);
 
 export function CustomerCenterClient({
   cardPromise,

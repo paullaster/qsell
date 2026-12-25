@@ -61,3 +61,7 @@ Every file, uploaded or made by the system, is stored through the media module o
 ## Nothing a business may reasonably want different is fixed in code (permanent, mandatory)
 
 Every control, limit, threshold, period, approval rule and policy choice is a company setting with a sensible shipped default, changeable by a person with the right permission and recorded when changed, up to switching a control off. The two-person rule is such a setting. The code holds the mechanism; the company holds the policy. This binds every agent, human and tool that works here. See section 28 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## A record tied to an entity is found by that entity's id, and by nothing else (permanent, mandatory)
+
+Every record that belongs to a customer (or vendor, product, branch, user) stores that entity's id and is found through it, never through an email, phone, name or PIN typed on it. The entity is created, with its id, before the record that names it. Email and phone are looked at in one place only: when a customer is being created or a guest checks out, to avoid making a second customer for the same email or phone (a guest is then that customer, re-used). This binds every agent, human and tool that works here. See section 29 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

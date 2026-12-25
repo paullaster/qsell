@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { emptyToNull, has, nth, orElse, required } from '@/lib/values';
+import { emptyToNull, has, nth, orElse, required, usable } from '@/lib/values';
 import { afterCursor, matching, pageOf, PAGE_SIZE, searchText, type PageInput } from '@/server/domains/settings/paging';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
@@ -10,6 +10,7 @@ import {
   customerProfiles,
   customers,
   orders,
+  salesQuotes,
   type CustomerAddressRow,
   type CustomerLedgerEntryRow,
   type CustomerProfileRow,
@@ -235,6 +236,7 @@ export class CustomerMasterService {
     const terms = this.normalizeTerms(input.accountType, input.creditLimit, input.paymentTermDays);
     const email = emptyToNull(input.email?.trim().toLowerCase());
     const phone = emptyToNull(input.phone?.trim());
+    // Creating a customer never makes a second card for an email already on file.
     if (has(email)) await this.assertUniqueEmail(companyId, email, input.id);
 
     const assignment = await this.dimensionSets.resolveAssignment(
@@ -505,6 +507,24 @@ export class CustomerMasterService {
         `${found.customer.name} has financial history and cannot be deleted. Block the customer instead.`,
       );
     }
+    // An order always names its customer, so a customer with orders stays.
+    const [placed] = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.tradeCustomerId, id))
+      .limit(1);
+    if (placed) {
+      throw new Error(`${found.customer.name} has orders and cannot be deleted. Block the customer instead.`);
+    }
+    // A quotation always names its customer, so a customer with quotations stays too.
+    const [quoted] = await this.db
+      .select({ id: salesQuotes.id })
+      .from(salesQuotes)
+      .where(and(eq(salesQuotes.customerId, id), eq(salesQuotes.companyId, companyId)))
+      .limit(1);
+    if (quoted) {
+      throw new Error(`${found.customer.name} has quotations and cannot be deleted. Block the customer instead.`);
+    }
     await this.db
       .delete(customers)
       .where(and(eq(customers.id, id), eq(customers.companyId, companyId)));
@@ -521,10 +541,43 @@ export class CustomerMasterService {
     return row ?? null;
   }
 
+  /**
+   * A new customer from what a person typed (name, email, phone, address), as a cash customer: the card every document that names this
+   * person is then booked to, by its id. Nobody is matched by email or phone; to use a card that exists, the person chooses it.
+   */
+  async createFromDetails(
+    companyId: string,
+    input: { name: string; email?: string | null; phone?: string | null; address?: { street?: string | null; city?: string | null; countyOrState?: string | null; postalCode?: string | null; country?: string | null } },
+  ): Promise<CustomerRow> {
+    const a = input.address ?? {};
+    return await this.saveCustomer(companyId, {
+      name: input.name,
+      email: input.email,
+      phone: input.phone,
+      street: a.street,
+      city: a.city,
+      countyOrState: a.countyOrState,
+      postalCode: a.postalCode,
+      country: a.country,
+      accountType: 'cash',
+      creditLimit: 0,
+      paymentTermDays: 0,
+      transmitInvoicesToKra: true,
+      dimensionCodes: emptyDimensionCodes(),
+    });
+  }
+
+  /** One card of the company, by its id; null when there is none (another company's card is none). */
+  async byId(companyId: string, id: string): Promise<CustomerRow | null> {
+    const [row] = await this.db.select().from(customers).where(and(eq(customers.companyId, companyId), eq(customers.id, id))).limit(1);
+    return row ?? null;
+  }
+
   /** A guest who gave no email is the same person when the phone matches a card that has no email. */
   async lookupGuestByPhone(companyId: string, phone: string): Promise<CustomerRow | null> {
     const normalized = phone.trim();
-    if (!has(normalized)) return null;
+    // A placeholder stored where no number was given is not a number, so it never makes two guests the same person.
+    if (!usable(normalized)) return null;
     const [row] = await this.db
       .select()
       .from(customers)
@@ -534,11 +587,13 @@ export class CustomerMasterService {
   }
 
   /**
-   * Find or create the customer for a sale and reject blocked or over-limit credit sales.
+   * The customer for a sale, and reject blocked or over-limit credit sales.
    * Does not post the ledger — call postInvoice after the order is saved.
    */
   async prepareSale(input: {
     companyId: string;
+    /** The customer's own card, when the sale is for one the seller chose (a quote's customer, a card picked at the counter): it is used as it is, whatever email or phone the document carries. */
+    customerId?: string | null;
     name: string;
     email: string;
     phone: string;
@@ -557,10 +612,16 @@ export class CustomerMasterService {
     /** False for a buyer who has not proven who they are: an existing card is then used as it is, never changed. Default true. */
     updateExisting?: boolean;
   }): Promise<CustomerRow> {
+    // A card named by its id is the only way to it: when it cannot be found the sale stops.
+    const chosen = has(input.customerId) ? await this.byId(input.companyId, input.customerId) : null;
+    if (has(input.customerId) && chosen === null) throw new Error('That customer could not be found.');
+    // A sale for a card chosen by its id uses that card. A guest, who has no id yet, is the customer already on file for their email (or, with
+    // no email, their phone): that card is re-used, and a new one is made only when there is none. Either way the order then keeps the id.
     let customer =
-      input.email.trim() === ''
+      chosen ??
+      (input.email.trim() === ''
         ? await this.lookupGuestByPhone(input.companyId, input.phone)
-        : await this.lookupByEmail(input.companyId, input.email);
+        : await this.lookupByEmail(input.companyId, input.email));
     const pin = emptyToNull(input.buyerKraPin?.trim().toUpperCase());
     if (!customer) {
       customer = await this.saveCustomer(input.companyId, {
@@ -602,7 +663,10 @@ export class CustomerMasterService {
         notes: customer.notes,
       });
       const addresses = await this.listAddresses(customer.id);
-      if (addresses.length === 0 && has(input.address.street.trim()) && has(input.address.city.trim())) {
+      // The card's own details are re-used. The address is added only when it is not one already on the card, and becomes the default only when the card has none.
+      const same = (a: { street: string | null; city: string | null; countyOrState: string | null }) =>
+        [a.street, a.city, a.countyOrState].map((x) => (x ?? '').trim().toLowerCase()).join('|') === [input.address.street, input.address.city, input.address.countyOrState].map((x) => x.trim().toLowerCase()).join('|');
+      if (!addresses.some(same) && has(input.address.street.trim()) && has(input.address.city.trim())) {
         try {
           await this.addAddress(customer.id, {
             label: 'Delivery',
@@ -613,7 +677,7 @@ export class CustomerMasterService {
             countyOrState: input.address.countyOrState,
             postalCode: input.address.postalCode,
             country: input.address.country,
-            isDefault: true,
+            isDefault: addresses.length === 0,
           });
         } catch (error) {
           // Simultaneous first orders race to save the default address. The unique index lets

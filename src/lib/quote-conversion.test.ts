@@ -119,11 +119,16 @@ describe('a proforma invoice raised on its own', () => {
   });
 });
 
-describe('a proforma invoice with no customer', () => {
-  it('can only become a cash sale, and says why the others cannot', () => {
-    const f = facts({ kind: 'proforma', hasCustomer: false, status: 'approved' });
-    expect(conversionChoices(f).map((c) => [c.target, c.available])).toEqual([['sales_order', false], ['sales_invoice', false], ['credit_sale', false], ['cash_sale', true]]);
-    expect(by(f, 'sales_order').reason).toBe('This proforma invoice has no customer, and a sales order needs one. Create a revision with the customer, or take it as a cash sale.');
-    expect(by(f, 'credit_sale').reason).toMatch(/a credit sale needs one/);
+describe('a proforma invoice with no customer yet', () => {
+  const walkIn = { name: 'Walk-in customer', hasCreditAccount: false, blocked: false, creditLimit: 0, available: 0, termDays: 0, overdue: false };
+
+  it('is sold to the walk-in customer unless someone else is chosen, so every kind but a credit sale is open', () => {
+    const f = facts({ kind: 'proforma', status: 'approved', customer: walkIn });
+    expect(conversionChoices(f).map((c) => [c.target, c.available])).toEqual([['sales_order', true], ['sales_invoice', true], ['credit_sale', false], ['cash_sale', true]]);
+    expect(by(f, 'credit_sale').reason).toMatch(/no credit account/);
+  });
+
+  it('can be a credit sale once a customer with a credit account is chosen', () => {
+    expect(by(facts({ kind: 'proforma', status: 'approved' }), 'credit_sale').available).toBe(true);
   });
 });

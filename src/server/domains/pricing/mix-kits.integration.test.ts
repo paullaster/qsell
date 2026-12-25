@@ -22,8 +22,10 @@ describe.skipIf(!url)('kits, gifts and mix deals (database)', () => {
   const actor = { type: 'user' as const, id: 'kit-test' };
   const reason = { code: 'POLICY_CHANGE' };
 
-  const customer = async () =>
-    (
+  /** The id of every customer these tests make, by the email they gave it: an order is placed for the card's id, never found by its email. */
+  const idOf = new Map<string, string>();
+  const customer = async () => {
+    const row = (
       await db
         .insert(schema.customers)
         .values({
@@ -35,6 +37,9 @@ describe.skipIf(!url)('kits, gifts and mix deals (database)', () => {
         })
         .returning()
     )[0]!;
+    if (row.email !== null) idOf.set(row.email, row.id);
+    return row;
+  };
 
   const user = async () =>
     (
@@ -87,6 +92,7 @@ describe.skipIf(!url)('kits, gifts and mix deals (database)', () => {
       orderNumber: `KIT-${randomUUID()}`,
       customerName: 'Kit Buyer',
       customerEmail: email,
+      customerId: idOf.get(email) ?? null,
       customerPhone: '0700000000',
       shippingAddress: { street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'KE' },
       items: items.map(([productId, quantity]) => ({ productId, quantity })),

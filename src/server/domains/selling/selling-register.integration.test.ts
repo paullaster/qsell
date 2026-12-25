@@ -79,6 +79,15 @@ describe.skipIf(url === undefined || url === '')('the selling lists (database)',
     expect(await only(await staff('Cy'), 'mine')).toEqual([]);
   });
 
+  it('carries the number on the customer\'s card and the name of the order\'s branch', async () => {
+    const cus = await buyer('Numbered');
+    const [branch] = await db.select().from(schema.branches).where(eq(schema.branches.companyId, companyId)).limit(1);
+    const placed = await c.salesOrders.place(companyId, { userId: ann, branchId: branch?.id ?? null }, { customerId: cus.id, lines: [{ productId: tea, quantity: 1 }], paymentMethod: 'mpesa_daraja', neededOn: '', holdUntilPaid: false }, 'sales_order');
+    if (!placed.ok) throw new Error(placed.error);
+    const found = (await reg.listOrders(db, 'sales_order', filter({ query: cus.name }), ZONE, ann, null, 10)).rows;
+    expect(found.map((r) => [r.orderNumber, r.customerNumber, r.branch])).toEqual([[placed.orderNumber, cus.number, branch?.name ?? null]]);
+  });
+
   it('shows the newest first by default, the oldest first when asked, and pages through the same rows once each in both', async () => {
     const cus = await buyer('Order');
     const made = [await sell(ann, cus.id, 1), await sell(ann, cus.id, 5), await sell(ann, cus.id, 3), await sell(ann, cus.id, 2), await sell(ann, cus.id, 4)].map((m) => m.orderNumber);

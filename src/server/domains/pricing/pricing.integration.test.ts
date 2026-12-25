@@ -22,8 +22,10 @@ describe.skipIf(!url)('pricing (database)', () => {
   const actor = { type: 'user' as const, id: 'pricing-test' };
   const reason = { code: 'POLICY_CHANGE' };
 
-  const customer = async (name = 'Pricing Customer') =>
-    (
+  /** The id of every customer these tests make, by the email they gave it: an order is placed for the card's id, never found by its email. */
+  const idOf = new Map<string, string>();
+  const customer = async (name = 'Pricing Customer') => {
+    const row = (
       await db
         .insert(schema.customers)
         .values({
@@ -35,6 +37,9 @@ describe.skipIf(!url)('pricing (database)', () => {
         })
         .returning()
     )[0]!;
+    if (row.email !== null) idOf.set(row.email, row.id);
+    return row;
+  };
 
   const product = async (price: number | null = 1000, taxRate = '0', extra: Partial<typeof schema.products.$inferInsert> = {}) => {
     const id = `prod_${randomUUID()}`;
@@ -879,6 +884,7 @@ describe.skipIf(!url)('pricing (database)', () => {
         orderNumber: `PRC-${randomUUID()}`,
         customerName: 'Pricing Buyer',
         customerEmail: email ?? `buyer-${randomUUID()}@pricing.test`,
+        customerId: idOf.get(email ?? '') ?? null,
         customerPhone: '0700000000',
         shippingAddress: {
           street: '1 Test Rd',
@@ -926,7 +932,7 @@ describe.skipIf(!url)('pricing (database)', () => {
       const stored = await c.orders.getById((own.order?.id ?? ''));
       expect(stored?.items[0]?.priceTrace?.winner?.listId).toBe(pl.id);
       // A visitor who types that customer's email gets the standard price: an email must not unlock anyone's prices.
-      const guest = await order((cust.email ?? ''), p);
+      const guest = await order((cust.email ?? ''), p, { customerId: null });
       expect(guest.success).toBe(true);
       expect(guest.order?.items[0]?.unitPrice).toBe(1000);
     });

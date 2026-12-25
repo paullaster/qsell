@@ -10,6 +10,8 @@ import type { QuoteConversion } from '@/server/domains/quotes/service';
 import { TARGET_WORDS, type ConversionChoice, type QuoteTarget } from '@/lib/quote-conversion';
 import { formatMoney } from '@/lib/credit-note-form';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
+import { LookupAutocomplete } from '@/components/ui/autocomplete/LookupAutocomplete';
+import { useCustomerCreated } from '@/components/admin/customer-created';
 
 const ICON: Record<QuoteTarget, typeof FileText> = { sales_order: FileText, sales_invoice: Receipt, credit_sale: HandCoins, cash_sale: Banknote };
 const WHERE: Record<QuoteTarget, { href: string; words: string }> = {
@@ -36,17 +38,24 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
   const [unfinished, setUnfinished] = useState(false);
   const [result, setResult] = useState<QuoteConversion | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Who a document with no customer yet is sold to: a card chosen from the list or made in the new-customer window, a new card made from the
+  // details typed on the document, or nobody, which is the walk-in customer.
+  const [buyer, setBuyer] = useState<{ id: string | null; label: string | null; fromDetails: boolean }>({ id: null, label: null, fromDetails: false });
+  const who = buyer.id === null ? (buyer.fromDetails ? { fromDetails: true } : undefined) : { customerId: buyer.id };
+  const chosenKey = `${buyer.id ?? ''}|${String(buyer.fromDetails)}`;
+  useCustomerCreated((created) => setBuyer({ id: created.id, label: created.label, fromDetails: false }));
 
   useEffect(() => {
     let current = true;
-    void quoteConversionChoicesAction(quoteId).then((r) => {
+    void quoteConversionChoicesAction(quoteId, chosenKey === '|false' ? undefined : who).then((r) => {
       if (!current) return;
       setLoad(r.ok ? { phase: 'ready', view: r.data } : { phase: 'error', error: r.error });
     });
     return () => {
       current = false;
     };
-  }, [quoteId, attempt]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `who` is built from chosenKey
+  }, [quoteId, attempt, chosenKey]);
 
   const reload = () => {
     setLoad({ phase: 'loading' });
@@ -57,7 +66,7 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
     if (target === null || busy) return;
     setBusy(true);
     setProblem(null);
-    const r = await convertQuoteAction(quoteId, target, tenders === undefined ? undefined : { tenders });
+    const r = await convertQuoteAction(quoteId, target, tenders === undefined ? undefined : { tenders }, who);
     setBusy(false);
     if (!r.ok) {
       setProblem(r.error);
@@ -114,6 +123,37 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
             <p className="mt-1 text-lg font-bold text-fg-strong">{load.view.customerName} · <span className="tabular-nums">{formatMoney(load.view.total, load.view.currency)}</span></p>
             <p className="mt-1 text-xs text-fg-muted">The prices stay exactly as they were quoted, whatever the price list says today.</p>
           </div>
+
+          {load.view.customerChoice === null ? null : (
+            <section aria-label="Who it is sold to" className="grid gap-3 rounded-2xl border border-line bg-surface p-4 md:grid-cols-2" data-testid="convert-customer">
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-fg-strong">Who is this sale for?</p>
+                <p className="text-sm text-fg-muted">This document is not on a customer yet. Choose one, make a new one, or leave it for {load.view.customerChoice.walkIn}. The customer is saved first, and the sale is booked to them.</p>
+              </div>
+              <div className="space-y-3">
+                <LookupAutocomplete
+                  source="trade-customers"
+                  label="Customer"
+                  value={buyer.id}
+                  valueLabel={buyer.label}
+                  placeholder={load.view.customerChoice.walkIn}
+                  disabled={buyer.fromDetails}
+                  onChange={(option) => setBuyer({ id: option?.id ?? null, label: option?.label ?? null, fromDetails: false })}
+                  createHref="/admin/customers/new"
+                  createLabel="+ Create a customer"
+                />
+                {load.view.customerChoice.details === null ? null : (
+                  <label className="flex items-start gap-2 text-sm text-fg">
+                    <input type="checkbox" className="mt-1 size-4" checked={buyer.fromDetails} onChange={(event) => setBuyer({ id: null, label: null, fromDetails: event.target.checked })} />
+                    <span>
+                      Make a new customer from the details on the document
+                      <span className="block text-xs text-fg-muted">{[load.view.customerChoice.details.name, load.view.customerChoice.details.email, load.view.customerChoice.details.phone].filter((x) => x !== '').join(' · ')}</span>
+                    </span>
+                  </label>
+                )}
+              </div>
+            </section>
+          )}
 
           <fieldset className="space-y-3">
             <legend className="sr-only">What the quote becomes</legend>

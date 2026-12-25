@@ -431,7 +431,7 @@ export function QuoteEditor({
                 ? null
                 : input.customerName
             }
-            placeholder="New / one-time customer"
+            placeholder="A new customer (type the details below)"
             createHref="/admin/customers/new"
             createLabel="+ Create a customer"
             disabled={switching}

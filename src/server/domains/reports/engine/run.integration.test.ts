@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type * as ClientModule from '@/server/db/drizzle/client';
@@ -98,6 +99,7 @@ describe.skipIf(!has(url))('report runner: business overview (database)', () => 
 
     const orderId = `ord_${randomUUID()}`;
     await db.insert(schema.orders).values({
+      tradeCustomerId: await testCustomerId(db),
       id: orderId,
       orderNumber: `RUN-${randomUUID().slice(0, 12)}`,
       branchId,

@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -27,8 +28,8 @@ describe.skipIf(!has(url))('product reviews (database)', () => {
   /** An order of this person's containing the product, in the given state. */
   const order = async (who: Reviewer, productId: string, status: string) => {
     const id = `rvo_${randomUUID()}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status)
-      VALUES (${id}, ${`RV-${randomUUID().slice(0, 8)}`}, ${who.key}, ${branchId}::uuid, 'Buyer', ${who.email}, '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', ${status})`);
+    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, trade_customer_id)
+      VALUES (${id}, ${`RV-${randomUUID().slice(0, 8)}`}, ${who.key}, ${branchId}::uuid, 'Buyer', ${who.email}, '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', ${status}, ${await testCustomerId(db)}::uuid)`);
     await db.insert(schema.orderItems).values({ orderId: id, productId, productName: 'x', sku: 'x', quantity: 1, unitPrice: '100', totalPrice: '100' });
     return id;
   };

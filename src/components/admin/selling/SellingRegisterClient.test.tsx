@@ -25,14 +25,14 @@ vi.mock('@/components/admin/sales-invoices/SalesInvoiceDetail', () => ({ SalesIn
 import { SellingRegisterClient } from './SellingRegisterClient';
 
 const TODAY = '2026-12-15';
-const row = (n: number, over: Partial<OrderRegisterRow> = {}): OrderRegisterRow => ({ id: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, customerId: null, branch: 'Main', createdAt: `2026-12-15T0${String(n)}:00:00.000Z`, status: 'pending', paymentStatus: 'unpaid', approvalStatus: 'none', total: n * 100, currency: 'KES', invoiceNumber: null, ...over });
+const row = (n: number, over: Partial<OrderRegisterRow> = {}): OrderRegisterRow => ({ id: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, customerId: null, customerNumber: `C${String(n)}`, branch: 'Main', createdAt: `2026-12-15T0${String(n)}:00:00.000Z`, status: 'pending', paymentStatus: 'unpaid', approvalStatus: 'none', total: n * 100, currency: 'KES', invoiceNumber: null, ...over });
 const can = (over: Partial<{ create: boolean; everyone: boolean; send: boolean }> = {}) => ({ create: true, everyone: false, send: false, ...over });
 const page = (rows: OrderRegisterRow[], c = can()) => ({ ok: true, data: { rows, nextCursor: null, can: c } });
 
-const show = async (opts: { placed?: string; can?: ReturnType<typeof can> } = {}) => {
+const show = async (opts: { placed?: string; can?: ReturnType<typeof can>; rows?: OrderRegisterRow[] } = {}) => {
   address = opts.placed ?? '';
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  const first = Promise.resolve(page([row(3), row(2), row(1)], opts.can ?? can())) as never;
+  const first = Promise.resolve(page(opts.rows ?? [row(3), row(2), row(1)], opts.can ?? can())) as never;
   await act(() => {
     render(
       <Suspense fallback={null}>
@@ -62,6 +62,17 @@ describe('the sales order list, a worklist for selling', () => {
     expect(screen.getAllByTestId('sales-order')[0]?.textContent).toContain('ORD-3');
     expect(screen.getByRole('link', { name: 'New sales order' }).getAttribute('href')).toBe('/admin/sales-orders/new');
     await waitFor(() => expect(screen.getByTestId('list-summary').textContent).toBe('3 sales orders today · KES 600.00'));
+  });
+
+  it('shows the customer number under the name, and the branch in a column of its own', async () => {
+    await show({ rows: [row(1, { customerNumber: 'C000000905', branch: 'Westlands' }), row(2, { customerNumber: null, branch: null })] });
+    expect(screen.getByRole('columnheader', { name: 'Branch' })).toBeTruthy();
+    const [first, second] = screen.getAllByTestId('sales-order');
+    expect(first?.textContent).toContain('Customer 1');
+    expect(first?.textContent).toContain('C000000905');
+    expect(first?.textContent).toContain('Westlands');
+    expect(second?.textContent).not.toContain('Main');
+    expect(second?.textContent).not.toContain('null');
   });
 
   it('is not a report: no figures, no downloads and no panel of filters', async () => {
@@ -149,7 +160,7 @@ describe('the sales order list, a worklist for selling', () => {
   });
 });
 
-const invoice = (n: number, over: Partial<SalesInvoiceRow> = {}): SalesInvoiceRow => ({ invoiceNumber: `INV-${String(n)}`, kind: 'tax_invoice', orderId: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, currency: 'KES', total: n * 100, credited: 0, createdAt: `2026-12-15T0${String(n)}:00:00.000Z`, emailed: false, signing: 'signed', payment: 'unpaid', salesModule: 'sales_order', billingId: null, ...over });
+const invoice = (n: number, over: Partial<SalesInvoiceRow> = {}): SalesInvoiceRow => ({ invoiceNumber: `INV-${String(n)}`, kind: 'tax_invoice', orderId: `o${String(n)}`, orderNumber: `ORD-${String(n)}`, customerName: `Customer ${String(n)}`, currency: 'KES', total: n * 100, credited: 0, createdAt: `2026-12-15T0${String(n)}:00:00.000Z`, emailed: false, signing: 'signed', payment: 'unpaid', salesModule: 'sales_order', billingId: null, customerNumber: `C${String(n)}`, branch: 'Main', ...over });
 const invoices = (rows: SalesInvoiceRow[], send = true) => ({ ok: true, data: { rows, nextCursor: null, can: can({ send }) } });
 
 const showInvoices = async (send = true) => {

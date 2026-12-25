@@ -163,8 +163,7 @@ const shown = (value: string | null | undefined): string =>
   value === null || value === undefined || value.trim() === '' ? '—' : value;
 
 const amountOrDash = (value: string): string => (Number(value) === 0 ? '—' : money(value));
-const balanceMoney = (value: string): string =>
-  value.startsWith('-') ? `(${money(value.slice(1))})` : money(value);
+const balanceMoney = (value: string): string => money(value);
 
 export function CustomerStatementClient({
   statementPromise,

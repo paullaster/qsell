@@ -15,6 +15,7 @@ describe.skipIf(!url)('quote and template layout (database)', () => {
   let schema: typeof import('@/server/db/drizzle/schema');
   let svc: import('./service').SalesQuoteService;
   let userId: string;
+  let companyId: string;
   let itemTypeId: string;
 
   const product = async (name: string) => {
@@ -41,6 +42,7 @@ describe.skipIf(!url)('quote and template layout (database)', () => {
     schema = await import('@/server/db/drizzle/schema');
     const c = mod.getContainer();
     const company = await c.companySettings.ensureSeeded();
+    companyId = company.id;
     await c.reasonCodes.ensureSystemReasons(company.id);
     itemTypeId = `it_l_${randomUUID().slice(0, 8)}`;
     await db
@@ -79,9 +81,15 @@ describe.skipIf(!url)('quote and template layout (database)', () => {
     sections,
     lines,
   });
+  // A quotation is for a customer card, by its id: one card is made for the quotes of these tests.
+  let quoteCardId = '';
+  beforeAll(async () => {
+    const [card] = await db.insert(schema.customers).values({ companyId, number: `QL-${randomUUID().slice(0, 10)}`, name: 'Layout Buyer', email: `layout-${randomUUID()}@l.test`, accountType: 'cash' }).returning();
+    quoteCardId = card?.id ?? '';
+  });
   const quoteInput = (sections: unknown[], lines: unknown[]) => ({
+    customerId: quoteCardId,
     customerName: 'Layout Buyer',
-    customerEmail: 'layout@l.test',
     currency: 'KES',
     paymentMethod: 'mpesa_daraja' as never,
     discountPercent: 0,

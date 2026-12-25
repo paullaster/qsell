@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type * as ClientModule from '@/server/db/drizzle/client';
@@ -132,7 +133,13 @@ describe.skipIf(!has(url))('sales, stock and collections reports (database)', ()
       items: { key: string; name: string; qty: number; total: string; cost: string | null }[],
     ) => {
       const id = `ord_${randomUUID()}`;
+      // The same phone is the same person's card; no phone is the walk-in card.
+      const phone = over.customerPhone ?? '';
       await db.insert(schema.orders).values({
+        tradeCustomerId: await testCustomerId(
+          db,
+          phone === '' ? { walkIn: true } : { key: `${tag}-${phone}`, name: over.customerName ?? undefined },
+        ),
         id,
         orderNumber: `A-${randomUUID().slice(0, 12)}`,
         branchId,

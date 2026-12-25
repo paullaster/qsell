@@ -40,6 +40,9 @@ test.describe('the sales order list', () => {
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
     await expect(rows.nth(0)).toContainText(third);
     await expect(rows.nth(1)).toContainText(first);
+    // The branch has a column of its own, not a line under the customer; the customer's number sits under their name.
+    if (testInfo.project.name === 'desktop') await expect(page.getByRole('columnheader', { name: 'Branch' })).toBeVisible();
+    await expect(rows.nth(0)).toContainText(`TRD-${tag}`.toUpperCase());
     await expect(page.getByText('Searching every day.')).toBeVisible();
     await expect(page.getByTestId('list-summary')).toContainText('2 sales orders found, on any day', { timeout: 30_000 });
     await showEveryone(page);

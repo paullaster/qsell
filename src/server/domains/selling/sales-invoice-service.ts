@@ -25,6 +25,9 @@ export interface SalesInvoiceRow {
   salesModule: string | null;
   /** For a part invoice: the part (billing) it is, so its document and credit notes are found. */
   billingId: string | null;
+  /** The number on the customer's card and the branch the sale belongs to; null when the sale has neither. */
+  customerNumber: string | null;
+  branch: string | null;
 }
 
 export interface SalesInvoiceDetail extends SalesInvoiceRow {
@@ -65,6 +68,8 @@ export interface RawRow extends Record<string, unknown> {
   billing_id: string | null;
   branch_id: string | null;
   customer_id: string | null;
+  branch_name: string | null;
+  customer_number: string | null;
 }
 
 export const rowOf = (r: RawRow): SalesInvoiceRow => ({
@@ -82,16 +87,18 @@ export const rowOf = (r: RawRow): SalesInvoiceRow => ({
   payment: paymentStateOf(Number(r.total_amount), Number(r.credited), r.payment_status),
   salesModule: r.sales_module,
   billingId: r.billing_id,
+  customerNumber: r.customer_number,
+  branch: r.branch_name,
 });
 
 /** The select every list and detail shares: the invoice with its order's payment state, what was credited against it and the latest signing event. */
 export const baseSelect = sql`
   SELECT d.id::text AS id, d.invoice_number, d.document_type, d.order_id, d.order_number, d.customer_name, d.currency, d.total_amount::text AS total_amount,
-         d.created_at::text AS key, (d.emailed_at IS NOT NULL) AS emailed, o.payment_status, o.sales_module, o.branch_id::text AS branch_id, o.trade_customer_id::text AS customer_id, d.meta->>'billingId' AS billing_id,
+         d.created_at::text AS key, (d.emailed_at IS NOT NULL) AS emailed, o.payment_status, o.sales_module, o.branch_id::text AS branch_id, o.trade_customer_id::text AS customer_id, br.name AS branch_name, cu.number AS customer_number, d.meta->>'billingId' AS billing_id,
          COALESCE((SELECT SUM(cn.total_amount) FROM credit_notes cn WHERE cn.original_document_key = CASE WHEN d.document_type = 'tax_invoice_part' THEN 'order_billing:' || COALESCE(d.meta->>'billingId', '') || ':tax_invoice' ELSE 'order:' || d.order_id || ':' || d.document_type END), 0)::text AS credited,
          (SELECT e.event_type FROM kra_signing_events e WHERE e.document_key = CASE WHEN d.document_type = 'tax_invoice_part' THEN 'order_billing:' || COALESCE(d.meta->>'billingId', '') || ':tax_invoice' ELSE 'order:' || d.order_id || ':' || d.document_type END ORDER BY e.created_at DESC LIMIT 1) AS signing_event,
          (SELECT e.outcome FROM kra_signing_events e WHERE e.document_key = CASE WHEN d.document_type = 'tax_invoice_part' THEN 'order_billing:' || COALESCE(d.meta->>'billingId', '') || ':tax_invoice' ELSE 'order:' || d.order_id || ':' || d.document_type END ORDER BY e.created_at DESC LIMIT 1) AS signing_outcome
-    FROM invoice_documents d LEFT JOIN orders o ON o.id = d.order_id`;
+    FROM invoice_documents d LEFT JOIN orders o ON o.id = d.order_id LEFT JOIN branches br ON br.id = o.branch_id LEFT JOIN customers cu ON cu.id = o.trade_customer_id`;
 
 /** The invoice documents of the company's sales: found, shown with how each stands, raised for an order that has none, sent again and printed. */
 export class SalesInvoiceService {

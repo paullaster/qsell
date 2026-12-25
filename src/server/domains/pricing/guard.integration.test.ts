@@ -458,9 +458,15 @@ describe.skipIf(!url)('price floors and override limits (database)', () => {
     });
 
     describe('quotes', () => {
+      // A quotation is for a customer card, by its id: the card is made once and every quote here is for it.
+      let cardId = '';
+      beforeAll(async () => {
+        const [card] = await db.insert(schema.customers).values({ companyId, number: `GQ-${randomUUID().slice(0, 10)}`, name: 'Guard Quote Buyer', email: `guard-quote-${randomUUID()}@guard.test`, accountType: 'cash' }).returning();
+        cardId = card?.id ?? '';
+      });
       const quoteInput = (lines: unknown[]) => ({
+        customerId: cardId,
         customerName: 'Guard Quote Buyer',
-        customerEmail: 'guard-quote@guard.test',
         currency: 'KES',
         paymentMethod: 'mpesa_daraja' as never,
         discountPercent: 0,

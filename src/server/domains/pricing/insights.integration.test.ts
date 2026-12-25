@@ -51,8 +51,10 @@ describe.skipIf(!url)('pricing insights (database)', () => {
         .returning()
     )[0]!;
 
-  const customer = async () =>
-    (
+  /** The id of every customer these tests make, by the email they gave it: an order is placed for the card's id, never found by its email. */
+  const idOf = new Map<string, string>();
+  const customer = async () => {
+    const row = (
       await db
         .insert(schema.customers)
         .values({
@@ -64,6 +66,9 @@ describe.skipIf(!url)('pricing insights (database)', () => {
         })
         .returning()
     )[0]!;
+    if (row.email !== null) idOf.set(row.email, row.id);
+    return row;
+  };
 
   const product = async (over: Record<string, unknown> = {}) => {
     const id = `prod_${randomUUID()}`;
@@ -91,6 +96,7 @@ describe.skipIf(!url)('pricing insights (database)', () => {
       orderNumber: `P5-${randomUUID()}`,
       customerName: 'P5 Buyer',
       customerEmail: email,
+      customerId: idOf.get(email) ?? null,
       customerPhone: '0700000000',
       shippingAddress: { street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'KE' },
       items: items.map(([productId, quantity]) => ({ productId, quantity })),
@@ -268,9 +274,10 @@ describe.skipIf(!url)('pricing insights (database)', () => {
         actor,
         reason,
       );
+      const card = await customer();
       await quotes.create(seller.id, {
+        customerId: card.id,
         customerName: 'Guard Buyer',
-        customerEmail: 'p5@guard.test',
         currency: 'KES',
         paymentMethod: 'mpesa_daraja' as never,
         discountPercent: 0,

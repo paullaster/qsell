@@ -1,8 +1,9 @@
+import { has } from '@/lib/values';
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { decodeCursor, encodeCursor } from '@/server/domains/lookups/request';
 import { matching } from '@/server/domains/settings/paging';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { orders, orderItems, orderCollections, type OrderRow } from '@/server/db/drizzle/schema';
+import { branches, customers, orders, orderItems, orderCollections, type OrderRow } from '@/server/db/drizzle/schema';
 import type { Order, OrderItem, OrderStatus, PaymentStatus, PaymentProvider } from '@/types/index';
 import { OrderStages, type StageActor } from './stages';
 import type { StageSource } from '@/lib/order-stages';
@@ -88,6 +89,8 @@ export class OrderRepository {
     /** Who placed it and from where: the first event of the order's timeline says so. */
     placed?: { source?: StageSource; actor?: StageActor; startedAt?: Date | null; detail?: Record<string, unknown> },
   ): Promise<Order> {
+    // The database refuses an order with no customer; this says so in words before anything is numbered or saved.
+    if (!has(order.tradeCustomerId)) throw new Error('An order needs a customer.');
     return this.db.transaction(async (tx) => {
       if (assignNumber) order.orderNumber = await assignNumber(tx);
       await tx.insert(orders).values({
@@ -123,7 +126,7 @@ export class OrderRepository {
         pesapalTrackingId: order.pesapalTrackingId,
         dimensionSetId: order.dimensionSetId || null,
         dimensionCodes: order.dimensionCodes || { global: {}, shortcut: {} },
-        tradeCustomerId: order.tradeCustomerId || null,
+        tradeCustomerId: order.tradeCustomerId,
         customerAccountType: order.customerAccountType || null,
         transmitInvoicesToKra: order.transmitInvoicesToKra ?? true,
         salesModule: order.salesModule ?? 'ecommerce',
@@ -188,7 +191,8 @@ export class OrderRepository {
     const row = rows[0];
     if (!row) return null;
     const items = await this.loadItems(id);
-    return mapOrderRow(row, items);
+    const [placed] = await this.withPlaces([mapOrderRow(row, items)], [row]);
+    return placed ?? null;
   }
 
   async listAll(limit = 500): Promise<Order[]> {
@@ -224,7 +228,7 @@ export class OrderRepository {
     const page = found.slice(0, limit);
     const last = page.at(-1);
     return {
-      rows: await this.withItems(page.map((f) => f.row)),
+      rows: await this.withPlaces(await this.withItems(page.map((f) => f.row)), page.map((f) => f.row)),
       nextCursor: found.length > limit && last !== undefined ? encodeCursor({ k: last.cursor, id: last.row.id }) : null,
     };
   }
@@ -250,7 +254,7 @@ export class OrderRepository {
     const page = found.slice(0, input.limit);
     const last = page.at(-1);
     return {
-      rows: await this.withItems(page.map((f) => f.row)),
+      rows: await this.withPlaces(await this.withItems(page.map((f) => f.row)), page.map((f) => f.row)),
       nextCursor: found.length > input.limit && last !== undefined ? encodeCursor({ k: last.cursor, id: last.row.id }) : null,
     };
   }
@@ -297,6 +301,23 @@ export class OrderRepository {
   }
 
   /** The orders with their items, all items read in one query however many orders there are. */
+  /** The customer's number and the branch's name for a page of orders, each read in one query for the whole page. */
+  private async withPlaces(list: Order[], rows: OrderRow[]): Promise<Order[]> {
+    const customerIds = [...new Set(rows.flatMap((r) => (r.tradeCustomerId === null ? [] : [r.tradeCustomerId])))];
+    const branchIds = [...new Set(rows.flatMap((r) => (r.branchId === null ? [] : [r.branchId])))];
+    const [numbers, names] = await Promise.all([
+      customerIds.length === 0 ? [] : this.db.select({ id: customers.id, number: customers.number }).from(customers).where(inArray(customers.id, customerIds)),
+      branchIds.length === 0 ? [] : this.db.select({ id: branches.id, name: branches.name }).from(branches).where(inArray(branches.id, branchIds)),
+    ]);
+    const numberOf = new Map(numbers.map((c) => [c.id, c.number]));
+    const nameOf = new Map(names.map((b) => [b.id, b.name]));
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return list.map((o) => {
+      const row = byId.get(o.id);
+      return { ...o, customerNumber: row?.tradeCustomerId == null ? null : (numberOf.get(row.tradeCustomerId) ?? null), branchName: row?.branchId == null ? null : (nameOf.get(row.branchId) ?? null) };
+    });
+  }
+
   private async withItems(rows: OrderRow[]): Promise<Order[]> {
     if (rows.length === 0) return [];
     const items = await this.db.select().from(orderItems).where(inArray(orderItems.orderId, rows.map((r) => r.id))).orderBy(...lineOrder);

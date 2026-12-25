@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type * as ClientModule from '@/server/db/drizzle/client';
@@ -34,7 +35,10 @@ describe.skipIf(!has(url))('sales queries (database)', () => {
     items: { id: string; name: string; qty: number; total: string; cost: string | null }[],
   ) => {
     const id = `ord_${randomUUID()}`;
+    // The same phone is the same person's card; no phone is the walk-in card.
+    const phone = over.customerPhone ?? '';
     await db.insert(schema.orders).values({
+      tradeCustomerId: await testCustomerId(db, phone === '' ? { walkIn: true } : { key: `${tag}-${phone}`, name: `Buyer ${phone}` }),
       id,
       orderNumber: `Q-${randomUUID().slice(0, 12)}`,
       branchId,
@@ -152,10 +156,11 @@ describe.skipIf(!has(url))('sales queries (database)', () => {
 
   it('names customers, with walk-ins together', async () => {
     const rows = await q.salesByOrderCut(db, 'customer', day, scope(), 'KES', 'Africa/Nairobi');
-    expect(rows.map((r) => [r.key, r.sales])).toEqual([
-      ['0711', 600],
-      ['0722', 116],
-      ['walk-in', 50],
+    // Every order names a customer card: a person is the card's name, and a buyer who gave no details is the walk-in card.
+    expect(rows.map((r) => [r.label, r.sales])).toEqual([
+      ['Buyer 0711', 600],
+      ['Buyer 0722', 116],
+      ['Walk-in customer', 50],
     ]);
   });
 

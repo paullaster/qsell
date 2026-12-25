@@ -1,6 +1,6 @@
 import { and, eq, not, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { branches, orders } from '@/server/db/drizzle/schema';
+import { branches, customers, orders } from '@/server/db/drizzle/schema';
 import { decodeCursor, encodeCursor, escapeLike } from '@/server/domains/lookups/request';
 import { WEB_SHOP_ORDER } from '@/server/domains/orders/order-origin';
 import type { SellingFilter, SellingSort } from '@/lib/selling-register';
@@ -14,6 +14,8 @@ export interface OrderRegisterRow {
   orderNumber: string;
   customerName: string;
   customerId: string | null;
+  /** The number on the customer's card, when the order is for a customer on file. */
+  customerNumber: string | null;
   branch: string | null;
   createdAt: string;
   status: string;
@@ -73,6 +75,7 @@ async function orderRows(db: DrizzleDb, where: SQL[], sort: SellingSort, limit: 
       orderNumber: orders.orderNumber,
       customerName: orders.customerName,
       customerId: sql<string | null>`${orders.tradeCustomerId}::text`,
+      customerNumber: customers.number,
       branch: branches.name,
       createdAt: sql<string>`${orders.createdAt}::text`,
       status: orders.status,
@@ -85,6 +88,7 @@ async function orderRows(db: DrizzleDb, where: SQL[], sort: SellingSort, limit: 
     })
     .from(orders)
     .leftJoin(branches, eq(branches.id, orders.branchId))
+    .leftJoin(customers, eq(customers.id, orders.tradeCustomerId))
     .where(and(...where, ...keyset))
     .orderBy(order)
     .limit(limit + 1);
