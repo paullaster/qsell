@@ -176,8 +176,9 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
       header: 'Customer',
       card: 'subtitle',
       sort: { asc: 'customer' },
-      cell: (r) => (isInvoice(r) ? '' : (<><span className="block font-semibold text-fg-strong">{r.customerName}</span>{r.branch === null ? null : <span className="block text-xs font-normal text-fg-muted">{r.branch}</span>}</>)),
+      cell: (r) => (isInvoice(r) ? '' : (<><span className="block font-semibold text-fg-strong">{r.customerName}</span>{r.customerNumber === null ? null : <span className="block font-mono text-xs font-normal text-fg-muted">{r.customerNumber}</span>}</>)),
     },
+    { id: 'branch', header: 'Branch', width: 'w-[11%]', card: 'detail', cell: (r) => (isInvoice(r) ? '' : (r.branch ?? '')) },
     { id: 'date', header: 'Date', width: 'w-[11%]', card: 'detail', sort: { asc: 'oldest', desc: 'newest' }, cell: (r) => date(r.createdAt) },
     {
       id: 'status',
@@ -213,8 +214,9 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
       header: 'Customer',
       card: 'subtitle',
       sort: { asc: 'customer' },
-      cell: (r) => (isInvoice(r) ? (<><span className="block font-semibold text-fg-strong">{r.customerName}</span><span className="block text-xs font-normal text-fg-muted">{INVOICE_KIND_WORDS[r.kind] ?? r.kind}{r.salesModule === 'sales_invoice' ? ', direct sale' : ''} · order {r.orderNumber}</span></>) : ''),
+      cell: (r) => (isInvoice(r) ? (<><span className="block font-semibold text-fg-strong">{r.customerName}</span>{r.customerNumber === null ? null : <span className="block font-mono text-xs font-normal text-fg-muted">{r.customerNumber}</span>}<span className="block text-xs font-normal text-fg-muted">{INVOICE_KIND_WORDS[r.kind] ?? r.kind}{r.salesModule === 'sales_invoice' ? ', direct sale' : ''} · order {r.orderNumber}</span></>) : ''),
     },
+    { id: 'branch', header: 'Branch', width: 'w-[11%]', card: 'detail', cell: (r) => (isInvoice(r) ? (r.branch ?? '') : '') },
     { id: 'date', header: 'Date', width: 'w-[11%]', card: 'detail', sort: { asc: 'oldest', desc: 'newest' }, cell: (r) => date(r.createdAt) },
     {
       id: 'state',

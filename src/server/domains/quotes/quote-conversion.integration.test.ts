@@ -133,6 +133,122 @@ describe.skipIf(url === undefined || url === '')('quote conversion (database)', 
     expect(Number(order?.totalAmount)).toBe(200);
   });
 
+  describe('books the sale to the customer the document is for', () => {
+    /** A credit customer whose card has no email, and an email the quote carries that is nobody's: the case that used to make a new cash customer. */
+    const cardWithoutEmail = async () => {
+      const [row] = await db.insert(schema.customers).values({ companyId, number: `QC-${randomUUID().slice(0, 10)}`, name: `No email ${randomUUID().slice(0, 4)}`, email: null, phone: '0711000444', accountType: 'credit', creditLimit: '1000000', paymentTermDays: 30, street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'Kenya' }).returning();
+      if (row === undefined) throw new Error('no customer');
+      return row;
+    };
+    const owedBy = async (customerId: string) => (await db.select().from(schema.customerLedgerEntries).where(eq(schema.customerLedgerEntries.customerId, customerId))).filter((e) => Number(e.remainingAmount) > 0).map((e) => Number(e.remainingAmount));
+
+    it('a quote becomes a credit sale on the card it was made for, even when the quote carries another email', async () => {
+      const tea = await teaProduct(100);
+      const card = await cardWithoutEmail();
+      const email = `other-${randomUUID().slice(0, 8)}@qc.test`;
+      const quote = await sentQuote(staffId, { id: card.id, name: card.name, email }, tea);
+      const done = await quotes.convert(staffId, quote.id, 'credit_sale');
+      expect((await orderOf(done.orderId))?.tradeCustomerId).toBe(card.id);
+      expect(await owedBy(card.id)).toEqual([200]);
+      expect(await db.select().from(schema.customers).where(eq(schema.customers.email, email))).toEqual([]);
+    });
+
+    it('a quote becomes a sales order or a sales invoice on that card too', async () => {
+      for (const target of ['sales_order', 'sales_invoice'] as const) {
+        const tea = await teaProduct(100);
+        const card = await cardWithoutEmail();
+        const quote = await sentQuote(staffId, { id: card.id, name: card.name, email: `other-${randomUUID().slice(0, 8)}@qc.test` }, tea);
+        const done = await quotes.convert(staffId, quote.id, target);
+        expect((await orderOf(done.orderId))?.tradeCustomerId).toBe(card.id);
+      }
+    });
+
+    it('a proforma invoice becomes a credit sale on its card in the same way', async () => {
+      const { ProformaService } = await import('./proforma-service');
+      const tea = await teaProduct(100);
+      const card = await cardWithoutEmail();
+      const email = `other-${randomUUID().slice(0, 8)}@qc.test`;
+      const made = await new ProformaService().create(staffId, { customerId: card.id, customerName: card.name, customerEmail: email, currency: 'KES', paymentMethod: 'mpesa_daraja', discountPercent: 0, shippingFee: 0, deliveryAddress: { street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'Kenya' }, sections: [], lines: [{ productId: tea, quantity: 2, unitPrice: 100, discountPercent: 0 }] });
+      const done = await quotes.convert(staffId, made.quoteId, 'credit_sale');
+      expect((await orderOf(done.orderId))?.tradeCustomerId).toBe(card.id);
+      expect(await owedBy(card.id)).toEqual([200]);
+      expect(await db.select().from(schema.customers).where(eq(schema.customers.email, email))).toEqual([]);
+    });
+  });
+
+  describe('every quotation is on a customer card, by its id', () => {
+    const typed = (over: Record<string, unknown> = {}) => ({ customerName: `Typed ${randomUUID().slice(0, 4)}`, customerEmail: `typed-${randomUUID().slice(0, 8)}@qc.test`, customerPhone: `07${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`, currency: 'KES', paymentMethod: 'mpesa_daraja' as const, discountPercent: 0, shippingFee: 0, sections: [], ...over });
+
+    it('makes a new customer from the name, email and phone typed, before it saves the quote, and keeps that id', async () => {
+      const tea = await teaProduct(100);
+      const input = typed();
+      const made = await quotes.create(staffId, { ...input, lines: [{ productId: tea, quantity: 1, unitPrice: 100, discountPercent: 0 }] });
+      const quote = await quotes.get(made.id);
+      expect(quote?.customerId).not.toBeNull();
+      const [card] = await db.select().from(schema.customers).where(eq(schema.customers.id, quote?.customerId ?? ''));
+      expect(card).toMatchObject({ name: input.customerName, email: input.customerEmail, accountType: 'cash' });
+    });
+
+    it('refuses typed details whose email is already on a card, and tells the person to choose that customer', async () => {
+      const tea = await teaProduct(100);
+      const existing = await buyer('credit');
+      await expect(quotes.create(staffId, { ...typed({ customerName: 'Someone else', customerEmail: existing.email }), lines: [{ productId: tea, quantity: 1, unitPrice: 100, discountPercent: 0 }] })).rejects.toThrow(/already exists.*Choose that customer/);
+    });
+
+    it('refuses a quote with neither a customer nor a name, and the database refuses one with no customer id', async () => {
+      const tea = await teaProduct(100);
+      await expect(quotes.create(staffId, { ...typed({ customerName: '  ' }), lines: [{ productId: tea, quantity: 1, unitPrice: 100, discountPercent: 0 }] })).rejects.toThrow(/Choose a customer/);
+      const made = await quotes.create(staffId, { ...typed(), lines: [{ productId: tea, quantity: 1, unitPrice: 100, discountPercent: 0 }] });
+      await expect(db.update(schema.salesQuotes).set({ customerId: null }).where(eq(schema.salesQuotes.id, made.id))).rejects.toThrow();
+    });
+  });
+
+  describe('a proforma invoice raised with no customer', () => {
+    const anonymous = async (productId: string, details: { name?: string; email?: string } = {}) => {
+      const { ProformaService } = await import('./proforma-service');
+      return await new ProformaService().create(staffId, { customerName: details.name ?? '', customerEmail: details.email ?? null, currency: 'KES', paymentMethod: 'mpesa_daraja', discountPercent: 0, shippingFee: 0, deliveryAddress: { street: '1 Rd', city: 'Nairobi', countyOrState: 'Nairobi', country: 'Kenya' }, sections: [], lines: [{ productId, quantity: 2, unitPrice: 100, discountPercent: 0 }] });
+    };
+
+    it('stays on no customer until it is converted, and is then sold to the walk-in customer when nobody is chosen, whatever it becomes', async () => {
+      for (const target of ['sales_order', 'sales_invoice'] as const) {
+        const tea = await teaProduct(100);
+        const made = await anonymous(tea);
+        expect((await quotes.get(made.quoteId))?.customerId).toBeNull();
+        const done = await quotes.convert(staffId, made.quoteId, target);
+        const [walkIn] = await db.select().from(schema.customers).where(and(eq(schema.customers.companyId, companyId), eq(schema.customers.isWalkIn, true)));
+        expect((await orderOf(done.orderId))?.tradeCustomerId).toBe(walkIn?.id);
+        expect((await quotes.get(made.quoteId))?.customerId).toBe(walkIn?.id);
+      }
+    });
+
+    it('is sold to the card the person chose, and the document keeps that id', async () => {
+      const tea = await teaProduct(100);
+      const card = await buyer('credit');
+      const made = await anonymous(tea, { name: 'Typed but not used', email: `x-${randomUUID().slice(0, 6)}@qc.test` });
+      const done = await quotes.convert(staffId, made.quoteId, 'credit_sale', undefined, { customerId: card.id });
+      expect((await orderOf(done.orderId))?.tradeCustomerId).toBe(card.id);
+      expect((await quotes.get(made.quoteId))?.customerId).toBe(card.id);
+    });
+
+    it('makes a new customer from the details on it first, when asked, and sells to that card', async () => {
+      const tea = await teaProduct(100);
+      const email = `fresh-${randomUUID().slice(0, 8)}@qc.test`;
+      const made = await anonymous(tea, { name: 'Fresh Buyer', email });
+      const done = await quotes.convert(staffId, made.quoteId, 'sales_order', undefined, { fromDetails: true });
+      const order = await orderOf(done.orderId);
+      const [card] = await db.select().from(schema.customers).where(eq(schema.customers.id, order?.tradeCustomerId ?? ''));
+      expect(card).toMatchObject({ name: 'Fresh Buyer', email });
+      expect((await quotes.get(made.quoteId))?.customerId).toBe(card?.id);
+    });
+
+    it('stops when the customer chosen cannot be found, and sells to nobody', async () => {
+      const tea = await teaProduct(100);
+      const made = await anonymous(tea);
+      await expect(quotes.convert(staffId, made.quoteId, 'sales_order', undefined, { customerId: randomUUID() })).rejects.toThrow(/could not be found/);
+      expect((await quotes.get(made.quoteId))?.customerId).toBeNull();
+    });
+  });
+
   it('refuses a credit sale for a customer with no credit account, and leaves the quote as it was', async () => {
     const tea = await teaProduct(100);
     const who = await buyer('cash');

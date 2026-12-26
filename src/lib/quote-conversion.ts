@@ -64,8 +64,6 @@ export interface ConversionFacts {
   /** Where it already went, when it has: the document and its number. */
   convertedTo: { label: string; number: string } | null;
   addressComplete: boolean;
-  /** Whether anyone is named on it. A proforma invoice can be raised without a customer; only a cash sale can be made from one. */
-  hasCustomer?: boolean;
   total: number;
   currency: string;
   deliveryFee: number;
@@ -135,7 +133,6 @@ export function conversionChoices(f: ConversionFacts): ConversionChoice[] {
 
     if (reason === null && !f.can[target]) reason = `You do not have permission to create ${words.label.toLowerCase()}s.`;
     if (reason === null && f.customer?.blocked === true) reason = `${f.customer.name} is blocked from buying.`;
-    if (reason === null && target !== 'cash_sale' && f.hasCustomer === false) reason = `This ${f.kind === 'proforma' ? 'proforma invoice' : 'quote'} has no customer, and a ${words.label.toLowerCase()} needs one. Create a revision with the customer, or take it as a cash sale.`;
     if (reason === null && target !== 'cash_sale' && !f.addressComplete) reason = 'Add a complete delivery address to the quote first.';
 
     if (target === 'sales_order') {

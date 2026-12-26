@@ -250,8 +250,8 @@ export async function orderTotals(
 }
 
 /**
- * New against returning customers in a window. A customer is whoever the order names (a trade customer, a signed-in
- * shopper, a phone number or an email); an order with none of those is a walk-in and is not counted as a person. A customer
+ * New against returning customers in a window. A customer is whoever the order names (a customer card, a signed-in
+ * shopper, a phone number or an email); an order on the walk-in customer card (or an older one with none of those) is a walk-in and is not counted as a person. A customer
  * is "new" when their first sale ever falls in the window, and "returning" when they bought before it.
  */
 export interface CustomerMix {
@@ -273,7 +273,8 @@ export async function customerMix(
   scope: ReportScope,
   currency: string,
 ): Promise<CustomerMix> {
-  const person = sql`coalesce(o.trade_customer_id::text, nullif(o.user_id, ''), nullif(o.customer_phone, ''), nullif(o.customer_email, ''))`;
+  // The walk-in customer card stands for everyone who gave no details, so it is a walk-in and not one person.
+  const person = sql`case when wc.is_walk_in then null else coalesce(o.trade_customer_id::text, nullif(o.user_id, ''), nullif(o.customer_phone, ''), nullif(o.customer_email, '')) end`;
   const r = await rows<{
     new_customers: number;
     returning_customers: number;
@@ -289,6 +290,7 @@ export async function customerMix(
       with first_seen as (
         select ${person} as person, min(o.created_at) as first_at
         from orders o
+        left join customers wc on wc.id = o.trade_customer_id
         where o.created_at < ${ts(w.to)} and o.currency = ${currency} and ${SALE}
           and ${person} is not null
         group by 1
@@ -296,6 +298,7 @@ export async function customerMix(
       in_window as (
         select o.id, ${person} as person, o.total_amount, o.created_at
         from orders o
+        left join customers wc on wc.id = o.trade_customer_id
         where ${windowOf(w)} and o.currency = ${currency} and ${SALE}
           ${branchFilter(scope, sql`o.branch_id`)}
       ),

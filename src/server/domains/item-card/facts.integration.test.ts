@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
@@ -247,6 +248,7 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
     const salesOrder = async (productId: string, quantity: number, at: Date) => {
       const id = `ord_ic_${randomUUID()}`;
       await db.insert(schema.orders).values({
+        tradeCustomerId: await testCustomerId(db),
         id,
         orderNumber: `ORD-IC-${randomUUID().slice(0, 6)}`,
         customerName: 'Card customer',
@@ -264,9 +266,10 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
       return id;
     };
     const quote = async (productId: string, quantity: number, at: Date, forCompany = companyId) => {
+      const [card] = await db.insert(schema.customers).values({ companyId: forCompany, number: `QIC-${randomUUID().slice(0, 10)}`, name: 'Quote customer', accountType: 'cash' }).returning();
       const [q] = await db
         .insert(schema.salesQuotes)
-        .values({ companyId: forCompany, quoteNumber: `Q-IC-${randomUUID().slice(0, 6)}`, customerName: 'Quote customer', createdAt: at } as never)
+        .values({ companyId: forCompany, customerId: card?.id ?? null, quoteNumber: `Q-IC-${randomUUID().slice(0, 6)}`, customerName: 'Quote customer', createdAt: at } as never)
         .returning({ id: schema.salesQuotes.id });
       await db.insert(schema.salesQuoteLines).values({ quoteId: q?.id ?? '', productId, lineNumber: 1, description: 'Card item', quantity: String(quantity), unitPrice: '10', unitCost: '5', netAmount: '10', taxAmount: '0', lineAmount: '10', costAmount: '5' } as never);
       return q?.id ?? '';

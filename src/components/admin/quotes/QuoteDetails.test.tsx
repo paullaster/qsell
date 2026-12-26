@@ -107,6 +107,15 @@ describe('QuoteDetails staff', () => {
     expect(screen.getByText('Otieno Ouma')).toBeInTheDocument();
   });
 
+  it('shows the number on the customer card beside the email, and leaves it out when the quote has no customer on file', () => {
+    const view = show({ quote: { customerNumber: 'C000000905', customerEmail: 'a@b.test' } });
+    expect(screen.getByText('C000000905 · a@b.test')).toBeInTheDocument();
+    view.unmount();
+    show({ quote: { customerNumber: null, customerEmail: 'a@b.test' } });
+    expect(screen.getByText('a@b.test')).toBeInTheDocument();
+    expect(screen.queryByText(/C000000905/)).toBeNull();
+  });
+
   it('shows the customer details unless they are hidden', () => {
     const view = show({ quote: { showBillingAddress: true } });
     expect(screen.getByText('Bill to')).toBeInTheDocument();

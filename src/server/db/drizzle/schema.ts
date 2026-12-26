@@ -3415,7 +3415,7 @@ export const orders = pgTable(
       .notNull()
       .default({ global: {}, shortcut: {} }),
     tradeCustomerId: uuid('trade_customer_id').references((): AnyPgColumn => customers.id, {
-      onDelete: 'set null',
+      onDelete: 'restrict',
     }),
     customerAccountType: text('customer_account_type'),
     /** Which invoicing module the sale belongs to; decides which signing switch applies. */
@@ -3469,6 +3469,7 @@ export const orders = pgTable(
       .where(sql`${t.paymentStatus} in ('pending_verification', 'discrepancy')`),
     index('orders_dimension_set_idx').on(t.dimensionSetId),
     index('orders_trade_customer_idx').on(t.tradeCustomerId),
+    check('orders_customer_chk', sql`${t.tradeCustomerId} IS NOT NULL`),
     index('orders_user_created_idx').on(t.userId, t.createdAt),
   ],
 );
@@ -3559,6 +3560,18 @@ export const customers = pgTable(
     index('customers_company_idx').on(t.companyId),
     index('customers_company_email_idx').on(t.companyId, t.email),
     index('customers_profile_idx').on(t.profileId),
+    // The customer list sorts and pages by these, so each page costs the same at a hundred thousand customers as at a hundred.
+    index('customers_company_name_idx').on(t.companyId, sql`lower(${t.name})`, t.id),
+    index('customers_company_created_idx').on(t.companyId, t.createdAt, t.id),
+    index('customers_company_balance_idx').on(t.companyId, t.balance, t.id),
+    index('customers_company_limit_idx').on(t.companyId, t.creditLimit, t.id),
+    index('customers_company_type_idx').on(t.companyId, t.accountType),
+    // Typing part of a name, number, email, phone or tax PIN finds it without reading every customer: one index over all five, which
+    // the customer list searches with the same expression (customerSearchText in customer-register.ts).
+    index('customers_search_trgm_idx').using(
+      'gin',
+      sql`(coalesce(${t.name}, '') || ' ' || coalesce(${t.number}, '') || ' ' || coalesce(${t.email}, '') || ' ' || coalesce(${t.phone}, '') || ' ' || coalesce(${t.buyerKraPin}, '')) gin_trgm_ops`,
+    ),
     check('customers_min_shelf_life_chk', sql`(${t.minShelfLifePercent} IS NULL OR ${t.minShelfLifePercent} BETWEEN 1 AND 100) AND (${t.minShelfLifeDays} IS NULL OR ${t.minShelfLifeDays} >= 0)`),
   ],
 );
@@ -7248,6 +7261,8 @@ export const salesQuotes = pgTable(
     index('sales_quotes_customer_idx').on(t.customerId, t.createdAt),
     check('sales_quotes_source_chk', sql`${t.source} IN ('staff', 'shop')`),
     check('sales_quotes_kind_chk', sql`${t.documentKind} IN ('quote', 'proforma')`),
+    // A quotation is always for a customer card, by its id; only a proforma invoice may be raised with no one named.
+    check('sales_quotes_customer_chk', sql`${t.documentKind} <> 'quote' OR ${t.customerId} IS NOT NULL`),
     index('sales_quotes_company_kind_idx').on(t.companyId, t.documentKind, t.updatedAt),
   ],
 );

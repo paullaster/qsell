@@ -385,6 +385,9 @@ export interface Order {
     global: Record<string, string>;
     shortcut: Record<string, string>;
   };
+  /** The number on the customer's card, and the branch the order belongs to: read when the order is listed or opened, never saved. */
+  customerNumber?: string | null;
+  branchName?: string | null;
   tradeCustomerId?: string | null;
   customerAccountType?: 'cash' | 'credit' | null;
   transmitInvoicesToKra?: boolean;

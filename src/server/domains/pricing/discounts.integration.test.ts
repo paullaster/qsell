@@ -36,8 +36,10 @@ describe.skipIf(!url)('discounts (database)', () => {
         .returning()
     )[0]!;
 
-  const customer = async () =>
-    (
+  /** The id of every customer these tests make, by the email they gave it: an order is placed for the card's id, never found by its email. */
+  const idOf = new Map<string, string>();
+  const customer = async () => {
+    const row = (
       await db
         .insert(schema.customers)
         .values({
@@ -49,6 +51,9 @@ describe.skipIf(!url)('discounts (database)', () => {
         })
         .returning()
     )[0]!;
+    if (row.email !== null) idOf.set(row.email, row.id);
+    return row;
+  };
 
   const product = async (over: Record<string, unknown> = {}) => {
     const id = `prod_${randomUUID()}`;
@@ -533,6 +538,7 @@ describe.skipIf(!url)('discounts (database)', () => {
         orderNumber: `DSC-${randomUUID()}`,
         customerName: 'Disc Buyer',
         customerEmail: email,
+        customerId: idOf.get(email) ?? null,
         customerPhone: '0700000000',
         shippingAddress: {
           street: '1 Rd',

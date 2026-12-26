@@ -28,15 +28,21 @@ export function branchFilter(scope: ReportScope, column: SQL): SQL {
 }
 
 /**
+ * An order sold on account: its customer was a credit account when it was placed. Every order has a customer, so having one no longer
+ * says anything; orders from before the account type was recorded fall back to having a customer card.
+ */
+export const ON_ACCOUNT = sql`(o.customer_account_type = 'credit' or (o.customer_account_type is null and o.trade_customer_id is not null))`;
+
+/**
  * What counts as a sale: not cancelled / failed / refunded, not waiting on or refused by an
- * approval, and either paid-or-in-payment or placed by a trade (credit) customer. An unpaid
+ * approval, and either paid-or-in-payment or sold on account. An unpaid
  * retail checkout that was never paid is an abandoned cart, not a sale.
  */
 export const SALE = sql`
   o.status not in ('failed', 'cancelled', 'refunded')
   and o.payment_status <> 'failed'
   and o.approval_status not in ('rejected', 'draft')
-  and (o.payment_status <> 'unpaid' or o.trade_customer_id is not null)
+  and (o.payment_status <> 'unpaid' or ${ON_ACCOUNT})
 `;
 
 export interface SalesTotals {
@@ -456,7 +462,7 @@ export async function orderFlow(
             when o.approval_status in ('rejected', 'draft') then 'blocked'
             when o.payment_status in ('paid', 'reconciled') then 'paid'
             when o.payment_status in ('pending_verification', 'discrepancy', 'partially_paid') then 'awaiting'
-            when o.trade_customer_id is not null then 'credit'
+            when ${ON_ACCOUNT} then 'credit'
             else 'unpaid'
           end as bucket
         from orders o

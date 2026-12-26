@@ -136,6 +136,7 @@ export function SalesInvoiceDetail({ invoiceNumber, canSend, onSent, onClose }: 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <p className="text-base font-bold break-words text-fg-strong">{detail.customerName}</p>
+            {detail.customerNumber === null ? null : <p className="font-mono text-fg-muted">{detail.customerNumber}</p>}
             <p className="break-words text-fg-muted">{detail.customerEmail === '' ? 'No email on file' : detail.customerEmail}</p>
             <p className="text-fg-muted">Issued {when(detail.createdAt)} · {detail.emailedAt === null ? 'Not emailed yet.' : `Emailed ${when(detail.emailedAt)}.`}</p>
             <p><Link href={orderHref(detail.orderId)} className="inline-flex min-h-10 items-center gap-1 font-semibold text-indigo-600 hover:underline">Open order {detail.orderNumber}<ExternalLink className="h-3.5 w-3.5" aria-hidden /></Link> <span className="text-fg-muted">({detail.orderStatus ?? 'unknown'}{detail.salesModule === 'sales_invoice' ? ', direct sale' : ''})</span></p>

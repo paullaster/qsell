@@ -506,9 +506,15 @@ describe.skipIf(!has(url))('approvals in modules (database)', () => {
   });
   // ── quotes ──
 
+  // A quotation is for a customer card, by its id: one card is made for the quotes of these tests.
+  let quoteCardId = '';
+  beforeAll(async () => {
+    const [card] = await db.insert(schema.customers).values({ companyId, number: `QW-${randomUUID().slice(0, 10)}`, name: 'Quote Buyer', email: `quote-buyer-${randomUUID()}@wiring.test`, accountType: 'cash' }).returning();
+    quoteCardId = card?.id ?? '';
+  });
   const quoteInput = (productId: string, over: Record<string, unknown> = {}) => ({
+    customerId: quoteCardId,
     customerName: 'Quote Buyer',
-    customerEmail: 'quote-buyer@wiring.test',
     currency: 'KES',
     paymentMethod: 'mpesa_daraja' as never,
     discountPercent: 0,

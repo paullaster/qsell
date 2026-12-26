@@ -2171,6 +2171,27 @@
       "when": 1797937709857,
       "tag": "0309_staff_entered_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1798037968860,
+      "tag": "0310_customer_list_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1798086226307,
+      "tag": "0311_quote_needs_customer",
+      "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1798100945069,
+      "tag": "0312_order_needs_customer",
+      "breakpoints": true
     }
   ]
 }

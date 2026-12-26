@@ -1,3 +1,4 @@
+import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { asc, eq, sql } from 'drizzle-orm';
@@ -38,6 +39,7 @@ describe.skipIf(!has(url))(
         .returning();
       const orderId = `ord_${randomUUID()}`;
       await db.insert(schema.orders).values({
+        tradeCustomerId: await testCustomerId(db),
         id: orderId,
         orderNumber: `OP-${randomUUID().slice(0, 12)}`,
         branchId,
@@ -470,6 +472,7 @@ describe.skipIf(!has(url))(
       // A second invoice for the same customer, newer than the first.
       const orderB = `ord_${randomUUID()}`;
       await db.insert(schema.orders).values({
+        tradeCustomerId: await testCustomerId(db),
         id: orderB,
         orderNumber: `OP-${randomUUID().slice(0, 12)}`,
         branchId,

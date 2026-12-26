@@ -96,6 +96,7 @@ function OrderSummary({ order }: { order: Order }) {
     <div className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-line bg-surface p-4" data-testid="order-summary">
       <div className="min-w-0">
         <p className="text-base font-bold break-words text-fg-strong">{order.customerName}</p>
+        {has(order.customerNumber) ? <p className="font-mono text-sm text-fg-muted">{order.customerNumber}</p> : null}
         <p className="text-sm text-fg-muted">Placed {when(order.createdAt)}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <OrderStatusBadge status={order.status} />
