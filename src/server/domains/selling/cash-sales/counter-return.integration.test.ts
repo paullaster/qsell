@@ -65,6 +65,8 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
+    // These sales are taken off the product's own count, so the company must not be on the stock ledger whatever ran before this file.
+    await c.stockSettings.setLedgerMode(companyId, false).catch(() => undefined);
     itemTypeId = `it_cr_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();

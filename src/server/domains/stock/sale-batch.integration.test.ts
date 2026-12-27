@@ -116,6 +116,8 @@ describe.skipIf(!has(url))('sales lines that name a batch (database)', () => {
   });
   afterAll(async () => {
     for (const id of madeProducts) await db.delete(schema.products).where(inArray(schema.products.id, [id])).catch(() => undefined);
+    // The ledger is a setting of the shared company: the files that run after this one start from the counters, as the other stock tests leave it.
+    await c.stockSettings.setLedgerMode(companyId, false).catch(() => undefined);
     await settleFinanceBacklog(c.finance);
   }, 120_000);
   beforeEach(() => {
