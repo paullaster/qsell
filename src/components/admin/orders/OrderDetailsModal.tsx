@@ -12,6 +12,7 @@ import { Chip, Field, fieldClass, primaryClass } from '@/components/ui/screen-ki
 import { OrderApprovalBanner } from '@/components/admin/approvals/OrderApprovalBanner';
 import { deliveryInvoiceAvailableAction } from '@/server/domains/invoices/actions';
 import { OrderCreditNotesPanel } from '@/components/admin/OrderCreditNotesPanel';
+import { OrderReturnPanel } from './OrderReturnPanel';
 import { OrderReferencePanel } from './OrderReferencePanel';
 import { OrderDocumentsPanel } from './OrderDocumentsPanel';
 import { OrderTimelinePanel } from './OrderTimelinePanel';
@@ -35,7 +36,9 @@ import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { shownPaymentReference } from '@/lib/paymentReference';
 import type { Choice } from '@/lib/payment-options';
 import type { Order, OrderStatus } from '@/types/index';
-import { OrderStatusBadge } from './OrderStatusBadge';
+import { OrderStatusBadge, ReturnedBadge } from './OrderStatusBadge';
+import { useOrderStanding, type OrderStanding } from './useOrderStanding';
+import { announceOrdersChanged } from '@/lib/orders-changed';
 import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useWhen } from '@/components/business-time';
 
@@ -89,7 +92,7 @@ function Frame({ title, presentation, backTo, onClose, children }: { title: stri
 }
 
 /** Who it is for, when, how much, and where it stands: the first thing seen, so nobody has to read down to find out. */
-function OrderSummary({ order }: { order: Order }) {
+function OrderSummary({ order, standing }: { order: Order; standing: OrderStanding }) {
   const when = useWhen();
   const approval = order.approvalStatus === 'pending' ? 'Waiting for approval' : null;
   return (
@@ -102,7 +105,9 @@ function OrderSummary({ order }: { order: Order }) {
           <OrderStatusBadge status={order.status} />
           <Chip tone={isOrderPaid(order) ? 'green' : 'gray'}>{order.paymentStatus.replaceAll('_', ' ')}</Chip>
           {approval === null ? null : <Chip tone="amber">{approval}</Chip>}
+          {standing.returnState === null ? null : <ReturnedBadge state={standing.returnState} />}
         </div>
+        {standing.cancellationWaiting === null ? null : <p className="mt-2 text-sm text-fg" data-quiet>Cancellation waiting for approval. {standing.cancellationWaiting}</p>}
       </div>
       <div className="text-right">
         <p className="text-xs font-semibold tracking-wider text-fg-subtle uppercase">Total</p>
@@ -139,6 +144,7 @@ export function OrderDetailsModal({
   const [notes, setNotes] = useState(order.internalNotes ?? '');
   const [cancelReason, setCancelReason] = useState('Customer requested order cancellation');
   const held = heldForApproval(order);
+  const standing = useOrderStanding(order.id, order.status);
   // No tax invoice before the sale is confirmed, whatever the channel. A cancelled order's earlier invoice stays readable; the server decides.
   const invoiceRefusal = confirmationRefusal(order, order.status === 'cancelled' || order.status === 'failed');
   // Delivery billed apart from the goods has an invoice of its own; the buttons for it show only then.
@@ -169,7 +175,7 @@ export function OrderDetailsModal({
   return (
     <Frame title={`${channel.kind} ${order.orderNumber}`} presentation={presentation} backTo={channel} onClose={onClose}>
       <div className="space-y-6 text-sm">
-        <OrderSummary order={order} />
+        <OrderSummary order={order} standing={standing} />
         <nav aria-label="Parts of this order" className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-line bg-surface-raised/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
           <ul className="flex flex-wrap gap-1" role="list">
             {SECTIONS.map(([id, label]) => (<li key={id}><button type="button" className="inline-flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-indigo-500" onClick={() => document.getElementById(id)?.scrollIntoView({ block: 'start' })}>{label}</button></li>))}
@@ -367,7 +373,7 @@ export function OrderDetailsModal({
                   label={`Cancel order ${order.orderNumber} and return its stock`}
                   action="Cancel Order & Restock"
                   confirm="Yes, cancel and restock"
-                  busy={busy}
+                  busy={busy || standing.cancellationWaiting !== null}
                   onConfirm={() => onCancel(cancelReason.trim())}
                 />
               )}
@@ -451,7 +457,8 @@ export function OrderDetailsModal({
         ) : null}
 
         <OrderDocumentsPanel key={`docs-${order.id}`} orderId={order.id} />
-        <OrderCreditNotesPanel key={`cn-${order.id}`} orderId={order.id} />
+        <OrderReturnPanel key={`ret-${order.id}-${order.status}`} orderId={order.id} onDone={announceOrdersChanged} />
+        <OrderCreditNotesPanel key={`cn-${order.id}-${order.status}`} orderId={order.id} />
         </section>
         <section id="order-history" aria-labelledby="order-history-title" className="scroll-mt-16 space-y-3">
           <h3 id="order-history-title" className="text-base font-bold text-fg-strong">History</h3>

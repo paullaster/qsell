@@ -29,6 +29,8 @@ import { CREDIT_NOTE_REASONS, type CreditNoteReason } from './reasons';
 import { isSigningModule, type SigningModule } from '@/server/domains/kra/signing/types';
 
 import { has, trimToNull } from '@/lib/values';
+import { returnableQuantity } from '@/lib/fulfilment';
+import { OrderStages } from '@/server/domains/orders/stages';
 import { invoicedLayout } from '@/server/domains/delivery/invoice-plan';
 import { deliveryCreditTarget, goodsInvoiceTotal, isDeliveryLine, type DeliveryCreditTarget } from '@/lib/delivery-credit';
 
@@ -246,6 +248,10 @@ export class CreditNoteService {
       creditedQuantity: number;
       remainingQuantity: number;
       remainingAmount: number;
+      /** Taken out of stock for this order so far: issued, delivered or collected. */
+      issuedQuantity: number;
+      /** What can still come back: gone out, not yet credited. */
+      returnableQuantity: number;
       unit: SoldUnit | null;
       baseUnitName: string;
       baseDecimals: number;
@@ -275,6 +281,7 @@ export class CreditNoteService {
       .from(creditNoteLines)
       .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
       .where(eq(creditNotes.originalDocumentKey, basis.documentKey));
+    const issued = await this.issuedByProduct(order.id, order.status, order.deliveredAt);
     return {
       hasTaxInvoice: billingId === undefined ? Boolean(taxInvoice) : true,
       currency: order.currency,
@@ -285,6 +292,7 @@ export class CreditNoteService {
       lines: sold.map((i) => {
         const mine = credited.filter((c) => c.productId === i.productId);
         const creditedQuantity = roundQty(mine.reduce((s, c) => s + c.quantity, 0));
+        const issuedQuantity = issued === 'all' ? i.quantity : (issued.get(i.productId) ?? 0);
         return {
           productId: i.productId,
           description: i.description,
@@ -293,6 +301,8 @@ export class CreditNoteService {
           creditedQuantity,
           remainingQuantity: roundQty(i.quantity - creditedQuantity),
           remainingAmount: round2(i.amount - mine.reduce((s, c) => s + Number(c.amount), 0)),
+          issuedQuantity,
+          returnableQuantity: returnableQuantity({ productId: i.productId, sold: i.quantity, issued: issuedQuantity, credited: creditedQuantity }),
           /** The unit it was sold in (credit can be given in it), or null when sold in the base unit. */
           unit: i.unit ?? null,
           baseUnitName: i.baseUnitName ?? '',
@@ -403,6 +413,43 @@ export class CreditNoteService {
     return { description: target.description, amount: target.gross, credited, remaining: round2(target.gross - credited) };
   }
 
+  /**
+   * What has left for this order, per product: stock taken out when it was issued, delivered or collected. An order that is already
+   * delivered but has no stock movement of its own (made before stock was followed) counts as wholly out.
+   */
+  async issuedByProduct(orderId: string, status: string, deliveredAt: Date | null): Promise<Map<string, number> | 'all'> {
+    const rows = await this.db
+      .select({ productId: inventoryMovements.productId, out: sql<number>`COALESCE(-SUM(${inventoryMovements.changeAmount}), 0)::float8` })
+      .from(inventoryMovements)
+      .where(and(eq(inventoryMovements.referenceId, orderId), eq(inventoryMovements.changeType, 'order_fulfillment')))
+      .groupBy(inventoryMovements.productId);
+    if (rows.length === 0) return deliveredAt !== null || ['delivered', 'completed'].includes(status) ? 'all' : new Map();
+    return new Map(rows.map((r) => [r.productId, roundQty(r.out)]));
+  }
+
+  /** Goods can only come back if they went out: each line asked for is held to what left the store for it and has not been credited. */
+  private async assertGoodsWentOut(order: { id: string; status: string; deliveredAt: Date | null }, sold: SoldProduct[], lines: CreditAsk[], billingId?: string): Promise<void> {
+    const view = await this.creditableForOrder(order.id, billingId);
+    if (!view.lines.some((l) => l.issuedQuantity > 0)) {
+      throw new CreditNoteError('RESTOCK_NOT_APPLICABLE', 'Nothing on this order has left the store yet, so nothing can come back. Cancel the order instead.');
+    }
+    for (const l of lines) {
+      const line = view.lines.find((x) => x.productId === l.productId);
+      const product = sold.find((x) => x.productId === l.productId);
+      if (line === undefined || product === undefined) continue;
+      const given = creditInBase(product, l);
+      if (!given.ok) continue;
+      if (given.value.base > line.returnableQuantity) {
+        throw new CreditNoteError(
+          'RESTOCK_NOT_APPLICABLE',
+          line.returnableQuantity <= 0
+            ? `${line.description}: none of it has left the store, or all of it has been credited already.`
+            : `${line.description}: only ${line.returnableQuantity} went out and can still come back, you asked for ${given.value.base}.`,
+        );
+      }
+    }
+  }
+
   /** True once the order's reservation was settled as a fulfilment, i.e. stock really left. */
   private async stockWasTaken(orderId: string): Promise<boolean> {
     const rows = await this.db
@@ -435,6 +482,10 @@ export class CreditNoteService {
       damaged?: boolean;
       /** The part invoice credited, for an order invoiced in parts. */
       billingId?: string;
+      /** The return request this credit note settles, when it came from one. It is kept by the approval, not used here. */
+      returnRequestId?: string;
+      /** The return receipt whose goods this credit note is for, when it follows their count. */
+      returnReceiptId?: string;
     },
     outer?: Tx,
   ): Promise<CreditNoteRow> {
@@ -462,11 +513,8 @@ export class CreditNoteService {
         'A credit note needs a tax invoice. No tax invoice has been issued for this order.',
       );
     }
-    if (input.restock === true && !(await this.stockWasTaken(order.id))) {
-      throw new CreditNoteError(
-        'RESTOCK_NOT_APPLICABLE',
-        'This order was never fulfilled, so no stock was taken for it. Cancel the order to release its reserved stock instead of restocking.',
-      );
+    if (input.restock === true || input.damaged === true) {
+      await this.assertGoodsWentOut(order, basis.sold, input.lines, input.billingId);
     }
     const target = basis.target;
     const soldLines = basis.sold;
@@ -494,6 +542,13 @@ export class CreditNoteService {
           if ((input.restock === true || input.damaged === true) && goods.length > 0) {
             await container().returns.requestIn(tx, { companyId: cn.companyId, creditNote: cn, lines: goods, orderId: order.id, requestedBy: input.issuedBy });
           }
+          // The order's own history says a credit note was issued for it, and how much.
+          await OrderStages.moveIn(tx, order.id, 'credit_note_issued', 'succeeded', {
+            reasonCode: input.reason.code,
+            message: `Credit note ${cn.creditNoteNo}`,
+            ref: { type: 'credit_note', id: cn.id },
+            detail: { by: input.issuedBy, amount: lines.reduce((n, l) => n + Number(l.amount), 0), goodsComingBack: input.restock === true || input.damaged === true },
+          });
           // What the customer owes, and (once live) the books: in this same transaction.
           await container().finance.creditNoteAccounting.recordIn(tx, {
             creditNote: cn,

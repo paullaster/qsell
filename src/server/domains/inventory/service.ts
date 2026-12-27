@@ -270,6 +270,14 @@ export type StockOp =
       actor: string;
     };
 
+/** A cancellation that is not refused but is waiting for someone to approve it. It is told to the person as a note, not an error. */
+export class CancelWaiting extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CancelWaiting';
+  }
+}
+
 export class InventoryDomainService {
   static async getLedger(limit = 100): Promise<InventoryLedgerEntry[]> {
     const rows = await getContainer().catalog.listMovements(limit);
@@ -625,6 +633,8 @@ export class InventoryDomainService {
     if (trackingNumber !== undefined && trackingNumber !== '') fields.trackingNumber = trackingNumber;
     if (internalNotes !== undefined) fields.internalNotes = internalNotes;
 
+    // Cancelling has its own way (stock is released, and an invoiced order is credited): the status list may not skip it.
+    if (status === 'cancelled') return await this.cancelOrder(orderId, internalNotes ?? 'Cancelled from the status list.');
     // The status moves through the stage writer: it keeps the shipped and delivered times, refuses what an order's approval state
     // refuses (under the order's lock), and leaves the event with its time.
     const { stage, outcome } = stageForStatus(status);
@@ -648,6 +658,15 @@ export class InventoryDomainService {
     const existing = await orders.getById(orderId);
     if (!existing) throw new Error(`Order ${orderId} not found`);
     if (existing.status === 'cancelled') throw new Error('Order is already cancelled');
+    // An invoiced order is cancelled by crediting its invoice, never by changing its status alone.
+    const { isInvoiced, cancelInvoicedOrder } = await import('@/server/domains/orders/cancel-invoiced');
+    if (await isInvoiced(orderId)) {
+      const outcome = await cancelInvoicedOrder(orderId, reason, actor);
+      if (outcome.status === 'pending_approval') throw new CancelWaiting(outcome.message);
+      const done = await orders.getById(orderId);
+      if (!done) throw new Error(`Order ${orderId} not found`);
+      return done;
+    }
 
     const moved = await OrderStages.move(drizzleDb, orderId, 'cancelled', 'cancelled', {
       reasonCode: 'cancelled',

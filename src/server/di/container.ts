@@ -928,7 +928,10 @@ export function getContainer(): AppContainer {
   const vanReport = new VanReportService(drizzleDb);
   const vanCommission = new VanCommissionService(drizzleDb, decisionLog, reasonCodes, vanReport);
   const salesReturns = new SalesReturnsRegister(drizzleDb);
-  const returnRequests = new ReturnRequestService(drizzleDb, () => creditNotes, decisionLog);
+  const returnReceipts = new ReturnReceiptService(drizzleDb, decisionLog, numbering, reasonCodes);
+  const returnRequests = new ReturnRequestService(drizzleDb, () => creditNotes, decisionLog, () => returnReceipts, (companyId) => finance.setup.returnCreditTiming(companyId));
+  // A return credited after its goods are counted in is credited the moment the count is complete or closed.
+  returnReceipts.counted = (a, receiptId) => returnRequests.creditForReceipt(a, receiptId);
   const vanOffline = new VanOfflineService(drizzleDb, decisionLog, reasonCodes, vanDays, vanLoads, vanRun, vanSales, cashSales, salesOrders, vanCollections, vanReturns);
   const preparation = new PreparationService(drizzleDb);
   const packageGroups = new PackageGroupService(drizzleDb, packageShop, packageOrders);
@@ -1186,7 +1189,7 @@ export function getContainer(): AppContainer {
     rebateConfig: new RebateConfigService(drizzleDb, decisionLog, reasonCodes, rebates, approvals),
     loyalty,
     giftCards,
-    returns: new ReturnReceiptService(drizzleDb, decisionLog, numbering, reasonCodes),
+    returns: returnReceipts,
     tenders: new OrderTenderService(drizzleDb, decisionLog, giftCards, loyalty, rebates, () => finance.wallets),
     discountConfig: new DiscountConfigService(
       drizzleDb,

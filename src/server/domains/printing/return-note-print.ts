@@ -8,7 +8,7 @@ import type { ReturnReceiptLineRow, ReturnReceiptRow } from '@/server/db/drizzle
 const count = (value: number | string): string => String(Math.round(Number(value) * 1000) / 1000);
 
 /** The record of goods coming back: what was expected and what has been counted in so far. Nothing is shown for what is not known. */
-export function returnNoteModel(input: { r: ReturnReceiptRow; lines: ReturnReceiptLineRow[]; creditNoteNo: string; sourceRef: string; reasonCode: string }, company: CompanyProfile): SlipModel {
+export function returnNoteModel(input: { r: ReturnReceiptRow; lines: ReturnReceiptLineRow[]; creditNoteNo: string | null; sourceRef: string; reasonCode: string }, company: CompanyProfile): SlipModel {
   const { r, lines } = input;
   const counted = r.status !== 'awaiting_goods';
   return {
@@ -23,7 +23,8 @@ export function returnNoteModel(input: { r: ReturnReceiptRow; lines: ReturnRecei
       ['Return', r.number],
       ['Date', r.createdAt.toISOString().slice(0, 10)],
       ['Order', input.sourceRef],
-      ['Credit note', input.creditNoteNo],
+      // A return still waiting for its goods has no credit note yet: the line is left out, not written as a stand-in.
+      ...(input.creditNoteNo === null ? [] : ([['Credit note', input.creditNoteNo]] as [string, string][])),
       ['Reason', Object.hasOwn(CREDIT_NOTE_REASON_LABEL, input.reasonCode) ? CREDIT_NOTE_REASON_LABEL[input.reasonCode] : ''],
     ],
     items: lines.map((l) => ({ description: l.description, quantity: count(l.expectedQty), unit: l.unitCode ?? '', amount: counted ? count(l.receivedQty) : '' })),

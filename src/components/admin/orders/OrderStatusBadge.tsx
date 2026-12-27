@@ -1,4 +1,5 @@
-import { AlertCircle, CheckCircle2, Clock, Truck, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Truck, Undo2, XCircle } from 'lucide-react';
+import { RETURN_STATE_WORDS, type ReturnState } from '@/lib/order-standing';
 import type { OrderStatus } from '@/types/index';
 
 const base =
@@ -9,6 +10,16 @@ export function LeftAtCounterBadge({ days }: { days: number }) {
   return (
     <span className={`${base} border-amber-700 bg-amber-50 text-amber-800`} title="Left at the counter. Call the customer if it is still here after the reminders.">
       <Clock className="h-3 w-3" aria-hidden /> At counter {String(days)} {days === 1 ? 'day' : 'days'}
+    </span>
+  );
+}
+
+/** Goods on this order came back and were credited, whatever its status says. Said in words, with an icon, never by colour alone. */
+export function ReturnedBadge({ state }: { state: ReturnState }) {
+  const tone = state === 'returned' ? 'border-violet-800 bg-violet-50 text-violet-800' : 'border-amber-700 bg-amber-50 text-amber-800';
+  return (
+    <span className={`${base} ${tone} whitespace-nowrap`}>
+      <Undo2 className="h-3 w-3" aria-hidden /> {RETURN_STATE_WORDS[state]}
     </span>
   );
 }

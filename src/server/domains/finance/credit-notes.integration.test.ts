@@ -55,8 +55,8 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
       VALUES (${id}, ${`CNO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, ${type === 'credit' ? 'on_account' : 'mpesa_daraja'}, ${cust.id}::uuid)`);
     await db.insert(schema.orderItems).values({ orderId: id, productId, productName: 'Widget', sku: 'W', quantity: qty, unitPrice: '580.00', totalPrice: total.toFixed(2), imageUrl: '', unitCost: '300.0000' });
     await master.postInvoice({ customer: cust, orderId: id, orderNumber: `CNO-${run}-${seq}`, amount: total, currency: 'KES' });
-    // stock really left for this order (the rule that lets goods come back)
-    await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId, productName: 'Widget', changeAmount: 0, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });
+    // the goods really left: what comes back is held to what went out
+    await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId, productName: 'Widget', changeAmount: -qty, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });
     await db.insert(schema.invoiceDocuments).values({ orderId: id, orderNumber: `CNO-${run}-${seq}`, invoiceNumber: `TI-${run}-${seq}`, documentType: 'tax_invoice', customerEmail: 'e@x.io', customerName: 'n', currency: 'KES', subtotal: String(500 * qty), tax: String(80 * qty), shippingFee: '0', totalAmount: String(total), pdfStorageKey: 'x.pdf', emailStatus: 'not_sent', meta: {} });
     return { id, customerId: cust.id, number: `CNO-${run}-${seq}`, customer: cust };
   }
@@ -304,7 +304,7 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
           VALUES (${id}, ${`CMO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 160, 0, 1160, 'on_account', ${cust.id}::uuid)`);
         for (const [pid, name] of [[productId, 'Widget'], [foodId, 'Food widget']] as const) {
           await db.insert(schema.orderItems).values({ orderId: id, productId: pid, productName: name, sku: 'W', quantity: 1, unitPrice: '580.00', totalPrice: '580.00', imageUrl: '', unitCost: '300.0000' });
-          await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: pid, productName: name, changeAmount: 0, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });
+          await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: pid, productName: name, changeAmount: -1, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });
         }
         await master.postInvoice({ customer: cust, orderId: id, orderNumber: `CMO-${run}-${seq}`, amount: 1160, currency: 'KES' });
         await db.insert(schema.invoiceDocuments).values({ orderId: id, orderNumber: `CMO-${run}-${seq}`, invoiceNumber: `TI-${run}-m${seq}`, documentType: 'tax_invoice', customerEmail: 'e@x.io', customerName: 'n', currency: 'KES', subtotal: '1000', tax: '160', shippingFee: '0', totalAmount: '1160', pdfStorageKey: 'x.pdf', emailStatus: 'not_sent', meta: {} });

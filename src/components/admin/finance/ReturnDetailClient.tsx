@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { closeReturnAction, confirmReturnAction, type returnDetailAction } from '@/server/domains/returns/actions';
+import { closeReturnAction, confirmReturnAction, creditCountedReturnAction, type returnDetailAction } from '@/server/domains/returns/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { roundQty } from '@/lib/decimal';
-import { RETURN_STATUS, blankEntries, blankEntry, conditionLabel, confirmItems, confirmedMessage, dispositionLabel, nothingTyped, type Entry } from '@/lib/return-form';
+import { RETURN_STATUS, blankEntries, blankEntry, conditionLabel, confirmItems, confirmedMessage, creditOutcomeMessage, dispositionLabel, nothingTyped, type Entry } from '@/lib/return-form';
 import { statusInfo } from '@/lib/finance-statuses';
 import { needsComment } from '@/lib/receipt-detail';
 import { has } from '@/lib/finance-history';
@@ -48,7 +48,7 @@ function ReturnDetailView({ view }: { view: View }) {
       setNotice({ kind: 'error', text: res.error });
       return;
     }
-    setNotice({ kind: 'ok', text: confirmedMessage(res.data.stockAdded) });
+    setNotice({ kind: 'ok', text: [confirmedMessage(res.data.stockAdded), creditOutcomeMessage(res.data.credit ?? null)].filter(has).join(' ') });
     setEntries(blankEntries(lineIds, view.suggested));
     router.refresh();
   };
@@ -62,8 +62,21 @@ function ReturnDetailView({ view }: { view: View }) {
       setNotice({ kind: 'error', text: res.error });
       return;
     }
-    setNotice({ kind: 'ok', text: 'Closed. Nothing more is expected.' });
+    setNotice({ kind: 'ok', text: ['Closed. Nothing more is expected.', creditOutcomeMessage(res.data)].filter(has).join(' ') });
     setClosing(false);
+    router.refresh();
+  };
+
+  const credit = async () => {
+    setBusy(true);
+    setNotice(null);
+    const res = await attempt(creditCountedReturnAction(view.id));
+    setBusy(false);
+    if (!res.ok) {
+      setNotice({ kind: 'error', text: res.error });
+      return;
+    }
+    setNotice({ kind: res.data.status === 'failed' ? 'error' : 'ok', text: creditOutcomeMessage(res.data) ?? 'Done.' });
     router.refresh();
   };
 
@@ -71,10 +84,16 @@ function ReturnDetailView({ view }: { view: View }) {
     <div className="w-full space-y-5">
       <PageHeader
         title={`Return ${view.number}`}
-        intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={statusInfo(RETURN_STATUS, view.status).tone}>{statusInfo(RETURN_STATUS, view.status).label}</Chip><span>Credit note {view.creditNoteNo} · order {view.order}</span></span>}
+        intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={statusInfo(RETURN_STATUS, view.status).tone}>{statusInfo(RETURN_STATUS, view.status).label}</Chip><span>{view.creditNoteNo === null ? '' : `Credit note ${view.creditNoteNo} · `}order {view.order}</span></span>}
         actions={<><PdfActions url={`/api/admin/finance/returns/${encodeURIComponent(view.id)}/pdf`} noun="return note" number={view.number} /><Link href="/admin/finance/receivables/returns" className={buttonClass}>All returns</Link></>}
       />
       <Message notice={notice} />
+      {view.awaitingCredit && view.can.credit ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
+          <span className="text-fg">The goods are counted in and the customer has not been credited yet.</span>
+          <button type="button" className={buttonClass} onClick={() => void credit()} disabled={busy}>Credit this return</button>
+        </div>
+      ) : null}
 
       <form onSubmit={confirm} className="space-y-3" aria-label="Confirm goods that arrived">
         {view.lines.map((l) => {
