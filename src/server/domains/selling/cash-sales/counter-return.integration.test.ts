@@ -142,6 +142,8 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
   it('takes a customer\'s request to send goods back: one waits at a time, a decline needs words, and an accepted one issues the credit note with the goods expected back', async () => {
     const person = await user('requester');
     await shiftFor(person);
+    // This is the company that credits as a return is accepted; crediting after the count is covered by the order returns tests.
+    await c.finance.setup.setReturnCreditRule({ companyId, actor: { type: 'user', id: person.id }, origin: { surface: 'test', action: 'rule' } }, 'on_acceptance');
     const product = await tea();
     const sale = await sell(person, product, 4);
     const form = await c.returnRequests.formFor(sale.orderId);

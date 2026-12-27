@@ -71,6 +71,9 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
           restock?: boolean;
           /** Credits the delivery invoice rather than lines of the goods invoice. */
           delivery?: boolean;
+          /** The return request this credit note settles, when it came from one. */
+          returnRequestId?: string;
+          returnReceiptId?: string;
         };
         if (p.delivery === true) {
           const cn = await getContainer().creditNotes.issueForDelivery({ orderId: p.orderId, reason: p.reason, issuedBy: row.requestedBy }, tx);
@@ -87,7 +90,21 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
           },
           tx,
         );
+        if (p.returnRequestId !== undefined) await getContainer().returnRequests.settle(tx, p.returnRequestId, { approvedBy: row.requestedBy, creditNoteId: cn.id, ...(p.returnReceiptId === undefined ? {} : { receiptId: p.returnReceiptId }) });
         return { creditNoteId: cn.id, creditNoteNo: cn.creditNoteNo };
+      },
+      async onClosed(tx, row, status) {
+        const { getContainer } = await import('@/server/di/container');
+        const id = (row.payload as { returnRequestId?: string }).returnRequestId;
+        if (id !== undefined) await getContainer().returnRequests.unsettle(tx, id, status);
+      },
+    },
+    order_cancel: {
+      async execute(tx, row) {
+        const { carryOutCancellation } = await import('@/server/domains/orders/cancel-invoiced');
+        const p = row.payload as { orderId: string; reason: string };
+        const done = await carryOutCancellation(tx, { orderId: p.orderId, reason: p.reason, actor: row.requestedBy });
+        return { creditNotes: done.creditNotes };
       },
     },
   });

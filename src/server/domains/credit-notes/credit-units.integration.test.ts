@@ -129,7 +129,8 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))(
           id: `mv_${randomUUID()}`,
           productId: fishId,
           productName: 'Fish',
-          changeAmount: 0,
+          // The goods really left: what came back is held to what went out.
+          changeAmount: -items.reduce((n, i) => n + i.quantity, 0),
           previousStock: 10,
           newStock: 10,
           changeType: 'order_fulfillment',

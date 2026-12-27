@@ -14,6 +14,8 @@ export const isCustomerReturnReason = (value: unknown): value is CustomerReturnR
 
 export const REQUEST_STATUS_WORDS: Record<string, string> = {
   requested: 'Waiting for the shop',
+  awaiting_goods: 'Accepted, waiting for the goods',
+  awaiting_approval: 'Accepted, waiting for approval',
   approved: 'Accepted',
   declined: 'Declined',
   cancelled: 'Withdrawn',

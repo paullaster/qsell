@@ -9,6 +9,8 @@ import { required } from '@/lib/values';
 /** Carries out a parked action, in the approver's transaction. Whatever it returns is kept as the result. */
 export interface ParkedExecutor {
   execute(tx: Tx, row: ApprovalParkedActionRow): Promise<Record<string, unknown>>;
+  /** Tells the document that asked for it that the approval ended without the action happening (refused, or taken back). */
+  onClosed?(tx: Tx, row: ApprovalParkedActionRow, status: 'rejected' | 'canceled'): Promise<void>;
 }
 
 export type GateResult<T> =
@@ -103,10 +105,10 @@ export class ParkedActions {
       status: 'applied' | 'rejected' | 'canceled',
       result?: Record<string, unknown>,
     ) => {
-      await tx
-        .update(approvalParkedActions)
-        .set({ status, closedAt: new Date(), ...(result ? { result } : {}) })
-        .where(eq(approvalParkedActions.id, id));
+      const [row] = await tx.update(approvalParkedActions).set({ status, closedAt: new Date(), ...(result ? { result } : {}) }).where(eq(approvalParkedActions.id, id)).returning();
+      if (row !== undefined && (status === 'rejected' || status === 'canceled')) {
+        await this.executors.get(`${row.documentKind}:${row.action}`)?.onClosed?.(tx, row, status);
+      }
     };
     return {
       onReleased: async (id, tx) => {

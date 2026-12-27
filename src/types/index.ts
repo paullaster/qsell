@@ -373,6 +373,8 @@ export interface Order {
   trackingNumber?: string;
   /** Staff list only: whole days an order to be collected has been left at the counter (one or more); absent otherwise. */
   leftAtCounterDays?: number;
+  /** Set when goods on this order have been returned and credited. Worked out for the list, never stored. */
+  returnState?: 'partly_returned' | 'returned';
   internalNotes?: string;
   shippedAt?: string;
   deliveredAt?: string;

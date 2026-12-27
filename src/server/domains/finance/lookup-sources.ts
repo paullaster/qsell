@@ -6,6 +6,8 @@ import { ADJUSTMENT_STATUS, CHEQUE_STATUS, RECEIPT_STATUS, REFUND_FILE_STATUS, R
 import { METHOD_KINDS, labelOf } from '@/lib/payment-options';
 import { AUTO_APPLY_MODES, CREDIT_NOTE_MODES, OVERPAYMENT_MODES } from '@/lib/wallet-policy';
 import { CONDITIONS, DISPOSITIONS } from '@/lib/return-form';
+import { CUSTOMER_RETURN_REASONS } from '@/lib/returns/return-request';
+import { RETURN_CREDIT_CHOICES } from '@/lib/returns/return-credit';
 import { CREDIT_NOTE_REASONS } from '@/server/domains/credit-notes/reasons';
 import { reasonLabel } from '@/lib/credit-note-form';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
@@ -525,6 +527,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   statementVendorModes,
   reasons('statement-reasons', 'bank_statements:read'),
   fixedChoices('cheque-count-modes', 'receipts:read', CHEQUE_COUNTS_CHOICES),
+  fixedChoices('return-credit-timings', 'credit_notes:create', RETURN_CREDIT_CHOICES),
   fixedChoices('bank-account-kinds', 'bank_accounts:read', BANK_KINDS),
   fixedChoices('statement-allocation-modes', 'bank_statements:create_receipt', ALLOCATION_CHOICES),
   fixedChoices('match-certainty-modes', 'bank_statements:read', CERTAINTY_CHOICES),
@@ -546,6 +549,7 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
   fixedChoices('refund-limit-modes', 'refund_limits:read', LIMIT_MODES),
   fixedChoices('return-conditions', 'return_receipts:read', CONDITIONS),
   fixedChoices('return-dispositions', 'return_receipts:read', DISPOSITIONS),
+  fixedChoices('sales-return-reasons', 'credit_notes:create', CUSTOMER_RETURN_REASONS.map((r) => ({ id: r.id, label: r.label }))),
   fixedChoices('credit-note-reasons', 'credit_notes:create', CREDIT_NOTE_REASONS.map((id) => ({ id, label: reasonLabel(id) }))),
   refundSources,
   adjustmentSources,

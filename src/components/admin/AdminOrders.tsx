@@ -15,7 +15,7 @@ import { money, unitsIn } from '@/lib/order-admin';
 import { shownPaymentReference } from '@/lib/paymentReference';
 import type { Choice } from '@/lib/payment-options';
 import type { Order } from '@/types/index';
-import { LeftAtCounterBadge, OrderStatusBadge } from './orders/OrderStatusBadge';
+import { LeftAtCounterBadge, OrderStatusBadge, ReturnedBadge } from './orders/OrderStatusBadge';
 import { useWhen } from '@/components/business-time';
 
 interface AdminOrdersProps {
@@ -143,6 +143,7 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
                   <div className="flex flex-col items-end gap-1">
                     <OrderStatusBadge status={o.status} />
                     {o.leftAtCounterDays === undefined ? null : <LeftAtCounterBadge days={o.leftAtCounterDays} />}
+{o.returnState === undefined ? null : <ReturnedBadge state={o.returnState} />}
                   </div>
                 </div>
                 <div>
@@ -239,6 +240,7 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
                       <div className="flex flex-col items-center gap-1">
                         <OrderStatusBadge status={o.status} />
                         {o.leftAtCounterDays === undefined ? null : <LeftAtCounterBadge days={o.leftAtCounterDays} />}
+{o.returnState === undefined ? null : <ReturnedBadge state={o.returnState} />}
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-right">
