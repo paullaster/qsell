@@ -55,7 +55,7 @@ function ReturnsView({ initial }: { initial: Page }) {
             <li key={r.id}>
               <Link href={`/admin/finance/receivables/returns/${r.id}`} className={`${cardClass} block min-h-10 hover:bg-hover`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="text-sm font-bold text-fg-strong">{r.number} <span className="font-normal text-fg-muted">· credit note {r.creditNoteNo} · order {r.order}</span></p>
+                  <p className="text-sm font-bold text-fg-strong">{r.number} <span className="font-normal text-fg-muted">· {r.creditNoteNo === null ? '' : `credit note ${r.creditNoteNo} · `}order {r.order}</span></p>
                   <Chip tone={statusInfo(RETURN_STATUS, r.status).tone}>{statusInfo(RETURN_STATUS, r.status).label}</Chip>
                 </div>
                 <p className="mt-1 text-xs text-fg-muted">{r.received} of {r.expected} units received · asked {date(r.requestedAt)}</p>

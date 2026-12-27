@@ -24,6 +24,7 @@ import { businessDate } from '@/server/kernel/numbering/business-date';
 import { renderCustomerStatementPdf } from '@/server/adapters/pdf/pdfkit-customer-statement.adapter';
 
 import { isChequeCountsMode } from '@/lib/order-payment';
+import { isReturnCreditTiming } from '@/lib/returns/return-credit';
 import { parseAllocationRequest, type AllocationRequest } from '@/lib/allocation-request';
 import { invoiceTitle, lineText, printableLines } from '@/lib/invoice-reference';
 import { has, usable } from '@/lib/values';
@@ -301,6 +302,23 @@ export async function listReceiptsAction(filter: ReceiptListFilter = {}) {
         canEdit: await canPermission('finance_settings:edit'),
       },
     };
+  });
+}
+
+/** What the Return requests screen needs to show the rule for when a return is credited. */
+export async function returnCreditRuleAction() {
+  return run('credit_notes:create', { surface: 'sales-returns/requests', action: 'read_return_credit_rule' }, async (ctx) => ({
+    mode: await fin().setup.returnCreditTiming(ctx.companyId),
+    canEdit: await canPermission('finance_settings:edit'),
+  }));
+}
+
+/** Chooses when a customer's return is credited: once the goods are counted back in, or as the return is accepted. */
+export async function setReturnCreditRuleAction(mode: string) {
+  return run('finance_settings:edit', { surface: 'sales-returns/requests', action: 'change_return_credit_rule' }, async (ctx) => {
+    if (!isReturnCreditTiming(mode)) throw new FinanceError('INVALID', 'Choose when a return is credited.');
+    await fin().setup.setReturnCreditRule(ctx, mode);
+    return { mode };
   });
 }
 

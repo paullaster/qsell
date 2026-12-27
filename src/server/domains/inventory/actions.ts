@@ -1,9 +1,11 @@
 'use server';
 
 import { requirePermission } from '@/server/domains/access-control/guard';
-
+import { getContainer } from '@/server/di/container';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { owedBackFor } from '@/server/domains/orders/order-standing';
 import { revalidatePath } from 'next/cache';
-import { InventoryDomainService } from './service';
+import { CancelWaiting, InventoryDomainService } from './service';
 import type { Product, InventoryLedgerEntry, Order, OrderStatus } from '@/types/index';
 
 export async function listInventoryLedgerAction(limit = 100): Promise<InventoryLedgerEntry[]> {
@@ -136,13 +138,18 @@ export async function batchAdjustStockAction(
   return InventoryDomainService.getProducts(adjustments.map((a) => a.productId));
 }
 
-export type OrderActionResult = { ok: true; data: Order } | { ok: false; error: string };
+/** `note` is something to tell the person that is not a failure (a cancellation sent for approval). */
+export type OrderActionResult = { ok: true; data: Order; note?: string } | { ok: false; error: string };
 
 /** Server-action errors are masked in production, so a refusal (held for approval, not found) comes back as data. */
-async function orderOutcome(work: () => Promise<Order>, fallback: string): Promise<OrderActionResult> {
+async function orderOutcome(work: () => Promise<Order>, fallback: string, orderId?: string): Promise<OrderActionResult> {
   try {
     return { ok: true, data: await work() };
   } catch (error) {
+    if (error instanceof CancelWaiting && orderId !== undefined) {
+      const order = await getContainer().orders.getById(orderId);
+      if (order) return { ok: true, data: order, note: error.message };
+    }
     console.error('[orders] action', error);
     return { ok: false, error: error instanceof Error && error.message.length > 0 && error.message.length < 200 ? error.message : fallback };
   }
@@ -175,7 +182,12 @@ export async function updateOrderStatusAction(
 
 export async function cancelOrderAction(orderId: string, reason: string): Promise<OrderActionResult> {
   await requirePermission('orders:cancel');
-  const result = await orderOutcome(() => InventoryDomainService.cancelOrder(orderId, reason), 'The order could not be cancelled. Please try again.');
+  const result = await orderOutcome(() => InventoryDomainService.cancelOrder(orderId, reason), 'The order could not be cancelled. Please try again.', orderId);
+  // An invoiced order that was already paid is cancelled with a credit that is partly money owed back: say where it is settled.
+  if (result.ok && result.note === undefined) {
+    const owed = await owedBackFor(drizzleDb, orderId).catch(() => null);
+    if (owed !== null) return { ...result, note: owed };
+  }
   revalidatePath('/admin/orders');
   revalidatePath('/admin/inventory');
   return result;

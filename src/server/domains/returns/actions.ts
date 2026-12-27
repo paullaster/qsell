@@ -75,6 +75,8 @@ export async function returnDetailAction(id: string) {
       number: d.r.number,
       status: d.r.status,
       creditNoteNo: d.creditNoteNo,
+      /** Counted in or closed, and the customer is still to be credited for it. */
+      awaitingCredit: d.r.closedAt !== null && d.r.creditNoteId === null && d.r.returnRequestId !== null,
       order: d.sourceRef,
       reason: d.reasonCode,
       suggested: suggestedDisposition(d.reasonCode),
@@ -102,7 +104,7 @@ export async function returnDetailAction(id: string) {
         };
       }),
       confirmations: d.confirmations.map((c) => ({ id: String(c.id), line: names.get(c.lineId) ?? '', quantity: c.quantity, words: creditWords(c.quantity, unitByLine.get(c.lineId) ?? null), quantityIn: String(creditNumber(c.quantity, unitByLine.get(c.lineId) ?? null)), unitCode: unitByLine.get(c.lineId)?.code ?? (lineById.get(c.lineId) === undefined ? '' : (baseCodes.get(lineById.get(c.lineId)?.productId ?? '') ?? '')), condition: c.condition, disposition: c.disposition, stockAdded: c.stockAdded, note: c.note, by: c.confirmedBy, at: c.createdAt.toISOString() })),
-      can: { confirm: await canPermission('restock:confirm'), reject: await canPermission('restock:reject') },
+      can: { confirm: await canPermission('restock:confirm'), reject: await canPermission('restock:reject'), credit: await canPermission('credit_notes:create') },
     };
   });
 }
@@ -113,4 +115,13 @@ export async function confirmReturnAction(id: string, items: ConfirmItem[]) {
 
 export async function closeReturnAction(id: string, reason: { code: string; text?: string }) {
   return run('restock:reject', { surface: 'returns/detail', action: 'close' }, async (a) => getContainer().returns.close(a, id, reason), [ROOT, `${ROOT}/${id}`]);
+}
+
+/** Credits the customer for a return whose goods were counted in, when that credit did not go through the first time. */
+export async function creditCountedReturnAction(id: string) {
+  return run('credit_notes:create', { surface: 'returns/detail', action: 'credit_counted_return' }, async (a) => {
+    const done = await getContainer().returnRequests.creditForReceipt(a, id);
+    if (done === null) throw new ReturnError('NOTHING_TO_CREDIT', 'This return has nothing waiting to be credited.');
+    return done;
+  }, [ROOT, `${ROOT}/${id}`]);
 }

@@ -11,6 +11,7 @@ import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { useDate } from '@/components/business-time';
 import { orderHref } from '@/lib/order-links';
 import { DocumentLines } from '@/components/ui/DocumentLines';
+import { ReturnCreditRuleCard } from './ReturnCreditRuleCard';
 
 type First = Awaited<ReturnType<typeof returnRequestsAction>>;
 type Which = 'requested' | 'decided' | 'all';
@@ -20,7 +21,7 @@ const WHICH: readonly { value: Which; label: string }[] = [
   { value: 'all', label: 'All' },
 ];
 const SHOWS: Record<Which, (status: string) => boolean> = { all: () => true, requested: (status) => status === 'requested', decided: (status) => status !== 'requested' };
-const TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = { requested: 'amber', approved: 'green', declined: 'red', cancelled: 'gray' };
+const TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = { requested: 'amber', awaiting_goods: 'sky', awaiting_approval: 'sky', approved: 'green', declined: 'red', cancelled: 'gray' };
 
 export function ReturnRequestsClient({ firstPromise }: { firstPromise: Promise<First> }) {
   return (
@@ -75,7 +76,8 @@ function Body({ first }: { first: ReturnRequestRow[] }) {
   };
   return (
     <>
-      <PageHeader title="Return requests" intro="Customers ask to send goods back from their own order page. Accepting issues the credit note with the goods expected back; declining tells them why." />
+      <PageHeader title="Return requests" intro="Customers ask to send goods back from their own order page. Accepting asks for the goods; declining tells them why." />
+      <ReturnCreditRuleCard />
       <nav aria-label="Kinds of sales returns" className="flex flex-wrap gap-2">
         {(Object.keys(SALES_RETURN_KINDS) as SalesReturnKind[]).map((k) => (
           <Link key={k} href={SALES_RETURN_KINDS[k].href} className={buttonClass}>{SALES_RETURN_KINDS[k].title}</Link>

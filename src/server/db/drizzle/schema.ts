@@ -8372,9 +8372,12 @@ export const returnReceipts = pgTable(
       .notNull()
       .references(() => companySettings.id, { onDelete: 'cascade' }),
     number: text('number').notNull(),
-    creditNoteId: uuid('credit_note_id')
-      .notNull()
-      .references(() => creditNotes.id, { onDelete: 'restrict' }),
+    /** The credit note these goods are for. Empty while a customer's return waits for its goods, when the credit follows the count. */
+    creditNoteId: uuid('credit_note_id').references(() => creditNotes.id, { onDelete: 'restrict' }),
+    /** The customer's return these goods belong to, when the credit is given only after they are counted in. */
+    returnRequestId: uuid('return_request_id').references((): AnyPgColumn => returnRequests.id, { onDelete: 'restrict' }),
+    /** The credit note reason the return will be credited under (the credit note's own, once there is one). */
+    creditReason: text('credit_reason'),
     orderId: text('order_id').notNull(),
     branchId: uuid('branch_id').references(() => branches.id, { onDelete: 'set null' }),
     status: text('status').$type<ReturnReceiptStatus>().notNull().default('awaiting_goods'),
@@ -8388,7 +8391,9 @@ export const returnReceipts = pgTable(
   (t) => [
     uniqueIndex('return_receipts_company_number_uidx').on(t.companyId, t.number),
     uniqueIndex('return_receipts_credit_note_uidx').on(t.creditNoteId),
+    uniqueIndex('return_receipts_request_uidx').on(t.returnRequestId),
     index('return_receipts_status_idx').on(t.companyId, t.status, t.createdAt),
+    check('return_receipts_source_chk', sql`${t.creditNoteId} IS NOT NULL OR ${t.returnRequestId} IS NOT NULL`),
   ],
 );
 
@@ -9978,8 +9983,13 @@ export const financeSettings = pgTable('finance_settings', {
   }),
   /** When a cheque counts toward an order being paid: 'on_clearing' (once it clears) or 'on_receipt'. */
   chequeCountsAsPaid: text('cheque_counts_as_paid').$type<'on_clearing' | 'on_receipt'>().notNull().default('on_clearing'),
+  /** When a customer's return is credited: 'when_goods_counted' (once the goods are counted back in) or 'on_acceptance' (as the return is accepted). */
+  returnCreditTiming: text('return_credit_timing').$type<'when_goods_counted' | 'on_acceptance'>().notNull().default('when_goods_counted'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [check('finance_settings_cheque_counts_chk', sql`${t.chequeCountsAsPaid} IN ('on_clearing','on_receipt')`)]);
+}, (t) => [
+  check('finance_settings_cheque_counts_chk', sql`${t.chequeCountsAsPaid} IN ('on_clearing','on_receipt')`),
+  check('finance_settings_return_credit_chk', sql`${t.returnCreditTiming} IN ('when_goods_counted','on_acceptance')`),
+]);
 
 export const glAccounts = pgTable(
   'gl_accounts',
@@ -14161,7 +14171,9 @@ export const returnRequests = pgTable(
     lines: jsonb('lines').$type<{ productId: string; quantity: number }[]>().notNull(),
     reasonCode: text('reason_code').notNull(),
     note: text('note'),
-    status: text('status').$type<'requested' | 'approved' | 'declined' | 'cancelled'>().notNull().default('requested'),
+    status: text('status').$type<'requested' | 'awaiting_goods' | 'awaiting_approval' | 'approved' | 'declined' | 'cancelled'>().notNull().default('requested'),
+    /** Who started it: the customer from their own order, or staff for the customer. */
+    origin: text('origin').$type<'customer' | 'staff'>().notNull().default('customer'),
     decidedBy: text('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     decisionNote: text('decision_note'),
@@ -14170,10 +14182,11 @@ export const returnRequests = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('return_requests_one_waiting_uidx').on(t.orderId).where(sql`${t.status} = 'requested'`),
+    uniqueIndex('return_requests_one_waiting_uidx').on(t.orderId).where(sql`${t.status} IN ('requested','awaiting_goods','awaiting_approval')`),
     index('return_requests_company_status_idx').on(t.companyId, t.status, t.createdAt),
     index('return_requests_order_idx').on(t.orderId),
-    check('return_requests_status_chk', sql`${t.status} IN ('requested','approved','declined','cancelled')`),
+    check('return_requests_status_chk', sql`${t.status} IN ('requested','awaiting_goods','awaiting_approval','approved','declined','cancelled')`),
+    check('return_requests_origin_chk', sql`${t.origin} IN ('customer','staff')`),
     check('return_requests_decided_chk', sql`${t.status} NOT IN ('approved','declined') OR (${t.decidedBy} IS NOT NULL AND ${t.decidedAt} IS NOT NULL)`),
     check('return_requests_declined_chk', sql`${t.status} <> 'declined' OR (${t.decisionNote} IS NOT NULL AND ${t.decisionNote} <> '')`),
   ],

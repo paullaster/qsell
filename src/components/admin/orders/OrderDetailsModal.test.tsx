@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Order } from '@/types/index';
 
 // The panels read their own data from the server; here they are plain markers, because what is checked is how the modal lays them out.
+const { standing } = vi.hoisted(() => ({ standing: vi.fn() }));
+vi.mock('@/server/domains/orders/actions', () => ({ orderStandingAction: (...a: unknown[]) => standing(...a) as unknown }));
+vi.mock('./OrderReturnPanel', () => ({ OrderReturnPanel: () => null }));
 vi.mock('@/server/domains/invoices/actions', () => ({ deliveryInvoiceAvailableAction: () => Promise.resolve({ ok: true, data: { available: false } }) }));
 vi.mock('@/components/admin/approvals/OrderApprovalBanner', () => ({ OrderApprovalBanner: () => null }));
 vi.mock('@/components/admin/OrderCreditNotesPanel', () => ({ OrderCreditNotesPanel: () => <div data-testid="credit-notes" /> }));
@@ -40,6 +43,10 @@ const order = {
 } as unknown as Order;
 
 describe('the order details window', () => {
+  beforeEach(() => {
+    standing.mockReset();
+    standing.mockResolvedValue({ ok: true, data: { returnState: null, cancellationWaiting: null } });
+  });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
@@ -69,5 +76,26 @@ describe('the order details window', () => {
     view.unmount();
     render(<OrderDetailsModal order={{ ...order, customerNumber: null }} {...props} />);
     expect(screen.getByTestId('order-summary').textContent).not.toMatch(/C0000/);
+  });
+
+  it('marks an order whose goods came back, in words', async () => {
+    standing.mockResolvedValue({ ok: true, data: { returnState: 'partly_returned', cancellationWaiting: null } });
+    render(<OrderDetailsModal order={order} busy={false} invoiceBusy={false} error={null} notice={null} onClose={vi.fn()} onPreview={vi.fn()} onInvoice={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} onChanged={vi.fn()} />);
+    expect(await screen.findByText('Partly returned')).toBeTruthy();
+  });
+
+  it('shows no mark when nothing came back', async () => {
+    render(<OrderDetailsModal order={order} busy={false} invoiceBusy={false} error={null} notice={null} onClose={vi.fn()} onPreview={vi.fn()} onInvoice={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} onChanged={vi.fn()} />);
+    await waitFor(() => expect(standing).toHaveBeenCalled());
+    expect(screen.queryByText('Partly returned')).toBeNull();
+    expect(screen.queryByText('Returned')).toBeNull();
+  });
+
+  it('says a cancellation waits for approval and switches the cancel button off', async () => {
+    standing.mockResolvedValue({ ok: true, data: { returnState: null, cancellationWaiting: 'Cancel order ORD-2026-1 and credit KES 400.00 to the customer.' } });
+    render(<OrderDetailsModal order={order} busy={false} invoiceBusy={false} error={null} notice={null} onClose={vi.fn()} onPreview={vi.fn()} onInvoice={vi.fn()} onSave={vi.fn()} onCancel={vi.fn()} onChanged={vi.fn()} />);
+    expect(await screen.findByText(/Cancellation waiting for approval\. Cancel order ORD-2026-1 and credit KES 400\.00/)).toBeTruthy();
+    const cancel = screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel order ORD-2026-1 and return its stock' });
+    expect(cancel.disabled).toBe(true);
   });
 });

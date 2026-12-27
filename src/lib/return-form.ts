@@ -74,3 +74,11 @@ export function confirmedMessage(stockAdded: number): string {
   if (stockAdded <= 0) return 'Confirmed. Nothing was added to stock.';
   return `Confirmed. ${String(stockAdded)} ${stockAdded === 1 ? 'unit' : 'units'} added to stock.`;
 }
+
+/** What to tell a person about the credit once a return's goods were counted in, or null when the count did not decide a credit. */
+export function creditOutcomeMessage(credit: { status: 'issued' | 'pending_approval' | 'nothing_received' | 'failed'; creditNoteNo: string | null; message: string | null; owedBack?: string } | null): string | null {
+  if (credit === null) return null;
+  if (credit.status === 'issued') return [`Credit note ${credit.creditNoteNo ?? ''} issued for what came back.`.replace('  ', ' '), credit.owedBack].filter((t): t is string => t !== undefined).join(' ');
+  if (credit.status === 'failed') return `The goods are counted in, but the credit note could not be issued: ${credit.message ?? 'it was refused.'} Use Credit this return to try again.`;
+  return credit.message;
+}

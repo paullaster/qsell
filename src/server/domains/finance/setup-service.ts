@@ -18,6 +18,7 @@ import type { FiscalService } from './fiscal-service';
 
 import { OrderPaymentSync } from './receivables/order-payment-sync';
 import { isChequeCountsMode, type ChequeCountsMode } from '@/lib/order-payment';
+import { DEFAULT_RETURN_CREDIT_TIMING, isReturnCreditTiming, type ReturnCreditTiming } from '@/lib/returns/return-credit';
 import { has, required } from '@/lib/values';
 
 export interface AccountInput {
@@ -100,6 +101,33 @@ export class FinanceSetupService {
     });
     const { moved } = await OrderPaymentSync.recheckAll(this.db, ctx, { onlyCheques: true, action: 'cheque_rule_changed' });
     return { moved };
+  }
+
+  /** When a customer's return is credited. A company that has not set it up yet follows the shipped default. */
+  async returnCreditTiming(companyId: string): Promise<ReturnCreditTiming> {
+    const s = await this.getSettings(companyId);
+    return s?.returnCreditTiming ?? DEFAULT_RETURN_CREDIT_TIMING;
+  }
+
+  async setReturnCreditRule(ctx: FinanceContext, mode: ReturnCreditTiming): Promise<void> {
+    if (!isReturnCreditTiming(mode)) throw new FinanceError('INVALID', 'Choose when a return is credited.');
+    const s = await this.getSettings(ctx.companyId);
+    if (!s) throw new FinanceError('NOT_SET_UP', 'Apply a chart of accounts first.');
+    if (s.returnCreditTiming === mode) return;
+    await this.db.transaction(async (tx) => {
+      await tx.update(financeSettings).set({ returnCreditTiming: mode, updatedAt: sql`now()` }).where(eq(financeSettings.companyId, ctx.companyId));
+      await this.decisions.record(
+        {
+          companyId: ctx.companyId,
+          subject: { type: 'finance_settings', id: ctx.companyId },
+          action: 'finance.return_credit_rule_changed',
+          actor: ctx.actor,
+          inputs: { origin: ctx.origin, before: s.returnCreditTiming },
+          outcome: { returnCreditTiming: mode },
+        },
+        tx,
+      );
+    });
   }
 
   // ── chart of accounts ──────────────────────────────────────────────────────

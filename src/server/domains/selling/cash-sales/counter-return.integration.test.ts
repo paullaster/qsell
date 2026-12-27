@@ -65,6 +65,8 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
+    // These sales are taken off the product's own count, so the company must not be on the stock ledger whatever ran before this file.
+    await c.stockSettings.setLedgerMode(companyId, false).catch(() => undefined);
     itemTypeId = `it_cr_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
@@ -142,6 +144,8 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
   it('takes a customer\'s request to send goods back: one waits at a time, a decline needs words, and an accepted one issues the credit note with the goods expected back', async () => {
     const person = await user('requester');
     await shiftFor(person);
+    // This is the company that credits as a return is accepted; crediting after the count is covered by the order returns tests.
+    await c.finance.setup.setReturnCreditRule({ companyId, actor: { type: 'user', id: person.id }, origin: { surface: 'test', action: 'rule' } }, 'on_acceptance');
     const product = await tea();
     const sale = await sell(person, product, 4);
     const form = await c.returnRequests.formFor(sale.orderId);

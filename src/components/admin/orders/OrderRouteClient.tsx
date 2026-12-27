@@ -107,10 +107,13 @@ export function OrderRouteClient({
   const cancel = async (reason: string) => {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const result = await cancelOrderAction(order.id, reason);
-      if (result.ok) changed(result.data);
-      else setError(result.error);
+      if (result.ok) {
+        changed(result.data);
+        setNotice(result.note ?? null);
+      } else setError(result.error);
     } catch (err: unknown) {
       setError(messageOf(err, 'The order could not be cancelled.'));
     } finally {
