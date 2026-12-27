@@ -41,7 +41,8 @@ test.describe('sales returns', () => {
     await gotoAdmin(page, '/admin/sales-returns/requests', 'Return requests');
     await expect(page.getByRole('radio', { name: 'Waiting' })).toBeAttached({ timeout: 60_000 });
     // Other tests may have left requests behind, so what is listed is checked there (return-requests.spec.ts), not here.
-    await expect(page.getByTestId('requests-empty').or(page.getByRole('list', { name: 'Items' }).first())).toBeVisible({ timeout: 30_000 });
+    // Either nothing is listed, or at least one request is (whatever other tests left behind, drawn as a table or as cards).
+    await expect(page.getByTestId('requests-empty').or(page.getByTestId('return-request').first())).toBeVisible({ timeout: 30_000 });
     await noNativeSelect(page);
     await noHorizontalScroll(page);
   });
