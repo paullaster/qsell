@@ -281,7 +281,7 @@ export class CreditNoteService {
       .from(creditNoteLines)
       .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
       .where(eq(creditNotes.originalDocumentKey, basis.documentKey));
-    const issued = await this.issuedByProduct(order.id, order.status, order.deliveredAt);
+    const issued = await this.issuedByProduct(order.id, order.status, order.deliveredAt ?? order.shippedAt);
     return {
       hasTaxInvoice: billingId === undefined ? Boolean(taxInvoice) : true,
       currency: order.currency,
@@ -415,15 +415,16 @@ export class CreditNoteService {
 
   /**
    * What has left for this order, per product: stock taken out when it was issued, delivered or collected. An order that is already
-   * delivered but has no stock movement of its own (made before stock was followed) counts as wholly out.
+   * shipped or delivered but has no stock movement of its own (made before stock was followed, or issued by hand) counts as wholly out:
+   * the goods are with the customer whatever the stock record says.
    */
-  async issuedByProduct(orderId: string, status: string, deliveredAt: Date | null): Promise<Map<string, number> | 'all'> {
+  async issuedByProduct(orderId: string, status: string, leftAt: Date | null): Promise<Map<string, number> | 'all'> {
     const rows = await this.db
       .select({ productId: inventoryMovements.productId, out: sql<number>`COALESCE(-SUM(${inventoryMovements.changeAmount}), 0)::float8` })
       .from(inventoryMovements)
       .where(and(eq(inventoryMovements.referenceId, orderId), eq(inventoryMovements.changeType, 'order_fulfillment')))
       .groupBy(inventoryMovements.productId);
-    if (rows.length === 0) return deliveredAt !== null || ['delivered', 'completed'].includes(status) ? 'all' : new Map();
+    if (rows.length === 0) return leftAt !== null || ['shipped', 'delivered', 'completed'].includes(status) ? 'all' : new Map();
     return new Map(rows.map((r) => [r.productId, roundQty(r.out)]));
   }
 

@@ -176,6 +176,17 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))(
         await expect(startReturn(id, 1)).rejects.toThrow();
       });
 
+      it('counts an order that is shipped or delivered as gone out, even with no stock record of its own', async () => {
+        for (const status of ['shipped', 'delivered']) {
+          const id = await invoiced(4, 0, status);
+          const form = await k.c.returnRequests.formFor(id, 'customer');
+          expect(form.eligible).toBe(true);
+          expect(form.lines.map((l) => l.remaining)).toEqual([4]);
+        }
+        const notYet = await invoiced(4, 0, 'processing');
+        expect((await k.c.returnRequests.formFor(notYet, 'customer')).eligible).toBe(false);
+      });
+
       it('does not offer the same goods twice after a return', async () => {
         const id = await invoiced(10, 10);
         const made = await startReturn(id, 4);
