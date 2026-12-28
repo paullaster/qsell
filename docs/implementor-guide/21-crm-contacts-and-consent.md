@@ -625,3 +625,28 @@ The audience is counted in one place: active contacts of active customers (not t
 - [ ] A small test campaign to a group of staff who agreed; the count matches; a person who stopped is skipped.
 - [ ] A campaign is stopped part-way; the rest are skipped.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 13. Reports, the customer relationship section, and size
+
+### 1. The CRM report
+
+CRM > Reports (permission *Crm reports: view*) reads one period of days (the last 30 up to today unless you choose; at most 400 days) in the business time zone and shows: new leads, how many became customers and the share, by source; deals opened, won and lost with their values, what is open now and by stage, and the share won of those closed; cases opened, resolved, open now, the average hours to resolve, how many went past a service time, and by type; messages received and sent; campaigns sent and how many were not reached; follow-ups done and overdue; survey answers and their average. Every figure is counted in the database; the screen does not add rows up.
+
+### 2. The relationship section on a customer card
+
+Anyone with *Crm contacts: read* sees a **Relationship** section on the customer card, found from the customer's id only: a health word with its reasons, open cases, open deals and their value, follow-ups to do, orders, what the customer has been worth so far, last order, last survey score, contacts, and the history (newest first, the order can be turned round, *Show more* for older entries).
+
+**Health:** *At risk* when a case is past its service time or the latest survey answer is at or below the alert level of its survey; *Worth a look* when cases are open, follow-ups are overdue, or the customer has been quiet; otherwise *Doing well*, with nothing said. **Days before a customer shows as quiet** is a company setting (Settings and Configuration > CRM) with no shipped value: until it is set, quiet is not judged.
+
+### 3. Built for size
+
+The tests load 10,000 customers with their contacts and agreements, build the audience, launch a campaign to all of them, send them at 5,000 a minute, and open a company with 10,000 cases: the first page, the next page, the search and the figures each come back in a few seconds, and the report reads the whole company in seconds. Launching and the audience are single statements; nothing loops over people in the application.
+
+### 4. Checklist
+
+- [ ] Set *Days before a customer shows as quiet* if the company wants it.
+- [ ] Open a customer with a late case: the card says *At risk* and why.
+- [ ] Run the report for last month; compare the cases opened with the Cases list for the same days.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

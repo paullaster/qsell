@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-reports',
+        title: 'Reports',
+        name: 'crm-reports',
+        href: '/admin/crm/reports',
+        description: 'Leads, deals, cases, messages, campaigns and surveys over the days you choose',
+        icon: 'BarChart3',
+        permission: 'crm_reports:view',
+      },
+      {
         id: 'crm-campaigns',
         title: 'Campaigns',
         name: 'crm-campaigns',

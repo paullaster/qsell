@@ -770,6 +770,12 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Write and change the sets of questions, and what a poor answer does',
   },
+  'crm_reports:view': {
+    resource: 'crm_reports',
+    action: 'view',
+    category: 'CRM',
+    description: 'See the CRM report: leads, deals, cases, messages, campaigns and surveys over a period',
+  },
   'crm_campaigns:read': {
     resource: 'crm_campaigns',
     action: 'read',

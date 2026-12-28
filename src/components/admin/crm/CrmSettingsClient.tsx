@@ -40,6 +40,7 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
   const [from, setFrom] = useState(initial.quietFrom ?? '');
   const [to, setTo] = useState(initial.quietTo ?? '');
   const [perMinute, setPerMinute] = useState(initial.broadcastPerMinute === null ? '' : String(initial.broadcastPerMinute));
+  const [quietDays, setQuietDays] = useState(initial.quietCustomerDays === null ? '' : String(initial.quietCustomerDays));
   const [chatOn, setChatOn] = useState(initial.webChatEnabled);
   const [greeting, setGreeting] = useState(initial.webChatGreeting ?? '');
   const [pauseCustomer, setPauseCustomer] = useState(initial.slaPauseCustomer);
@@ -51,7 +52,7 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
   const save = async () => {
     setBusy(true);
     setNotice(null);
-    const r = await attempt(saveCrmSettingsAction({ recordScope: scope.id as RecordScope, quietFrom: from, quietTo: to, idleDealDays: idle, slaPauseCustomer: pauseCustomer, slaPauseHold: pauseHold, slaPauseInternal: pauseInternal, webChatEnabled: chatOn, webChatGreeting: greeting, broadcastPerMinute: perMinute, expectedVersion: saved.version }));
+    const r = await attempt(saveCrmSettingsAction({ recordScope: scope.id as RecordScope, quietFrom: from, quietTo: to, idleDealDays: idle, slaPauseCustomer: pauseCustomer, slaPauseHold: pauseHold, slaPauseInternal: pauseInternal, webChatEnabled: chatOn, webChatGreeting: greeting, broadcastPerMinute: perMinute, quietCustomerDays: quietDays, expectedVersion: saved.version }));
     setBusy(false);
     if (r.ok) {
       setSaved(r.data);
@@ -79,6 +80,7 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
             <input id={`${uid}-to`} className={fieldClass} type="time" value={to} onChange={(e) => setTo(e.target.value)} />
           </Field>
           <Field id={`${uid}-bpm`} label="Campaign messages a minute" hint="Empty for the usual pace of 100."><input id={`${uid}-bpm`} className={fieldClass} inputMode="numeric" value={perMinute} onChange={(e) => setPerMinute(e.target.value)} maxLength={4} autoComplete="off" /></Field>
+          <Field id={`${uid}-qd`} label="Days before a customer shows as quiet" hint="Empty to leave it out."><input id={`${uid}-qd`} className={fieldClass} inputMode="numeric" value={quietDays} onChange={(e) => setQuietDays(e.target.value)} maxLength={4} autoComplete="off" /></Field>
           <Field id={`${uid}-idle`} label="Flag deals with no change for (days)" hint="Leave empty to never flag.">
             <input id={`${uid}-idle`} className={fieldClass} inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value)} maxLength={3} autoComplete="off" />
           </Field>

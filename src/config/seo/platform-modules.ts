@@ -299,6 +299,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     name: 'Customer relationships (CRM)',
     summary: 'Keep the people at each customer, how to reach them on WhatsApp, SMS, email or phone, and what they have agreed to receive.',
     features: [
+      'A CRM report of leads, deals, cases, messages, campaigns and survey scores over any period, and a relationship summary on every customer card',
       'Text, email and WhatsApp campaigns to customers who agreed to them, with the audience counted before sending and every result kept',
       'A help-article library for staff and customers, with a public help page that search engines can read',
       'Customer satisfaction and net promoter surveys, staff assessments, and an alert when a score is poor',
@@ -314,7 +315,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'A record of what each person agreed to receive, and when they withdrew',
     ],
     keywords: ['CRM software Kenya', 'customer contacts management', 'WhatsApp customer management', 'customer relationship management'],
-    subModules: ['Campaigns', 'Knowledge', 'Feedback', 'My day', 'Inbox', 'Leads', 'Deals', 'Cases', 'Service times', 'Contacts'],
+    subModules: ['Reports', 'Campaigns', 'Knowledge', 'Feedback', 'My day', 'Inbox', 'Leads', 'Deals', 'Cases', 'Service times', 'Contacts'],
   },
   {
     navId: 'vendor-management',

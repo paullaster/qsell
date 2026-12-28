@@ -15085,6 +15085,8 @@ export const crmSettings = pgTable(
     webChatGreeting: text('web_chat_greeting'),
     /** How many campaign messages are sent in one minute. Empty means the shipped default. */
     broadcastPerMinute: integer('broadcast_per_minute'),
+    /** A customer with no contact or order for this many days is shown as quiet on their card. Empty: not used. */
+    quietCustomerDays: integer('quiet_customer_days'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -15092,6 +15094,7 @@ export const crmSettings = pgTable(
   (t) => [
     check('crm_settings_scope_chk', sql`${t.recordScope} IN ('own', 'team', 'all')`),
     check('crm_settings_quiet_chk', sql`(${t.quietFrom} IS NULL) = (${t.quietTo} IS NULL)`),
+    check('crm_settings_quiet_days_chk', sql`${t.quietCustomerDays} IS NULL OR ${t.quietCustomerDays} BETWEEN 1 AND 3650`),
     check('crm_settings_broadcast_chk', sql`${t.broadcastPerMinute} IS NULL OR ${t.broadcastPerMinute} BETWEEN 1 AND 5000`),
     check('crm_settings_idle_chk', sql`${t.idleDealDays} IS NULL OR ${t.idleDealDays} BETWEEN 1 AND 365`),
   ],

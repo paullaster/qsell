@@ -1,0 +1,2 @@
+ALTER TABLE "crm_settings" ADD COLUMN "quiet_customer_days" integer;--> statement-breakpoint
+ALTER TABLE "crm_settings" ADD CONSTRAINT "crm_settings_quiet_days_chk" CHECK ("crm_settings"."quiet_customer_days" IS NULL OR "crm_settings"."quiet_customer_days" BETWEEN 1 AND 3650);

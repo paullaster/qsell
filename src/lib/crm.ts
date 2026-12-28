@@ -101,6 +101,7 @@ export interface CrmSettingsInput {
   webChatEnabled: boolean;
   webChatGreeting: string | null;
   broadcastPerMinute: number | null;
+  quietCustomerDays: number | null;
   expectedVersion: number | undefined;
 }
 
@@ -124,7 +125,13 @@ export function readCrmSettings(raw: unknown): Checked<CrmSettingsInput> {
     broadcastPerMinute = Number(perMinuteText);
     if (!Number.isInteger(broadcastPerMinute) || broadcastPerMinute < 1 || broadcastPerMinute > 5000) return { ok: false, error: 'Messages a minute is a whole number from 1 to 5,000, or empty for the usual pace.' };
   }
-  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, slaPauseCustomer: i.slaPauseCustomer !== false, slaPauseHold: i.slaPauseHold !== false, slaPauseInternal: i.slaPauseInternal === true, webChatEnabled: i.webChatEnabled === true, webChatGreeting: trimToNull(text(i.webChatGreeting, 300)), broadcastPerMinute, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
+  const quietText = typeof i.quietCustomerDays === 'number' ? String(i.quietCustomerDays) : text(i.quietCustomerDays, 5);
+  let quietCustomerDays: number | null = null;
+  if (quietText !== '') {
+    quietCustomerDays = Number(quietText);
+    if (!Number.isInteger(quietCustomerDays) || quietCustomerDays < 1 || quietCustomerDays > 3650) return { ok: false, error: 'Days of quiet is a whole number from 1 to 3,650, or empty to leave it out.' };
+  }
+  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, slaPauseCustomer: i.slaPauseCustomer !== false, slaPauseHold: i.slaPauseHold !== false, slaPauseInternal: i.slaPauseInternal === true, webChatEnabled: i.webChatEnabled === true, webChatGreeting: trimToNull(text(i.webChatGreeting, 300)), broadcastPerMinute, quietCustomerDays, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
 }
 
 /** The latest answer for each channel from a history in any order; a channel never asked about is absent. */
