@@ -2283,6 +2283,13 @@
       "when": 1798451245882,
       "tag": "0325_crm_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1798452380304,
+      "tag": "0326_crm_campaigns",
+      "breakpoints": true
     }
   ]
 }

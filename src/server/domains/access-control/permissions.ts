@@ -770,6 +770,24 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Write and change the sets of questions, and what a poor answer does',
   },
+  'crm_campaigns:read': {
+    resource: 'crm_campaigns',
+    action: 'read',
+    category: 'CRM',
+    description: 'See campaigns sent to many customers and how they went',
+  },
+  'crm_campaigns:write': {
+    resource: 'crm_campaigns',
+    action: 'write',
+    category: 'CRM',
+    description: 'Write campaigns and see who they would reach',
+  },
+  'crm_campaigns:launch': {
+    resource: 'crm_campaigns',
+    action: 'launch',
+    category: 'CRM',
+    description: 'Send a campaign to its audience, or stop one that is going out',
+  },
   'crm_knowledge:read': {
     resource: 'crm_knowledge',
     action: 'read',

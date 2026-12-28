@@ -258,4 +258,10 @@ export function readEscalation(raw: unknown): Checked<{ kind: SlaKind; atPercent
   return { ok: true, value: { kind: i.kind, atPercent: at, action: i.action, priorityId: null, queueId: null } };
 }
 
+/** The instant a clock time on a calendar day falls at in a time zone (`day` is `YYYY-MM-DD`, `minute` minutes from midnight). */
+export function zonedInstant(day: string, minute: number, tz: string): number {
+  const [y, m, d] = day.split('-').map(Number);
+  return localMidnight({ y: y ?? 1970, m: m ?? 1, d: d ?? 1 }, tz) + minute * 60_000;
+}
+
 export const toTime = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;

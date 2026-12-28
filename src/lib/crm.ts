@@ -100,6 +100,7 @@ export interface CrmSettingsInput {
   slaPauseInternal: boolean;
   webChatEnabled: boolean;
   webChatGreeting: string | null;
+  broadcastPerMinute: number | null;
   expectedVersion: number | undefined;
 }
 
@@ -117,7 +118,13 @@ export function readCrmSettings(raw: unknown): Checked<CrmSettingsInput> {
     idleDealDays = Number(idleText);
     if (!Number.isInteger(idleDealDays) || idleDealDays < 1 || idleDealDays > 365) return { ok: false, error: 'Days with no change is a whole number from 1 to 365, or empty for never.' };
   }
-  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, slaPauseCustomer: i.slaPauseCustomer !== false, slaPauseHold: i.slaPauseHold !== false, slaPauseInternal: i.slaPauseInternal === true, webChatEnabled: i.webChatEnabled === true, webChatGreeting: trimToNull(text(i.webChatGreeting, 300)), expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
+  const perMinuteText = typeof i.broadcastPerMinute === 'number' ? String(i.broadcastPerMinute) : text(i.broadcastPerMinute, 5);
+  let broadcastPerMinute: number | null = null;
+  if (perMinuteText !== '') {
+    broadcastPerMinute = Number(perMinuteText);
+    if (!Number.isInteger(broadcastPerMinute) || broadcastPerMinute < 1 || broadcastPerMinute > 5000) return { ok: false, error: 'Messages a minute is a whole number from 1 to 5,000, or empty for the usual pace.' };
+  }
+  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, slaPauseCustomer: i.slaPauseCustomer !== false, slaPauseHold: i.slaPauseHold !== false, slaPauseInternal: i.slaPauseInternal === true, webChatEnabled: i.webChatEnabled === true, webChatGreeting: trimToNull(text(i.webChatGreeting, 300)), broadcastPerMinute, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
 }
 
 /** The latest answer for each channel from a history in any order; a channel never asked about is absent. */

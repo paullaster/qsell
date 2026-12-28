@@ -465,6 +465,16 @@ export const crmSlaSweep = async (_payload: unknown, helpers: JobHelpers) => {
   if (r.warned > 0 || r.breached > 0 || r.escalated > 0) helpers.logger.info(`Case service times: ${String(r.warned)} warned, ${String(r.breached)} up, ${String(r.escalated)} escalated`);
 };
 
+/** Worker cron task: campaign messages go out at the company's pace, outside its quiet hours. */
+export const crmCampaignSend = async (_payload: unknown, helpers: JobHelpers) => {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const { sendDue } = await import('@/server/domains/crm/campaigns');
+  const { campaignDeliver } = await import('@/server/domains/crm/campaign-send');
+  const company = await getContainer().companySettings.ensureSeeded();
+  const r = await sendDue(drizzleDb, company.id, await campaignDeliver(drizzleDb, company.id));
+  if (r.sent > 0 || r.failed > 0 || r.skipped > 0) helpers.logger.info(`Campaigns: ${String(r.sent)} sent, ${String(r.failed)} failed, ${String(r.skipped)} skipped, ${String(r.finished)} finished`);
+};
+
 /** Worker cron task: hand approvals that are past their due time to the approver's own approver. */
 export const sweepOverdueApprovals = async (_payload: unknown, helpers: JobHelpers) => {
   const r = await getContainer().approvals.sweepOverdue();
@@ -640,6 +650,7 @@ export const tasks = {
   'purge-checkout-attempts': purgeCheckoutAttempts,
   'order-sla-sweep': orderSlaSweep,
   'crm-sla-sweep': crmSlaSweep,
+  'crm-campaign-send': crmCampaignSend,
   'stock-backfill': stockBackfill,
   'stock-shadow-check': stockShadowCheck,
   'bin-integrity-check': binIntegrityCheck,

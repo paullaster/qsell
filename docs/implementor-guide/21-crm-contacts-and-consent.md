@@ -585,3 +585,43 @@ A library of help the company writes once and uses everywhere: staff-only answer
 - [ ] A case's suggested article noted on the case; the count appears in Knowledge.
 - [ ] An article edited, then an earlier version used again.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 12. Campaigns
+
+### 1. What it is
+
+A message the company sends to many customers at once by text, email or WhatsApp, to the customers who agreed to hear from it. **Talk track:** the shop has new stock; the manager picks the credit customers in Nakuru, sees "212 people would get it" with how many fell away and why, sends it, and watches the count of sent, still to go and not reached; nobody who said STOP is ever messaged.
+
+### 2. Set-up
+
+- Permissions: *Crm campaigns: read*, *write* (write a campaign, see who it would reach) and *launch* (send, stop). Pace is set in Settings and Configuration > CRM as *Campaign messages a minute* (empty means 100 a minute). Quiet hours are the company's quiet hours from the same screen.
+- Text needs a connected SMS provider; email goes by the company's mail server in the wording of the *A campaign email* template (Settings and Configuration > Email > Templates > Customer service); WhatsApp needs a connected number and an **approved** message (a campaign cannot send free words on WhatsApp).
+- **Approval:** *Campaign sent to many customers* is an approval workflow trigger (Customer relationships). With no workflow set up, a campaign sends when the person with *launch* presses Send; with one, it waits as "Waiting for approval", shows in the Approvals inbox, and is launched when the last approval is given. A refusal returns it to a draft. The people it goes to count as the amount, so a rule can ask for a second person from, say, 500 people.
+
+### 3. Who it goes to
+
+The audience is counted in one place: active contacts of active customers (not the walk-in card, not blocked), with an address on the channel (a phone for text and WhatsApp, an email for email), whose newest agreement on that channel is "agreed", who have not asked to stop, one message per address. The filters (credit or cash, group, profile, town) only narrow it. The screen shows how many contacts there were and where the rest fell away. The list is fixed at the moment of sending; each message is checked again just before it goes, so someone who stops or takes back their agreement in between is skipped, with the reason.
+
+### 4. Sending
+
+- Write the message (`{name}` becomes the person's first name), choose the day and time (empty means when Send is pressed; a time without a day is refused), save as a draft, press **Send**. A launched campaign is never edited.
+- Texts are limited to 480 characters including the closing words so a mistake does not cost a fortune. Put how to stop in the closing words.
+- Messages go out each minute at the company's pace, never inside quiet hours. A campaign waiting for its day starts when the day comes.
+- A message is claimed before it is sent and never sent twice: one found stuck on its way after ten minutes is marked failed ("check before sending to this person again"), never retried. A refused number is marked failed with the provider's reason and the rest go on.
+- **Stop** (with a confirm) skips what has not gone; what has gone stays sent. Each message sent is written to the customer's history.
+- The counts (people, sent, still to go, not reached) are on the list; *Not reached* opens the people and the reasons.
+
+### 5. Not built yet
+
+- Open and click counts, reply tracking beyond the inbox, A/B variants, per-customer unsubscribe links for email, and pictures in a campaign.
+- Choosing an audience by what customers bought or by a saved segment.
+
+### 6. Checklist
+
+- [ ] SMS provider, mail server and (for WhatsApp) an approved message are connected.
+- [ ] The pace and quiet hours are set; an approval workflow for large campaigns is configured if wanted.
+- [ ] A small test campaign to a group of staff who agreed; the count matches; a person who stopped is skipped.
+- [ ] A campaign is stopped part-way; the rest are skipped.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

@@ -15083,6 +15083,8 @@ export const crmSettings = pgTable(
     webChatEnabled: boolean('web_chat_enabled').notNull().default(false),
     /** The words a visitor sees above the box. Empty means no greeting. */
     webChatGreeting: text('web_chat_greeting'),
+    /** How many campaign messages are sent in one minute. Empty means the shipped default. */
+    broadcastPerMinute: integer('broadcast_per_minute'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -15090,6 +15092,7 @@ export const crmSettings = pgTable(
   (t) => [
     check('crm_settings_scope_chk', sql`${t.recordScope} IN ('own', 'team', 'all')`),
     check('crm_settings_quiet_chk', sql`(${t.quietFrom} IS NULL) = (${t.quietTo} IS NULL)`),
+    check('crm_settings_broadcast_chk', sql`${t.broadcastPerMinute} IS NULL OR ${t.broadcastPerMinute} BETWEEN 1 AND 5000`),
     check('crm_settings_idle_chk', sql`${t.idleDealDays} IS NULL OR ${t.idleDealDays} BETWEEN 1 AND 365`),
   ],
 );
@@ -16158,4 +16161,72 @@ export const crmArticleCases = pgTable(
     usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('crm_article_cases_uidx').on(t.articleId, t.caseId), index('crm_article_cases_case_idx').on(t.caseId)],
+);
+
+/**
+ * A message the company sends to many customers at once by text, email or WhatsApp. Who gets it is fixed when it is launched: contacts of the
+ * customers the filter picks, who have agreed to that channel, with an address on it, and who have not asked to stop. Each send checks again
+ * just before it goes.
+ */
+export const crmCampaigns = pgTable(
+  'crm_campaigns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** sms | email | whatsapp */
+    channel: text('channel').notNull(),
+    /** draft | awaiting_approval | scheduled | sending | sent | cancelled */
+    status: text('status').notNull().default('draft'),
+    subject: text('subject'),
+    body: text('body'),
+    /** What closes a text, for example how to stop: the company's own words. */
+    footer: text('footer'),
+    whatsappTemplateId: uuid('whatsapp_template_id').references(() => crmMessageTemplates.id, { onDelete: 'restrict' }),
+    /** For a WhatsApp template: the value of each {{n}}, where `{name}` stands for the person's first name. */
+    whatsappParams: jsonb('whatsapp_params').$type<string[]>().notNull().default([]),
+    audience: jsonb('audience').$type<{ accountType?: string; profileId?: string; groupId?: string; city?: string }>().notNull().default({}),
+    /** The day and time it goes, in the business time zone; empty means as soon as it is launched. */
+    sendAt: timestamp('send_at', { withTimezone: true }),
+    audienceCount: integer('audience_count'),
+    launchedBy: text('launched_by'),
+    launchedAt: timestamp('launched_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_campaigns_list_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_campaigns_due_idx').on(t.status, t.sendAt),
+    check('crm_campaigns_channel_chk', sql`${t.channel} IN ('sms', 'email', 'whatsapp')`),
+    check('crm_campaigns_status_chk', sql`${t.status} IN ('draft', 'awaiting_approval', 'scheduled', 'sending', 'sent', 'cancelled')`),
+    check('crm_campaigns_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_campaigns_content_chk', sql`(${t.channel} = 'whatsapp' AND ${t.whatsappTemplateId} IS NOT NULL) OR (${t.channel} <> 'whatsapp' AND ${t.body} IS NOT NULL AND length(btrim(${t.body})) > 0)`),
+    check('crm_campaigns_subject_chk', sql`${t.channel} <> 'email' OR (${t.subject} IS NOT NULL AND length(btrim(${t.subject})) > 0)`),
+  ],
+);
+
+/** One recipient of a campaign. Written when it is launched; each moves from queued to sent, failed or skipped, with the reason. */
+export const crmCampaignSends = pgTable(
+  'crm_campaign_sends',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    campaignId: uuid('campaign_id').notNull().references(() => crmCampaigns.id, { onDelete: 'cascade' }),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').notNull().references(() => crmContacts.id, { onDelete: 'restrict' }),
+    address: text('address').notNull(),
+    name: text('name').notNull(),
+    /** queued | sending | sent | failed | skipped. `sending` is a message on its way; one found stuck is marked failed, never sent again. */
+    status: text('status').notNull().default('queued'),
+    reason: text('reason'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('crm_campaign_sends_address_uidx').on(t.campaignId, t.address),
+    index('crm_campaign_sends_queue_idx').on(t.campaignId, t.status, t.id),
+    check('crm_campaign_sends_status_chk', sql`${t.status} IN ('queued', 'sending', 'sent', 'failed', 'skipped')`),
+  ],
 );

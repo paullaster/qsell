@@ -1,8 +1,9 @@
 import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/lib/crm';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { crmArticleCategories, crmArticles, crmCalendars, crmLeads, crmMessageTemplates, crmSurveyTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
+import { crmArticleCategories, crmArticles, customerGroups, customerProfiles, crmCalendars, crmLeads, crmMessageTemplates, crmSurveyTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 import { AUDIENCES, STATUSES } from '@/lib/crm-knowledge';
+import { CAMPAIGN_CHANNELS, CAMPAIGN_STATUSES } from '@/lib/crm-campaigns';
 import { QUESTION_TYPES, SURVEY_KINDS } from '@/lib/crm-surveys';
 import { ACTIVITY_KINDS, RULE_TRIGGERS } from '@/lib/crm-activities';
 import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
@@ -12,7 +13,7 @@ import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage' | 'crm_knowledge:read', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage' | 'crm_knowledge:read' | 'crm_campaigns:read' | 'crm_campaigns:write', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -282,7 +283,59 @@ const publishedArticles = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.summary === 'string' ? row.summary : null, badge: row.audience === 'public' ? 'Public' : 'Staff', meta: { slug: String(row.slug), audience: String(row.audience), summary: typeof row.summary === 'string' ? row.summary : '', body: String(row.body) } }),
 });
 
+const audienceGroups = tableSource({
+  key: 'crm-audience-groups',
+  permission: 'crm_campaigns:write',
+  table: customerGroups,
+  id: customerGroups.id,
+  label: customerGroups.name,
+  searchColumns: [customerGroups.name, customerGroups.code],
+  select: {},
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(customerGroups.companyId, companyId), eq(customerGroups.isActive, true)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: null }),
+});
+
+const audienceProfiles = tableSource({
+  key: 'crm-audience-profiles',
+  permission: 'crm_campaigns:write',
+  table: customerProfiles,
+  id: customerProfiles.id,
+  label: customerProfiles.name,
+  searchColumns: [customerProfiles.name, customerProfiles.code],
+  select: {},
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(customerProfiles.companyId, companyId), eq(customerProfiles.isActive, true)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: null }),
+});
+
+/** The WhatsApp messages the provider has approved, the only ones a campaign may send. */
+const approvedWhatsApp = tableSource({
+  key: 'crm-approved-whatsapp-templates',
+  permission: 'crm_campaigns:write',
+  table: crmMessageTemplates,
+  id: crmMessageTemplates.id,
+  label: crmMessageTemplates.name,
+  searchColumns: [crmMessageTemplates.name, crmMessageTemplates.body],
+  select: { body: crmMessageTemplates.body, language: crmMessageTemplates.language },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(crmMessageTemplates.companyId, companyId), eq(crmMessageTemplates.channel, 'whatsapp'), eq(crmMessageTemplates.status, 'approved')];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.body), badge: String(row.language), meta: { body: String(row.body) } }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  audienceGroups,
+  audienceProfiles,
+  approvedWhatsApp,
+  fixed('crm-campaign-channels', 'crm_campaigns:read', CAMPAIGN_CHANNELS),
+  fixed('crm-campaign-statuses', 'crm_campaigns:read', CAMPAIGN_STATUSES),
+  fixed('crm-account-kinds', 'crm_campaigns:write', { credit: 'Credit customers', cash: 'Cash customers' }),
   articleCategories,
   publishedArticles,
   fixed('crm-article-audiences', 'crm_knowledge:read', AUDIENCES),

@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-campaigns',
+        title: 'Campaigns',
+        name: 'crm-campaigns',
+        href: '/admin/crm/campaigns',
+        description: 'Send a text, an email or a WhatsApp message to the customers who agreed to hear from you, and see how it went',
+        icon: 'Mail',
+        permission: 'crm_campaigns:read',
+      },
+      {
         id: 'crm-knowledge',
         title: 'Knowledge',
         name: 'crm-knowledge',
