@@ -1,16 +1,16 @@
 {
   "versionManifest": {
     "version": "1.0.0",
-    "gitSha": "d33aef52",
-    "versionTag": "v1.0.0-d33aef52",
-    "buildDate": "2026-12-28T00:15:20.695Z",
-    "sourceChecksum": "f5a89a925da064fdb7c3c611352d9bb3c14a9f6e05d166c2861d97dd48f29c12",
-    "pdfFilename": "omnicommerce-implementor-guide-v1.0.0-d33aef52.pdf",
-    "pdfUrl": "/downloads/omnicommerce-implementor-guide-v1.0.0-d33aef52.pdf",
-    "pdfSizeBytes": 782580,
+    "gitSha": "c72c5738",
+    "versionTag": "v1.0.0-c72c5738",
+    "buildDate": "2026-12-28T11:37:01.124Z",
+    "sourceChecksum": "dd7378d10ca514043b461d10beb8c10ed380624dea77cd53c479ce89530aeb63",
+    "pdfFilename": "omnicommerce-implementor-guide-v1.0.0-c72c5738.pdf",
+    "pdfUrl": "/downloads/omnicommerce-implementor-guide-v1.0.0-c72c5738.pdf",
+    "pdfSizeBytes": 836321,
     "chaptersCount": 22,
-    "pdfSha256": "5fa6a1a56a869af3d7456b00ce40eb54b66c7d19c1356392127947cf4cbd8a10",
-    "pdfPageCount": 224
+    "pdfSha256": "f35dcc7d128dc1941b01f2c0c947c84616e40c577f44fd1c4ef3699eaff2b48e",
+    "pdfPageCount": 240
   },
   "chapters": [
     {
@@ -3303,8 +3303,8 @@
       "title": "Guide 21: CRM, Contacts and Consent",
       "category": "General",
       "summary": "**What it is.** CRM is where a business keeps the relationship with its customers: who the people are at each customer, how to reach them, and what each of them has agreed to receive. This first part holds three things the rest of CRM stand",
-      "readingTimeMinutes": 7,
-      "wordCount": 1348,
+      "readingTimeMinutes": 56,
+      "wordCount": 11100,
       "toc": [
         {
           "id": "1-executive-overview-and-commercial-value",
@@ -3345,9 +3345,449 @@
           "id": "8-implementor-checklist-and-go-live-verification",
           "text": "8. Implementor checklist and go-live verification",
           "level": 2
+        },
+        {
+          "id": "part-2-leads",
+          "text": "Part 2. Leads",
+          "level": 2
+        },
+        {
+          "id": "1-what-a-lead-is-and-why-it-matters-commercially",
+          "text": "1. What a lead is and why it matters commercially",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites",
+          "text": "2. Prerequisites",
+          "level": 3
+        },
+        {
+          "id": "3-screens",
+          "text": "3. Screens",
+          "level": 3
+        },
+        {
+          "id": "4-fields",
+          "text": "4. Fields",
+          "level": 3
+        },
+        {
+          "id": "5-actions",
+          "text": "5. Actions",
+          "level": 3
+        },
+        {
+          "id": "6-rules",
+          "text": "6. Rules",
+          "level": 3
+        },
+        {
+          "id": "7-checklist",
+          "text": "7. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-3-deals-pipelines-and-the-forecast",
+          "text": "Part 3. Deals, pipelines and the forecast",
+          "level": 2
+        },
+        {
+          "id": "1-what-a-deal-is-and-why-it-matters-commercially",
+          "text": "1. What a deal is and why it matters commercially",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites",
+          "text": "2. Prerequisites",
+          "level": 3
+        },
+        {
+          "id": "3-screens",
+          "text": "3. Screens",
+          "level": 3
+        },
+        {
+          "id": "4-fields",
+          "text": "4. Fields",
+          "level": 3
+        },
+        {
+          "id": "5-actions",
+          "text": "5. Actions",
+          "level": 3
+        },
+        {
+          "id": "6-rules",
+          "text": "6. Rules",
+          "level": 3
+        },
+        {
+          "id": "7-checklist",
+          "text": "7. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-4-cases",
+          "text": "Part 4. Cases",
+          "level": 2
+        },
+        {
+          "id": "1-what-a-case-is-and-why-it-matters-commercially",
+          "text": "1. What a case is and why it matters commercially",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites",
+          "text": "2. Prerequisites",
+          "level": 3
+        },
+        {
+          "id": "3-screens",
+          "text": "3. Screens",
+          "level": 3
+        },
+        {
+          "id": "4-fields",
+          "text": "4. Fields",
+          "level": 3
+        },
+        {
+          "id": "5-actions",
+          "text": "5. Actions",
+          "level": 3
+        },
+        {
+          "id": "6-rules",
+          "text": "6. Rules",
+          "level": 3
+        },
+        {
+          "id": "7-checklist",
+          "text": "7. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-5-service-times",
+          "text": "Part 5. Service times",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is-and-why-it-matters-commercially",
+          "text": "1. What it is and why it matters commercially",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites",
+          "text": "2. Prerequisites",
+          "level": 3
+        },
+        {
+          "id": "3-set-up-settings-and-configuration-crm-service-times",
+          "text": "3. Set-up (Settings and Configuration > CRM > Service times)",
+          "level": 3
+        },
+        {
+          "id": "4-how-the-clocks-behave",
+          "text": "4. How the clocks behave",
+          "level": 3
+        },
+        {
+          "id": "5-report",
+          "text": "5. Report",
+          "level": 3
+        },
+        {
+          "id": "6-rules-and-not-yet-built",
+          "text": "6. Rules and not yet built",
+          "level": 3
+        },
+        {
+          "id": "7-checklist",
+          "text": "7. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-6-the-shared-inbox-texts-and-email",
+          "text": "Part 6. The shared inbox (texts and email)",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is-and-why-it-matters-commercially",
+          "text": "1. What it is and why it matters commercially",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites",
+          "text": "2. Prerequisites",
+          "level": 3
+        },
+        {
+          "id": "3-how-a-message-is-taken-in",
+          "text": "3. How a message is taken in",
+          "level": 3
+        },
+        {
+          "id": "4-screens-and-actions",
+          "text": "4. Screens and actions",
+          "level": 3
+        },
+        {
+          "id": "5-rules",
+          "text": "5. Rules",
+          "level": 3
+        },
+        {
+          "id": "6-checklist",
+          "text": "6. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-7-whatsapp",
+          "text": "Part 7. WhatsApp",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is-and-why-it-matters-commercially",
+          "text": "1. What it is and why it matters commercially",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites-and-set-up-once-with-meta",
+          "text": "2. Prerequisites and set-up (once, with Meta)",
+          "level": 3
+        },
+        {
+          "id": "3-how-it-behaves",
+          "text": "3. How it behaves",
+          "level": 3
+        },
+        {
+          "id": "4-security",
+          "text": "4. Security",
+          "level": 3
+        },
+        {
+          "id": "5-not-built-yet",
+          "text": "5. Not built yet",
+          "level": 3
+        },
+        {
+          "id": "6-checklist",
+          "text": "6. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-8-telegram-messenger-instagram-and-the-chat-box-on-the-shop",
+          "text": "Part 8. Telegram, Messenger, Instagram and the chat box on the shop",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is",
+          "text": "1. What it is",
+          "level": 3
+        },
+        {
+          "id": "2-set-up-settings-and-configuration-crm",
+          "text": "2. Set-up (Settings and Configuration > CRM)",
+          "level": 3
+        },
+        {
+          "id": "3-rules",
+          "text": "3. Rules",
+          "level": 3
+        },
+        {
+          "id": "4-not-built-yet",
+          "text": "4. Not built yet",
+          "level": 3
+        },
+        {
+          "id": "5-checklist",
+          "text": "5. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-9-activities-and-my-day",
+          "text": "Part 9. Activities and My day",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is",
+          "text": "1. What it is",
+          "level": 3
+        },
+        {
+          "id": "2-prerequisites-and-set-up",
+          "text": "2. Prerequisites and set-up",
+          "level": 3
+        },
+        {
+          "id": "3-screens-and-actions",
+          "text": "3. Screens and actions",
+          "level": 3
+        },
+        {
+          "id": "4-rules",
+          "text": "4. Rules",
+          "level": 3
+        },
+        {
+          "id": "5-checklist",
+          "text": "5. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-10-surveys-and-assessments",
+          "text": "Part 10. Surveys and assessments",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is",
+          "text": "1. What it is",
+          "level": 3
+        },
+        {
+          "id": "2-set-up-settings-and-configuration-crm-surveys-and-assessments",
+          "text": "2. Set-up (Settings and Configuration > CRM > Surveys and assessments)",
+          "level": 3
+        },
+        {
+          "id": "3-how-it-behaves",
+          "text": "3. How it behaves",
+          "level": 3
+        },
+        {
+          "id": "4-not-built-yet",
+          "text": "4. Not built yet",
+          "level": 3
+        },
+        {
+          "id": "5-checklist",
+          "text": "5. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-11-the-knowledge-base-and-the-public-help-articles",
+          "text": "Part 11. The knowledge base and the public help articles",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is",
+          "text": "1. What it is",
+          "level": 3
+        },
+        {
+          "id": "2-set-up",
+          "text": "2. Set-up",
+          "level": 3
+        },
+        {
+          "id": "3-writing",
+          "text": "3. Writing",
+          "level": 3
+        },
+        {
+          "id": "4-using-articles",
+          "text": "4. Using articles",
+          "level": 3
+        },
+        {
+          "id": "5-search-engines-and-sharing",
+          "text": "5. Search engines and sharing",
+          "level": 3
+        },
+        {
+          "id": "6-not-built-yet",
+          "text": "6. Not built yet",
+          "level": 3
+        },
+        {
+          "id": "7-checklist",
+          "text": "7. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-12-campaigns",
+          "text": "Part 12. Campaigns",
+          "level": 2
+        },
+        {
+          "id": "1-what-it-is",
+          "text": "1. What it is",
+          "level": 3
+        },
+        {
+          "id": "2-set-up",
+          "text": "2. Set-up",
+          "level": 3
+        },
+        {
+          "id": "3-who-it-goes-to",
+          "text": "3. Who it goes to",
+          "level": 3
+        },
+        {
+          "id": "4-sending",
+          "text": "4. Sending",
+          "level": 3
+        },
+        {
+          "id": "5-not-built-yet",
+          "text": "5. Not built yet",
+          "level": 3
+        },
+        {
+          "id": "6-checklist",
+          "text": "6. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-13-reports-the-customer-relationship-section-and-size",
+          "text": "Part 13. Reports, the customer relationship section, and size",
+          "level": 2
+        },
+        {
+          "id": "1-the-crm-report",
+          "text": "1. The CRM report",
+          "level": 3
+        },
+        {
+          "id": "2-the-relationship-section-on-a-customer-card",
+          "text": "2. The relationship section on a customer card",
+          "level": 3
+        },
+        {
+          "id": "3-built-for-size",
+          "text": "3. Built for size",
+          "level": 3
+        },
+        {
+          "id": "4-checklist",
+          "text": "4. Checklist",
+          "level": 3
+        },
+        {
+          "id": "part-14-calls-and-assessments-filled-in-without-a-signal",
+          "text": "Part 14. Calls, and assessments filled in without a signal",
+          "level": 2
+        },
+        {
+          "id": "1-the-call-log",
+          "text": "1. The call log",
+          "level": 3
+        },
+        {
+          "id": "2-assessments-brought-in-from-a-phone",
+          "text": "2. Assessments brought in from a phone",
+          "level": 3
+        },
+        {
+          "id": "3-checklist",
+          "text": "3. Checklist",
+          "level": 3
         }
       ],
-      "htmlContent": "<h1 id=\"guide-21-crm-contacts-and-consent\" class=\"doc-heading doc-h1\"><a href=\"#guide-21-crm-contacts-and-consent\" class=\"doc-heading-anchor\">Guide 21: CRM, Contacts and Consent</a></h1>\n<h2 id=\"1-executive-overview-and-commercial-value\" class=\"doc-heading doc-h2\"><a href=\"#1-executive-overview-and-commercial-value\" class=\"doc-heading-anchor\">1. Executive overview and commercial value</a></h2>\n<p class=\"doc-p\"><strong>What it is.</strong> CRM is where a business keeps the relationship with its customers: who the people are at each customer, how to reach them, and what each of them has agreed to receive. This first part holds three things the rest of CRM stands on: the contacts of each customer, a record of what each contact agreed to on WhatsApp, SMS, email and phone, and a timeline that notes every change in order. Leads, deals, cases, the shared inbox and service levels are built on top of these in later parts.</p>\n<p class=\"doc-p\"><strong>Problems it solves.</strong></p>\n<ul class=\"doc-ul\">\n<li>Only one phone number or email on a customer card, when a company has a buyer, an accountant and a driver to deal with.</li>\n<li>Messages sent to people who never agreed to them, and no proof either way when a customer complains.</li>\n<li>Nobody knowing which of several people to call first, or which channel they answer on.</li>\n<li>Contact details kept in personal phones and lost when a salesperson leaves.</li>\n</ul>\n<p class=\"doc-p\"><strong>Who buys it.</strong> Distributors, wholesalers and any business that sells to other businesses and talks to its customers on WhatsApp.</p>\n<p class=\"doc-p\"><strong>Talk track for the demo.</strong> Open a customer who buys for a shop, add the owner and the shop manager as contacts, mark the owner as the main contact and WhatsApp as the manager&#039;s preferred channel. Record that the manager agreed to WhatsApp messages, with what they said. Then withdraw it and show the history keeps both answers, with who recorded each and when.</p>\n<p class=\"doc-p\"><strong>Measurable gains.</strong> Every message has a person and a recorded agreement behind it. A salesperson leaving takes no contact with them. The business can show a customer, or a regulator, exactly what was agreed and when.</p>\n<h2 id=\"2-prerequisites-and-set-up-sequence\" class=\"doc-heading doc-h2\"><a href=\"#2-prerequisites-and-set-up-sequence\" class=\"doc-heading-anchor\">2. Prerequisites and set-up sequence</a></h2>\n<ol class=\"doc-ol\">\n<li><strong>Customers exist.</strong> A contact always belongs to a customer card, found by its id. Create the customer first (Sales &gt; Customers).</li>\n<li><strong>Permissions</strong> (Users &amp; Access): <em>Crm contacts: read, create, update</em>; <em>Crm consents: record</em>; <em>Crm settings: manage</em>. The Administrator role has them; give <em>read</em> to everyone who should see contacts.</li>\n<li><strong>CRM settings</strong> (Settings and Configuration &gt; CRM): choose whose records people see and, if wanted, the quiet hours.</li>\n</ol>\n<h2 id=\"3-module-architecture\" class=\"doc-heading doc-h2\"><a href=\"#3-module-architecture\" class=\"doc-heading-anchor\">3. Module architecture</a></h2>\n<ul class=\"doc-ul\">\n<li><strong>CRM</strong> (a hub, <code class=\"doc-inline-code\">/admin/hub/crm</code>): <em>Contacts</em> today; Leads, Opportunities, Cases, Inbox and the rest follow.</li>\n<li><strong>Settings and Configuration &gt; CRM</strong>: the settings of the whole CRM module.</li>\n<li>Contacts hang off customers. The CRM timeline and the consent history are written in the same step as the change they describe, and are never edited or deleted.</li>\n<li>Later parts read consent before any message is sent, and hold messages back in the quiet hours.</li>\n</ul>\n<h2 id=\"4-interface-by-interface-walkthrough\" class=\"doc-heading doc-h2\"><a href=\"#4-interface-by-interface-walkthrough\" class=\"doc-heading-anchor\">4. Interface-by-interface walkthrough</a></h2>\n<p class=\"doc-p\"><strong>Contacts</strong> (<code class=\"doc-inline-code\">/admin/crm/contacts</code>)</p>\n<ul class=\"doc-ul\">\n<li>Three figures over everything the search matches: contacts, customers covered, and how many prefer WhatsApp.</li>\n<li>Search by name, job title, phone or email; narrow by customer, preferred channel and whether the person is still used; sort newest first (the default), oldest first or by name.</li>\n<li>The list is a table on a wide screen and cards on a phone. Each row has Edit, Messages, Make main and Stop using or Use again, shown only to people who may do them.</li>\n<li><strong>Add a contact</strong> and <strong>Edit</strong> open a dialog with the customer, name, job title, phone, email, preferred channel and notes side by side.</li>\n<li><strong>Messages</strong> opens a dialog with what the person allows on each of the four channels now, a form to record a new answer, and the history.</li>\n</ul>\n<p class=\"doc-p\"><strong>CRM settings</strong> (<code class=\"doc-inline-code\">/admin/settings/crm</code>): who sees which records, and the quiet hours.</p>\n<h2 id=\"5-field-by-field-reference\" class=\"doc-heading doc-h2\"><a href=\"#5-field-by-field-reference\" class=\"doc-heading-anchor\">5. Field-by-field reference</a></h2>\n<div class=\"doc-table-wrapper\"><table class=\"doc-table\"><thead><tr><th>Field</th><th>Format</th><th>Rule</th></tr></thead><tbody><tr><td>Customer</td><td>chosen from the customer list</td><td>Required when adding; cannot be changed afterwards</td></tr><tr><td>Name</td><td>text up to 120</td><td>Required</td></tr><tr><td>Job title</td><td>text up to 120</td><td>Optional</td></tr><tr><td>Phone or WhatsApp number</td><td>Kenyan number such as 0712 345 678, or another country&#039;s starting with +</td><td>Saved as +254712345678. Needed unless an email is given</td></tr><tr><td>Email</td><td>one address</td><td>Saved in lower case. Needed unless a phone is given</td></tr><tr><td>Prefers</td><td>WhatsApp, SMS, Email, Phone call</td><td>Optional. WhatsApp, SMS and Phone call need a phone number; Email needs an email address</td></tr><tr><td>Notes</td><td>text up to 1,000</td><td>Optional</td></tr><tr><td>Channel (consent)</td><td>the four channels</td><td>Required</td></tr><tr><td>Answer</td><td>Agreed or Withdrew</td><td>Required</td></tr><tr><td>How they told us</td><td>Said in person, Signed or filled in a form, Agreed by message, Agreed on a call, Replied to us, Brought in from another system</td><td>Required</td></tr><tr><td>What they said</td><td>text up to 500</td><td>Required when the answer is Agreed</td></tr><tr><td>People see (setting)</td><td>Their own records, Their team&#039;s records, Every record</td><td>Default: their own records</td></tr><tr><td>Quiet hours start and end (setting)</td><td>times such as 21:00 and 07:00</td><td>Both or neither. May cross midnight. Default: none</td></tr></tbody></table></div>\n<h2 id=\"6-step-by-step-user-actions\" class=\"doc-heading doc-h2\"><a href=\"#6-step-by-step-user-actions\" class=\"doc-heading-anchor\">6. Step-by-step user actions</a></h2>\n<ol class=\"doc-ol\">\n<li><strong>Add a contact</strong>: Contacts, Add a contact, choose the customer, fill in the name and one way to reach them, Save. The first contact of a customer becomes its main contact.</li>\n<li><strong>Edit a contact</strong>: Edit on the row, change, Save. If someone else saved first, the screen says so and nothing is overwritten.</li>\n<li><strong>Make a contact main</strong>: Make main on the row. The one before stops being main. A customer has one main contact.</li>\n<li><strong>Stop using a contact</strong>: Stop using on the row. The person stays in the history and can be used again. A contact who stops being used is no longer main.</li>\n<li><strong>Record what a person agreed to</strong>: Messages on the row, choose the channel, how they told you and the answer, write what they said, Record.</li>\n<li><strong>Change the CRM settings</strong>: Settings and Configuration, CRM, change, Save. The change is written to the decision log with who made it.</li>\n</ol>\n<h2 id=\"7-conditions-business-rules-and-edge-cases\" class=\"doc-heading doc-h2\"><a href=\"#7-conditions-business-rules-and-edge-cases\" class=\"doc-heading-anchor\">7. Conditions, business rules and edge cases</a></h2>\n<ul class=\"doc-ul\">\n<li>A contact is never deleted, because later messages and cases name them. Stop using them instead.</li>\n<li>A customer is found by its id only. An id that is not this company&#039;s is refused; nobody is searched for by email or phone.</li>\n<li>A customer&#039;s contacts cannot be removed by deleting the customer: a customer with contacts cannot be deleted.</li>\n<li>The record of agreements is only added to. A withdrawal is a new row, and the latest row on a channel is the answer. An agreement for a contact of a different customer is refused.</li>\n<li>A phone that cannot be a real number, or an email that does not look like one, is refused with a plain message.</li>\n<li>Quiet hours with only one end filled in, or the same time at both ends, are refused.</li>\n<li>The settings are checked on the server whatever the screen sent. Two people saving settings at once: the second is told to look again.</li>\n<li>Defaults ship with no figures of ours: no quiet hours, and people see their own records.</li>\n</ul>\n<h2 id=\"8-implementor-checklist-and-go-live-verification\" class=\"doc-heading doc-h2\"><a href=\"#8-implementor-checklist-and-go-live-verification\" class=\"doc-heading-anchor\">8. Implementor checklist and go-live verification</a></h2>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Customers are loaded before contacts are added.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Roles reviewed: who may add, change and record consent.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>CRM settings reviewed; record scope chosen.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Add two contacts to one customer; the first is main; make the second main and confirm the first is no longer.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Record an agreement and a withdrawal on the same channel; the history shows both, newest first.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Try a phone such as 12345 and see the plain refusal.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screen at 1280 by 720 and at 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\"><strong>Common pitfalls.</strong> Typing a customer&#039;s phone onto the contact and expecting it to find the customer; the customer must be chosen. Treating a salesperson&#039;s wish to message as agreement: the record needs what the customer said.</p>"
+      "htmlContent": "<h1 id=\"guide-21-crm-contacts-and-consent\" class=\"doc-heading doc-h1\"><a href=\"#guide-21-crm-contacts-and-consent\" class=\"doc-heading-anchor\">Guide 21: CRM, Contacts and Consent</a></h1>\n<h2 id=\"1-executive-overview-and-commercial-value\" class=\"doc-heading doc-h2\"><a href=\"#1-executive-overview-and-commercial-value\" class=\"doc-heading-anchor\">1. Executive overview and commercial value</a></h2>\n<p class=\"doc-p\"><strong>What it is.</strong> CRM is where a business keeps the relationship with its customers: who the people are at each customer, how to reach them, and what each of them has agreed to receive. This first part holds three things the rest of CRM stands on: the contacts of each customer, a record of what each contact agreed to on WhatsApp, SMS, email and phone, and a timeline that notes every change in order. Leads, deals, cases, the shared inbox and service levels are built on top of these in later parts.</p>\n<p class=\"doc-p\"><strong>Problems it solves.</strong></p>\n<ul class=\"doc-ul\">\n<li>Only one phone number or email on a customer card, when a company has a buyer, an accountant and a driver to deal with.</li>\n<li>Messages sent to people who never agreed to them, and no proof either way when a customer complains.</li>\n<li>Nobody knowing which of several people to call first, or which channel they answer on.</li>\n<li>Contact details kept in personal phones and lost when a salesperson leaves.</li>\n</ul>\n<p class=\"doc-p\"><strong>Who buys it.</strong> Distributors, wholesalers and any business that sells to other businesses and talks to its customers on WhatsApp.</p>\n<p class=\"doc-p\"><strong>Talk track for the demo.</strong> Open a customer who buys for a shop, add the owner and the shop manager as contacts, mark the owner as the main contact and WhatsApp as the manager&#039;s preferred channel. Record that the manager agreed to WhatsApp messages, with what they said. Then withdraw it and show the history keeps both answers, with who recorded each and when.</p>\n<p class=\"doc-p\"><strong>Measurable gains.</strong> Every message has a person and a recorded agreement behind it. A salesperson leaving takes no contact with them. The business can show a customer, or a regulator, exactly what was agreed and when.</p>\n<h2 id=\"2-prerequisites-and-set-up-sequence\" class=\"doc-heading doc-h2\"><a href=\"#2-prerequisites-and-set-up-sequence\" class=\"doc-heading-anchor\">2. Prerequisites and set-up sequence</a></h2>\n<ol class=\"doc-ol\">\n<li><strong>Customers exist.</strong> A contact always belongs to a customer card, found by its id. Create the customer first (Sales &gt; Customers).</li>\n<li><strong>Permissions</strong> (Users &amp; Access): <em>Crm contacts: read, create, update</em>; <em>Crm consents: record</em>; <em>Crm settings: manage</em>. The Administrator role has them; give <em>read</em> to everyone who should see contacts.</li>\n<li><strong>CRM settings</strong> (Settings and Configuration &gt; CRM): choose whose records people see and, if wanted, the quiet hours.</li>\n</ol>\n<h2 id=\"3-module-architecture\" class=\"doc-heading doc-h2\"><a href=\"#3-module-architecture\" class=\"doc-heading-anchor\">3. Module architecture</a></h2>\n<ul class=\"doc-ul\">\n<li><strong>CRM</strong> (a hub, <code class=\"doc-inline-code\">/admin/hub/crm</code>): <em>Contacts</em> today; Leads, Opportunities, Cases, Inbox and the rest follow.</li>\n<li><strong>Settings and Configuration &gt; CRM</strong>: the settings of the whole CRM module.</li>\n<li>Contacts hang off customers. The CRM timeline and the consent history are written in the same step as the change they describe, and are never edited or deleted.</li>\n<li>Later parts read consent before any message is sent, and hold messages back in the quiet hours.</li>\n</ul>\n<h2 id=\"4-interface-by-interface-walkthrough\" class=\"doc-heading doc-h2\"><a href=\"#4-interface-by-interface-walkthrough\" class=\"doc-heading-anchor\">4. Interface-by-interface walkthrough</a></h2>\n<p class=\"doc-p\"><strong>Contacts</strong> (<code class=\"doc-inline-code\">/admin/crm/contacts</code>)</p>\n<ul class=\"doc-ul\">\n<li>Three figures over everything the search matches: contacts, customers covered, and how many prefer WhatsApp.</li>\n<li>Search by name, job title, phone or email; narrow by customer, preferred channel and whether the person is still used; sort newest first (the default), oldest first or by name.</li>\n<li>The list is a table on a wide screen and cards on a phone. Each row has Edit, Messages, Make main and Stop using or Use again, shown only to people who may do them.</li>\n<li><strong>Add a contact</strong> and <strong>Edit</strong> open a dialog with the customer, name, job title, phone, email, preferred channel and notes side by side.</li>\n<li><strong>Messages</strong> opens a dialog with what the person allows on each of the four channels now, a form to record a new answer, and the history.</li>\n</ul>\n<p class=\"doc-p\"><strong>CRM settings</strong> (<code class=\"doc-inline-code\">/admin/settings/crm</code>): who sees which records, and the quiet hours.</p>\n<h2 id=\"5-field-by-field-reference\" class=\"doc-heading doc-h2\"><a href=\"#5-field-by-field-reference\" class=\"doc-heading-anchor\">5. Field-by-field reference</a></h2>\n<div class=\"doc-table-wrapper\"><table class=\"doc-table\"><thead><tr><th>Field</th><th>Format</th><th>Rule</th></tr></thead><tbody><tr><td>Customer</td><td>chosen from the customer list</td><td>Required when adding; cannot be changed afterwards</td></tr><tr><td>Name</td><td>text up to 120</td><td>Required</td></tr><tr><td>Job title</td><td>text up to 120</td><td>Optional</td></tr><tr><td>Phone or WhatsApp number</td><td>Kenyan number such as 0712 345 678, or another country&#039;s starting with +</td><td>Saved as +254712345678. Needed unless an email is given</td></tr><tr><td>Email</td><td>one address</td><td>Saved in lower case. Needed unless a phone is given</td></tr><tr><td>Prefers</td><td>WhatsApp, SMS, Email, Phone call</td><td>Optional. WhatsApp, SMS and Phone call need a phone number; Email needs an email address</td></tr><tr><td>Notes</td><td>text up to 1,000</td><td>Optional</td></tr><tr><td>Channel (consent)</td><td>the four channels</td><td>Required</td></tr><tr><td>Answer</td><td>Agreed or Withdrew</td><td>Required</td></tr><tr><td>How they told us</td><td>Said in person, Signed or filled in a form, Agreed by message, Agreed on a call, Replied to us, Brought in from another system</td><td>Required</td></tr><tr><td>What they said</td><td>text up to 500</td><td>Required when the answer is Agreed</td></tr><tr><td>People see (setting)</td><td>Their own records, Their team&#039;s records, Every record</td><td>Default: their own records</td></tr><tr><td>Quiet hours start and end (setting)</td><td>times such as 21:00 and 07:00</td><td>Both or neither. May cross midnight. Default: none</td></tr></tbody></table></div>\n<h2 id=\"6-step-by-step-user-actions\" class=\"doc-heading doc-h2\"><a href=\"#6-step-by-step-user-actions\" class=\"doc-heading-anchor\">6. Step-by-step user actions</a></h2>\n<ol class=\"doc-ol\">\n<li><strong>Add a contact</strong>: Contacts, Add a contact, choose the customer, fill in the name and one way to reach them, Save. The first contact of a customer becomes its main contact.</li>\n<li><strong>Edit a contact</strong>: Edit on the row, change, Save. If someone else saved first, the screen says so and nothing is overwritten.</li>\n<li><strong>Make a contact main</strong>: Make main on the row. The one before stops being main. A customer has one main contact.</li>\n<li><strong>Stop using a contact</strong>: Stop using on the row. The person stays in the history and can be used again. A contact who stops being used is no longer main.</li>\n<li><strong>Record what a person agreed to</strong>: Messages on the row, choose the channel, how they told you and the answer, write what they said, Record.</li>\n<li><strong>Change the CRM settings</strong>: Settings and Configuration, CRM, change, Save. The change is written to the decision log with who made it.</li>\n</ol>\n<h2 id=\"7-conditions-business-rules-and-edge-cases\" class=\"doc-heading doc-h2\"><a href=\"#7-conditions-business-rules-and-edge-cases\" class=\"doc-heading-anchor\">7. Conditions, business rules and edge cases</a></h2>\n<ul class=\"doc-ul\">\n<li>A contact is never deleted, because later messages and cases name them. Stop using them instead.</li>\n<li>A customer is found by its id only. An id that is not this company&#039;s is refused; nobody is searched for by email or phone.</li>\n<li>A customer&#039;s contacts cannot be removed by deleting the customer: a customer with contacts cannot be deleted.</li>\n<li>The record of agreements is only added to. A withdrawal is a new row, and the latest row on a channel is the answer. An agreement for a contact of a different customer is refused.</li>\n<li>A phone that cannot be a real number, or an email that does not look like one, is refused with a plain message.</li>\n<li>Quiet hours with only one end filled in, or the same time at both ends, are refused.</li>\n<li>The settings are checked on the server whatever the screen sent. Two people saving settings at once: the second is told to look again.</li>\n<li>Defaults ship with no figures of ours: no quiet hours, and people see their own records.</li>\n</ul>\n<h2 id=\"8-implementor-checklist-and-go-live-verification\" class=\"doc-heading doc-h2\"><a href=\"#8-implementor-checklist-and-go-live-verification\" class=\"doc-heading-anchor\">8. Implementor checklist and go-live verification</a></h2>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Customers are loaded before contacts are added.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Roles reviewed: who may add, change and record consent.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>CRM settings reviewed; record scope chosen.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Add two contacts to one customer; the first is main; make the second main and confirm the first is no longer.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Record an agreement and a withdrawal on the same channel; the history shows both, newest first.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Try a phone such as 12345 and see the plain refusal.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screen at 1280 by 720 and at 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\"><strong>Common pitfalls.</strong> Typing a customer&#039;s phone onto the contact and expecting it to find the customer; the customer must be chosen. Treating a salesperson&#039;s wish to message as agreement: the record needs what the customer said.</p>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-2-leads\" class=\"doc-heading doc-h2\"><a href=\"#part-2-leads\" class=\"doc-heading-anchor\">Part 2. Leads</a></h2>\n<h3 id=\"1-what-a-lead-is-and-why-it-matters-commercially\" class=\"doc-heading doc-h3\"><a href=\"#1-what-a-lead-is-and-why-it-matters-commercially\" class=\"doc-heading-anchor\">1. What a lead is and why it matters commercially</a></h3>\n<p class=\"doc-p\">A lead is a person or business that may buy but has no customer card yet. Leads come from the web shop, a phone call, WhatsApp, a walk-in, a referral or a pasted list. Keeping them apart from customers means the customer list holds only people the business really sells to, while no enquiry is lost. <strong>Talk track:</strong> add a lead from a call in under a minute, show the score and the reasons behind it, set another aside with a reason, then turn one into a customer and show that the person is now the main contact on the new card and that the history says where the customer started.</p>\n<h3 id=\"2-prerequisites\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites\" class=\"doc-heading-anchor\">2. Prerequisites</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm leads: read, create, update, convert, import</em> and <em>read all</em>. The Administrator role has them.</li>\n<li>Lead sources and scoring rules (Settings and Configuration &gt; CRM). The first time the list is opened a starting set of sources is made (Web shop, Phone call, WhatsApp, Walk-in, Referral, Imported list). They belong to the company from then on.</li>\n<li>To make a new customer a person also needs <em>Customers: create</em>; without it they can only link a lead to an existing customer.</li>\n</ul>\n<h3 id=\"3-screens\" class=\"doc-heading doc-h3\"><a href=\"#3-screens\" class=\"doc-heading-anchor\">3. Screens</a></h3>\n<p class=\"doc-p\"><strong>Leads</strong> (<code class=\"doc-inline-code\">/admin/crm/leads</code>): figures over the whole list (all, new, qualified, nobody has taken), one-tap views (All, Mine, Nobody has taken, New, Qualified), search by name, business, phone, email or what they want, narrowing by state, source and owner, and a sort (newest first by default). Each row shows the person, how to reach them, source, what they want, the score and the state with the owner. Ticking leads shows <em>Take them</em> and <em>Leave with nobody</em>.</p>\n<p class=\"doc-p\"><strong>CRM settings &gt; Lead sources and Lead scoring</strong> (<code class=\"doc-inline-code\">/admin/settings/crm</code>): add a source, stop using one (it is no longer offered but old leads keep it), add a scoring rule, remove a rule.</p>\n<h3 id=\"4-fields\" class=\"doc-heading doc-h3\"><a href=\"#4-fields\" class=\"doc-heading-anchor\">4. Fields</a></h3>\n<div class=\"doc-table-wrapper\"><table class=\"doc-table\"><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td>Name</td><td>Required, up to 120 characters</td></tr><tr><td>Business</td><td>Optional. When the lead becomes a customer, the business name is the customer&#039;s name; without it the person&#039;s name is</td></tr><tr><td>Phone or WhatsApp number</td><td>Kenyan number or another country&#039;s starting with +; saved as +254...</td></tr><tr><td>Email</td><td>Saved in lower case</td></tr><tr><td>Source</td><td>One of the company&#039;s sources</td></tr><tr><td>What they want</td><td>Up to 300 characters</td></tr><tr><td>Notes</td><td>Up to 1,000 characters</td></tr><tr><td>Why not (setting aside)</td><td>Required</td></tr></tbody></table></div>\n<p class=\"doc-p\">A lead needs a phone number or an email address. A lead is refused when its phone or email is already held by another lead or by a customer, and the message names who holds it.</p>\n<h3 id=\"5-actions\" class=\"doc-heading doc-h3\"><a href=\"#5-actions\" class=\"doc-heading-anchor\">5. Actions</a></h3>\n<ol class=\"doc-ol\">\n<li><strong>Add a lead</strong>: Leads, Add a lead. <em>I will follow this one up</em> makes the person the owner at once.</li>\n<li><strong>Edit</strong>: changes the details and recalculates the score. If someone else saved first the screen says so.</li>\n<li><strong>Contacted, Qualified</strong>: move the lead along. <strong>Not a fit</strong> needs a reason. <strong>Reopen</strong> makes it new again.</li>\n<li><strong>Take them / Leave with nobody</strong>: tick leads and take them, or free them for anyone.</li>\n<li><strong>Paste a list</strong>: copy rows from a spreadsheet, one lead a line: name, phone, email, business, source, what they want. A first line naming the columns sets the order. The screen shows how many lines look right before anything is sent. The server reads the list again, takes what is good in chunks, and reports each line it could not take with the line number and the reason (a duplicate, an unknown source, no way to reach the person). One paste holds at most 5,000 leads.</li>\n<li><strong>Make a customer</strong>: choose <em>Make a new customer</em> or link to an existing customer. The customer is made first, then the lead names it. The lead&#039;s person is added as the customer&#039;s main contact and both the lead&#039;s and the customer&#039;s history record the step.</li>\n</ol>\n<h3 id=\"6-rules\" class=\"doc-heading doc-h3\"><a href=\"#6-rules\" class=\"doc-heading-anchor\">6. Rules</a></h3>\n<ul class=\"doc-ul\">\n<li>A lead converts once. A converted lead cannot be edited, set aside or reassigned; change the customer card instead.</li>\n<li>A converted lead is never matched to a customer by email or phone; the customer is chosen by id or created.</li>\n<li>If creating the customer is refused because its email is already a customer&#039;s, the message says so and offers linking to that customer.</li>\n<li>Scoring rules apply when a lead is added or changed. Changing a rule does not rescore leads that already exist.</li>\n<li>Under the <em>their own records</em> setting a person sees leads they own and leads nobody has taken. People with <em>Crm leads: read all</em> see every lead. <em>Their team&#039;s records</em> behaves like <em>every record</em> until teams are set up.</li>\n</ul>\n<h3 id=\"7-checklist\" class=\"doc-heading doc-h3\"><a href=\"#7-checklist\" class=\"doc-heading-anchor\">7. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Sources reviewed and renamed to the company&#039;s own words.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Scoring rules entered, or left empty on purpose.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Add a lead, add the same phone again and see the refusal naming the first lead.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Paste five lines with one wrong; the report names the line.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Convert a lead; open the customer and see the contact and the history.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-3-deals-pipelines-and-the-forecast\" class=\"doc-heading doc-h2\"><a href=\"#part-3-deals-pipelines-and-the-forecast\" class=\"doc-heading-anchor\">Part 3. Deals, pipelines and the forecast</a></h2>\n<h3 id=\"1-what-a-deal-is-and-why-it-matters-commercially\" class=\"doc-heading doc-h3\"><a href=\"#1-what-a-deal-is-and-why-it-matters-commercially\" class=\"doc-heading-anchor\">1. What a deal is and why it matters commercially</a></h3>\n<p class=\"doc-p\">A deal is something the business is trying to sell to a customer: a supply contract, a bulk order, a tender. It sits in a pipeline of steps the company defines (for example New, Contacted, Quoted, Negotiation), carries what the customer wants, and is won when an order exists or lost for a stated reason. This gives sales managers one honest list of what is coming, what it is worth, what has gone quiet and why deals are lost. <strong>Talk track:</strong> open a deal for a hotel with three products, raise a quote from it in one click, show the quote is the real quote of the Quotes module, then show that the deal cannot be marked won until that quote becomes an order, and that a lost deal cannot be closed without a reason.</p>\n<h3 id=\"2-prerequisites\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites\" class=\"doc-heading-anchor\">2. Prerequisites</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm opportunities: read, read all, create, update, close</em>; <em>Crm pipelines: manage</em> for setting up pipelines. Raising a quote also needs <em>Quotes: create</em>.</li>\n<li>The customer exists. A deal always names a customer card by id. A lead becomes a customer first (Part 2) and can open its deal in the same step.</li>\n<li>Pipelines (Settings and Configuration &gt; CRM). A starting pipeline called Sales is made the first time deals or settings are opened: New, Contacted, Quoted, Negotiation, then Won and Lost. Everything about it can be changed.</li>\n</ul>\n<h3 id=\"3-screens\" class=\"doc-heading doc-h3\"><a href=\"#3-screens\" class=\"doc-heading-anchor\">3. Screens</a></h3>\n<p class=\"doc-p\"><strong>Deals</strong> (<code class=\"doc-inline-code\">/admin/crm/opportunities</code>): figures (deals, expected value, gone quiet), a tile for every step of the chosen pipeline with its count and value (tap one to see those deals), a forecast of expected value by month, one-tap views (Open, Mine, Gone quiet, Won, Lost, Everything), search by deal or customer name, narrowing by pipeline, step and owner, and a sort. A row shows the deal and its customer, the step with its chance, expected value, expected close date, the quote with its state, and the owner. Ticking open deals shows <em>Take them</em> and <em>Leave with nobody</em>.</p>\n<p class=\"doc-p\"><strong>CRM settings &gt; Pipelines and Reasons a deal is lost</strong>: add a pipeline, make one the default, stop using one; add, rename, reorder and remove open steps; set the chance of each open step; add or stop using loss reasons.</p>\n<h3 id=\"4-fields\" class=\"doc-heading doc-h3\"><a href=\"#4-fields\" class=\"doc-heading-anchor\">4. Fields</a></h3>\n<div class=\"doc-table-wrapper\"><table class=\"doc-table\"><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td>Customer</td><td>Chosen from the customer list; cannot be changed after the deal is opened</td></tr><tr><td>Deal name</td><td>Required, up to 160 characters</td></tr><tr><td>Pipeline</td><td>The default pipeline unless another is chosen; cannot be changed afterwards</td></tr><tr><td>Expected value</td><td>An amount of 0 or more, optional</td></tr><tr><td>Expected to close</td><td>A real date, optional</td></tr><tr><td>Source, Competitor, Notes</td><td>Optional</td></tr><tr><td>Products</td><td>Up to 500; each a product, its own unit (blank means the unit stock is counted in) and a quantity above 0; a product appears once</td></tr><tr><td>Chance of a step (setting)</td><td>A whole number 0 to 100, or empty</td></tr><tr><td>Flag deals with no change for (setting)</td><td>A whole number of days, or empty for never</td></tr></tbody></table></div>\n<h3 id=\"5-actions\" class=\"doc-heading doc-h3\"><a href=\"#5-actions\" class=\"doc-heading-anchor\">5. Actions</a></h3>\n<ol class=\"doc-ol\">\n<li><strong>Open a deal</strong>: Deals, Open a deal. <em>I will work on this deal</em> makes the person its owner.</li>\n<li><strong>Edit</strong>: changes the name, value, date, source, competitor, notes and products. A won or lost deal is not edited.</li>\n<li><strong>Move</strong>: to another open step of the deal&#039;s own pipeline. Winning and losing are not moves.</li>\n<li><strong>Raise a quote</strong>: needs at least one product and <em>Quotes: create</em>. The quote is made by the Quotes module, priced from the catalogue, and the deal then points to it. A deal has one live quote; a cancelled quote can be replaced.</li>\n<li><strong>Mark won</strong>: offered once the deal&#039;s quote has become an order. The deal names that order and moves to the pipeline&#039;s won step.</li>\n<li><strong>Mark lost</strong>: needs one of the company&#039;s reasons and may carry a note.</li>\n<li><strong>Reopen</strong>: a lost deal goes back to the pipeline&#039;s first open step. A won deal stays won.</li>\n<li><strong>Take them / Leave with nobody</strong>: on ticked open deals.</li>\n</ol>\n<h3 id=\"6-rules\" class=\"doc-heading doc-h3\"><a href=\"#6-rules\" class=\"doc-heading-anchor\">6. Rules</a></h3>\n<ul class=\"doc-ul\">\n<li>A deal is won only when an order exists, and lost only with a reason; the database refuses anything else.</li>\n<li>Steps have no chances of ours. Until the company enters a chance for a step, the forecast shows the value of deals in that step as <em>not weighted</em>; only steps with a chance contribute to the weighted figure. Won counts as 100 and lost as 0.</li>\n<li>A step cannot be removed while deals are in it, and a pipeline always keeps at least one open step, a won step and a lost step.</li>\n<li>A deal is flagged <em>gone quiet</em> when it is open and has not changed for the company&#039;s number of days. With no number set nothing is flagged.</li>\n<li>The forecast counts open deals that have both a value and an expected close date.</li>\n<li>Under the <em>their own records</em> setting a person sees deals they own and deals nobody has taken; people with <em>Crm opportunities: read all</em> see every deal.</li>\n</ul>\n<h3 id=\"7-checklist\" class=\"doc-heading doc-h3\"><a href=\"#7-checklist\" class=\"doc-heading-anchor\">7. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Pipelines and steps renamed to the company&#039;s words; chances entered if the company wants a weighted forecast.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Loss reasons reviewed.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Open a deal with two products, raise its quote, and open the quote in Quotes.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Convert that quote to an order, then mark the deal won.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Mark another deal lost without a reason and see the refusal.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Decide the number of days after which a quiet deal is flagged, or leave it empty on purpose.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-4-cases\" class=\"doc-heading doc-h2\"><a href=\"#part-4-cases\" class=\"doc-heading-anchor\">Part 4. Cases</a></h2>\n<h3 id=\"1-what-a-case-is-and-why-it-matters-commercially\" class=\"doc-heading doc-h3\"><a href=\"#1-what-a-case-is-and-why-it-matters-commercially\" class=\"doc-heading-anchor\">1. What a case is and why it matters commercially</a></h3>\n<p class=\"doc-p\">A case is something a customer has raised with the business: a complaint, a question, damaged or missing goods, a wrong price, a late delivery, a payment query, a warranty claim. Each has a number, an owner, a queue, a priority and a state, and everything said about it is kept in order. Because the system is also the ERP, a case names the customer and the order it is about, and the return requests and credit notes that settle it are tied to it by id, so a complaint is never closed on a promise nobody can find. <strong>Talk track:</strong> open a case from a phone call about torn bags on an order, write what the driver said, put it on hold with a reason, resolve it as <em>Replaced</em>, close it, and open it again when the customer calls back to show the count of times it came back.</p>\n<h3 id=\"2-prerequisites\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites\" class=\"doc-heading-anchor\">2. Prerequisites</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm cases: read, read all, create, update, resolve</em>. Setting up types, priorities, resolutions and queues needs <em>Crm settings: manage</em>.</li>\n<li>The customer exists. A case always names the customer card by id. The order, if any, must be one of that customer&#039;s own.</li>\n<li>Numbering: cases take their numbers from a <em>Customer case</em> series (Settings and Configuration &gt; Numbering). It starts as CAS-YY- followed by eight digits and restarts each year; change it there.</li>\n</ul>\n<h3 id=\"3-screens\" class=\"doc-heading doc-h3\"><a href=\"#3-screens\" class=\"doc-heading-anchor\">3. Screens</a></h3>\n<p class=\"doc-p\"><strong>Cases</strong> (<code class=\"doc-inline-code\">/admin/crm/cases</code>): figures (all, nobody has taken, waiting for the customer, resolved but not closed), one-tap views (Being worked, Mine, Nobody has taken, Waiting for the customer, Resolved, Everything), search by number, subject or customer name, narrowing by state, type, queue, priority, customer and owner, and a sort (newest first by default, or most urgent first). Cases of high priority that are still being worked are marked. Clicking a case&#039;s subject opens its panel: details, what was said (newest first, with a switch to oldest first), a box to write, the steps (move, hand to another queue) and the returns and credit notes tied to it.</p>\n<p class=\"doc-p\"><strong>CRM settings &gt; What cases are about, How cases end, Priorities, Queues</strong>: add, stop using or bring back each, choose the usual priority and queue, and name the staff who work a queue.</p>\n<h3 id=\"4-fields\" class=\"doc-heading doc-h3\"><a href=\"#4-fields\" class=\"doc-heading-anchor\">4. Fields</a></h3>\n<div class=\"doc-table-wrapper\"><table class=\"doc-table\"><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody><tr><td>Customer</td><td>Chosen from the customer list; cannot be changed afterwards</td></tr><tr><td>Contact</td><td>One of that customer&#039;s contacts, optional</td></tr><tr><td>Order it is about</td><td>One of that customer&#039;s orders, optional; needed to tie returns and credit notes</td></tr><tr><td>How they got in touch</td><td>Phone call, WhatsApp, SMS, Email, Web shop, Walk-in, Raised by staff, Raised by the system</td></tr><tr><td>About</td><td>A case type in use</td></tr><tr><td>Priority</td><td>In use; the company&#039;s usual priority when left empty</td></tr><tr><td>Queue</td><td>In use; the company&#039;s usual queue when left empty</td></tr><tr><td>Subject</td><td>Required, up to 200 characters</td></tr><tr><td>What happened</td><td>Up to 4,000 characters</td></tr><tr><td>Why on hold</td><td>Required to put a case on hold</td></tr><tr><td>How it was resolved</td><td>A resolution in use; required to resolve</td></tr></tbody></table></div>\n<h3 id=\"5-actions\" class=\"doc-heading doc-h3\"><a href=\"#5-actions\" class=\"doc-heading-anchor\">5. Actions</a></h3>\n<ol class=\"doc-ol\">\n<li><strong>Open a case</strong>: Cases, Open a case. <em>I will deal with this one</em> opens it already taken.</li>\n<li><strong>Write on the case</strong>: choose whether it is from the customer, to the customer or a note for staff, add the words. A message from the customer on a case that waits for the customer puts it back to open.</li>\n<li><strong>Move the case</strong>: new, open, waiting for the customer, waiting for us, on hold, resolved, closed. Only the moves the panel shows are allowed.</li>\n<li><strong>Resolve, close, open again</strong>: need <em>Crm cases: resolve</em>. A case is closed only after it is resolved. Opening a resolved or closed case again clears how it ended and adds one to the count shown on the list.</li>\n<li><strong>Take them / Leave with nobody</strong>: tick cases. When a queue has named people, only they can take its cases.</li>\n<li><strong>Hand to a queue</strong>: the owner is kept only if they work in the new queue (or it has no named people).</li>\n<li><strong>Tie to this case</strong>: the return requests and credit notes on the case&#039;s order are listed; tying one records it on the case and its history.</li>\n</ol>\n<h3 id=\"6-rules\" class=\"doc-heading doc-h3\"><a href=\"#6-rules\" class=\"doc-heading-anchor\">6. Rules</a></h3>\n<ul class=\"doc-ul\">\n<li>A case is never deleted. Resolved needs a resolution, on hold needs a reason, closed needs the time it closed; the database refuses anything else.</li>\n<li>What was said on a case is only added to; it cannot be edited or removed.</li>\n<li>A case about an order must be about that customer&#039;s own order, whatever number was typed.</li>\n<li>Returns and credit notes are started from the order, as before, and tied here by id. Money and goods are never settled by a note.</li>\n<li>Starting lists (types, resolutions, priorities Low, Normal and High, and a General queue) are made the first time they are read and belong to the company from then on. There are no response or resolution times yet; those arrive with the SLA module.</li>\n<li>Under the <em>their own records</em> setting a person sees cases they own and cases nobody has taken; people with <em>Crm cases: read all</em> see every case.</li>\n<li>Not yet built: requiring a manager&#039;s approval to close a case, and replies sent to the customer from the case; both arrive with the approval and inbox work.</li>\n</ul>\n<h3 id=\"7-checklist\" class=\"doc-heading doc-h3\"><a href=\"#7-checklist\" class=\"doc-heading-anchor\">7. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Case types, resolutions, priorities and queues renamed to the company&#039;s words.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Named people added to any queue that should be worked only by them.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Open a case with an order, tie a return request to it from the panel.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Try to resolve without a resolution and to hold without a reason; see the refusals.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Close, open again, and see the count on the list.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-5-service-times\" class=\"doc-heading doc-h2\"><a href=\"#part-5-service-times\" class=\"doc-heading-anchor\">Part 5. Service times</a></h2>\n<h3 id=\"1-what-it-is-and-why-it-matters-commercially\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is-and-why-it-matters-commercially\" class=\"doc-heading-anchor\">1. What it is and why it matters commercially</a></h3>\n<p class=\"doc-p\">A service time is a promise about a case: the customer is answered within so many working minutes, and the case is resolved within so many. The system counts those minutes against the company&#039;s own working calendar, stops the count when the case is waiting for the customer, warns before time runs out, records the breach with its time, and escalates in steps the company chose. Managers see how often promises were kept. <strong>Talk track:</strong> set a calendar of weekday office hours with Christmas as a holiday, give High priority a 15-minute first reply and a 4-hour resolution, open a High case on Friday afternoon, and show that the count carries over the weekend; put it waiting for the customer and show the clock stops; show the report.</p>\n<h3 id=\"2-prerequisites\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites\" class=\"doc-heading-anchor\">2. Prerequisites</a></h3>\n<ul class=\"doc-ul\">\n<li>Permission <em>Crm sla: manage</em> for the set-up; <em>Crm cases: read all</em> for the report (Cases &gt; Service times).</li>\n<li>No hours or times of ours ship. Until a calendar, a policy and at least one time are entered, cases carry no service clock and nothing is counted or escalated.</li>\n<li>The working hours are counted in the business time zone (Settings and Configuration &gt; Business time).</li>\n</ul>\n<h3 id=\"3-set-up-settings-and-configuration-crm-service-times\" class=\"doc-heading doc-h3\"><a href=\"#3-set-up-settings-and-configuration-crm-service-times\" class=\"doc-heading-anchor\">3. Set-up (Settings and Configuration &gt; CRM &gt; Service times)</a></h3>\n<ol class=\"doc-ol\">\n<li><strong>Calendars</strong>: add one; the first becomes the usual. For each weekday open or close it and give the hours; mark a team that never closes as <em>every hour counts</em>; add holidays.</li>\n<li><strong>CRM settings</strong>: choose which states stop the clock: waiting for the customer (on), on hold (on), waiting for us (off).</li>\n<li><strong>Policies</strong>: a name, the calendar its times are counted in, and optionally a priority and a case type it is only for. A policy that names more wins over one that names fewer; then the lower order number.</li>\n<li><strong>Times</strong>: on each policy set <em>First reply to the customer</em> and/or <em>Resolution</em> in working minutes, and optionally the percentage at which to warn.</li>\n<li><strong>When a time is missed</strong>: add steps at 100 per cent or more of a time: mark the case as escalated, raise its priority (never lowers it), or hand it to another queue.</li>\n</ol>\n<h3 id=\"4-how-the-clocks-behave\" class=\"doc-heading doc-h3\"><a href=\"#4-how-the-clocks-behave\" class=\"doc-heading-anchor\">4. How the clocks behave</a></h3>\n<ul class=\"doc-ul\">\n<li>A case gets its clocks when it is opened, from the policy that matches it then. A later change to a policy, or to the case&#039;s priority, does not move a promise already made.</li>\n<li><em>First reply</em> ends when something is written <em>to the customer</em> on the case. Resolving a case ends both clocks.</li>\n<li>A clock stops in the states chosen above and starts again when the case moves out of them. The customer replying on a case waiting for them puts it back to work and restarts the clock.</li>\n<li>Opening a resolved or closed case again starts the resolution clock over (the first reply stays met). The case panel shows how many times.</li>\n<li>A sweep runs every minute. It warns once, records the breach once, and applies each escalation step once, in order. Everything is written to an append-only record of the case&#039;s clocks with its time, and to the customer&#039;s history.</li>\n<li>The case list shows each clock as a mark (running, nearly up, up, stopped, met); two quick views show cases whose time is nearly used or up. The case panel shows minutes used, the due time and any escalation.</li>\n</ul>\n<h3 id=\"5-report\" class=\"doc-heading doc-h3\"><a href=\"#5-report\" class=\"doc-heading-anchor\">5. Report</a></h3>\n<p class=\"doc-p\"><em>Cases &gt; Service times</em> shows, for clocks begun in a chosen period (the last 30 days by default): how many were promised, kept in time, met late, up and not met, still running, and the average working minutes taken, by kind of time and by queue.</p>\n<h3 id=\"6-rules-and-not-yet-built\" class=\"doc-heading doc-h3\"><a href=\"#6-rules-and-not-yet-built\" class=\"doc-heading-anchor\">6. Rules and not yet built</a></h3>\n<ul class=\"doc-ul\">\n<li>A policy cannot use a calendar that is stopped, and a calendar a policy in use counts on cannot be stopped.</li>\n<li>Escalation steps can only hang on a time the policy has set; removing a time removes its steps.</li>\n<li>Not built yet: emailed or texted alerts when a time is nearly up or missed (they will be editable email templates), customer service contracts with included hours (entitlements), and re-matching a policy when a case&#039;s priority changes.</li>\n</ul>\n<h3 id=\"7-checklist\" class=\"doc-heading doc-h3\"><a href=\"#7-checklist\" class=\"doc-heading-anchor\">7. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Calendar hours entered and holidays added.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Policies and times entered, with warning shares.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Escalation steps reviewed; the queue named in a step has people who work it.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Open a case under a policy; see its marks; put it waiting for the customer and see the clock stop.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the report and the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-6-the-shared-inbox-texts-and-email\" class=\"doc-heading doc-h2\"><a href=\"#part-6-the-shared-inbox-texts-and-email\" class=\"doc-heading-anchor\">Part 6. The shared inbox (texts and email)</a></h2>\n<h3 id=\"1-what-it-is-and-why-it-matters-commercially\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is-and-why-it-matters-commercially\" class=\"doc-heading-anchor\">1. What it is and why it matters commercially</a></h3>\n<p class=\"doc-p\">Customers write by text and email, and the business answers from one place. Each person on each channel is one thread; a thread can be attached to a customer, turned into a case or a lead, and answered without leaving the screen. What the customer wrote and what was sent back are kept in order. The team never needs a second phone or a shared mailbox. <strong>Talk track:</strong> a customer texts &quot;are my bags ready?&quot;; it appears in the inbox; the agent attaches it to the customer, opens a case from it, replies, and the case&#039;s first-reply clock is met by that reply.</p>\n<h3 id=\"2-prerequisites\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites\" class=\"doc-heading-anchor\">2. Prerequisites</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm inbox: read, read all, reply</em>; <em>Crm channels: manage</em> to make the incoming addresses. Opening a case or a lead from a thread also needs <em>Crm cases: create</em> or <em>Crm leads: create</em>.</li>\n<li><strong>Texts out</strong> go through the default connection in Settings and Configuration &gt; SMS Providers. Without one, a reply is refused with that message and kept as not sent.</li>\n<li><strong>Mail out</strong> goes through the system&#039;s mail server, in the wording of the editable template <em>A reply from the inbox</em> (Settings and Configuration &gt; Email &gt; Templates, group <em>Customer service</em>).</li>\n<li><strong>Incoming</strong>: in Settings and Configuration &gt; CRM, <em>Where incoming messages are posted</em>, make an address for SMS and one for email. The address holds a secret and is shown once; give it to the provider as the place incoming messages are posted. Making a new address stops the old one; an address can be stopped and used again.</li>\n</ul>\n<h3 id=\"3-how-a-message-is-taken-in\" class=\"doc-heading doc-h3\"><a href=\"#3-how-a-message-is-taken-in\" class=\"doc-heading-anchor\">3. How a message is taken in</a></h3>\n<ul class=\"doc-ul\">\n<li>The provider posts the message to the secret address. The post is written down as it came, with the secret replaced. A wrong or stopped secret gets the same plain &quot;not found&quot; as an unknown address.</li>\n<li>A message with a provider id that was already taken is kept once, however often it is posted.</li>\n<li>The thread is found or made by channel and address (a phone number in international form, an email in lower case). <strong>A thread is never attached to a customer by guessing from a number or address.</strong> A person attaches it, choosing the customer.</li>\n<li>A thread with a case writes what the customer says onto the case too, so the case&#039;s history and service clock see it; a closed case does not take new words.</li>\n</ul>\n<h3 id=\"4-screens-and-actions\" class=\"doc-heading doc-h3\"><a href=\"#4-screens-and-actions\" class=\"doc-heading-anchor\">4. Screens and actions</a></h3>\n<p class=\"doc-p\"><strong>Inbox</strong> (<code class=\"doc-inline-code\">/admin/crm/inbox</code>): figures (conversations, unread, nobody has taken, not attached), one-tap views (Open, Unread, Mine, Nobody has taken, Not attached to a customer, Closed), search by name, number, address or subject, and narrowing by channel and state. Opening a thread marks it read.</p>\n<p class=\"doc-p\">In a thread: the messages (newest first, with a switch to oldest first), a reply box, <em>Attach to</em> a customer, <em>Take it</em> or leave it with nobody, <em>Close it</em> or open it again, <em>Make a lead</em> (a thread not attached to a customer), and <em>Open a case</em> (a thread attached to one). Ticking threads in the list allows taking or releasing several at once.</p>\n<h3 id=\"5-rules\" class=\"doc-heading doc-h3\"><a href=\"#5-rules\" class=\"doc-heading-anchor\">5. Rules</a></h3>\n<ul class=\"doc-ul\">\n<li><strong>Answering someone who wrote to you is always allowed</strong>, unless they asked you to stop.</li>\n<li><strong>Writing first</strong> (a thread started from a contact) needs the customer&#039;s recorded agreement on that channel and keeps out of the company&#039;s quiet hours; otherwise it is refused with the reason.</li>\n<li>A text that is only STOP (or UNSUBSCRIBE, CANCEL, END, QUIT) shuts the thread: nothing is sent to it, and the attached customer&#039;s agreement is withdrawn in the history. START, UNSTOP or YES opens it again and records the agreement.</li>\n<li>A send that fails is kept as <em>not sent</em> with a plain reason; the provider&#039;s own words and keys are never shown.</li>\n<li>A lead made from a thread refuses a phone number or email that a lead or customer already holds, and names who holds it.</li>\n<li>Messages are only added to; the words of a message are never changed. Only the delivery state of a message we sent is updated.</li>\n<li>Not built yet: WhatsApp, web chat, Telegram, Messenger and Instagram (next parts), delivery receipts from the SMS provider, attachments, and snoozing a thread.</li>\n</ul>\n<h3 id=\"6-checklist\" class=\"doc-heading doc-h3\"><a href=\"#6-checklist\" class=\"doc-heading-anchor\">6. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>An SMS provider is connected and tested; incoming addresses are made and given to the provider.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>The email template <em>A reply from the inbox</em> is read and edited if wanted.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Post a test message to the address; see it arrive; post it again and see it kept once.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Attach it, open a case, reply, and see the first-reply clock met.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Send STOP from a test number and see replies refused.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-7-whatsapp\" class=\"doc-heading doc-h2\"><a href=\"#part-7-whatsapp\" class=\"doc-heading-anchor\">Part 7. WhatsApp</a></h2>\n<h3 id=\"1-what-it-is-and-why-it-matters-commercially\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is-and-why-it-matters-commercially\" class=\"doc-heading-anchor\">1. What it is and why it matters commercially</a></h3>\n<p class=\"doc-p\">Customers in Kenya already talk to businesses on WhatsApp. This connects the business&#039;s own WhatsApp Business number, through Meta&#039;s WhatsApp Cloud API, to the shared inbox (Part 6): customers&#039; messages arrive in the same list as texts and emails, replies go from the same box, and what is said is written onto the customer&#039;s case. <strong>Talk track:</strong> a customer sends a photo of torn bags on WhatsApp; it lands in the inbox with the picture; the agent attaches the customer, opens a case, and replies within the day with free words; two days later the agent follows up with an approved template.</p>\n<h3 id=\"2-prerequisites-and-set-up-once-with-meta\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites-and-set-up-once-with-meta\" class=\"doc-heading-anchor\">2. Prerequisites and set-up (once, with Meta)</a></h3>\n<ol class=\"doc-ol\">\n<li>A Meta Business account with a WhatsApp Business Account and a phone number added to it (Meta&#039;s own WhatsApp Manager). Meta decides whether a number is verified and what it may send; the business owns that relationship.</li>\n<li>In Meta for Developers: an app with the WhatsApp product, a <strong>permanent access token</strong> (a system user&#039;s token) with permission to send messages and manage templates, and the app&#039;s <strong>app secret</strong>.</li>\n<li>In Settings and Configuration &gt; CRM &gt; WhatsApp: enter a name, the <strong>phone number id</strong>, the <strong>business account id</strong>, the API version (v21.0 unless told otherwise), the access token and the app secret, and save. The screen then shows a <strong>verification token once</strong>; copy it.</li>\n<li>In Meta, set the webhook callback address to the address shown under WhatsApp (it ends <code class=\"doc-inline-code\">/api/crm/whatsapp/</code> and an id) with that verification token, and subscribe to the <em>messages</em> field. Meta checks the address; the system answers only to the right token.</li>\n<li>Press <strong>Test the connection</strong>: it asks Meta who the number is and sends nothing.</li>\n<li>Write message templates in Meta; press <strong>Fetch from WhatsApp</strong> to bring them across with their approval state.</li>\n</ol>\n<ul class=\"doc-ul\">\n<li>Permission: <em>Crm channels: manage</em> for the set-up; <em>Crm inbox: reply</em> to answer.</li>\n</ul>\n<h3 id=\"3-how-it-behaves\" class=\"doc-heading doc-h3\"><a href=\"#3-how-it-behaves\" class=\"doc-heading-anchor\">3. How it behaves</a></h3>\n<ul class=\"doc-ul\">\n<li><strong>Incoming</strong>: Meta posts each message signed with the app secret. A post whose signature does not match, or for another number, or for a stopped connection, is refused with a plain 404. A message posted twice is kept once. Text, button replies and picture captions arrive as words; a picture is fetched from Meta (from Meta&#039;s own addresses only), kept through the media module as a private file, and the message is marked with how many pictures are kept (showing the picture itself in the thread arrives with the media viewer); voice notes, documents, videos and the like arrive as a line saying what was sent (the media module takes pictures only today).</li>\n<li><strong>Delivery reports</strong> move a message we sent from sent to delivered to read, or to failed with the reason in plain words. A late report never takes a message back.</li>\n<li><strong>Outgoing within 24 hours of the customer&#039;s last message</strong>: free words. This is Meta&#039;s rule, not ours.</li>\n<li><strong>Outside 24 hours, or to someone who has never written</strong>: only an <strong>approved template</strong>. The reply box then asks for the template and its values, shows the words as they will read, and refuses a template that is not approved or has a value missing. A template message is saved as the words that went.</li>\n<li>STOP (and START) work as on text messages: the thread closes, and the customer&#039;s agreement is withdrawn or recorded.</li>\n<li>A refusal from Meta (a wrong token, a number not allowed in test mode, a template that does not exist, too fast) becomes a sentence the agent can act on; Meta&#039;s own wording, the token and the secret are never shown or logged.</li>\n</ul>\n<h3 id=\"4-security\" class=\"doc-heading doc-h3\"><a href=\"#4-security\" class=\"doc-heading-anchor\">4. Security</a></h3>\n<ul class=\"doc-ul\">\n<li>The access token, the app secret and the verification token are sealed with the same key as every other credential, opened only where a call is made, and never returned by a screen, a view or a log. Changing a credential clears the last test.</li>\n<li>Only Meta&#039;s fixed address is called, with a time limit and no redirects. A picture&#039;s address must be one of Meta&#039;s own hosts over https, and is size-limited.</li>\n<li>Making a new verification token stops the old one.</li>\n</ul>\n<h3 id=\"5-not-built-yet\" class=\"doc-heading doc-h3\"><a href=\"#5-not-built-yet\" class=\"doc-heading-anchor\">5. Not built yet</a></h3>\n<ul class=\"doc-ul\">\n<li>Voice notes, documents, videos and locations are not kept (they are shown as a line); the media module takes pictures only and would be extended first.</li>\n<li>Sending pictures or documents to customers, interactive buttons and lists, and a number-quality display.</li>\n<li>A live exercise against Meta: the behaviour is checked against a fake of Meta&#039;s API that follows its documentation; the first real send should be made to a number the business owns.</li>\n</ul>\n<h3 id=\"6-checklist\" class=\"doc-heading doc-h3\"><a href=\"#6-checklist\" class=\"doc-heading-anchor\">6. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Meta set-up done; the connection saved; the verification token copied and used; the address verified by Meta.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Test the connection; fetch the templates.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Send a message to the number from a phone; see it in the Inbox.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Reply inside 24 hours; see it delivered and read on the phone.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Reply to an old thread: the box asks for an approved message.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-8-telegram-messenger-instagram-and-the-chat-box-on-the-shop\" class=\"doc-heading doc-h2\"><a href=\"#part-8-telegram-messenger-instagram-and-the-chat-box-on-the-shop\" class=\"doc-heading-anchor\">Part 8. Telegram, Messenger, Instagram and the chat box on the shop</a></h2>\n<h3 id=\"1-what-it-is\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is\" class=\"doc-heading-anchor\">1. What it is</a></h3>\n<p class=\"doc-p\">The same shared inbox (Part 6) takes four more channels, so customers can reach the business where they already are: <strong>Telegram</strong> (a bot), <strong>Facebook Messenger</strong> (the business&#039;s Page), <strong>Instagram</strong> direct messages (the professional account) and a <strong>chat box on the web shop</strong>. Each message becomes a thread; threads are attached to customers, turned into cases or leads, and answered from the same reply box. <strong>Talk track:</strong> a shopper asks about rice in the chat box on the shop; the agent sees it in the Inbox within seconds and answers; the shopper&#039;s box shows the answer without reloading.</p>\n<h3 id=\"2-set-up-settings-and-configuration-crm\" class=\"doc-heading doc-h3\"><a href=\"#2-set-up-settings-and-configuration-crm\" class=\"doc-heading-anchor\">2. Set-up (Settings and Configuration &gt; CRM)</a></h3>\n<ul class=\"doc-ul\">\n<li>Permission <em>Crm channels: manage</em>.</li>\n<li><strong>Telegram</strong>: make a bot with BotFather and paste its token. Save; a secret is shown once. Press <em>Tell Telegram where to post</em>: it registers the shop&#039;s public web address (Company set-up) with that secret. The address must be https.</li>\n<li><strong>Messenger</strong> and <strong>Instagram</strong>: enter the Page id (or Instagram account id), the API version, an access token and the app secret from Meta; save; copy the verification token shown once; in Meta, set the webhook to the address shown and subscribe to messages; press <em>Test</em>.</li>\n<li><strong>Chat box</strong>: in the CRM settings tick <em>Show visitors a chat box</em> and optionally write the words above it. It is off until switched on.</li>\n<li>Each connection can be tested (nothing is sent), stopped and started, and given a new token (the old stops working). Tokens and secrets are sealed and never shown again.</li>\n</ul>\n<h3 id=\"3-rules\" class=\"doc-heading doc-h3\"><a href=\"#3-rules\" class=\"doc-heading-anchor\">3. Rules</a></h3>\n<ul class=\"doc-ul\">\n<li>Messages are trusted only with the provider&#039;s proof: Telegram&#039;s secret header, or Meta&#039;s signature made with the app secret. Anything else, for an unknown or stopped connection, gets the same plain 404. A message posted twice is kept once.</li>\n<li><strong>The person writes first</strong> on these channels; the business can only answer. Telegram has no time limit. <strong>Messenger and Instagram</strong> allow a reply for 24 hours after the customer&#039;s last message (Meta&#039;s rule); after that the reply box says so.</li>\n<li>Telegram groups and channels are ignored; only private chats are customers.</li>\n<li>A provider&#039;s refusal becomes a plain sentence (a blocked bot, a bad token, too fast); the provider&#039;s own words and tokens are never shown.</li>\n<li><strong>Chat box</strong>: a visitor holds a token only the server can make, so nobody can read another visitor&#039;s thread. It is limited by address and size, ignores a post that fills the hidden field, and shows only the visitor&#039;s own thread. A visitor is <strong>not</strong> attached to a customer by the box; an agent attaches the thread by choosing the customer.</li>\n<li>Pictures and files on Telegram, Messenger and Instagram arrive as a line saying what was sent; they are not kept yet.</li>\n</ul>\n<h3 id=\"4-not-built-yet\" class=\"doc-heading doc-h3\"><a href=\"#4-not-built-yet\" class=\"doc-heading-anchor\">4. Not built yet</a></h3>\n<ul class=\"doc-ul\">\n<li>Telegram, Messenger and Instagram pictures kept through the media module; Messenger&#039;s one-time notification and Meta&#039;s human-agent tag for replies after 24 hours.</li>\n<li>Attaching a signed-in shopper&#039;s chat to their customer card automatically.</li>\n<li>A live exercise against each provider; behaviour is checked against fakes that follow their documentation.</li>\n</ul>\n<h3 id=\"5-checklist\" class=\"doc-heading doc-h3\"><a href=\"#5-checklist\" class=\"doc-heading-anchor\">5. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Each channel the business uses is connected and tested.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Send a message from a phone to each; see it in the Inbox; answer it.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Switch on the chat box; write from the shop on a phone and a computer; answer from the Inbox.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Try Messenger after 24 hours and see the plain refusal.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-9-activities-and-my-day\" class=\"doc-heading doc-h2\"><a href=\"#part-9-activities-and-my-day\" class=\"doc-heading-anchor\">Part 9. Activities and My day</a></h2>\n<h3 id=\"1-what-it-is\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is\" class=\"doc-heading-anchor\">1. What it is</a></h3>\n<p class=\"doc-p\">An activity is something a person has to do: a task, a call, a meeting or a follow-up, for a customer or about a lead, a deal or a case. <strong>My day</strong> lists a person&#039;s activities soonest first, with what is overdue called out, so nothing promised to a customer is forgotten. Companies can have follow-ups made automatically when something happens, such as three days after a quote is raised. <strong>Talk track:</strong> raise a quote for a hotel; three days later a follow-up call appears in the salesperson&#039;s My day; they do it, write what came of it, and a monthly check-in call makes the next one by itself.</p>\n<h3 id=\"2-prerequisites-and-set-up\" class=\"doc-heading doc-h3\"><a href=\"#2-prerequisites-and-set-up\" class=\"doc-heading-anchor\">2. Prerequisites and set-up</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm activities: read, create, update</em>. <em>Crm activities: read all</em> lets a manager see everyone&#039;s activities, give work to other people (staff accounts only) and finish or move anyone&#039;s. Without it a person sees and changes only their own.</li>\n<li>Optional: in Settings and Configuration &gt; CRM &gt; <em>Follow-ups made for you</em>, add rules. Each names when it happens (a quote is raised for a deal, a lead becomes a customer, a case is resolved), the kind of activity, what it says and how many days after it is due. <strong>No rule ships.</strong> The activity is made for the person who owns the deal, lead or case, or for whoever did it.</li>\n</ul>\n<h3 id=\"3-screens-and-actions\" class=\"doc-heading doc-h3\"><a href=\"#3-screens-and-actions\" class=\"doc-heading-anchor\">3. Screens and actions</a></h3>\n<p class=\"doc-p\"><strong>My day</strong> (<code class=\"doc-inline-code\">/admin/crm/my-day</code>): figures for overdue, today, the next seven days and no day; the next seven days one by one; one-tap views (Everything open, Overdue, Today, Next 7 days, No day, Finished); search; narrowing by kind and customer (and whose, for managers).</p>\n<ul class=\"doc-ul\">\n<li><strong>Add an activity</strong>: kind, what to do, day, an optional time, how long it takes, optional repeat in days and notes. From a lead, a deal or a case, <em>Follow up</em> (<em>Add a follow-up</em> on a case) opens the same form already tied to it.</li>\n<li><strong>Done</strong>: with what came of it (optional). If it repeats, the next one is made at once, the chosen number of days after the day it was due, and never in the past.</li>\n<li><strong>Move</strong>: a new day and time. <strong>Change</strong>: the details. <strong>Cancel</strong>: an activity no longer needed.</li>\n</ul>\n<h3 id=\"4-rules\" class=\"doc-heading doc-h3\"><a href=\"#4-rules\" class=\"doc-heading-anchor\">4. Rules</a></h3>\n<ul class=\"doc-ul\">\n<li>An activity is about at most one lead, one deal or one case, and the customer is taken from it. A lead, deal, case or customer of another company is refused.</li>\n<li>A time needs a day; a repeat needs a day to count from; a finished activity is not changed.</li>\n<li>Days and times are in the business time zone. An activity with a time earlier today than now counts as overdue.</li>\n<li>Creating an activity for a customer, and finishing one, are written to that customer&#039;s history.</li>\n<li>If a follow-up rule cannot be applied it is written to the log and what happened (the quote, the conversion, the resolution) goes ahead.</li>\n<li>Not built yet: reminders sent by email, text or WhatsApp before an activity falls due (they would be editable templates), a calendar grid, and importing activities.</li>\n</ul>\n<h3 id=\"5-checklist\" class=\"doc-heading doc-h3\"><a href=\"#5-checklist\" class=\"doc-heading-anchor\">5. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Roles reviewed: who may see everyone&#039;s activities.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Any follow-up rules entered in the words the business uses.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Add a call with a repeat; finish it; see the next one.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Raise a quote under a rule and find the follow-up in My day.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-10-surveys-and-assessments\" class=\"doc-heading doc-h2\"><a href=\"#part-10-surveys-and-assessments\" class=\"doc-heading-anchor\">Part 10. Surveys and assessments</a></h2>\n<h3 id=\"1-what-it-is\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is\" class=\"doc-heading-anchor\">1. What it is</a></h3>\n<p class=\"doc-p\">Two kinds of question sets, written by the company: a <strong>survey</strong> a customer answers on a page of their own (satisfaction, net promoter), and an <strong>assessment</strong> a staff member fills in about a customer or a lead (a needs check, a site visit, a credit review). Scores are worked out from the company&#039;s own points. A poor survey answer can open a case by itself. <strong>Talk track:</strong> a case is resolved and the customer gets a text with a short survey; they answer on their phone with no sign-in; a score of 2 out of 5 opens a &quot;Feedback&quot; case so someone calls back the same day; the manager reads the net promoter score and the share of surveys answered.</p>\n<h3 id=\"2-set-up-settings-and-configuration-crm-surveys-and-assessments\" class=\"doc-heading doc-h3\"><a href=\"#2-set-up-settings-and-configuration-crm-surveys-and-assessments\" class=\"doc-heading-anchor\">2. Set-up (Settings and Configuration &gt; CRM &gt; Surveys and assessments)</a></h3>\n<ul class=\"doc-ul\">\n<li>Permission <em>Crm surveys: manage</em> to write sets of questions; <em>send</em> to send a survey; <em>assess</em> to fill in an assessment; <em>read</em> to see the answers (Cases &gt; Feedback). <strong>No question set ships.</strong></li>\n<li>Each set has a <strong>kind</strong> (fixed once saved), a name, words before the questions, and its questions. A question is a rating from 1 to 5, a score from 0 to 10, yes or no, one of a list, or written words. Each question can be required and says how much it counts (0 for a question that is not scored). A choice lists its options with the share of the points each is worth (for example Great=100, Fine=50, Poor=0).</li>\n<li>A <strong>survey</strong> also has: the words sent with the link (they must contain <code class=\"doc-inline-code\">{link}</code>), how many days a link lasts (empty for always), the score at or below which a case is opened (empty for never), and whether it is sent by itself when a case is resolved. An <strong>assessment</strong> has an optional <strong>pass mark</strong>.</li>\n<li>For texts and emails, the business&#039;s public web address (Company set-up) must be an https address, so the link works. A text goes through the default connection in SMS Providers. An email uses the editable template <em>A survey for a customer</em> (Settings and Configuration &gt; Email &gt; Templates, group <em>Customer service</em>).</li>\n</ul>\n<h3 id=\"3-how-it-behaves\" class=\"doc-heading doc-h3\"><a href=\"#3-how-it-behaves\" class=\"doc-heading-anchor\">3. How it behaves</a></h3>\n<ul class=\"doc-ul\">\n<li><strong>Send a survey</strong> (Feedback &gt; Send a survey): choose the survey, the customer, optionally one of their contacts, and how: a text, an email, or <em>Give the link myself</em> (the link is shown once, for handing over by other means). A text or email goes only to a customer who has agreed to that channel, to the number or address on their own record (or the chosen contact&#039;s), outside the quiet hours, and never to someone who said STOP. Otherwise the screen says why.</li>\n<li>The questions are <strong>copied into the invitation</strong>, so changing the set later never changes what a customer was asked.</li>\n<li>The customer opens the link, answers, and sees a plain thank-you. The link works once. A wrong, answered or stale link says so in a sentence. Points and weights are never sent to the customer&#039;s browser.</li>\n<li>Answers are checked on the server against the questions that were sent: a required question must be answered, a rating must be 1 to 5, a choice must be one of its options.</li>\n<li><strong>Score</strong>: the share of the points earned, weighted by what each question counts. The first 0-to-10 answer is the net promoter answer. A score at or below the set&#039;s alert level opens a case for the customer (type <em>Feedback</em> when the company has one, with the customer&#039;s words) and writes to the customer&#039;s history.</li>\n<li><strong>Assessments</strong> (Feedback &gt; Fill in an assessment): about a customer or a lead; the score and the pass or not-pass are kept with the answers.</li>\n<li>Answers are only added to; they cannot be edited or deleted.</li>\n<li><strong>Figures</strong> over everything the filters match: answers, average score, net promoter score (promoters 9 to 10 less detractors 0 to 6, from -100 to 100), the share of surveys sent that were answered, and low scores.</li>\n</ul>\n<h3 id=\"4-not-built-yet\" class=\"doc-heading doc-h3\"><a href=\"#4-not-built-yet\" class=\"doc-heading-anchor\">4. Not built yet</a></h3>\n<ul class=\"doc-ul\">\n<li>Reminders to customers who have not answered, and a survey after an order is delivered (only <em>a case is resolved</em> triggers one today).</li>\n<li>Assessments filled in offline on a phone in the field, and attaching documents or photographs to an assessment.</li>\n<li>Reports by agent or by queue.</li>\n</ul>\n<h3 id=\"5-checklist\" class=\"doc-heading doc-h3\"><a href=\"#5-checklist\" class=\"doc-heading-anchor\">5. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Public web address set; SMS provider connected; the survey email template read.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>A satisfaction survey written, with the link words, alert level and link life chosen on purpose.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Send one to a customer who agreed to texts; answer it on a phone; see it listed and in the customer&#039;s history.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Answer with a score under the alert level and find the case it opened.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Fill in an assessment for a lead and see the pass mark applied.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-11-the-knowledge-base-and-the-public-help-articles\" class=\"doc-heading doc-h2\"><a href=\"#part-11-the-knowledge-base-and-the-public-help-articles\" class=\"doc-heading-anchor\">Part 11. The knowledge base and the public help articles</a></h2>\n<h3 id=\"1-what-it-is\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is\" class=\"doc-heading-anchor\">1. What it is</a></h3>\n<p class=\"doc-p\">A library of help the company writes once and uses everywhere: staff-only answers that agents find while handling a case or an inbox message, and public articles on the shop&#039;s help pages that customers and search engines can read. Every change is kept as a version. The business sees which articles are read again and again, which help, and which solve cases. <strong>Talk track:</strong> an agent opens a case about torn bags; the system offers the article &quot;What to do when bags arrive torn&quot;; the agent notes it on the case and puts its words in the reply; the same article, published for customers, ranks for the question on search engines.</p>\n<h3 id=\"2-set-up\" class=\"doc-heading doc-h3\"><a href=\"#2-set-up\" class=\"doc-heading-anchor\">2. Set-up</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm knowledge: read</em> (see articles), <em>write</em> (write, change and use them), <em>publish</em> (publish, take down, archive), <em>manage</em> (categories). Categories are added in Settings and Configuration &gt; CRM &gt; <em>Help article categories</em>. Nothing ships; no article is invented.</li>\n<li>Public articles live at <code class=\"doc-inline-code\">/help/articles</code> and <code class=\"doc-inline-code\">/help/articles/&lt;address&gt;</code>. The address is made from the title when the article is first saved and never changes after.</li>\n</ul>\n<h3 id=\"3-writing\" class=\"doc-heading doc-h3\"><a href=\"#3-writing\" class=\"doc-heading-anchor\">3. Writing</a></h3>\n<ul class=\"doc-ul\">\n<li>Title (up to 160), the article, who it is for (staff only, or everyone), a category, an optional day to read it again, and a summary. The article is plain words: a blank line starts a paragraph, a line starting <code class=\"doc-inline-code\">## </code> is a heading, lines starting <code class=\"doc-inline-code\">- </code> make a list. Nothing else is interpreted, so an article can never contain markup or scripts.</li>\n<li><strong>A public article needs a summary of 70 to 160 characters</strong> before it can be published: it is what search results and shared links show. A published public article must keep passing this when it is edited.</li>\n<li>Every save is kept as a version (who and when). <em>Use this one</em> on an earlier version makes it the article again as a new version; nothing is lost. Versions cannot be changed.</li>\n<li>A draft, a staff article and an archived one are never shown to the public. Taking an article down returns it to a draft; archiving keeps it out of the way; bringing it back makes it a draft.</li>\n</ul>\n<h3 id=\"4-using-articles\" class=\"doc-heading doc-h3\"><a href=\"#4-using-articles\" class=\"doc-heading-anchor\">4. Using articles</a></h3>\n<ul class=\"doc-ul\">\n<li><strong>In a case</strong>: the case panel suggests the articles nearest the case&#039;s subject; <em>Used on this case</em> notes the article on the case (once) and in the customer&#039;s history, so the Knowledge list shows how many cases each article was used on and how many of those were solved.</li>\n<li><strong>In the inbox</strong>: <em>Put an article in the reply</em> adds its words (a public article adds its title and its address) to the reply box for the agent to read and send.</li>\n<li><strong>Voting</strong>: a staff member or a visitor says whether an article helped. One answer from each person for each article; changing it moves the count, never doubles it. Visitors are told apart by a fingerprint of their address; no address is kept.</li>\n</ul>\n<h3 id=\"5-search-engines-and-sharing\" class=\"doc-heading doc-h3\"><a href=\"#5-search-engines-and-sharing\" class=\"doc-heading-anchor\">5. Search engines and sharing</a></h3>\n<ul class=\"doc-ul\">\n<li>Each public article has a canonical address, a title and description from its summary, share-card tags, and <code class=\"doc-inline-code\">Article</code> and <code class=\"doc-inline-code\">BreadcrumbList</code> structured data. The articles appear in the sitemap with their last-changed dates. The list page is indexable only without a search typed into it.</li>\n<li>Articles that help are not claimed by the business as something they are not: nothing is added to structured data that the page does not show.</li>\n</ul>\n<h3 id=\"6-not-built-yet\" class=\"doc-heading doc-h3\"><a href=\"#6-not-built-yet\" class=\"doc-heading-anchor\">6. Not built yet</a></h3>\n<ul class=\"doc-ul\">\n<li>Pictures inside articles (through the media module), translated articles, and a public search that ranks by meaning rather than words.</li>\n<li>A review reminder sent to the writer when the <em>read again by</em> day arrives (today the list shows what is due).</li>\n</ul>\n<h3 id=\"7-checklist\" class=\"doc-heading doc-h3\"><a href=\"#7-checklist\" class=\"doc-heading-anchor\">7. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Categories entered; first articles written, staff ones first.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>A public article published with a summary of the right length; read on the help page signed out; found in the sitemap.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>A case&#039;s suggested article noted on the case; the count appears in Knowledge.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>An article edited, then an earlier version used again.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-12-campaigns\" class=\"doc-heading doc-h2\"><a href=\"#part-12-campaigns\" class=\"doc-heading-anchor\">Part 12. Campaigns</a></h2>\n<h3 id=\"1-what-it-is\" class=\"doc-heading doc-h3\"><a href=\"#1-what-it-is\" class=\"doc-heading-anchor\">1. What it is</a></h3>\n<p class=\"doc-p\">A message the company sends to many customers at once by text, email or WhatsApp, to the customers who agreed to hear from it. <strong>Talk track:</strong> the shop has new stock; the manager picks the credit customers in Nakuru, sees &quot;212 people would get it&quot; with how many fell away and why, sends it, and watches the count of sent, still to go and not reached; nobody who said STOP is ever messaged.</p>\n<h3 id=\"2-set-up\" class=\"doc-heading doc-h3\"><a href=\"#2-set-up\" class=\"doc-heading-anchor\">2. Set-up</a></h3>\n<ul class=\"doc-ul\">\n<li>Permissions: <em>Crm campaigns: read</em>, <em>write</em> (write a campaign, see who it would reach) and <em>launch</em> (send, stop). Pace is set in Settings and Configuration &gt; CRM as <em>Campaign messages a minute</em> (empty means 100 a minute). Quiet hours are the company&#039;s quiet hours from the same screen.</li>\n<li>Text needs a connected SMS provider; email goes by the company&#039;s mail server in the wording of the <em>A campaign email</em> template (Settings and Configuration &gt; Email &gt; Templates &gt; Customer service); WhatsApp needs a connected number and an <strong>approved</strong> message (a campaign cannot send free words on WhatsApp).</li>\n<li><strong>Approval:</strong> <em>Campaign sent to many customers</em> is an approval workflow trigger (Customer relationships). With no workflow set up, a campaign sends when the person with <em>launch</em> presses Send; with one, it waits as &quot;Waiting for approval&quot;, shows in the Approvals inbox, and is launched when the last approval is given. A refusal returns it to a draft. The people it goes to count as the amount, so a rule can ask for a second person from, say, 500 people.</li>\n</ul>\n<h3 id=\"3-who-it-goes-to\" class=\"doc-heading doc-h3\"><a href=\"#3-who-it-goes-to\" class=\"doc-heading-anchor\">3. Who it goes to</a></h3>\n<p class=\"doc-p\">The audience is counted in one place: active contacts of active customers (not the walk-in card, not blocked), with an address on the channel (a phone for text and WhatsApp, an email for email), whose newest agreement on that channel is &quot;agreed&quot;, who have not asked to stop, one message per address. The filters (credit or cash, group, profile, town) only narrow it. The screen shows how many contacts there were and where the rest fell away. The list is fixed at the moment of sending; each message is checked again just before it goes, so someone who stops or takes back their agreement in between is skipped, with the reason.</p>\n<h3 id=\"4-sending\" class=\"doc-heading doc-h3\"><a href=\"#4-sending\" class=\"doc-heading-anchor\">4. Sending</a></h3>\n<ul class=\"doc-ul\">\n<li>Write the message (<code class=\"doc-inline-code\">{name}</code> becomes the person&#039;s first name), choose the day and time (empty means when Send is pressed; a time without a day is refused), save as a draft, press <strong>Send</strong>. A launched campaign is never edited.</li>\n<li>Texts are limited to 480 characters including the closing words so a mistake does not cost a fortune. Put how to stop in the closing words.</li>\n<li>Messages go out each minute at the company&#039;s pace, never inside quiet hours. A campaign waiting for its day starts when the day comes.</li>\n<li>A message is claimed before it is sent and never sent twice: one found stuck on its way after ten minutes is marked failed (&quot;check before sending to this person again&quot;), never retried. A refused number is marked failed with the provider&#039;s reason and the rest go on.</li>\n<li><strong>Stop</strong> (with a confirm) skips what has not gone; what has gone stays sent. Each message sent is written to the customer&#039;s history.</li>\n<li>The counts (people, sent, still to go, not reached) are on the list; <em>Not reached</em> opens the people and the reasons.</li>\n</ul>\n<h3 id=\"5-not-built-yet\" class=\"doc-heading doc-h3\"><a href=\"#5-not-built-yet\" class=\"doc-heading-anchor\">5. Not built yet</a></h3>\n<ul class=\"doc-ul\">\n<li>Open and click counts, reply tracking beyond the inbox, A/B variants, per-customer unsubscribe links for email, and pictures in a campaign.</li>\n<li>Choosing an audience by what customers bought or by a saved segment.</li>\n</ul>\n<h3 id=\"6-checklist\" class=\"doc-heading doc-h3\"><a href=\"#6-checklist\" class=\"doc-heading-anchor\">6. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>SMS provider, mail server and (for WhatsApp) an approved message are connected.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>The pace and quiet hours are set; an approval workflow for large campaigns is configured if wanted.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>A small test campaign to a group of staff who agreed; the count matches; a person who stopped is skipped.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>A campaign is stopped part-way; the rest are skipped.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-13-reports-the-customer-relationship-section-and-size\" class=\"doc-heading doc-h2\"><a href=\"#part-13-reports-the-customer-relationship-section-and-size\" class=\"doc-heading-anchor\">Part 13. Reports, the customer relationship section, and size</a></h2>\n<h3 id=\"1-the-crm-report\" class=\"doc-heading doc-h3\"><a href=\"#1-the-crm-report\" class=\"doc-heading-anchor\">1. The CRM report</a></h3>\n<p class=\"doc-p\">CRM &gt; Reports (permission <em>Crm reports: view</em>) reads one period of days (the last 30 up to today unless you choose; at most 400 days) in the business time zone and shows: new leads, how many became customers and the share, by source; deals opened, won and lost with their values, what is open now and by stage, and the share won of those closed; cases opened, resolved, open now, the average hours to resolve, how many went past a service time, and by type; messages received and sent; campaigns sent and how many were not reached; follow-ups done and overdue; survey answers and their average. Every figure is counted in the database; the screen does not add rows up.</p>\n<h3 id=\"2-the-relationship-section-on-a-customer-card\" class=\"doc-heading doc-h3\"><a href=\"#2-the-relationship-section-on-a-customer-card\" class=\"doc-heading-anchor\">2. The relationship section on a customer card</a></h3>\n<p class=\"doc-p\">Anyone with <em>Crm contacts: read</em> sees a <strong>Relationship</strong> section on the customer card, found from the customer&#039;s id only: a health word with its reasons, open cases, open deals and their value, follow-ups to do, orders, what the customer has been worth so far, last order, last survey score, contacts, and the history (newest first, the order can be turned round, <em>Show more</em> for older entries).</p>\n<p class=\"doc-p\"><strong>Health:</strong> <em>At risk</em> when a case is past its service time or the latest survey answer is at or below the alert level of its survey; <em>Worth a look</em> when cases are open, follow-ups are overdue, or the customer has been quiet; otherwise <em>Doing well</em>, with nothing said. <strong>Days before a customer shows as quiet</strong> is a company setting (Settings and Configuration &gt; CRM) with no shipped value: until it is set, quiet is not judged.</p>\n<h3 id=\"3-built-for-size\" class=\"doc-heading doc-h3\"><a href=\"#3-built-for-size\" class=\"doc-heading-anchor\">3. Built for size</a></h3>\n<p class=\"doc-p\">The tests load 10,000 customers with their contacts and agreements, build the audience, launch a campaign to all of them, send them at 5,000 a minute, and open a company with 10,000 cases: the first page, the next page, the search and the figures each come back in a few seconds, and the report reads the whole company in seconds. Launching and the audience are single statements; nothing loops over people in the application.</p>\n<h3 id=\"4-checklist\" class=\"doc-heading doc-h3\"><a href=\"#4-checklist\" class=\"doc-heading-anchor\">4. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Set <em>Days before a customer shows as quiet</em> if the company wants it.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Open a customer with a late case: the card says <em>At risk</em> and why.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Run the report for last month; compare the cases opened with the Cases list for the same days.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>\n<p class=\"doc-p\">---</p>\n<h2 id=\"part-14-calls-and-assessments-filled-in-without-a-signal\" class=\"doc-heading doc-h2\"><a href=\"#part-14-calls-and-assessments-filled-in-without-a-signal\" class=\"doc-heading-anchor\">Part 14. Calls, and assessments filled in without a signal</a></h2>\n<h3 id=\"1-the-call-log\" class=\"doc-heading doc-h3\"><a href=\"#1-the-call-log\" class=\"doc-heading-anchor\">1. The call log</a></h3>\n<p class=\"doc-p\">CRM &gt; Calls (permissions <em>Crm calls: read</em> and <em>log</em>) is the record of phone calls the team had with customers and leads. <strong>Log a call</strong> asks: a customer or a lead (chosen from the lists, never typed), the person spoken to (for a customer), who called whom, how it went (spoke to them, no answer, left a message, line busy, wrong number), when it started, the minutes, the number spoken to, and what was said. A call with a customer is also written to the customer&#039;s history. A call belongs to one case at most, and only a case of the same customer. A call cannot start in the future or more than a year ago, and lasts at most 1,440 minutes.</p>\n<p class=\"doc-p\">A logged call is a record and is <strong>not edited or removed</strong>. A wrong entry is answered by logging the correct call and saying so in its words. The list is newest first, with figures for the whole filtered set (calls, how many reached someone, minutes on the phone), and searches the customer&#039;s name, the number and the words.</p>\n<p class=\"doc-p\">The number is shown for the reader; it is never used to find the customer (rule 30). <strong>Not built yet:</strong> calls made and received through a telephony provider recorded by themselves, click-to-call, and call recordings (the media module takes pictures and documents but not audio yet); each needs its own adapter and, for recordings, the media module extended.</p>\n<h3 id=\"2-assessments-brought-in-from-a-phone\" class=\"doc-heading doc-h3\"><a href=\"#2-assessments-brought-in-from-a-phone\" class=\"doc-heading-anchor\">2. Assessments brought in from a phone</a></h3>\n<p class=\"doc-p\">Staff in the field can fill in an assessment with no signal and bring it in later. The server treats each as a claim: the assessment must still be in use, the customer or lead must be the company&#039;s, the answers are read and <strong>scored again on the server</strong> (a score sent by the phone is ignored), and the phone&#039;s own time is kept beside the record and never used to order or judge. The phone gives each assessment a key; bringing the same one in twice, even at the same moment, makes one record. One request takes at most 200; each item is answered on its own, with its own reason, so one fault never loses the others. Items that came this way are marked as received offline.</p>\n<p class=\"doc-p\"><strong>Not built yet:</strong> the screen&#039;s own queue that keeps assessments on the phone until there is a signal. The server side is ready for it.</p>\n<h3 id=\"3-checklist\" class=\"doc-heading doc-h3\"><a href=\"#3-checklist\" class=\"doc-heading-anchor\">3. Checklist</a></h3>\n<ul class=\"doc-ul\">\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Give call-log permissions to the people who phone customers.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Log a call with a customer; it appears in Calls and on the customer&#039;s history.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Try to log a call dated tomorrow; it is refused.</span></li>\n<li class=\"doc-task-item\"><input type=\"checkbox\"  disabled /> <span>Check the screens at 1280 by 720 and 390 wide.</span></li>\n</ul>"
     }
   ],
   "searchIndex": [
@@ -7940,6 +8380,663 @@
       "sectionHeading": "8. Implementor checklist and go-live verification",
       "sectionId": "8-implementor-checklist-and-go-live-verification",
       "snippet": "[ ] Customers are loaded before contacts are added. [ ] Roles reviewed: who may add, change and record consent. [ ] CRM settings reviewed; record scope chosen. [ ] Add two contacts to one customer; the first is main; make the second main and confirm the first is no longer. [ ] Record an agreement an"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What a lead is and why it matters commercially",
+      "sectionId": "1-what-a-lead-is-and-why-it-matters-commercially",
+      "snippet": "A lead is a person or business that may buy but has no customer card yet. Leads come from the web shop, a phone call, WhatsApp, a walk-in, a referral or a pasted list. Keeping them apart from customers means the customer list holds only people the business really sells to, while no enquiry is lost. "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites",
+      "sectionId": "2-prerequisites",
+      "snippet": "Permissions: *Crm leads: read, create, update, convert, import* and *read all*. The Administrator role has them. Lead sources and scoring rules (Settings and Configuration > CRM). The first time the list is opened a starting set of sources is made (Web shop, Phone call, WhatsApp, Walk-in, Referral, "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Screens",
+      "sectionId": "3-screens",
+      "snippet": "**Leads** (`/admin/crm/leads`): figures over the whole list (all, new, qualified, nobody has taken), one-tap views (All, Mine, Nobody has taken, New, Qualified), search by name, business, phone, email or what they want, narrowing by state, source and owner, and a sort (newest first by default). Each"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Fields",
+      "sectionId": "4-fields",
+      "snippet": "A lead needs a phone number or an email address. A lead is refused when its phone or email is already held by another lead or by a customer, and the message names who holds it."
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Actions",
+      "sectionId": "5-actions",
+      "snippet": "**Add a lead**: Leads, Add a lead. *I will follow this one up* makes the person the owner at once. **Edit**: changes the details and recalculates the score. If someone else saved first the screen says so. **Contacted, Qualified**: move the lead along. **Not a fit** needs a reason. **Reopen** makes i"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Rules",
+      "sectionId": "6-rules",
+      "snippet": "A lead converts once. A converted lead cannot be edited, set aside or reassigned; change the customer card instead. A converted lead is never matched to a customer by email or phone; the customer is chosen by id or created. If creating the customer is refused because its email is already a customer'"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "7. Checklist",
+      "sectionId": "7-checklist",
+      "snippet": "[ ] Sources reviewed and renamed to the company's own words. [ ] Scoring rules entered, or left empty on purpose. [ ] Add a lead, add the same phone again and see the refusal naming the first lead. [ ] Paste five lines with one wrong; the report names the line. [ ] Convert a lead; open the customer "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What a deal is and why it matters commercially",
+      "sectionId": "1-what-a-deal-is-and-why-it-matters-commercially",
+      "snippet": "A deal is something the business is trying to sell to a customer: a supply contract, a bulk order, a tender. It sits in a pipeline of steps the company defines (for example New, Contacted, Quoted, Negotiation), carries what the customer wants, and is won when an order exists or lost for a stated rea"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites",
+      "sectionId": "2-prerequisites",
+      "snippet": "Permissions: *Crm opportunities: read, read all, create, update, close*; *Crm pipelines: manage* for setting up pipelines. Raising a quote also needs *Quotes: create*. The customer exists. A deal always names a customer card by id. A lead becomes a customer first (Part 2) and can open its deal in th"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Screens",
+      "sectionId": "3-screens",
+      "snippet": "**Deals** (`/admin/crm/opportunities`): figures (deals, expected value, gone quiet), a tile for every step of the chosen pipeline with its count and value (tap one to see those deals), a forecast of expected value by month, one-tap views (Open, Mine, Gone quiet, Won, Lost, Everything), search by dea"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Actions",
+      "sectionId": "5-actions",
+      "snippet": "**Open a deal**: Deals, Open a deal. *I will work on this deal* makes the person its owner. **Edit**: changes the name, value, date, source, competitor, notes and products. A won or lost deal is not edited. **Move**: to another open step of the deal's own pipeline. Winning and losing are not moves. "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Rules",
+      "sectionId": "6-rules",
+      "snippet": "A deal is won only when an order exists, and lost only with a reason; the database refuses anything else. Steps have no chances of ours. Until the company enters a chance for a step, the forecast shows the value of deals in that step as *not weighted*; only steps with a chance contribute to the weig"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "7. Checklist",
+      "sectionId": "7-checklist",
+      "snippet": "[ ] Pipelines and steps renamed to the company's words; chances entered if the company wants a weighted forecast. [ ] Loss reasons reviewed. [ ] Open a deal with two products, raise its quote, and open the quote in Quotes. [ ] Convert that quote to an order, then mark the deal won. [ ] Mark another "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What a case is and why it matters commercially",
+      "sectionId": "1-what-a-case-is-and-why-it-matters-commercially",
+      "snippet": "A case is something a customer has raised with the business: a complaint, a question, damaged or missing goods, a wrong price, a late delivery, a payment query, a warranty claim. Each has a number, an owner, a queue, a priority and a state, and everything said about it is kept in order. Because the "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites",
+      "sectionId": "2-prerequisites",
+      "snippet": "Permissions: *Crm cases: read, read all, create, update, resolve*. Setting up types, priorities, resolutions and queues needs *Crm settings: manage*. The customer exists. A case always names the customer card by id. The order, if any, must be one of that customer's own. Numbering: cases take their n"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Screens",
+      "sectionId": "3-screens",
+      "snippet": "**Cases** (`/admin/crm/cases`): figures (all, nobody has taken, waiting for the customer, resolved but not closed), one-tap views (Being worked, Mine, Nobody has taken, Waiting for the customer, Resolved, Everything), search by number, subject or customer name, narrowing by state, type, queue, prior"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Actions",
+      "sectionId": "5-actions",
+      "snippet": "**Open a case**: Cases, Open a case. *I will deal with this one* opens it already taken. **Write on the case**: choose whether it is from the customer, to the customer or a note for staff, add the words. A message from the customer on a case that waits for the customer puts it back to open. **Move t"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Rules",
+      "sectionId": "6-rules",
+      "snippet": "A case is never deleted. Resolved needs a resolution, on hold needs a reason, closed needs the time it closed; the database refuses anything else. What was said on a case is only added to; it cannot be edited or removed. A case about an order must be about that customer's own order, whatever number "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "7. Checklist",
+      "sectionId": "7-checklist",
+      "snippet": "[ ] Case types, resolutions, priorities and queues renamed to the company's words. [ ] Named people added to any queue that should be worked only by them. [ ] Open a case with an order, tie a return request to it from the panel. [ ] Try to resolve without a resolution and to hold without a reason; s"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is and why it matters commercially",
+      "sectionId": "1-what-it-is-and-why-it-matters-commercially",
+      "snippet": "A service time is a promise about a case: the customer is answered within so many working minutes, and the case is resolved within so many. The system counts those minutes against the company's own working calendar, stops the count when the case is waiting for the customer, warns before time runs ou"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites",
+      "sectionId": "2-prerequisites",
+      "snippet": "Permission *Crm sla: manage* for the set-up; *Crm cases: read all* for the report (Cases > Service times). No hours or times of ours ship. Until a calendar, a policy and at least one time are entered, cases carry no service clock and nothing is counted or escalated. The working hours are counted in "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Set-up (Settings and Configuration > CRM > Service times)",
+      "sectionId": "3-set-up-settings-and-configuration-crm-service-times",
+      "snippet": "**Calendars**: add one; the first becomes the usual. For each weekday open or close it and give the hours; mark a team that never closes as *every hour counts*; add holidays. **CRM settings**: choose which states stop the clock: waiting for the customer (on), on hold (on), waiting for us (off). **Po"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. How the clocks behave",
+      "sectionId": "4-how-the-clocks-behave",
+      "snippet": "A case gets its clocks when it is opened, from the policy that matches it then. A later change to a policy, or to the case's priority, does not move a promise already made. *First reply* ends when something is written *to the customer* on the case. Resolving a case ends both clocks. A clock stops in"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Report",
+      "sectionId": "5-report",
+      "snippet": "*Cases > Service times* shows, for clocks begun in a chosen period (the last 30 days by default): how many were promised, kept in time, met late, up and not met, still running, and the average working minutes taken, by kind of time and by queue."
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Rules and not yet built",
+      "sectionId": "6-rules-and-not-yet-built",
+      "snippet": "A policy cannot use a calendar that is stopped, and a calendar a policy in use counts on cannot be stopped. Escalation steps can only hang on a time the policy has set; removing a time removes its steps. Not built yet: emailed or texted alerts when a time is nearly up or missed (they will be editabl"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "7. Checklist",
+      "sectionId": "7-checklist",
+      "snippet": "[ ] Calendar hours entered and holidays added. [ ] Policies and times entered, with warning shares. [ ] Escalation steps reviewed; the queue named in a step has people who work it. [ ] Open a case under a policy; see its marks; put it waiting for the customer and see the clock stop. [ ] Check the re"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is and why it matters commercially",
+      "sectionId": "1-what-it-is-and-why-it-matters-commercially",
+      "snippet": "Customers write by text and email, and the business answers from one place. Each person on each channel is one thread; a thread can be attached to a customer, turned into a case or a lead, and answered without leaving the screen. What the customer wrote and what was sent back are kept in order. The "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites",
+      "sectionId": "2-prerequisites",
+      "snippet": "Permissions: *Crm inbox: read, read all, reply*; *Crm channels: manage* to make the incoming addresses. Opening a case or a lead from a thread also needs *Crm cases: create* or *Crm leads: create*. **Texts out** go through the default connection in Settings and Configuration > SMS Providers. Without"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. How a message is taken in",
+      "sectionId": "3-how-a-message-is-taken-in",
+      "snippet": "The provider posts the message to the secret address. The post is written down as it came, with the secret replaced. A wrong or stopped secret gets the same plain \"not found\" as an unknown address. A message with a provider id that was already taken is kept once, however often it is posted. The thre"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Screens and actions",
+      "sectionId": "4-screens-and-actions",
+      "snippet": "**Inbox** (`/admin/crm/inbox`): figures (conversations, unread, nobody has taken, not attached), one-tap views (Open, Unread, Mine, Nobody has taken, Not attached to a customer, Closed), search by name, number, address or subject, and narrowing by channel and state. Opening a thread marks it read. I"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Rules",
+      "sectionId": "5-rules",
+      "snippet": "**Answering someone who wrote to you is always allowed**, unless they asked you to stop. **Writing first** (a thread started from a contact) needs the customer's recorded agreement on that channel and keeps out of the company's quiet hours; otherwise it is refused with the reason. A text that is onl"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Checklist",
+      "sectionId": "6-checklist",
+      "snippet": "[ ] An SMS provider is connected and tested; incoming addresses are made and given to the provider. [ ] The email template *A reply from the inbox* is read and edited if wanted. [ ] Post a test message to the address; see it arrive; post it again and see it kept once. [ ] Attach it, open a case, rep"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is and why it matters commercially",
+      "sectionId": "1-what-it-is-and-why-it-matters-commercially",
+      "snippet": "Customers in Kenya already talk to businesses on WhatsApp. This connects the business's own WhatsApp Business number, through Meta's WhatsApp Cloud API, to the shared inbox (Part 6): customers' messages arrive in the same list as texts and emails, replies go from the same box, and what is said is wr"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites and set-up (once, with Meta)",
+      "sectionId": "2-prerequisites-and-set-up-once-with-meta",
+      "snippet": "A Meta Business account with a WhatsApp Business Account and a phone number added to it (Meta's own WhatsApp Manager). Meta decides whether a number is verified and what it may send; the business owns that relationship. In Meta for Developers: an app with the WhatsApp product, a **permanent access t"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. How it behaves",
+      "sectionId": "3-how-it-behaves",
+      "snippet": "**Incoming**: Meta posts each message signed with the app secret. A post whose signature does not match, or for another number, or for a stopped connection, is refused with a plain 404. A message posted twice is kept once. Text, button replies and picture captions arrive as words; a picture is fetch"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Security",
+      "sectionId": "4-security",
+      "snippet": "The access token, the app secret and the verification token are sealed with the same key as every other credential, opened only where a call is made, and never returned by a screen, a view or a log. Changing a credential clears the last test. Only Meta's fixed address is called, with a time limit an"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Not built yet",
+      "sectionId": "5-not-built-yet",
+      "snippet": "Voice notes, documents, videos and locations are not kept (they are shown as a line); the media module takes pictures only and would be extended first. Sending pictures or documents to customers, interactive buttons and lists, and a number-quality display. A live exercise against Meta: the behaviour"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Checklist",
+      "sectionId": "6-checklist",
+      "snippet": "[ ] Meta set-up done; the connection saved; the verification token copied and used; the address verified by Meta. [ ] Test the connection; fetch the templates. [ ] Send a message to the number from a phone; see it in the Inbox. [ ] Reply inside 24 hours; see it delivered and read on the phone. [ ] R"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is",
+      "sectionId": "1-what-it-is",
+      "snippet": "The same shared inbox (Part 6) takes four more channels, so customers can reach the business where they already are: **Telegram** (a bot), **Facebook Messenger** (the business's Page), **Instagram** direct messages (the professional account) and a **chat box on the web shop**. Each message becomes a"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Set-up (Settings and Configuration > CRM)",
+      "sectionId": "2-set-up-settings-and-configuration-crm",
+      "snippet": "Permission *Crm channels: manage*. **Telegram**: make a bot with BotFather and paste its token. Save; a secret is shown once. Press *Tell Telegram where to post*: it registers the shop's public web address (Company set-up) with that secret. The address must be https. **Messenger** and **Instagram**:"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Rules",
+      "sectionId": "3-rules",
+      "snippet": "Messages are trusted only with the provider's proof: Telegram's secret header, or Meta's signature made with the app secret. Anything else, for an unknown or stopped connection, gets the same plain 404. A message posted twice is kept once. **The person writes first** on these channels; the business "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Not built yet",
+      "sectionId": "4-not-built-yet",
+      "snippet": "Telegram, Messenger and Instagram pictures kept through the media module; Messenger's one-time notification and Meta's human-agent tag for replies after 24 hours. Attaching a signed-in shopper's chat to their customer card automatically. A live exercise against each provider; behaviour is checked ag"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Checklist",
+      "sectionId": "5-checklist",
+      "snippet": "[ ] Each channel the business uses is connected and tested. [ ] Send a message from a phone to each; see it in the Inbox; answer it. [ ] Switch on the chat box; write from the shop on a phone and a computer; answer from the Inbox. [ ] Try Messenger after 24 hours and see the plain refusal. [ ] Check"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is",
+      "sectionId": "1-what-it-is",
+      "snippet": "An activity is something a person has to do: a task, a call, a meeting or a follow-up, for a customer or about a lead, a deal or a case. **My day** lists a person's activities soonest first, with what is overdue called out, so nothing promised to a customer is forgotten. Companies can have follow-up"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Prerequisites and set-up",
+      "sectionId": "2-prerequisites-and-set-up",
+      "snippet": "Permissions: *Crm activities: read, create, update*. *Crm activities: read all* lets a manager see everyone's activities, give work to other people (staff accounts only) and finish or move anyone's. Without it a person sees and changes only their own. Optional: in Settings and Configuration > CRM > "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Screens and actions",
+      "sectionId": "3-screens-and-actions",
+      "snippet": "**My day** (`/admin/crm/my-day`): figures for overdue, today, the next seven days and no day; the next seven days one by one; one-tap views (Everything open, Overdue, Today, Next 7 days, No day, Finished); search; narrowing by kind and customer (and whose, for managers). **Add an activity**: kind, w"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Rules",
+      "sectionId": "4-rules",
+      "snippet": "An activity is about at most one lead, one deal or one case, and the customer is taken from it. A lead, deal, case or customer of another company is refused. A time needs a day; a repeat needs a day to count from; a finished activity is not changed. Days and times are in the business time zone. An a"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Checklist",
+      "sectionId": "5-checklist",
+      "snippet": "[ ] Roles reviewed: who may see everyone's activities. [ ] Any follow-up rules entered in the words the business uses. [ ] Add a call with a repeat; finish it; see the next one. [ ] Raise a quote under a rule and find the follow-up in My day. [ ] Check the screens at 1280 by 720 and 390 wide. ---"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is",
+      "sectionId": "1-what-it-is",
+      "snippet": "Two kinds of question sets, written by the company: a **survey** a customer answers on a page of their own (satisfaction, net promoter), and an **assessment** a staff member fills in about a customer or a lead (a needs check, a site visit, a credit review). Scores are worked out from the company's o"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Set-up (Settings and Configuration > CRM > Surveys and assessments)",
+      "sectionId": "2-set-up-settings-and-configuration-crm-surveys-and-assessments",
+      "snippet": "Permission *Crm surveys: manage* to write sets of questions; *send* to send a survey; *assess* to fill in an assessment; *read* to see the answers (Cases > Feedback). **No question set ships.** Each set has a **kind** (fixed once saved), a name, words before the questions, and its questions. A quest"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. How it behaves",
+      "sectionId": "3-how-it-behaves",
+      "snippet": "**Send a survey** (Feedback > Send a survey): choose the survey, the customer, optionally one of their contacts, and how: a text, an email, or *Give the link myself* (the link is shown once, for handing over by other means). A text or email goes only to a customer who has agreed to that channel, to "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Not built yet",
+      "sectionId": "4-not-built-yet",
+      "snippet": "Reminders to customers who have not answered, and a survey after an order is delivered (only *a case is resolved* triggers one today). Assessments filled in offline on a phone in the field, and attaching documents or photographs to an assessment. Reports by agent or by queue."
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Checklist",
+      "sectionId": "5-checklist",
+      "snippet": "[ ] Public web address set; SMS provider connected; the survey email template read. [ ] A satisfaction survey written, with the link words, alert level and link life chosen on purpose. [ ] Send one to a customer who agreed to texts; answer it on a phone; see it listed and in the customer's history. "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is",
+      "sectionId": "1-what-it-is",
+      "snippet": "A library of help the company writes once and uses everywhere: staff-only answers that agents find while handling a case or an inbox message, and public articles on the shop's help pages that customers and search engines can read. Every change is kept as a version. The business sees which articles a"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Set-up",
+      "sectionId": "2-set-up",
+      "snippet": "Permissions: *Crm knowledge: read* (see articles), *write* (write, change and use them), *publish* (publish, take down, archive), *manage* (categories). Categories are added in Settings and Configuration > CRM > *Help article categories*. Nothing ships; no article is invented. Public articles live a"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Writing",
+      "sectionId": "3-writing",
+      "snippet": "Title (up to 160), the article, who it is for (staff only, or everyone), a category, an optional day to read it again, and a summary. The article is plain words: a blank line starts a paragraph, a line starting `## ` is a heading, lines starting `- ` make a list. Nothing else is interpreted, so an a"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Using articles",
+      "sectionId": "4-using-articles",
+      "snippet": "**In a case**: the case panel suggests the articles nearest the case's subject; *Used on this case* notes the article on the case (once) and in the customer's history, so the Knowledge list shows how many cases each article was used on and how many of those were solved. **In the inbox**: *Put an art"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Search engines and sharing",
+      "sectionId": "5-search-engines-and-sharing",
+      "snippet": "Each public article has a canonical address, a title and description from its summary, share-card tags, and `Article` and `BreadcrumbList` structured data. The articles appear in the sitemap with their last-changed dates. The list page is indexable only without a search typed into it. Articles that "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Not built yet",
+      "sectionId": "6-not-built-yet",
+      "snippet": "Pictures inside articles (through the media module), translated articles, and a public search that ranks by meaning rather than words. A review reminder sent to the writer when the *read again by* day arrives (today the list shows what is due)."
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "7. Checklist",
+      "sectionId": "7-checklist",
+      "snippet": "[ ] Categories entered; first articles written, staff ones first. [ ] A public article published with a summary of the right length; read on the help page signed out; found in the sitemap. [ ] A case's suggested article noted on the case; the count appears in Knowledge. [ ] An article edited, then a"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. What it is",
+      "sectionId": "1-what-it-is",
+      "snippet": "A message the company sends to many customers at once by text, email or WhatsApp, to the customers who agreed to hear from it. **Talk track:** the shop has new stock; the manager picks the credit customers in Nakuru, sees \"212 people would get it\" with how many fell away and why, sends it, and watch"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Set-up",
+      "sectionId": "2-set-up",
+      "snippet": "Permissions: *Crm campaigns: read*, *write* (write a campaign, see who it would reach) and *launch* (send, stop). Pace is set in Settings and Configuration > CRM as *Campaign messages a minute* (empty means 100 a minute). Quiet hours are the company's quiet hours from the same screen. Text needs a c"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Who it goes to",
+      "sectionId": "3-who-it-goes-to",
+      "snippet": "The audience is counted in one place: active contacts of active customers (not the walk-in card, not blocked), with an address on the channel (a phone for text and WhatsApp, an email for email), whose newest agreement on that channel is \"agreed\", who have not asked to stop, one message per address. "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Sending",
+      "sectionId": "4-sending",
+      "snippet": "Write the message (`{name}` becomes the person's first name), choose the day and time (empty means when Send is pressed; a time without a day is refused), save as a draft, press **Send**. A launched campaign is never edited. Texts are limited to 480 characters including the closing words so a mistak"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "5. Not built yet",
+      "sectionId": "5-not-built-yet",
+      "snippet": "Open and click counts, reply tracking beyond the inbox, A/B variants, per-customer unsubscribe links for email, and pictures in a campaign. Choosing an audience by what customers bought or by a saved segment."
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "6. Checklist",
+      "sectionId": "6-checklist",
+      "snippet": "[ ] SMS provider, mail server and (for WhatsApp) an approved message are connected. [ ] The pace and quiet hours are set; an approval workflow for large campaigns is configured if wanted. [ ] A small test campaign to a group of staff who agreed; the count matches; a person who stopped is skipped. [ "
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. The CRM report",
+      "sectionId": "1-the-crm-report",
+      "snippet": "CRM > Reports (permission *Crm reports: view*) reads one period of days (the last 30 up to today unless you choose; at most 400 days) in the business time zone and shows: new leads, how many became customers and the share, by source; deals opened, won and lost with their values, what is open now and"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. The relationship section on a customer card",
+      "sectionId": "2-the-relationship-section-on-a-customer-card",
+      "snippet": "Anyone with *Crm contacts: read* sees a **Relationship** section on the customer card, found from the customer's id only: a health word with its reasons, open cases, open deals and their value, follow-ups to do, orders, what the customer has been worth so far, last order, last survey score, contacts"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Built for size",
+      "sectionId": "3-built-for-size",
+      "snippet": "The tests load 10,000 customers with their contacts and agreements, build the audience, launch a campaign to all of them, send them at 5,000 a minute, and open a company with 10,000 cases: the first page, the next page, the search and the figures each come back in a few seconds, and the report reads"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "4. Checklist",
+      "sectionId": "4-checklist",
+      "snippet": "[ ] Set *Days before a customer shows as quiet* if the company wants it. [ ] Open a customer with a late case: the card says *At risk* and why. [ ] Run the report for last month; compare the cases opened with the Cases list for the same days. [ ] Check the screens at 1280 by 720 and 390 wide. ---"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "1. The call log",
+      "sectionId": "1-the-call-log",
+      "snippet": "CRM > Calls (permissions *Crm calls: read* and *log*) is the record of phone calls the team had with customers and leads. **Log a call** asks: a customer or a lead (chosen from the lists, never typed), the person spoken to (for a customer), who called whom, how it went (spoke to them, no answer, lef"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "2. Assessments brought in from a phone",
+      "sectionId": "2-assessments-brought-in-from-a-phone",
+      "snippet": "Staff in the field can fill in an assessment with no signal and bring it in later. The server treats each as a claim: the assessment must still be in use, the customer or lead must be the company's, the answers are read and **scored again on the server** (a score sent by the phone is ignored), and t"
+    },
+    {
+      "slug": "21-crm-contacts-and-consent",
+      "chapterNumber": 21,
+      "title": "Guide 21: CRM, Contacts and Consent",
+      "category": "General",
+      "sectionHeading": "3. Checklist",
+      "sectionId": "3-checklist",
+      "snippet": "[ ] Give call-log permissions to the people who phone customers. [ ] Log a call with a customer; it appears in Calls and on the customer's history. [ ] Try to log a call dated tomorrow; it is refused. [ ] Check the screens at 1280 by 720 and 390 wide."
     }
   ]
 }
