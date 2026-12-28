@@ -15062,3 +15062,1214 @@ export const accessGrantSteps = pgTable('access_grant_steps', {
   stepKey: text('step_key').primaryKey(),
   appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** How the company runs CRM (docs/architecture/crm-module.md). A company that never saves it works with the defaults: people see their own records and no quiet hours. */
+export const crmSettings = pgTable(
+  'crm_settings',
+  {
+    companyId: uuid('company_id').primaryKey().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** own | team | all: whose leads, cases and conversations a person sees without a wider permission. */
+    recordScope: text('record_scope').notNull().default('own'),
+    /** Messages are not sent to customers between these times of day in the business time zone (HH:MM). Both empty means no quiet hours. */
+    quietFrom: text('quiet_from'),
+    quietTo: text('quiet_to'),
+    /** A deal with no change for this many days is flagged. Empty means deals are never flagged. */
+    idleDealDays: integer('idle_deal_days'),
+    /** Whether a case's service clock stops while the case waits for the customer, waits for us, or is on hold. */
+    slaPauseCustomer: boolean('sla_pause_customer').notNull().default(true),
+    slaPauseHold: boolean('sla_pause_hold').notNull().default(true),
+    slaPauseInternal: boolean('sla_pause_internal').notNull().default(false),
+    /** Whether the shop shows a chat box to visitors. Off until the company turns it on. */
+    webChatEnabled: boolean('web_chat_enabled').notNull().default(false),
+    /** The words a visitor sees above the box. Empty means no greeting. */
+    webChatGreeting: text('web_chat_greeting'),
+    /** How many campaign messages are sent in one minute. Empty means the shipped default. */
+    broadcastPerMinute: integer('broadcast_per_minute'),
+    /** A customer with no contact or order for this many days is shown as quiet on their card. Empty: not used. */
+    quietCustomerDays: integer('quiet_customer_days'),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('crm_settings_scope_chk', sql`${t.recordScope} IN ('own', 'team', 'all')`),
+    check('crm_settings_quiet_chk', sql`(${t.quietFrom} IS NULL) = (${t.quietTo} IS NULL)`),
+    check('crm_settings_quiet_days_chk', sql`${t.quietCustomerDays} IS NULL OR ${t.quietCustomerDays} BETWEEN 1 AND 3650`),
+    check('crm_settings_broadcast_chk', sql`${t.broadcastPerMinute} IS NULL OR ${t.broadcastPerMinute} BETWEEN 1 AND 5000`),
+    check('crm_settings_idle_chk', sql`${t.idleDealDays} IS NULL OR ${t.idleDealDays} BETWEEN 1 AND 365`),
+  ],
+);
+
+/**
+ * A person at a customer. The customer is found by id; the contact's email and phone are only for reaching them, never for finding the
+ * customer (rule 30). A customer has at most one main contact.
+ */
+export const crmContacts = pgTable(
+  'crm_contacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    jobTitle: text('job_title'),
+    email: text('email'),
+    phone: text('phone'),
+    /** The channel to try first: whatsapp | sms | email | phone, or none. */
+    preferredChannel: text('preferred_channel'),
+    isMain: boolean('is_main').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    notes: text('notes'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_contacts_customer_idx').on(t.companyId, t.customerId),
+    index('crm_contacts_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    uniqueIndex('crm_contacts_one_main_uidx').on(t.customerId).where(sql`${t.isMain} AND ${t.isActive}`),
+    check('crm_contacts_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_contacts_channel_chk', sql`${t.preferredChannel} IS NULL OR ${t.preferredChannel} IN ('whatsapp', 'sms', 'email', 'phone')`),
+    check('crm_contacts_main_active_chk', sql`NOT ${t.isMain} OR ${t.isActive}`),
+  ],
+);
+
+/**
+ * What a customer (or one of their contacts) has allowed on a channel, kept as a history that is only added to. The latest row for a
+ * customer, contact and channel is the current answer; a withdrawal is a row, never an edit or a delete.
+ */
+export const crmConsents = pgTable(
+  'crm_consents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    /** whatsapp | sms | email | phone */
+    channel: text('channel').notNull(),
+    /** granted | withdrawn */
+    status: text('status').notNull(),
+    /** How it was given: in_person | form | message | phone_call | import | customer_reply */
+    source: text('source').notNull(),
+    /** What the person said or where it is written, in words. */
+    evidence: text('evidence'),
+    recordedBy: text('recorded_by').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_consents_current_idx').on(t.companyId, t.customerId, t.channel, t.recordedAt.desc()),
+    check('crm_consents_channel_chk', sql`${t.channel} IN ('whatsapp', 'sms', 'email', 'phone')`),
+    check('crm_consents_status_chk', sql`${t.status} IN ('granted', 'withdrawn')`),
+    check('crm_consents_source_chk', sql`${t.source} IN ('in_person', 'form', 'message', 'phone_call', 'import', 'customer_reply')`),
+  ],
+);
+
+/**
+ * Everything that happens to a CRM record or a customer's relationship, in the order it happened (server time, then the sequence). It is only
+ * added to. A lead has no customer yet, so `customer_id` may be empty until it is converted; the subject is always named.
+ */
+export const crmTimelineEvents = pgTable(
+  'crm_timeline_events',
+  {
+    seq: bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    subjectType: text('subject_type').notNull(),
+    subjectId: text('subject_id').notNull(),
+    kind: text('kind').notNull(),
+    summary: text('summary').notNull(),
+    actorId: text('actor_id').notNull(),
+    /** Where it came from: staff, customer, system or a channel name. */
+    source: text('source').notNull(),
+    reason: text('reason'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_timeline_subject_idx').on(t.companyId, t.subjectType, t.subjectId, t.seq.desc()),
+    index('crm_timeline_customer_idx').on(t.companyId, t.customerId, t.seq.desc()),
+    check('crm_timeline_summary_chk', sql`length(btrim(${t.summary})) > 0`),
+  ],
+);
+
+/** Where leads come from (web shop, phone, referral, ...). The company's own list; a starting list is made the first time it is read. */
+export const crmLeadSources = pgTable(
+  'crm_lead_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_lead_sources_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_lead_sources_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** One way a lead earns points. `kind` is what is looked at; `source_id` is used by the `source` kind only. A company with no rules scores every lead 0. */
+export const crmLeadScoreRules = pgTable(
+  'crm_lead_score_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** has_phone | has_email | has_interest | has_business | source */
+    kind: text('kind').notNull(),
+    sourceId: uuid('source_id').references(() => crmLeadSources.id, { onDelete: 'cascade' }),
+    points: integer('points').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_lead_score_rules_company_idx').on(t.companyId),
+    check('crm_lead_score_rules_kind_chk', sql`${t.kind} IN ('has_phone', 'has_email', 'has_interest', 'has_business', 'source')`),
+    check('crm_lead_score_rules_source_chk', sql`(${t.kind} = 'source') = (${t.sourceId} IS NOT NULL)`),
+    check('crm_lead_score_rules_points_chk', sql`${t.points} BETWEEN -100 AND 100 AND ${t.points} <> 0`),
+  ],
+);
+
+/**
+ * Someone who may buy but is not a customer yet. Converting makes (or links) the customer card first and the lead then names that card by id;
+ * email and phone here are only for reaching the person and for the duplicate check when the lead is taken in.
+ */
+export const crmLeads = pgTable(
+  'crm_leads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    businessName: text('business_name'),
+    phone: text('phone'),
+    email: text('email'),
+    sourceId: uuid('source_id').references(() => crmLeadSources.id, { onDelete: 'restrict' }),
+    /** new | contacted | qualified | disqualified | converted */
+    status: text('status').notNull().default('new'),
+    disqualifiedReason: text('disqualified_reason'),
+    /** The staff member who owns it (a user id); empty until someone takes it. */
+    ownerId: text('owner_id'),
+    interest: text('interest'),
+    notes: text('notes'),
+    score: integer('score').notNull().default(0),
+    /** What gave the score, in words, so a number is never a mystery. */
+    scoreReasons: jsonb('score_reasons').$type<string[]>().notNull().default([]),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    convertedAt: timestamp('converted_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_leads_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_leads_status_idx').on(t.companyId, t.status, t.createdAt.desc()),
+    index('crm_leads_owner_idx').on(t.companyId, t.ownerId, t.createdAt.desc()),
+    index('crm_leads_email_idx').on(t.companyId, t.email),
+    index('crm_leads_phone_idx').on(t.companyId, t.phone),
+    check('crm_leads_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_leads_status_chk', sql`${t.status} IN ('new', 'contacted', 'qualified', 'disqualified', 'converted')`),
+    check('crm_leads_reach_chk', sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`),
+    check('crm_leads_converted_chk', sql`(${t.status} = 'converted') = (${t.customerId} IS NOT NULL)`),
+    check('crm_leads_disqualified_chk', sql`${t.status} <> 'disqualified' OR ${t.disqualifiedReason} IS NOT NULL`),
+  ],
+);
+
+/** A way of selling with its own stages (retail, wholesale, tenders). A starting pipeline is made the first time they are read. */
+export const crmPipelines = pgTable(
+  'crm_pipelines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_pipelines_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_pipelines_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_pipelines_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_pipelines_default_active_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+  ],
+);
+
+/**
+ * A step of a pipeline. `kind` says what the step means: still open, won or lost. A pipeline has at most one won and one lost step. Only an open
+ * step has a probability (a company's own estimate, empty until entered); a won deal counts 100 and a lost deal 0 in the forecast.
+ */
+export const crmStages = pgTable(
+  'crm_stages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    pipelineId: uuid('pipeline_id').notNull().references(() => crmPipelines.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    position: integer('position').notNull(),
+    probability: integer('probability'),
+    kind: text('kind').notNull().default('open'),
+  },
+  (t) => [
+    uniqueIndex('crm_stages_name_uidx').on(t.pipelineId, sql`lower(${t.name})`),
+    uniqueIndex('crm_stages_closing_uidx').on(t.pipelineId, t.kind).where(sql`${t.kind} <> 'open'`),
+    index('crm_stages_pipeline_idx').on(t.pipelineId, t.position),
+    check('crm_stages_kind_chk', sql`${t.kind} IN ('open', 'won', 'lost')`),
+    check('crm_stages_probability_chk', sql`${t.probability} IS NULL OR (${t.kind} = 'open' AND ${t.probability} BETWEEN 0 AND 100)`),
+    check('crm_stages_name_chk', sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+/** Why a deal was lost; the company's own list. */
+export const crmLossReasons = pgTable(
+  'crm_loss_reasons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [uniqueIndex('crm_loss_reasons_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_loss_reasons_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/**
+ * A deal with a customer. It always names the customer card by id. It is won only when an order exists (the order is named by id), and lost
+ * only with a reason. Quotes and orders are the selling documents that already exist; the deal points to them and never copies them.
+ */
+export const crmOpportunities = pgTable(
+  'crm_opportunities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    pipelineId: uuid('pipeline_id').notNull().references(() => crmPipelines.id, { onDelete: 'restrict' }),
+    stageId: uuid('stage_id').notNull().references(() => crmStages.id, { onDelete: 'restrict' }),
+    /** open | won | lost */
+    status: text('status').notNull().default('open'),
+    ownerId: text('owner_id'),
+    expectedValue: numeric('expected_value', { precision: 14, scale: 2 }),
+    expectedClose: date('expected_close'),
+    sourceId: uuid('source_id').references(() => crmLeadSources.id, { onDelete: 'restrict' }),
+    competitor: text('competitor'),
+    notes: text('notes'),
+    lossReasonId: uuid('loss_reason_id').references(() => crmLossReasons.id, { onDelete: 'restrict' }),
+    lostNote: text('lost_note'),
+    quoteId: uuid('quote_id').references(() => salesQuotes.id, { onDelete: 'restrict' }),
+    orderId: text('order_id').references(() => orders.id, { onDelete: 'restrict' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_opps_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_opps_stage_idx').on(t.companyId, t.pipelineId, t.stageId, t.status),
+    index('crm_opps_customer_idx').on(t.companyId, t.customerId),
+    index('crm_opps_owner_idx').on(t.companyId, t.ownerId, t.createdAt.desc()),
+    index('crm_opps_close_idx').on(t.companyId, t.status, t.expectedClose),
+    check('crm_opps_status_chk', sql`${t.status} IN ('open', 'won', 'lost')`),
+    check('crm_opps_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_opps_lost_chk', sql`(${t.status} = 'lost') = (${t.lossReasonId} IS NOT NULL)`),
+    check('crm_opps_won_chk', sql`${t.status} <> 'won' OR ${t.orderId} IS NOT NULL`),
+    check('crm_opps_closed_chk', sql`(${t.status} = 'open') = (${t.closedAt} IS NULL)`),
+    check('crm_opps_value_chk', sql`${t.expectedValue} IS NULL OR ${t.expectedValue} >= 0`),
+  ],
+);
+
+/** What a deal is about: products and how many, in the unit the customer talks in. */
+export const crmOpportunityLines = pgTable(
+  'crm_opportunity_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    opportunityId: uuid('opportunity_id').notNull().references(() => crmOpportunities.id, { onDelete: 'cascade' }),
+    productId: text('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    unitId: uuid('unit_id').references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [uniqueIndex('crm_opp_lines_product_uidx').on(t.opportunityId, t.productId), check('crm_opp_lines_qty_chk', sql`${t.quantity} > 0`)],
+);
+
+/** What a case is about (question, complaint, damaged goods, ...). The company's own list; a starting list is made the first time it is read. */
+export const crmCaseTypes = pgTable(
+  'crm_case_types',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [uniqueIndex('crm_case_types_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_case_types_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** How urgent a case is. `rank` orders them (a bigger rank is more urgent); one is the default for a new case. */
+export const crmCasePriorities = pgTable(
+  'crm_case_priorities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    rank: integer('rank').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_case_priorities_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_case_priorities_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_case_priorities_default_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+    check('crm_case_priorities_rank_chk', sql`${t.rank} BETWEEN 1 AND 99`),
+  ],
+);
+
+/** How a closed case ended (answered, fixed, refunded, ...). A case cannot be resolved without one. */
+export const crmResolutionCodes = pgTable(
+  'crm_resolution_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [uniqueIndex('crm_resolution_codes_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_resolution_codes_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** A line of work with the people who answer it (general, deliveries, accounts). Cases wait in a queue until someone takes them. */
+export const crmQueues = pgTable(
+  'crm_queues',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_queues_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_queues_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_queues_default_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+  ],
+);
+
+/** A person who works a queue (a user id). A queue with members is one only they can take cases from. */
+export const crmQueueMembers = pgTable(
+  'crm_queue_members',
+  {
+    queueId: uuid('queue_id').notNull().references(() => crmQueues.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_queue_members_uidx').on(t.queueId, t.userId), index('crm_queue_members_user_idx').on(t.userId)],
+);
+
+/**
+ * An issue a customer raised. It always names the customer by id and may name the order, product and contact it is about. Resolving it
+ * needs a resolution code; waiting on something needs the reason. Money and goods are settled by the return and credit flows, which are
+ * linked to the case (`crm_case_links`), never by a note.
+ */
+export const crmCases = pgTable(
+  'crm_cases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    number: text('number').notNull(),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    subject: text('subject').notNull(),
+    description: text('description'),
+    typeId: uuid('type_id').notNull().references(() => crmCaseTypes.id, { onDelete: 'restrict' }),
+    priorityId: uuid('priority_id').notNull().references(() => crmCasePriorities.id, { onDelete: 'restrict' }),
+    queueId: uuid('queue_id').notNull().references(() => crmQueues.id, { onDelete: 'restrict' }),
+    ownerId: text('owner_id'),
+    /** phone | whatsapp | sms | email | web | walk_in | staff | system */
+    channel: text('channel').notNull().default('staff'),
+    /** new | open | waiting_customer | waiting_internal | on_hold | resolved | closed */
+    status: text('status').notNull().default('new'),
+    holdReason: text('hold_reason'),
+    orderId: text('order_id').references(() => orders.id, { onDelete: 'restrict' }),
+    productId: text('product_id').references(() => products.id, { onDelete: 'restrict' }),
+    resolutionCodeId: uuid('resolution_code_id').references(() => crmResolutionCodes.id, { onDelete: 'restrict' }),
+    resolutionNote: text('resolution_note'),
+    reopenedCount: integer('reopened_count').notNull().default(0),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_cases_number_uidx').on(t.companyId, t.number),
+    index('crm_cases_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_cases_queue_idx').on(t.companyId, t.queueId, t.status, t.createdAt.desc()),
+    index('crm_cases_owner_idx').on(t.companyId, t.ownerId, t.status),
+    index('crm_cases_customer_idx').on(t.companyId, t.customerId, t.createdAt.desc()),
+    index('crm_cases_order_idx').on(t.orderId),
+    check('crm_cases_status_chk', sql`${t.status} IN ('new', 'open', 'waiting_customer', 'waiting_internal', 'on_hold', 'resolved', 'closed')`),
+    check('crm_cases_channel_chk', sql`${t.channel} IN ('phone', 'whatsapp', 'sms', 'email', 'web', 'walk_in', 'staff', 'system')`),
+    check('crm_cases_subject_chk', sql`length(btrim(${t.subject})) > 0`),
+    check('crm_cases_hold_chk', sql`(${t.status} = 'on_hold') = (${t.holdReason} IS NOT NULL)`),
+    check('crm_cases_resolved_chk', sql`${t.status} NOT IN ('resolved', 'closed') OR ${t.resolutionCodeId} IS NOT NULL`),
+    check('crm_cases_closed_chk', sql`(${t.status} = 'closed') = (${t.closedAt} IS NOT NULL)`),
+  ],
+);
+
+/** What was said and done on a case, in order. `direction`: in (the customer to us), out (us to the customer), internal (a note for staff). */
+export const crmCaseNotes = pgTable(
+  'crm_case_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    direction: text('direction').notNull(),
+    channel: text('channel'),
+    body: text('body').notNull(),
+    authorId: text('author_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_case_notes_case_idx').on(t.caseId, t.createdAt.desc()),
+    check('crm_case_notes_direction_chk', sql`${t.direction} IN ('in', 'out', 'internal')`),
+    check('crm_case_notes_body_chk', sql`length(btrim(${t.body})) > 0`),
+  ],
+);
+
+/** The return requests and credit notes a case is tied to, by id. */
+export const crmCaseLinks = pgTable(
+  'crm_case_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    /** return_request | credit_note */
+    kind: text('kind').notNull(),
+    refId: uuid('ref_id').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_case_links_uidx').on(t.caseId, t.kind, t.refId), index('crm_case_links_ref_idx').on(t.kind, t.refId), check('crm_case_links_kind_chk', sql`${t.kind} IN ('return_request', 'credit_note')`)],
+);
+
+/** When a team works: the hours service times are counted in. A company with no calendar has no service times. */
+export const crmCalendars = pgTable(
+  'crm_calendars',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Every hour of every day counts (a 24/7 team); the weekly hours are then not used. */
+    alwaysOpen: boolean('always_open').notNull().default(false),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_calendars_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_calendars_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_calendars_default_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+    check('crm_calendars_name_chk', sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+/** One working window of one weekday (1 Monday to 7 Sunday), in minutes from midnight in the business time zone. A day may have several. */
+export const crmCalendarHours = pgTable(
+  'crm_calendar_hours',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'cascade' }),
+    weekday: integer('weekday').notNull(),
+    fromMinute: integer('from_minute').notNull(),
+    toMinute: integer('to_minute').notNull(),
+  },
+  (t) => [index('crm_calendar_hours_idx').on(t.calendarId, t.weekday), check('crm_calendar_hours_chk', sql`${t.weekday} BETWEEN 1 AND 7 AND ${t.fromMinute} >= 0 AND ${t.toMinute} <= 1440 AND ${t.fromMinute} < ${t.toMinute}`)],
+);
+
+export const crmCalendarHolidays = pgTable(
+  'crm_calendar_holidays',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [uniqueIndex('crm_calendar_holidays_uidx').on(t.calendarId, t.day)],
+);
+
+/**
+ * Which service times apply to which cases. A policy matches a case when each criterion it names (priority, case type) is the case's; one
+ * that names more criteria wins over one that names fewer, then the lower `rank`.
+ */
+export const crmSlaPolicies = pgTable(
+  'crm_sla_policies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'restrict' }),
+    priorityId: uuid('priority_id').references(() => crmCasePriorities.id, { onDelete: 'restrict' }),
+    typeId: uuid('type_id').references(() => crmCaseTypes.id, { onDelete: 'restrict' }),
+    rank: integer('rank').notNull().default(100),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_sla_policies_name_uidx').on(t.companyId, sql`lower(${t.name})`), index('crm_sla_policies_company_idx').on(t.companyId, t.isActive), check('crm_sla_policies_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** A time a policy promises: `first_response` (the first thing said to the customer) or `resolution`, in working minutes, with the share at which to warn. */
+export const crmSlaTargets = pgTable(
+  'crm_sla_targets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    policyId: uuid('policy_id').notNull().references(() => crmSlaPolicies.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    minutes: integer('minutes').notNull(),
+    warnPercent: integer('warn_percent'),
+  },
+  (t) => [
+    uniqueIndex('crm_sla_targets_uidx').on(t.policyId, t.kind),
+    check('crm_sla_targets_kind_chk', sql`${t.kind} IN ('first_response', 'resolution')`),
+    check('crm_sla_targets_minutes_chk', sql`${t.minutes} BETWEEN 1 AND 525600`),
+    check('crm_sla_targets_warn_chk', sql`${t.warnPercent} IS NULL OR ${t.warnPercent} BETWEEN 1 AND 99`),
+  ],
+);
+
+/** What happens when a target is this far gone (100 is the target itself). Each step applies once to a clock, in order. */
+export const crmSlaEscalations = pgTable(
+  'crm_sla_escalations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    policyId: uuid('policy_id').notNull().references(() => crmSlaPolicies.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    atPercent: integer('at_percent').notNull(),
+    /** flag | raise_priority | move_queue */
+    action: text('action').notNull(),
+    priorityId: uuid('priority_id').references(() => crmCasePriorities.id, { onDelete: 'restrict' }),
+    queueId: uuid('queue_id').references(() => crmQueues.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    uniqueIndex('crm_sla_escalations_uidx').on(t.policyId, t.kind, t.atPercent),
+    check('crm_sla_escalations_kind_chk', sql`${t.kind} IN ('first_response', 'resolution')`),
+    check('crm_sla_escalations_pct_chk', sql`${t.atPercent} BETWEEN 100 AND 1000`),
+    check('crm_sla_escalations_action_chk', sql`(${t.action} = 'flag' AND ${t.priorityId} IS NULL AND ${t.queueId} IS NULL) OR (${t.action} = 'raise_priority' AND ${t.priorityId} IS NOT NULL AND ${t.queueId} IS NULL) OR (${t.action} = 'move_queue' AND ${t.queueId} IS NOT NULL AND ${t.priorityId} IS NULL)`),
+  ],
+);
+
+/**
+ * The service clock of one target of one case. Working seconds are added up while it runs; it stops (`paused`) while the case is in a state
+ * the company stops it for, and ends (`met`) when the thing promised happens. It carries the target as it was when the case began, so a
+ * later change of policy never moves a promise already made.
+ */
+export const crmSlaClocks = pgTable(
+  'crm_sla_clocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    policyId: uuid('policy_id').notNull().references(() => crmSlaPolicies.id, { onDelete: 'restrict' }),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull(),
+    targetSeconds: integer('target_seconds').notNull(),
+    warnPercent: integer('warn_percent'),
+    /** running | paused | met */
+    state: text('state').notNull().default('running'),
+    elapsedSeconds: integer('elapsed_seconds').notNull().default(0),
+    /** When it last began to run; empty while paused or met. */
+    runStartedAt: timestamp('run_started_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    metAt: timestamp('met_at', { withTimezone: true }),
+    /** The working seconds it took, kept when it ended. */
+    metElapsedSeconds: integer('met_elapsed_seconds'),
+    warnedAt: timestamp('warned_at', { withTimezone: true }),
+    breachedAt: timestamp('breached_at', { withTimezone: true }),
+    /** How many escalation steps have been applied. */
+    escalationLevel: integer('escalation_level').notNull().default(0),
+    restarts: integer('restarts').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('crm_sla_clocks_case_uidx').on(t.caseId, t.kind),
+    index('crm_sla_clocks_running_idx').on(t.state, t.runStartedAt),
+    index('crm_sla_clocks_company_idx').on(t.companyId, t.startedAt),
+    check('crm_sla_clocks_state_chk', sql`${t.state} IN ('running', 'paused', 'met')`),
+    check('crm_sla_clocks_kind_chk', sql`${t.kind} IN ('first_response', 'resolution')`),
+    check('crm_sla_clocks_run_chk', sql`(${t.state} = 'running') = (${t.runStartedAt} IS NOT NULL)`),
+    check('crm_sla_clocks_met_chk', sql`(${t.state} = 'met') = (${t.metAt} IS NOT NULL)`),
+  ],
+);
+
+/** Every start, pause, resume, stop, warning, breach and escalation of a clock, with its server time. Only added to. */
+export const crmSlaEvents = pgTable(
+  'crm_sla_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    event: text('event').notNull(),
+    detail: text('detail'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('crm_sla_events_case_idx').on(t.caseId, t.id.desc())],
+);
+
+/**
+ * One thread with one address on one channel (a phone number by text or WhatsApp, an email address). A sender nobody has attached to a
+ * customer stays unattached: a person attaches it, by choosing the customer, and nothing guesses a customer from a number.
+ */
+export const crmConversations = pgTable(
+  'crm_conversations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** sms | email | whatsapp | web_chat | telegram | messenger | instagram */
+    channel: text('channel').notNull(),
+    /** The other side's address in one fixed form: +254… for a number, lower case for an email, the provider's own id otherwise. */
+    address: text('address').notNull(),
+    displayName: text('display_name'),
+    subject: text('subject'),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** open | closed */
+    status: text('status').notNull().default('open'),
+    assignedTo: text('assigned_to'),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the other side last wrote; the window in which replies need no prior agreement. */
+    lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+    unread: integer('unread').notNull().default(0),
+    /** Set when the other side asked for no more messages (STOP); nothing is sent to the thread until they ask again. */
+    optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_conversations_thread_uidx').on(t.companyId, t.channel, t.address),
+    index('crm_conversations_recent_idx').on(t.companyId, t.status, t.lastMessageAt.desc(), t.id.desc()),
+    index('crm_conversations_owner_idx').on(t.companyId, t.assignedTo, t.status),
+    index('crm_conversations_customer_idx').on(t.customerId),
+    check('crm_conversations_status_chk', sql`${t.status} IN ('open', 'closed')`),
+    check('crm_conversations_channel_chk', sql`${t.channel} IN ('sms', 'email', 'whatsapp', 'web_chat', 'telegram', 'messenger', 'instagram')`),
+    check('crm_conversations_contact_chk', sql`${t.contactId} IS NULL OR ${t.customerId} IS NOT NULL`),
+  ],
+);
+
+/** What was said in a thread. A message the provider sent twice is kept once (its id is unique per channel); nothing here is edited. */
+export const crmMessages = pgTable(
+  'crm_messages',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').notNull().references(() => crmConversations.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    /** in | out */
+    direction: text('direction').notNull(),
+    body: text('body').notNull(),
+    /** text | template | image | other: what the message carried. A kind we cannot show is kept as a line saying what it was. */
+    kind: text('kind').notNull().default('text'),
+    providerMessageId: text('provider_message_id'),
+    /** received | queued | sent | delivered | read | failed */
+    status: text('status').notNull(),
+    error: text('error'),
+    sentBy: text('sent_by'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_messages_provider_uidx').on(t.companyId, t.channel, t.providerMessageId).where(sql`${t.providerMessageId} IS NOT NULL`),
+    index('crm_messages_thread_idx').on(t.conversationId, t.id.desc()),
+    check('crm_messages_direction_chk', sql`${t.direction} IN ('in', 'out')`),
+    check('crm_messages_kind_chk', sql`${t.kind} IN ('text', 'template', 'image', 'other')`),
+    check('crm_messages_status_chk', sql`${t.status} IN ('received', 'queued', 'sent', 'delivered', 'read', 'failed')`),
+    check('crm_messages_body_chk', sql`length(btrim(${t.body})) > 0`),
+  ],
+);
+
+/** The secret in the address a provider posts incoming messages to. Only a fingerprint is kept; the address itself is shown once, when it is made. */
+export const crmInboundAddresses = pgTable(
+  'crm_inbound_addresses',
+  {
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    secretHash: text('secret_hash').notNull(),
+    hint: text('hint').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_inbound_addresses_uidx').on(t.companyId, t.channel), uniqueIndex('crm_inbound_addresses_hash_uidx').on(t.secretHash)],
+);
+
+/**
+ * A connection to a messaging provider (one per channel per company): WhatsApp through Meta's Cloud API, and later the others. Tokens and
+ * secrets are sealed with the same key as every other credential and are never returned by a screen, a view or a log.
+ */
+export const crmChannelAccounts = pgTable(
+  'crm_channel_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    name: text('name').notNull(),
+    /** Plain settings: the number's id, the business account's id, the API version. */
+    settings: jsonb('settings').$type<Record<string, string>>().notNull().default({}),
+    secretsSealed: jsonb('secrets_sealed').$type<unknown>(),
+    isActive: boolean('is_active').notNull().default(true),
+    lastTestAt: timestamp('last_test_at', { withTimezone: true }),
+    lastTestOk: boolean('last_test_ok'),
+    lastTestError: text('last_test_error'),
+    lastTemplateSyncAt: timestamp('last_template_sync_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_channel_accounts_uidx').on(t.companyId, t.channel), check('crm_channel_accounts_channel_chk', sql`${t.channel} IN ('whatsapp', 'telegram', 'messenger', 'instagram')`)],
+);
+
+/** A message pattern the provider has approved for starting or restarting a conversation, kept as the provider reports it. */
+export const crmMessageTemplates = pgTable(
+  'crm_message_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    name: text('name').notNull(),
+    language: text('language').notNull(),
+    /** The words with {{1}}, {{2}} where values go. */
+    body: text('body').notNull(),
+    /** approved | pending | rejected | other, as the provider says */
+    status: text('status').notNull(),
+    category: text('category'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_message_templates_uidx').on(t.companyId, t.channel, t.name, t.language), index('crm_message_templates_status_idx').on(t.companyId, t.channel, t.status)],
+);
+
+/** A picture that came with a message, kept through the media module; the message points to the asset by id. */
+export const crmMessageAttachments = pgTable(
+  'crm_message_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    messageId: bigint('message_id', { mode: 'number' }).notNull().references(() => crmMessages.id, { onDelete: 'cascade' }),
+    mediaAssetId: text('media_asset_id').notNull(),
+    kind: text('kind').notNull(),
+    caption: text('caption'),
+  },
+  (t) => [index('crm_message_attachments_idx').on(t.messageId)],
+);
+
+/**
+ * Something a person has to do for a customer or about a lead, a deal or a case: a task, a call, a meeting, a follow-up. It has one owner, a day
+ * (and perhaps a time of day) in the business time zone, and ends done or cancelled. Marking one done can start the next of a repeating series.
+ */
+export const crmActivities = pgTable(
+  'crm_activities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** task | call | meeting | follow_up */
+    kind: text('kind').notNull(),
+    subject: text('subject').notNull(),
+    notes: text('notes'),
+    ownerId: text('owner_id').notNull(),
+    assignedBy: text('assigned_by').notNull(),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    opportunityId: uuid('opportunity_id').references(() => crmOpportunities.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** The day it is due, in the business time zone; empty for something with no day. */
+    dueOn: date('due_on'),
+    /** Minutes from midnight, when a time of day matters (a meeting at 14:30). */
+    dueMinute: integer('due_minute'),
+    durationMinutes: integer('duration_minutes'),
+    /** When done, the next one is made this many days after the day it was due. Empty means it does not repeat. */
+    repeatEveryDays: integer('repeat_every_days'),
+    /** open | done | cancelled */
+    status: text('status').notNull().default('open'),
+    outcome: text('outcome'),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    /** The earlier one in a repeating series this one came from. */
+    repeatedFrom: uuid('repeated_from'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_activities_owner_idx').on(t.companyId, t.ownerId, t.status, t.dueOn),
+    index('crm_activities_due_idx').on(t.companyId, t.status, t.dueOn),
+    index('crm_activities_customer_idx').on(t.customerId, t.createdAt.desc()),
+    index('crm_activities_lead_idx').on(t.leadId),
+    index('crm_activities_opportunity_idx').on(t.opportunityId),
+    index('crm_activities_case_idx').on(t.caseId),
+    check('crm_activities_kind_chk', sql`${t.kind} IN ('task', 'call', 'meeting', 'follow_up')`),
+    check('crm_activities_status_chk', sql`${t.status} IN ('open', 'done', 'cancelled')`),
+    check('crm_activities_subject_chk', sql`length(btrim(${t.subject})) > 0`),
+    check('crm_activities_one_link_chk', sql`(${t.leadId} IS NOT NULL)::int + (${t.opportunityId} IS NOT NULL)::int + (${t.caseId} IS NOT NULL)::int <= 1`),
+    check('crm_activities_time_chk', sql`${t.dueMinute} IS NULL OR (${t.dueOn} IS NOT NULL AND ${t.dueMinute} BETWEEN 0 AND 1439)`),
+    check('crm_activities_duration_chk', sql`${t.durationMinutes} IS NULL OR ${t.durationMinutes} BETWEEN 1 AND 1440`),
+    check('crm_activities_repeat_chk', sql`${t.repeatEveryDays} IS NULL OR (${t.dueOn} IS NOT NULL AND ${t.repeatEveryDays} BETWEEN 1 AND 730)`),
+    check('crm_activities_done_chk', sql`(${t.status} = 'done') = (${t.doneAt} IS NOT NULL)`),
+  ],
+);
+
+/** What the company wants set up for it when something happens: a follow-up some days after a quote is raised, a call after a lead becomes a customer. No rule ships. */
+export const crmActivityRules = pgTable(
+  'crm_activity_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** quote_raised | lead_converted | case_resolved */
+    trigger: text('trigger').notNull(),
+    kind: text('kind').notNull(),
+    subject: text('subject').notNull(),
+    daysAfter: integer('days_after').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_activity_rules_idx').on(t.companyId, t.trigger, t.isActive),
+    check('crm_activity_rules_trigger_chk', sql`${t.trigger} IN ('quote_raised', 'lead_converted', 'case_resolved')`),
+    check('crm_activity_rules_kind_chk', sql`${t.kind} IN ('task', 'call', 'meeting', 'follow_up')`),
+    check('crm_activity_rules_days_chk', sql`${t.daysAfter} BETWEEN 0 AND 365`),
+    check('crm_activity_rules_subject_chk', sql`length(btrim(${t.subject})) > 0`),
+  ],
+);
+
+/**
+ * A set of questions the company asks: a **survey** customers answer themselves (satisfaction, NPS) or an **assessment** a staff member fills in
+ * about a customer or a lead (a needs check, a site visit). Questions, scoring and what a poor result triggers are the company's own.
+ */
+export const crmSurveyTemplates = pgTable(
+  'crm_survey_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** survey | assessment */
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    /** What the person sees before the questions. */
+    intro: text('intro'),
+    /** The words of the text sent with the link; `{link}` is where the address goes. */
+    invitationText: text('invitation_text'),
+    /** An assessment passes at or above this share of the points; empty means it is not marked. */
+    passPercent: integer('pass_percent'),
+    /** A survey answered at or below this score opens a follow-up case. Empty means never. */
+    alertAtOrBelowPercent: integer('alert_at_or_below_percent'),
+    /** A link goes stale after this many days; empty means it never does. */
+    linkDays: integer('link_days'),
+    /** Whether the survey is sent by itself when a case is resolved. */
+    sendOnCaseResolved: boolean('send_on_case_resolved').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_templates_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    check('crm_survey_templates_kind_chk', sql`${t.kind} IN ('survey', 'assessment')`),
+    check('crm_survey_templates_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_survey_templates_pct_chk', sql`(${t.passPercent} IS NULL OR ${t.passPercent} BETWEEN 1 AND 100) AND (${t.alertAtOrBelowPercent} IS NULL OR ${t.alertAtOrBelowPercent} BETWEEN 0 AND 99)`),
+    check('crm_survey_templates_days_chk', sql`${t.linkDays} IS NULL OR ${t.linkDays} BETWEEN 1 AND 365`),
+    check('crm_survey_templates_auto_chk', sql`NOT ${t.sendOnCaseResolved} OR ${t.kind} = 'survey'`),
+  ],
+);
+
+export const crmSurveyQuestions = pgTable(
+  'crm_survey_questions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    templateId: uuid('template_id').notNull().references(() => crmSurveyTemplates.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    text: text('text').notNull(),
+    /** rating (1 to 5) | nps (0 to 10) | yes_no | choice | text */
+    type: text('type').notNull(),
+    required: boolean('required').notNull().default(false),
+    /** For a choice: the options with the share of the points each is worth. */
+    options: jsonb('options').$type<{ label: string; score: number }[]>().notNull().default([]),
+    /** How much the question counts towards the score; 0 for a question that is not scored. */
+    weight: integer('weight').notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_questions_pos_uidx').on(t.templateId, t.position),
+    check('crm_survey_questions_type_chk', sql`${t.type} IN ('rating', 'nps', 'yes_no', 'choice', 'text')`),
+    check('crm_survey_questions_weight_chk', sql`${t.weight} BETWEEN 0 AND 100`),
+    check('crm_survey_questions_text_chk', sql`length(btrim(${t.text})) > 0`),
+  ],
+);
+
+/** One survey sent to one customer. The address carries a secret, kept only as a fingerprint; the questions are copied so a later change never alters what was asked. */
+export const crmSurveyInvites = pgTable(
+  'crm_survey_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id').notNull().references(() => crmSurveyTemplates.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    secretHash: text('secret_hash').notNull(),
+    /** sms | email | link: how the address reached the customer. */
+    channel: text('channel').notNull(),
+    questions: jsonb('questions').$type<SurveyQuestionCopy[]>().notNull(),
+    intro: text('intro'),
+    /** sent | answered | failed */
+    status: text('status').notNull().default('sent'),
+    error: text('error'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    sentBy: text('sent_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_invites_hash_uidx').on(t.secretHash),
+    index('crm_survey_invites_customer_idx').on(t.companyId, t.customerId, t.createdAt.desc()),
+    index('crm_survey_invites_case_idx').on(t.caseId),
+    check('crm_survey_invites_status_chk', sql`${t.status} IN ('sent', 'answered', 'failed')`),
+    check('crm_survey_invites_channel_chk', sql`${t.channel} IN ('sms', 'email', 'link')`),
+  ],
+);
+
+/** What came back: a customer's answers to an invite, or a staff member's answers about a customer or a lead. Only added to. */
+export const crmSurveyResponses = pgTable(
+  'crm_survey_responses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id').notNull().references(() => crmSurveyTemplates.id, { onDelete: 'restrict' }),
+    inviteId: uuid('invite_id').references(() => crmSurveyInvites.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** customer | staff */
+    respondent: text('respondent').notNull(),
+    answeredBy: text('answered_by'),
+    questions: jsonb('questions').$type<SurveyQuestionCopy[]>().notNull(),
+    answers: jsonb('answers').$type<Record<string, string | number>>().notNull(),
+    kind: text('kind').notNull(),
+    scorePercent: integer('score_percent'),
+    passed: boolean('passed'),
+    /** The answer to the first 0-to-10 question, for the net promoter figure. */
+    nps: integer('nps'),
+    comment: text('comment'),
+    /** A key made on the phone for an assessment filled in with no signal, so bringing it in twice makes one record. */
+    clientKey: text('client_key'),
+    /** When the phone says it was filled in. Kept beside the record, never used to order anything. */
+    clientTime: timestamp('client_time', { withTimezone: true }),
+    receivedOffline: boolean('received_offline').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_responses_client_key_uidx').on(t.companyId, t.answeredBy, t.clientKey).where(sql`${t.clientKey} IS NOT NULL`),
+    uniqueIndex('crm_survey_responses_invite_uidx').on(t.inviteId).where(sql`${t.inviteId} IS NOT NULL`),
+    index('crm_survey_responses_template_idx').on(t.companyId, t.templateId, t.createdAt.desc()),
+    index('crm_survey_responses_customer_idx').on(t.customerId, t.createdAt.desc()),
+    check('crm_survey_responses_respondent_chk', sql`${t.respondent} IN ('customer', 'staff')`),
+    check('crm_survey_responses_subject_chk', sql`${t.customerId} IS NOT NULL OR ${t.leadId} IS NOT NULL`),
+    check('crm_survey_responses_nps_chk', sql`${t.nps} IS NULL OR ${t.nps} BETWEEN 0 AND 10`),
+    check('crm_survey_responses_score_chk', sql`${t.scorePercent} IS NULL OR ${t.scorePercent} BETWEEN 0 AND 100`),
+    check('crm_survey_responses_who_chk', sql`(${t.respondent} = 'customer') = (${t.inviteId} IS NOT NULL)`),
+  ],
+);
+
+/** A question as copied into an invitation or a response. */
+export interface SurveyQuestionCopy {
+  id: string;
+  text: string;
+  type: 'rating' | 'nps' | 'yes_no' | 'choice' | 'text';
+  required: boolean;
+  options: { label: string; score: number }[];
+  weight: number;
+}
+
+/** The headings articles are filed under. The company's own list. */
+export const crmArticleCategories = pgTable(
+  'crm_article_categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_article_categories_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_article_categories_slug_uidx').on(t.companyId, t.slug),
+    check('crm_article_categories_name_chk', sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+/**
+ * A page of help the company has written. `audience` says who may read it: staff only, or everyone on the public help pages. Only a
+ * published article is shown to anyone but its writers. Every save is kept in `crm_article_versions`.
+ */
+export const crmArticles = pgTable(
+  'crm_articles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    body: text('body').notNull(),
+    categoryId: uuid('category_id').references(() => crmArticleCategories.id, { onDelete: 'restrict' }),
+    /** staff | public */
+    audience: text('audience').notNull().default('staff'),
+    /** draft | published | archived */
+    status: text('status').notNull().default('draft'),
+    /** The day someone should read it again to check it is still right; empty for none. */
+    reviewOn: date('review_on'),
+    helpfulYes: integer('helpful_yes').notNull().default(0),
+    helpfulNo: integer('helpful_no').notNull().default(0),
+    currentVersion: integer('current_version').notNull().default(1),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_articles_slug_uidx').on(t.companyId, t.slug),
+    index('crm_articles_list_idx').on(t.companyId, t.status, t.updatedAt.desc(), t.id.desc()),
+    index('crm_articles_category_idx').on(t.categoryId),
+    check('crm_articles_audience_chk', sql`${t.audience} IN ('staff', 'public')`),
+    check('crm_articles_status_chk', sql`${t.status} IN ('draft', 'published', 'archived')`),
+    check('crm_articles_title_chk', sql`length(btrim(${t.title})) > 0 AND length(btrim(${t.body})) > 0`),
+    check('crm_articles_published_chk', sql`(${t.status} = 'published') = (${t.publishedAt} IS NOT NULL) OR ${t.status} = 'archived'`),
+  ],
+);
+
+/** Every version of every article, kept so a change can be seen and undone. Only added to. */
+export const crmArticleVersions = pgTable(
+  'crm_article_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    articleId: uuid('article_id').notNull().references(() => crmArticles.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    body: text('body').notNull(),
+    editedBy: text('edited_by').notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_article_versions_uidx').on(t.articleId, t.version)],
+);
+
+/** Whether an article helped. One answer from each person (a staff member, or a visitor by a fingerprint of their address) for each article. */
+export const crmArticleFeedback = pgTable(
+  'crm_article_feedback',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    articleId: uuid('article_id').notNull().references(() => crmArticles.id, { onDelete: 'cascade' }),
+    voter: text('voter').notNull(),
+    helpful: boolean('helpful').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_article_feedback_uidx').on(t.articleId, t.voter)],
+);
+
+/** An article an agent used on a case, so it is known which articles resolve cases. */
+export const crmArticleCases = pgTable(
+  'crm_article_cases',
+  {
+    articleId: uuid('article_id').notNull().references(() => crmArticles.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    usedBy: text('used_by').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_article_cases_uidx').on(t.articleId, t.caseId), index('crm_article_cases_case_idx').on(t.caseId)],
+);
+
+/**
+ * A message the company sends to many customers at once by text, email or WhatsApp. Who gets it is fixed when it is launched: contacts of the
+ * customers the filter picks, who have agreed to that channel, with an address on it, and who have not asked to stop. Each send checks again
+ * just before it goes.
+ */
+export const crmCampaigns = pgTable(
+  'crm_campaigns',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** sms | email | whatsapp */
+    channel: text('channel').notNull(),
+    /** draft | awaiting_approval | scheduled | sending | sent | cancelled */
+    status: text('status').notNull().default('draft'),
+    subject: text('subject'),
+    body: text('body'),
+    /** What closes a text, for example how to stop: the company's own words. */
+    footer: text('footer'),
+    whatsappTemplateId: uuid('whatsapp_template_id').references(() => crmMessageTemplates.id, { onDelete: 'restrict' }),
+    /** For a WhatsApp template: the value of each {{n}}, where `{name}` stands for the person's first name. */
+    whatsappParams: jsonb('whatsapp_params').$type<string[]>().notNull().default([]),
+    audience: jsonb('audience').$type<{ accountType?: string; profileId?: string; groupId?: string; city?: string }>().notNull().default({}),
+    /** The day and time it goes, in the business time zone; empty means as soon as it is launched. */
+    sendAt: timestamp('send_at', { withTimezone: true }),
+    audienceCount: integer('audience_count'),
+    launchedBy: text('launched_by'),
+    launchedAt: timestamp('launched_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_campaigns_list_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_campaigns_due_idx').on(t.status, t.sendAt),
+    check('crm_campaigns_channel_chk', sql`${t.channel} IN ('sms', 'email', 'whatsapp')`),
+    check('crm_campaigns_status_chk', sql`${t.status} IN ('draft', 'awaiting_approval', 'scheduled', 'sending', 'sent', 'cancelled')`),
+    check('crm_campaigns_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_campaigns_content_chk', sql`(${t.channel} = 'whatsapp' AND ${t.whatsappTemplateId} IS NOT NULL) OR (${t.channel} <> 'whatsapp' AND ${t.body} IS NOT NULL AND length(btrim(${t.body})) > 0)`),
+    check('crm_campaigns_subject_chk', sql`${t.channel} <> 'email' OR (${t.subject} IS NOT NULL AND length(btrim(${t.subject})) > 0)`),
+  ],
+);
+
+/** One recipient of a campaign. Written when it is launched; each moves from queued to sent, failed or skipped, with the reason. */
+export const crmCampaignSends = pgTable(
+  'crm_campaign_sends',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    campaignId: uuid('campaign_id').notNull().references(() => crmCampaigns.id, { onDelete: 'cascade' }),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').notNull().references(() => crmContacts.id, { onDelete: 'restrict' }),
+    address: text('address').notNull(),
+    name: text('name').notNull(),
+    /** queued | sending | sent | failed | skipped. `sending` is a message on its way; one found stuck is marked failed, never sent again. */
+    status: text('status').notNull().default('queued'),
+    reason: text('reason'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('crm_campaign_sends_address_uidx').on(t.campaignId, t.address),
+    index('crm_campaign_sends_queue_idx').on(t.campaignId, t.status, t.id),
+    check('crm_campaign_sends_status_chk', sql`${t.status} IN ('queued', 'sending', 'sent', 'failed', 'skipped')`),
+  ],
+);
+
+/** A phone call someone on the team had with a customer or a lead, logged by hand. A call that happened is a record: it is not edited. */
+export const crmCalls = pgTable(
+  'crm_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** in | out */
+    direction: text('direction').notNull(),
+    /** reached | no_answer | voicemail | busy | wrong_number */
+    result: text('result').notNull(),
+    /** The number spoken to, for the person reading the log. Never used to find a customer. */
+    number: text('number'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    summary: text('summary'),
+    loggedBy: text('logged_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_calls_list_idx').on(t.companyId, t.startedAt.desc(), t.id.desc()),
+    index('crm_calls_customer_idx').on(t.customerId, t.startedAt.desc()),
+    index('crm_calls_lead_idx').on(t.leadId, t.startedAt.desc()),
+    check('crm_calls_direction_chk', sql`${t.direction} IN ('in', 'out')`),
+    check('crm_calls_result_chk', sql`${t.result} IN ('reached', 'no_answer', 'voicemail', 'busy', 'wrong_number')`),
+    check('crm_calls_subject_chk', sql`(${t.customerId} IS NULL) <> (${t.leadId} IS NULL)`),
+    check('crm_calls_duration_chk', sql`${t.durationSeconds} BETWEEN 0 AND 86400`),
+    check('crm_calls_contact_chk', sql`${t.contactId} IS NULL OR ${t.customerId} IS NOT NULL`),
+  ],
+);

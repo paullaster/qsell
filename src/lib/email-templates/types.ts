@@ -3,7 +3,7 @@
  * its words can be changed by a person with permission, and what it says before anyone changes it is the default written here.
  */
 
-export type EmailDomain = 'accounts' | 'shop' | 'quotes' | 'invoices' | 'delivery' | 'vendors' | 'newsletter' | 'operations';
+export type EmailDomain = 'accounts' | 'shop' | 'quotes' | 'invoices' | 'delivery' | 'vendors' | 'newsletter' | 'operations' | 'crm';
 
 export const EMAIL_DOMAINS: readonly { code: EmailDomain; label: string; hint: string }[] = [
   { code: 'accounts', label: 'Accounts and sign-in', hint: 'Confirming an address, resetting a password, a new account.' },
@@ -14,6 +14,7 @@ export const EMAIL_DOMAINS: readonly { code: EmailDomain; label: string; hint: s
   { code: 'vendors', label: 'Vendors and purchasing', hint: 'Vendor onboarding, bank changes, requests for quotation, purchase orders, invoices and payments.' },
   { code: 'newsletter', label: 'Newsletter', hint: 'Confirming a subscription and the wording around each newsletter.' },
   { code: 'operations', label: 'Alerts to the team', hint: 'Warnings your own people receive, such as late orders.' },
+  { code: 'crm', label: 'Customer service', hint: 'What your team writes to customers from the inbox and from cases.' },
 ];
 
 /** The parts of a message a person can change. A template lists the ones it uses. */

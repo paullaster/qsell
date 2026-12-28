@@ -317,3 +317,62 @@ export const OPERATIONS_TEMPLATES = [
     },
   }),
 ];
+
+export const CRM_TEMPLATES = [
+  template({
+    key: 'crm_campaign_message',
+    domain: 'crm',
+    name: 'A campaign email',
+    when: 'To each customer who has agreed to email, when the business sends a campaign by email.',
+    variables: [
+      v('name', 'The first name of the person it is sent to', 'Wanjiru'),
+      v('subject', 'The subject the campaign was written with', 'New stock this week'),
+      v('message', 'The words of the campaign, as written for it', 'We have fresh maize flour and rice in. Come by or order on the shop.'),
+    ],
+    defaults: {
+      subject: '{{subject}}',
+      heading: '',
+      greeting: 'Hello {{name}},',
+      body: '{{message}}',
+      cta: '',
+      footer: '{{tradingName}}. Reply to this email if you do not want more of these.',
+    },
+  }),
+  template({
+    key: 'crm_survey_invite',
+    domain: 'crm',
+    name: 'A survey for a customer',
+    when: 'To a customer who has agreed to email, with the link to answer a short survey, for example after a case is resolved.',
+    variables: [
+      v('name', 'The name of the person it is sent to', 'Wanjiru'),
+      v('intro', 'The words the survey opens with, as written for it', 'We would like to know how we did. It takes a minute.'),
+    ],
+    defaults: {
+      subject: 'How did we do?',
+      heading: 'How did we do?',
+      greeting: 'Hello {{name}},',
+      body: '{{intro}}',
+      cta: 'Answer the questions',
+      footer: 'Thank you, {{tradingName}}',
+    },
+  }),
+  template({
+    key: 'crm_conversation_reply',
+    domain: 'crm',
+    name: 'A reply from the inbox',
+    when: 'To a customer when someone on the team answers their email from the inbox.',
+    variables: [
+      v('message', 'The words the team member wrote', 'Thank you for writing. The bags will reach you on Thursday.'),
+      v('subject', 'The subject of the conversation', 'Torn bags on my order'),
+      v('agent', 'The name of the team member who replied', 'Njeri'),
+    ],
+    defaults: {
+      subject: '{{subject}}',
+      heading: '',
+      greeting: '',
+      body: '{{message}}',
+      cta: '',
+      footer: '{{agent}}, {{tradingName}}',
+    },
+  }),
+];

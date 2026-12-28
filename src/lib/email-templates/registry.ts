@@ -1,4 +1,4 @@
-import { ACCOUNT_TEMPLATES, INVOICE_TEMPLATES, NEWSLETTER_TEMPLATES, OPERATIONS_TEMPLATES, QUOTE_TEMPLATES, SHOP_TEMPLATES } from './defs/core';
+import { ACCOUNT_TEMPLATES, CRM_TEMPLATES, INVOICE_TEMPLATES, NEWSLETTER_TEMPLATES, OPERATIONS_TEMPLATES, QUOTE_TEMPLATES, SHOP_TEMPLATES } from './defs/core';
 import { DELIVERY_TEMPLATES } from './defs/delivery';
 import { VENDOR_TEMPLATES } from './defs/vendors';
 import { GLOBAL_VARIABLES, type EmailDomain, type TemplateContent, type TemplateDefinition, type TemplateVariable } from './types';
@@ -16,6 +16,7 @@ export const EMAIL_TEMPLATES: readonly TemplateDefinition[] = [
   ...VENDOR_TEMPLATES,
   ...NEWSLETTER_TEMPLATES,
   ...OPERATIONS_TEMPLATES,
+  ...CRM_TEMPLATES,
 ];
 
 const BY_KEY = new Map(EMAIL_TEMPLATES.map((t) => [t.key, t]));

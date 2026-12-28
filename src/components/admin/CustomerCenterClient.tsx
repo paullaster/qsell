@@ -5,7 +5,7 @@ import { CustomerShelfLifeField } from '@/components/admin/CustomerShelfLifeFiel
 import { CustomerGroupsField } from '@/components/admin/pricing/CustomerGroupsField';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Suspense, use } from 'react';
+import { Suspense, use, type ReactNode } from 'react';
 import type { customerCardAction } from '@/server/domains/customers/manage-actions';
 import type { customerStatementAction } from '@/server/domains/finance/receivables/actions';
 import type { customerWalletAction } from '@/server/domains/finance/wallet-actions';
@@ -30,6 +30,8 @@ interface Props {
   canReadReceiptsPromise: Promise<boolean>;
   canReadOrdersPromise: Promise<boolean>;
   canReadRefundsPromise: Promise<boolean>;
+  /** The relationship section (open work, health, history), for people who may see the CRM. */
+  relationship?: ReactNode;
 }
 
 const shown = (value: string | null | undefined): string =>
@@ -46,6 +48,7 @@ export function CustomerCenterClient({
   canReadReceiptsPromise,
   canReadOrdersPromise,
   canReadRefundsPromise,
+  relationship = null,
 }: Props) {
   const router = useRouter();
   const card = use(cardPromise);
@@ -147,6 +150,8 @@ export function CustomerCenterClient({
         <Balance title="Open items" value={String(card.data.openItems)} />
         <Balance title="Status" value={status} />
       </section>
+
+      {relationship === null ? null : <Suspense fallback={<p className="text-sm text-fg-muted" role="status">Loading the relationship…</p>}>{relationship}</Suspense>}
 
       {statementPromise === null ? (
         <p className="rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg-muted">

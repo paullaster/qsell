@@ -60,6 +60,22 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
     },
   });
 
+  // A campaign held for approval is launched, in the approver's transaction, when the last approval is given.
+  gate.attach('crm_campaign', {
+    launch: {
+      async execute(tx, row) {
+        const { launchCampaign } = await import('@/server/domains/crm/campaigns');
+        const p = row.payload as { campaignId: string };
+        const done = await launchCampaign(tx as never, row.companyId, row.requestedBy, p.campaignId);
+        return { audience: done.audience };
+      },
+      async onClosed(tx, row) {
+        const { releaseCampaignHold } = await import('@/server/domains/crm/campaigns');
+        await releaseCampaignHold(tx as never, row.companyId, (row.payload as { campaignId: string }).campaignId);
+      },
+    },
+  });
+
   gate.attach('credit_note', {
     order_credit_note: {
       async execute(tx, row) {
