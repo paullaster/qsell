@@ -116,6 +116,11 @@ export function VendorSignIn() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+        {search.get('confirmed') === '1' && error === null ? (
+          <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            Your email is confirmed. Sign in with the password you chose.
+          </p>
+        ) : null}
         {error === null ? null : (
           <p
             className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
