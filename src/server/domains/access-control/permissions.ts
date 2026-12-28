@@ -662,6 +662,36 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Set up pipelines, their steps and chances, and the reasons a deal is lost',
   },
+  'crm_cases:read': {
+    resource: 'crm_cases',
+    action: 'read',
+    category: 'CRM',
+    description: 'See cases',
+  },
+  'crm_cases:read_all': {
+    resource: 'crm_cases',
+    action: 'read_all',
+    category: 'CRM',
+    description: 'See every case, whatever the company’s scope setting says',
+  },
+  'crm_cases:create': {
+    resource: 'crm_cases',
+    action: 'create',
+    category: 'CRM',
+    description: 'Open a case for a customer',
+  },
+  'crm_cases:update': {
+    resource: 'crm_cases',
+    action: 'update',
+    category: 'CRM',
+    description: 'Change a case, move it between states, write on it, take it and hand it to another queue',
+  },
+  'crm_cases:resolve': {
+    resource: 'crm_cases',
+    action: 'resolve',
+    category: 'CRM',
+    description: 'Resolve and close a case, and open a resolved or closed case again',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

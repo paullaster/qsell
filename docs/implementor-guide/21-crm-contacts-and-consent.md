@@ -214,3 +214,68 @@ A deal is something the business is trying to sell to a customer: a supply contr
 - [ ] Mark another deal lost without a reason and see the refusal.
 - [ ] Decide the number of days after which a quiet deal is flagged, or leave it empty on purpose.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 4. Cases
+
+### 1. What a case is and why it matters commercially
+
+A case is something a customer has raised with the business: a complaint, a question, damaged or missing goods, a wrong price, a late delivery, a payment query, a warranty claim. Each has a number, an owner, a queue, a priority and a state, and everything said about it is kept in order. Because the system is also the ERP, a case names the customer and the order it is about, and the return requests and credit notes that settle it are tied to it by id, so a complaint is never closed on a promise nobody can find. **Talk track:** open a case from a phone call about torn bags on an order, write what the driver said, put it on hold with a reason, resolve it as *Replaced*, close it, and open it again when the customer calls back to show the count of times it came back.
+
+### 2. Prerequisites
+
+- Permissions: *Crm cases: read, read all, create, update, resolve*. Setting up types, priorities, resolutions and queues needs *Crm settings: manage*.
+- The customer exists. A case always names the customer card by id. The order, if any, must be one of that customer's own.
+- Numbering: cases take their numbers from a *Customer case* series (Settings and Configuration > Numbering). It starts as CAS-YY- followed by eight digits and restarts each year; change it there.
+
+### 3. Screens
+
+**Cases** (`/admin/crm/cases`): figures (all, nobody has taken, waiting for the customer, resolved but not closed), one-tap views (Being worked, Mine, Nobody has taken, Waiting for the customer, Resolved, Everything), search by number, subject or customer name, narrowing by state, type, queue, priority, customer and owner, and a sort (newest first by default, or most urgent first). Cases of high priority that are still being worked are marked. Clicking a case's subject opens its panel: details, what was said (newest first, with a switch to oldest first), a box to write, the steps (move, hand to another queue) and the returns and credit notes tied to it.
+
+**CRM settings > What cases are about, How cases end, Priorities, Queues**: add, stop using or bring back each, choose the usual priority and queue, and name the staff who work a queue.
+
+### 4. Fields
+
+| Field | Rule |
+|---|---|
+| Customer | Chosen from the customer list; cannot be changed afterwards |
+| Contact | One of that customer's contacts, optional |
+| Order it is about | One of that customer's orders, optional; needed to tie returns and credit notes |
+| How they got in touch | Phone call, WhatsApp, SMS, Email, Web shop, Walk-in, Raised by staff, Raised by the system |
+| About | A case type in use |
+| Priority | In use; the company's usual priority when left empty |
+| Queue | In use; the company's usual queue when left empty |
+| Subject | Required, up to 200 characters |
+| What happened | Up to 4,000 characters |
+| Why on hold | Required to put a case on hold |
+| How it was resolved | A resolution in use; required to resolve |
+
+### 5. Actions
+
+1. **Open a case**: Cases, Open a case. *I will deal with this one* opens it already taken.
+2. **Write on the case**: choose whether it is from the customer, to the customer or a note for staff, add the words. A message from the customer on a case that waits for the customer puts it back to open.
+3. **Move the case**: new, open, waiting for the customer, waiting for us, on hold, resolved, closed. Only the moves the panel shows are allowed.
+4. **Resolve, close, open again**: need *Crm cases: resolve*. A case is closed only after it is resolved. Opening a resolved or closed case again clears how it ended and adds one to the count shown on the list.
+5. **Take them / Leave with nobody**: tick cases. When a queue has named people, only they can take its cases.
+6. **Hand to a queue**: the owner is kept only if they work in the new queue (or it has no named people).
+7. **Tie to this case**: the return requests and credit notes on the case's order are listed; tying one records it on the case and its history.
+
+### 6. Rules
+
+- A case is never deleted. Resolved needs a resolution, on hold needs a reason, closed needs the time it closed; the database refuses anything else.
+- What was said on a case is only added to; it cannot be edited or removed.
+- A case about an order must be about that customer's own order, whatever number was typed.
+- Returns and credit notes are started from the order, as before, and tied here by id. Money and goods are never settled by a note.
+- Starting lists (types, resolutions, priorities Low, Normal and High, and a General queue) are made the first time they are read and belong to the company from then on. There are no response or resolution times yet; those arrive with the SLA module.
+- Under the *their own records* setting a person sees cases they own and cases nobody has taken; people with *Crm cases: read all* see every case.
+- Not yet built: requiring a manager's approval to close a case, and replies sent to the customer from the case; both arrive with the approval and inbox work.
+
+### 7. Checklist
+
+- [ ] Case types, resolutions, priorities and queues renamed to the company's words.
+- [ ] Named people added to any queue that should be worked only by them.
+- [ ] Open a case with an order, tie a return request to it from the panel.
+- [ ] Try to resolve without a resolution and to hold without a reason; see the refusals.
+- [ ] Close, open again, and see the count on the list.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

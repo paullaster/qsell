@@ -928,6 +928,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'crm_leads:read',
       },
       {
+        id: 'crm-cases',
+        title: 'Cases',
+        name: 'crm-cases',
+        href: '/admin/crm/cases',
+        description: 'What customers have raised with us: complaints, questions and claims, from first contact to resolution',
+        icon: 'LifeBuoy',
+        permission: 'crm_cases:read',
+      },
+      {
         id: 'crm-opportunities',
         title: 'Deals',
         name: 'crm-opportunities',

@@ -15372,3 +15372,162 @@ export const crmOpportunityLines = pgTable(
   },
   (t) => [uniqueIndex('crm_opp_lines_product_uidx').on(t.opportunityId, t.productId), check('crm_opp_lines_qty_chk', sql`${t.quantity} > 0`)],
 );
+
+/** What a case is about (question, complaint, damaged goods, ...). The company's own list; a starting list is made the first time it is read. */
+export const crmCaseTypes = pgTable(
+  'crm_case_types',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [uniqueIndex('crm_case_types_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_case_types_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** How urgent a case is. `rank` orders them (a bigger rank is more urgent); one is the default for a new case. */
+export const crmCasePriorities = pgTable(
+  'crm_case_priorities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    rank: integer('rank').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_case_priorities_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_case_priorities_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_case_priorities_default_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+    check('crm_case_priorities_rank_chk', sql`${t.rank} BETWEEN 1 AND 99`),
+  ],
+);
+
+/** How a closed case ended (answered, fixed, refunded, ...). A case cannot be resolved without one. */
+export const crmResolutionCodes = pgTable(
+  'crm_resolution_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [uniqueIndex('crm_resolution_codes_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_resolution_codes_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** A line of work with the people who answer it (general, deliveries, accounts). Cases wait in a queue until someone takes them. */
+export const crmQueues = pgTable(
+  'crm_queues',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_queues_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_queues_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_queues_default_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+  ],
+);
+
+/** A person who works a queue (a user id). A queue with members is one only they can take cases from. */
+export const crmQueueMembers = pgTable(
+  'crm_queue_members',
+  {
+    queueId: uuid('queue_id').notNull().references(() => crmQueues.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_queue_members_uidx').on(t.queueId, t.userId), index('crm_queue_members_user_idx').on(t.userId)],
+);
+
+/**
+ * An issue a customer raised. It always names the customer by id and may name the order, product and contact it is about. Resolving it
+ * needs a resolution code; waiting on something needs the reason. Money and goods are settled by the return and credit flows, which are
+ * linked to the case (`crm_case_links`), never by a note.
+ */
+export const crmCases = pgTable(
+  'crm_cases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    number: text('number').notNull(),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    subject: text('subject').notNull(),
+    description: text('description'),
+    typeId: uuid('type_id').notNull().references(() => crmCaseTypes.id, { onDelete: 'restrict' }),
+    priorityId: uuid('priority_id').notNull().references(() => crmCasePriorities.id, { onDelete: 'restrict' }),
+    queueId: uuid('queue_id').notNull().references(() => crmQueues.id, { onDelete: 'restrict' }),
+    ownerId: text('owner_id'),
+    /** phone | whatsapp | sms | email | web | walk_in | staff | system */
+    channel: text('channel').notNull().default('staff'),
+    /** new | open | waiting_customer | waiting_internal | on_hold | resolved | closed */
+    status: text('status').notNull().default('new'),
+    holdReason: text('hold_reason'),
+    orderId: text('order_id').references(() => orders.id, { onDelete: 'restrict' }),
+    productId: text('product_id').references(() => products.id, { onDelete: 'restrict' }),
+    resolutionCodeId: uuid('resolution_code_id').references(() => crmResolutionCodes.id, { onDelete: 'restrict' }),
+    resolutionNote: text('resolution_note'),
+    reopenedCount: integer('reopened_count').notNull().default(0),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_cases_number_uidx').on(t.companyId, t.number),
+    index('crm_cases_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_cases_queue_idx').on(t.companyId, t.queueId, t.status, t.createdAt.desc()),
+    index('crm_cases_owner_idx').on(t.companyId, t.ownerId, t.status),
+    index('crm_cases_customer_idx').on(t.companyId, t.customerId, t.createdAt.desc()),
+    index('crm_cases_order_idx').on(t.orderId),
+    check('crm_cases_status_chk', sql`${t.status} IN ('new', 'open', 'waiting_customer', 'waiting_internal', 'on_hold', 'resolved', 'closed')`),
+    check('crm_cases_channel_chk', sql`${t.channel} IN ('phone', 'whatsapp', 'sms', 'email', 'web', 'walk_in', 'staff', 'system')`),
+    check('crm_cases_subject_chk', sql`length(btrim(${t.subject})) > 0`),
+    check('crm_cases_hold_chk', sql`(${t.status} = 'on_hold') = (${t.holdReason} IS NOT NULL)`),
+    check('crm_cases_resolved_chk', sql`${t.status} NOT IN ('resolved', 'closed') OR ${t.resolutionCodeId} IS NOT NULL`),
+    check('crm_cases_closed_chk', sql`(${t.status} = 'closed') = (${t.closedAt} IS NOT NULL)`),
+  ],
+);
+
+/** What was said and done on a case, in order. `direction`: in (the customer to us), out (us to the customer), internal (a note for staff). */
+export const crmCaseNotes = pgTable(
+  'crm_case_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    direction: text('direction').notNull(),
+    channel: text('channel'),
+    body: text('body').notNull(),
+    authorId: text('author_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_case_notes_case_idx').on(t.caseId, t.createdAt.desc()),
+    check('crm_case_notes_direction_chk', sql`${t.direction} IN ('in', 'out', 'internal')`),
+    check('crm_case_notes_body_chk', sql`length(btrim(${t.body})) > 0`),
+  ],
+);
+
+/** The return requests and credit notes a case is tied to, by id. */
+export const crmCaseLinks = pgTable(
+  'crm_case_links',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    /** return_request | credit_note */
+    kind: text('kind').notNull(),
+    refId: uuid('ref_id').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_case_links_uidx').on(t.caseId, t.kind, t.refId), index('crm_case_links_ref_idx').on(t.kind, t.refId), check('crm_case_links_kind_chk', sql`${t.kind} IN ('return_request', 'credit_note')`)],
+);

@@ -1,11 +1,13 @@
 import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/lib/crm';
 import { and, eq, isNull } from 'drizzle-orm';
-import { crmLeadSources, crmLossReasons, crmPipelines, crmStages, products } from '@/server/db/drizzle/schema';
+import { crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
+import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+import { CASE_CHANNELS, CASE_SORTS, CASE_STATUSES, NOTE_DIRECTIONS } from '@/lib/crm-cases';
 import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
-import { acceptFilters, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
+import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_settings:manage', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -95,7 +97,87 @@ const dealProducts = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.sku), badge: null }),
 });
 
+const activeNamed = (key: string, table: typeof crmCaseTypes | typeof crmResolutionCodes | typeof crmQueues | typeof crmCasePriorities) =>
+  tableSource({
+    key,
+    permission: 'crm_cases:read',
+    table,
+    id: table.id,
+    label: table.name,
+    searchColumns: [table.name],
+    select: {},
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(table.companyId, companyId), eq(table.isActive, true)];
+    },
+    toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: null }),
+  });
+
+/** The contacts of one customer (the `customer` filter names it): who a case or a deal is with. */
+const customerContacts = tableSource({
+  key: 'crm-customer-contacts',
+  permission: 'crm_cases:read',
+  table: crmContacts,
+  id: crmContacts.id,
+  label: crmContacts.name,
+  searchColumns: [crmContacts.name, crmContacts.phone, crmContacts.email],
+  select: { main: crmContacts.isMain },
+  scope: ({ companyId, filters }) => {
+    const { customer, ...rest } = filters;
+    acceptFilters(rest, {});
+    if (customer === undefined || customer === '') throw new LookupFilterError('Choose the customer first.');
+    return [eq(crmContacts.companyId, companyId), eq(crmContacts.customerId, customer), eq(crmContacts.isActive, true)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: row.main === true ? 'Main' : null }),
+});
+
+/** The orders of one customer (the `customer` filter names it), newest first by number. */
+const customerOrders = tableSource({
+  key: 'crm-customer-orders',
+  permission: 'crm_cases:read',
+  table: orders,
+  id: orders.id,
+  label: orders.orderNumber,
+  searchColumns: [orders.orderNumber],
+  select: {},
+  scope: ({ filters }) => {
+    const { customer, ...rest } = filters;
+    acceptFilters(rest, {});
+    if (customer === undefined || customer === '') throw new LookupFilterError('Choose the customer first.');
+    return [eq(orders.tradeCustomerId, customer)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: null }),
+});
+
+const staffList = tableSource({
+  key: 'crm-staff',
+  permission: 'crm_settings:manage',
+  table: users,
+  id: users.id,
+  label: users.name,
+  searchColumns: [users.name, users.email],
+  select: { email: users.email },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [ACTIVE_STAFF_ACCOUNT];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.email), badge: null }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  activeNamed('crm-case-types', crmCaseTypes),
+  activeNamed('crm-resolutions', crmResolutionCodes),
+  activeNamed('crm-queues', crmQueues),
+  activeNamed('crm-priorities', crmCasePriorities),
+  customerContacts,
+  customerOrders,
+  staffList,
+  fixed('crm-case-statuses', 'crm_cases:read', { live: 'Still being worked', ...CASE_STATUSES }),
+  fixed('crm-case-moves', 'crm_cases:read', CASE_STATUSES),
+  fixed('crm-case-sorts', 'crm_cases:read', CASE_SORTS),
+  fixed('crm-case-channels', 'crm_cases:read', CASE_CHANNELS),
+  fixed('crm-case-owners', 'crm_cases:read', { me: 'Mine', none: 'Nobody has taken it' }),
+  fixed('crm-note-directions', 'crm_cases:read', NOTE_DIRECTIONS),
   pipelineList,
   stageList,
   lossReasonList,

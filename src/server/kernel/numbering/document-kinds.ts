@@ -170,6 +170,11 @@ export const DOCUMENT_KINDS = {
     fiscal: false,
     suggested: { code: 'PAY', prefix: 'PAY-{YY}-', digits: 10, reset: 'yearly', blockSize: 200 },
   },
+  crm_case: {
+    label: 'Customer case',
+    fiscal: false,
+    suggested: { code: 'CAS', prefix: 'CAS-{YY}-', digits: 8, reset: 'yearly', blockSize: 50 },
+  },
   customer: {
     label: 'Customer',
     fiscal: false,

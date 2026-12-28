@@ -5,6 +5,8 @@ import { saveCrmSettingsAction, type crmSettingsAction } from '@/server/domains/
 import type { leadSettingsAction } from '@/server/domains/crm/lead-actions';
 import type { pipelineSettingsAction } from '@/server/domains/crm/opportunity-actions';
 import { LeadSettingsPanel } from './LeadSettingsPanel';
+import type { caseSetupAction } from '@/server/domains/crm/case-actions';
+import { CaseSetupPanel } from './CaseSetupPanel';
 import { PipelineSettingsPanel } from './PipelineSettingsPanel';
 import type { CrmSettingsView } from '@/server/domains/crm/settings';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -12,12 +14,12 @@ import { Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass,
 import { RECORD_SCOPES, type RecordScope } from '@/lib/crm';
 import type { Choice } from '@/lib/payment-options';
 
-export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction> }) {
+export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction> }) {
   const res = use(firstPromise);
-  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial, leadsPromise, pipelinesPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction> }) {
+function Body({ initial, leadsPromise, pipelinesPromise, casesPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction> }) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [scope, setScope] = useState<Choice>({ id: initial.recordScope, label: RECORD_SCOPES[initial.recordScope] });
@@ -71,6 +73,9 @@ function Body({ initial, leadsPromise, pipelinesPromise }: { initial: CrmSetting
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading the pipelines…</p>}>
         <PipelineSettingsPanel firstPromise={pipelinesPromise} />
+      </Suspense>
+      <Suspense fallback={<p className="text-sm text-fg-muted">Loading the case set-up…</p>}>
+        <CaseSetupPanel firstPromise={casesPromise} />
       </Suspense>
     </div>
   );
