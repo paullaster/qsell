@@ -456,6 +456,15 @@ export const orderSlaSweep = async (_payload: unknown, helpers: JobHelpers) => {
   }
 };
 
+/** Worker cron task: service clocks of cases are looked at; warnings, breaches and escalations are recorded once each, in order. */
+export const crmSlaSweep = async (_payload: unknown, helpers: JobHelpers) => {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const { sweep } = await import('@/server/domains/crm/sla');
+  const company = await getContainer().companySettings.ensureSeeded();
+  const r = await sweep(drizzleDb, company.id, new Date());
+  if (r.warned > 0 || r.breached > 0 || r.escalated > 0) helpers.logger.info(`Case service times: ${String(r.warned)} warned, ${String(r.breached)} up, ${String(r.escalated)} escalated`);
+};
+
 /** Worker cron task: hand approvals that are past their due time to the approver's own approver. */
 export const sweepOverdueApprovals = async (_payload: unknown, helpers: JobHelpers) => {
   const r = await getContainer().approvals.sweepOverdue();
@@ -630,6 +639,7 @@ export const tasks = {
   'order-stage-backfill': orderStageBackfill,
   'purge-checkout-attempts': purgeCheckoutAttempts,
   'order-sla-sweep': orderSlaSweep,
+  'crm-sla-sweep': crmSlaSweep,
   'stock-backfill': stockBackfill,
   'stock-shadow-check': stockShadowCheck,
   'bin-integrity-check': binIntegrityCheck,

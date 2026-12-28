@@ -279,3 +279,52 @@ A case is something a customer has raised with the business: a complaint, a ques
 - [ ] Try to resolve without a resolution and to hold without a reason; see the refusals.
 - [ ] Close, open again, and see the count on the list.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 5. Service times
+
+### 1. What it is and why it matters commercially
+
+A service time is a promise about a case: the customer is answered within so many working minutes, and the case is resolved within so many. The system counts those minutes against the company's own working calendar, stops the count when the case is waiting for the customer, warns before time runs out, records the breach with its time, and escalates in steps the company chose. Managers see how often promises were kept. **Talk track:** set a calendar of weekday office hours with Christmas as a holiday, give High priority a 15-minute first reply and a 4-hour resolution, open a High case on Friday afternoon, and show that the count carries over the weekend; put it waiting for the customer and show the clock stops; show the report.
+
+### 2. Prerequisites
+
+- Permission *Crm sla: manage* for the set-up; *Crm cases: read all* for the report (Cases > Service times).
+- No hours or times of ours ship. Until a calendar, a policy and at least one time are entered, cases carry no service clock and nothing is counted or escalated.
+- The working hours are counted in the business time zone (Settings and Configuration > Business time).
+
+### 3. Set-up (Settings and Configuration > CRM > Service times)
+
+1. **Calendars**: add one; the first becomes the usual. For each weekday open or close it and give the hours; mark a team that never closes as *every hour counts*; add holidays.
+2. **CRM settings**: choose which states stop the clock: waiting for the customer (on), on hold (on), waiting for us (off).
+3. **Policies**: a name, the calendar its times are counted in, and optionally a priority and a case type it is only for. A policy that names more wins over one that names fewer; then the lower order number.
+4. **Times**: on each policy set *First reply to the customer* and/or *Resolution* in working minutes, and optionally the percentage at which to warn.
+5. **When a time is missed**: add steps at 100 per cent or more of a time: mark the case as escalated, raise its priority (never lowers it), or hand it to another queue.
+
+### 4. How the clocks behave
+
+- A case gets its clocks when it is opened, from the policy that matches it then. A later change to a policy, or to the case's priority, does not move a promise already made.
+- *First reply* ends when something is written *to the customer* on the case. Resolving a case ends both clocks.
+- A clock stops in the states chosen above and starts again when the case moves out of them. The customer replying on a case waiting for them puts it back to work and restarts the clock.
+- Opening a resolved or closed case again starts the resolution clock over (the first reply stays met). The case panel shows how many times.
+- A sweep runs every minute. It warns once, records the breach once, and applies each escalation step once, in order. Everything is written to an append-only record of the case's clocks with its time, and to the customer's history.
+- The case list shows each clock as a mark (running, nearly up, up, stopped, met); two quick views show cases whose time is nearly used or up. The case panel shows minutes used, the due time and any escalation.
+
+### 5. Report
+
+*Cases > Service times* shows, for clocks begun in a chosen period (the last 30 days by default): how many were promised, kept in time, met late, up and not met, still running, and the average working minutes taken, by kind of time and by queue.
+
+### 6. Rules and not yet built
+
+- A policy cannot use a calendar that is stopped, and a calendar a policy in use counts on cannot be stopped.
+- Escalation steps can only hang on a time the policy has set; removing a time removes its steps.
+- Not built yet: emailed or texted alerts when a time is nearly up or missed (they will be editable email templates), customer service contracts with included hours (entitlements), and re-matching a policy when a case's priority changes.
+
+### 7. Checklist
+
+- [ ] Calendar hours entered and holidays added.
+- [ ] Policies and times entered, with warning shares.
+- [ ] Escalation steps reviewed; the queue named in a step has people who work it.
+- [ ] Open a case under a policy; see its marks; put it waiting for the customer and see the clock stop.
+- [ ] Check the report and the screens at 1280 by 720 and 390 wide.

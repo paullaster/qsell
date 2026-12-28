@@ -95,6 +95,9 @@ export interface CrmSettingsInput {
   quietFrom: string | null;
   quietTo: string | null;
   idleDealDays: number | null;
+  slaPauseCustomer: boolean;
+  slaPauseHold: boolean;
+  slaPauseInternal: boolean;
   expectedVersion: number | undefined;
 }
 
@@ -112,7 +115,7 @@ export function readCrmSettings(raw: unknown): Checked<CrmSettingsInput> {
     idleDealDays = Number(idleText);
     if (!Number.isInteger(idleDealDays) || idleDealDays < 1 || idleDealDays > 365) return { ok: false, error: 'Days with no change is a whole number from 1 to 365, or empty for never.' };
   }
-  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
+  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, slaPauseCustomer: i.slaPauseCustomer !== false, slaPauseHold: i.slaPauseHold !== false, slaPauseInternal: i.slaPauseInternal === true, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
 }
 
 /** The latest answer for each channel from a history in any order; a channel never asked about is absent. */

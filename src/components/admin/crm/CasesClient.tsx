@@ -29,9 +29,28 @@ const VIEWS: { id: string; label: string; set: Partial<CaseFilter> }[] = [
   { id: 'mine', label: 'Mine', set: { owner: 'me' } },
   { id: 'free', label: 'Nobody has taken', set: { owner: 'none' } },
   { id: 'waiting', label: 'Waiting for the customer', set: { status: 'waiting_customer' } },
+  { id: 'warned', label: 'Time nearly used', set: { sla: 'warned' } },
+  { id: 'breached', label: 'Time is up', set: { sla: 'breached' } },
   { id: 'resolved', label: 'Resolved', set: { status: 'resolved' } },
   { id: 'all', label: 'Everything', set: { status: '' } },
 ];
+const LOOK_WORDS = { met: 'On time', met_late: 'Met late', breached: 'Time is up', warned: 'Nearly up', paused: 'Stopped', ok: 'Running' } as const;
+const LOOK_TONE = { met: 'green', met_late: 'amber', breached: 'red', warned: 'amber', paused: 'gray', ok: 'sky' } as const;
+
+/** The clocks of a case as small marks: only what needs a look is loud. */
+function ClockChips({ clocks }: { clocks: CaseRow['sla'] }) {
+  if (clocks.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {clocks.map((c) => (
+        <Chip key={c.kind} tone={LOOK_TONE[c.look]}>
+          {c.kind === 'first_response' ? 'Reply' : 'Fix'}: {LOOK_WORDS[c.look]}
+        </Chip>
+      ))}
+    </span>
+  );
+}
+
 const STATUS_TONE: Record<CaseStatus, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = { new: 'sky', open: 'sky', waiting_customer: 'amber', waiting_internal: 'amber', on_hold: 'gray', resolved: 'green', closed: 'gray' };
 
 const statusWords = (s: CaseFilter['status']): string => {
@@ -130,6 +149,7 @@ function Cases({ first }: { first: First }) {
         </span>
       ),
     },
+    { id: 'sla', header: 'Service time', width: 'w-[12%]', cell: (r) => <ClockChips clocks={r.sla} /> },
     { id: 'queue', header: 'Queue', width: 'w-[10%]', cell: (r) => r.queueName },
     { id: 'owner', header: 'Owner', width: 'w-[10%]', cell: (r) => r.ownerName ?? '' },
     { id: 'when', header: 'Opened', width: 'w-[9%]', align: 'right', cell: (r) => <WhenCell iso={r.createdAt} /> },
@@ -322,6 +342,22 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
             {row.resolution === null ? null : <div><dt className="text-xs font-semibold text-fg-muted">Resolved as</dt><dd>{row.resolution}{row.resolutionNote === null ? '' : `: ${row.resolutionNote}`}</dd></div>}
           </dl>
           {row.description === null ? null : <p className="whitespace-pre-wrap text-sm">{row.description}</p>}
+          {row.sla.length === 0 ? null : (
+            <section aria-label="Service times" className="space-y-2">
+              <h3 className="text-sm font-bold text-fg-strong">Service times</h3>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {row.sla.map((c) => (
+                  <li key={c.kind} className="rounded-lg border border-line px-3 py-2 text-sm">
+                    <span className="flex flex-wrap items-center gap-2"><strong>{c.words}</strong><Chip tone={LOOK_TONE[c.look]}>{LOOK_WORDS[c.look]}</Chip></span>
+                    <span className="block text-xs text-fg-muted tabular-nums">{c.elapsedMinutes} of {c.targetMinutes} working minutes ({c.percent}%)</span>
+                    {c.dueAt === null ? null : <span className="block text-xs text-fg-muted">Due {date(c.dueAt)}</span>}
+                    {c.restarts > 0 ? <span className="block text-xs text-fg-muted">Started again {c.restarts}×</span> : null}
+                    {c.escalationLevel > 0 ? <span className="block text-xs text-fg-muted">Escalated {c.escalationLevel}×</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section aria-label="What was said" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-fg-strong">What was said</h3>

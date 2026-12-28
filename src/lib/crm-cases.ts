@@ -126,9 +126,11 @@ export interface CaseFilter {
   queueId: string;
   owner: '' | 'me' | 'none';
   customerId: string;
+  /** Cases whose service time is nearly used (`warned`) or up (`breached`). */
+  sla: '' | 'warned' | 'breached';
   sort: CaseSort;
 }
-export const EMPTY_CASE_FILTER: CaseFilter = { query: '', status: 'live', typeId: '', priorityId: '', queueId: '', owner: '', customerId: '', sort: 'newest' };
+export const EMPTY_CASE_FILTER: CaseFilter = { query: '', status: 'live', typeId: '', priorityId: '', queueId: '', owner: '', customerId: '', sla: '', sort: 'newest' };
 
 export function readCaseFilter(raw: unknown): CaseFilter {
   const i = obj(raw);
@@ -141,8 +143,9 @@ export function readCaseFilter(raw: unknown): CaseFilter {
     queueId: isUuid(i.queueId) ? i.queueId : '',
     owner: i.owner === 'me' || i.owner === 'none' ? i.owner : '',
     customerId: isUuid(i.customerId) ? i.customerId : '',
+    sla: i.sla === 'warned' || i.sla === 'breached' ? i.sla : '',
     sort: isCaseSort(i.sort) ? i.sort : 'newest',
   };
 }
 
-export const caseFiltersInUse = (f: CaseFilter): number => (f.query === '' ? 0 : 1) + (f.status === 'live' ? 0 : 1) + (f.typeId === '' ? 0 : 1) + (f.priorityId === '' ? 0 : 1) + (f.queueId === '' ? 0 : 1) + (f.owner === '' ? 0 : 1) + (f.customerId === '' ? 0 : 1);
+export const caseFiltersInUse = (f: CaseFilter): number => (f.query === '' ? 0 : 1) + (f.status === 'live' ? 0 : 1) + (f.typeId === '' ? 0 : 1) + (f.priorityId === '' ? 0 : 1) + (f.queueId === '' ? 0 : 1) + (f.owner === '' ? 0 : 1) + (f.customerId === '' ? 0 : 1) + (f.sla === '' ? 0 : 1);

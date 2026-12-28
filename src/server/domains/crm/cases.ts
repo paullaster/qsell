@@ -6,6 +6,7 @@ import { canMove, isLive, type CaseChange, type CaseFilter, type CaseInput, type
 import { CrmError } from './contacts';
 import { ownerNames, type Viewer } from './leads';
 import { listCaseTypes, listPriorities, listQueues } from './case-setup';
+import { clocksOfCases, onReplyToCustomer, onStatusChange, startClocks, type ClockView } from './sla';
 import { recordTimeline } from './timeline';
 
 const PAGE = 30;
@@ -40,6 +41,8 @@ export interface CaseRow {
   version: number;
   createdAt: string;
   updatedAt: string;
+  /** The service clocks of the case, as they stand now. Empty when no policy applies. */
+  sla: ClockView[];
 }
 
 const SORTS: Record<CaseSort, { expr: SQL; dir: 'asc' | 'desc'; cast: string }> = {
@@ -62,6 +65,8 @@ function conditions(companyId: string, f: CaseFilter, v: Viewer): SQL[] {
   if (f.priorityId !== '') c.push(eq(crmCases.priorityId, f.priorityId));
   if (f.queueId !== '') c.push(eq(crmCases.queueId, f.queueId));
   if (f.customerId !== '') c.push(eq(crmCases.customerId, f.customerId));
+  if (f.sla === 'warned') c.push(sql`EXISTS (SELECT 1 FROM crm_sla_clocks k WHERE k.case_id = ${crmCases.id} AND k.state <> 'met' AND k.warned_at IS NOT NULL AND k.breached_at IS NULL)`);
+  if (f.sla === 'breached') c.push(sql`EXISTS (SELECT 1 FROM crm_sla_clocks k WHERE k.case_id = ${crmCases.id} AND k.state <> 'met' AND k.breached_at IS NOT NULL)`);
   if (f.owner === 'me') c.push(eq(crmCases.ownerId, v.userId));
   if (f.owner === 'none') c.push(sql`${crmCases.ownerId} IS NULL`);
   return c;
@@ -108,6 +113,7 @@ const view = (r: { c: typeof crmCases.$inferSelect; customerName: string; typeNa
   version: r.c.version,
   createdAt: r.c.createdAt.toISOString(),
   updatedAt: r.c.updatedAt.toISOString(),
+  sla: [],
 });
 
 
@@ -131,7 +137,8 @@ export async function listCases(db: DrizzleDb, companyId: string, f: CaseFilter,
   const page = found.slice(0, PAGE);
   const last = page.at(-1);
   const names = await ownerNames(db, page.map((r) => r.c.ownerId));
-  return { rows: page.map((r) => view(r, names)), next: found.length > PAGE && last !== undefined ? encodeCursor({ k: last.key ?? '', id: last.c.id }) : null };
+  const clocks = await clocksOfCases(db, page.map((r) => r.c.id), new Date());
+  return { rows: page.map((r) => ({ ...view(r, names), sla: clocks.get(r.c.id) ?? [] })), next: found.length > PAGE && last !== undefined ? encodeCursor({ k: last.key ?? '', id: last.c.id }) : null };
 }
 
 export interface CaseTotals {
@@ -191,6 +198,7 @@ export async function createCase(db: DrizzleDb, assignNumber: AssignNumber, comp
     const number = await assignNumber(tx, id);
     await tx.insert(crmCases).values({ id, companyId, number, customerId: input.customerId, contactId: input.contactId, subject: input.subject, description: input.description, typeId: type.id, priorityId: priority.id, queueId: queue.id, ownerId: input.takeIt ? actorId : null, channel: input.channel, status: input.takeIt ? 'open' : 'new', orderId: input.orderId, productId: input.productId, createdBy: actorId });
     await recordTimeline(tx, { companyId, customerId: input.customerId, subjectType: 'case', subjectId: id, kind: 'case.opened', summary: `Case ${number} was opened: ${input.subject}`, actorId });
+    await startClocks(tx, companyId, { id, priorityId: priority.id, typeId: type.id }, new Date());
     return { id, number };
   });
 }
@@ -238,6 +246,7 @@ export async function changeCaseStatus(db: DrizzleDb, companyId: string, actorId
     }
     if (change.to === 'open' && from === 'new' && c.ownerId === null) set.ownerId = actorId;
     await tx.update(crmCases).set(set).where(eq(crmCases.id, id));
+    await onStatusChange(tx, companyId, id, from, change.to, new Date());
     await recordTimeline(tx, { companyId, customerId: c.customerId, subjectType: 'case', subjectId: id, kind: `case.${change.to}`, summary: `Case ${c.number} is now ${CASE_STATUSES[change.to].toLowerCase()}`, actorId, reason: change.reason });
   });
 }
@@ -252,6 +261,8 @@ export async function addCaseNote(db: DrizzleDb, companyId: string, actorId: str
     const replied = note.direction === 'in' && c.status === 'waiting_customer';
     await tx.update(crmCases).set({ ...(replied ? { status: 'open' } : {}), version: c.version + 1, updatedAt: new Date() }).where(eq(crmCases.id, id));
     await recordTimeline(tx, { companyId, customerId: c.customerId, subjectType: 'case', subjectId: id, kind: `case.note_${note.direction}`, summary: note.direction === 'internal' ? `A note was added to case ${c.number}` : `${note.direction === 'in' ? 'The customer wrote' : 'We wrote to the customer'} on case ${c.number}`, actorId });
+    if (replied) await onStatusChange(tx, companyId, id, 'waiting_customer', 'open', new Date());
+    if (note.direction === 'out') await onReplyToCustomer(tx, companyId, id, new Date());
     if (replied) await recordTimeline(tx, { companyId, customerId: c.customerId, subjectType: 'case', subjectId: id, kind: 'case.open', summary: `Case ${c.number} is open again: the customer replied`, actorId });
   });
 }

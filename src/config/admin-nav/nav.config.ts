@@ -937,6 +937,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'crm_cases:read',
       },
       {
+        id: 'crm-service-levels',
+        title: 'Service times',
+        name: 'crm-service-levels',
+        href: '/admin/crm/service-levels',
+        description: 'How often the reply and resolution times promised on cases were kept, by time and by queue',
+        icon: 'CalendarClock',
+        permission: 'crm_cases:read_all',
+      },
+      {
         id: 'crm-opportunities',
         title: 'Deals',
         name: 'crm-opportunities',

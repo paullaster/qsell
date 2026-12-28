@@ -59,7 +59,7 @@ describe('readNote and readCaseFilter', () => {
     expect(readNote({ direction: 'out', body: 'x', channel: 'fax' }).ok).toBe(false);
   });
   it('starts on cases still being worked and ignores what it cannot read', () => {
-    expect(readCaseFilter({ status: 'weird', owner: 'x', typeId: 'q', sort: 'z' })).toEqual({ query: '', status: 'live', typeId: '', priorityId: '', queueId: '', owner: '', customerId: '', sort: 'newest' });
+    expect(readCaseFilter({ status: 'weird', owner: 'x', typeId: 'q', sort: 'z' })).toEqual({ query: '', status: 'live', typeId: '', priorityId: '', queueId: '', owner: '', customerId: '', sla: '', sort: 'newest' });
     expect(readCaseFilter({ status: '' }).status).toBe('');
     expect(readCaseFilter({ status: 'on_hold' }).status).toBe('on_hold');
   });

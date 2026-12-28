@@ -692,6 +692,12 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Resolve and close a case, and open a resolved or closed case again',
   },
+  'crm_sla:manage': {
+    resource: 'crm_sla',
+    action: 'manage',
+    category: 'CRM',
+    description: 'Set up working calendars, service-time policies, their times and what happens when a time is missed',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

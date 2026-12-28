@@ -15075,6 +15075,10 @@ export const crmSettings = pgTable(
     quietTo: text('quiet_to'),
     /** A deal with no change for this many days is flagged. Empty means deals are never flagged. */
     idleDealDays: integer('idle_deal_days'),
+    /** Whether a case's service clock stops while the case waits for the customer, waits for us, or is on hold. */
+    slaPauseCustomer: boolean('sla_pause_customer').notNull().default(true),
+    slaPauseHold: boolean('sla_pause_hold').notNull().default(true),
+    slaPauseInternal: boolean('sla_pause_internal').notNull().default(false),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -15530,4 +15534,164 @@ export const crmCaseLinks = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('crm_case_links_uidx').on(t.caseId, t.kind, t.refId), index('crm_case_links_ref_idx').on(t.kind, t.refId), check('crm_case_links_kind_chk', sql`${t.kind} IN ('return_request', 'credit_note')`)],
+);
+
+/** When a team works: the hours service times are counted in. A company with no calendar has no service times. */
+export const crmCalendars = pgTable(
+  'crm_calendars',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Every hour of every day counts (a 24/7 team); the weekly hours are then not used. */
+    alwaysOpen: boolean('always_open').notNull().default(false),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_calendars_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_calendars_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_calendars_default_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+    check('crm_calendars_name_chk', sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+/** One working window of one weekday (1 Monday to 7 Sunday), in minutes from midnight in the business time zone. A day may have several. */
+export const crmCalendarHours = pgTable(
+  'crm_calendar_hours',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'cascade' }),
+    weekday: integer('weekday').notNull(),
+    fromMinute: integer('from_minute').notNull(),
+    toMinute: integer('to_minute').notNull(),
+  },
+  (t) => [index('crm_calendar_hours_idx').on(t.calendarId, t.weekday), check('crm_calendar_hours_chk', sql`${t.weekday} BETWEEN 1 AND 7 AND ${t.fromMinute} >= 0 AND ${t.toMinute} <= 1440 AND ${t.fromMinute} < ${t.toMinute}`)],
+);
+
+export const crmCalendarHolidays = pgTable(
+  'crm_calendar_holidays',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    name: text('name').notNull(),
+  },
+  (t) => [uniqueIndex('crm_calendar_holidays_uidx').on(t.calendarId, t.day)],
+);
+
+/**
+ * Which service times apply to which cases. A policy matches a case when each criterion it names (priority, case type) is the case's; one
+ * that names more criteria wins over one that names fewer, then the lower `rank`.
+ */
+export const crmSlaPolicies = pgTable(
+  'crm_sla_policies',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'restrict' }),
+    priorityId: uuid('priority_id').references(() => crmCasePriorities.id, { onDelete: 'restrict' }),
+    typeId: uuid('type_id').references(() => crmCaseTypes.id, { onDelete: 'restrict' }),
+    rank: integer('rank').notNull().default(100),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_sla_policies_name_uidx').on(t.companyId, sql`lower(${t.name})`), index('crm_sla_policies_company_idx').on(t.companyId, t.isActive), check('crm_sla_policies_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** A time a policy promises: `first_response` (the first thing said to the customer) or `resolution`, in working minutes, with the share at which to warn. */
+export const crmSlaTargets = pgTable(
+  'crm_sla_targets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    policyId: uuid('policy_id').notNull().references(() => crmSlaPolicies.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    minutes: integer('minutes').notNull(),
+    warnPercent: integer('warn_percent'),
+  },
+  (t) => [
+    uniqueIndex('crm_sla_targets_uidx').on(t.policyId, t.kind),
+    check('crm_sla_targets_kind_chk', sql`${t.kind} IN ('first_response', 'resolution')`),
+    check('crm_sla_targets_minutes_chk', sql`${t.minutes} BETWEEN 1 AND 525600`),
+    check('crm_sla_targets_warn_chk', sql`${t.warnPercent} IS NULL OR ${t.warnPercent} BETWEEN 1 AND 99`),
+  ],
+);
+
+/** What happens when a target is this far gone (100 is the target itself). Each step applies once to a clock, in order. */
+export const crmSlaEscalations = pgTable(
+  'crm_sla_escalations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    policyId: uuid('policy_id').notNull().references(() => crmSlaPolicies.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    atPercent: integer('at_percent').notNull(),
+    /** flag | raise_priority | move_queue */
+    action: text('action').notNull(),
+    priorityId: uuid('priority_id').references(() => crmCasePriorities.id, { onDelete: 'restrict' }),
+    queueId: uuid('queue_id').references(() => crmQueues.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    uniqueIndex('crm_sla_escalations_uidx').on(t.policyId, t.kind, t.atPercent),
+    check('crm_sla_escalations_kind_chk', sql`${t.kind} IN ('first_response', 'resolution')`),
+    check('crm_sla_escalations_pct_chk', sql`${t.atPercent} BETWEEN 100 AND 1000`),
+    check('crm_sla_escalations_action_chk', sql`(${t.action} = 'flag' AND ${t.priorityId} IS NULL AND ${t.queueId} IS NULL) OR (${t.action} = 'raise_priority' AND ${t.priorityId} IS NOT NULL AND ${t.queueId} IS NULL) OR (${t.action} = 'move_queue' AND ${t.queueId} IS NOT NULL AND ${t.priorityId} IS NULL)`),
+  ],
+);
+
+/**
+ * The service clock of one target of one case. Working seconds are added up while it runs; it stops (`paused`) while the case is in a state
+ * the company stops it for, and ends (`met`) when the thing promised happens. It carries the target as it was when the case began, so a
+ * later change of policy never moves a promise already made.
+ */
+export const crmSlaClocks = pgTable(
+  'crm_sla_clocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    policyId: uuid('policy_id').notNull().references(() => crmSlaPolicies.id, { onDelete: 'restrict' }),
+    calendarId: uuid('calendar_id').notNull().references(() => crmCalendars.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull(),
+    targetSeconds: integer('target_seconds').notNull(),
+    warnPercent: integer('warn_percent'),
+    /** running | paused | met */
+    state: text('state').notNull().default('running'),
+    elapsedSeconds: integer('elapsed_seconds').notNull().default(0),
+    /** When it last began to run; empty while paused or met. */
+    runStartedAt: timestamp('run_started_at', { withTimezone: true }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    metAt: timestamp('met_at', { withTimezone: true }),
+    /** The working seconds it took, kept when it ended. */
+    metElapsedSeconds: integer('met_elapsed_seconds'),
+    warnedAt: timestamp('warned_at', { withTimezone: true }),
+    breachedAt: timestamp('breached_at', { withTimezone: true }),
+    /** How many escalation steps have been applied. */
+    escalationLevel: integer('escalation_level').notNull().default(0),
+    restarts: integer('restarts').notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex('crm_sla_clocks_case_uidx').on(t.caseId, t.kind),
+    index('crm_sla_clocks_running_idx').on(t.state, t.runStartedAt),
+    index('crm_sla_clocks_company_idx').on(t.companyId, t.startedAt),
+    check('crm_sla_clocks_state_chk', sql`${t.state} IN ('running', 'paused', 'met')`),
+    check('crm_sla_clocks_kind_chk', sql`${t.kind} IN ('first_response', 'resolution')`),
+    check('crm_sla_clocks_run_chk', sql`(${t.state} = 'running') = (${t.runStartedAt} IS NOT NULL)`),
+    check('crm_sla_clocks_met_chk', sql`(${t.state} = 'met') = (${t.metAt} IS NOT NULL)`),
+  ],
+);
+
+/** Every start, pause, resume, stop, warning, breach and escalation of a clock, with its server time. Only added to. */
+export const crmSlaEvents = pgTable(
+  'crm_sla_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    event: text('event').notNull(),
+    detail: text('detail'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('crm_sla_events_case_idx').on(t.caseId, t.id.desc())],
 );

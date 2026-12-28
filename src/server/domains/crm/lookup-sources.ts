@@ -1,13 +1,14 @@
 import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/lib/crm';
 import { and, eq, isNull } from 'drizzle-orm';
-import { crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
+import { crmCalendars, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+import { ESCALATION_ACTIONS, SLA_KINDS } from '@/lib/crm-sla';
 import { CASE_CHANNELS, CASE_SORTS, CASE_STATUSES, NOTE_DIRECTIONS } from '@/lib/crm-cases';
 import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -164,7 +165,26 @@ const staffList = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.email), badge: null }),
 });
 
+const calendarList = tableSource({
+  key: 'crm-calendars',
+  permission: 'crm_sla:manage',
+  table: crmCalendars,
+  id: crmCalendars.id,
+  label: crmCalendars.name,
+  searchColumns: [crmCalendars.name],
+  select: { isDefault: crmCalendars.isDefault },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(crmCalendars.companyId, companyId), eq(crmCalendars.isActive, true)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: row.isDefault === true ? 'Default' : null }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  calendarList,
+  fixed('crm-sla-kinds', 'crm_sla:manage', SLA_KINDS),
+  fixed('crm-escalation-actions', 'crm_sla:manage', ESCALATION_ACTIONS),
+  fixed('crm-sla-looks', 'crm_cases:read', { warned: 'Time nearly used', breached: 'Time is up' }),
   activeNamed('crm-case-types', crmCaseTypes),
   activeNamed('crm-resolutions', crmResolutionCodes),
   activeNamed('crm-queues', crmQueues),
