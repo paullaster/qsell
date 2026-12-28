@@ -15,8 +15,7 @@ test.describe('CRM surveys and assessments', () => {
     const editor = page.getByRole('dialog', { name: 'New set of questions' });
     const set = editor.getByRole('form', { name: 'Set of questions' });
     await set.getByLabel('Name').fill(`After a visit ${tag}`);
-    await set.getByLabel('Question 1').fill('How satisfied were you?');
-    await set.getByRole('button', { name: 'Save' }).click();
+    await set.getByLabel('Question 1', { exact: true }).fill('How satisfied were you?');
     await set.getByLabel('Open a case at or below (%)').fill('50');
     await set.getByLabel('Words sent with the link').fill('No link here');
     await set.getByRole('button', { name: 'Save' }).click();
@@ -41,7 +40,7 @@ test.describe('CRM surveys and assessments', () => {
     // The customer opens the link in a browser of their own, with no sign-in, and answers.
     const guest = await browser.newContext();
     const answer = await guest.newPage();
-    const path = new URL(url).pathname;
+    const path = url.slice(url.indexOf('/survey/'));
     await answer.goto(path);
     const form = answer.getByRole('form', { name: 'Survey' });
     await expect(form).toBeVisible({ timeout: 60_000 });
@@ -53,7 +52,7 @@ test.describe('CRM surveys and assessments', () => {
     await expect(answer.getByRole('alert')).toContainText('already been answered', { timeout: 30_000 });
     await guest.close();
 
-    await page.getByRole('textbox', { name: /What was said/ }).fill(shop.name);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(shop.name);
     await expect(page.getByTestId('response-row').filter({ hasText: `After a visit ${tag}` }).first()).toContainText('100%', { timeout: 30_000 });
     await noInnerHorizontalScroll(page);
   });

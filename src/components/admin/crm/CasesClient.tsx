@@ -98,6 +98,8 @@ function Cases({ first }: { first: First }) {
 
   const changed = (text: string) => {
     setNotice({ kind: 'ok', text });
+    // A case being worked on stays in view when it is resolved or closed, so the person sees what came of it.
+    if (open !== null && filter.status === 'live') patch({ status: '' });
     list.reload();
     setStamp((n) => n + 1);
   };

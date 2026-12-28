@@ -21,7 +21,7 @@ test.describe('CRM my day', () => {
     await dialog.getByLabel('Repeat after (days)').fill('30');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByRole('alert')).toContainText(/needs a day to count from/, { timeout: 30_000 });
-    await dialog.getByLabel('Day').fill('2099-03-10');
+    await dialog.getByLabel('Day', { exact: true }).fill('2099-03-10');
     if (testInfo.project.name === 'desktop') {
       const box = await dialog.getByRole('button', { name: 'Save' }).boundingBox();
       expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
@@ -29,7 +29,7 @@ test.describe('CRM my day', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The activity was added' })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole('textbox', { name: /What the activity says/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     const row = page.getByTestId('activity-row').filter({ hasText: `Call the buyer ${tag}` }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('Later');

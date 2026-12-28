@@ -129,10 +129,15 @@ export async function markWonAction(input: unknown) {
   }, { paths: PATHS, friendly });
 }
 
+const reasonOf = (v: unknown): string => {
+  if (!isUuid(v)) throw new SettingsError('Choose why it was lost.', 'INVALID');
+  return v;
+};
+
 export async function markLostAction(input: unknown) {
   return await runSetting('crm_opportunities:close', async ({ companyId, userId }) => {
     const raw = obj(input);
-    await asked(async () => await markLost(drizzleDb, companyId, userId, idOf(raw.id), idOf(raw.reasonId), typeof raw.note === 'string' ? raw.note : null));
+    await asked(async () => await markLost(drizzleDb, companyId, userId, idOf(raw.id), reasonOf(raw.reasonId), typeof raw.note === 'string' ? raw.note : null));
     return { id: raw.id };
   }, { paths: PATHS, friendly });
 }

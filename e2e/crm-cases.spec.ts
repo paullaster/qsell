@@ -20,7 +20,7 @@ test.describe('CRM cases', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog.getByRole('alert')).toContainText(/Choose the customer/, { timeout: 30_000 });
     await pick(page, dialog.getByRole('combobox', { name: 'Customer' }), shop.name, shop.name);
-    await pick(page, dialog.getByRole('combobox', { name: 'About' }), 'Damaged', /Damaged goods/);
+    await pick(page, dialog.getByRole('combobox', { name: 'About', exact: true }), 'Damaged', /Damaged goods/);
     await dialog.getByLabel('Subject').fill(`Torn bags ${tag}`);
     if (testInfo.project.name === 'desktop') {
       const box = await dialog.getByRole('button', { name: 'Save' }).boundingBox();
@@ -29,7 +29,7 @@ test.describe('CRM cases', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: /The case CAS-.* was opened/ })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole('textbox', { name: /Case number, subject/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     const row = page.getByTestId('case-row').filter({ hasText: `Torn bags ${tag}` }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('New');

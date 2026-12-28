@@ -22,7 +22,7 @@ test.describe('CRM knowledge base', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: `${title} was saved as a draft` })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole('textbox', { name: /Words in the title/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     const row = page.getByTestId('article-row').filter({ hasText: title }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.getByRole('button', { name: 'Publish' }).click();
@@ -47,7 +47,7 @@ test.describe('CRM knowledge base', () => {
     await expect(visitor.locator('script[type="application/ld+json"]').first()).toBeAttached();
     expect(await visitor.locator('link[rel="canonical"]').getAttribute('href')).toContain(`/help/articles/${slug}`);
     await visitor.getByRole('button', { name: 'Yes' }).click();
-    await expect(visitor.getByRole('status')).toContainText('Thank you', { timeout: 30_000 });
+    await expect(visitor.getByText('Thank you for telling us.')).toBeVisible({ timeout: 30_000 });
     await visitor.goto('/help/articles');
     await expect(visitor.getByRole('link', { name: title })).toBeVisible({ timeout: 30_000 });
 

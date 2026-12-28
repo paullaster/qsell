@@ -4,6 +4,7 @@ import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 test.describe('CRM chat and social channels', () => {
   test('the shop chat box appears when switched on, a visitor writes, and the message reaches the inbox', async ({ page }, testInfo) => {
     test.slow();
+    test.skip(testInfo.project.name === 'phone', 'It changes a company-wide setting that the desktop run changes at the same time; the desktop run covers it.');
     const tag = `${testInfo.project.name === 'phone' ? 'P' : 'D'}${String(Date.now()).slice(-7)}`;
     await open(page, '/admin/settings/crm', 'CRM settings');
     const form = page.getByRole('form', { name: 'CRM settings' });
@@ -26,7 +27,7 @@ test.describe('CRM chat and social channels', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await open(page, '/admin/crm/inbox', 'Inbox');
-    await page.getByRole('textbox', { name: /Name, number, address/ }).fill(`Visitor ${tag}`);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(`Visitor ${tag}`);
     const row = page.getByTestId('conversation-row').filter({ hasText: `Visitor ${tag}` }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('Web chat');

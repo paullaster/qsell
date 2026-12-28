@@ -8,13 +8,13 @@ test.describe('CRM reports and the customer relationship section', () => {
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     for (const name of ['Leads', 'Deals', 'Cases', 'Messages, campaigns and surveys']) await expect(page.getByRole('region', { name })).toBeVisible({ timeout: 30_000 });
-    await page.getByLabel('From').fill('2027-03-05');
-    await page.getByLabel('To').fill('2027-03-01');
+    await page.getByLabel('From', { exact: true }).fill('2027-03-05');
+    await page.getByLabel('To', { exact: true }).fill('2027-03-01');
     await page.getByRole('button', { name: 'Show' }).click();
     await expect(page.getByRole('alert').filter({ hasText: /first day is after the last day/ })).toBeVisible({ timeout: 30_000 });
 
-    await open(page, '/admin/customers', 'Customers');
-    await page.getByRole('link', { name: /Walk-in|Customer/ }).first().click();
+    await open(page, '/admin/customers/list', 'Customers');
+    await page.getByTestId('customer-row').first().getByRole('link').first().click();
     await expect(page.getByRole('region', { name: 'Relationship' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('History with us')).toBeVisible();
     await noHorizontalScroll(page);

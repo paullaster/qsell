@@ -17,7 +17,7 @@ test.describe('CRM calls', () => {
     await dialog.getByLabel('What was said').fill(`Asked about delivery ${tag}`);
     await dialog.getByRole('button', { name: 'Log the call' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The call is logged' })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('textbox', { name: /Customer, number or words/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     await expect(page.getByTestId('call-row').first()).toContainText(`Asked about delivery ${tag}`, { timeout: 30_000 });
   });
 });

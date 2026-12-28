@@ -19,7 +19,7 @@ test.describe('CRM service times', () => {
     await calendar.getByRole('button', { name: 'Save the hours' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The hours were saved' })).toBeVisible({ timeout: 30_000 });
     const holiday = calendar.getByRole('form', { name: `Add a holiday to Office ${tag}` });
-    await holiday.getByLabel('Day').fill('2099-12-25');
+    await holiday.getByLabel('Day', { exact: true }).fill('2099-12-25');
     await holiday.getByLabel('Holiday').fill('Christmas Day');
     await holiday.getByRole('button', { name: 'Add' }).click();
     await expect(calendar).toContainText('Christmas Day', { timeout: 30_000 });
