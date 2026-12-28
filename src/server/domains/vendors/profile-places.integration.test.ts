@@ -18,7 +18,8 @@ describe.skipIf(!has(url))("a vendor's address is the company's own places (data
   const code = `Z${randomUUID()
     .slice(0, 1)
     .toUpperCase()
-    .replace(/[^A-Z]/, 'Q')}`;
+    // B to F only: ZA, ZM and ZW are real countries that the shipped list already holds.
+    .replace(/[^B-F]/, 'F')}`;
   const name = `Landia ${randomUUID().slice(0, 4)}`;
   const form = (over: Partial<ReturnType<typeof emptyProfile>> = {}) => ({
     ...emptyProfile(),
