@@ -212,5 +212,5 @@ A deal is something the business is trying to sell to a customer: a supply contr
 - [ ] Open a deal with two products, raise its quote, and open the quote in Quotes.
 - [ ] Convert that quote to an order, then mark the deal won.
 - [ ] Mark another deal lost without a reason and see the refusal.
-- [ ] Set the idle days, change a deal's date in the database-free way (wait), and see it flagged; or leave empty on purpose.
+- [ ] Decide the number of days after which a quiet deal is flagged, or leave it empty on purpose.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
