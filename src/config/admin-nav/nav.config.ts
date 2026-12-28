@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-my-day',
+        title: 'My day',
+        name: 'crm-my-day',
+        href: '/admin/crm/my-day',
+        description: 'Your tasks, calls, meetings and follow-ups, soonest first, and what is overdue',
+        icon: 'CalendarClock',
+        permission: 'crm_activities:read',
+      },
+      {
         id: 'crm-inbox',
         title: 'Inbox',
         name: 'crm-inbox',

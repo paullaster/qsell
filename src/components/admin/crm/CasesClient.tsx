@@ -13,6 +13,7 @@ import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
 import { CASE_CHANNELS, CASE_MOVES, CASE_SORTS, CASE_STATUSES, EMPTY_CASE_FILTER, NOTE_DIRECTIONS, caseFiltersInUse, type CaseFilter, type CaseSort, type CaseStatus } from '@/lib/crm-cases';
+import { ActivityDialog } from './ActivityDialog';
 import type { Choice } from '@/lib/payment-options';
 
 type First = Extract<Awaited<ReturnType<typeof caseListAction>>, { ok: true }>;
@@ -297,6 +298,7 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
   const [queue, setQueue] = useState<Choice | null>(null);
   const [oldestFirst, setOldestFirst] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [following, setFollowing] = useState(false);
   const id = row?.id ?? '';
 
   useEffect(() => {
@@ -389,6 +391,8 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
         </div>
         <aside className="space-y-4" aria-label="Case steps">
           {can.update && row.status !== 'closed' ? <button type="button" className={buttonClass} onClick={() => onEdit(row)}>Edit the details</button> : null}
+          <button type="button" className={buttonClass} onClick={() => setFollowing(true)}>Add a follow-up</button>
+          {following ? <ActivityDialog activity={null} link={{ caseId: row.id, customerId: row.customerId, customerName: row.customerName, label: `the case ${row.number}` }} wide={false} onClose={() => setFollowing(false)} onSaved={(t) => { setFollowing(false); onChanged(t); }} /> : null}
           {(can.update || can.resolve) && moves.length > 0 ? (
             <form className={`${cardClass} space-y-2`} aria-label="Move the case" onSubmit={(e) => { e.preventDefault(); void run(changeCaseStatusAction({ id, from: row.status, to: target?.id ?? '', reason, resolutionCodeId: resolution?.id ?? '' }), 'The case was moved.', () => { setTarget(null); setReason(''); setResolution(null); }); }}>
               <ChoicePicker label="Move to" source="crm-case-moves" choice={target} onChoice={setTarget} placeholder="Choose the next state" clearable={false} />

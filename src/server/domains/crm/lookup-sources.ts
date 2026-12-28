@@ -2,6 +2,7 @@ import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/l
 import { and, eq, isNull } from 'drizzle-orm';
 import { crmCalendars, crmMessageTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+import { ACTIVITY_KINDS, RULE_TRIGGERS } from '@/lib/crm-activities';
 import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
 import { ESCALATION_ACTIONS, SLA_KINDS } from '@/lib/crm-sla';
 import { CASE_CHANNELS, CASE_SORTS, CASE_STATUSES, NOTE_DIRECTIONS } from '@/lib/crm-cases';
@@ -9,7 +10,7 @@ import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -197,7 +198,26 @@ const whatsappTemplates = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.language), badge: null, meta: { body: String(row.body) } }),
 });
 
+/** Staff people an activity can be given to or looked at for; only those with the wide right on activities are offered the list. */
+const staffPeople = tableSource({
+  key: 'crm-staff-people',
+  permission: 'crm_activities:read_all',
+  table: users,
+  id: users.id,
+  label: users.name,
+  searchColumns: [users.name, users.email],
+  select: { email: users.email },
+  scope: ({ filters }) => {
+    acceptFilters(filters, {});
+    return [ACTIVE_STAFF_ACCOUNT];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.email), badge: null }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  staffPeople,
+  fixed('crm-activity-kinds', 'crm_activities:read', ACTIVITY_KINDS),
+  fixed('crm-rule-triggers', 'crm_settings:manage', RULE_TRIGGERS),
   whatsappTemplates,
   fixed('crm-inbox-channels', 'crm_inbox:read', INBOX_CHANNELS),
   fixed('crm-inbox-sorts', 'crm_inbox:read', INBOX_SORTS),

@@ -13,6 +13,7 @@ import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
 import { EMPTY_OPP_FILTER, OPP_SORTS, OPP_STATUSES, oppFiltersInUse, type OppFilter, type OppSort } from '@/lib/crm-opportunities';
+import { ActivityDialog } from './ActivityDialog';
 import type { Choice } from '@/lib/payment-options';
 
 type First = Extract<Awaited<ReturnType<typeof opportunityListAction>>, { ok: true }>;
@@ -47,6 +48,7 @@ function Deals({ first }: { first: First }) {
   const [editing, setEditing] = useState<OppRow | 'new' | null>(null);
   const [moving, setMoving] = useState<OppRow | null>(null);
   const [losing, setLosing] = useState<OppRow | null>(null);
+  const [following, setFollowing] = useState<OppRow | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const can = first.data.can;
   const query = filter.query.trim();
@@ -120,6 +122,7 @@ function Deals({ first }: { first: First }) {
       <span className="flex flex-wrap gap-1.5">
         {can.update ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
         {can.update ? <button type="button" className={buttonClass} onClick={() => setMoving(r)}>Move</button> : null}
+        <button type="button" className={buttonClass} onClick={() => setFollowing(r)}>Follow up</button>
         {can.update && can.quote && r.quoteNumber === null && r.lines > 0 ? <button type="button" className={buttonClass} onClick={() => void step(raiseQuoteAction({ id: r.id }), 'The quote was raised.')}>Raise a quote</button> : null}
         {can.close && r.quoteConverted ? <button type="button" className={primaryClass} onClick={() => void step(markWonAction({ id: r.id }), `${r.name} is won.`)}>Mark won</button> : null}
         {can.close ? <button type="button" className={buttonClass} onClick={() => setLosing(r)}>Mark lost</button> : null}
@@ -271,6 +274,7 @@ function Deals({ first }: { first: First }) {
       />
       {editing === null ? null : <DealForm deal={editing === 'new' ? null : editing} sources={first.data.sources} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); changed(t); }} />}
       {moving === null ? null : <MoveDialog deal={moving} onClose={() => setMoving(null)} onDone={(t) => { setMoving(null); changed(t); }} />}
+      {following === null ? null : <ActivityDialog activity={null} link={{ opportunityId: following.id, customerId: following.customerId, customerName: following.customerName, label: `the deal ${following.name}` }} wide={false} onClose={() => setFollowing(null)} onSaved={(t) => { setFollowing(null); changed(t); }} />}
       {losing === null ? null : <LostDialog deal={losing} onClose={() => setLosing(null)} onDone={(t) => { setLosing(null); changed(t); }} />}
     </div>
   );

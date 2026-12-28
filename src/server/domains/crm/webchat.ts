@@ -38,7 +38,7 @@ export interface ChatLine {
 }
 
 export async function chatEnabled(db: Pick<DrizzleDb, 'select'>, companyId: string): Promise<{ enabled: boolean; greeting: string | null }> {
-  const s = await readSettings(db as DrizzleDb, companyId);
+  const s = await readSettings(db, companyId);
   return { enabled: s.webChatEnabled, greeting: s.webChatGreeting };
 }
 

@@ -10,6 +10,10 @@ import { CrmError } from './contacts';
 import { assignOpportunities, createOpportunity, forecast, listOpportunities, markLost, markWon, moveOpportunity, opportunityLines, opportunityTotals, raiseQuote, reopenOpportunity, updateOpportunity, type OppViewer } from './opportunities';
 import { addLossReason, addPipeline, addStage, listLossReasons, listPipelines, makeDefaultPipeline, moveStage, removeStage, renamePipeline, renameStage, setLossReasonActive, setPipelineActive, setStageProbability } from './pipeline';
 import { readSettings } from './settings';
+import { applyActivityRules } from './activities';
+import { businessDate } from '@/server/kernel/numbering/business-date';
+import { eq } from 'drizzle-orm';
+import { crmOpportunities } from '@/server/db/drizzle/schema';
 import { listSources } from './leads';
 
 const PATHS = ['/admin/crm/opportunities', '/admin/settings/crm'];
@@ -110,7 +114,11 @@ export async function raiseQuoteAction(input: unknown) {
       });
       return { id: made.id, quoteNumber: made.quoteNumber };
     };
-    return await asked(async () => await raiseQuote(drizzleDb, make, companyId, userId, idOf(obj(input).id)));
+    const dealId = idOf(obj(input).id);
+    const made = await asked(async () => await raiseQuote(drizzleDb, make, companyId, userId, dealId));
+    const [deal] = await drizzleDb.select({ ownerId: crmOpportunities.ownerId, customerId: crmOpportunities.customerId }).from(crmOpportunities).where(eq(crmOpportunities.id, dealId)).limit(1);
+    await applyActivityRules(drizzleDb, companyId, 'quote_raised', { ownerId: deal?.ownerId ?? userId, customerId: deal?.customerId ?? null, opportunityId: dealId }, businessDate());
+    return made;
   }, { paths: [...PATHS, '/admin/quotes'], friendly });
 }
 

@@ -722,6 +722,30 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Set up the addresses providers post incoming texts and mail to',
   },
+  'crm_activities:read': {
+    resource: 'crm_activities',
+    action: 'read',
+    category: 'CRM',
+    description: 'See your own tasks, calls, meetings and follow-ups',
+  },
+  'crm_activities:read_all': {
+    resource: 'crm_activities',
+    action: 'read_all',
+    category: 'CRM',
+    description: 'See and change everyone’s activities, and give work to other people',
+  },
+  'crm_activities:create': {
+    resource: 'crm_activities',
+    action: 'create',
+    category: 'CRM',
+    description: 'Make a task, call, meeting or follow-up',
+  },
+  'crm_activities:update': {
+    resource: 'crm_activities',
+    action: 'update',
+    category: 'CRM',
+    description: 'Change, finish, move or cancel an activity',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

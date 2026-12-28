@@ -10,6 +10,8 @@ import { isUuid } from '@/lib/crm';
 import { CrmError } from './contacts';
 import { addRule, addSource, assignLeads, convertLead, createLead, importLeads, leadTotals, listLeads, listRules, listSources, removeRule, setLeadStatus, updateLead, updateSource, type Viewer } from './leads';
 import { openDealFromLead } from './opportunities';
+import { applyActivityRules } from './activities';
+import { businessDate } from '@/server/kernel/numbering/business-date';
 import { readSettings } from './settings';
 
 const PATHS = ['/admin/crm/leads', '/admin/settings/crm'];
@@ -115,6 +117,7 @@ export async function convertLeadAction(input: unknown) {
       return { id: c.id, name: c.name };
     };
     const made = await asked(async () => await convertLead(drizzleDb, make, companyId, userId, idOf(raw.id), isUuid(raw.customerId) ? raw.customerId : null));
+    await applyActivityRules(drizzleDb, companyId, 'lead_converted', { ownerId: userId, customerId: made.customerId, leadId: idOf(raw.id) }, businessDate());
     // The customer is made and the lead is closed whatever happens next; a deal that could not be opened is said so, never hidden.
     let dealId: string | null = null;
     let dealError: string | null = null;

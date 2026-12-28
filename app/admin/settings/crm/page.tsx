@@ -6,13 +6,14 @@ import { slaSetupAction } from '@/server/domains/crm/sla-actions';
 import { inboundAddressesAction } from '@/server/domains/crm/inbox-actions';
 import { whatsappSetupAction } from '@/server/domains/crm/whatsapp-actions';
 import { socialSetupAction } from '@/server/domains/crm/social-actions';
+import { activityRulesAction } from '@/server/domains/crm/activity-actions';
 import { CrmSettingsClient } from '@/components/admin/crm/CrmSettingsClient';
 import { SettingsFrame } from '@/components/admin/settings/frame';
 
 export default function Page() {
   return (
     <SettingsFrame label="the CRM settings">
-      <CrmSettingsClient firstPromise={crmSettingsAction()} leadsPromise={leadSettingsAction()} pipelinesPromise={pipelineSettingsAction()} casesPromise={caseSetupAction()} slaPromise={slaSetupAction()} inboundPromise={inboundAddressesAction()} whatsappPromise={whatsappSetupAction()} socialPromise={socialSetupAction()} />
+      <CrmSettingsClient firstPromise={crmSettingsAction()} leadsPromise={leadSettingsAction()} pipelinesPromise={pipelineSettingsAction()} casesPromise={caseSetupAction()} slaPromise={slaSetupAction()} inboundPromise={inboundAddressesAction()} whatsappPromise={whatsappSetupAction()} socialPromise={socialSetupAction()} rulesPromise={activityRulesAction()} />
     </SettingsFrame>
   );
 }

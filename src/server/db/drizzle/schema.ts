@@ -15846,3 +15846,81 @@ export const crmMessageAttachments = pgTable(
   },
   (t) => [index('crm_message_attachments_idx').on(t.messageId)],
 );
+
+/**
+ * Something a person has to do for a customer or about a lead, a deal or a case: a task, a call, a meeting, a follow-up. It has one owner, a day
+ * (and perhaps a time of day) in the business time zone, and ends done or cancelled. Marking one done can start the next of a repeating series.
+ */
+export const crmActivities = pgTable(
+  'crm_activities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** task | call | meeting | follow_up */
+    kind: text('kind').notNull(),
+    subject: text('subject').notNull(),
+    notes: text('notes'),
+    ownerId: text('owner_id').notNull(),
+    assignedBy: text('assigned_by').notNull(),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    opportunityId: uuid('opportunity_id').references(() => crmOpportunities.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** The day it is due, in the business time zone; empty for something with no day. */
+    dueOn: date('due_on'),
+    /** Minutes from midnight, when a time of day matters (a meeting at 14:30). */
+    dueMinute: integer('due_minute'),
+    durationMinutes: integer('duration_minutes'),
+    /** When done, the next one is made this many days after the day it was due. Empty means it does not repeat. */
+    repeatEveryDays: integer('repeat_every_days'),
+    /** open | done | cancelled */
+    status: text('status').notNull().default('open'),
+    outcome: text('outcome'),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    /** The earlier one in a repeating series this one came from. */
+    repeatedFrom: uuid('repeated_from'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_activities_owner_idx').on(t.companyId, t.ownerId, t.status, t.dueOn),
+    index('crm_activities_due_idx').on(t.companyId, t.status, t.dueOn),
+    index('crm_activities_customer_idx').on(t.customerId, t.createdAt.desc()),
+    index('crm_activities_lead_idx').on(t.leadId),
+    index('crm_activities_opportunity_idx').on(t.opportunityId),
+    index('crm_activities_case_idx').on(t.caseId),
+    check('crm_activities_kind_chk', sql`${t.kind} IN ('task', 'call', 'meeting', 'follow_up')`),
+    check('crm_activities_status_chk', sql`${t.status} IN ('open', 'done', 'cancelled')`),
+    check('crm_activities_subject_chk', sql`length(btrim(${t.subject})) > 0`),
+    check('crm_activities_one_link_chk', sql`(${t.leadId} IS NOT NULL)::int + (${t.opportunityId} IS NOT NULL)::int + (${t.caseId} IS NOT NULL)::int <= 1`),
+    check('crm_activities_time_chk', sql`${t.dueMinute} IS NULL OR (${t.dueOn} IS NOT NULL AND ${t.dueMinute} BETWEEN 0 AND 1439)`),
+    check('crm_activities_duration_chk', sql`${t.durationMinutes} IS NULL OR ${t.durationMinutes} BETWEEN 1 AND 1440`),
+    check('crm_activities_repeat_chk', sql`${t.repeatEveryDays} IS NULL OR (${t.dueOn} IS NOT NULL AND ${t.repeatEveryDays} BETWEEN 1 AND 730)`),
+    check('crm_activities_done_chk', sql`(${t.status} = 'done') = (${t.doneAt} IS NOT NULL)`),
+  ],
+);
+
+/** What the company wants set up for it when something happens: a follow-up some days after a quote is raised, a call after a lead becomes a customer. No rule ships. */
+export const crmActivityRules = pgTable(
+  'crm_activity_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** quote_raised | lead_converted | case_resolved */
+    trigger: text('trigger').notNull(),
+    kind: text('kind').notNull(),
+    subject: text('subject').notNull(),
+    daysAfter: integer('days_after').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_activity_rules_idx').on(t.companyId, t.trigger, t.isActive),
+    check('crm_activity_rules_trigger_chk', sql`${t.trigger} IN ('quote_raised', 'lead_converted', 'case_resolved')`),
+    check('crm_activity_rules_kind_chk', sql`${t.kind} IN ('task', 'call', 'meeting', 'follow_up')`),
+    check('crm_activity_rules_days_chk', sql`${t.daysAfter} BETWEEN 0 AND 365`),
+    check('crm_activity_rules_subject_chk', sql`length(btrim(${t.subject})) > 0`),
+  ],
+);

@@ -462,3 +462,41 @@ The same shared inbox (Part 6) takes four more channels, so customers can reach 
 - [ ] Switch on the chat box; write from the shop on a phone and a computer; answer from the Inbox.
 - [ ] Try Messenger after 24 hours and see the plain refusal.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 9. Activities and My day
+
+### 1. What it is
+
+An activity is something a person has to do: a task, a call, a meeting or a follow-up, for a customer or about a lead, a deal or a case. **My day** lists a person's activities soonest first, with what is overdue called out, so nothing promised to a customer is forgotten. Companies can have follow-ups made automatically when something happens, such as three days after a quote is raised. **Talk track:** raise a quote for a hotel; three days later a follow-up call appears in the salesperson's My day; they do it, write what came of it, and a monthly check-in call makes the next one by itself.
+
+### 2. Prerequisites and set-up
+
+- Permissions: *Crm activities: read, create, update*. *Crm activities: read all* lets a manager see everyone's activities, give work to other people (staff accounts only) and finish or move anyone's. Without it a person sees and changes only their own.
+- Optional: in Settings and Configuration > CRM > *Follow-ups made for you*, add rules. Each names when it happens (a quote is raised for a deal, a lead becomes a customer, a case is resolved), the kind of activity, what it says and how many days after it is due. **No rule ships.** The activity is made for the person who owns the deal, lead or case, or for whoever did it.
+
+### 3. Screens and actions
+
+**My day** (`/admin/crm/my-day`): figures for overdue, today, the next seven days and no day; the next seven days one by one; one-tap views (Everything open, Overdue, Today, Next 7 days, No day, Finished); search; narrowing by kind and customer (and whose, for managers).
+
+- **Add an activity**: kind, what to do, day, an optional time, how long it takes, optional repeat in days and notes. From a lead, a deal or a case, *Follow up* (*Add a follow-up* on a case) opens the same form already tied to it.
+- **Done**: with what came of it (optional). If it repeats, the next one is made at once, the chosen number of days after the day it was due, and never in the past.
+- **Move**: a new day and time. **Change**: the details. **Cancel**: an activity no longer needed.
+
+### 4. Rules
+
+- An activity is about at most one lead, one deal or one case, and the customer is taken from it. A lead, deal, case or customer of another company is refused.
+- A time needs a day; a repeat needs a day to count from; a finished activity is not changed.
+- Days and times are in the business time zone. An activity with a time earlier today than now counts as overdue.
+- Creating an activity for a customer, and finishing one, are written to that customer's history.
+- If a follow-up rule cannot be applied it is written to the log and what happened (the quote, the conversion, the resolution) goes ahead.
+- Not built yet: reminders sent by email, text or WhatsApp before an activity falls due (they would be editable templates), a calendar grid, and importing activities.
+
+### 5. Checklist
+
+- [ ] Roles reviewed: who may see everyone's activities.
+- [ ] Any follow-up rules entered in the words the business uses.
+- [ ] Add a call with a repeat; finish it; see the next one.
+- [ ] Raise a quote under a rule and find the follow-up in My day.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

@@ -12,6 +12,7 @@ import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, fie
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { EMPTY_LEAD_FILTER, LEAD_SORTS, LEAD_STATUSES, leadFiltersInUse, parseLeadPaste, type LeadFilter, type LeadSort, type LeadStatus } from '@/lib/crm-leads';
+import { ActivityDialog } from './ActivityDialog';
 import type { Choice } from '@/lib/payment-options';
 
 type First = Extract<Awaited<ReturnType<typeof leadListAction>>, { ok: true }>;
@@ -48,6 +49,7 @@ function Leads({ first }: { first: First }) {
   const [converting, setConverting] = useState<LeadRow | null>(null);
   const [disqualifying, setDisqualifying] = useState<LeadRow | null>(null);
   const [importing, setImporting] = useState(false);
+  const [following, setFollowing] = useState<LeadRow | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const can = first.data.can;
   const query = filter.query.trim();
@@ -163,6 +165,7 @@ function Leads({ first }: { first: First }) {
         ) : (
           <span className="flex flex-wrap gap-1.5">
             {can.update ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
+            <button type="button" className={buttonClass} onClick={() => setFollowing(r)}>Follow up</button>
             {can.update && r.status === 'new' ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'contacted' }), `${r.name} is marked contacted.`)}>Contacted</button> : null}
             {can.update && (r.status === 'new' || r.status === 'contacted') ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'qualified' }), `${r.name} is qualified.`)}>Qualified</button> : null}
             {can.update && r.status !== 'disqualified' ? <button type="button" className={buttonClass} onClick={() => setDisqualifying(r)}>Not a fit</button> : null}
@@ -247,6 +250,7 @@ function Leads({ first }: { first: First }) {
       {editing === null ? null : <LeadForm lead={editing === 'new' ? null : editing} sources={first.data.sources} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); changed(t); }} />}
       {converting === null ? null : <ConvertDialog lead={converting} canCreate onClose={() => setConverting(null)} onDone={(t) => { setConverting(null); changed(t); }} />}
       {disqualifying === null ? null : <DisqualifyDialog lead={disqualifying} onClose={() => setDisqualifying(null)} onDone={(t) => { setDisqualifying(null); changed(t); }} />}
+      {following === null ? null : <ActivityDialog activity={null} link={{ leadId: following.id, label: `the lead ${following.name}` }} wide={false} onClose={() => setFollowing(null)} onSaved={(t) => { setFollowing(null); changed(t); }} />}
       {importing ? <ImportDialog onClose={() => setImporting(false)} onDone={(t) => changed(t)} /> : null}
     </div>
   );
