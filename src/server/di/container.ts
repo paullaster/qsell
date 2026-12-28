@@ -76,6 +76,7 @@ import { PdfKitInvoiceAdapter, resolveLocalLogoPath } from '@/server/adapters/pd
 import { brandBlock, headingFor, resolveReportPrint } from '@/lib/print-branding';
 import { reportModuleCodes } from '@/server/domains/reports/registry/modules';
 import { emailRuntimeConfig } from '@/server/adapters/email/config';
+import { ReservedDomainGuard } from '@/server/adapters/email/reserved-domains';
 import {
   ConsoleEmailAdapter,
   NodemailerSmtpAdapter,
@@ -569,7 +570,7 @@ export interface AppContainer {
 function createEmailPort(): EmailPort {
   const { driver } = emailRuntimeConfig(process.env);
   if (driver === 'smtp') {
-    return new NodemailerSmtpAdapter();
+    return new ReservedDomainGuard(new NodemailerSmtpAdapter());
   }
   return new ConsoleEmailAdapter();
 }

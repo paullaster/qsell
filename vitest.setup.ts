@@ -2,6 +2,9 @@ import '@testing-library/jest-dom/vitest';
 import { afterAll, beforeAll, vi } from 'vitest';
 import postgres from 'postgres';
 
+// A test never sends real mail, whatever the shell or a .env file says about the mail server.
+process.env.EMAIL_DRIVER = 'console';
+
 // jsdom has no layout, so it lacks a few browser features that components use. These stand-ins do
 // nothing; a test that cares replaces them. (Node-only test files skip this.)
 if (typeof window !== 'undefined') {
