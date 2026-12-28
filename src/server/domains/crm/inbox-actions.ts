@@ -13,6 +13,8 @@ import { POSTED_CHANNELS, isInboxChannel, readInboxFilter, readReply } from '@/l
 import { CrmError } from './contacts';
 import { assignConversations, attachConversation, createInboundAddress, inboxTotals, listConversations, listInboundAddresses, makeCaseFromConversation, makeLeadFromConversation, openConversation, sendReply, setConversationOpen, setInboundActive, startFromContact, SendRefused, type Senders } from './inbox';
 import { readSettings } from './settings';
+import { socialSenders } from './social';
+import { webChatSender } from './webchat';
 import { whatsappSender } from './whatsapp';
 import type { Viewer } from './leads';
 
@@ -38,9 +40,11 @@ async function viewer(ctx: SettingsContext): Promise<Viewer> {
 
 /** How messages leave: texts through the company's default SMS connection, mail through its own mail server in the wording of its template. */
 async function sendersFor(companyId: string): Promise<Senders> {
-  const whatsapp = await whatsappSender(drizzleDb, companyId);
+  const [whatsapp, social] = await Promise.all([whatsappSender(drizzleDb, companyId), socialSenders(drizzleDb, companyId)]);
   return {
     ...(whatsapp === undefined ? {} : { whatsapp }),
+    ...social,
+    web_chat: webChatSender(),
     sms: async (to, text) => {
       const port = await getContainer().smsAccounts.defaultSender(companyId);
       if (port === null) throw new SendRefused('No SMS provider is set up. Connect one in Settings and Configuration > SMS Providers.');

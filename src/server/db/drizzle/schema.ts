@@ -15079,6 +15079,10 @@ export const crmSettings = pgTable(
     slaPauseCustomer: boolean('sla_pause_customer').notNull().default(true),
     slaPauseHold: boolean('sla_pause_hold').notNull().default(true),
     slaPauseInternal: boolean('sla_pause_internal').notNull().default(false),
+    /** Whether the shop shows a chat box to visitors. Off until the company turns it on. */
+    webChatEnabled: boolean('web_chat_enabled').notNull().default(false),
+    /** The words a visitor sees above the box. Empty means no greeting. */
+    webChatGreeting: text('web_chat_greeting'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -4,6 +4,7 @@ import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { crmCases, crmConsents, crmMessageAttachments, crmMessageTemplates, crmContacts, crmConversations, crmInboundAddresses, crmMessages, customers } from '@/server/db/drizzle/schema';
 import { decodeCursor, encodeCursor, escapeLike } from '@/server/domains/lookups/request';
 import { inQuietHours, type CrmChannel } from '@/lib/crm';
+import { META_WINDOW_HOURS, replyAllowed } from '@/lib/crm-social';
 import { WINDOW_HOURS, renderTemplate, templateParamCount, withinWindow } from '@/lib/crm-whatsapp';
 import { INBOX_CHANNELS, isStopMessage, normalizeAddress, type InboundMessage, type InboxChannel, type InboxFilter } from '@/lib/crm-inbox';
 import type { CaseChannel } from '@/lib/crm-cases';
@@ -26,6 +27,11 @@ export interface Senders {
   /** WhatsApp: free words inside the 24-hour window, an approved template outside it. */
   whatsapp?: (to: string, what: { text: string } | { template: { name: string; language: string; params: readonly string[] } }) => Promise<{ providerMessageId: string | null }>;
   email?: (to: string, subject: string, message: string, agent: string) => Promise<{ providerMessageId: string | null }>;
+  /** Channels that send plain words: Telegram, Messenger, Instagram, and web chat (where "sending" is keeping the words for the visitor's page to fetch). */
+  telegram?: (to: string, text: string) => Promise<{ providerMessageId: string | null }>;
+  messenger?: (to: string, text: string) => Promise<{ providerMessageId: string | null }>;
+  instagram?: (to: string, text: string) => Promise<{ providerMessageId: string | null }>;
+  web_chat?: (to: string, text: string) => Promise<{ providerMessageId: string | null }>;
 }
 
 /** A send that failed, with words safe to show. */
@@ -155,10 +161,17 @@ export async function sendReply(db: DrizzleDb, senders: Senders, companyId: stri
       deliver = () => waSend(conv.address, { template: { name: t.name, language: t.language, params } });
     }
   } else if (channel === 'sms' && smsSend !== undefined) deliver = () => smsSend(conv.address, body);
+  else if ((channel === 'telegram' || channel === 'messenger' || channel === 'instagram' || channel === 'web_chat') && senders[channel] !== undefined) {
+    const plain = senders[channel];
+    if (!replyAllowed(channel, conv.lastInboundAt, now)) throw new CrmError(`More than ${String(META_WINDOW_HOURS)} hours have passed since they wrote, so ${INBOX_CHANNELS[channel]} no longer allows a reply.`, 'CONFLICT');
+    deliver = () => (plain as NonNullable<typeof plain>)(conv.address, body);
+  }
   else if (channel === 'email' && emailSend !== undefined) deliver = () => emailSend(conv.address, subject ?? conv.subject ?? 'Your message', body, actor.name);
   else throw new CrmError(`${INBOX_CHANNELS[channel]} is not connected for sending yet.`, 'CONFLICT');
   // Someone who has written to us can be answered. (WhatsApp adds its own limit on how long after their last message.)
   const wroteFirst = conv.lastInboundAt !== null;
+  // These channels only let a business answer: the person has to write first.
+  if (!wroteFirst && (channel === 'telegram' || channel === 'messenger' || channel === 'instagram' || channel === 'web_chat')) throw new CrmError(`On ${INBOX_CHANNELS[channel]} the person has to write to you first.`, 'CONFLICT');
   if (!wroteFirst) {
     if (conv.customerId === null) throw new CrmError('Attach this thread to a customer before writing first.', 'CONFLICT');
     const crmChannel: CrmChannel = ({ email: 'email', whatsapp: 'whatsapp' } as Partial<Record<InboxChannel, CrmChannel>>)[channel] ?? 'sms';
@@ -298,6 +311,7 @@ export async function attachConversation(db: DrizzleDb, companyId: string, actor
 
 /** Opens a thread to a contact of a customer, on the channel they can be reached by. Writing first still needs their agreement. */
 export async function startFromContact(db: DrizzleDb, companyId: string, actorId: string, contactId: string, channel: InboxChannel): Promise<string> {
+  if (channel !== 'sms' && channel !== 'email' && channel !== 'whatsapp') throw new CrmError(`A conversation on ${INBOX_CHANNELS[channel]} starts when the person writes to you.`, 'CONFLICT');
   const [ct] = await db.select().from(crmContacts).where(and(eq(crmContacts.id, contactId), eq(crmContacts.companyId, companyId))).limit(1);
   if (ct?.isActive !== true) throw new CrmError('That contact could not be found.', 'NOT_FOUND');
   const raw = channel === 'email' ? ct.email : ct.phone;

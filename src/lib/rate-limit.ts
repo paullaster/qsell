@@ -22,6 +22,8 @@ export const RATE_RULES = {
   /** A shopper writing a product review, and anyone asking for the newsletter. */
   review_submit: { limit: 10, seconds: 3600 },
   newsletter_ip: { limit: 10, seconds: 3600 },
+  /** A visitor typing into the shop's chat box: per address. */
+  web_chat_ip: { limit: 60, seconds: 600 },
   newsletter_email: { limit: 3, seconds: 3600 },
   /** Payment prompts sent to a phone at checkout: per address, and per number so nobody's phone can be flooded. */
   payment_prompt_ip: { limit: 20, seconds: 900 },

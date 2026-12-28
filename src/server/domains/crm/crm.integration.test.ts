@@ -169,9 +169,9 @@ describe.skipIf(!has(url))('CRM foundation (database)', () => {
     const { readSettings, saveSettings, DEFAULT_CRM_SETTINGS } = await import('./settings');
     const company = otherCompanyId;
     expect(await readSettings(db, company)).toEqual(DEFAULT_CRM_SETTINGS);
-    const saved = await saveSettings(db, c.decisionLog, company, 'admin-1', { recordScope: 'team', quietFrom: '21:00', quietTo: '07:00', idleDealDays: 14, slaPauseCustomer: true, slaPauseHold: true, slaPauseInternal: false, expectedVersion: 0 });
+    const saved = await saveSettings(db, c.decisionLog, company, 'admin-1', { recordScope: 'team', quietFrom: '21:00', quietTo: '07:00', idleDealDays: 14, slaPauseCustomer: true, slaPauseHold: true, slaPauseInternal: false, webChatEnabled: false, webChatGreeting: null, expectedVersion: 0 });
     expect(saved).toMatchObject({ recordScope: 'team', quietFrom: '21:00', idleDealDays: 14, version: 1, updatedBy: 'admin-1' });
-    await expect(saveSettings(db, c.decisionLog, company, 'admin-2', { recordScope: 'all', quietFrom: null, quietTo: null, idleDealDays: null, slaPauseCustomer: true, slaPauseHold: true, slaPauseInternal: false, expectedVersion: 0 })).rejects.toThrow(/Someone else/);
+    await expect(saveSettings(db, c.decisionLog, company, 'admin-2', { recordScope: 'all', quietFrom: null, quietTo: null, idleDealDays: null, slaPauseCustomer: true, slaPauseHold: true, slaPauseInternal: false, webChatEnabled: false, webChatGreeting: null, expectedVersion: 0 })).rejects.toThrow(/Someone else/);
     const log = await c.decisionLog.timeline('crm_settings', company);
     expect(log.map((l) => l.action)).toContain('crm_settings.changed');
   });

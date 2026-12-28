@@ -423,3 +423,42 @@ Customers in Kenya already talk to businesses on WhatsApp. This connects the bus
 - [ ] Reply inside 24 hours; see it delivered and read on the phone.
 - [ ] Reply to an old thread: the box asks for an approved message.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 8. Telegram, Messenger, Instagram and the chat box on the shop
+
+### 1. What it is
+
+The same shared inbox (Part 6) takes four more channels, so customers can reach the business where they already are: **Telegram** (a bot), **Facebook Messenger** (the business's Page), **Instagram** direct messages (the professional account) and a **chat box on the web shop**. Each message becomes a thread; threads are attached to customers, turned into cases or leads, and answered from the same reply box. **Talk track:** a shopper asks about rice in the chat box on the shop; the agent sees it in the Inbox within seconds and answers; the shopper's box shows the answer without reloading.
+
+### 2. Set-up (Settings and Configuration > CRM)
+
+- Permission *Crm channels: manage*.
+- **Telegram**: make a bot with BotFather and paste its token. Save; a secret is shown once. Press *Tell Telegram where to post*: it registers the shop's public web address (Company set-up) with that secret. The address must be https.
+- **Messenger** and **Instagram**: enter the Page id (or Instagram account id), the API version, an access token and the app secret from Meta; save; copy the verification token shown once; in Meta, set the webhook to the address shown and subscribe to messages; press *Test*.
+- **Chat box**: in the CRM settings tick *Show visitors a chat box* and optionally write the words above it. It is off until switched on.
+- Each connection can be tested (nothing is sent), stopped and started, and given a new token (the old stops working). Tokens and secrets are sealed and never shown again.
+
+### 3. Rules
+
+- Messages are trusted only with the provider's proof: Telegram's secret header, or Meta's signature made with the app secret. Anything else, for an unknown or stopped connection, gets the same plain 404. A message posted twice is kept once.
+- **The person writes first** on these channels; the business can only answer. Telegram has no time limit. **Messenger and Instagram** allow a reply for 24 hours after the customer's last message (Meta's rule); after that the reply box says so.
+- Telegram groups and channels are ignored; only private chats are customers.
+- A provider's refusal becomes a plain sentence (a blocked bot, a bad token, too fast); the provider's own words and tokens are never shown.
+- **Chat box**: a visitor holds a token only the server can make, so nobody can read another visitor's thread. It is limited by address and size, ignores a post that fills the hidden field, and shows only the visitor's own thread. A visitor is **not** attached to a customer by the box; an agent attaches the thread by choosing the customer.
+- Pictures and files on Telegram, Messenger and Instagram arrive as a line saying what was sent; they are not kept yet.
+
+### 4. Not built yet
+
+- Telegram, Messenger and Instagram pictures kept through the media module; Messenger's one-time notification and Meta's human-agent tag for replies after 24 hours.
+- Attaching a signed-in shopper's chat to their customer card automatically.
+- A live exercise against each provider; behaviour is checked against fakes that follow their documentation.
+
+### 5. Checklist
+
+- [ ] Each channel the business uses is connected and tested.
+- [ ] Send a message from a phone to each; see it in the Inbox; answer it.
+- [ ] Switch on the chat box; write from the shop on a phone and a computer; answer from the Inbox.
+- [ ] Try Messenger after 24 hours and see the plain refusal.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

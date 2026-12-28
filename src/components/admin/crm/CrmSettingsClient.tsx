@@ -9,7 +9,9 @@ import type { caseSetupAction } from '@/server/domains/crm/case-actions';
 import type { slaSetupAction } from '@/server/domains/crm/sla-actions';
 import type { inboundAddressesAction } from '@/server/domains/crm/inbox-actions';
 import type { whatsappSetupAction } from '@/server/domains/crm/whatsapp-actions';
+import type { socialSetupAction } from '@/server/domains/crm/social-actions';
 import { CaseSetupPanel } from './CaseSetupPanel';
+import { SocialChannelsPanel } from './SocialChannelsPanel';
 import { WhatsAppPanel } from './WhatsAppPanel';
 import { InboundAddressesPanel } from './InboundAddressesPanel';
 import { SlaSetupPanel } from './SlaSetupPanel';
@@ -20,17 +22,19 @@ import { Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass,
 import { RECORD_SCOPES, type RecordScope } from '@/lib/crm';
 import type { Choice } from '@/lib/payment-options';
 
-export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction> }) {
+export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise, socialPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction>; socialPromise: ReturnType<typeof socialSetupAction> }) {
   const res = use(firstPromise);
-  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} slaPromise={slaPromise} inboundPromise={inboundPromise} whatsappPromise={whatsappPromise} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} slaPromise={slaPromise} inboundPromise={inboundPromise} whatsappPromise={whatsappPromise} socialPromise={socialPromise} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction> }) {
+function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise, socialPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction>; socialPromise: ReturnType<typeof socialSetupAction> }) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [scope, setScope] = useState<Choice>({ id: initial.recordScope, label: RECORD_SCOPES[initial.recordScope] });
   const [from, setFrom] = useState(initial.quietFrom ?? '');
   const [to, setTo] = useState(initial.quietTo ?? '');
+  const [chatOn, setChatOn] = useState(initial.webChatEnabled);
+  const [greeting, setGreeting] = useState(initial.webChatGreeting ?? '');
   const [pauseCustomer, setPauseCustomer] = useState(initial.slaPauseCustomer);
   const [pauseHold, setPauseHold] = useState(initial.slaPauseHold);
   const [pauseInternal, setPauseInternal] = useState(initial.slaPauseInternal);
@@ -40,7 +44,7 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
   const save = async () => {
     setBusy(true);
     setNotice(null);
-    const r = await attempt(saveCrmSettingsAction({ recordScope: scope.id as RecordScope, quietFrom: from, quietTo: to, idleDealDays: idle, slaPauseCustomer: pauseCustomer, slaPauseHold: pauseHold, slaPauseInternal: pauseInternal, expectedVersion: saved.version }));
+    const r = await attempt(saveCrmSettingsAction({ recordScope: scope.id as RecordScope, quietFrom: from, quietTo: to, idleDealDays: idle, slaPauseCustomer: pauseCustomer, slaPauseHold: pauseHold, slaPauseInternal: pauseInternal, webChatEnabled: chatOn, webChatGreeting: greeting, expectedVersion: saved.version }));
     setBusy(false);
     if (r.ok) {
       setSaved(r.data);
@@ -71,6 +75,11 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
             <input id={`${uid}-idle`} className={fieldClass} inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value)} maxLength={3} autoComplete="off" />
           </Field>
         </div>
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-semibold text-fg">Chat box on the shop</legend>
+          <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={chatOn} onChange={(e) => setChatOn(e.target.checked)} /> Show visitors a chat box; their messages arrive in the Inbox</label>
+          <Field id={`${uid}-greet`} label="Words above the box" hint="Leave empty for none."><input id={`${uid}-greet`} className={fieldClass} value={greeting} onChange={(e) => setGreeting(e.target.value)} maxLength={300} autoComplete="off" /></Field>
+        </fieldset>
         <fieldset className="space-y-1">
           <legend className="text-xs font-semibold text-fg">The service clock of a case stops while it is</legend>
           <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={pauseCustomer} onChange={(e) => setPauseCustomer(e.target.checked)} /> Waiting for the customer</label>
@@ -94,6 +103,9 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading WhatsApp…</p>}>
         <WhatsAppPanel firstPromise={whatsappPromise} />
+      </Suspense>
+      <Suspense fallback={<p className="text-sm text-fg-muted">Loading Telegram, Messenger and Instagram…</p>}>
+        <SocialChannelsPanel firstPromise={socialPromise} />
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading the incoming addresses…</p>}>
         <InboundAddressesPanel firstPromise={inboundPromise} />

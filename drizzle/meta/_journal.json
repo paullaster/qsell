@@ -2255,6 +2255,13 @@
       "when": 1798447295661,
       "tag": "0321_crm_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1798448433212,
+      "tag": "0322_crm_web_chat",
+      "breakpoints": true
     }
   ]
 }

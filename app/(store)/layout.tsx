@@ -6,6 +6,9 @@ import { storefrontSeo } from '@/server/domains/storefront/seo';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/seo/jsonld';
 import { jsonLdText } from '@/lib/product-seo';
 import { resolveCompanyLogoUrl } from '@/lib/companyLogo';
+import { StoreChat } from '@/components/store/StoreChat';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { chatEnabled } from '@/server/domains/crm/webchat';
 import { paymentMethodLabels, shopCategories, shopCurrency, signedInName } from '@/server/domains/storefront/shell';
 
 /**
@@ -14,13 +17,14 @@ import { paymentMethodLabels, shopCategories, shopCurrency, signedInName } from 
  * before the first byte is sent. The page's own slow parts still stream behind their own loading states.
  */
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const [{ company, ui, base }, currency, paymentLabels, categories, sessionName, companyRow] = await Promise.all([
+  const [{ company, ui, base }, currency, paymentLabels, categories, sessionName, companyRow, chat] = await Promise.all([
     storefrontSeo(),
     shopCurrency(),
     paymentMethodLabels(),
     shopCategories(),
     signedInName(),
     getContainer().companySettings.ensureSeeded(),
+    getContainer().companySettings.ensureSeeded().then(async (c) => await chatEnabled(drizzleDb, c.id)),
   ]);
   const logo = resolveCompanyLogoUrl(company.logoUrl);
   return (
@@ -31,6 +35,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
         <StoreShell company={company} currency={currency} paymentLabels={paymentLabels} categories={categories} sessionName={sessionName} year={new Date().getFullYear()}>
           {children}
         </StoreShell>
+        {chat.enabled ? <StoreChat greeting={chat.greeting} /> : null}
       </BusinessTimeZoneProvider>
     </>
   );
