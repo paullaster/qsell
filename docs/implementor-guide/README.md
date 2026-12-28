@@ -88,6 +88,7 @@ graph TD
 | [**Guide 18**](18-bins-and-layout.md) | Bins and Layout | `/admin/inventory/bins` | The zones, aisles, racks and bins inside a location, named in the company's own words and made from a pattern, with bin types, blocks and retiring (stock is not yet placed in bins). |
 | [**Guide 19**](19-payment-vouchers-and-petty-cash.md) | Payment Vouchers and Petty Cash | `/admin/hub/payment-vouchers`, `/admin/hub/petty-cash` | The one document for every payment going out (suppliers, staff, authorities, petty cash top-ups), its controls, documents and printouts; and petty cash as a module of its own. |
 | [**Guide 20**](20-advance-payments.md) | Advance Payments | `/admin/hub/advance-payments` | Money paid before the work or the spending: supplier deposits, salary advances and expense advances, written, approved, paid by a payment voucher and cleared, with the register and the rules. |
+| [**Guide 21**](21-crm-contacts-and-consent.md) | CRM, Contacts and Consent | `/admin/hub/crm` | The people at each customer, how to reach them, what each agreed to receive on WhatsApp, SMS, email and phone, and the CRM settings. |
 
 ---
 

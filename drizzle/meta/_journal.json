@@ -2206,6 +2206,104 @@
       "when": 1798360510794,
       "tag": "0314_return_credit_after_goods",
       "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1798416579985,
+      "tag": "0315_crm_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1798419093981,
+      "tag": "0316_crm_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1798438714416,
+      "tag": "0317_crm_opportunities",
+      "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1798441023536,
+      "tag": "0318_crm_cases",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1798445086222,
+      "tag": "0319_crm_sla",
+      "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1798446364757,
+      "tag": "0320_crm_inbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1798447295661,
+      "tag": "0321_crm_whatsapp",
+      "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1798448433212,
+      "tag": "0322_crm_web_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1798449201666,
+      "tag": "0323_crm_activities",
+      "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1798450118119,
+      "tag": "0324_crm_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1798451245882,
+      "tag": "0325_crm_knowledge",
+      "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1798452380304,
+      "tag": "0326_crm_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 327,
+      "version": "7",
+      "when": 1798453236609,
+      "tag": "0327_crm_quiet_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1798454384124,
+      "tag": "0328_crm_calls_offline",
+      "breakpoints": true
     }
   ]
 }

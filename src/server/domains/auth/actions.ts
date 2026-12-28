@@ -382,10 +382,10 @@ export async function requestPasswordResetAction(input: { email: string }): Prom
   return { ok: true };
 }
 
-export async function verifyEmailAction(input: { token: string }): Promise<ActionResult> {
+export async function verifyEmailAction(input: { token: string }): Promise<{ ok: true; vendor: boolean } | { ok: false; error: string }> {
   const token = typeof input.token === 'string' ? input.token : '';
   try {
-    const outcome = await getContainer().accounts.verifyEmail(token);
+    const { outcome, isVendor } = await getContainer().accounts.verifyEmailFor(token);
     if (outcome === 'invalid') {
       return {
         ok: false,
@@ -393,7 +393,7 @@ export async function verifyEmailAction(input: { token: string }): Promise<Actio
           'This confirmation link is invalid, has expired, or was already used. Sign in to request a new one.',
       };
     }
-    return { ok: true };
+    return { ok: true, vendor: isVendor };
   } catch (error) {
     const requestId = randomUUID();
     Sentry.captureException(error, {

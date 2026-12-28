@@ -39,6 +39,10 @@ export async function startWorker(): Promise<void> {
       '47 4 * * * purge-checkout-attempts',
       // Orders that waited longer than their stage's target: recorded once, mailed, escalated.
       '*/5 * * * * order-sla-sweep',
+      // Service times of customer cases: warned, up and escalated, each recorded once.
+      '* * * * * crm-sla-sweep',
+      // Campaign messages, a batch a minute at the company's own pace.
+      '* * * * * crm-campaign-send',
       // Stock per location, while its shadow is on: bring old stock across a slice at a time, and prove the two ledgers agree.
       '* * * * * stock-backfill',
       '7 5 * * * stock-shadow-check',

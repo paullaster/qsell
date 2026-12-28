@@ -36,6 +36,7 @@ import { STOCK_LOOKUP_SOURCES } from '@/server/domains/stock/lookup-sources';
 import { DELIVERY_LOOKUP_SOURCES } from '@/server/domains/delivery/lookup-sources';
 import { REPORT_LOOKUP_SOURCES } from '@/server/domains/reports/lookup-sources';
 import { SMS_LOOKUP_SOURCES } from '@/server/domains/sms/lookup-sources';
+import { CRM_LOOKUP_SOURCES } from '@/server/domains/crm/lookup-sources';
 import { PRICING_LOOKUP_SOURCES } from '@/server/domains/pricing/lookup-sources';
 import { SHIFT_LOOKUP_SOURCES } from '@/server/domains/selling/shifts/lookup-sources';
 import { VAN_SALES_LOOKUP_SOURCES } from '@/server/domains/van-sales/lookup-sources';
@@ -345,6 +346,7 @@ const SOURCES: ReadonlyMap<string, LookupSource> = registry(
     ...DELIVERY_LOOKUP_SOURCES,
     ...REPORT_LOOKUP_SOURCES,
     ...SMS_LOOKUP_SOURCES,
+    ...CRM_LOOKUP_SOURCES,
     ...PRICING_LOOKUP_SOURCES,
     ...EMAIL_ROUTING_LOOKUP_SOURCES,
     ...SELLING_LOOKUP_SOURCES,

@@ -66,6 +66,11 @@ const ROUTE_RULES: readonly RouteDocRule[] = [
     chapterTitle: 'Projects & Job Costing',
   },
   {
+    prefix: '/admin/crm',
+    slug: '21-crm-contacts-and-consent',
+    chapterTitle: 'CRM, Contacts and Consent',
+  },
+  {
     prefix: '/admin/vendors',
     slug: '09-vendor-management-procurement-and-payables',
     chapterTitle: 'Vendor Management, Procurement & Payables',

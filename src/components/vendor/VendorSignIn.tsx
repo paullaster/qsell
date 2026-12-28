@@ -6,13 +6,8 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowRight, Building2, ShieldCheck } from 'lucide-react';
 import { resendVerificationEmailAction, vendorLoginAction } from '@/server/domains/auth/actions';
 import { PasswordInput } from '@/components/auth/PasswordInput';
+import { vendorLanding } from '@/lib/vendor-landing';
 import { fieldClass, primaryClass } from '@/components/ui/screen-kit';
-
-/** Where a vendor goes after signing in: only inside the portal, whatever the address asked for. */
-const insidePortal = (to: string | null): string =>
-  to !== null && to.startsWith('/vendor') && !to.startsWith('//') && !to.startsWith('/vendor/login')
-    ? to
-    : '/vendor';
 
 /**
  * The vendor portal's own sign-in. It is the door the portal's sign out, a reset password and an invitation all lead back to, so a supplier
@@ -20,7 +15,7 @@ const insidePortal = (to: string | null): string =>
  */
 export function VendorSignIn() {
   const search = useSearchParams();
-  const destination = insidePortal(search.get('callbackUrl'));
+  const destination = vendorLanding(search.get('callbackUrl'));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +111,11 @@ export function VendorSignIn() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+        {search.get('confirmed') === '1' && error === null ? (
+          <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            Your email is confirmed. Sign in with the password you chose.
+          </p>
+        ) : null}
         {error === null ? null : (
           <p
             className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"

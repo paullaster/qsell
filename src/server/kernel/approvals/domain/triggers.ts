@@ -104,6 +104,18 @@ export const TRIGGERS: TriggerDefinition[] = [
     ],
   },
   {
+    code: 'crm_campaign.launch',
+    module: 'crm',
+    documentKind: 'crm_campaign',
+    label: 'Campaign sent to many customers',
+    fields: [
+      { path: 'branchId', label: 'Branch', type: 'text' },
+      { path: 'requestedBy', label: 'Requested by', type: 'text' },
+      { path: 'amount', label: 'People it goes to', type: 'number' },
+      { path: 'channel', label: 'Channel (sms, email or whatsapp)', type: 'text' },
+    ],
+  },
+  {
     code: 'shift.close_requested',
     module: 'sales',
     documentKind: 'shift_close',
@@ -335,6 +347,7 @@ export const DOCUMENT_KIND_LABELS: Record<string, string> = {
   sales_quote: 'Quotes',
   shift_close: 'Till shift closes',
   credit_note: 'Credit notes',
+  crm_campaign: 'Campaigns to customers',
   refund: 'Refunds',
   stock_adjustment: 'Stock adjustments',
   customer_credit_limit: 'Customer credit limits',
@@ -358,6 +371,7 @@ export const MODULE_LABELS: Record<string, string> = {
   finance: 'Finance',
   inventory: 'Inventory',
   vendors: 'Vendors and payables',
+  crm: 'Customer relationships',
 };
 
 // The steps one person takes and another approves (see step-triggers.ts) join the list.

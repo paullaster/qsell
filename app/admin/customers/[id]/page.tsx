@@ -1,5 +1,8 @@
 import { canPermission } from '@/server/domains/access-control/guard';
 import { CustomerCenterClient } from '@/components/admin/CustomerCenterClient';
+import { CustomerRelationship } from '@/components/admin/crm/CustomerRelationship';
+import { customerTimelineAction } from '@/server/domains/crm/actions';
+import { customer360Action } from '@/server/domains/crm/report-actions';
 import { customerCardAction } from '@/server/domains/customers/manage-actions';
 import { customerStatementAction } from '@/server/domains/finance/receivables/actions';
 import { customerWalletAction } from '@/server/domains/finance/wallet-actions';
@@ -9,7 +12,8 @@ import { MissingAs404 } from '@/components/ui/missing-record';
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const cardPromise = customerCardAction(id);
-  const [canReadStatement, canReadWallet] = await Promise.all([
+  const [canSeeCrm, canReadStatement, canReadWallet] = await Promise.all([
+    canPermission('crm_contacts:read'),
     canPermission('customer_ledger:read'),
     canPermission('wallet:read'),
   ]);
@@ -26,6 +30,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           canReadReceiptsPromise={canPermission('receipts:read')}
           canReadOrdersPromise={canPermission('orders:read')}
           canReadRefundsPromise={canPermission('refunds:read')}
+          relationship={canSeeCrm ? <CustomerRelationship customerId={id} summaryPromise={customer360Action(id)} firstPage={customerTimelineAction({ customerId: id })} /> : null}
         />
       </MissingAs404>
     </SettingsFrame>
