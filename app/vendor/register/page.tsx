@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { VendorRegisterForm } from '@/components/vendor/VendorRegisterForm';
 import { auth } from '@/auth';
@@ -8,6 +9,8 @@ export const metadata: Metadata = { title: 'Become a vendor' };
 export default async function VendorRegisterPage() {
   const session = await auth();
   const user = session?.user;
+  // Someone who already has a vendor business has nothing to register: they go to their portal.
+  if (user !== undefined && !user.isStaff && typeof user.vendorId === 'string' && user.vendorId !== '') redirect('/vendor');
   const currentCustomer = user?.role === 'customer' && !user.isStaff
     ? { name: user.name, email: user.email }
     : null;
