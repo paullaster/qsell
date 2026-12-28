@@ -48,6 +48,8 @@ export interface InboundMessage {
   body: string;
   providerMessageId: string | null;
   occurredAt: Date | null;
+  /** What the message carried; a plain text unless the channel says otherwise. */
+  kind?: 'text' | 'image' | 'other';
 }
 
 export const MAX_INBOUND_BODY = 20_000;
@@ -69,12 +71,14 @@ export function readInbound(channel: InboxChannel, raw: unknown): Checked<Inboun
   return { ok: true, value: { channel, address, displayName: nameInAddress(from), subject, body, providerMessageId: id, occurredAt: when !== null && Number.isFinite(when.getTime()) && when.getTime() < Date.now() + 5 * 60_000 ? when : null } };
 }
 
-export function readReply(raw: unknown): Checked<{ id: string; body: string; subject: string | null }> {
+export function readReply(raw: unknown): Checked<{ id: string; body: string; subject: string | null; template: { id: string; params: string[] } | null }> {
   const i = obj(raw);
   if (!isUuid(i.id)) return { ok: false, error: 'That conversation could not be found.' };
+  const tpl = obj(i.template);
+  const template = isUuid(tpl.id) ? { id: tpl.id, params: (Array.isArray(tpl.params) ? tpl.params : []).slice(0, 20).map((p) => text(p, 200)) } : null;
   const body = text(i.body, 4000);
-  if (body === '') return { ok: false, error: 'Write what to send.' };
-  return { ok: true, value: { id: i.id, body, subject: trimToNull(text(i.subject, 200)) } };
+  if (body === '' && template === null) return { ok: false, error: 'Write what to send.' };
+  return { ok: true, value: { id: i.id, body, subject: trimToNull(text(i.subject, 200)), template } };
 }
 
 export const INBOX_SORTS = { recent: 'Latest message first', oldest: 'Oldest message first' } as const;

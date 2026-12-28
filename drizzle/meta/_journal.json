@@ -2248,6 +2248,13 @@
       "when": 1798446364757,
       "tag": "0320_crm_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1798447295661,
+      "tag": "0321_crm_whatsapp",
+      "breakpoints": true
     }
   ]
 }

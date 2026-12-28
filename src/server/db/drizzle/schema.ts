@@ -15749,6 +15749,8 @@ export const crmMessages = pgTable(
     /** in | out */
     direction: text('direction').notNull(),
     body: text('body').notNull(),
+    /** text | template | image | other: what the message carried. A kind we cannot show is kept as a line saying what it was. */
+    kind: text('kind').notNull().default('text'),
     providerMessageId: text('provider_message_id'),
     /** received | queued | sent | delivered | read | failed */
     status: text('status').notNull(),
@@ -15761,6 +15763,7 @@ export const crmMessages = pgTable(
     uniqueIndex('crm_messages_provider_uidx').on(t.companyId, t.channel, t.providerMessageId).where(sql`${t.providerMessageId} IS NOT NULL`),
     index('crm_messages_thread_idx').on(t.conversationId, t.id.desc()),
     check('crm_messages_direction_chk', sql`${t.direction} IN ('in', 'out')`),
+    check('crm_messages_kind_chk', sql`${t.kind} IN ('text', 'template', 'image', 'other')`),
     check('crm_messages_status_chk', sql`${t.status} IN ('received', 'queued', 'sent', 'delivered', 'read', 'failed')`),
     check('crm_messages_body_chk', sql`length(btrim(${t.body})) > 0`),
   ],
@@ -15779,4 +15782,63 @@ export const crmInboundAddresses = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('crm_inbound_addresses_uidx').on(t.companyId, t.channel), uniqueIndex('crm_inbound_addresses_hash_uidx').on(t.secretHash)],
+);
+
+/**
+ * A connection to a messaging provider (one per channel per company): WhatsApp through Meta's Cloud API, and later the others. Tokens and
+ * secrets are sealed with the same key as every other credential and are never returned by a screen, a view or a log.
+ */
+export const crmChannelAccounts = pgTable(
+  'crm_channel_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    name: text('name').notNull(),
+    /** Plain settings: the number's id, the business account's id, the API version. */
+    settings: jsonb('settings').$type<Record<string, string>>().notNull().default({}),
+    secretsSealed: jsonb('secrets_sealed').$type<unknown>(),
+    isActive: boolean('is_active').notNull().default(true),
+    lastTestAt: timestamp('last_test_at', { withTimezone: true }),
+    lastTestOk: boolean('last_test_ok'),
+    lastTestError: text('last_test_error'),
+    lastTemplateSyncAt: timestamp('last_template_sync_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_channel_accounts_uidx').on(t.companyId, t.channel), check('crm_channel_accounts_channel_chk', sql`${t.channel} IN ('whatsapp', 'telegram', 'messenger', 'instagram')`)],
+);
+
+/** A message pattern the provider has approved for starting or restarting a conversation, kept as the provider reports it. */
+export const crmMessageTemplates = pgTable(
+  'crm_message_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    name: text('name').notNull(),
+    language: text('language').notNull(),
+    /** The words with {{1}}, {{2}} where values go. */
+    body: text('body').notNull(),
+    /** approved | pending | rejected | other, as the provider says */
+    status: text('status').notNull(),
+    category: text('category'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_message_templates_uidx').on(t.companyId, t.channel, t.name, t.language), index('crm_message_templates_status_idx').on(t.companyId, t.channel, t.status)],
+);
+
+/** A picture that came with a message, kept through the media module; the message points to the asset by id. */
+export const crmMessageAttachments = pgTable(
+  'crm_message_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    messageId: bigint('message_id', { mode: 'number' }).notNull().references(() => crmMessages.id, { onDelete: 'cascade' }),
+    mediaAssetId: text('media_asset_id').notNull(),
+    kind: text('kind').notNull(),
+    caption: text('caption'),
+  },
+  (t) => [index('crm_message_attachments_idx').on(t.messageId)],
 );

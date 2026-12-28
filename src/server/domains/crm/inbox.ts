@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { crmCases, crmConsents, crmContacts, crmConversations, crmInboundAddresses, crmMessages, customers } from '@/server/db/drizzle/schema';
+import { crmCases, crmConsents, crmMessageTemplates, crmContacts, crmConversations, crmInboundAddresses, crmMessages, customers } from '@/server/db/drizzle/schema';
 import { decodeCursor, encodeCursor, escapeLike } from '@/server/domains/lookups/request';
 import { inQuietHours, type CrmChannel } from '@/lib/crm';
+import { WINDOW_HOURS, renderTemplate, templateParamCount, withinWindow } from '@/lib/crm-whatsapp';
 import { INBOX_CHANNELS, isStopMessage, normalizeAddress, type InboundMessage, type InboxChannel, type InboxFilter } from '@/lib/crm-inbox';
 import type { CaseChannel } from '@/lib/crm-cases';
 import { CrmError } from './contacts';
@@ -22,6 +23,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** How a message goes out on a channel. The caller supplies these (a provider, a mail server); this module knows only the shape. */
 export interface Senders {
   sms?: (to: string, text: string) => Promise<{ providerMessageId: string | null }>;
+  /** WhatsApp: free words inside the 24-hour window, an approved template outside it. */
+  whatsapp?: (to: string, what: { text: string } | { template: { name: string; language: string; params: readonly string[] } }) => Promise<{ providerMessageId: string | null }>;
   email?: (to: string, subject: string, message: string, agent: string) => Promise<{ providerMessageId: string | null }>;
 }
 
@@ -48,6 +51,8 @@ export interface ConversationRow {
   lastDirection: 'in' | 'out' | null;
   unread: number;
   optedOut: boolean;
+  /** Whether free words may be sent now. Always true outside WhatsApp, which limits them to a day after the customer's last message. */
+  windowOpen: boolean;
   version: number;
 }
 
@@ -56,6 +61,8 @@ export interface ConversationRow {
 export interface ReceiveResult {
   conversationId: string;
   duplicate: boolean;
+  /** The id of the message that was kept, when it was not a duplicate. */
+  messageId: number | null;
   stopped: boolean;
   restarted: boolean;
 }
@@ -73,8 +80,8 @@ export async function receiveMessage(db: DrizzleDb, companyId: string, m: Inboun
     const [conv] = await tx.select().from(crmConversations).where(and(eq(crmConversations.companyId, companyId), eq(crmConversations.channel, m.channel), eq(crmConversations.address, m.address))).limit(1).for('update');
     if (conv === undefined) throw new Error('The thread was not found after it was made.');
     const at = m.occurredAt ?? now;
-    const added = await tx.insert(crmMessages).values({ companyId, conversationId: conv.id, channel: m.channel, direction: 'in', body: m.body, providerMessageId: m.providerMessageId, status: 'received', occurredAt: at }).onConflictDoNothing().returning({ id: crmMessages.id });
-    if (added.length === 0) return { conv, duplicate: true, caseId: null as string | null };
+    const added = await tx.insert(crmMessages).values({ companyId, conversationId: conv.id, channel: m.channel, direction: 'in', body: m.body, providerMessageId: m.providerMessageId, status: 'received', kind: m.kind ?? 'text', occurredAt: at }).onConflictDoNothing().returning({ id: crmMessages.id });
+    if (added[0] === undefined) return { conv, duplicate: true, messageId: null as number | null, caseId: null as string | null };
     await tx.update(crmConversations).set({
       status: 'open',
       lastMessageAt: at > conv.lastMessageAt ? at : conv.lastMessageAt,
@@ -91,7 +98,7 @@ export async function receiveMessage(db: DrizzleDb, companyId: string, m: Inboun
       await tx.insert(crmConsents).values({ companyId, customerId: conv.customerId, contactId: conv.contactId, channel, status: stop ? 'withdrawn' : 'granted', source: 'customer_reply', evidence: stop ? 'Replied to stop messages' : 'Replied to start messages', recordedBy: 'system' });
       await recordTimeline(tx, { companyId, customerId: conv.customerId, subjectType: 'consent', subjectId: conv.id, kind: stop ? 'consent.withdrawn' : 'consent.granted', summary: stop ? `Withdrew agreement to ${INBOX_CHANNELS[m.channel]} by replying STOP` : `Agreed to ${INBOX_CHANNELS[m.channel]} again by replying`, actorId: 'system', source: m.channel });
     }
-    return { conv, duplicate: false, caseId: conv.caseId };
+    return { conv, duplicate: false, messageId: added[0].id, caseId: conv.caseId };
   });
   // Words on a conversation that has a case are written on the case too, so its clock and its history see them; a closed case does not take them.
   if (!result.duplicate && result.caseId !== null && !stop && !start) {
@@ -99,7 +106,7 @@ export async function receiveMessage(db: DrizzleDb, companyId: string, m: Inboun
       if (!(error instanceof CrmError)) throw error;
     });
   }
-  return { conversationId: result.conv.id, duplicate: result.duplicate, stopped: stop, restarted: start };
+  return { conversationId: result.conv.id, duplicate: result.duplicate, messageId: result.messageId, stopped: stop, restarted: start };
 }
 
 // ── Going out ─────────────────────────────────────────────────────────────
@@ -124,15 +131,30 @@ const channelOfCase = (c: InboxChannel): CaseChannel => {
  * Sends a reply. A reply to someone who wrote to us is always allowed, unless they asked us to stop. Writing first needs the customer's
  * agreement on that channel and keeps out of the company's quiet hours. A failed send is recorded as failed, with words that are safe to show.
  */
-export async function sendReply(db: DrizzleDb, senders: Senders, companyId: string, actor: { id: string; name: string }, conversationId: string, body: string, subject: string | null, now: Date = new Date(), timeOfDay: string = timeOfDayIn(now)): Promise<{ messageId: number; status: 'sent' | 'failed'; error: string | null }> {
+export async function sendReply(db: DrizzleDb, senders: Senders, companyId: string, actor: { id: string; name: string }, conversationId: string, body: string, subject: string | null, now: Date = new Date(), timeOfDay: string = timeOfDayIn(now), template: { id: string; params: readonly string[] } | null = null): Promise<{ messageId: number; status: 'sent' | 'failed'; error: string | null }> {
   const [conv] = await db.select().from(crmConversations).where(and(eq(crmConversations.id, conversationId), eq(crmConversations.companyId, companyId))).limit(1);
   if (conv === undefined) throw new CrmError('That conversation could not be found.', 'NOT_FOUND');
   if (conv.optedOutAt !== null) throw new CrmError('This person asked for no more messages. Nothing is sent until they ask again.', 'CONFLICT');
   const channel = conv.channel as InboxChannel;
   const smsSend = senders.sms;
   const emailSend = senders.email;
+  const waSend = senders.whatsapp;
   let deliver: () => Promise<{ providerMessageId: string | null }>;
-  if (channel === 'sms' && smsSend !== undefined) deliver = () => smsSend(conv.address, body);
+  let words = body;
+  let kind: 'text' | 'template' = 'text';
+  if (channel === 'whatsapp' && waSend !== undefined) {
+    if (withinWindow(conv.lastInboundAt, now)) deliver = () => waSend(conv.address, { text: body });
+    else {
+      if (template === null) throw new CrmError(`More than ${String(WINDOW_HOURS)} hours have passed since they wrote, or they have not written. Only an approved message template can be sent now. Choose one.`, 'CONFLICT');
+      const [t] = await db.select().from(crmMessageTemplates).where(and(eq(crmMessageTemplates.id, template.id), eq(crmMessageTemplates.companyId, companyId), eq(crmMessageTemplates.channel, 'whatsapp'))).limit(1);
+      if (t?.status !== 'approved') throw new CrmError('That message template is not approved by WhatsApp.', 'INVALID');
+      const params = template.params.slice(0, templateParamCount(t.body)).map((p) => p.trim());
+      if (params.length < templateParamCount(t.body) || params.some((p) => p === '')) throw new CrmError('Fill in every value the template needs.', 'INVALID');
+      words = renderTemplate(t.body, params);
+      kind = 'template';
+      deliver = () => waSend(conv.address, { template: { name: t.name, language: t.language, params } });
+    }
+  } else if (channel === 'sms' && smsSend !== undefined) deliver = () => smsSend(conv.address, body);
   else if (channel === 'email' && emailSend !== undefined) deliver = () => emailSend(conv.address, subject ?? conv.subject ?? 'Your message', body, actor.name);
   else throw new CrmError(`${INBOX_CHANNELS[channel]} is not connected for sending yet.`, 'CONFLICT');
   // Someone who has written to us can be answered. (WhatsApp adds its own limit on how long after their last message.)
@@ -144,7 +166,7 @@ export async function sendReply(db: DrizzleDb, senders: Senders, companyId: stri
     const settings = await readSettings(db, companyId);
     if (inQuietHours(timeOfDay, settings.quietFrom, settings.quietTo)) throw new CrmError('It is within the quiet hours. Messages that start a conversation wait until they are over.', 'CONFLICT');
   }
-  const [row] = await db.insert(crmMessages).values({ companyId, conversationId, channel, direction: 'out', body, status: 'queued', sentBy: actor.id, occurredAt: now }).returning({ id: crmMessages.id });
+  const [row] = await db.insert(crmMessages).values({ companyId, conversationId, channel, direction: 'out', body: words, kind, status: 'queued', sentBy: actor.id, occurredAt: now }).returning({ id: crmMessages.id });
   if (row === undefined) throw new Error('The message was not saved.');
   let status: 'sent' | 'failed' = 'sent';
   let error: string | null = null;
@@ -163,7 +185,7 @@ export async function sendReply(db: DrizzleDb, senders: Senders, companyId: stri
     }
   });
   if (status === 'sent' && conv.caseId !== null) {
-    await addCaseNote(db, companyId, actor.id, conv.caseId, { direction: 'out', channel: channelOfCase(channel) === 'staff' || channelOfCase(channel) === 'web' ? null : channelOfCase(channel), body }).catch((e: unknown) => {
+    await addCaseNote(db, companyId, actor.id, conv.caseId, { direction: 'out', channel: channelOfCase(channel) === 'staff' || channelOfCase(channel) === 'web' ? null : channelOfCase(channel), body: words }).catch((e: unknown) => {
       if (!(e instanceof CrmError)) throw e;
     });
   }
@@ -208,7 +230,7 @@ export async function listConversations(db: DrizzleDb, companyId: string, f: Inb
   const names = await ownerNames(db, page.map((r) => r.c.assignedTo));
   const last = page.at(-1);
   return {
-    rows: page.map((r): ConversationRow => ({ id: r.c.id, channel: r.c.channel as InboxChannel, address: r.c.address, displayName: r.c.displayName, subject: r.c.subject, customerId: r.c.customerId, customerName: r.customerName, contactId: r.c.contactId, leadId: r.c.leadId, caseId: r.c.caseId, caseNumber: r.caseNumber, status: r.c.status as 'open' | 'closed', assignedTo: r.c.assignedTo, assignedName: r.c.assignedTo === null ? null : (names.get(r.c.assignedTo) ?? null), lastMessageAt: r.c.lastMessageAt.toISOString(), lastBody: r.last, lastDirection: r.lastDirection as 'in' | 'out' | null, unread: r.c.unread, optedOut: r.c.optedOutAt !== null, version: r.c.version })),
+    rows: page.map((r): ConversationRow => ({ id: r.c.id, channel: r.c.channel as InboxChannel, address: r.c.address, displayName: r.c.displayName, subject: r.c.subject, customerId: r.c.customerId, customerName: r.customerName, contactId: r.c.contactId, leadId: r.c.leadId, caseId: r.c.caseId, caseNumber: r.caseNumber, status: r.c.status as 'open' | 'closed', assignedTo: r.c.assignedTo, assignedName: r.c.assignedTo === null ? null : (names.get(r.c.assignedTo) ?? null), lastMessageAt: r.c.lastMessageAt.toISOString(), lastBody: r.last, lastDirection: r.lastDirection as 'in' | 'out' | null, unread: r.c.unread, optedOut: r.c.optedOutAt !== null, windowOpen: r.c.channel !== 'whatsapp' || withinWindow(r.c.lastInboundAt, new Date()), version: r.c.version })),
     next: found.length > PAGE && last !== undefined ? encodeCursor({ k: last.key, id: last.c.id }) : null,
   };
 }

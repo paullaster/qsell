@@ -375,3 +375,51 @@ In a thread: the messages (newest first, with a switch to oldest first), a reply
 - [ ] Attach it, open a case, reply, and see the first-reply clock met.
 - [ ] Send STOP from a test number and see replies refused.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 7. WhatsApp
+
+### 1. What it is and why it matters commercially
+
+Customers in Kenya already talk to businesses on WhatsApp. This connects the business's own WhatsApp Business number, through Meta's WhatsApp Cloud API, to the shared inbox (Part 6): customers' messages arrive in the same list as texts and emails, replies go from the same box, and what is said is written onto the customer's case. **Talk track:** a customer sends a photo of torn bags on WhatsApp; it lands in the inbox with the picture; the agent attaches the customer, opens a case, and replies within the day with free words; two days later the agent follows up with an approved template.
+
+### 2. Prerequisites and set-up (once, with Meta)
+
+1. A Meta Business account with a WhatsApp Business Account and a phone number added to it (Meta's own WhatsApp Manager). Meta decides whether a number is verified and what it may send; the business owns that relationship.
+2. In Meta for Developers: an app with the WhatsApp product, a **permanent access token** (a system user's token) with permission to send messages and manage templates, and the app's **app secret**.
+3. In Settings and Configuration > CRM > WhatsApp: enter a name, the **phone number id**, the **business account id**, the API version (v21.0 unless told otherwise), the access token and the app secret, and save. The screen then shows a **verification token once**; copy it.
+4. In Meta, set the webhook callback address to the address shown under WhatsApp (it ends `/api/crm/whatsapp/` and an id) with that verification token, and subscribe to the *messages* field. Meta checks the address; the system answers only to the right token.
+5. Press **Test the connection**: it asks Meta who the number is and sends nothing.
+6. Write message templates in Meta; press **Fetch from WhatsApp** to bring them across with their approval state.
+- Permission: *Crm channels: manage* for the set-up; *Crm inbox: reply* to answer.
+
+### 3. How it behaves
+
+- **Incoming**: Meta posts each message signed with the app secret. A post whose signature does not match, or for another number, or for a stopped connection, is refused with a plain 404. A message posted twice is kept once. Text, button replies and picture captions arrive as words; a picture is fetched from Meta (from Meta's own addresses only), kept through the media module as a private file, and shown with the message; voice notes, documents, videos and the like arrive as a line saying what was sent (the media module takes pictures only today).
+- **Delivery reports** move a message we sent from sent to delivered to read, or to failed with the reason in plain words. A late report never takes a message back.
+- **Outgoing within 24 hours of the customer's last message**: free words. This is Meta's rule, not ours.
+- **Outside 24 hours, or to someone who has never written**: only an **approved template**. The reply box then asks for the template and its values, shows the words as they will read, and refuses a template that is not approved or has a value missing. A template message is saved as the words that went.
+- STOP (and START) work as on text messages: the thread closes, and the customer's agreement is withdrawn or recorded.
+- A refusal from Meta (a wrong token, a number not allowed in test mode, a template that does not exist, too fast) becomes a sentence the agent can act on; Meta's own wording, the token and the secret are never shown or logged.
+
+### 4. Security
+
+- The access token, the app secret and the verification token are sealed with the same key as every other credential, opened only where a call is made, and never returned by a screen, a view or a log. Changing a credential clears the last test.
+- Only Meta's fixed address is called, with a time limit and no redirects. A picture's address must be one of Meta's own hosts over https, and is size-limited.
+- Making a new verification token stops the old one.
+
+### 5. Not built yet
+
+- Voice notes, documents, videos and locations are not kept (they are shown as a line); the media module takes pictures only and would be extended first.
+- Sending pictures or documents to customers, interactive buttons and lists, and a number-quality display.
+- A live exercise against Meta: the behaviour is checked against a fake of Meta's API that follows its documentation; the first real send should be made to a number the business owns.
+
+### 6. Checklist
+
+- [ ] Meta set-up done; the connection saved; the verification token copied and used; the address verified by Meta.
+- [ ] Test the connection; fetch the templates.
+- [ ] Send a message to the number from a phone; see it in the Inbox.
+- [ ] Reply inside 24 hours; see it delivered and read on the phone.
+- [ ] Reply to an old thread: the box asks for an approved message.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

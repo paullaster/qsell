@@ -13,6 +13,7 @@ import { POSTED_CHANNELS, isInboxChannel, readInboxFilter, readReply } from '@/l
 import { CrmError } from './contacts';
 import { assignConversations, attachConversation, createInboundAddress, inboxTotals, listConversations, listInboundAddresses, makeCaseFromConversation, makeLeadFromConversation, openConversation, sendReply, setConversationOpen, setInboundActive, startFromContact, SendRefused, type Senders } from './inbox';
 import { readSettings } from './settings';
+import { whatsappSender } from './whatsapp';
 import type { Viewer } from './leads';
 
 const PATHS = ['/admin/crm/inbox', '/admin/settings/crm'];
@@ -36,8 +37,10 @@ async function viewer(ctx: SettingsContext): Promise<Viewer> {
 }
 
 /** How messages leave: texts through the company's default SMS connection, mail through its own mail server in the wording of its template. */
-function sendersFor(companyId: string): Senders {
+async function sendersFor(companyId: string): Promise<Senders> {
+  const whatsapp = await whatsappSender(drizzleDb, companyId);
   return {
+    ...(whatsapp === undefined ? {} : { whatsapp }),
     sms: async (to, text) => {
       const port = await getContainer().smsAccounts.defaultSender(companyId);
       if (port === null) throw new SendRefused('No SMS provider is set up. Connect one in Settings and Configuration > SMS Providers.');
@@ -78,7 +81,8 @@ export async function replyAction(input: unknown) {
     const read = readReply(input);
     if (!read.ok) throw new SettingsError(read.error, 'INVALID');
     const [row] = await drizzleDb.query.users.findMany({ where: (u, { eq }) => eq(u.id, userId), columns: { name: true }, limit: 1 });
-    return await asked(async () => await sendReply(drizzleDb, sendersFor(companyId), companyId, { id: userId, name: row?.name ?? 'Our team' }, read.value.id, read.value.body, read.value.subject));
+    const senders = await sendersFor(companyId);
+    return await asked(async () => await sendReply(drizzleDb, senders, companyId, { id: userId, name: row?.name ?? 'Our team' }, read.value.id, read.value.body, read.value.subject, new Date(), undefined, read.value.template));
   }, { paths: PATHS, friendly });
 }
 

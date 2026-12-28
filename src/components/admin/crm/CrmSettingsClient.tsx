@@ -8,7 +8,9 @@ import { LeadSettingsPanel } from './LeadSettingsPanel';
 import type { caseSetupAction } from '@/server/domains/crm/case-actions';
 import type { slaSetupAction } from '@/server/domains/crm/sla-actions';
 import type { inboundAddressesAction } from '@/server/domains/crm/inbox-actions';
+import type { whatsappSetupAction } from '@/server/domains/crm/whatsapp-actions';
 import { CaseSetupPanel } from './CaseSetupPanel';
+import { WhatsAppPanel } from './WhatsAppPanel';
 import { InboundAddressesPanel } from './InboundAddressesPanel';
 import { SlaSetupPanel } from './SlaSetupPanel';
 import { PipelineSettingsPanel } from './PipelineSettingsPanel';
@@ -18,12 +20,12 @@ import { Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass,
 import { RECORD_SCOPES, type RecordScope } from '@/lib/crm';
 import type { Choice } from '@/lib/payment-options';
 
-export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction> }) {
+export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction> }) {
   const res = use(firstPromise);
-  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} slaPromise={slaPromise} inboundPromise={inboundPromise} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} slaPromise={slaPromise} inboundPromise={inboundPromise} whatsappPromise={whatsappPromise} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction> }) {
+function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction> }) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [scope, setScope] = useState<Choice>({ id: initial.recordScope, label: RECORD_SCOPES[initial.recordScope] });
@@ -89,6 +91,9 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading the case set-up…</p>}>
         <CaseSetupPanel firstPromise={casesPromise} />
+      </Suspense>
+      <Suspense fallback={<p className="text-sm text-fg-muted">Loading WhatsApp…</p>}>
+        <WhatsAppPanel firstPromise={whatsappPromise} />
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading the incoming addresses…</p>}>
         <InboundAddressesPanel firstPromise={inboundPromise} />

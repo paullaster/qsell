@@ -1,6 +1,6 @@
 import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/lib/crm';
 import { and, eq, isNull } from 'drizzle-orm';
-import { crmCalendars, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
+import { crmCalendars, crmMessageTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
 import { ESCALATION_ACTIONS, SLA_KINDS } from '@/lib/crm-sla';
@@ -9,7 +9,7 @@ import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_channels:manage', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -181,7 +181,24 @@ const calendarList = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: row.isDefault === true ? 'Default' : null }),
 });
 
+/** The WhatsApp message templates the provider has approved, with their words so the reply box can ask for the values they need. */
+const whatsappTemplates = tableSource({
+  key: 'crm-wa-templates',
+  permission: 'crm_inbox:reply',
+  table: crmMessageTemplates,
+  id: crmMessageTemplates.id,
+  label: crmMessageTemplates.name,
+  searchColumns: [crmMessageTemplates.name],
+  select: { language: crmMessageTemplates.language, body: crmMessageTemplates.body },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(crmMessageTemplates.companyId, companyId), eq(crmMessageTemplates.channel, 'whatsapp'), eq(crmMessageTemplates.status, 'approved')];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.language), badge: null, meta: { body: String(row.body) } }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  whatsappTemplates,
   fixed('crm-inbox-channels', 'crm_inbox:read', INBOX_CHANNELS),
   fixed('crm-inbox-sorts', 'crm_inbox:read', INBOX_SORTS),
   fixed('crm-inbox-who', 'crm_inbox:read', { me: 'Mine', none: 'Nobody has taken it', unlinked: 'Not attached to a customer' }),

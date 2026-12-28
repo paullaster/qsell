@@ -10,6 +10,7 @@ import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, car
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
+import { renderTemplate, templateParamCount, WINDOW_HOURS } from '@/lib/crm-whatsapp';
 import { EMPTY_INBOX_FILTER, INBOX_CHANNELS, inboxFiltersInUse, snippet, type InboxFilter } from '@/lib/crm-inbox';
 import type { Choice } from '@/lib/payment-options';
 
@@ -184,6 +185,8 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
   const [customer, setCustomer] = useState<Choice | null>(null);
   const [type, setType] = useState<Choice | null>(null);
   const [oldestFirst, setOldestFirst] = useState(false);
+  const [template, setTemplate] = useState<Choice | null>(null);
+  const [values, setValues] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const id = row?.id ?? '';
   useEffect(() => {
@@ -233,10 +236,19 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
             </ul>
           </section>
           {can.reply ? (
-            <form className="space-y-2 rounded-xl border border-line p-3" aria-label="Reply" onSubmit={(e) => { e.preventDefault(); void run(replyAction({ id, body, subject }), 'Your reply was sent.', () => setBody('')); }}>
+            <form className="space-y-2 rounded-xl border border-line p-3" aria-label="Reply" onSubmit={(e) => { e.preventDefault(); void run(replyAction({ id, body, subject, ...(row.windowOpen || template === null ? {} : { template: { id: template.id, params: values } }) }), 'Your reply was sent.', () => { setBody(''); setTemplate(null); setValues([]); }); }}>
               {row.optedOut ? <p role="status" className="text-sm text-red-700">This person asked for no more messages. Nothing can be sent until they ask again.</p> : null}
               {row.channel === 'email' ? <Field id={`${uid}-sub`} label="Subject"><input id={`${uid}-sub`} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} autoComplete="off" placeholder={row.subject ?? ''} /></Field> : null}
-              <Field id={`${uid}-body`} label="Your reply"><textarea id={`${uid}-body`} className={`${fieldClass} min-h-24`} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} disabled={row.optedOut} /></Field>
+              {row.windowOpen ? (
+                <Field id={`${uid}-body`} label="Your reply"><textarea id={`${uid}-body`} className={`${fieldClass} min-h-24`} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} disabled={row.optedOut} /></Field>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-fg-muted">It is more than {WINDOW_HOURS} hours since they last wrote, so only an approved message can be sent.</p>
+                  <ChoicePicker label="Approved message" source="crm-wa-templates" choice={template} onChoice={(c) => { setTemplate(c); setValues(Array.from({ length: templateParamCount(c?.meta?.body ?? '') }, () => '')); }} placeholder="Choose a message" clearable={false} />
+                  {template === null ? null : <p className="whitespace-pre-wrap rounded-lg bg-surface-sunken p-2 text-sm">{renderTemplate(template.meta?.body ?? '', values.map((v, n) => (v === '' ? `{{${String(n + 1)}}}` : v)))}</p>}
+                  {values.map((v, n) => <Field key={`value-${String(n + 1)}`} id={`${uid}-v${String(n)}`} label={`Value ${String(n + 1)}`}><input id={`${uid}-v${String(n)}`} className={fieldClass} value={v} onChange={(e) => setValues((vs) => vs.map((x, k) => (k === n ? e.target.value : x)))} maxLength={200} autoComplete="off" /></Field>)}
+                </div>
+              )}
               <button type="submit" className={primaryClass} disabled={busy || row.optedOut}>{busy ? 'Sending…' : 'Send'}</button>
             </form>
           ) : null}
