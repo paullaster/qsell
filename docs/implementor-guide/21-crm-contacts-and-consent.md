@@ -89,3 +89,64 @@
 - [ ] Check the screen at 1280 by 720 and at 390 wide.
 
 **Common pitfalls.** Typing a customer's phone onto the contact and expecting it to find the customer; the customer must be chosen. Treating a salesperson's wish to message as agreement: the record needs what the customer said.
+
+---
+
+## Part 2. Leads
+
+### 1. What a lead is and why it matters commercially
+
+A lead is a person or business that may buy but has no customer card yet. Leads come from the web shop, a phone call, WhatsApp, a walk-in, a referral or a pasted list. Keeping them apart from customers means the customer list holds only people the business really sells to, while no enquiry is lost. **Talk track:** add a lead from a call in under a minute, show the score and the reasons behind it, set another aside with a reason, then turn one into a customer and show that the person is now the main contact on the new card and that the history says where the customer started.
+
+### 2. Prerequisites
+
+- Permissions: *Crm leads: read, create, update, convert, import* and *read all*. The Administrator role has them.
+- Lead sources and scoring rules (Settings and Configuration > CRM). The first time the list is opened a starting set of sources is made (Web shop, Phone call, WhatsApp, Walk-in, Referral, Imported list). They belong to the company from then on.
+- To make a new customer a person also needs *Customers: create*; without it they can only link a lead to an existing customer.
+
+### 3. Screens
+
+**Leads** (`/admin/crm/leads`): figures over the whole list (all, new, qualified, nobody has taken), one-tap views (All, Mine, Nobody has taken, New, Qualified), search by name, business, phone, email or what they want, narrowing by state, source and owner, and a sort (newest first by default). Each row shows the person, how to reach them, source, what they want, the score and the state with the owner. Ticking leads shows *Take them* and *Leave with nobody*.
+
+**CRM settings > Lead sources and Lead scoring** (`/admin/settings/crm`): add a source, stop using one (it is no longer offered but old leads keep it), add a scoring rule, remove a rule.
+
+### 4. Fields
+
+| Field | Rule |
+|---|---|
+| Name | Required, up to 120 characters |
+| Business | Optional. When the lead becomes a customer, the business name is the customer's name; without it the person's name is |
+| Phone or WhatsApp number | Kenyan number or another country's starting with +; saved as +254... |
+| Email | Saved in lower case |
+| Source | One of the company's sources |
+| What they want | Up to 300 characters |
+| Notes | Up to 1,000 characters |
+| Why not (setting aside) | Required |
+
+A lead needs a phone number or an email address. A lead is refused when its phone or email is already held by another lead or by a customer, and the message names who holds it.
+
+### 5. Actions
+
+1. **Add a lead**: Leads, Add a lead. *I will follow this one up* makes the person the owner at once.
+2. **Edit**: changes the details and recalculates the score. If someone else saved first the screen says so.
+3. **Contacted, Qualified**: move the lead along. **Not a fit** needs a reason. **Reopen** makes it new again.
+4. **Take them / Leave with nobody**: tick leads and take them, or free them for anyone.
+5. **Paste a list**: copy rows from a spreadsheet, one lead a line: name, phone, email, business, source, what they want. A first line naming the columns sets the order. The screen shows how many lines look right before anything is sent. The server reads the list again, takes what is good in chunks, and reports each line it could not take with the line number and the reason (a duplicate, an unknown source, no way to reach the person). One paste holds at most 5,000 leads.
+6. **Make a customer**: choose *Make a new customer* or link to an existing customer. The customer is made first, then the lead names it. The lead's person is added as the customer's main contact and both the lead's and the customer's history record the step.
+
+### 6. Rules
+
+- A lead converts once. A converted lead cannot be edited, set aside or reassigned; change the customer card instead.
+- A converted lead is never matched to a customer by email or phone; the customer is chosen by id or created.
+- If creating the customer is refused because its email is already a customer's, the message says so and offers linking to that customer.
+- Scoring rules apply when a lead is added or changed. Changing a rule does not rescore leads that already exist.
+- Under the *their own records* setting a person sees leads they own and leads nobody has taken. People with *Crm leads: read all* see every lead. *Their team's records* behaves like *every record* until teams are set up.
+
+### 7. Checklist
+
+- [ ] Sources reviewed and renamed to the company's own words.
+- [ ] Scoring rules entered, or left empty on purpose.
+- [ ] Add a lead, add the same phone again and see the refusal naming the first lead.
+- [ ] Paste five lines with one wrong; the report names the line.
+- [ ] Convert a lead; open the customer and see the contact and the history.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

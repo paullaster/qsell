@@ -15173,3 +15173,81 @@ export const crmTimelineEvents = pgTable(
     check('crm_timeline_summary_chk', sql`length(btrim(${t.summary})) > 0`),
   ],
 );
+
+/** Where leads come from (web shop, phone, referral, ...). The company's own list; a starting list is made the first time it is read. */
+export const crmLeadSources = pgTable(
+  'crm_lead_sources',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_lead_sources_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_lead_sources_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/** One way a lead earns points. `kind` is what is looked at; `source_id` is used by the `source` kind only. A company with no rules scores every lead 0. */
+export const crmLeadScoreRules = pgTable(
+  'crm_lead_score_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** has_phone | has_email | has_interest | has_business | source */
+    kind: text('kind').notNull(),
+    sourceId: uuid('source_id').references(() => crmLeadSources.id, { onDelete: 'cascade' }),
+    points: integer('points').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_lead_score_rules_company_idx').on(t.companyId),
+    check('crm_lead_score_rules_kind_chk', sql`${t.kind} IN ('has_phone', 'has_email', 'has_interest', 'has_business', 'source')`),
+    check('crm_lead_score_rules_source_chk', sql`(${t.kind} = 'source') = (${t.sourceId} IS NOT NULL)`),
+    check('crm_lead_score_rules_points_chk', sql`${t.points} BETWEEN -100 AND 100 AND ${t.points} <> 0`),
+  ],
+);
+
+/**
+ * Someone who may buy but is not a customer yet. Converting makes (or links) the customer card first and the lead then names that card by id;
+ * email and phone here are only for reaching the person and for the duplicate check when the lead is taken in.
+ */
+export const crmLeads = pgTable(
+  'crm_leads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    businessName: text('business_name'),
+    phone: text('phone'),
+    email: text('email'),
+    sourceId: uuid('source_id').references(() => crmLeadSources.id, { onDelete: 'restrict' }),
+    /** new | contacted | qualified | disqualified | converted */
+    status: text('status').notNull().default('new'),
+    disqualifiedReason: text('disqualified_reason'),
+    /** The staff member who owns it (a user id); empty until someone takes it. */
+    ownerId: text('owner_id'),
+    interest: text('interest'),
+    notes: text('notes'),
+    score: integer('score').notNull().default(0),
+    /** What gave the score, in words, so a number is never a mystery. */
+    scoreReasons: jsonb('score_reasons').$type<string[]>().notNull().default([]),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    convertedAt: timestamp('converted_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_leads_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_leads_status_idx').on(t.companyId, t.status, t.createdAt.desc()),
+    index('crm_leads_owner_idx').on(t.companyId, t.ownerId, t.createdAt.desc()),
+    index('crm_leads_email_idx').on(t.companyId, t.email),
+    index('crm_leads_phone_idx').on(t.companyId, t.phone),
+    check('crm_leads_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_leads_status_chk', sql`${t.status} IN ('new', 'contacted', 'qualified', 'disqualified', 'converted')`),
+    check('crm_leads_reach_chk', sql`${t.phone} IS NOT NULL OR ${t.email} IS NOT NULL`),
+    check('crm_leads_converted_chk', sql`(${t.status} = 'converted') = (${t.customerId} IS NOT NULL)`),
+    check('crm_leads_disqualified_chk', sql`${t.status} <> 'disqualified' OR ${t.disqualifiedReason} IS NOT NULL`),
+  ],
+);

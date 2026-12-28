@@ -590,6 +590,42 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Record that a customer allowed, or no longer allows, messages on a channel',
   },
+  'crm_leads:read': {
+    resource: 'crm_leads',
+    action: 'read',
+    category: 'CRM',
+    description: 'See leads',
+  },
+  'crm_leads:read_all': {
+    resource: 'crm_leads',
+    action: 'read_all',
+    category: 'CRM',
+    description: 'See every lead, whatever the company’s scope setting says',
+  },
+  'crm_leads:create': {
+    resource: 'crm_leads',
+    action: 'create',
+    category: 'CRM',
+    description: 'Add a lead',
+  },
+  'crm_leads:update': {
+    resource: 'crm_leads',
+    action: 'update',
+    category: 'CRM',
+    description: 'Change a lead, move it between states and take or hand over its ownership',
+  },
+  'crm_leads:convert': {
+    resource: 'crm_leads',
+    action: 'convert',
+    category: 'CRM',
+    description: 'Turn a lead into a customer',
+  },
+  'crm_leads:import': {
+    resource: 'crm_leads',
+    action: 'import',
+    category: 'CRM',
+    description: 'Bring in a pasted list of leads',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

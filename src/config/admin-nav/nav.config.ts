@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-leads',
+        title: 'Leads',
+        name: 'crm-leads',
+        href: '/admin/crm/leads',
+        description: 'People who may buy: add them, paste a list, follow them up and turn them into customers',
+        icon: 'Users',
+        permission: 'crm_leads:read',
+      },
+      {
         id: 'crm-contacts',
         title: 'Contacts',
         name: 'crm-contacts',

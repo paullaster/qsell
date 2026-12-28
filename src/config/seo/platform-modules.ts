@@ -299,12 +299,14 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     name: 'Customer relationships (CRM)',
     summary: 'Keep the people at each customer, how to reach them on WhatsApp, SMS, email or phone, and what they have agreed to receive.',
     features: [
+      'Leads from the web shop, phone, WhatsApp and walk-ins, scored and followed up',
+      'Paste a list of leads from a spreadsheet and turn each into a customer in one step',
       'Several contacts for each customer, with a main contact',
       'The channel each person prefers',
       'A record of what each person agreed to receive, and when they withdrew',
     ],
     keywords: ['CRM software Kenya', 'customer contacts management', 'WhatsApp customer management', 'customer relationship management'],
-    subModules: ['Contacts'],
+    subModules: ['Leads', 'Contacts'],
   },
   {
     navId: 'vendor-management',

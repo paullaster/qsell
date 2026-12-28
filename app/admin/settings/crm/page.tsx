@@ -1,11 +1,12 @@
 import { crmSettingsAction } from '@/server/domains/crm/actions';
+import { leadSettingsAction } from '@/server/domains/crm/lead-actions';
 import { CrmSettingsClient } from '@/components/admin/crm/CrmSettingsClient';
 import { SettingsFrame } from '@/components/admin/settings/frame';
 
 export default function Page() {
   return (
     <SettingsFrame label="the CRM settings">
-      <CrmSettingsClient firstPromise={crmSettingsAction()} />
+      <CrmSettingsClient firstPromise={crmSettingsAction()} leadsPromise={leadSettingsAction()} />
     </SettingsFrame>
   );
 }

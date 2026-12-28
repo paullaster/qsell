@@ -1,19 +1,21 @@
 'use client';
 
-import { use, useId, useState } from 'react';
+import { Suspense, use, useId, useState } from 'react';
 import { saveCrmSettingsAction, type crmSettingsAction } from '@/server/domains/crm/actions';
+import type { leadSettingsAction } from '@/server/domains/crm/lead-actions';
+import { LeadSettingsPanel } from './LeadSettingsPanel';
 import type { CrmSettingsView } from '@/server/domains/crm/settings';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { RECORD_SCOPES, type RecordScope } from '@/lib/crm';
 import type { Choice } from '@/lib/payment-options';
 
-export function CrmSettingsClient({ firstPromise }: { firstPromise: ReturnType<typeof crmSettingsAction> }) {
+export function CrmSettingsClient({ firstPromise, leadsPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction> }) {
   const res = use(firstPromise);
-  return res.ok ? <Body initial={res.data} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial }: { initial: CrmSettingsView }) {
+function Body({ initial, leadsPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction> }) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [scope, setScope] = useState<Choice>({ id: initial.recordScope, label: RECORD_SCOPES[initial.recordScope] });
@@ -58,6 +60,9 @@ function Body({ initial }: { initial: CrmSettingsView }) {
         </button>
         {saved.updatedBy === null ? null : <p className="text-xs text-fg-muted">Last changed by {saved.updatedBy}.</p>}
       </form>
+      <Suspense fallback={<p className="text-sm text-fg-muted">Loading the lead sources…</p>}>
+        <LeadSettingsPanel firstPromise={leadsPromise} />
+      </Suspense>
     </div>
   );
 }
