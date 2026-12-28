@@ -2206,6 +2206,13 @@
       "when": 1798360510794,
       "tag": "0314_return_credit_after_goods",
       "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1798416579985,
+      "tag": "0315_crm_foundation",
+      "breakpoints": true
     }
   ]
 }

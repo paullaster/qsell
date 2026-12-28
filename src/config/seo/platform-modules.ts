@@ -295,6 +295,18 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     subModules: ['Floats', 'Cash-outs'],
   },
   {
+    navId: 'crm',
+    name: 'Customer relationships (CRM)',
+    summary: 'Keep the people at each customer, how to reach them on WhatsApp, SMS, email or phone, and what they have agreed to receive.',
+    features: [
+      'Several contacts for each customer, with a main contact',
+      'The channel each person prefers',
+      'A record of what each person agreed to receive, and when they withdrew',
+    ],
+    keywords: ['CRM software Kenya', 'customer contacts management', 'WhatsApp customer management', 'customer relationship management'],
+    subModules: ['Contacts'],
+  },
+  {
     navId: 'vendor-management',
     name: 'Suppliers and purchasing',
     summary:
@@ -452,6 +464,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Tax Compliance',
       'Order Targets',
       'SMS Providers',
+      'CRM',
       'Email',
       'Finance',
       'Sales',

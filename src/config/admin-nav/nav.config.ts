@@ -911,6 +911,25 @@ export const ADMIN_NAV: AdminNavItem[] = [
     permission: 'projects:read',
   },
   {
+    id: 'crm',
+    title: 'CRM',
+    name: 'crm',
+    href: '/admin/hub/crm',
+    description: 'The people at your customers, what they have agreed to, and how to reach them',
+    icon: 'Users',
+    subLinks: [
+      {
+        id: 'crm-contacts',
+        title: 'Contacts',
+        name: 'crm-contacts',
+        href: '/admin/crm/contacts',
+        description: 'The people at each customer, how to reach them, and which messages they allow',
+        icon: 'Users',
+        permission: 'crm_contacts:read',
+      },
+    ],
+  },
+  {
     id: 'vendor-management',
     title: 'Vendor Management',
     name: 'vendor-management',
@@ -1735,6 +1754,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
           'Connect the SMS provider this business sends text messages with, keep its keys safe, and send a test message',
         icon: 'Mail',
         permission: 'sms:manage',
+      },
+      {
+        id: 'settings-crm',
+        title: 'CRM',
+        name: 'settings-crm',
+        href: '/admin/settings/crm',
+        description: 'Whose records people see in CRM, and the hours messages to customers are held back',
+        icon: 'Users',
+        permission: 'crm_settings:manage',
       },
       {
         id: 'settings-sales',

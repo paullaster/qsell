@@ -15062,3 +15062,114 @@ export const accessGrantSteps = pgTable('access_grant_steps', {
   stepKey: text('step_key').primaryKey(),
   appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** How the company runs CRM (docs/architecture/crm-module.md). A company that never saves it works with the defaults: people see their own records and no quiet hours. */
+export const crmSettings = pgTable(
+  'crm_settings',
+  {
+    companyId: uuid('company_id').primaryKey().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** own | team | all: whose leads, cases and conversations a person sees without a wider permission. */
+    recordScope: text('record_scope').notNull().default('own'),
+    /** Messages are not sent to customers between these times of day in the business time zone (HH:MM). Both empty means no quiet hours. */
+    quietFrom: text('quiet_from'),
+    quietTo: text('quiet_to'),
+    version: integer('version').notNull().default(1),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('crm_settings_scope_chk', sql`${t.recordScope} IN ('own', 'team', 'all')`),
+    check('crm_settings_quiet_chk', sql`(${t.quietFrom} IS NULL) = (${t.quietTo} IS NULL)`),
+  ],
+);
+
+/**
+ * A person at a customer. The customer is found by id; the contact's email and phone are only for reaching them, never for finding the
+ * customer (rule 30). A customer has at most one main contact.
+ */
+export const crmContacts = pgTable(
+  'crm_contacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    jobTitle: text('job_title'),
+    email: text('email'),
+    phone: text('phone'),
+    /** The channel to try first: whatsapp | sms | email | phone, or none. */
+    preferredChannel: text('preferred_channel'),
+    isMain: boolean('is_main').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    notes: text('notes'),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_contacts_customer_idx').on(t.companyId, t.customerId),
+    index('crm_contacts_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    uniqueIndex('crm_contacts_one_main_uidx').on(t.customerId).where(sql`${t.isMain} AND ${t.isActive}`),
+    check('crm_contacts_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_contacts_channel_chk', sql`${t.preferredChannel} IS NULL OR ${t.preferredChannel} IN ('whatsapp', 'sms', 'email', 'phone')`),
+    check('crm_contacts_main_active_chk', sql`NOT ${t.isMain} OR ${t.isActive}`),
+  ],
+);
+
+/**
+ * What a customer (or one of their contacts) has allowed on a channel, kept as a history that is only added to. The latest row for a
+ * customer, contact and channel is the current answer; a withdrawal is a row, never an edit or a delete.
+ */
+export const crmConsents = pgTable(
+  'crm_consents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    /** whatsapp | sms | email | phone */
+    channel: text('channel').notNull(),
+    /** granted | withdrawn */
+    status: text('status').notNull(),
+    /** How it was given: in_person | form | message | phone_call | import | customer_reply */
+    source: text('source').notNull(),
+    /** What the person said or where it is written, in words. */
+    evidence: text('evidence'),
+    recordedBy: text('recorded_by').notNull(),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_consents_current_idx').on(t.companyId, t.customerId, t.channel, t.recordedAt.desc()),
+    check('crm_consents_channel_chk', sql`${t.channel} IN ('whatsapp', 'sms', 'email', 'phone')`),
+    check('crm_consents_status_chk', sql`${t.status} IN ('granted', 'withdrawn')`),
+    check('crm_consents_source_chk', sql`${t.source} IN ('in_person', 'form', 'message', 'phone_call', 'import', 'customer_reply')`),
+  ],
+);
+
+/**
+ * Everything that happens to a CRM record or a customer's relationship, in the order it happened (server time, then the sequence). It is only
+ * added to. A lead has no customer yet, so `customer_id` may be empty until it is converted; the subject is always named.
+ */
+export const crmTimelineEvents = pgTable(
+  'crm_timeline_events',
+  {
+    seq: bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    subjectType: text('subject_type').notNull(),
+    subjectId: text('subject_id').notNull(),
+    kind: text('kind').notNull(),
+    summary: text('summary').notNull(),
+    actorId: text('actor_id').notNull(),
+    /** Where it came from: staff, customer, system or a channel name. */
+    source: text('source').notNull(),
+    reason: text('reason'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_timeline_subject_idx').on(t.companyId, t.subjectType, t.subjectId, t.seq.desc()),
+    index('crm_timeline_customer_idx').on(t.companyId, t.customerId, t.seq.desc()),
+    check('crm_timeline_summary_chk', sql`length(btrim(${t.summary})) > 0`),
+  ],
+);
