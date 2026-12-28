@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-knowledge',
+        title: 'Knowledge',
+        name: 'crm-knowledge',
+        href: '/admin/crm/knowledge',
+        description: 'Help articles for your team and for customers, with a public help centre, versions, and which ones solve cases',
+        icon: 'BookOpen',
+        permission: 'crm_knowledge:read',
+      },
+      {
         id: 'crm-feedback',
         title: 'Feedback',
         name: 'crm-feedback',

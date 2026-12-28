@@ -541,3 +541,47 @@ Two kinds of question sets, written by the company: a **survey** a customer answ
 - [ ] Answer with a score under the alert level and find the case it opened.
 - [ ] Fill in an assessment for a lead and see the pass mark applied.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 11. The knowledge base and the public help articles
+
+### 1. What it is
+
+A library of help the company writes once and uses everywhere: staff-only answers that agents find while handling a case or an inbox message, and public articles on the shop's help pages that customers and search engines can read. Every change is kept as a version. The business sees which articles are read again and again, which help, and which solve cases. **Talk track:** an agent opens a case about torn bags; the system offers the article "What to do when bags arrive torn"; the agent notes it on the case and puts its words in the reply; the same article, published for customers, ranks for the question on search engines.
+
+### 2. Set-up
+
+- Permissions: *Crm knowledge: read* (see articles), *write* (write, change and use them), *publish* (publish, take down, archive), *manage* (categories). Categories are added in Settings and Configuration > CRM > *Help article categories*. Nothing ships; no article is invented.
+- Public articles live at `/help/articles` and `/help/articles/<address>`. The address is made from the title when the article is first saved and never changes after.
+
+### 3. Writing
+
+- Title (up to 160), the article, who it is for (staff only, or everyone), a category, an optional day to read it again, and a summary. The article is plain words: a blank line starts a paragraph, a line starting `## ` is a heading, lines starting `- ` make a list. Nothing else is interpreted, so an article can never contain markup or scripts.
+- **A public article needs a summary of 70 to 160 characters** before it can be published: it is what search results and shared links show. A published public article must keep passing this when it is edited.
+- Every save is kept as a version (who and when). *Use this one* on an earlier version makes it the article again as a new version; nothing is lost. Versions cannot be changed.
+- A draft, a staff article and an archived one are never shown to the public. Taking an article down returns it to a draft; archiving keeps it out of the way; bringing it back makes it a draft.
+
+### 4. Using articles
+
+- **In a case**: the case panel suggests the articles nearest the case's subject; *Used on this case* notes the article on the case (once) and in the customer's history, so the Knowledge list shows how many cases each article was used on and how many of those were solved.
+- **In the inbox**: *Put an article in the reply* adds its words (a public article adds its title and its address) to the reply box for the agent to read and send.
+- **Voting**: a staff member or a visitor says whether an article helped. One answer from each person for each article; changing it moves the count, never doubles it. Visitors are told apart by a fingerprint of their address; no address is kept.
+
+### 5. Search engines and sharing
+
+- Each public article has a canonical address, a title and description from its summary, share-card tags, and `Article` and `BreadcrumbList` structured data. The articles appear in the sitemap with their last-changed dates. The list page is indexable only without a search typed into it.
+- Articles that help are not claimed by the business as something they are not: nothing is added to structured data that the page does not show.
+
+### 6. Not built yet
+
+- Pictures inside articles (through the media module), translated articles, and a public search that ranks by meaning rather than words.
+- A review reminder sent to the writer when the *read again by* day arrives (today the list shows what is due).
+
+### 7. Checklist
+
+- [ ] Categories entered; first articles written, staff ones first.
+- [ ] A public article published with a summary of the right length; read on the help page signed out; found in the sitemap.
+- [ ] A case's suggested article noted on the case; the count appears in Knowledge.
+- [ ] An article edited, then an earlier version used again.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

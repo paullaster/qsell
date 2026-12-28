@@ -1,7 +1,8 @@
 import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/lib/crm';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { crmCalendars, crmLeads, crmMessageTemplates, crmSurveyTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
+import { crmArticleCategories, crmArticles, crmCalendars, crmLeads, crmMessageTemplates, crmSurveyTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+import { AUDIENCES, STATUSES } from '@/lib/crm-knowledge';
 import { QUESTION_TYPES, SURVEY_KINDS } from '@/lib/crm-surveys';
 import { ACTIVITY_KINDS, RULE_TRIGGERS } from '@/lib/crm-activities';
 import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
@@ -11,7 +12,7 @@ import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage' | 'crm_knowledge:read', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -250,7 +251,42 @@ const leadPick = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.businessName === 'string' ? row.businessName : null, badge: null }),
 });
 
+const articleCategories = tableSource({
+  key: 'crm-article-categories',
+  permission: 'crm_knowledge:read',
+  table: crmArticleCategories,
+  id: crmArticleCategories.id,
+  label: crmArticleCategories.name,
+  searchColumns: [crmArticleCategories.name],
+  select: {},
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(crmArticleCategories.companyId, companyId), eq(crmArticleCategories.isActive, true)];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: null, badge: null }),
+});
+
+/** Published articles a staff member can put into a reply: their words and, for a public one, the address to send. */
+const publishedArticles = tableSource({
+  key: 'crm-articles',
+  permission: 'crm_knowledge:read',
+  table: crmArticles,
+  id: crmArticles.id,
+  label: crmArticles.title,
+  searchColumns: [crmArticles.title, crmArticles.summary],
+  select: { summary: crmArticles.summary, slug: crmArticles.slug, audience: crmArticles.audience, body: crmArticles.body },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(crmArticles.companyId, companyId), eq(crmArticles.status, 'published')];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.summary === 'string' ? row.summary : null, badge: row.audience === 'public' ? 'Public' : 'Staff', meta: { slug: String(row.slug), audience: String(row.audience), summary: typeof row.summary === 'string' ? row.summary : '', body: String(row.body) } }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  articleCategories,
+  publishedArticles,
+  fixed('crm-article-audiences', 'crm_knowledge:read', AUDIENCES),
+  fixed('crm-article-statuses', 'crm_knowledge:read', STATUSES),
   surveyTemplates,
   leadPick,
   fixed('crm-survey-kinds', 'crm_surveys:manage', SURVEY_KINDS),

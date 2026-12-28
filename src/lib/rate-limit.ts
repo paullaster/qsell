@@ -26,6 +26,8 @@ export const RATE_RULES = {
   web_chat_ip: { limit: 60, seconds: 600 },
   /** A customer opening or answering a survey link: per address. */
   survey_ip: { limit: 40, seconds: 600 },
+  /** A visitor saying whether a help article helped: per address. */
+  article_vote_ip: { limit: 30, seconds: 600 },
   newsletter_email: { limit: 3, seconds: 3600 },
   /** Payment prompts sent to a phone at checkout: per address, and per number so nobody's phone can be flooded. */
   payment_prompt_ip: { limit: 20, seconds: 900 },

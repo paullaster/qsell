@@ -770,6 +770,30 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Write and change the sets of questions, and what a poor answer does',
   },
+  'crm_knowledge:read': {
+    resource: 'crm_knowledge',
+    action: 'read',
+    category: 'CRM',
+    description: 'Read the help articles written for staff and for customers',
+  },
+  'crm_knowledge:write': {
+    resource: 'crm_knowledge',
+    action: 'write',
+    category: 'CRM',
+    description: 'Write and change help articles and use them in cases and replies',
+  },
+  'crm_knowledge:publish': {
+    resource: 'crm_knowledge',
+    action: 'publish',
+    category: 'CRM',
+    description: 'Publish a help article, take it down, or archive it',
+  },
+  'crm_knowledge:manage': {
+    resource: 'crm_knowledge',
+    action: 'manage',
+    category: 'CRM',
+    description: 'Set up the categories articles are filed under',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

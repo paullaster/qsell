@@ -13,6 +13,8 @@ import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
 import { CASE_CHANNELS, CASE_MOVES, CASE_SORTS, CASE_STATUSES, EMPTY_CASE_FILTER, NOTE_DIRECTIONS, caseFiltersInUse, type CaseFilter, type CaseSort, type CaseStatus } from '@/lib/crm-cases';
+import { suggestArticlesAction, noteArticleOnCaseAction } from '@/server/domains/crm/knowledge-actions';
+import type { Suggestion } from '@/server/domains/crm/knowledge';
 import { ActivityDialog } from './ActivityDialog';
 import type { Choice } from '@/lib/payment-options';
 
@@ -299,6 +301,8 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
   const [oldestFirst, setOldestFirst] = useState(false);
   const [busy, setBusy] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [suggested, setSuggested] = useState<Suggestion[]>([]);
+  const subject = row?.subject ?? '';
   const id = row?.id ?? '';
 
   useEffect(() => {
@@ -314,6 +318,16 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
     };
   }, [id, again]);
 
+  useEffect(() => {
+    if (subject === '') return;
+    let current = true;
+    void attempt(suggestArticlesAction({ words: subject })).then((r) => {
+      if (current && r.ok) setSuggested(r.data);
+    });
+    return () => {
+      current = false;
+    };
+  }, [subject]);
   if (row === null) return null;
   const moves = CASE_MOVES[row.status];
   const closedOrDone = row.status === 'resolved' || row.status === 'closed';
@@ -408,6 +422,20 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
               <button type="submit" className={buttonClass} disabled={busy || queue === null}>Hand over</button>
             </form>
           ) : null}
+          {suggested.length === 0 ? null : (
+            <section className={`${cardClass} space-y-2`} aria-label="Help articles that may fit">
+              <h3 className="text-sm font-bold text-fg-strong">Articles that may help</h3>
+              <ul className="space-y-1.5 text-sm">
+                {suggested.map((a) => (
+                  <li key={a.id} className="space-y-0.5">
+                    <span className="block font-semibold">{a.title}</span>
+                    {a.summary === null ? null : <span className="block text-xs text-fg-muted">{a.summary}</span>}
+                    {can.update ? <button type="button" className={buttonClass} onClick={() => void run(noteArticleOnCaseAction({ articleId: a.id, caseId: id }), 'The article is noted on the case.')}>Used on this case</button> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className={`${cardClass} space-y-2`} aria-label="Returns and credit notes">
             <h3 className="text-sm font-bold text-fg-strong">Returns and credit notes</h3>
             {row.orderId === null ? <p className="text-sm text-fg-muted">Name the order this case is about to tie returns and credit notes to it.</p> : null}

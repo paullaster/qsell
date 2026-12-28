@@ -185,6 +185,7 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
   const [customer, setCustomer] = useState<Choice | null>(null);
   const [type, setType] = useState<Choice | null>(null);
   const [oldestFirst, setOldestFirst] = useState(false);
+  const [article, setArticle] = useState<Choice | null>(null);
   const [template, setTemplate] = useState<Choice | null>(null);
   const [values, setValues] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -239,6 +240,9 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
             <form className="space-y-2 rounded-xl border border-line p-3" aria-label="Reply" onSubmit={(e) => { e.preventDefault(); void run(replyAction({ id, body, subject, ...(row.windowOpen || template === null ? {} : { template: { id: template.id, params: values } }) }), 'Your reply was sent.', () => { setBody(''); setTemplate(null); setValues([]); }); }}>
               {row.optedOut ? <p role="status" className="text-sm text-red-700">This person asked for no more messages. Nothing can be sent until they ask again.</p> : null}
               {row.channel === 'email' ? <Field id={`${uid}-sub`} label="Subject"><input id={`${uid}-sub`} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} autoComplete="off" placeholder={row.subject ?? ''} /></Field> : null}
+              {row.windowOpen ? (
+                <ChoicePicker label="Put an article in the reply" source="crm-articles" choice={article} onChoice={(c) => { setArticle(null); if (c !== null) setBody((b) => `${b}${b === '' ? '' : '\n\n'}${c.meta?.audience === 'public' ? `${c.label}: ${window.location.origin}/help/articles/${c.meta.slug ?? ''}` : (c.meta?.body ?? c.label)}`); }} placeholder="Search the help articles" clearable />
+              ) : null}
               {row.windowOpen ? (
                 <Field id={`${uid}-body`} label="Your reply"><textarea id={`${uid}-body`} className={`${fieldClass} min-h-24`} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} disabled={row.optedOut} /></Field>
               ) : (

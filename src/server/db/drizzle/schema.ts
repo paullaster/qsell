@@ -16062,3 +16062,100 @@ export interface SurveyQuestionCopy {
   options: { label: string; score: number }[];
   weight: number;
 }
+
+/** The headings articles are filed under. The company's own list. */
+export const crmArticleCategories = pgTable(
+  'crm_article_categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    slug: text('slug').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crm_article_categories_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_article_categories_slug_uidx').on(t.companyId, t.slug),
+    check('crm_article_categories_name_chk', sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+/**
+ * A page of help the company has written. `audience` says who may read it: staff only, or everyone on the public help pages. Only a
+ * published article is shown to anyone but its writers. Every save is kept in `crm_article_versions`.
+ */
+export const crmArticles = pgTable(
+  'crm_articles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    body: text('body').notNull(),
+    categoryId: uuid('category_id').references(() => crmArticleCategories.id, { onDelete: 'restrict' }),
+    /** staff | public */
+    audience: text('audience').notNull().default('staff'),
+    /** draft | published | archived */
+    status: text('status').notNull().default('draft'),
+    /** The day someone should read it again to check it is still right; empty for none. */
+    reviewOn: date('review_on'),
+    helpfulYes: integer('helpful_yes').notNull().default(0),
+    helpfulNo: integer('helpful_no').notNull().default(0),
+    currentVersion: integer('current_version').notNull().default(1),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_articles_slug_uidx').on(t.companyId, t.slug),
+    index('crm_articles_list_idx').on(t.companyId, t.status, t.updatedAt.desc(), t.id.desc()),
+    index('crm_articles_category_idx').on(t.categoryId),
+    check('crm_articles_audience_chk', sql`${t.audience} IN ('staff', 'public')`),
+    check('crm_articles_status_chk', sql`${t.status} IN ('draft', 'published', 'archived')`),
+    check('crm_articles_title_chk', sql`length(btrim(${t.title})) > 0 AND length(btrim(${t.body})) > 0`),
+    check('crm_articles_published_chk', sql`(${t.status} = 'published') = (${t.publishedAt} IS NOT NULL) OR ${t.status} = 'archived'`),
+  ],
+);
+
+/** Every version of every article, kept so a change can be seen and undone. Only added to. */
+export const crmArticleVersions = pgTable(
+  'crm_article_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    articleId: uuid('article_id').notNull().references(() => crmArticles.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    title: text('title').notNull(),
+    summary: text('summary'),
+    body: text('body').notNull(),
+    editedBy: text('edited_by').notNull(),
+    editedAt: timestamp('edited_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_article_versions_uidx').on(t.articleId, t.version)],
+);
+
+/** Whether an article helped. One answer from each person (a staff member, or a visitor by a fingerprint of their address) for each article. */
+export const crmArticleFeedback = pgTable(
+  'crm_article_feedback',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    articleId: uuid('article_id').notNull().references(() => crmArticles.id, { onDelete: 'cascade' }),
+    voter: text('voter').notNull(),
+    helpful: boolean('helpful').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_article_feedback_uidx').on(t.articleId, t.voter)],
+);
+
+/** An article an agent used on a case, so it is known which articles resolve cases. */
+export const crmArticleCases = pgTable(
+  'crm_article_cases',
+  {
+    articleId: uuid('article_id').notNull().references(() => crmArticles.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').notNull().references(() => crmCases.id, { onDelete: 'cascade' }),
+    usedBy: text('used_by').notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_article_cases_uidx').on(t.articleId, t.caseId), index('crm_article_cases_case_idx').on(t.caseId)],
+);
