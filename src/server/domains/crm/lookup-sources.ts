@@ -2,13 +2,14 @@ import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/l
 import { and, eq, isNull } from 'drizzle-orm';
 import { crmCalendars, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
 import { ESCALATION_ACTIONS, SLA_KINDS } from '@/lib/crm-sla';
 import { CASE_CHANNELS, CASE_SORTS, CASE_STATUSES, NOTE_DIRECTIONS } from '@/lib/crm-cases';
 import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_channels:manage', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -181,6 +182,10 @@ const calendarList = tableSource({
 });
 
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  fixed('crm-inbox-channels', 'crm_inbox:read', INBOX_CHANNELS),
+  fixed('crm-inbox-sorts', 'crm_inbox:read', INBOX_SORTS),
+  fixed('crm-inbox-who', 'crm_inbox:read', { me: 'Mine', none: 'Nobody has taken it', unlinked: 'Not attached to a customer' }),
+  fixed('crm-inbox-status', 'crm_inbox:read', { open: 'Open', closed: 'Closed' }),
   calendarList,
   fixed('crm-sla-kinds', 'crm_sla:manage', SLA_KINDS),
   fixed('crm-escalation-actions', 'crm_sla:manage', ESCALATION_ACTIONS),

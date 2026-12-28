@@ -698,6 +698,30 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Set up working calendars, service-time policies, their times and what happens when a time is missed',
   },
+  'crm_inbox:read': {
+    resource: 'crm_inbox',
+    action: 'read',
+    category: 'CRM',
+    description: 'See the conversations in the shared inbox',
+  },
+  'crm_inbox:read_all': {
+    resource: 'crm_inbox',
+    action: 'read_all',
+    category: 'CRM',
+    description: 'See every conversation, whatever the company’s scope setting says',
+  },
+  'crm_inbox:reply': {
+    resource: 'crm_inbox',
+    action: 'reply',
+    category: 'CRM',
+    description: 'Reply in a conversation, attach it to a customer, take it, close it and turn it into a case or a lead',
+  },
+  'crm_channels:manage': {
+    resource: 'crm_channels',
+    action: 'manage',
+    category: 'CRM',
+    description: 'Set up the addresses providers post incoming texts and mail to',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

@@ -317,3 +317,25 @@ export const OPERATIONS_TEMPLATES = [
     },
   }),
 ];
+
+export const CRM_TEMPLATES = [
+  template({
+    key: 'crm_conversation_reply',
+    domain: 'crm',
+    name: 'A reply from the inbox',
+    when: 'To a customer when someone on the team answers their email from the inbox.',
+    variables: [
+      v('message', 'The words the team member wrote', 'Thank you for writing. The bags will reach you on Thursday.'),
+      v('subject', 'The subject of the conversation', 'Torn bags on my order'),
+      v('agent', 'The name of the team member who replied', 'Njeri'),
+    ],
+    defaults: {
+      subject: '{{subject}}',
+      heading: '',
+      greeting: '',
+      body: '{{message}}',
+      cta: '',
+      footer: '{{agent}}, {{tradingName}}',
+    },
+  }),
+];

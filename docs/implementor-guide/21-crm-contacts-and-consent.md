@@ -328,3 +328,50 @@ A service time is a promise about a case: the customer is answered within so man
 - [ ] Escalation steps reviewed; the queue named in a step has people who work it.
 - [ ] Open a case under a policy; see its marks; put it waiting for the customer and see the clock stop.
 - [ ] Check the report and the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 6. The shared inbox (texts and email)
+
+### 1. What it is and why it matters commercially
+
+Customers write by text and email, and the business answers from one place. Each person on each channel is one thread; a thread can be attached to a customer, turned into a case or a lead, and answered without leaving the screen. What the customer wrote and what was sent back are kept in order. The team never needs a second phone or a shared mailbox. **Talk track:** a customer texts "are my bags ready?"; it appears in the inbox; the agent attaches it to the customer, opens a case from it, replies, and the case's first-reply clock is met by that reply.
+
+### 2. Prerequisites
+
+- Permissions: *Crm inbox: read, read all, reply*; *Crm channels: manage* to make the incoming addresses. Opening a case or a lead from a thread also needs *Crm cases: create* or *Crm leads: create*.
+- **Texts out** go through the default connection in Settings and Configuration > SMS Providers. Without one, a reply is refused with that message and kept as not sent.
+- **Mail out** goes through the system's mail server, in the wording of the editable template *A reply from the inbox* (Settings and Configuration > Email > Templates, group *Customer service*).
+- **Incoming**: in Settings and Configuration > CRM, *Where incoming messages are posted*, make an address for SMS and one for email. The address holds a secret and is shown once; give it to the provider as the place incoming messages are posted. Making a new address stops the old one; an address can be stopped and used again.
+
+### 3. How a message is taken in
+
+- The provider posts the message to the secret address. The post is written down as it came, with the secret replaced. A wrong or stopped secret gets the same plain "not found" as an unknown address.
+- A message with a provider id that was already taken is kept once, however often it is posted.
+- The thread is found or made by channel and address (a phone number in international form, an email in lower case). **A thread is never attached to a customer by guessing from a number or address.** A person attaches it, choosing the customer.
+- A thread with a case writes what the customer says onto the case too, so the case's history and service clock see it; a closed case does not take new words.
+
+### 4. Screens and actions
+
+**Inbox** (`/admin/crm/inbox`): figures (conversations, unread, nobody has taken, not attached), one-tap views (Open, Unread, Mine, Nobody has taken, Not attached to a customer, Closed), search by name, number, address or subject, and narrowing by channel and state. Opening a thread marks it read.
+
+In a thread: the messages (newest first, with a switch to oldest first), a reply box, *Attach to* a customer, *Take it* or leave it with nobody, *Close it* or open it again, *Make a lead* (a thread not attached to a customer), and *Open a case* (a thread attached to one). Ticking threads in the list allows taking or releasing several at once.
+
+### 5. Rules
+
+- **Answering someone who wrote to you is always allowed**, unless they asked you to stop.
+- **Writing first** (a thread started from a contact) needs the customer's recorded agreement on that channel and keeps out of the company's quiet hours; otherwise it is refused with the reason.
+- A text that is only STOP (or UNSUBSCRIBE, CANCEL, END, QUIT) shuts the thread: nothing is sent to it, and the attached customer's agreement is withdrawn in the history. START, UNSTOP or YES opens it again and records the agreement.
+- A send that fails is kept as *not sent* with a plain reason; the provider's own words and keys are never shown.
+- A lead made from a thread refuses a phone number or email that a lead or customer already holds, and names who holds it.
+- Messages are only added to; the words of a message are never changed. Only the delivery state of a message we sent is updated.
+- Not built yet: WhatsApp, web chat, Telegram, Messenger and Instagram (next parts), delivery receipts from the SMS provider, attachments, and snoozing a thread.
+
+### 6. Checklist
+
+- [ ] An SMS provider is connected and tested; incoming addresses are made and given to the provider.
+- [ ] The email template *A reply from the inbox* is read and edited if wanted.
+- [ ] Post a test message to the address; see it arrive; post it again and see it kept once.
+- [ ] Attach it, open a case, reply, and see the first-reply clock met.
+- [ ] Send STOP from a test number and see replies refused.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-inbox',
+        title: 'Inbox',
+        name: 'crm-inbox',
+        href: '/admin/crm/inbox',
+        description: 'Texts and emails from customers in one place, with replies, and the cases and leads they lead to',
+        icon: 'Mail',
+        permission: 'crm_inbox:read',
+      },
+      {
         id: 'crm-leads',
         title: 'Leads',
         name: 'crm-leads',

@@ -15695,3 +15695,88 @@ export const crmSlaEvents = pgTable(
   },
   (t) => [index('crm_sla_events_case_idx').on(t.caseId, t.id.desc())],
 );
+
+/**
+ * One thread with one address on one channel (a phone number by text or WhatsApp, an email address). A sender nobody has attached to a
+ * customer stays unattached: a person attaches it, by choosing the customer, and nothing guesses a customer from a number.
+ */
+export const crmConversations = pgTable(
+  'crm_conversations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** sms | email | whatsapp | web_chat | telegram | messenger | instagram */
+    channel: text('channel').notNull(),
+    /** The other side's address in one fixed form: +254… for a number, lower case for an email, the provider's own id otherwise. */
+    address: text('address').notNull(),
+    displayName: text('display_name'),
+    subject: text('subject'),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** open | closed */
+    status: text('status').notNull().default('open'),
+    assignedTo: text('assigned_to'),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    /** When the other side last wrote; the window in which replies need no prior agreement. */
+    lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+    unread: integer('unread').notNull().default(0),
+    /** Set when the other side asked for no more messages (STOP); nothing is sent to the thread until they ask again. */
+    optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_conversations_thread_uidx').on(t.companyId, t.channel, t.address),
+    index('crm_conversations_recent_idx').on(t.companyId, t.status, t.lastMessageAt.desc(), t.id.desc()),
+    index('crm_conversations_owner_idx').on(t.companyId, t.assignedTo, t.status),
+    index('crm_conversations_customer_idx').on(t.customerId),
+    check('crm_conversations_status_chk', sql`${t.status} IN ('open', 'closed')`),
+    check('crm_conversations_channel_chk', sql`${t.channel} IN ('sms', 'email', 'whatsapp', 'web_chat', 'telegram', 'messenger', 'instagram')`),
+    check('crm_conversations_contact_chk', sql`${t.contactId} IS NULL OR ${t.customerId} IS NOT NULL`),
+  ],
+);
+
+/** What was said in a thread. A message the provider sent twice is kept once (its id is unique per channel); nothing here is edited. */
+export const crmMessages = pgTable(
+  'crm_messages',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    conversationId: uuid('conversation_id').notNull().references(() => crmConversations.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    /** in | out */
+    direction: text('direction').notNull(),
+    body: text('body').notNull(),
+    providerMessageId: text('provider_message_id'),
+    /** received | queued | sent | delivered | read | failed */
+    status: text('status').notNull(),
+    error: text('error'),
+    sentBy: text('sent_by'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_messages_provider_uidx').on(t.companyId, t.channel, t.providerMessageId).where(sql`${t.providerMessageId} IS NOT NULL`),
+    index('crm_messages_thread_idx').on(t.conversationId, t.id.desc()),
+    check('crm_messages_direction_chk', sql`${t.direction} IN ('in', 'out')`),
+    check('crm_messages_status_chk', sql`${t.status} IN ('received', 'queued', 'sent', 'delivered', 'read', 'failed')`),
+    check('crm_messages_body_chk', sql`length(btrim(${t.body})) > 0`),
+  ],
+);
+
+/** The secret in the address a provider posts incoming messages to. Only a fingerprint is kept; the address itself is shown once, when it is made. */
+export const crmInboundAddresses = pgTable(
+  'crm_inbound_addresses',
+  {
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    channel: text('channel').notNull(),
+    secretHash: text('secret_hash').notNull(),
+    hint: text('hint').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('crm_inbound_addresses_uidx').on(t.companyId, t.channel), uniqueIndex('crm_inbound_addresses_hash_uidx').on(t.secretHash)],
+);
