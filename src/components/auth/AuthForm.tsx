@@ -1,5 +1,6 @@
 'use client';
 
+import { vendorLanding } from '@/lib/vendor-landing';
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -55,7 +56,7 @@ export function AuthForm({ mode = 'login' }: { mode?: 'login' | 'register' }) {
         }
         let destination: string;
         if (res.role === 'vendor' || res.vendorId !== null) {
-          destination = safeCallbackUrl?.startsWith('/vendor') === true ? safeCallbackUrl : '/vendor';
+          destination = vendorLanding(safeCallbackUrl);
         } else if (res.role === 'rider') {
           // An account made only for riding opens the rider app and nothing else.
           destination = safeCallbackUrl?.startsWith('/rider') === true ? safeCallbackUrl : '/rider';
