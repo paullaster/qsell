@@ -228,7 +228,7 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
             <ul className="space-y-2">
               {shown.map((m) => (
                 <li key={m.id} className={`rounded-lg border px-3 py-2 text-sm ${m.direction === 'out' ? 'border-indigo-300 bg-surface-sunken' : 'border-line'}`}>
-                  <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"><strong className="text-fg">{m.direction === 'out' ? (m.sentByName ?? 'Us') : (row.displayName ?? row.address)}</strong><span>{date(m.occurredAt)}</span>{m.status === 'failed' ? <Chip tone="red">Not sent</Chip> : null}</span>
+                  <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"><strong className="text-fg">{m.direction === 'out' ? (m.sentByName ?? 'Us') : (row.displayName ?? row.address)}</strong><span>{date(m.occurredAt)}</span>{m.status === 'failed' ? <Chip tone="red">Not sent</Chip> : null}{m.pictures > 0 ? <Chip tone="sky">{m.pictures === 1 ? 'A picture is kept' : `${String(m.pictures)} pictures are kept`}</Chip> : null}</span>
                   <span className="mt-1 block whitespace-pre-wrap">{m.body}</span>
                   {m.error === null ? null : <span className="mt-1 block text-xs text-red-700">{m.error}</span>}
                 </li>

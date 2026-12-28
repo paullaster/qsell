@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { crmCases, crmConsents, crmMessageTemplates, crmContacts, crmConversations, crmInboundAddresses, crmMessages, customers } from '@/server/db/drizzle/schema';
+import { crmCases, crmConsents, crmMessageAttachments, crmMessageTemplates, crmContacts, crmConversations, crmInboundAddresses, crmMessages, customers } from '@/server/db/drizzle/schema';
 import { decodeCursor, encodeCursor, escapeLike } from '@/server/domains/lookups/request';
 import { inQuietHours, type CrmChannel } from '@/lib/crm';
 import { WINDOW_HOURS, renderTemplate, templateParamCount, withinWindow } from '@/lib/crm-whatsapp';
@@ -256,6 +256,8 @@ export interface MessageView {
   error: string | null;
   sentByName: string | null;
   occurredAt: string;
+  /** How many pictures came with it, kept through the media module. */
+  pictures: number;
 }
 
 /** The newest messages of a thread (newest first), and opening it marks it read. */
@@ -264,8 +266,10 @@ export async function openConversation(db: DrizzleDb, companyId: string, id: str
   if (conv === undefined || (v.scope === 'own' && !v.canSeeAll && conv.assignedTo !== null && conv.assignedTo !== v.userId)) throw new CrmError('That conversation could not be found.', 'NOT_FOUND');
   const rows = await db.select().from(crmMessages).where(eq(crmMessages.conversationId, id)).orderBy(desc(crmMessages.id)).limit(200);
   const names = await ownerNames(db, rows.map((r) => r.sentBy));
+  const kept = rows.length === 0 ? [] : await db.select({ messageId: crmMessageAttachments.messageId, n: sql<number>`count(*)::int` }).from(crmMessageAttachments).where(inArray(crmMessageAttachments.messageId, rows.map((r) => r.id))).groupBy(crmMessageAttachments.messageId);
+  const pictures = new Map(kept.map((k) => [k.messageId, k.n]));
   if (conv.unread > 0) await db.update(crmConversations).set({ unread: 0 }).where(eq(crmConversations.id, id));
-  return { messages: rows.map((r) => ({ id: r.id, direction: r.direction as 'in' | 'out', body: r.body, status: r.status, error: r.error, sentByName: r.sentBy === null ? null : (names.get(r.sentBy) ?? null), occurredAt: r.occurredAt.toISOString() })) };
+  return { messages: rows.map((r) => ({ id: r.id, direction: r.direction as 'in' | 'out', body: r.body, status: r.status, error: r.error, sentByName: r.sentBy === null ? null : (names.get(r.sentBy) ?? null), occurredAt: r.occurredAt.toISOString(), pictures: pictures.get(r.id) ?? 0 })) };
 }
 
 // ── Working a thread ──────────────────────────────────────────────────────
