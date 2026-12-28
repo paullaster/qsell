@@ -29,7 +29,7 @@ test.describe('CRM inbox', () => {
     await open(page, '/admin/crm/inbox', 'Inbox');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
-    await page.getByRole('textbox', { name: /Name, number, address/ }).fill(number);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(number);
     const row = page.getByTestId('conversation-row').filter({ hasText: number }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('Not attached');

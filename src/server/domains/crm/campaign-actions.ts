@@ -36,7 +36,7 @@ export async function campaignListAction(input: unknown) {
     const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
     const [page, write, launch, templates] = await Promise.all([listCampaigns(drizzleDb, companyId, readCampaignFilter(raw), cursor), canPermission('crm_campaigns:write'), canPermission('crm_campaigns:launch'), listTemplates(drizzleDb, companyId, true)]);
     return { rows: page.rows, nextCursor: page.next, can: { write, launch }, hasTemplates: templates.length > 0 };
-  }, { paths: PATHS, friendly });
+  }, { friendly });
 }
 
 export async function createCampaignAction(input: unknown) {
@@ -64,7 +64,7 @@ export async function previewAudienceAction(input: unknown) {
     const audience = readAudience(raw.audience);
     if (!audience.ok) return invalid(audience.error);
     return await previewAudience(drizzleDb, companyId, raw.channel, audience.value);
-  }, { paths: PATHS, friendly });
+  }, { friendly });
 }
 
 export async function launchCampaignAction(input: unknown) {
@@ -82,9 +82,9 @@ export async function cancelCampaignAction(input: unknown) {
 }
 
 export async function campaignProblemsAction(input: unknown) {
-  return await runSetting('crm_campaigns:read', async ({ companyId }) => await campaignProblems(drizzleDb, companyId, idOf(obj(input).id)), { paths: PATHS, friendly });
+  return await runSetting('crm_campaigns:read', async ({ companyId }) => await campaignProblems(drizzleDb, companyId, idOf(obj(input).id)), { friendly });
 }
 
 export async function approvedTemplatesAction() {
-  return await runSetting('crm_campaigns:write', async ({ companyId }) => await listTemplates(drizzleDb, companyId, true), { paths: PATHS, friendly });
+  return await runSetting('crm_campaigns:write', async ({ companyId }) => await listTemplates(drizzleDb, companyId, true), { friendly });
 }

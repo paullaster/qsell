@@ -4,7 +4,8 @@ import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 const TOKEN = 'EAAB-e2e-secret-token-0123456789';
 
 test.describe('CRM WhatsApp', () => {
-  test('the connection is saved with its secrets kept out of the page, and bad ids are refused in plain words', async ({ page }) => {
+  test('the connection is saved with its secrets kept out of the page, and bad ids are refused in plain words', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'It changes a company-wide setting that the desktop run changes at the same time; the desktop run covers it.');
     test.slow();
     await open(page, '/admin/settings/crm', 'CRM settings');
     await noNativeSelect(page);

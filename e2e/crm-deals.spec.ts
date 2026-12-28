@@ -30,7 +30,7 @@ test.describe('CRM deals', () => {
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: `Supply ${tag} was opened` })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole('textbox', { name: /Deal or customer name/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     const row = page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('New');

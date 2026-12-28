@@ -37,7 +37,7 @@ test.describe('CRM contacts and consent', () => {
     await expect(page.getByRole('status').filter({ hasText: `Njeri ${tag} was added` })).toBeVisible({ timeout: 30_000 });
 
     // The first person at a customer is its main contact; a second is not.
-    await page.getByRole('textbox', { name: /Name, job title/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     const njeri = page.getByTestId('contact-row').filter({ hasText: `Njeri ${tag}` }).first();
     await expect(njeri).toBeVisible({ timeout: 30_000 });
     await expect(njeri).toContainText('Main contact');
@@ -78,7 +78,8 @@ test.describe('CRM contacts and consent', () => {
     await noInnerHorizontalScroll(page);
   });
 
-  test('the settings keep whose records people see and the quiet hours, and refuse half a window', async ({ page }) => {
+  test('the settings keep whose records people see and the quiet hours, and refuse half a window', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'It changes a company-wide setting that the desktop run changes at the same time; the desktop run covers it.');
     test.slow();
     await open(page, '/admin/settings/crm', 'CRM settings');
     await noNativeSelect(page);
@@ -90,13 +91,13 @@ test.describe('CRM contacts and consent', () => {
     await form.getByLabel('Quiet hours end').fill('07:00');
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
-    await page.reload();
+    await open(page, '/admin/settings/crm', 'CRM settings');
     await expect(page.getByLabel('Quiet hours start')).toHaveValue('21:00', { timeout: 30_000 });
     await expect(page.getByLabel('Quiet hours end')).toHaveValue('07:00');
     // Put it back so the next run starts from the shipped default.
     await page.getByLabel('Quiet hours start').fill('');
     await page.getByLabel('Quiet hours end').fill('');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
   });
 });

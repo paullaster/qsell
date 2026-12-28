@@ -18,11 +18,11 @@ export async function callListAction(input: unknown) {
     const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
     const [page, log] = await Promise.all([listCalls(drizzleDb, companyId, readCallFilter(raw), cursor), canPermission('crm_calls:log')]);
     return { rows: page.rows, nextCursor: page.next, can: { log } };
-  }, { paths: PATHS, friendly });
+  }, { friendly });
 }
 
 export async function callTotalsAction(input: unknown) {
-  return await runSetting('crm_calls:read', async ({ companyId }) => await callTotals(drizzleDb, companyId, readCallFilter(input)), { paths: PATHS, friendly });
+  return await runSetting('crm_calls:read', async ({ companyId }) => await callTotals(drizzleDb, companyId, readCallFilter(input)), { friendly });
 }
 
 export async function logCallAction(input: unknown) {

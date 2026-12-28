@@ -29,7 +29,7 @@ test.describe('CRM leads', () => {
     await dialog.getByLabel('What they want').fill('Maize flour');
     await save.click();
     await expect(page.getByRole('status').filter({ hasText: `Achieng ${tag} was added` })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('textbox', { name: /Name, business/ }).fill(tag);
+    await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(tag);
     const row = page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first();
     await expect(row).toBeVisible({ timeout: 30_000 });
     await expect(row).toContainText('New');
