@@ -32,7 +32,7 @@ const idOf = (v: unknown): string => {
 };
 
 /** How a survey's address leaves: a text through the company's default SMS connection, an email in the wording of its editable template. */
-export function surveySenders(companyId: string): SurveySenders {
+function surveySenders(companyId: string): SurveySenders {
   return {
     sms: async (to, text) => {
       const port = await getContainer().smsAccounts.defaultSender(companyId);
