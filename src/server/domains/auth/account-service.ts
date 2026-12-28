@@ -86,16 +86,22 @@ export class AccountService {
   }
 
   async verifyEmail(token: string): Promise<TokenRedemption> {
+    return (await this.verifyEmailFor(token)).outcome;
+  }
+
+  /** The same, and whether the account is a vendor login (so the screen can send the person to the sign-in they belong to). */
+  async verifyEmailFor(token: string): Promise<{ outcome: TokenRedemption; isVendor: boolean }> {
     if (!TOKEN_SHAPE.test(token)) {
-      return 'invalid';
+      return { outcome: 'invalid', isVendor: false };
     }
     return await this.deps.db.transaction(async (tx) => {
       const userId = await this.deps.tokens.consume(token, 'email_verification', tx);
       if (userId === null) {
-        return 'invalid';
+        return { outcome: 'invalid' as const, isVendor: false };
       }
       await this.deps.users.markEmailVerified(userId, tx);
-      return 'ok';
+      const [user] = await tx.select({ role: users.role }).from(users).where(eq(users.id, userId));
+      return { outcome: 'ok' as const, isVendor: user?.role === 'vendor' };
     });
   }
 
