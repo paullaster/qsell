@@ -500,3 +500,44 @@ An activity is something a person has to do: a task, a call, a meeting or a foll
 - [ ] Add a call with a repeat; finish it; see the next one.
 - [ ] Raise a quote under a rule and find the follow-up in My day.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 10. Surveys and assessments
+
+### 1. What it is
+
+Two kinds of question sets, written by the company: a **survey** a customer answers on a page of their own (satisfaction, net promoter), and an **assessment** a staff member fills in about a customer or a lead (a needs check, a site visit, a credit review). Scores are worked out from the company's own points. A poor survey answer can open a case by itself. **Talk track:** a case is resolved and the customer gets a text with a short survey; they answer on their phone with no sign-in; a score of 2 out of 5 opens a "Feedback" case so someone calls back the same day; the manager reads the net promoter score and the share of surveys answered.
+
+### 2. Set-up (Settings and Configuration > CRM > Surveys and assessments)
+
+- Permission *Crm surveys: manage* to write sets of questions; *send* to send a survey; *assess* to fill in an assessment; *read* to see the answers (Cases > Feedback). **No question set ships.**
+- Each set has a **kind** (fixed once saved), a name, words before the questions, and its questions. A question is a rating from 1 to 5, a score from 0 to 10, yes or no, one of a list, or written words. Each question can be required and says how much it counts (0 for a question that is not scored). A choice lists its options with the share of the points each is worth (for example Great=100, Fine=50, Poor=0).
+- A **survey** also has: the words sent with the link (they must contain `{link}`), how many days a link lasts (empty for always), the score at or below which a case is opened (empty for never), and whether it is sent by itself when a case is resolved. An **assessment** has an optional **pass mark**.
+- For texts and emails, the business's public web address (Company set-up) must be an https address, so the link works. A text goes through the default connection in SMS Providers. An email uses the editable template *A survey for a customer* (Settings and Configuration > Email > Templates, group *Customer service*).
+
+### 3. How it behaves
+
+- **Send a survey** (Feedback > Send a survey): choose the survey, the customer, optionally one of their contacts, and how: a text, an email, or *Give the link myself* (the link is shown once, for handing over by other means). A text or email goes only to a customer who has agreed to that channel, to the number or address on their own record (or the chosen contact's), outside the quiet hours, and never to someone who said STOP. Otherwise the screen says why.
+- The questions are **copied into the invitation**, so changing the set later never changes what a customer was asked.
+- The customer opens the link, answers, and sees a plain thank-you. The link works once. A wrong, answered or stale link says so in a sentence. Points and weights are never sent to the customer's browser.
+- Answers are checked on the server against the questions that were sent: a required question must be answered, a rating must be 1 to 5, a choice must be one of its options.
+- **Score**: the share of the points earned, weighted by what each question counts. The first 0-to-10 answer is the net promoter answer. A score at or below the set's alert level opens a case for the customer (type *Feedback* when the company has one, with the customer's words) and writes to the customer's history.
+- **Assessments** (Feedback > Fill in an assessment): about a customer or a lead; the score and the pass or not-pass are kept with the answers.
+- Answers are only added to; they cannot be edited or deleted.
+- **Figures** over everything the filters match: answers, average score, net promoter score (promoters 9 to 10 less detractors 0 to 6, from -100 to 100), the share of surveys sent that were answered, and low scores.
+
+### 4. Not built yet
+
+- Reminders to customers who have not answered, and a survey after an order is delivered (only *a case is resolved* triggers one today).
+- Assessments filled in offline on a phone in the field, and attaching documents or photographs to an assessment.
+- Reports by agent or by queue.
+
+### 5. Checklist
+
+- [ ] Public web address set; SMS provider connected; the survey email template read.
+- [ ] A satisfaction survey written, with the link words, alert level and link life chosen on purpose.
+- [ ] Send one to a customer who agreed to texts; answer it on a phone; see it listed and in the customer's history.
+- [ ] Answer with a score under the alert level and find the case it opened.
+- [ ] Fill in an assessment for a lead and see the pass mark applied.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

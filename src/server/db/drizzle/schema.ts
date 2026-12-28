@@ -15924,3 +15924,141 @@ export const crmActivityRules = pgTable(
     check('crm_activity_rules_subject_chk', sql`length(btrim(${t.subject})) > 0`),
   ],
 );
+
+/**
+ * A set of questions the company asks: a **survey** customers answer themselves (satisfaction, NPS) or an **assessment** a staff member fills in
+ * about a customer or a lead (a needs check, a site visit). Questions, scoring and what a poor result triggers are the company's own.
+ */
+export const crmSurveyTemplates = pgTable(
+  'crm_survey_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    /** survey | assessment */
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    /** What the person sees before the questions. */
+    intro: text('intro'),
+    /** The words of the text sent with the link; `{link}` is where the address goes. */
+    invitationText: text('invitation_text'),
+    /** An assessment passes at or above this share of the points; empty means it is not marked. */
+    passPercent: integer('pass_percent'),
+    /** A survey answered at or below this score opens a follow-up case. Empty means never. */
+    alertAtOrBelowPercent: integer('alert_at_or_below_percent'),
+    /** A link goes stale after this many days; empty means it never does. */
+    linkDays: integer('link_days'),
+    /** Whether the survey is sent by itself when a case is resolved. */
+    sendOnCaseResolved: boolean('send_on_case_resolved').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_templates_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    check('crm_survey_templates_kind_chk', sql`${t.kind} IN ('survey', 'assessment')`),
+    check('crm_survey_templates_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_survey_templates_pct_chk', sql`(${t.passPercent} IS NULL OR ${t.passPercent} BETWEEN 1 AND 100) AND (${t.alertAtOrBelowPercent} IS NULL OR ${t.alertAtOrBelowPercent} BETWEEN 0 AND 99)`),
+    check('crm_survey_templates_days_chk', sql`${t.linkDays} IS NULL OR ${t.linkDays} BETWEEN 1 AND 365`),
+    check('crm_survey_templates_auto_chk', sql`NOT ${t.sendOnCaseResolved} OR ${t.kind} = 'survey'`),
+  ],
+);
+
+export const crmSurveyQuestions = pgTable(
+  'crm_survey_questions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    templateId: uuid('template_id').notNull().references(() => crmSurveyTemplates.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    text: text('text').notNull(),
+    /** rating (1 to 5) | nps (0 to 10) | yes_no | choice | text */
+    type: text('type').notNull(),
+    required: boolean('required').notNull().default(false),
+    /** For a choice: the options with the share of the points each is worth. */
+    options: jsonb('options').$type<{ label: string; score: number }[]>().notNull().default([]),
+    /** How much the question counts towards the score; 0 for a question that is not scored. */
+    weight: integer('weight').notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_questions_pos_uidx').on(t.templateId, t.position),
+    check('crm_survey_questions_type_chk', sql`${t.type} IN ('rating', 'nps', 'yes_no', 'choice', 'text')`),
+    check('crm_survey_questions_weight_chk', sql`${t.weight} BETWEEN 0 AND 100`),
+    check('crm_survey_questions_text_chk', sql`length(btrim(${t.text})) > 0`),
+  ],
+);
+
+/** One survey sent to one customer. The address carries a secret, kept only as a fingerprint; the questions are copied so a later change never alters what was asked. */
+export const crmSurveyInvites = pgTable(
+  'crm_survey_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id').notNull().references(() => crmSurveyTemplates.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    secretHash: text('secret_hash').notNull(),
+    /** sms | email | link: how the address reached the customer. */
+    channel: text('channel').notNull(),
+    questions: jsonb('questions').$type<SurveyQuestionCopy[]>().notNull(),
+    intro: text('intro'),
+    /** sent | answered | failed */
+    status: text('status').notNull().default('sent'),
+    error: text('error'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    sentBy: text('sent_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_invites_hash_uidx').on(t.secretHash),
+    index('crm_survey_invites_customer_idx').on(t.companyId, t.customerId, t.createdAt.desc()),
+    index('crm_survey_invites_case_idx').on(t.caseId),
+    check('crm_survey_invites_status_chk', sql`${t.status} IN ('sent', 'answered', 'failed')`),
+    check('crm_survey_invites_channel_chk', sql`${t.channel} IN ('sms', 'email', 'link')`),
+  ],
+);
+
+/** What came back: a customer's answers to an invite, or a staff member's answers about a customer or a lead. Only added to. */
+export const crmSurveyResponses = pgTable(
+  'crm_survey_responses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    templateId: uuid('template_id').notNull().references(() => crmSurveyTemplates.id, { onDelete: 'restrict' }),
+    inviteId: uuid('invite_id').references(() => crmSurveyInvites.id, { onDelete: 'restrict' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** customer | staff */
+    respondent: text('respondent').notNull(),
+    answeredBy: text('answered_by'),
+    questions: jsonb('questions').$type<SurveyQuestionCopy[]>().notNull(),
+    answers: jsonb('answers').$type<Record<string, string | number>>().notNull(),
+    kind: text('kind').notNull(),
+    scorePercent: integer('score_percent'),
+    passed: boolean('passed'),
+    /** The answer to the first 0-to-10 question, for the net promoter figure. */
+    nps: integer('nps'),
+    comment: text('comment'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_survey_responses_invite_uidx').on(t.inviteId).where(sql`${t.inviteId} IS NOT NULL`),
+    index('crm_survey_responses_template_idx').on(t.companyId, t.templateId, t.createdAt.desc()),
+    index('crm_survey_responses_customer_idx').on(t.customerId, t.createdAt.desc()),
+    check('crm_survey_responses_respondent_chk', sql`${t.respondent} IN ('customer', 'staff')`),
+    check('crm_survey_responses_subject_chk', sql`${t.customerId} IS NOT NULL OR ${t.leadId} IS NOT NULL`),
+    check('crm_survey_responses_nps_chk', sql`${t.nps} IS NULL OR ${t.nps} BETWEEN 0 AND 10`),
+    check('crm_survey_responses_score_chk', sql`${t.scorePercent} IS NULL OR ${t.scorePercent} BETWEEN 0 AND 100`),
+    check('crm_survey_responses_who_chk', sql`(${t.respondent} = 'customer') = (${t.inviteId} IS NOT NULL)`),
+  ],
+);
+
+/** A question as copied into an invitation or a response. */
+export interface SurveyQuestionCopy {
+  id: string;
+  text: string;
+  type: 'rating' | 'nps' | 'yes_no' | 'choice' | 'text';
+  required: boolean;
+  options: { label: string; score: number }[];
+  weight: number;
+}

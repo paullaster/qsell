@@ -746,6 +746,30 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Change, finish, move or cancel an activity',
   },
+  'crm_surveys:read': {
+    resource: 'crm_surveys',
+    action: 'read',
+    category: 'CRM',
+    description: 'See the answers to surveys and assessments',
+  },
+  'crm_surveys:send': {
+    resource: 'crm_surveys',
+    action: 'send',
+    category: 'CRM',
+    description: 'Send a survey to a customer',
+  },
+  'crm_surveys:assess': {
+    resource: 'crm_surveys',
+    action: 'assess',
+    category: 'CRM',
+    description: 'Fill in an assessment about a customer or a lead',
+  },
+  'crm_surveys:manage': {
+    resource: 'crm_surveys',
+    action: 'manage',
+    category: 'CRM',
+    description: 'Write and change the sets of questions, and what a poor answer does',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

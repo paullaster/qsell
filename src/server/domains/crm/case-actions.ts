@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { crmCases, users } from '@/server/db/drizzle/schema';
 import { applyActivityRules } from './activities';
+import { sendSurveysForResolvedCase } from './survey-actions';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
@@ -87,10 +88,11 @@ export async function updateCaseAction(input: unknown) {
 export async function changeCaseStatusAction(input: unknown) {
   const raw = obj(input);
   const needsResolve = raw.to === 'resolved' || raw.to === 'closed' || raw.from === 'resolved' || raw.from === 'closed';
-  return await runSetting(needsResolve ? 'crm_cases:resolve' : 'crm_cases:update', async ({ companyId, userId }) => {
+  return await runSetting(needsResolve ? 'crm_cases:resolve' : 'crm_cases:update', async ({ companyId, userId, company }) => {
     await asked(async () => await changeCaseStatus(drizzleDb, companyId, userId, idOf(raw.id), checked(readCaseChange(raw))));
     if (raw.to === 'resolved') {
       const [kase] = await drizzleDb.select({ ownerId: crmCases.ownerId, customerId: crmCases.customerId }).from(crmCases).where(eq(crmCases.id, idOf(raw.id))).limit(1);
+      await sendSurveysForResolvedCase(companyId, userId, idOf(raw.id), company.publicBaseUrl ?? null);
       await applyActivityRules(drizzleDb, companyId, 'case_resolved', { ownerId: kase?.ownerId ?? userId, customerId: kase?.customerId ?? null, caseId: idOf(raw.id) }, businessDate());
     }
     return { id: raw.id };

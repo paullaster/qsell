@@ -1,7 +1,8 @@
 import { CONSENT_SOURCES, CONTACT_SORTS, CRM_CHANNELS, RECORD_SCOPES } from '@/lib/crm';
-import { and, eq, isNull } from 'drizzle-orm';
-import { crmCalendars, crmMessageTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { crmCalendars, crmLeads, crmMessageTemplates, crmSurveyTemplates, crmCasePriorities, crmCaseTypes, crmContacts, crmLeadSources, crmLossReasons, crmPipelines, crmQueues, crmResolutionCodes, crmStages, orders, products, users } from '@/server/db/drizzle/schema';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+import { QUESTION_TYPES, SURVEY_KINDS } from '@/lib/crm-surveys';
 import { ACTIVITY_KINDS, RULE_TRIGGERS } from '@/lib/crm-activities';
 import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
 import { ESCALATION_ACTIONS, SLA_KINDS } from '@/lib/crm-sla';
@@ -10,7 +11,7 @@ import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -214,7 +215,47 @@ const staffPeople = tableSource({
   toOption: (row) => ({ id: String(row.id), label: String(row.label), description: String(row.email), badge: null }),
 });
 
+/** The company's sets of questions in use; the `kind` filter picks surveys or assessments. */
+const surveyTemplates = tableSource({
+  key: 'crm-survey-templates',
+  permission: 'crm_surveys:read',
+  table: crmSurveyTemplates,
+  id: crmSurveyTemplates.id,
+  label: crmSurveyTemplates.name,
+  searchColumns: [crmSurveyTemplates.name],
+  select: { kind: crmSurveyTemplates.kind },
+  scope: ({ companyId, filters }) => {
+    const { kind, ...rest } = filters;
+    acceptFilters(rest, {});
+    const where = [eq(crmSurveyTemplates.companyId, companyId), eq(crmSurveyTemplates.isActive, true)];
+    if (kind === 'survey' || kind === 'assessment') where.push(eq(crmSurveyTemplates.kind, kind));
+    return where;
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: row.kind === 'assessment' ? 'Assessment' : 'Survey', badge: null }),
+});
+
+/** The leads an assessment can be about: the ones not yet closed one way or the other. */
+const leadPick = tableSource({
+  key: 'crm-lead-pick',
+  permission: 'crm_surveys:assess',
+  table: crmLeads,
+  id: crmLeads.id,
+  label: crmLeads.name,
+  searchColumns: [crmLeads.name, crmLeads.businessName, crmLeads.phone, crmLeads.email],
+  select: { businessName: crmLeads.businessName },
+  scope: ({ companyId, filters }) => {
+    acceptFilters(filters, {});
+    return [eq(crmLeads.companyId, companyId), sql`${crmLeads.status} NOT IN ('converted', 'disqualified')`];
+  },
+  toOption: (row) => ({ id: String(row.id), label: String(row.label), description: typeof row.businessName === 'string' ? row.businessName : null, badge: null }),
+});
+
 export const CRM_LOOKUP_SOURCES: LookupSource[] = [
+  surveyTemplates,
+  leadPick,
+  fixed('crm-survey-kinds', 'crm_surveys:manage', SURVEY_KINDS),
+  fixed('crm-question-types', 'crm_surveys:manage', QUESTION_TYPES),
+  fixed('crm-send-channels', 'crm_surveys:send', { sms: 'Text message', email: 'Email', link: 'Give the link myself' }),
   staffPeople,
   fixed('crm-activity-kinds', 'crm_activities:read', ACTIVITY_KINDS),
   fixed('crm-rule-triggers', 'crm_settings:manage', RULE_TRIGGERS),

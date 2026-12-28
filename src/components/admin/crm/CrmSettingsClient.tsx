@@ -12,7 +12,9 @@ import type { whatsappSetupAction } from '@/server/domains/crm/whatsapp-actions'
 import type { socialSetupAction } from '@/server/domains/crm/social-actions';
 import type { activityRulesAction } from '@/server/domains/crm/activity-actions';
 import { ActivityRulesPanel } from './ActivityRulesPanel';
+import type { surveyTemplatesAction } from '@/server/domains/crm/survey-actions';
 import { CaseSetupPanel } from './CaseSetupPanel';
+import { SurveyTemplatesPanel } from './SurveyTemplatesPanel';
 import { SocialChannelsPanel } from './SocialChannelsPanel';
 import { WhatsAppPanel } from './WhatsAppPanel';
 import { InboundAddressesPanel } from './InboundAddressesPanel';
@@ -24,12 +26,12 @@ import { Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass,
 import { RECORD_SCOPES, type RecordScope } from '@/lib/crm';
 import type { Choice } from '@/lib/payment-options';
 
-export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise, socialPromise, rulesPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction>; socialPromise: ReturnType<typeof socialSetupAction>; rulesPromise: ReturnType<typeof activityRulesAction> }) {
+export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise, socialPromise, rulesPromise, surveysPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction>; socialPromise: ReturnType<typeof socialSetupAction>; rulesPromise: ReturnType<typeof activityRulesAction>; surveysPromise: ReturnType<typeof surveyTemplatesAction> }) {
   const res = use(firstPromise);
-  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} slaPromise={slaPromise} inboundPromise={inboundPromise} whatsappPromise={whatsappPromise} socialPromise={socialPromise} rulesPromise={rulesPromise} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} casesPromise={casesPromise} slaPromise={slaPromise} inboundPromise={inboundPromise} whatsappPromise={whatsappPromise} socialPromise={socialPromise} rulesPromise={rulesPromise} surveysPromise={surveysPromise} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise, socialPromise, rulesPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction>; socialPromise: ReturnType<typeof socialSetupAction>; rulesPromise: ReturnType<typeof activityRulesAction> }) {
+function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromise, inboundPromise, whatsappPromise, socialPromise, rulesPromise, surveysPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction>; casesPromise: ReturnType<typeof caseSetupAction>; slaPromise: ReturnType<typeof slaSetupAction>; inboundPromise: ReturnType<typeof inboundAddressesAction>; whatsappPromise: ReturnType<typeof whatsappSetupAction>; socialPromise: ReturnType<typeof socialSetupAction>; rulesPromise: ReturnType<typeof activityRulesAction>; surveysPromise: ReturnType<typeof surveyTemplatesAction> }) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [scope, setScope] = useState<Choice>({ id: initial.recordScope, label: RECORD_SCOPES[initial.recordScope] });
@@ -105,6 +107,9 @@ function Body({ initial, leadsPromise, pipelinesPromise, casesPromise, slaPromis
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading WhatsApp…</p>}>
         <WhatsAppPanel firstPromise={whatsappPromise} />
+      </Suspense>
+      <Suspense fallback={<p className="text-sm text-fg-muted">Loading the surveys…</p>}>
+        <SurveyTemplatesPanel firstPromise={surveysPromise} />
       </Suspense>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading the follow-up rules…</p>}>
         <ActivityRulesPanel firstPromise={rulesPromise} />

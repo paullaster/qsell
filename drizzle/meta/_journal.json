@@ -2269,6 +2269,13 @@
       "when": 1798449201666,
       "tag": "0323_crm_activities",
       "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1798450118119,
+      "tag": "0324_crm_surveys",
+      "breakpoints": true
     }
   ]
 }

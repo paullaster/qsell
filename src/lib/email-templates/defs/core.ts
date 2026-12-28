@@ -320,6 +320,24 @@ export const OPERATIONS_TEMPLATES = [
 
 export const CRM_TEMPLATES = [
   template({
+    key: 'crm_survey_invite',
+    domain: 'crm',
+    name: 'A survey for a customer',
+    when: 'To a customer who has agreed to email, with the link to answer a short survey, for example after a case is resolved.',
+    variables: [
+      v('name', 'The name of the person it is sent to', 'Wanjiru'),
+      v('intro', 'The words the survey opens with, as written for it', 'We would like to know how we did. It takes a minute.'),
+    ],
+    defaults: {
+      subject: 'How did we do?',
+      heading: 'How did we do?',
+      greeting: 'Hello {{name}},',
+      body: '{{intro}}',
+      cta: 'Answer the questions',
+      footer: 'Thank you, {{tradingName}}',
+    },
+  }),
+  template({
     key: 'crm_conversation_reply',
     domain: 'crm',
     name: 'A reply from the inbox',

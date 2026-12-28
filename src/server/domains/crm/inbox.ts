@@ -35,7 +35,9 @@ export interface Senders {
 }
 
 /** A send that failed, with words safe to show. */
-export class SendRefused extends Error {}
+export class SendRefused extends Error {
+  override name = 'SendRefused';
+}
 
 export interface ConversationRow {
   id: string;

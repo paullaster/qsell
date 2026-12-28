@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-feedback',
+        title: 'Feedback',
+        name: 'crm-feedback',
+        href: '/admin/crm/feedback',
+        description: 'Customer satisfaction surveys and staff assessments: send them, fill them in, and see how they came out',
+        icon: 'Star',
+        permission: 'crm_surveys:read',
+      },
+      {
         id: 'crm-my-day',
         title: 'My day',
         name: 'crm-my-day',
