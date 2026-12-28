@@ -626,6 +626,42 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Bring in a pasted list of leads',
   },
+  'crm_opportunities:read': {
+    resource: 'crm_opportunities',
+    action: 'read',
+    category: 'CRM',
+    description: 'See deals',
+  },
+  'crm_opportunities:read_all': {
+    resource: 'crm_opportunities',
+    action: 'read_all',
+    category: 'CRM',
+    description: 'See every deal, whatever the company’s scope setting says',
+  },
+  'crm_opportunities:create': {
+    resource: 'crm_opportunities',
+    action: 'create',
+    category: 'CRM',
+    description: 'Open a deal',
+  },
+  'crm_opportunities:update': {
+    resource: 'crm_opportunities',
+    action: 'update',
+    category: 'CRM',
+    description: 'Change a deal, move it along, raise its quote and take or release it',
+  },
+  'crm_opportunities:close': {
+    resource: 'crm_opportunities',
+    action: 'close',
+    category: 'CRM',
+    description: 'Mark a deal won or lost, and open a lost deal again',
+  },
+  'crm_pipelines:manage': {
+    resource: 'crm_pipelines',
+    action: 'manage',
+    category: 'CRM',
+    description: 'Set up pipelines, their steps and chances, and the reasons a deal is lost',
+  },
   'crm_settings:manage': {
     resource: 'crm_settings',
     action: 'manage',

@@ -150,3 +150,67 @@ A lead needs a phone number or an email address. A lead is refused when its phon
 - [ ] Paste five lines with one wrong; the report names the line.
 - [ ] Convert a lead; open the customer and see the contact and the history.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 3. Deals, pipelines and the forecast
+
+### 1. What a deal is and why it matters commercially
+
+A deal is something the business is trying to sell to a customer: a supply contract, a bulk order, a tender. It sits in a pipeline of steps the company defines (for example New, Contacted, Quoted, Negotiation), carries what the customer wants, and is won when an order exists or lost for a stated reason. This gives sales managers one honest list of what is coming, what it is worth, what has gone quiet and why deals are lost. **Talk track:** open a deal for a hotel with three products, raise a quote from it in one click, show the quote is the real quote of the Quotes module, then show that the deal cannot be marked won until that quote becomes an order, and that a lost deal cannot be closed without a reason.
+
+### 2. Prerequisites
+
+- Permissions: *Crm opportunities: read, read all, create, update, close*; *Crm pipelines: manage* for setting up pipelines. Raising a quote also needs *Quotes: create*.
+- The customer exists. A deal always names a customer card by id. A lead becomes a customer first (Part 2) and can open its deal in the same step.
+- Pipelines (Settings and Configuration > CRM). A starting pipeline called Sales is made the first time deals or settings are opened: New, Contacted, Quoted, Negotiation, then Won and Lost. Everything about it can be changed.
+
+### 3. Screens
+
+**Deals** (`/admin/crm/opportunities`): figures (deals, expected value, gone quiet), a tile for every step of the chosen pipeline with its count and value (tap one to see those deals), a forecast of expected value by month, one-tap views (Open, Mine, Gone quiet, Won, Lost, Everything), search by deal or customer name, narrowing by pipeline, step and owner, and a sort. A row shows the deal and its customer, the step with its chance, expected value, expected close date, the quote with its state, and the owner. Ticking open deals shows *Take them* and *Leave with nobody*.
+
+**CRM settings > Pipelines and Reasons a deal is lost**: add a pipeline, make one the default, stop using one; add, rename, reorder and remove open steps; set the chance of each open step; add or stop using loss reasons.
+
+### 4. Fields
+
+| Field | Rule |
+|---|---|
+| Customer | Chosen from the customer list; cannot be changed after the deal is opened |
+| Deal name | Required, up to 160 characters |
+| Pipeline | The default pipeline unless another is chosen; cannot be changed afterwards |
+| Expected value | An amount of 0 or more, optional |
+| Expected to close | A real date, optional |
+| Source, Competitor, Notes | Optional |
+| Products | Up to 500; each a product, its own unit (blank means the unit stock is counted in) and a quantity above 0; a product appears once |
+| Chance of a step (setting) | A whole number 0 to 100, or empty |
+| Flag deals with no change for (setting) | A whole number of days, or empty for never |
+
+### 5. Actions
+
+1. **Open a deal**: Deals, Open a deal. *I will work on this deal* makes the person its owner.
+2. **Edit**: changes the name, value, date, source, competitor, notes and products. A won or lost deal is not edited.
+3. **Move**: to another open step of the deal's own pipeline. Winning and losing are not moves.
+4. **Raise a quote**: needs at least one product and *Quotes: create*. The quote is made by the Quotes module, priced from the catalogue, and the deal then points to it. A deal has one live quote; a cancelled quote can be replaced.
+5. **Mark won**: offered once the deal's quote has become an order. The deal names that order and moves to the pipeline's won step.
+6. **Mark lost**: needs one of the company's reasons and may carry a note.
+7. **Reopen**: a lost deal goes back to the pipeline's first open step. A won deal stays won.
+8. **Take them / Leave with nobody**: on ticked open deals.
+
+### 6. Rules
+
+- A deal is won only when an order exists, and lost only with a reason; the database refuses anything else.
+- Steps have no chances of ours. Until the company enters a chance for a step, the forecast shows the value of deals in that step as *not weighted*; only steps with a chance contribute to the weighted figure. Won counts as 100 and lost as 0.
+- A step cannot be removed while deals are in it, and a pipeline always keeps at least one open step, a won step and a lost step.
+- A deal is flagged *gone quiet* when it is open and has not changed for the company's number of days. With no number set nothing is flagged.
+- The forecast counts open deals that have both a value and an expected close date.
+- Under the *their own records* setting a person sees deals they own and deals nobody has taken; people with *Crm opportunities: read all* see every deal.
+
+### 7. Checklist
+
+- [ ] Pipelines and steps renamed to the company's words; chances entered if the company wants a weighted forecast.
+- [ ] Loss reasons reviewed.
+- [ ] Open a deal with two products, raise its quote, and open the quote in Quotes.
+- [ ] Convert that quote to an order, then mark the deal won.
+- [ ] Mark another deal lost without a reason and see the refusal.
+- [ ] Set the idle days, change a deal's date in the database-free way (wait), and see it flagged; or leave empty on purpose.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

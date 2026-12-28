@@ -15073,6 +15073,8 @@ export const crmSettings = pgTable(
     /** Messages are not sent to customers between these times of day in the business time zone (HH:MM). Both empty means no quiet hours. */
     quietFrom: text('quiet_from'),
     quietTo: text('quiet_to'),
+    /** A deal with no change for this many days is flagged. Empty means deals are never flagged. */
+    idleDealDays: integer('idle_deal_days'),
     version: integer('version').notNull().default(1),
     updatedBy: text('updated_by').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -15080,6 +15082,7 @@ export const crmSettings = pgTable(
   (t) => [
     check('crm_settings_scope_chk', sql`${t.recordScope} IN ('own', 'team', 'all')`),
     check('crm_settings_quiet_chk', sql`(${t.quietFrom} IS NULL) = (${t.quietTo} IS NULL)`),
+    check('crm_settings_idle_chk', sql`${t.idleDealDays} IS NULL OR ${t.idleDealDays} BETWEEN 1 AND 365`),
   ],
 );
 
@@ -15250,4 +15253,122 @@ export const crmLeads = pgTable(
     check('crm_leads_converted_chk', sql`(${t.status} = 'converted') = (${t.customerId} IS NOT NULL)`),
     check('crm_leads_disqualified_chk', sql`${t.status} <> 'disqualified' OR ${t.disqualifiedReason} IS NOT NULL`),
   ],
+);
+
+/** A way of selling with its own stages (retail, wholesale, tenders). A starting pipeline is made the first time they are read. */
+export const crmPipelines = pgTable(
+  'crm_pipelines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('crm_pipelines_name_uidx').on(t.companyId, sql`lower(${t.name})`),
+    uniqueIndex('crm_pipelines_one_default_uidx').on(t.companyId).where(sql`${t.isDefault}`),
+    check('crm_pipelines_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_pipelines_default_active_chk', sql`NOT ${t.isDefault} OR ${t.isActive}`),
+  ],
+);
+
+/**
+ * A step of a pipeline. `kind` says what the step means: still open, won or lost. A pipeline has at most one won and one lost step. Only an open
+ * step has a probability (a company's own estimate, empty until entered); a won deal counts 100 and a lost deal 0 in the forecast.
+ */
+export const crmStages = pgTable(
+  'crm_stages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    pipelineId: uuid('pipeline_id').notNull().references(() => crmPipelines.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    position: integer('position').notNull(),
+    probability: integer('probability'),
+    kind: text('kind').notNull().default('open'),
+  },
+  (t) => [
+    uniqueIndex('crm_stages_name_uidx').on(t.pipelineId, sql`lower(${t.name})`),
+    uniqueIndex('crm_stages_closing_uidx').on(t.pipelineId, t.kind).where(sql`${t.kind} <> 'open'`),
+    index('crm_stages_pipeline_idx').on(t.pipelineId, t.position),
+    check('crm_stages_kind_chk', sql`${t.kind} IN ('open', 'won', 'lost')`),
+    check('crm_stages_probability_chk', sql`${t.probability} IS NULL OR (${t.kind} = 'open' AND ${t.probability} BETWEEN 0 AND 100)`),
+    check('crm_stages_name_chk', sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+/** Why a deal was lost; the company's own list. */
+export const crmLossReasons = pgTable(
+  'crm_loss_reasons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [uniqueIndex('crm_loss_reasons_name_uidx').on(t.companyId, sql`lower(${t.name})`), check('crm_loss_reasons_name_chk', sql`length(btrim(${t.name})) > 0`)],
+);
+
+/**
+ * A deal with a customer. It always names the customer card by id. It is won only when an order exists (the order is named by id), and lost
+ * only with a reason. Quotes and orders are the selling documents that already exist; the deal points to them and never copies them.
+ */
+export const crmOpportunities = pgTable(
+  'crm_opportunities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    pipelineId: uuid('pipeline_id').notNull().references(() => crmPipelines.id, { onDelete: 'restrict' }),
+    stageId: uuid('stage_id').notNull().references(() => crmStages.id, { onDelete: 'restrict' }),
+    /** open | won | lost */
+    status: text('status').notNull().default('open'),
+    ownerId: text('owner_id'),
+    expectedValue: numeric('expected_value', { precision: 14, scale: 2 }),
+    expectedClose: date('expected_close'),
+    sourceId: uuid('source_id').references(() => crmLeadSources.id, { onDelete: 'restrict' }),
+    competitor: text('competitor'),
+    notes: text('notes'),
+    lossReasonId: uuid('loss_reason_id').references(() => crmLossReasons.id, { onDelete: 'restrict' }),
+    lostNote: text('lost_note'),
+    quoteId: uuid('quote_id').references(() => salesQuotes.id, { onDelete: 'restrict' }),
+    orderId: text('order_id').references(() => orders.id, { onDelete: 'restrict' }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_opps_newest_idx').on(t.companyId, t.createdAt.desc(), t.id.desc()),
+    index('crm_opps_stage_idx').on(t.companyId, t.pipelineId, t.stageId, t.status),
+    index('crm_opps_customer_idx').on(t.companyId, t.customerId),
+    index('crm_opps_owner_idx').on(t.companyId, t.ownerId, t.createdAt.desc()),
+    index('crm_opps_close_idx').on(t.companyId, t.status, t.expectedClose),
+    check('crm_opps_status_chk', sql`${t.status} IN ('open', 'won', 'lost')`),
+    check('crm_opps_name_chk', sql`length(btrim(${t.name})) > 0`),
+    check('crm_opps_lost_chk', sql`(${t.status} = 'lost') = (${t.lossReasonId} IS NOT NULL)`),
+    check('crm_opps_won_chk', sql`${t.status} <> 'won' OR ${t.orderId} IS NOT NULL`),
+    check('crm_opps_closed_chk', sql`(${t.status} = 'open') = (${t.closedAt} IS NULL)`),
+    check('crm_opps_value_chk', sql`${t.expectedValue} IS NULL OR ${t.expectedValue} >= 0`),
+  ],
+);
+
+/** What a deal is about: products and how many, in the unit the customer talks in. */
+export const crmOpportunityLines = pgTable(
+  'crm_opportunity_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    opportunityId: uuid('opportunity_id').notNull().references(() => crmOpportunities.id, { onDelete: 'cascade' }),
+    productId: text('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    unitId: uuid('unit_id').references(() => unitsOfMeasure.id, { onDelete: 'restrict' }),
+    quantity: numeric('quantity', { precision: 14, scale: 3 }).notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [uniqueIndex('crm_opp_lines_product_uidx').on(t.opportunityId, t.productId), check('crm_opp_lines_qty_chk', sql`${t.quantity} > 0`)],
 );

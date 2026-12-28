@@ -94,6 +94,7 @@ export interface CrmSettingsInput {
   recordScope: RecordScope;
   quietFrom: string | null;
   quietTo: string | null;
+  idleDealDays: number | null;
   expectedVersion: number | undefined;
 }
 
@@ -105,7 +106,13 @@ export function readCrmSettings(raw: unknown): Checked<CrmSettingsInput> {
   if ((from === '') !== (to === '')) return { ok: false, error: 'Give both the start and the end of the quiet hours, or leave both empty.' };
   if (from !== '' && (!TIME.test(from) || !TIME.test(to))) return { ok: false, error: 'Write the quiet hours as times such as 21:00 and 07:00.' };
   if (from !== '' && from === to) return { ok: false, error: 'The quiet hours start and end at the same time. Change one, or clear both.' };
-  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
+  const idleText = typeof i.idleDealDays === 'number' ? String(i.idleDealDays) : text(i.idleDealDays, 5);
+  let idleDealDays: number | null = null;
+  if (idleText !== '') {
+    idleDealDays = Number(idleText);
+    if (!Number.isInteger(idleDealDays) || idleDealDays < 1 || idleDealDays > 365) return { ok: false, error: 'Days with no change is a whole number from 1 to 365, or empty for never.' };
+  }
+  return { ok: true, value: { recordScope: i.recordScope, quietFrom: from === '' ? null : from, quietTo: to === '' ? null : to, idleDealDays, expectedVersion: typeof i.expectedVersion === 'number' ? i.expectedVersion : undefined } };
 }
 
 /** The latest answer for each channel from a history in any order; a channel never asked about is absent. */

@@ -9,6 +9,7 @@ import { IMPORT_MAX, MOVABLE_STATUSES, isLeadStatus, parseLeadPaste, readLead, r
 import { isUuid } from '@/lib/crm';
 import { CrmError } from './contacts';
 import { addRule, addSource, assignLeads, convertLead, createLead, importLeads, leadTotals, listLeads, listRules, listSources, removeRule, setLeadStatus, updateLead, updateSource, type Viewer } from './leads';
+import { openDealFromLead } from './opportunities';
 import { readSettings } from './settings';
 
 const PATHS = ['/admin/crm/leads', '/admin/settings/crm'];
@@ -113,8 +114,22 @@ export async function convertLeadAction(input: unknown) {
       const c = await getContainer().customers.createFromDetails(companyId, d);
       return { id: c.id, name: c.name };
     };
-    return await asked(async () => await convertLead(drizzleDb, make, companyId, userId, idOf(raw.id), isUuid(raw.customerId) ? raw.customerId : null));
-  }, { paths: [...PATHS, '/admin/crm/contacts', '/admin/customers'], friendly });
+    const made = await asked(async () => await convertLead(drizzleDb, make, companyId, userId, idOf(raw.id), isUuid(raw.customerId) ? raw.customerId : null));
+    // The customer is made and the lead is closed whatever happens next; a deal that could not be opened is said so, never hidden.
+    let dealId: string | null = null;
+    let dealError: string | null = null;
+    if (raw.openDeal === true) {
+      if (!(await canPermission('crm_opportunities:create'))) dealError = 'The customer was made, but you may not open deals.';
+      else {
+        try {
+          dealId = await openDealFromLead(drizzleDb, companyId, userId, idOf(raw.id));
+        } catch (error) {
+          dealError = error instanceof CrmError ? error.message : 'The customer was made, but the deal could not be opened.';
+        }
+      }
+    }
+    return { ...made, dealId, dealError };
+  }, { paths: [...PATHS, '/admin/crm/contacts', '/admin/crm/opportunities', '/admin/customers'], friendly });
 }
 
 // ── Sources and scoring (the CRM settings screen) ─────────────────────────

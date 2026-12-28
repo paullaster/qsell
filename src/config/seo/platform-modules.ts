@@ -301,12 +301,13 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
     features: [
       'Leads from the web shop, phone, WhatsApp and walk-ins, scored and followed up',
       'Paste a list of leads from a spreadsheet and turn each into a customer in one step',
+      'A sales pipeline with your own steps, a quote raised from the deal, and a forecast by month',
       'Several contacts for each customer, with a main contact',
       'The channel each person prefers',
       'A record of what each person agreed to receive, and when they withdrew',
     ],
     keywords: ['CRM software Kenya', 'customer contacts management', 'WhatsApp customer management', 'customer relationship management'],
-    subModules: ['Leads', 'Contacts'],
+    subModules: ['Leads', 'Deals', 'Contacts'],
   },
   {
     navId: 'vendor-management',

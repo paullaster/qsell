@@ -928,6 +928,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'crm_leads:read',
       },
       {
+        id: 'crm-opportunities',
+        title: 'Deals',
+        name: 'crm-opportunities',
+        href: '/admin/crm/opportunities',
+        description: 'What you are trying to sell to customers: steps, quotes, a forecast by month, and why deals are won or lost',
+        icon: 'Users',
+        permission: 'crm_opportunities:read',
+      },
+      {
         id: 'crm-contacts',
         title: 'Contacts',
         name: 'crm-contacts',

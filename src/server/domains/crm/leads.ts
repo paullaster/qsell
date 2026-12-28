@@ -189,7 +189,7 @@ const view = (l: typeof crmLeads.$inferSelect, sourceName: string | null, ownerN
 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-async function ownerNames(db: Pick<DrizzleDb, 'select'>, ids: (string | null)[]): Promise<Map<string, string>> {
+export async function ownerNames(db: Pick<DrizzleDb, 'select'>, ids: (string | null)[]): Promise<Map<string, string>> {
   const real = [...new Set(ids.filter((x): x is string => x !== null && UUID.test(x)))];
   if (real.length === 0) return new Map();
   const rows = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, real));

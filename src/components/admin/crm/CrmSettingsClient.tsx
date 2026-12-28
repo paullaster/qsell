@@ -3,30 +3,33 @@
 import { Suspense, use, useId, useState } from 'react';
 import { saveCrmSettingsAction, type crmSettingsAction } from '@/server/domains/crm/actions';
 import type { leadSettingsAction } from '@/server/domains/crm/lead-actions';
+import type { pipelineSettingsAction } from '@/server/domains/crm/opportunity-actions';
 import { LeadSettingsPanel } from './LeadSettingsPanel';
+import { PipelineSettingsPanel } from './PipelineSettingsPanel';
 import type { CrmSettingsView } from '@/server/domains/crm/settings';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { RECORD_SCOPES, type RecordScope } from '@/lib/crm';
 import type { Choice } from '@/lib/payment-options';
 
-export function CrmSettingsClient({ firstPromise, leadsPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction> }) {
+export function CrmSettingsClient({ firstPromise, leadsPromise, pipelinesPromise }: { firstPromise: ReturnType<typeof crmSettingsAction>; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction> }) {
   const res = use(firstPromise);
-  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} /> : <LoadFailed error={res.error} />;
+  return res.ok ? <Body initial={res.data} leadsPromise={leadsPromise} pipelinesPromise={pipelinesPromise} /> : <LoadFailed error={res.error} />;
 }
 
-function Body({ initial, leadsPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction> }) {
+function Body({ initial, leadsPromise, pipelinesPromise }: { initial: CrmSettingsView; leadsPromise: ReturnType<typeof leadSettingsAction>; pipelinesPromise: ReturnType<typeof pipelineSettingsAction> }) {
   const uid = useId();
   const [saved, setSaved] = useState(initial);
   const [scope, setScope] = useState<Choice>({ id: initial.recordScope, label: RECORD_SCOPES[initial.recordScope] });
   const [from, setFrom] = useState(initial.quietFrom ?? '');
   const [to, setTo] = useState(initial.quietTo ?? '');
+  const [idle, setIdle] = useState(initial.idleDealDays === null ? '' : String(initial.idleDealDays));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const save = async () => {
     setBusy(true);
     setNotice(null);
-    const r = await attempt(saveCrmSettingsAction({ recordScope: scope.id as RecordScope, quietFrom: from, quietTo: to, expectedVersion: saved.version }));
+    const r = await attempt(saveCrmSettingsAction({ recordScope: scope.id as RecordScope, quietFrom: from, quietTo: to, idleDealDays: idle, expectedVersion: saved.version }));
     setBusy(false);
     if (r.ok) {
       setSaved(r.data);
@@ -53,6 +56,9 @@ function Body({ initial, leadsPromise }: { initial: CrmSettingsView; leadsPromis
           <Field id={`${uid}-to`} label="Quiet hours end">
             <input id={`${uid}-to`} className={fieldClass} type="time" value={to} onChange={(e) => setTo(e.target.value)} />
           </Field>
+          <Field id={`${uid}-idle`} label="Flag deals with no change for (days)" hint="Leave empty to never flag.">
+            <input id={`${uid}-idle`} className={fieldClass} inputMode="numeric" value={idle} onChange={(e) => setIdle(e.target.value)} maxLength={3} autoComplete="off" />
+          </Field>
         </div>
         <p className="text-sm text-fg-muted">People with a wider permission always see more than this. Quiet hours use the business time zone and may cross midnight, such as 21:00 to 07:00.</p>
         <button type="submit" className={primaryClass} disabled={busy}>
@@ -62,6 +68,9 @@ function Body({ initial, leadsPromise }: { initial: CrmSettingsView; leadsPromis
       </form>
       <Suspense fallback={<p className="text-sm text-fg-muted">Loading the lead sources…</p>}>
         <LeadSettingsPanel firstPromise={leadsPromise} />
+      </Suspense>
+      <Suspense fallback={<p className="text-sm text-fg-muted">Loading the pipelines…</p>}>
+        <PipelineSettingsPanel firstPromise={pipelinesPromise} />
       </Suspense>
     </div>
   );

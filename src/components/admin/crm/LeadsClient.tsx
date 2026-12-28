@@ -319,14 +319,15 @@ function DisqualifyDialog({ lead, onClose, onDone }: { lead: LeadRow; onClose: (
 
 function ConvertDialog({ lead, canCreate, onClose, onDone }: { lead: LeadRow; canCreate: boolean; onClose: () => void; onDone: (text: string) => void }) {
   const [existing, setExisting] = useState<Choice | null>(null);
+  const [openDeal, setOpenDeal] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const go = async () => {
     setBusy(true);
     setError(null);
-    const r = await attempt(convertLeadAction({ id: lead.id, customerId: existing?.id ?? '' }));
+    const r = await attempt(convertLeadAction({ id: lead.id, customerId: existing?.id ?? '', openDeal }));
     setBusy(false);
-    if (r.ok) onDone(`${lead.name} is now the customer ${r.data.customerName}.`);
+    if (r.ok) onDone(`${lead.name} is now the customer ${r.data.customerName}.${r.data.dealId === null ? '' : ' A deal was opened.'}${r.data.dealError === null ? '' : ` ${r.data.dealError}`}`);
     else setError(r.error);
   };
   return (
@@ -335,6 +336,7 @@ function ConvertDialog({ lead, canCreate, onClose, onDone }: { lead: LeadRow; ca
         {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
         <p className="text-sm text-fg-muted">A new customer card is made from this lead’s details{canCreate ? '' : ' (you may only link to an existing one)'}. Or link the lead to a customer you already have.</p>
         <ChoicePicker label="Link to an existing customer" source="trade-customers" choice={existing} onChoice={setExisting} placeholder="Make a new customer" clearable />
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={openDeal} onChange={(e) => setOpenDeal(e.target.checked)} /> Open a deal with this customer</label>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void go()}>{busy ? 'Working…' : convertWords(existing)}</button>
           <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button>
