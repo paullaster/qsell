@@ -770,6 +770,18 @@ export const PERMISSIONS = {
     category: 'CRM',
     description: 'Write and change the sets of questions, and what a poor answer does',
   },
+  'crm_calls:read': {
+    resource: 'crm_calls',
+    action: 'read',
+    category: 'CRM',
+    description: 'See the log of phone calls with customers and leads',
+  },
+  'crm_calls:log': {
+    resource: 'crm_calls',
+    action: 'log',
+    category: 'CRM',
+    description: 'Log a phone call with a customer or a lead',
+  },
   'crm_reports:view': {
     resource: 'crm_reports',
     action: 'view',

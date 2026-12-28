@@ -2297,6 +2297,13 @@
       "when": 1798453236609,
       "tag": "0327_crm_quiet_days",
       "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1798454384124,
+      "tag": "0328_crm_calls_offline",
+      "breakpoints": true
     }
   ]
 }

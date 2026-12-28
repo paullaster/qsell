@@ -13,7 +13,7 @@ import { isUuid } from '@/lib/crm';
 import { readSend, readTemplate } from '@/lib/crm-surveys';
 import { CrmError } from './contacts';
 import { SendRefused } from './inbox';
-import { listResponses, listTemplates, recordAssessment, responseTotals, saveTemplate, sendSurvey, setTemplateActive, type ResponseFilter, type SurveySenders } from './surveys';
+import { listResponses, listTemplates, recordAssessment, recordOfflineAssessments, responseTotals, saveTemplate, sendSurvey, setTemplateActive, type ResponseFilter, type SurveySenders } from './surveys';
 
 const PATHS = ['/admin/crm/feedback', '/admin/settings/crm'];
 const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {});
@@ -80,6 +80,18 @@ export async function recordAssessmentAction(input: unknown) {
   return await runSetting('crm_surveys:assess', async ({ companyId, userId }) => {
     const raw = obj(input);
     return await asked(async () => await recordAssessment(drizzleDb, companyId, userId, { templateId: idOf(raw.templateId), customerId: isUuid(raw.customerId) ? raw.customerId : null, leadId: isUuid(raw.leadId) ? raw.leadId : null, answers: raw.answers }));
+  }, { paths: PATHS, friendly });
+}
+
+export async function syncAssessmentsAction(input: unknown) {
+  return await runSetting('crm_surveys:assess', async ({ companyId, userId }) => {
+    const raw = obj(input);
+    const list = Array.isArray(raw.items) ? raw.items : [];
+    const items = list.map((entry) => {
+      const e = obj(entry);
+      return { key: typeof e.key === 'string' ? e.key : '', templateId: isUuid(e.templateId) ? e.templateId : '', customerId: isUuid(e.customerId) ? e.customerId : null, leadId: isUuid(e.leadId) ? e.leadId : null, answers: e.answers, clientTime: typeof e.clientTime === 'string' ? e.clientTime : null };
+    });
+    return await asked(async () => await recordOfflineAssessments(drizzleDb, companyId, userId, items));
   }, { paths: PATHS, friendly });
 }
 

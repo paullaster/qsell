@@ -73,6 +73,7 @@ const SEED_ROLES: SeedRole[] = [
       'crm_opportunities:close',
       'crm_pipelines:manage',
       'crm_sla:manage',
+      'crm_calls:log',
       'crm_reports:view',
       'crm_campaigns:write',
       'crm_campaigns:launch',

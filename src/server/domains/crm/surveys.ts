@@ -229,7 +229,11 @@ export async function openAlertCase(db: DrizzleDb, assign: AssignNumber, company
 // ── What staff fill in ────────────────────────────────────────────────────
 
 /** A staff member's answers about a customer or a lead. The questions are copied as they are now; the pass mark is applied and kept with the answers. */
-export async function recordAssessment(db: DrizzleDb, companyId: string, actorId: string, input: { templateId: string; customerId: string | null; leadId: string | null; answers: unknown }): Promise<{ responseId: string; scorePercent: number | null; passed: boolean | null }> {
+export async function recordAssessment(db: DrizzleDb, companyId: string, actorId: string, input: { templateId: string; customerId: string | null; leadId: string | null; answers: unknown; offline?: { key: string; clientTime: Date | null } }): Promise<{ responseId: string; scorePercent: number | null; passed: boolean | null; repeated?: boolean }> {
+  if (input.offline !== undefined) {
+    const [seen] = await db.select({ id: crmSurveyResponses.id, scorePercent: crmSurveyResponses.scorePercent, passed: crmSurveyResponses.passed }).from(crmSurveyResponses).where(and(eq(crmSurveyResponses.companyId, companyId), eq(crmSurveyResponses.answeredBy, actorId), eq(crmSurveyResponses.clientKey, input.offline.key))).limit(1);
+    if (seen !== undefined) return { responseId: seen.id, scorePercent: seen.scorePercent, passed: seen.passed, repeated: true };
+  }
   const [tpl] = (await listTemplates(db, companyId, { kind: 'assessment', active: true })).filter((t) => t.id === input.templateId);
   if (tpl === undefined) throw new CrmError('That assessment is not in use.', 'NOT_FOUND');
   if ((input.customerId === null) === (input.leadId === null)) throw new CrmError('Say whether it is about a customer or a lead.', 'INVALID');
@@ -246,11 +250,53 @@ export async function recordAssessment(db: DrizzleDb, companyId: string, actorId
   if (!read.ok) throw new CrmError(read.error, 'INVALID');
   const passed = isPassed(read.value.scorePercent, tpl.passPercent);
   return await db.transaction(async (tx) => {
-    const [row] = await tx.insert(crmSurveyResponses).values({ companyId, templateId: tpl.id, customerId: input.customerId, leadId: input.leadId, respondent: 'staff', answeredBy: actorId, questions: copy, answers: read.value.answers, kind: 'assessment', scorePercent: read.value.scorePercent, passed, nps: read.value.nps, comment: read.value.comment }).returning({ id: crmSurveyResponses.id });
+    const [row] = await tx.insert(crmSurveyResponses).values({ companyId, templateId: tpl.id, customerId: input.customerId, leadId: input.leadId, respondent: 'staff', answeredBy: actorId, questions: copy, answers: read.value.answers, kind: 'assessment', scorePercent: read.value.scorePercent, passed, nps: read.value.nps, comment: read.value.comment, ...(input.offline === undefined ? {} : { clientKey: input.offline.key, clientTime: input.offline.clientTime, receivedOffline: true }) }).returning({ id: crmSurveyResponses.id });
     if (row === undefined) throw new Error('The assessment was not saved.');
     if (input.customerId !== null) await recordTimeline(tx, { companyId, customerId: input.customerId, subjectType: 'survey', subjectId: row.id, kind: 'assessment.recorded', summary: `Assessment “${tpl.name}”${read.value.scorePercent === null ? '' : `: ${String(read.value.scorePercent)}%`}${passedWords(passed)}`, actorId });
     return { responseId: row.id, scorePercent: read.value.scorePercent, passed };
   });
+}
+
+export interface OfflineAssessment {
+  key: string;
+  templateId: string;
+  customerId: string | null;
+  leadId: string | null;
+  answers: unknown;
+  clientTime: string | null;
+}
+
+export type OfflineResult = { key: string; ok: true; responseId: string; scorePercent: number | null; passed: boolean | null; repeated: boolean } | { key: string; ok: false; error: string };
+
+/** The most assessments brought in by one request; a phone sends more in further requests. */
+export const MAX_OFFLINE_BATCH = 200;
+
+/**
+ * Assessments filled in with no signal, brought in. Each is a claim and is checked again from the start: the template must still be in use,
+ * the customer or lead must be the company's, the answers are read and scored here, and the phone's time is kept beside the record and
+ * never used to order anything. Bringing one in twice makes one record (the phone's key). Each item answers for itself, so one fault
+ * never loses the others.
+ */
+export async function recordOfflineAssessments(db: DrizzleDb, companyId: string, actorId: string, items: readonly OfflineAssessment[]): Promise<OfflineResult[]> {
+  if (items.length > MAX_OFFLINE_BATCH) throw new CrmError(`Send at most ${String(MAX_OFFLINE_BATCH)} at a time.`, 'INVALID');
+  const out: OfflineResult[] = [];
+  for (const item of items) {
+    try {
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(item.key)) throw new CrmError('This one has no valid key from the phone.', 'INVALID');
+      const when = item.clientTime === null ? null : new Date(item.clientTime);
+      const ask = { templateId: item.templateId, customerId: item.customerId, leadId: item.leadId, answers: item.answers, offline: { key: item.key, clientTime: when === null || Number.isNaN(when.getTime()) ? null : when } };
+      // Two requests carrying the same key at once: the second meets the first's record and answers with it.
+      const done = await recordAssessment(db, companyId, actorId, ask).catch(async (error: unknown) => {
+        if ((error as { cause?: { code?: string } }).cause?.code === '23505') return await recordAssessment(db, companyId, actorId, ask);
+        throw error;
+      });
+      out.push({ key: item.key, ok: true, responseId: done.responseId, scorePercent: done.scorePercent, passed: done.passed, repeated: done.repeated === true });
+    } catch (error) {
+      if (!(error instanceof CrmError)) throw error;
+      out.push({ key: item.key, ok: false, error: error.message });
+    }
+  }
+  return out;
 }
 
 // ── Reading the results ───────────────────────────────────────────────────

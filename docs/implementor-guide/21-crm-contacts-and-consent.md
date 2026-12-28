@@ -650,3 +650,28 @@ The tests load 10,000 customers with their contacts and agreements, build the au
 - [ ] Open a customer with a late case: the card says *At risk* and why.
 - [ ] Run the report for last month; compare the cases opened with the Cases list for the same days.
 - [ ] Check the screens at 1280 by 720 and 390 wide.
+
+---
+
+## Part 14. Calls, and assessments filled in without a signal
+
+### 1. The call log
+
+CRM > Calls (permissions *Crm calls: read* and *log*) is the record of phone calls the team had with customers and leads. **Log a call** asks: a customer or a lead (chosen from the lists, never typed), the person spoken to (for a customer), who called whom, how it went (spoke to them, no answer, left a message, line busy, wrong number), when it started, the minutes, the number spoken to, and what was said. A call with a customer is also written to the customer's history. A call belongs to one case at most, and only a case of the same customer. A call cannot start in the future or more than a year ago, and lasts at most 1,440 minutes.
+
+A logged call is a record and is **not edited or removed**. A wrong entry is answered by logging the correct call and saying so in its words. The list is newest first, with figures for the whole filtered set (calls, how many reached someone, minutes on the phone), and searches the customer's name, the number and the words.
+
+The number is shown for the reader; it is never used to find the customer (rule 30). **Not built yet:** calls made and received through a telephony provider recorded by themselves, click-to-call, and call recordings (the media module takes pictures and documents but not audio yet); each needs its own adapter and, for recordings, the media module extended.
+
+### 2. Assessments brought in from a phone
+
+Staff in the field can fill in an assessment with no signal and bring it in later. The server treats each as a claim: the assessment must still be in use, the customer or lead must be the company's, the answers are read and **scored again on the server** (a score sent by the phone is ignored), and the phone's own time is kept beside the record and never used to order or judge. The phone gives each assessment a key; bringing the same one in twice, even at the same moment, makes one record. One request takes at most 200; each item is answered on its own, with its own reason, so one fault never loses the others. Items that came this way are marked as received offline.
+
+**Not built yet:** the screen's own queue that keeps assessments on the phone until there is a signal. The server side is ready for it.
+
+### 3. Checklist
+
+- [ ] Give call-log permissions to the people who phone customers.
+- [ ] Log a call with a customer; it appears in Calls and on the customer's history.
+- [ ] Try to log a call dated tomorrow; it is refused.
+- [ ] Check the screens at 1280 by 720 and 390 wide.

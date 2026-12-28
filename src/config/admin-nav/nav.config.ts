@@ -919,6 +919,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     icon: 'Users',
     subLinks: [
       {
+        id: 'crm-calls',
+        title: 'Calls',
+        name: 'crm-calls',
+        href: '/admin/crm/calls',
+        description: 'Log phone calls with customers and leads and see who was spoken to',
+        icon: 'History',
+        permission: 'crm_calls:read',
+      },
+      {
         id: 'crm-reports',
         title: 'Reports',
         name: 'crm-reports',

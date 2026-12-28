@@ -16045,9 +16045,15 @@ export const crmSurveyResponses = pgTable(
     /** The answer to the first 0-to-10 question, for the net promoter figure. */
     nps: integer('nps'),
     comment: text('comment'),
+    /** A key made on the phone for an assessment filled in with no signal, so bringing it in twice makes one record. */
+    clientKey: text('client_key'),
+    /** When the phone says it was filled in. Kept beside the record, never used to order anything. */
+    clientTime: timestamp('client_time', { withTimezone: true }),
+    receivedOffline: boolean('received_offline').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex('crm_survey_responses_client_key_uidx').on(t.companyId, t.answeredBy, t.clientKey).where(sql`${t.clientKey} IS NOT NULL`),
     uniqueIndex('crm_survey_responses_invite_uidx').on(t.inviteId).where(sql`${t.inviteId} IS NOT NULL`),
     index('crm_survey_responses_template_idx').on(t.companyId, t.templateId, t.createdAt.desc()),
     index('crm_survey_responses_customer_idx').on(t.customerId, t.createdAt.desc()),
@@ -16231,5 +16237,39 @@ export const crmCampaignSends = pgTable(
     uniqueIndex('crm_campaign_sends_address_uidx').on(t.campaignId, t.address),
     index('crm_campaign_sends_queue_idx').on(t.campaignId, t.status, t.id),
     check('crm_campaign_sends_status_chk', sql`${t.status} IN ('queued', 'sending', 'sent', 'failed', 'skipped')`),
+  ],
+);
+
+/** A phone call someone on the team had with a customer or a lead, logged by hand. A call that happened is a record: it is not edited. */
+export const crmCalls = pgTable(
+  'crm_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => crmLeads.id, { onDelete: 'restrict' }),
+    contactId: uuid('contact_id').references(() => crmContacts.id, { onDelete: 'restrict' }),
+    caseId: uuid('case_id').references(() => crmCases.id, { onDelete: 'restrict' }),
+    /** in | out */
+    direction: text('direction').notNull(),
+    /** reached | no_answer | voicemail | busy | wrong_number */
+    result: text('result').notNull(),
+    /** The number spoken to, for the person reading the log. Never used to find a customer. */
+    number: text('number'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    summary: text('summary'),
+    loggedBy: text('logged_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('crm_calls_list_idx').on(t.companyId, t.startedAt.desc(), t.id.desc()),
+    index('crm_calls_customer_idx').on(t.customerId, t.startedAt.desc()),
+    index('crm_calls_lead_idx').on(t.leadId, t.startedAt.desc()),
+    check('crm_calls_direction_chk', sql`${t.direction} IN ('in', 'out')`),
+    check('crm_calls_result_chk', sql`${t.result} IN ('reached', 'no_answer', 'voicemail', 'busy', 'wrong_number')`),
+    check('crm_calls_subject_chk', sql`(${t.customerId} IS NULL) <> (${t.leadId} IS NULL)`),
+    check('crm_calls_duration_chk', sql`${t.durationSeconds} BETWEEN 0 AND 86400`),
+    check('crm_calls_contact_chk', sql`${t.contactId} IS NULL OR ${t.customerId} IS NOT NULL`),
   ],
 );

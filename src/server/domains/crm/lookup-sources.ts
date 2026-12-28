@@ -4,6 +4,7 @@ import { crmArticleCategories, crmArticles, customerGroups, customerProfiles, cr
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 import { AUDIENCES, STATUSES } from '@/lib/crm-knowledge';
 import { CAMPAIGN_CHANNELS, CAMPAIGN_STATUSES } from '@/lib/crm-campaigns';
+import { CALL_DIRECTIONS, CALL_RESULTS } from '@/lib/crm-calls';
 import { QUESTION_TYPES, SURVEY_KINDS } from '@/lib/crm-surveys';
 import { ACTIVITY_KINDS, RULE_TRIGGERS } from '@/lib/crm-activities';
 import { INBOX_CHANNELS, INBOX_SORTS } from '@/lib/crm-inbox';
@@ -13,7 +14,7 @@ import { OPP_SORTS, OPP_STATUSES } from '@/lib/crm-opportunities';
 import { LEAD_SORTS, LEAD_STATUSES, SCORE_KINDS } from '@/lib/crm-leads';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 
-const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage' | 'crm_knowledge:read' | 'crm_campaigns:read' | 'crm_campaigns:write', list: Readonly<Record<string, string>>) =>
+const fixed = (key: string, permission: 'crm_contacts:read' | 'crm_leads:read' | 'crm_opportunities:read' | 'crm_cases:read' | 'crm_settings:manage' | 'crm_sla:manage' | 'crm_inbox:read' | 'crm_inbox:reply' | 'crm_channels:manage' | 'crm_activities:read' | 'crm_surveys:read' | 'crm_surveys:send' | 'crm_surveys:manage' | 'crm_knowledge:read' | 'crm_calls:read' | 'crm_campaigns:read' | 'crm_campaigns:write', list: Readonly<Record<string, string>>) =>
   staticSource({
     key,
     permission,
@@ -333,6 +334,8 @@ export const CRM_LOOKUP_SOURCES: LookupSource[] = [
   audienceGroups,
   audienceProfiles,
   approvedWhatsApp,
+  fixed('crm-call-directions', 'crm_calls:read', CALL_DIRECTIONS),
+  fixed('crm-call-results', 'crm_calls:read', CALL_RESULTS),
   fixed('crm-campaign-channels', 'crm_campaigns:read', CAMPAIGN_CHANNELS),
   fixed('crm-campaign-statuses', 'crm_campaigns:read', CAMPAIGN_STATUSES),
   fixed('crm-account-kinds', 'crm_campaigns:write', { credit: 'Credit customers', cash: 'Cash customers' }),
