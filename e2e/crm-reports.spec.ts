@@ -16,7 +16,7 @@ test.describe('CRM reports and the customer relationship section', () => {
     await open(page, '/admin/customers/list', 'Customers');
     await page.getByTestId('customer-row').first().getByRole('link').first().click();
     await expect(page.getByRole('region', { name: 'Relationship' })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('History with us')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
     await noHorizontalScroll(page);
   });
 });

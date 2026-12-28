@@ -49,7 +49,7 @@ test.describe('CRM surveys and assessments', () => {
     await form.getByRole('button', { name: 'Send my answers' }).click();
     await expect(answer.getByRole('status')).toContainText('Thank you', { timeout: 30_000 });
     await answer.reload();
-    await expect(answer.getByRole('alert')).toContainText('already been answered', { timeout: 30_000 });
+    await expect(answer.getByRole('alert').filter({ hasText: 'already been answered' })).toBeVisible({ timeout: 30_000 });
     await guest.close();
 
     await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(shop.name);

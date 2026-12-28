@@ -64,7 +64,7 @@ export function CustomerRelationship({ customerId, summaryPromise, firstPage }: 
         ))}
       </dl>
       <div className={`${cardClass} space-y-2`}>
-        <h4 className="text-sm font-bold text-fg-strong">History with us</h4>
+        <h4 className="text-sm font-bold text-fg-strong">Activity</h4>
         {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
         {items.length === 0 ? <p className="text-sm text-fg-muted">Nothing has been recorded for this customer yet.</p> : <Timeline label="Customer history" items={items} />}
         {cursor === null ? null : <button type="button" className={buttonClass} onClick={() => void more()}>Show more</button>}
