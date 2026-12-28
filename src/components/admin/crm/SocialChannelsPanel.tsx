@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useEffect, useId, useState } from 'react';
+import { useOrigin } from './use-origin';
 import { registerTelegramAction, renewSocialTokenAction, saveSocialAction, setSocialActiveAction, socialSetupAction, testSocialAction } from '@/server/domains/crm/social-actions';
 import { Chip, Field, LoadFailed, Message, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useDate } from '@/components/business-time';
@@ -36,6 +37,7 @@ function Panel({ initial }: { initial: Loaded }) {
 }
 
 function Card({ channel, account, onChanged }: { channel: SocialChannel; account: Loaded[number] | null; onChanged: () => void }) {
+  const origin = useOrigin();
   const uid = useId();
   const date = useDate();
   const def = CHANNEL_DEFS[channel];
@@ -88,7 +90,7 @@ function Card({ channel, account, onChanged }: { channel: SocialChannel; account
       )}
       {account === null ? null : (
         <div className="space-y-1 text-sm">
-          <p>Address for incoming messages: <span className="break-all font-mono text-xs">{typeof window === 'undefined' ? account.webhookPath : `${window.location.origin}${account.webhookPath}`}</span></p>
+          <p>Address for incoming messages: <span className="break-all font-mono text-xs">{`${origin}${account.webhookPath}`}</span></p>
           {account.lastTest === null ? <p className="text-fg-muted">Not tested yet.</p> : <p className={account.lastTest.ok ? 'text-fg-muted' : 'text-red-700'}>{account.lastTest.ok ? 'Last test worked' : (account.lastTest.error ?? 'Last test failed')}, {date(account.lastTest.at)}.</p>}
           <span className="flex flex-wrap gap-1.5">
             {channel === 'telegram' ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void run(registerTelegramAction(), () => 'Telegram was told where to post.')}>Tell Telegram where to post</button> : null}

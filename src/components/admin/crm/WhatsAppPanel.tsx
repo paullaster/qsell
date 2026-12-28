@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useEffect, useId, useState } from 'react';
+import { useOrigin } from './use-origin';
 import { renewWhatsappVerifyTokenAction, saveWhatsappAction, setWhatsappActiveAction, syncWhatsappTemplatesAction, testWhatsappAction, whatsappSetupAction } from '@/server/domains/crm/whatsapp-actions';
 import { Chip, Field, LoadFailed, Message, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useDate } from '@/components/business-time';
@@ -13,6 +14,7 @@ export function WhatsAppPanel({ firstPromise }: { firstPromise: ReturnType<typeo
 }
 
 function Panel({ initial }: { initial: Loaded }) {
+  const origin = useOrigin();
   const uid = useId();
   const date = useDate();
   const [data, setData] = useState(initial);
@@ -83,7 +85,7 @@ function Panel({ initial }: { initial: Loaded }) {
       )}
       {account === null ? null : (
         <div className="space-y-1 text-sm">
-          <p>Give Meta this address to post messages to: <span className="break-all font-mono text-xs">{typeof window === 'undefined' ? account.webhookPath : `${window.location.origin}${account.webhookPath}`}</span></p>
+          <p>Give Meta this address to post messages to: <span className="break-all font-mono text-xs">{`${origin}${account.webhookPath}`}</span></p>
           {account.lastTest === null ? <p className="text-fg-muted">Not tested yet.</p> : <p className={account.lastTest.ok ? 'text-fg-muted' : 'text-red-700'}>{account.lastTest.ok ? 'Last test worked' : (account.lastTest.error ?? 'Last test failed')}, {date(account.lastTest.at)}.</p>}
           <button type="button" className={buttonClass} disabled={busy} onClick={() => void attempt(renewWhatsappVerifyTokenAction()).then((r) => { if (r.ok) { setVerify(r.data.verifyToken); setNotice({ kind: 'ok', text: 'A new token was made. The old one no longer works.' }); } else setNotice({ kind: 'error', text: r.error }); })}>Make a new verification token</button>
         </div>
