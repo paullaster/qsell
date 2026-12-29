@@ -257,7 +257,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
   const salesBlock = (
     <>
       {returning === null ? null : <ReturnPanel key={returning} orderId={returning} onClose={() => setReturning(null)} onChanged={reload} />}
-      {finishNotice === null ? null : <Tell kind="info" title={finishNotice} />}
+      {finishNotice === null ? null : <Tell kind="info" title={finishNotice} testId="finish-notice" />}
       <ToFinish data={data} onFinish={(id) => void finishReturn(id)} />
       {data.can.readAll ? <OfflineReview /> : null}
       <Sales key={version} data={data} onReceipt={(id) => void showReceipt(id)} onReturn={data.can.return ? setReturning : undefined} />

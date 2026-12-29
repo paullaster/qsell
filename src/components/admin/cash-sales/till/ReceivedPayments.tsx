@@ -104,7 +104,7 @@ export function ReceivedPayments({ methodId, amount, taken, kit, onPick, onUnver
         <button type="button" className="mt-2 inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-indigo-600 bg-indigo-600/10 px-4 text-base font-bold text-indigo-700 hover:bg-indigo-600/20 disabled:cursor-not-allowed disabled:opacity-50" disabled={!codeReady || asking} onClick={() => void ask()} data-testid="mpesa-check">
           {asking ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Search className="size-5" aria-hidden />}{asking ? 'Checking with Safaricom…' : 'Check the code'}
         </button>
-        {note === null ? null : <Tell kind="error" title={note} />}
+        {note === null ? null : <Tell kind="error" title={note} testId="mpesa-note" />}
         {offer && onUnverified !== undefined ? (
           <div className="mt-2 space-y-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
             <p>You can close the sale on this code without confirming it. The shift cannot close until the till&apos;s bank statement settles it, and if it cannot be verified, {kes(amount)} is charged to you.</p>

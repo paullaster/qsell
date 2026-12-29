@@ -112,7 +112,7 @@ export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillS
           )}
         </div>
       </div>
-      {note === null ? null : <Tell kind="info" title={note} />}
+      {note === null ? null : <Tell kind="info" title={note} testId="till-note" />}
 
       <div className="flex max-h-24 flex-wrap gap-2 overflow-y-auto" role="group" aria-label="Categories">
         <Chip active={category === null} onClick={() => setCategory(null)}>All</Chip>

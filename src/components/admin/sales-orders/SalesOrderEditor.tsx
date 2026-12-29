@@ -289,12 +289,12 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order', 
         {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Type a name or code above, or browse the catalogue.</p> : (
           <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onLot={setLot} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
-        {pricing.problem === null ? null : <Tell kind="error" title={pricing.problem} />}
+        {pricing.problem === null ? null : <Tell kind="error" title={pricing.problem} testId="pricing-problem" />}
       </section>
 
       {/* The totals and the buttons stay at the foot of the screen however long the lines are. */}
       <div className={page ? 'sticky bottom-3 z-20 space-y-2 rounded-xl border border-line bg-surface-raised/95 px-4 py-3 shadow-lg backdrop-blur sm:px-5' : 'sticky bottom-0 z-20 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5'} data-testid="order-footer">
-        <div aria-live="polite">{problem === null ? null : <Tell kind="error" title={problem} />}</div>
+        <div aria-live="polite">{problem === null ? null : <Tell kind="error" title={problem} testId="order-problem" />}</div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <OrderTotals empty={lines.length === 0} priced={shownPrices} guide={guide} reason={whyNoPrice(customer !== null, pricing.busy)} />
           <div className="flex flex-wrap items-center gap-2">

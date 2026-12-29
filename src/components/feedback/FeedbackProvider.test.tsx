@@ -64,6 +64,12 @@ describe('toasts', () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
+  it('carries the name a browser test gives a message', () => {
+    mount();
+    act(() => void now().notify({ kind: 'error', title: 'Could not save', testId: 'save-problem' }));
+    expect(screen.getByTestId('save-problem')).toHaveTextContent('Could not save');
+  });
+
   it('lets success go by itself after the company time, and keeps an error until it is closed', () => {
     vi.useFakeTimers();
     mount({ durationMs: { success: 2000 } });

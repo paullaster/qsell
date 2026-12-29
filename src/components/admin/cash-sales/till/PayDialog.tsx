@@ -179,8 +179,8 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
               ))}
             </ul>
           )}
-          {problem === null ? null : <Tell kind="error" title={problem} />}
-          {plan?.ok === false ? <Tell kind="warning" title={plan.error} /> : null}
+          {problem === null ? null : <Tell kind="error" title={problem} testId="sale-problem" />}
+          {plan?.ok === false ? <Tell kind="warning" title={plan.error} testId="sale-plan-problem" /> : null}
 
         </div>
 
@@ -219,7 +219,7 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
                   <button type="button" className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-base font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50" disabled={sending || toKenyanMsisdn(phone) === null || rows.length >= MAX_TENDERS} onClick={() => void sendPrompt(method, entered > 0 ? Math.min(entered, left) : left)} data-testid="prompt-send">
                     {sending ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Smartphone className="size-5" aria-hidden />}Send prompt for {kes(entered > 0 ? Math.min(entered, left) : left)}
                   </button>
-                  {promptNote === null ? null : <Tell kind="info" title={promptNote} />}
+                  {promptNote === null ? null : <Tell kind="info" title={promptNote} testId="prompt-note" />}
                 </div>
               ) : null}
               <div className="space-y-2">

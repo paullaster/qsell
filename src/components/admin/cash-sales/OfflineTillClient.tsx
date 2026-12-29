@@ -262,7 +262,7 @@ export function OfflineTillClient() {
             <h2 className="text-base font-bold text-fg-strong">Total</h2>
             <p className="text-3xl font-bold text-fg-strong" data-testid="sale-total">{total > 0 ? money(total) : '—'}</p>
             <PlanLine plan={plan} />
-            {problem === null ? null : <Tell kind="error" title={problem} />}
+            {problem === null ? null : <Tell kind="error" title={problem} testId="sale-problem" />}
             <button type="button" className={`${primaryClass} w-full`} disabled={plan?.ok !== true || needsReference} onClick={() => void complete()}>Complete sale</button>
           </aside>
         </section>
@@ -274,7 +274,7 @@ export function OfflineTillClient() {
 function PlanLine({ plan }: { plan: ReturnType<typeof planTenders> | null }) {
   const money = useMoney();
   if (plan === null) return null;
-  if (!plan.ok) return <Tell kind="warning" title={plan.error} />;
+  if (!plan.ok) return <Tell kind="warning" title={plan.error} testId="sale-plan-problem" />;
   return <p className="text-lg font-semibold text-emerald-700" data-testid="sale-change">Change to give: {money(plan.changeDue)}</p>;
 }
 

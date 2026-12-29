@@ -188,7 +188,7 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
             </section>
           )}
 
-          {problem === null ? null : <Tell kind="error" title={problem} />}
+          {problem === null ? null : <Tell kind="error" title={problem} testId="convert-problem" />}
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button>

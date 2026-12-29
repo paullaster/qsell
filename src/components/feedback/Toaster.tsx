@@ -63,6 +63,7 @@ function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
       role={present ? liveRole : undefined}
       aria-hidden={present ? undefined : true}
       data-kind={item.kind}
+      data-testid={item.testId}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

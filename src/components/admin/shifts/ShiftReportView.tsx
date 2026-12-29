@@ -27,7 +27,7 @@ export function ShiftReportView({ report }: { report: ShiftReport }) {
           <button type="button" className={buttonClass} disabled={pdf.busy} onClick={pdf.print} data-testid="report-print">Print</button>
         </div>
       </div>
-      {pdf.problem === null ? null : <Tell kind="error" title={pdf.problem} />}
+      {pdf.problem === null ? null : <Tell kind="error" title={pdf.problem} testId="report-pdf-problem" />}
       <p className="text-fg-muted">{report.registerName}, {report.branchName}. Opened by {report.openedBy} on {when(report.openedAt)}{report.closedAt === null ? '' : `; closed by ${report.closedBy ?? ''} on ${when(report.closedAt)}`}.</p>
       <dl className="space-y-1">
         {row('Opening float', money(report.openingFloat))}

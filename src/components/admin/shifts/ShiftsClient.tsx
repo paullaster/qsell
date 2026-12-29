@@ -101,7 +101,7 @@ function OpenForm({ onOpened }: { onOpened: () => Promise<void> }) {
       <h2 className="text-base font-bold text-fg-strong">Open a shift</h2>
       <ChoicePicker label="Till" source="shift-registers" choice={register} onChoice={setRegister} placeholder="Choose a till…" required />
       <CashCounter label="Count the float in the drawer" onChange={setFloat} />
-      {problem === null ? null : <Tell kind="error" title={problem} />}
+      {problem === null ? null : <Tell kind="error" title={problem} testId="shift-problem" />}
       <button type="submit" className={primaryClass} disabled={busy || register === null || float === null}>{busy ? 'Opening…' : 'Open shift'}</button>
     </form>
   );

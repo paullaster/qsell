@@ -254,7 +254,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
   return (
     <div className="w-full space-y-4">
       <PageHeader title={word.title} actions={initial.can.create ? <Link href={word.newPath} className={primaryClass}>{word.newLabel}</Link> : null} />
-      {placed === null ? null : <Tell kind="success" title={placedWords(kind, placed)} />}
+      {placed === null ? null : <Tell kind="success" title={placedWords(kind, placed)} testId="order-placed" />}
 
       <section aria-label="Find and narrow" className="space-y-3 rounded-xl border border-line bg-surface-raised p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">

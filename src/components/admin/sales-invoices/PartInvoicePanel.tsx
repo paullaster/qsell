@@ -16,7 +16,7 @@ const money = (currency: string, amount: number): string => `${currency} ${amoun
  */
 function PreviewLine({ shown, currency }: { shown: { plan: PlannedBilling | null; error: string | null } | null; currency: string }) {
   if (shown === null) return null;
-  if (shown.plan === null) return <Tell kind="warning" title={shown.error} />;
+  if (shown.plan === null) return <Tell kind="warning" title={shown.error} testId="part-preview-problem" />;
   const extra = shown.plan.remainderCents > 0 ? ` (including ${money(currency, shown.plan.remainderCents / 100)} for delivery and the rest of the order)` : '';
   return <p className="text-sm font-semibold text-fg-strong" data-testid="part-preview">This invoice: {money(currency, shown.plan.totalCents / 100)}{extra}{shown.plan.finishesOrder ? ' · finishes the order' : ''}</p>;
 }
@@ -135,7 +135,7 @@ export function PartInvoicePanel({ orderId, currency, onIssued, initialView = nu
             </div>
           </div>
           <PreviewLine shown={shown} currency={currency} />
-          {problem === null ? null : <Tell kind="error" title={problem} />}
+          {problem === null ? null : <Tell kind="error" title={problem} testId="part-problem" />}
           <div className="flex flex-wrap gap-2">
             {view.canPart ? <button type="button" className={primaryClass} disabled={busy || asks.length === 0 || shown?.plan === null || shown === null} onClick={() => void issue(false)}>{busy ? 'Working…' : 'Invoice these quantities'}</button> : null}
             {view.canRest ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void issue(true)}>Invoice what is left</button> : null}
