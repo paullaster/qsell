@@ -9,7 +9,7 @@ import { resolveCompanyLogoUrl } from '@/lib/companyLogo';
 import { StoreChat } from '@/components/store/StoreChat';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { chatEnabled } from '@/server/domains/crm/webchat';
-import { paymentMethodLabels, shopCategories, shopCurrency, signedInName } from '@/server/domains/storefront/shell';
+import { paymentMethodLabels, shopCategories, shopCurrency, signedInIsStaff, signedInName } from '@/server/domains/storefront/shell';
 
 /**
  * The shop's frame: header, footer, cart and the panels that open from them. Its few small reads run side by side and are
@@ -17,12 +17,13 @@ import { paymentMethodLabels, shopCategories, shopCurrency, signedInName } from 
  * before the first byte is sent. The page's own slow parts still stream behind their own loading states.
  */
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const [{ company, ui, base }, currency, paymentLabels, categories, sessionName, companyRow, chat] = await Promise.all([
+  const [{ company, ui, base }, currency, paymentLabels, categories, sessionName, isStaff, companyRow, chat] = await Promise.all([
     storefrontSeo(),
     shopCurrency(),
     paymentMethodLabels(),
     shopCategories(),
     signedInName(),
+    signedInIsStaff(),
     getContainer().companySettings.ensureSeeded(),
     getContainer().companySettings.ensureSeeded().then(async (c) => await chatEnabled(drizzleDb, c.id)),
   ]);
@@ -32,7 +33,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(organizationJsonLd(company, ui.support, base, logo)) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(websiteJsonLd(company, base)) }} />
       <BusinessTimeZoneProvider timeZone={companyRow.timezone}>
-        <StoreShell company={company} currency={currency} paymentLabels={paymentLabels} categories={categories} sessionName={sessionName} year={new Date().getFullYear()}>
+        <StoreShell company={company} currency={currency} paymentLabels={paymentLabels} categories={categories} sessionName={sessionName} isStaff={isStaff} year={new Date().getFullYear()}>
           {children}
         </StoreShell>
         {chat.enabled ? <StoreChat greeting={chat.greeting} /> : null}

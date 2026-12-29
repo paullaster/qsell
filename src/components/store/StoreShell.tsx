@@ -22,13 +22,14 @@ export interface StoreShellProps {
   paymentLabels: string[];
   categories: StorefrontCategory[];
   sessionName: string | null;
+  isStaff: boolean;
   /** The year for the copyright line, from the server. */
   year: number;
   children: ReactNode;
 }
 
 /** The shop's frame. What it shows is read in parallel on the server before the page starts, so a page can still answer 404 or redirect with the right status. */
-export function StoreShell({ children, year, company, currency, paymentLabels, categories, sessionName }: StoreShellProps) {
+export function StoreShell({ children, year, company, currency, paymentLabels, categories, sessionName, isStaff }: StoreShellProps) {
   const router = useRouter();
   const [panel, setPanel] = useState<'cart' | 'track' | 'help' | null>(null);
   const openCart = useCallback(() => setPanel('cart'), []);
@@ -47,8 +48,8 @@ export function StoreShell({ children, year, company, currency, paymentLabels, c
   }, []);
 
   const value = useMemo<StoreContextValue>(
-    () => ({ company, currency, paymentLabels, categories, sessionName, year, money: moneyFormatter(currency), openCart, closeCart, openTrackOrder, openHelp }),
-    [company, currency, paymentLabels, categories, sessionName, year, openCart, closeCart, openTrackOrder, openHelp],
+    () => ({ company, currency, paymentLabels, categories, sessionName, isStaff, year, money: moneyFormatter(currency), openCart, closeCart, openTrackOrder, openHelp }),
+    [company, currency, paymentLabels, categories, sessionName, isStaff, year, openCart, closeCart, openTrackOrder, openHelp],
   );
 
   return (
