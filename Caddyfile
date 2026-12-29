@@ -32,7 +32,12 @@ http://{$PUBLIC_DOMAIN}:8080 {
 			header_up X-Forwarded-Host {http.request.header.X-Forwarded-Host}
 			health_uri /api/health
 			health_interval 10s
-			health_timeout 3s
+			# One app container only: a single slow health answer must not take the site down. A busy app can take over 3s to answer;
+			# with the default of one failure Caddy then had "no upstreams" and returned 503 for every file until the next check.
+			health_timeout 10s
+			health_fails 3
+			lb_try_duration 10s
+			lb_try_interval 250ms
 			transport http {
 				dial_timeout 5s
 				response_header_timeout 60s
