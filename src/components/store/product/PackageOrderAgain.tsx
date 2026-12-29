@@ -7,7 +7,7 @@ import type { OrderAgainOption } from '@/server/domains/pricing/package-shop-ser
 import { packageLine } from '@/lib/package-cart';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { useStore } from '@/components/store/StoreContext';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 
 /**
  * For a signed-in shopper: what they ordered of this package before, one tap to put it in the cart again. The server found each earlier

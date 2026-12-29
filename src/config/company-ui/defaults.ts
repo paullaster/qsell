@@ -1,3 +1,4 @@
+import { DEFAULT_FEEDBACK_SETTINGS } from './feedback';
 import type { CompanySupportConfig, CompanyUiConfig } from './types';
 
 /** Section names are the only defaults; channels, guarantees and FAQs are always admin-defined. */
@@ -23,4 +24,5 @@ export const DEFAULT_COMPANY_UI_CONFIG: CompanyUiConfig = {
   support: DEFAULT_COMPANY_SUPPORT_CONFIG,
   policies: [],
   banners: [],
+  feedback: DEFAULT_FEEDBACK_SETTINGS,
 };

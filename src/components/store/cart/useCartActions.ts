@@ -8,7 +8,7 @@ import { cartQuantityWords } from '@/lib/cart-quantity';
 import { productHref } from '@/lib/product-link';
 import { dayWords } from '@/components/store/product/BestBeforeChoice';
 import { useCart } from '@/components/store/cart/CartProvider';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 
 /** "Add to cart" and "Buy now" for a product, each telling the shopper what happened in plain words. */
 export function useCartActions() {

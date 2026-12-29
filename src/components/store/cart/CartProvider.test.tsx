@@ -19,7 +19,7 @@ vi.mock('@/server/domains/catalog/storefront-actions', () => ({ productsByIdsAct
 const { checkPackageBasketAction } = vi.hoisted(() => ({ checkPackageBasketAction: vi.fn() }));
 vi.mock('@/server/domains/pricing/package-shop-actions', () => ({ checkPackageBasketAction }));
 vi.mock('@/components/store/StoreContext', () => ({ useStore: () => ({ sessionName: state.sessionName, money: (n: number) => `KES ${String(n)}` }) }));
-vi.mock('@/components/store/ToastProvider', () => ({ useToast: () => vi.fn() }));
+vi.mock('@/components/store/useToast', () => ({ useToast: () => vi.fn() }));
 
 const { CartProvider, useCart } = await import('./CartProvider');
 

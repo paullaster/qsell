@@ -6,6 +6,7 @@ import { shareImageUrl } from '@/lib/seo/share';
 import { installedNames } from '@/lib/pwa-name';
 import { getThemeModeAction } from '@/server/domains/theme/actions';
 import { CompanyUiConfigProvider } from '@/components/company/CompanyUiConfigProvider';
+import { FeedbackProvider } from '@/components/feedback/FeedbackProvider';
 import { FeedbackFocus } from '@/components/ui/FeedbackFocus';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { companyHtmlStyle } from '@/components/company/companyHtmlStyle';
@@ -70,7 +71,7 @@ export default async function RootLayout({
 }) {
   let themeStyle = companyHtmlStyle('#111827', '#4F46E5');
   let uiConfig = resolveCompanyUiConfig(null);
-  let themeMode: ThemeMode = 'light';
+  let themeMode: ThemeMode;
 
   try {
     const { company, ui } = await storefrontSeo();
@@ -102,8 +103,10 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
         <ThemeProvider initialMode={themeMode}>
           <CompanyUiConfigProvider value={uiConfig}>
-            {children}
-            {modal}
+            <FeedbackProvider>
+              {children}
+              {modal}
+            </FeedbackProvider>
             <FeedbackFocus />
           </CompanyUiConfigProvider>
         </ThemeProvider>
