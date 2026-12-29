@@ -23,7 +23,7 @@ export function InvoiceQueueClient({ firstPage }: { firstPage: ReturnType<typeof
 
 const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
-const day = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const day = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** The views people ask for most, each one tap away. */
 const VIEWS: { id: string; label: string; set: Partial<InvoiceFilter>; needs?: 'create' }[] = [

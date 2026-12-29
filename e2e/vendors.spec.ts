@@ -13,10 +13,8 @@ test.describe('vendors (admin)', () => {
     await noNativeSelect(page);
     // Earlier tests add vendors of their own, so the seeded ones are found by searching, not by being on the first page.
     await page.getByLabel('Search').fill('E2E Vendor Alpha');
-    await page.getByRole('button', { name: 'Apply filter' }).click();
     await expect(page.getByRole('link', { name: /E2E Vendor Alpha/ }).first()).toBeVisible({ timeout: 30_000 });
     await page.getByLabel('Search').fill('E2E Vendor Waiting');
-    await page.getByRole('button', { name: 'Apply filter' }).click();
     await expect(page.getByRole('link', { name: /E2E Vendor Waiting/ }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('link', { name: /E2E Vendor Alpha/ })).toHaveCount(0);
     await noHorizontalScroll(page);

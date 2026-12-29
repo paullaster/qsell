@@ -11262,7 +11262,7 @@ export const vendorEvents = pgTable(
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     vendorId: uuid('vendor_id')
       .notNull()
-      .references(() => vendors.id, { onDelete: 'restrict' }),
+      .references(() => vendors.id, { onDelete: 'cascade' }),
     event: text('event').notNull(),
     fromStatus: text('from_status'),
     toStatus: text('to_status'),

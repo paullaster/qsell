@@ -24,6 +24,8 @@ type Tx = VendorTx;
 export interface VendorListFilter {
   q?: string;
   status?: string;
+  /** Only vendors with a block on payments or on everything. */
+  blocked?: boolean;
   /** Keyset cursor: the created_at (with microseconds) and id of the last row of the previous page. */
   before?: { createdAt: string; id: string } | null;
   limit?: number;
@@ -156,16 +158,44 @@ export class VendorService {
     return number;
   }
 
-  /** A page of vendors, newest first. Searches name, number, email and tax id on the server. */
-  async list(companyId: string, f: VendorListFilter = {}): Promise<{ rows: VendorRow[]; next: { createdAt: string; id: string } | null }> {
-    const limit = Math.min(Math.max(f.limit ?? PAGE, 1), 100);
+  private conditions(companyId: string, f: VendorListFilter): SQL[] {
     const conds: SQL[] = [eq(vendors.companyId, companyId)];
     if (has(f.status)) conds.push(eq(vendors.status, f.status as VendorStatus));
+    if (f.blocked === true) conds.push(sql`${vendors.block} <> 'none'`);
     if (has(f.q)) {
       const like = `%${f.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
       const search = or(ilike(vendors.legalName, like), ilike(vendors.tradingName, like), ilike(vendors.number, like), ilike(vendors.email, like), ilike(vendors.taxId, like));
       if (search !== undefined) conds.push(search);
     }
+    return conds;
+  }
+
+  /** How many vendors the filter matches, in total and by standing: figures over the whole list, not the page shown. */
+  async counts(companyId: string, f: VendorListFilter = {}): Promise<{ total: number; waiting: number; active: number; suspended: number; blocked: number; archived: number }> {
+    const [row] = await this.db
+      .select({
+        total: sql<number>`count(*)::int`,
+        waiting: sql<number>`count(*) FILTER (WHERE ${vendors.status} IN ('registered','profile_in_progress','profile_submitted','under_review','revision_requested'))::int`,
+        active: sql<number>`count(*) FILTER (WHERE ${vendors.status} = 'active')::int`,
+        suspended: sql<number>`count(*) FILTER (WHERE ${vendors.status} = 'suspended')::int`,
+        blocked: sql<number>`count(*) FILTER (WHERE ${vendors.block} <> 'none')::int`,
+        archived: sql<number>`count(*) FILTER (WHERE ${vendors.status} = 'archived')::int`,
+      })
+      .from(vendors)
+      .where(and(...this.conditions(companyId, { ...f, before: null })));
+    return row ?? { total: 0, waiting: 0, active: 0, suspended: 0, blocked: 0, archived: 0 };
+  }
+
+  /** Every vendor a filter matches, newest first, for a download. Refused (null) above the limit so a file is never cut short. */
+  async exportRows(companyId: string, f: VendorListFilter, max: number): Promise<VendorRow[] | null> {
+    const rows = await this.db.select().from(vendors).where(and(...this.conditions(companyId, { ...f, before: null }))).orderBy(desc(vendors.createdAt), desc(vendors.id)).limit(max + 1);
+    return rows.length > max ? null : rows;
+  }
+
+  /** A page of vendors, newest first. Searches name, number, email and tax id on the server. */
+  async list(companyId: string, f: VendorListFilter = {}): Promise<{ rows: VendorRow[]; next: { createdAt: string; id: string } | null }> {
+    const limit = Math.min(Math.max(f.limit ?? PAGE, 1), 100);
+    const conds = this.conditions(companyId, f);
     if (f.before) {
       // Timestamp cursors keep microseconds: compare the stored text, not a rounded Date.
       conds.push(sql`(${vendors.createdAt}::text, ${vendors.id}::text) < (${f.before.createdAt}, ${f.before.id})`);

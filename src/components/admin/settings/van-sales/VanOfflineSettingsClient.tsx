@@ -42,7 +42,7 @@ function Body({ initial }: { initial: VanOfflineScreen }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-fg-strong">Working with no signal</h2>
-          <p className="text-sm text-fg-muted">{data.updatedBy === null ? 'Never changed: off by default.' : `Last changed by ${data.updatedBy}${data.updatedAt === null ? '' : ` on ${new Date(data.updatedAt).toLocaleDateString('en')}`}.`}</p>
+          <p className="text-sm text-fg-muted">{data.updatedBy === null ? 'Never changed: off by default.' : `Last changed by ${data.updatedBy}${data.updatedAt === null ? '' : ` on ${new Date(data.updatedAt).toLocaleDateString('en-GB')}`}.`}</p>
         </div>
         <Chip tone={data.enabled ? 'green' : 'gray'}>{data.enabled ? 'On' : 'Off'}</Chip>
       </div>

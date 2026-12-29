@@ -53,7 +53,7 @@ const money = (n: number): string =>
   n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const day = (iso: string): string =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', {
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
