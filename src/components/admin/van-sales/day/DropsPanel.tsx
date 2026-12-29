@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { addDropAction, closeDropAction, deliverDropAction, removeDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -53,7 +54,7 @@ export function DropsPanel({ screen, run }: { screen: DayScreen; run: DayCall })
         </form>
       ) : null}
       {screen.drops.length === 0 ? (
-        <p role="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No order is to be delivered on this day.</p>
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No order is to be delivered on this day.</LiveRegion>
       ) : (
         <ul className="space-y-2" aria-label="Orders to deliver">
           {screen.drops.map((d) => (

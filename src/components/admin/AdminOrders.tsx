@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { has } from '@/lib/values';
 import { use, useEffect, useState } from 'react';
@@ -102,15 +103,15 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
       </div>
 
       {list.phase === 'error' && rows.length === 0 ? (
-        <div
-          role="alert"
+        <LiveRegion as="div"
+          kind="alert"
           className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800"
         >
           <p>{list.error}</p>
           <button type="button" className={buttonClass} onClick={list.retry}>
             Try again
           </button>
-        </div>
+        </LiveRegion>
       ) : null}
       {list.phase === 'loading' && rows.length === 0 ? (
         <p

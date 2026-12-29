@@ -74,7 +74,7 @@ export function AlertsToggle({ title, help, workerUrl, scope, load, turnOn, turn
     const key = state.publicKey;
     body = here === true ? (
       <div className="flex flex-wrap items-center gap-3">
-        <p role="status" className="text-sm text-emerald-700">Alerts are on in this browser.</p>
+        <Tell kind="success" title="Alerts are on in this browser." />
         <button type="button" className={buttonClass} disabled={busy} onClick={() => void off()}>
           Turn off
         </button>

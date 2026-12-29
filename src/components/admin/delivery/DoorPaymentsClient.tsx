@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { use, useEffect, useId, useState } from 'react';
@@ -100,9 +101,9 @@ function Screen({ initial }: { initial: Settings }) {
           </p>
         ) : null}
         {balances !== null && balances.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             No rider has collected cash yet.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="Riders and their cash">
           {(balances ?? []).map((b) => (
@@ -159,17 +160,12 @@ function Screen({ initial }: { initial: Settings }) {
           </p>
         ) : null}
         {handIns.phase === 'error' ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {handIns.error}{' '}
-            <button type="button" className={buttonClass} onClick={handIns.retry}>
-              Try again
-            </button>
-          </p>
+          <Tell kind="error" title={handIns.error} actions={[{ label: 'Try again', onSelect: handIns.retry }]} />
         ) : null}
         {handIns.phase !== 'loading' && handIns.phase !== 'error' && handIns.rows.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No cash has been handed in yet.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-2" aria-label="Hand-in list">
           {handIns.rows.map((h) => (
@@ -197,12 +193,7 @@ function Screen({ initial }: { initial: Settings }) {
       <section aria-label="Custody ledger" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Custody ledger</h3>
         {list.phase === 'error' ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {list.error}{' '}
-            <button type="button" className={buttonClass} onClick={list.retry}>
-              Try again
-            </button>
-          </p>
+          <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
         ) : null}
         {list.phase === 'loading' ? (
           <p className="text-sm text-fg-muted" aria-busy="true">
@@ -210,9 +201,9 @@ function Screen({ initial }: { initial: Settings }) {
           </p>
         ) : null}
         {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             Nothing has been collected at a door yet.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-2" aria-label="Custody entries">
           {list.rows.map((e) => (
@@ -339,9 +330,9 @@ function HandInForm({ rider, onDone, onError }: { rider: CustodyRiderView; onDon
         <input id={`${uid}-counted`} className={fieldClass} inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} required autoComplete="off" />
       </Field>
       {diff === null || diff === 0 ? null : (
-        <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+        <LiveRegion as="p" kind="status" className="text-sm text-amber-800 dark:text-amber-300">
           That is {diff < 0 ? 'short' : 'over'} by KSh {(Math.abs(diff) / 100).toFixed(2)}. Say why below.
-        </p>
+        </LiveRegion>
       )}
       <ChoicePicker label="Cash goes into" source="door-hand-in-accounts" choice={to} onChoice={setTo} placeholder="Choose the till or bank account" />
       <ChoicePicker label="Witness" source="door-hand-in-witnesses" choice={witness} onChoice={setWitness} placeholder="Who saw it counted" />

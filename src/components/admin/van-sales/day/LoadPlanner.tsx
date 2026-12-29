@@ -70,7 +70,7 @@ export function LoadPlanner({ screen, suggestion, run }: { screen: DayScreen; su
         <p className="text-sm text-fg-muted">What the route&apos;s usual stock suggests, less what is on the van, as far as the warehouse has it. Change the quantities or add a product before you ask for it.</p>
       </div>
       <ChoicePicker label="Load from" source="van-load-sources" choice={source} onChoice={(c) => void changeSource(c)} placeholder="Choose a warehouse or store…" required />
-      {note === null ? null : <p role="status" className="text-sm text-fg-muted">{note}</p>}
+      {note === null ? null : <Tell kind="info" title={note} />}
       {rows.length === 0 ? null : (
         <ul className="space-y-2" aria-label="To load">
           {rows.map((r) => (

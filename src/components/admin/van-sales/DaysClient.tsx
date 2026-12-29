@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -48,9 +49,9 @@ function Body({ first }: { first: DaysPage }) {
         actions={first.canPlan && on && !planning ? <button type="button" className={primaryClass} onClick={() => setPlanning(true)}>Plan a day</button> : null}
       />
       {on ? null : (
-        <p role="status" className={`${cardClass} text-sm text-fg-muted`} data-testid="days-off">
+        <LiveRegion as="p" kind="status" className={`${cardClass} text-sm text-fg-muted`} data-testid="days-off">
           Neither van selling nor pre-selling is switched on, so days cannot be planned yet. Switch one on in Settings › Sales › Van sales.
-        </p>
+        </LiveRegion>
       )}
       {planning ? (
         <section className={`${cardClass} space-y-3`} aria-label="Plan a day">
@@ -90,9 +91,9 @@ function Body({ first }: { first: DaysPage }) {
         ))}
       </ul>
       {list.phase === 'idle' && list.rows.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
           {query === '' && status === 'open' ? 'No day is open. Plan one from a route, for today or a later date.' : 'No day matches that.'}
-        </p>
+        </LiveRegion>
       ) : null}
       {list.cursor !== null ? <button type="button" className={buttonClass} onClick={list.loadMore} disabled={list.phase === 'more'}>{list.phase === 'more' ? 'Loading…' : 'Show more'}</button> : null}
     </div>

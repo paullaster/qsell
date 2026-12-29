@@ -45,7 +45,7 @@ export function OfflineCollectForm({ pack, owed, customer, onWrite, onCancel }: 
         </label>
       ) : null}
       {method?.kind === 'mobile_money' ? <p className="text-xs text-fg-muted">The code is checked with Safaricom when it is sent. A code that cannot be confirmed is charged to you if the till&apos;s bank statement does not have it.</p> : null}
-      {amount.trim() !== '' && problem !== null ? <p role="alert" className="text-sm text-red-700">{problem}</p> : null}
+      {amount.trim() !== '' && problem !== null ? <Tell kind="error" title={problem} /> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy || problem !== null}>Take the payment</button>
         <button type="button" className={`${buttonClass} min-h-11`} onClick={onCancel} disabled={busy}>Cancel</button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react';
@@ -166,7 +167,7 @@ export function ProductDeleteDialog({
             offerTrash={scope === 'live'}
           />
         ) : busy ? (
-          <div role="status" aria-live="polite" aria-busy="true" className="py-6 text-center">
+          <LiveRegion as="div" kind="status" aria-live="polite" aria-busy="true" className="py-6 text-center">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-red-600" aria-hidden="true" />
             <h2 id={titleId} className="mt-3 text-base font-bold text-fg-strong">
               {permanent ? 'Permanently deleting' : 'Deleting'} {label}…
@@ -175,7 +176,7 @@ export function ProductDeleteDialog({
               This can take a little while for a long list. Please keep this window open; nothing
               else can be changed until it finishes.
             </p>
-          </div>
+          </LiveRegion>
         ) : (
           <>
             <h2 id={titleId} className="flex items-center gap-2 text-base font-bold text-fg-strong">
@@ -185,8 +186,8 @@ export function ProductDeleteDialog({
 
             <div id={descId} className="mt-3 space-y-3 text-sm text-fg">
               {permanent ? (
-                <div
-                  role="alert"
+                <LiveRegion as="div"
+                  kind="alert"
                   className="rounded-lg border border-red-600/40 bg-red-500/10 p-3 text-red-700 dark:text-red-300"
                 >
                   <p className="flex items-center gap-1.5 font-bold">
@@ -208,7 +209,7 @@ export function ProductDeleteDialog({
                       .
                     </p>
                   ) : null}
-                </div>
+                </LiveRegion>
               ) : (
                 <p>
                   {plural(count, 'product')} will be moved to the Trash and removed from the
@@ -220,13 +221,13 @@ export function ProductDeleteDialog({
               {previewError ? (
                 <Tell kind="error" title={previewError} />
               ) : preview === null ? (
-                <p className="flex items-center gap-2 text-fg-muted" role="status">
+                <LiveRegion as="p" className="flex items-center gap-2 text-fg-muted" kind="status">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   Checking what this affects…
-                </p>
+                </LiveRegion>
               ) : permanent && preview.blocked.length > 0 ? (
-                <div
-                  role="status"
+                <LiveRegion as="div"
+                  kind="status"
                   className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-200"
                 >
                   <p className="font-semibold">
@@ -246,7 +247,7 @@ export function ProductDeleteDialog({
                   {gone === 0 ? (
                     <p className="mt-1 font-semibold">Nothing here can be permanently deleted.</p>
                   ) : null}
-                </div>
+                </LiveRegion>
               ) : null}
 
               {scope === 'trash' ? null : canPurge ? (
@@ -347,7 +348,7 @@ function Done({
         <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
         {result.deleted > 0 ? 'Done' : 'Nothing was deleted'}
       </h2>
-      <div id={descId} className="mt-3 space-y-2 text-sm text-fg" role="status">
+      <LiveRegion as="div" id={descId} className="mt-3 space-y-2 text-sm text-fg" kind="status">
         <p>
           {plural(result.deleted, 'product')}{' '}
           {result.permanent ? 'permanently deleted' : 'moved to the Trash. Their history is kept'}.
@@ -380,7 +381,7 @@ function Done({
             ) : null}
           </div>
         ) : null}
-      </div>
+      </LiveRegion>
       <div className="mt-5 flex justify-end">
         <button
           ref={doneRef}

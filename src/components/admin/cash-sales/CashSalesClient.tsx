@@ -51,7 +51,7 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
 
 function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   if (start !== null) return <ProductPane start={start} inCart={inCart} onPick={onPick} searchRef={searchRef} />;
-  if (problem !== null) return <p role="alert" className="text-sm text-red-700">{problem}</p>;
+  if (problem !== null) return <Tell kind="error" title={problem} />;
   return <p className="py-10 text-center text-sm text-fg-muted" aria-busy="true">Loading the products…</p>;
 }
 
@@ -257,7 +257,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
   const salesBlock = (
     <>
       {returning === null ? null : <ReturnPanel key={returning} orderId={returning} onClose={() => setReturning(null)} onChanged={reload} />}
-      {finishNotice === null ? null : <p role="status" className="rounded-lg border border-line p-3 text-sm" data-testid="finish-notice">{finishNotice}</p>}
+      {finishNotice === null ? null : <Tell kind="info" title={finishNotice} />}
       <ToFinish data={data} onFinish={(id) => void finishReturn(id)} />
       {data.can.readAll ? <OfflineReview /> : null}
       <Sales key={version} data={data} onReceipt={(id) => void showReceipt(id)} onReturn={data.can.return ? setReturning : undefined} />

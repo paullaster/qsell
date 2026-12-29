@@ -29,7 +29,7 @@ export function VendorPerformanceClient({ initial, from: from0, to: to0 }: { ini
         <Field id={`${uid}-t`} label="Last day"><input id={`${uid}-t`} type="date" value={to} onChange={(e) => setTo(e.target.value)} className={fieldClass} /></Field>
       </section>
       <Tell kind="error" title={problem} />
-      {list.phase === 'error' && problem === null ? <p role="alert" className="text-sm text-red-700">{list.error}</p> : null}
+      {list.phase === 'error' && problem === null ? <Tell kind="error" title={list.error} /> : null}
       <ul className="space-y-3" aria-label="Vendors">
         {list.rows.map((r) => (
           <li key={r.vendorId} className={`${cardClass} space-y-2`}>

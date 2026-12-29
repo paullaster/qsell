@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -79,7 +80,7 @@ function InventoryPostingView({ view }: { view: View }) {
             <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-1 h-4 w-4" />
             I understand this starts the books for stock from today and cannot be undone.
           </label>
-          {blocking.length > 0 ? <p role="alert" className="text-sm text-red-700">Fix the items marked ✗ above first.</p> : null}
+          {blocking.length > 0 ? <Tell kind="error" title="Fix the items marked ✗ above first." /> : null}
           <button type="submit" className={primaryClass} disabled={busy || offset === null || !confirm || blocking.length > 0}>Put stock in the books</button>
         </form>
       ) : null}
@@ -91,7 +92,7 @@ function InventoryPostingView({ view }: { view: View }) {
             <div><dt className="text-xs text-fg-muted">Inventory in the ledger</dt><dd className="font-bold tabular-nums">{money(view.reconciliation.gl)}</dd></div>
             <div><dt className="text-xs text-fg-muted">Waiting to be posted</dt><dd className="font-bold tabular-nums">{money(view.reconciliation.waiting)} <span className="text-xs font-normal text-fg-muted">({view.reconciliation.waitingCount})</span></dd></div>
             <div><dt className="text-xs text-fg-muted">Units × cost on the shelves</dt><dd className="font-bold tabular-nums">{money(view.reconciliation.shelves)}</dd></div>
-            <div><dt className="text-xs text-fg-muted">Difference</dt><dd>{Number(view.reconciliation.diff) === 0 ? <Chip tone="green">Agrees</Chip> : <span className="font-bold text-red-700" role="alert">{money(view.reconciliation.diff)}</span>}</dd></div>
+            <div><dt className="text-xs text-fg-muted">Difference</dt><dd>{Number(view.reconciliation.diff) === 0 ? <Chip tone="green">Agrees</Chip> : <Tell kind="error" title={money(view.reconciliation.diff)} />}</dd></div>
           </dl>
           {Number(view.reconciliation.diff) === 0 ? null : <p className="text-xs text-fg-muted">A difference that the waiting changes do not explain means stock was changed some way that did not leave a record, or a cost was changed in the middle of a delivery. Count the stock and correct it with an adjustment.</p>}
         </section>

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -210,10 +211,10 @@ export function QuotesTable({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-3 text-xs text-fg-muted">
-        <p role="status" aria-live="polite">
+        <LiveRegion as="p" kind="status" aria-live="polite">
           {String(rows.length)} {rows.length === 1 ? 'quote' : 'quotes'} shown
           {cursor === null ? '' : ', more available'}
-        </p>
+        </LiveRegion>
         {moreError !== null && (
           <Tell kind="error" title={moreError} />
         )}

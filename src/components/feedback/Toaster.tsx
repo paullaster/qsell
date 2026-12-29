@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, usePresence, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FeedbackPosition, FeedbackSettings } from '@/config/company-ui/feedback';
@@ -29,6 +29,9 @@ interface ToastProps {
 function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
   const { Icon, card, icon, label } = KIND_STYLE[item.kind];
   const reduce = useReducedMotion() === true;
+  // A message on its way out is no longer announced and is not part of the page for assistive technology.
+  const [present] = usePresence();
+  const liveRole = item.kind === 'warning' || item.kind === 'error' ? 'alert' : 'status';
   const total = durationFor(item, settings);
   const [paused, setPaused] = useState(false);
   const remaining = useRef(total);
@@ -57,7 +60,8 @@ function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
       transition={{ duration: reduce ? 0 : 0.2 }}
-      role={item.kind === 'warning' || item.kind === 'error' ? 'alert' : 'status'}
+      role={present ? liveRole : undefined}
+      aria-hidden={present ? undefined : true}
       data-kind={item.kind}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

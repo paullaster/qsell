@@ -427,9 +427,7 @@ export function PriceLinesPanel({
         ]}
       />
       {totalsFailed ? (
-        <p role="alert" className="text-sm text-red-700">
-          The figures above could not be worked out. The list below is not affected.
-        </p>
+        <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." />
       ) : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />

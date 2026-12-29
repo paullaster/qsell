@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CreditCard, Delete, Loader2, Smartphone, Trash2 } from 'lucide-react';
@@ -178,8 +179,8 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
               ))}
             </ul>
           )}
-          {problem === null ? null : <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-700" data-testid="sale-problem">{problem}</p>}
-          {plan?.ok === false ? <p role="alert" className="text-sm text-amber-700" data-testid="sale-plan-problem">{plan.error}</p> : null}
+          {problem === null ? null : <Tell kind="error" title={problem} />}
+          {plan?.ok === false ? <Tell kind="warning" title={plan.error} /> : null}
 
         </div>
 
@@ -195,7 +196,7 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
               );
             })}
           </div>
-          {methods.length === 0 ? <p role="alert" className="text-sm text-amber-700">No way of paying is set up for this till. Ask an administrator to set up cash, M-Pesa or card payment methods.</p> : null}
+          {methods.length === 0 ? <Tell kind="warning" title="No way of paying is set up for this till. Ask an administrator to set up cash, M-Pesa or card payment methods." /> : null}
 
           {left > 0 && method !== null ? (
             <>
@@ -218,7 +219,7 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
                   <button type="button" className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-base font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50" disabled={sending || toKenyanMsisdn(phone) === null || rows.length >= MAX_TENDERS} onClick={() => void sendPrompt(method, entered > 0 ? Math.min(entered, left) : left)} data-testid="prompt-send">
                     {sending ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Smartphone className="size-5" aria-hidden />}Send prompt for {kes(entered > 0 ? Math.min(entered, left) : left)}
                   </button>
-                  {promptNote === null ? null : <p className="text-sm text-fg-muted" role="status" data-testid="prompt-note">{promptNote}</p>}
+                  {promptNote === null ? null : <Tell kind="info" title={promptNote} />}
                 </div>
               ) : null}
               <div className="space-y-2">

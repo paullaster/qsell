@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { UnitReadout } from '@/components/ui/UnitReadout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -69,7 +70,7 @@ function Editor({ view }: { view: View }) {
           <button type="button" className={buttonClass} onClick={() => setLines((all) => [...all, { key: Math.max(...all.map((x) => x.key)) + 1, product: null, quantity: '', unitCost: '', lotCode: '' }])}>Add a product</button>
         </fieldset>
         <p className="text-xs text-fg-muted">The cost each is what the stock cost you; it is the value shown on the purchases report. The vendor’s credit note settles the money: record it under Credit memos from vendors.</p>
-        {problem !== null && lines.some((l) => l.product !== null) ? <p className="text-xs text-amber-700" role="status">{problem}</p> : null}
+        {problem !== null && lines.some((l) => l.product !== null) ? <LiveRegion as="p" className="text-xs text-amber-700" kind="status">{problem}</LiveRegion> : null}
         <button type="submit" className={primaryClass} disabled={busy || problem !== null || vendor === null || reason === null}>Save the return</button>
       </form>
     </div>

@@ -117,7 +117,7 @@ function Knowledge({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList label="Articles" rows={list.rows} rowKey={(r) => r.id} rowTestId="article-row" columns={columns} loading={list.phase === 'loading'} empty={query === '' && inUse === 0 ? 'No articles yet. Write the first one.' : 'No article matches that.'} onMore={list.cursor === null ? undefined : list.loadMore} moreBusy={list.phase === 'more'} />
       {editing === null ? null : <ArticleDialog article={editing === 'new' ? null : editing} canWrite={can.write} onClose={() => setEditing(null)} onSaved={(t) => { setEditing(null); changed(t); }} />}
     </div>

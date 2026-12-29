@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState } from 'react';
 import { CreditCard, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import type { Order } from '@/types/index';
@@ -68,7 +69,7 @@ export function PaymentWait({
         {phone ? <Smartphone className="h-7 w-7" aria-hidden="true" /> : <CreditCard className="h-7 w-7" aria-hidden="true" />}
       </div>
       <h1 className="text-xl font-bold text-fg-strong">{phone ? 'Check your phone' : 'Complete your payment'}</h1>
-      <p role="status" aria-live="polite" className="text-sm text-fg">{payment.message}</p>
+      <Tell kind="info" title={payment.message} />
       {phone && maskedPhone(order.paymentPhone ?? order.customerPhone) !== '' ? <p className="text-sm text-fg-muted">The prompt was sent to <span className="font-mono text-fg-strong">{maskedPhone(order.paymentPhone ?? order.customerPhone)}</span>.</p> : null}
       {payment.kind === 'hosted' && payment.redirectUrl !== null ? (
         <a href={payment.redirectUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500">

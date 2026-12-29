@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import React, { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 
@@ -23,8 +24,8 @@ export function useWarnBeforeLeaving(active: boolean) {
 export function BusyOverlay({ text }: { text: string }) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4">
-      <div
-        role="status"
+      <LiveRegion as="div"
+        kind="status"
         aria-live="polite"
         className="flex max-w-sm items-center gap-3 rounded-xl border border-line bg-surface-raised p-4 shadow-2xl"
       >
@@ -33,7 +34,7 @@ export function BusyOverlay({ text }: { text: string }) {
           <p className="text-sm font-semibold text-fg-strong">{text}</p>
           <p className="text-xs text-fg-muted">Please keep this page open until it finishes.</p>
         </div>
-      </div>
+      </LiveRegion>
     </div>
   );
 }

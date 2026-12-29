@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -124,7 +125,7 @@ function Editor({ view }: { view: View | null }) {
       />
       <Message notice={notice} />
       {view?.closeReason == null ? null : <p className="text-sm text-fg">Closed: {view.closeReason}</p>}
-      {view?.cancelReason == null ? null : <p role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Cancelled: {view.cancelReason}</p>}
+      {view?.cancelReason == null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Cancelled: {view.cancelReason}</LiveRegion>}
 
       <form onSubmit={(e) => { e.preventDefault(); void save(); }} className={`${cardClass} space-y-3`} aria-label="Request details">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

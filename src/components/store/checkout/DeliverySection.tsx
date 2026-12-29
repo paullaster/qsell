@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import dynamic from 'next/dynamic';
 import { useId } from 'react';
@@ -80,9 +81,9 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
       </div>
       <Tell kind="error" title={delivery.locate.error} />
       {delivery.pin === null || accuracyNote(delivery.locate.accuracyM) === null ? null : (
-        <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-fg-strong">
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-fg-strong">
           {accuracyNote(delivery.locate.accuracyM)}
-        </p>
+        </LiveRegion>
       )}
 
       {options.canSearch ? (
@@ -134,20 +135,20 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
       )}
 
       {delivery.named === null ? null : (
-        <div className="rounded-lg border border-line bg-surface-raised p-3 text-sm" role="status">
+        <LiveRegion as="div" className="rounded-lg border border-line bg-surface-raised p-3 text-sm" kind="status">
           <p className="text-fg-muted">Address found for your pin</p>
           <p className="font-medium text-fg-strong">{delivery.named.label}</p>
           <button type="button" className={`${buttonClass} mt-2`} onClick={onUseNamed}>
             Use this address
           </button>
-        </div>
+        </LiveRegion>
       )}
       {delivery.pin !== null && delivery.named === null && !options.canReverse ? (
-        <p role="status" className="text-xs text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
           Your pin is saved and sets the delivery price. This shop&apos;s map cannot look up street names, so please type your street and town below.
-        </p>
+        </LiveRegion>
       ) : null}
-      {delivery.nameNotice === null ? null : <p role="status" className="text-xs text-fg-muted">{delivery.nameNotice}</p>}
+      {delivery.nameNotice === null ? null : <Tell kind="info" title={delivery.nameNotice} />}
 
       <div className="space-y-3">
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-fg">
@@ -180,17 +181,15 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
 
       <div aria-live="polite" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
         {quote.phase === 'idle' ? <p className="text-fg-muted">Drop a pin or write your area, and we will tell you what delivery costs.</p> : null}
-        {quote.phase === 'loading' ? <p role="status" className="text-fg-muted">Working out your delivery…</p> : null}
+        {quote.phase === 'loading' ? <LiveRegion as="p" kind="status" className="text-fg-muted">Working out your delivery…</LiveRegion> : null}
         {quote.phase === 'error' ? (
-          <p role="alert" className="text-red-700">
-            {quote.error}
-          </p>
+          <Tell kind="error" title={quote.error} />
         ) : null}
         {quote.phase === 'ok' ? (
           <div className="space-y-2">
-            <p className="font-semibold text-fg-strong" role="status">
+            <LiveRegion as="p" className="font-semibold text-fg-strong" kind="status">
               Delivery from {quote.quote.branchName}: {quote.quote.gross === 0 ? 'free' : money(quote.quote.gross)}
-            </p>
+            </LiveRegion>
             <p className="text-xs text-fg-muted">{quote.quote.why}</p>
             {quote.quote.tax > 0 ? (
               <p className="text-xs text-fg-muted">

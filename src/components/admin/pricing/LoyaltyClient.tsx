@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -173,28 +174,28 @@ export function LoyaltyClient({
       <Notice message={message} />
 
       <form onSubmit={save} className={`${cardClass} space-y-4`} aria-label="Loyalty programme">
-        <div
-          role="status"
+        <LiveRegion as="div"
+          kind="status"
           className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-3 text-sm text-fg-strong"
         >
           <span className="block text-xs font-semibold text-indigo-700">
             The programme, in words
           </span>
           {summary}
-        </div>
+        </LiveRegion>
         {checks.errors.length > 0 ? (
-          <ul role="alert" className="list-disc space-y-0.5 pl-5 text-sm text-red-700">
+          <LiveRegion as="ul" kind="alert" className="list-disc space-y-0.5 pl-5 text-sm text-red-700">
             {checks.errors.map((i, n) => (
               <li key={n}>{i.message}</li>
             ))}
-          </ul>
+          </LiveRegion>
         ) : null}
         {checks.warnings.length > 0 ? (
-          <ul role="status" className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
+          <LiveRegion as="ul" kind="status" className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
             {checks.warnings.map((i, n) => (
               <li key={n}>{i.message}</li>
             ))}
-          </ul>
+          </LiveRegion>
         ) : null}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -415,7 +416,7 @@ function CustomerPoints({ canManage, active }: { canManage: boolean; active: boo
       <Notice message={message} />
       {account ? (
         <div className="space-y-3">
-          <p className="text-sm text-fg-strong" role="status">
+          <LiveRegion as="p" className="text-sm text-fg-strong" kind="status">
             <strong>{account.customerName}</strong> has{' '}
             <strong>{account.balance.toLocaleString()}</strong> points
             {active
@@ -423,7 +424,7 @@ function CustomerPoints({ canManage, active }: { canManage: boolean; active: boo
               : ''}
             , {account.lifetimeEarned.toLocaleString()} earned in all.{' '}
             {account.tier ? <Chip tone="sky">{account.tier.name}</Chip> : null}
-          </p>
+          </LiveRegion>
           {canManage ? (
             <form
               onSubmit={adjust}

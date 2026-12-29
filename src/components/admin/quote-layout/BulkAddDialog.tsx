@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { FileUp, X } from 'lucide-react';
@@ -144,7 +145,7 @@ export function BulkAddDialog({
             className="block w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm text-fg-strong focus-visible:outline-2 focus-visible:outline-indigo-500"
           />
 
-          <p role="status" aria-live="polite" className="text-sm text-fg">
+          <LiveRegion as="p" kind="status" aria-live="polite" className="text-sm text-fg">
             {text.trim() === '' ? (
               <span className="text-fg-muted">Nothing to check yet.</span>
             ) : pending ? (
@@ -165,11 +166,9 @@ export function BulkAddDialog({
                 )}
               </>
             )}
-          </p>
+          </LiveRegion>
           {parsed.truncated && (
-            <p role="alert" className="text-sm font-semibold text-amber-800">
-              Only the first lines were read. Split a list of this size in two.
-            </p>
+            <Tell kind="warning" title="Only the first lines were read. Split a list of this size in two." />
           )}
 
           {parsed.problems.length > 0 && (

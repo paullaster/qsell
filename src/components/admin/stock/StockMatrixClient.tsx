@@ -60,9 +60,7 @@ function MatrixView({ first }: { first: First }) {
         }
       />
       {note === null ? null : (
-        <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
-          {note}
-        </p>
+        <Tell kind="warning" title={note} />
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,20rem)_minmax(0,18rem)_auto] sm:items-end">
         <div>

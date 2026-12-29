@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { printElement } from '@/lib/print/print-element';
 import type { Paper } from '@/lib/print/print-document';
@@ -11,7 +12,7 @@ export function PrintButton({ targetId, title, paper = 'a4', label = 'Print', cl
   return (
     <>
       <button type="button" className={className} data-testid={testId} onClick={() => void printElement(targetId, { title, paper }).then((found) => setProblem(!found))}>{label}</button>
-      {problem ? <span role="alert" className="text-sm text-red-700">Nothing to print here yet.</span> : null}
+      {problem ? <Tell kind="error" title="Nothing to print here yet." /> : null}
     </>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { Field, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 
@@ -12,7 +13,7 @@ export function DuplicatePanel({ message, canOverride, busy, onSend, onKeep }: {
   const [reason, setReason] = useState('');
   const ready = reason.trim().length >= 3;
   return (
-    <div role="alert" className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+    <LiveRegion as="div" kind="alert" className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
       <p className="text-sm text-fg">{message}</p>
       {canOverride ? (
         <form className="flex flex-wrap items-end gap-2" aria-label="Send it anyway" onSubmit={(e) => { e.preventDefault(); if (ready) onSend(reason.trim()); }}>
@@ -23,6 +24,6 @@ export function DuplicatePanel({ message, canOverride, busy, onSend, onKeep }: {
       ) : (
         <button type="button" className={buttonClass} onClick={onKeep}>Keep it as a draft</button>
       )}
-    </div>
+    </LiveRegion>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import type { ProductSpecification } from '@/types/index';
@@ -65,7 +66,7 @@ export function ProductSpecificationList({
 
   return (
     <>
-      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
+      <Tell kind="info" title={announcement} />
       <ul className="space-y-2" aria-label="Specifications, in the order shoppers see them">
         {specifications.map((spec, idx) => (
           <li

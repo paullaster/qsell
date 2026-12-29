@@ -53,7 +53,7 @@ export function EtimsRegisterForm({ scope, disabled, onRegister }: Props) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <ChoicePicker label="Product" source="etims-registrable-products" filters={{ scope }} choice={product} onChoice={choose} placeholder="Search a product by name or SKU…" required />
-          {product !== null && !canRegister(product) ? <p role="alert" className="mt-1 text-xs text-red-700">This product has no eTIMS tax code, so it cannot be registered.</p> : null}
+          {product !== null && !canRegister(product) ? <Tell kind="error" title="This product has no eTIMS tax code, so it cannot be registered." /> : null}
         </div>
         {CODE_FIELDS.map(([key, field, label, placeholder]) => (
           <Field key={key} id={`${uid}-${key}`} label={label}>

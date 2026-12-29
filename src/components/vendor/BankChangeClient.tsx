@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { use, useId, useState } from 'react';
@@ -104,7 +105,7 @@ function BankChangeView({ status }: { status: Status }) {
               {status.bankLetters.length === 0 ? <p className="text-sm text-fg-muted">Upload a bank confirmation letter first, on the <Link href="/vendor/profile/attachments" className="font-semibold text-indigo-600 hover:underline">attachments page</Link>, then come back.</p> : status.bankLetters.map((d) => (
                 <label key={d.id} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg"><input type="radio" className="h-5 w-5" name={`${uid}-e`} checked={form.evidenceDocumentId === d.id} onChange={() => set('evidenceDocumentId', d.id)} />{d.fileName}</label>
               ))}
-              {p('evidenceDocumentId') === undefined ? null : <p role="alert" className="text-sm text-red-600">{p('evidenceDocumentId')}</p>}
+              {p('evidenceDocumentId') === undefined ? null : <LiveRegion as="p" kind="alert" className="text-sm text-red-600">{p('evidenceDocumentId')}</LiveRegion>}
             </fieldset>
             <div className="flex gap-2"><button type="submit" className={primaryClass} disabled={busy || form.evidenceDocumentId === ''}>{busy ? 'Sending…' : 'Send the request'}</button><button type="button" className={buttonClass} onClick={() => setOpen(false)}>Cancel</button></div>
           </form>

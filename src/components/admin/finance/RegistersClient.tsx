@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerDetailAction, type registersAction, reverseRegisterAction, verifyChainAction } from '@/server/domains/finance/actions';
@@ -85,14 +86,14 @@ function RegistersView({ view }: { view: Overview }) {
       />
       <Message notice={notice} />
       {chain === null ? null : (
-        <div className={`${cardClass} space-y-1`} role="status">
+        <LiveRegion as="div" className={`${cardClass} space-y-1`} kind="status">
           {chain.length === 0 ? <p className="text-sm text-fg-muted">Nothing to verify yet.</p> : null}
           {chain.map((c) => (
             <p key={c.chainKey} className={`text-sm ${c.ok ? 'text-emerald-700' : 'text-red-700'}`}>
               {c.ok ? '✓' : '✗'} Chain “{c.chainKey}”: {c.ok ? `${String(c.checked)} postings intact.` : c.problem}
             </p>
           ))}
-        </div>
+        </LiveRegion>
       )}
 
       {reversing === null ? null : (

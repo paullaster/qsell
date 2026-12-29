@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { UnitReadout } from '@/components/ui/UnitReadout';
 import { use, useId, useState } from 'react';
@@ -193,9 +194,9 @@ function Body({ initial, canManage }: { initial: PackageView[]; canManage: boole
       )}
       <section aria-label="Packages" className="space-y-3">
         {list.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No package yet. {canManage ? 'Choose New package to make the first one.' : 'Someone who may change pricing can make one.'}
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="space-y-3">
             {list.map((pkg) => (

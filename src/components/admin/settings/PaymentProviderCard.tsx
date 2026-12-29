@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { setPaymentMethodEnabledAction, deletePaymentMethodAction } from '@/server/domains/finance/receivables/actions';
 import {
@@ -112,7 +113,7 @@ export function PaymentProviderCard({ setup, provider: p, open, onToggle, onChan
               <div className="space-y-2 text-xs">
                 {p.capabilities.length > 0 ? <p className="flex flex-wrap items-center gap-1"><span className="text-fg-muted">Can:</span>{p.capabilities.map((c) => <Chip key={c} tone="gray">{CAPABILITY_LABEL[c] ?? c}</Chip>)}</p> : null}
                 {p.callbackUrl !== null && p.callbackUrl !== '' ? <p className="break-all text-fg-muted">Callback address: <span className="font-mono">{p.callbackUrl}</span></p> : <p className="text-fg-muted">Set the company&apos;s public address above to see the callback address.</p>}
-                {p.lastTestAt !== null ? <p role="status" className={p.lastTestOk === true ? 'text-green-700' : 'text-red-700'}>Last test {when(p.lastTestAt)}: {p.lastTestOk === true ? 'connected' : 'failed'} — {p.lastTestMessage}</p> : <p className="text-fg-muted">Not tested yet.</p>}
+                {p.lastTestAt !== null ? <LiveRegion as="p" kind="status" className={p.lastTestOk === true ? 'text-green-700' : 'text-red-700'}>Last test {when(p.lastTestAt)}: {p.lastTestOk === true ? 'connected' : 'failed'} — {p.lastTestMessage}</LiveRegion> : <p className="text-fg-muted">Not tested yet.</p>}
               </div>
 
               <div className="flex flex-wrap gap-2">

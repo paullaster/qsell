@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { kcbIpnAddressAction, saveKcbVerificationAction, saveProviderSettingsAction } from '@/server/domains/payments/activity-actions';
 import type { paymentSetupAction } from '@/server/domains/finance/payment-setup-actions';
@@ -100,7 +101,7 @@ export function KcbBuniPanel({ providerId, label, apiBaseUrl, kcb, canEdit, canS
     </form>
     <form onSubmit={(e) => void save(e)} className="space-y-4 border-t border-line pt-4" aria-label={`Payment notification settings for ${label}`}>
       <h4 className="flex flex-wrap items-center gap-2 text-sm font-bold text-fg-strong">Payment notifications {kcb.hasPublicKey ? <Chip tone="green">KCB key saved</Chip> : <Chip tone="red">KCB key not saved</Chip>}</h4>
-      {kcb.hasPublicKey ? null : <p className="text-xs text-red-700" role="status" data-quiet>No notification is accepted until KCB&apos;s public key is saved above. Each one is refused and kept in the payment activity.</p>}
+      {kcb.hasPublicKey ? null : <LiveRegion as="p" className="text-xs text-red-700" kind="status" data-quiet>No notification is accepted until KCB&apos;s public key is saved above. Each one is refused and kept in the payment activity.</LiveRegion>}
       <Message notice={notice} />
       <div className="space-y-2 text-xs">
         <p className="text-fg-muted">Give KCB this address as the notification address of each till or account.</p>

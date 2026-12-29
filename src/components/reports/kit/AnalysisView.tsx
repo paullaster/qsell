@@ -1,3 +1,4 @@
+import { Tell } from '@/components/feedback/Tell';
 import { formatMoney } from '@/lib/reports/format';
 import { formatters } from '@/lib/reports/units';
 import type {
@@ -96,12 +97,7 @@ export function AnalysisView({ report }: { report: AnalysisReport }) {
   return (
     <div className="space-y-5">
       {facts.notice === null ? null : (
-        <p
-          role="status"
-          className="rounded-lg border border-amber-700 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-        >
-          {facts.notice}
-        </p>
+        <Tell kind="warning" title={facts.notice} />
       )}
       <HeroStrip label="Headline figures">
         {report.kpis.map((kpi) => (

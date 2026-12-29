@@ -1,3 +1,4 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense } from 'react';
 import { OrderRouteClient } from '@/components/admin/orders/OrderRouteClient';
 import { getOrderAction } from '@/server/domains/orders/actions';
@@ -11,7 +12,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const target = parseOrderTarget({ order: id, ...query });
   const order = target.orderId === null ? Promise.resolve(null) : getOrderAction(target.orderId).catch(() => null);
   return (
-    <Suspense fallback={<p role="status" className="fixed inset-x-0 top-24 z-50 mx-auto w-fit rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg-muted shadow-xl">Opening the order…</p>}>
+    <Suspense fallback={<LiveRegion as="p" kind="status" className="fixed inset-x-0 top-24 z-50 mx-auto w-fit rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg-muted shadow-xl">Opening the order…</LiveRegion>}>
       <OrderRouteClient orderPromise={order} companyPromise={getCompanySettingsAction()} canEditProductsPromise={canEditProductsAction()} presentation="modal" />
     </Suspense>
   );

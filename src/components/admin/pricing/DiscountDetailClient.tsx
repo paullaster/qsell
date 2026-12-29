@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
@@ -159,19 +160,19 @@ export function DiscountDetailClient({
           {rule.limits.budget != null ? ` of a ${money(rule.limits.budget)} budget` : ''}.
         </p>
         {waiting ? (
-          <p role="status" className="text-sm text-amber-700">
+          <LiveRegion as="p" kind="status" className="text-sm text-amber-700">
             Waiting for approval before it goes in force. It cannot be changed until it is decided.
             You can withdraw the request under{' '}
             <Link href="/admin/approvals/inbox" className="underline">
               Approvals
             </Link>
             .
-          </p>
+          </LiveRegion>
         ) : null}
         {rule.approvalStatus === 'rejected' ? (
-          <p role="status" className="text-sm text-red-700">
+          <LiveRegion as="p" kind="status" className="text-sm text-red-700">
             The approvers refused this rule. Change it and ask again.
-          </p>
+          </LiveRegion>
         ) : null}
         {rule.status === 'active' ? (
           <p className="text-xs text-fg-muted">
@@ -180,8 +181,8 @@ export function DiscountDetailClient({
           </p>
         ) : null}
         {!retired && detail.issues.length > 0 ? (
-          <div
-            role="status"
+          <LiveRegion as="div"
+            kind="status"
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800"
           >
             <p className="font-semibold">
@@ -192,20 +193,20 @@ export function DiscountDetailClient({
                 <li key={n}>{i.message}</li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         ) : null}
         {!retired && detail.warnings.length > 0 ? (
-          <ul role="status" className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
+          <LiveRegion as="ul" kind="status" className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
             {detail.warnings.map((w, n) => (
               <li key={n}>{w.message}</li>
             ))}
-          </ul>
+          </LiveRegion>
         ) : null}
         {detail.overlaps.length > 0 ? (
-          <p role="status" className="text-xs text-amber-700">
+          <LiveRegion as="p" kind="status" className="text-xs text-amber-700">
             It looks the same as {detail.overlaps.join(', ')}, which is already in force: the best
             one will apply, not both.
-          </p>
+          </LiveRegion>
         ) : null}
       </section>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useId, useState } from 'react';
 import type { DiscountLookups } from '@/server/domains/pricing/discount-actions';
 import { exportPriceBookAction, priceBookAction } from '@/server/domains/pricing/insights-actions';
@@ -295,9 +296,9 @@ export function PriceBookClient({ lookups }: { lookups: DiscountLookups }) {
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-fg-muted" role="status">
+            <LiveRegion as="p" className="text-xs text-fg-muted" kind="status">
               {offset + 1}–{Math.min(offset + PAGE, total)} of {total.toLocaleString()}
-            </p>
+            </LiveRegion>
             <div className="flex gap-2">
               <button
                 type="button"

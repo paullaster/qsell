@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
@@ -206,7 +207,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
           <p className="text-xs text-fg-muted">A notice is what the vendor says, not what arrived. Count the goods and correct anything that differs.</p>
         </section>
       ) : null}
-      {view.sentBack === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {view.sentBack}</p>}
+      {view.sentBack === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {view.sentBack}</LiveRegion>}
       {view.waiting === null ? null : (
         <section className={`${cardClass} space-y-3`} aria-label="Waiting for a second person">
           <h3 className="text-sm font-bold text-fg-strong">Waiting for a second person</h3>
@@ -214,7 +215,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
           {view.waiting.mayApprove ? approvalControls : <p className="text-xs text-fg-muted">Someone who may agree to received goods notes has to open it and post it.</p>}
         </section>
       )}
-      {view.reverseReason === null ? null : <p role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Reversed: {view.reverseReason}</p>}
+      {view.reverseReason === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Reversed: {view.reverseReason}</LiveRegion>}
       {group !== undefined && !group.showHeader ? null : <form onSubmit={(e) => { e.preventDefault(); void save(true); }} className={`${cardClass} space-y-3`} aria-label="Delivery details">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field id={`${uid}-dn`} label="Vendor’s delivery note number" hint="The number printed on the paper the driver brought."><input id={`${uid}-dn`} value={f.deliveryNoteNo} onChange={(e) => setF((p) => ({ ...p, deliveryNoteNo: e.target.value }))} className={fieldClass} disabled={!draft} required maxLength={60} autoComplete="off" /></Field>

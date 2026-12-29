@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -139,11 +140,9 @@ function Form({ start, first, variant }: { start: Start; first: AdvanceKind | nu
         </div>
       ) : null}
       {order !== null && !orderReady ? (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {order.taken ? 'This order already has an advance payment.' : 'This order is not ready for an advance: it must be approved and flagged as needing one.'}
-        </p>
+        <Tell kind="error" title={order.taken ? 'This order already has an advance payment.' : 'This order is not ready for an advance: it must be approved and flagged as needing one.'} />
       ) : null}
-      {staff && !start.ready ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">The account staff advances are kept in is not chosen yet. It can be written now, and must be chosen under Advance rules before it is sent.</p> : null}
+      {staff && !start.ready ? <Tell kind="error" title="The account staff advances are kept in is not chosen yet. It can be written now, and must be chosen under Advance rules before it is sent." /> : null}
       <Message notice={notice} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={primaryClass} disabled={busy || !ready}>Save as a draft</button>

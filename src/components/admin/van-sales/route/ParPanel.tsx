@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { setParAction, type RouteScreen } from '@/server/domains/van-sales/actions';
@@ -74,7 +75,7 @@ function ParEditor({ screen, run }: { screen: RouteScreen; run: RouteCall }) {
         </div>
       ) : null}
       {lines.length === 0 ? (
-        <p role="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No usual stock set. Add the products this van sells most.</p>
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No usual stock set. Add the products this van sells most.</LiveRegion>
       ) : (
         <ul className="space-y-2" aria-label="Usual stock">
           {lines.map((l) => (

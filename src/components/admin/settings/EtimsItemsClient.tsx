@@ -114,9 +114,7 @@ function Items({ targets, first }: { targets: EtimsTargetView[]; first: Awaited<
       </div>
 
       {target !== undefined && !usable ? (
-        <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-700">
-          eTIMS is not usable here: {target.reason}
-        </p>
+        <Tell kind="error" title={has(target.reason) ? `eTIMS is not usable here: ${target.reason}` : 'eTIMS is not usable here'} />
       ) : null}
 
       <div aria-live="polite">
@@ -124,9 +122,7 @@ function Items({ targets, first }: { targets: EtimsTargetView[]; first: Awaited<
           <Tell kind="error" title={error} />
         ) : null}
         {has(notice) ? (
-          <p role="status" className="text-sm text-emerald-700">
-            {notice}
-          </p>
+          <Tell kind="success" title={notice} />
         ) : null}
       </div>
 

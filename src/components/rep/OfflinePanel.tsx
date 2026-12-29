@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -53,7 +54,7 @@ export function OfflinePanel({ screen }: { screen: DayScreen }) {
     <section className={`${cardClass} space-y-3`} aria-label="Working with no signal">
       <h2 className="text-base font-bold text-fg-strong">No signal</h2>
       {savedAt === null ? <p className="text-sm text-fg-muted">Get the phone ready while you have signal, so you can carry on selling if it drops.</p> : <p className="text-sm text-fg-muted" data-testid="van-ready">Ready for no signal, kept at {when(savedAt)}.</p>}
-      {waiting === 0 ? null : <p className="text-sm text-amber-700" role="status" data-testid="van-waiting">{waiting} {waiting === 1 ? 'thing' : 'things'} written with no signal {waiting === 1 ? 'is' : 'are'} still on this phone. Open the page below to send {waiting === 1 ? 'it' : 'them'}.</p>}
+      {waiting === 0 ? null : <LiveRegion as="p" className="text-sm text-amber-700" kind="status" data-testid="van-waiting">{waiting} {waiting === 1 ? 'thing' : 'things'} written with no signal {waiting === 1 ? 'is' : 'are'} still on this phone. Open the page below to send {waiting === 1 ? 'it' : 'them'}.</LiveRegion>}
       <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={`${savedAt === null ? primaryClass : buttonClass} min-h-11`} disabled={busy} onClick={() => void prepare()}>{prepareWords(busy, savedAt !== null)}</button>

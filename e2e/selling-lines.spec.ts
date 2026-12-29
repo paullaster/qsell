@@ -102,7 +102,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       await expect(next.getByTestId('line-unit').locator('span').first()).toHaveClass(/line-through/);
       await noHorizontalScroll(page);
       await form.getByRole('button', { name: doc.place }).click();
-      await expect(page.getByTestId('order-placed')).toContainText(/was placed|was issued/, { timeout: 60_000 });
+      await expect(resultIn(page, 'status').filter({ hasText: /was placed|was issued/ })).toContainText(/was placed|was issued/, { timeout: 60_000 });
       setManualDiscount(doc.type, 'off');
     });
   }

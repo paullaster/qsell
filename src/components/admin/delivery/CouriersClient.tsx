@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useWhen } from '@/components/business-time';
 import { use, useId, useState } from 'react';
 import { createCourierAction, couriersScreenAction, renewCourierSecretAction, setCourierActiveAction, testCourierParcelAction, updateCourierAction } from '@/server/domains/delivery/courier-actions';
@@ -38,7 +39,7 @@ function Body({ initial }: { initial: CourierAccountView[] }) {
       <PageHeader title="Couriers" intro="The couriers you send parcels with. A courier connected to its own system is told about each parcel, asked where it is, and listened to; one typed in by hand has its news recorded by your staff. A courier that cannot be reached never stops a delivery from going out." />
       <Message notice={notice} />
       {reveal === null ? null : (
-        <section role="status" aria-label="Secret for the courier" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <LiveRegion as="section" kind="status" aria-label="Secret for the courier" className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-semibold">Give {reveal.name} this now. It will not be shown again.</p>
           <p>
             Address for its news, on this shop&apos;s web address: <code className="break-all font-mono">{reveal.path}</code>
@@ -49,15 +50,15 @@ function Body({ initial }: { initial: CourierAccountView[] }) {
           <button type="button" className={buttonClass} onClick={() => setReveal(null)}>
             I have copied it
           </button>
-        </section>
+        </LiveRegion>
       )}
       <CourierForm key={`new-${String(fresh)}`} onSaved={(t, r) => { setReveal(r); setFresh((n) => n + 1); void reload(t); }} onError={fail} />
       <section aria-label="Couriers" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Your couriers</h3>
         {list.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No courier yet. Add one above. A courier with no connection is still fine: type its tracking number in when you send a parcel.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="Courier list">
           {list.map((a) => (
@@ -238,12 +239,12 @@ function LastTest({ name, last }: { name: string; last: CourierAccountView['last
 /** What a test parcel did: shown in place so the person sees it, and stays until the page is left. */
 function TestResult({ name, result }: { name: string; result: TestParcelResult }) {
   return (
-    <div role="status" aria-label={`Test parcel for ${name}`} className="space-y-1 rounded-lg border border-line bg-surface p-3 text-sm">
+    <LiveRegion as="div" kind="status" aria-label={`Test parcel for ${name}`} className="space-y-1 rounded-lg border border-line bg-surface p-3 text-sm">
       <p className={`font-semibold ${result.booked ? 'text-fg-strong' : 'text-red-700 dark:text-red-300'}`}>{result.booked ? 'The test parcel was booked.' : 'The test parcel was not booked.'}</p>
       <p className="text-fg-muted">{result.message}</p>
       {result.trackingUrl === null ? null : <p className="break-all text-xs text-fg-muted">Tracking page: {result.trackingUrl}</p>}
       {result.labelUrl === null ? null : <p className="break-all text-xs text-fg-muted">Label: {result.labelUrl}</p>}
       {result.booked ? <p className="text-fg-muted">{result.cancelled ? 'It was cancelled again straight after.' : (result.cancelMessage ?? '')}</p> : null}
-    </div>
+    </LiveRegion>
   );
 }

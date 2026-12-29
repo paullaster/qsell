@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Loader2, Search, Trash2, X } from 'lucide-react';
@@ -315,10 +316,10 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
           </ul>
 
           {loading ? (
-            <p role="status" className="flex items-center justify-center gap-2 py-4 text-xs text-fg-muted">
+            <LiveRegion as="p" kind="status" className="flex items-center justify-center gap-2 py-4 text-xs text-fg-muted">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               Loading…
-            </p>
+            </LiveRegion>
           ) : null}
 
           {!loading && nextBefore !== null ? (

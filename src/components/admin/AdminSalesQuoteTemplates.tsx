@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
@@ -735,16 +736,16 @@ function TemplateEditor({
                     label="Quote to make a template from"
                   />
                   {baseBusy && (
-                    <p role="status" className="text-sm text-fg-muted">
+                    <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
                       Reading the quote…
-                    </p>
+                    </LiveRegion>
                   )}
                   {baseError !== null && (
                     <Tell kind="error" title={baseError} />
                   )}
                   {pending && (
-                    <div
-                      role="alert"
+                    <LiveRegion as="div"
+                      kind="alert"
                       className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
                     >
                       <p>
@@ -767,10 +768,10 @@ function TemplateEditor({
                           Keep what I have
                         </button>
                       </div>
-                    </div>
+                    </LiveRegion>
                   )}
                   {base && !pending && (
-                    <div className="space-y-2" role="status">
+                    <LiveRegion as="div" className="space-y-2" kind="status">
                       <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
                         <input
                           type="checkbox"
@@ -808,7 +809,7 @@ function TemplateEditor({
                           </ul>
                         </div>
                       )}
-                    </div>
+                    </LiveRegion>
                   )}
                 </div>
               )}

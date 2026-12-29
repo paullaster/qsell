@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
@@ -110,7 +111,7 @@ export function AdminReviewsClient() {
           <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by product, person or words" className={fieldClass} autoComplete="off" />
         </div>
       </div>
-      {waiting === null ? null : <p role="status" className="text-sm text-fg-muted">{waiting} waiting to be checked.</p>}
+      {waiting === null ? null : <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{waiting} waiting to be checked.</LiveRegion>}
       {list.phase === 'error' ? (
         <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}

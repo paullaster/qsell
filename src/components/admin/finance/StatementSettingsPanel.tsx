@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useId, useState } from 'react';
 import { bankFeedStatusAction, type bankMatchRulesAction, disableBankFeedAction, enableBankFeedAction, saveBankMatchRulesAction } from '@/server/domains/finance/bank-statement-actions';
 import { has } from '@/lib/values';
@@ -131,15 +133,15 @@ function FeedPanel({ bankAccountId, data }: { bankAccountId: string; data: Feed 
       <h3 className="text-xs font-bold uppercase text-fg-muted">Bank feed</h3>
       <p className="text-sm text-fg">A bank, an aggregator or a small script can send this account&apos;s statement lines to a private address as they happen, instead of someone importing a file. Lines are checked, kept once and matched like any import.</p>
       <p className="flex flex-wrap items-center gap-2 text-sm"><Chip tone={feedTone(status)}>{feedWord(status)}</Chip><span className="text-fg-muted">{feedWords(status, new Date())}</span></p>
-      {has(status?.lastError) ? <p role="alert" className="break-words text-sm text-red-700">The last delivery was refused: {status.lastError}</p> : null}
+      {has(status?.lastError) ? <Tell kind="error" title={`The last delivery was refused: ${status.lastError}`} /> : null}
       <Message notice={notice} />
       {address !== null ? (
-        <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3" role="status">
+        <LiveRegion as="div" className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3" kind="status">
           <p className="text-sm font-semibold text-fg-strong">This is the only time the address is shown. Keep it as safe as a password: anyone with it can add lines to this account.</p>
           <p className="break-all rounded bg-surface-sunken p-2 font-mono text-xs">{address}</p>
           <button type="button" className={buttonClass} onClick={() => void copy(address)}>Copy the address</button>
           <p className="text-xs text-fg-muted">Send a POST with JSON like <code className="font-mono">{'{"lines":[{"date":"2026-10-16","amount":"500.00","reference":"ABC123","description":"Deposit"}]}'}</code>. Money out is a negative amount. A delivery sent twice changes nothing the second time.</p>
-        </div>
+        </LiveRegion>
       ) : null}
       {data.canManage ? (
         <div className="flex flex-wrap gap-2">

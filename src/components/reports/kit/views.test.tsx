@@ -152,7 +152,8 @@ describe('AnalysisView', () => {
         })}
       />,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('That range was too long');
+    // The notice is a warning now, so it is the alert role that carries it.
+    expect(screen.getByRole('alert')).toHaveTextContent('That range was too long');
   });
 });
 

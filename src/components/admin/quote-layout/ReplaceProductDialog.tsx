@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, ShoppingCart } from 'lucide-react';
 import { AppImage } from '@/components/ui/AppImage';
@@ -99,9 +100,9 @@ export function ReplaceProductDialog({
           className="min-h-10 w-full rounded-lg border border-line bg-surface py-2 pr-3 pl-9 text-sm text-fg-strong focus-visible:outline-2 focus-visible:outline-indigo-500"
         />
       </div>
-      <p className="mt-2 text-xs text-fg-muted" role="status" aria-live="polite">
+      <LiveRegion as="p" className="mt-2 text-xs text-fg-muted" kind="status" aria-live="polite">
         {countText(matches.length, deferred.trim())}
-      </p>
+      </LiveRegion>
       <ul id={`${uid}-list`} role="listbox" aria-label="Products to replace it with" className="mt-2 max-h-[55dvh] space-y-2 overflow-y-auto">
         {visible.map(({ product }, i) => {
           const here = onHere(product.id);

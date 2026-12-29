@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import type { ShiftReport } from '@/server/domains/selling/shifts/shift-service';
 import { Chip, buttonClass } from '@/components/ui/screen-kit';
@@ -26,7 +27,7 @@ export function ShiftReportView({ report }: { report: ShiftReport }) {
           <button type="button" className={buttonClass} disabled={pdf.busy} onClick={pdf.print} data-testid="report-print">Print</button>
         </div>
       </div>
-      {pdf.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="report-pdf-problem">{pdf.problem}</p>}
+      {pdf.problem === null ? null : <Tell kind="error" title={pdf.problem} />}
       <p className="text-fg-muted">{report.registerName}, {report.branchName}. Opened by {report.openedBy} on {when(report.openedAt)}{report.closedAt === null ? '' : `; closed by ${report.closedBy ?? ''} on ${when(report.closedAt)}`}.</p>
       <dl className="space-y-1">
         {row('Opening float', money(report.openingFloat))}

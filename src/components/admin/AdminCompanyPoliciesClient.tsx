@@ -78,7 +78,7 @@ function PoliciesForm({ initial }: { initial: PolicyPage[] }) {
         </button>
       </div>
 
-      <div aria-live="polite">{message === null ? null : <div role="status" className="rounded-lg border border-emerald-800 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}</div>
+      <div aria-live="polite">{message === null ? null : <Tell kind="success" title={message} />}</div>
       <Tell kind="error" title={error} />
 
       <ul className="space-y-4">

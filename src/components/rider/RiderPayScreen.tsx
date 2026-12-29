@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { use } from 'react';
@@ -49,9 +50,9 @@ export function RiderPayScreen({ payPromise }: { payPromise: ReturnType<typeof m
       <section aria-label="What I earned" className="space-y-2">
         <h2 className="text-sm font-bold text-fg-strong">What I earned</h2>
         {pay.entries.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
             Nothing yet. You earn when you deliver.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="space-y-2" aria-label="Pay list">
             {pay.entries.map((e) => (
@@ -79,9 +80,9 @@ export function RiderPayScreen({ payPromise }: { payPromise: ReturnType<typeof m
       <section aria-label="What was paid to me" className="space-y-2">
         <h2 className="text-sm font-bold text-fg-strong">What was paid to me</h2>
         {pay.payouts.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
             Nothing has been paid to you yet.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="space-y-2" aria-label="Payout list">
             {pay.payouts.map((p) => (

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -38,7 +39,7 @@ function Detail({ view }: { view: View }) {
     <div className="w-full space-y-5">
       <PageHeader title={`Order ${view.number ?? ''}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={s.tone}>{s.label}</Chip>{view.version > 1 ? <span>Version {view.version}</span> : null}</span>} actions={<><Link href="/vendor/orders" className={buttonClass}>All orders</Link><a href={`/api/vendor/order-xml/${view.id}`} className={buttonClass}>Download as UBL XML</a></>} />
       <Message notice={notice} />
-      {view.cancelReason === null ? null : <p role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">This order was cancelled: {view.cancelReason}</p>}
+      {view.cancelReason === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">This order was cancelled: {view.cancelReason}</LiveRegion>}
       {view.status === 'sent' ? (
         <section className={`${cardClass} space-y-2`} aria-label="Confirm">
           <p className="text-sm text-fg">{view.version > 1 ? 'This order was changed. Read what changed below, then confirm again.' : 'Read the order, then confirm that you accept it.'}</p>

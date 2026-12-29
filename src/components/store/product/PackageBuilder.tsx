@@ -239,7 +239,7 @@ export function PackageBuilder({ productName, builder, initial, money, onSubmit,
           <p className="text-sm text-fg-muted" data-testid="package-reason">{reason}</p>
         )}
       </div>
-      <p className="sr-only" role="status">{announce}</p>
+      <Tell kind="info" title={announce} />
       <Tell kind="error" title={problem} />
 
       <div className={`grid grid-cols-1 gap-2 ${buyLabel === undefined || quoteOnly ? '' : 'min-[420px]:grid-cols-2'}`}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useMemo, useState } from 'react';
 import { changeRgnLinesAction, importRgnRowsAction, rgnLinesAction, saveRgnLinesAction, scanRgnAction } from '@/server/domains/vendors/rgn-actions';
 import type { RgnLineRow } from '@/server/domains/vendors/rgn-lines-service';
@@ -95,7 +96,7 @@ export function RgnLinesClient({ ctx }: { ctx: LinesContext }) {
       adders={() => (ctx.editable ? (
         <div className="space-y-1">
           <ScanBox label="Scan what arrived" onHit={(hit) => { void scanned(hit.productId, hit.qtyPerBase, hit.name); return null; }} />
-          {scanNote === null ? null : <p role="status" className="text-sm text-fg">{scanNote}</p>}
+          {scanNote === null ? null : <Tell kind="info" title={scanNote} />}
         </div>
       ) : null)}
       bulk={(reach: Selector, label, run) => (

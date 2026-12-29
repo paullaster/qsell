@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense, use } from 'react';
 import type { PublicProduct } from '@/types/index';
 import type { ShopBuilder } from '@/server/domains/pricing/package-shop-service';
@@ -14,7 +15,7 @@ function Choice({ product, builder, initialUnitId }: { product: PublicProduct; b
   // An ordinary product keeps its ordinary purchase panel.
   if (found === null) return <ProductPurchase product={product} initialUnitId={initialUnitId} />;
   if (!found.offered) {
-    return <p role="status" className="rounded-xl border border-line bg-surface p-4 text-sm font-medium text-fg-muted">{product.name} is not available right now. Please check back soon.</p>;
+    return <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface p-4 text-sm font-medium text-fg-muted">{product.name} is not available right now. Please check back soon.</LiveRegion>;
   }
   const cartAllowed = allowsCart(found.package.orderMode);
   return (

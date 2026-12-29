@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
@@ -52,9 +53,7 @@ export function WishlistScreen() {
         ) : null}
       </header>
       {failed ? (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-          Your saved products could not be loaded. Please try again.
-        </p>
+        <Tell kind="error" title="Your saved products could not be loaded. Please try again." />
       ) : null}
       {products === null && !failed ? (
         <p className="text-sm text-fg-muted" aria-busy="true">

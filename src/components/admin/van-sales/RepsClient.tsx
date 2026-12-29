@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
@@ -76,15 +77,15 @@ function Body({ first }: { first: RepsPage }) {
         </div>
       </div>
 
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       <ul className="space-y-3" aria-label="Sales reps">
         {list.rows.map((r) => <RepRow key={r.id} rep={r} canManage={first.canManage} onDone={done} onError={(t) => setNotice({ kind: 'error', text: t })} />)}
       </ul>
       {list.phase === 'idle' && list.rows.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
           {query === '' && status === 'active' ? 'No sales rep yet. Add a member of staff to let them sell from a van or take orders on a route.' : 'No sales rep matches that.'}
-        </p>
+        </LiveRegion>
       ) : null}
       {list.cursor !== null ? <button type="button" className={buttonClass} onClick={list.loadMore} disabled={list.phase === 'more'}>{list.phase === 'more' ? 'Loading…' : 'Show more'}</button> : null}
     </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { useDate } from '@/components/business-time';
@@ -239,19 +241,17 @@ export function QuoteSearchPicker({
             ))}
           </ul>
           {hits === null && !failed && (
-            <p role="status" className="p-4 text-sm text-fg-muted">
+            <LiveRegion as="p" kind="status" className="p-4 text-sm text-fg-muted">
               Looking…
-            </p>
+            </LiveRegion>
           )}
           {failed && (
-            <p role="alert" className="p-4 text-sm text-red-700">
-              Could not search quotes. Try again.
-            </p>
+            <Tell kind="error" title="Could not search quotes. Try again." />
           )}
           {hits?.length === 0 && (
-            <p role="status" className="p-4 text-sm text-fg-muted">
+            <LiveRegion as="p" kind="status" className="p-4 text-sm text-fg-muted">
               No quote matches. Search by number, customer name or email, or change the status.
-            </p>
+            </LiveRegion>
           )}
           {hits && hits.length >= 20 && (
             <p className="border-t border-line p-2 text-xs text-fg-muted">

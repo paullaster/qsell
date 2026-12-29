@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect } from 'react';
 import Link from 'next/link';
@@ -39,9 +40,9 @@ function Home({ data }: { data: Extract<Awaited<ReturnType<typeof myRunsAction>>
         <p className="text-sm text-fg-muted">Your runs are below.</p>
       </div>
       {Number(held) > 0 ? (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           You are holding <strong>KSh {held}</strong> in cash collected at doors. Hand it in to the shop.
-        </p>
+        </LiveRegion>
       ) : null}
       <AlertsToggle
         title="Alerts"
@@ -67,9 +68,9 @@ function RunList({ title, runs, empty }: { title: string; runs: RiderRunItem[]; 
     <section aria-label={title} className="space-y-2">
       <h2 className="text-sm font-bold text-fg-strong">{title}</h2>
       {runs.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
           {empty}
-        </p>
+        </LiveRegion>
       ) : (
         <ul className="space-y-2">
           {runs.map((r) => (

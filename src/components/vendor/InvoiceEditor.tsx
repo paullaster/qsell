@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -191,10 +192,10 @@ export function InvoiceEditor({ view, ops, mode }: { view: EditorView; ops: Invo
       />
       <Message notice={notice} />
       <p className="text-sm text-fg">{staff ? 'Write down what the vendor’s own invoice says. When you record it, it goes to the queue as Submitted, and another person picks it up, links the goods and checks it.' : view.stateWords}</p>
-      {!staff && view.recordedByStaff ? <p role="status" className="text-sm text-fg-muted">Our team recorded this invoice for you from the one you sent. It cannot be changed or taken back here; ask us if something is wrong.</p> : null}
-      {view.returnReason === null ? null : <section role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg"><p className="font-semibold">We sent this back: {view.returnReason.label}</p><p className="whitespace-pre-line">{view.returnReason.note}</p></section>}
-      {view.rejectReason === null ? null : <section role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg"><p className="font-semibold">We cannot accept this invoice: {view.rejectReason.label}</p>{view.rejectReason.note === '' ? null : <p className="whitespace-pre-line">{view.rejectReason.note}</p>}</section>}
-      {messages.length > 0 ? <ul role="alert" className="list-disc space-y-1 rounded-lg border border-red-500/30 bg-red-500/10 p-3 pl-7 text-sm text-fg">{messages.map((m, i) => <li key={`${m}-${String(i)}`}>{m}</li>)}</ul> : null}
+      {!staff && view.recordedByStaff ? <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Our team recorded this invoice for you from the one you sent. It cannot be changed or taken back here; ask us if something is wrong.</LiveRegion> : null}
+      {view.returnReason === null ? null : <LiveRegion as="section" kind="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg"><p className="font-semibold">We sent this back: {view.returnReason.label}</p><p className="whitespace-pre-line">{view.returnReason.note}</p></LiveRegion>}
+      {view.rejectReason === null ? null : <LiveRegion as="section" kind="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg"><p className="font-semibold">We cannot accept this invoice: {view.rejectReason.label}</p>{view.rejectReason.note === '' ? null : <p className="whitespace-pre-line">{view.rejectReason.note}</p>}</LiveRegion>}
+      {messages.length > 0 ? <LiveRegion as="ul" kind="alert" className="list-disc space-y-1 rounded-lg border border-red-500/30 bg-red-500/10 p-3 pl-7 text-sm text-fg">{messages.map((m, i) => <li key={`${m}-${String(i)}`}>{m}</li>)}</LiveRegion> : null}
 
       {editor ? (
         <form className="space-y-5" aria-label="Invoice" onSubmit={(e) => e.preventDefault()}>
@@ -210,7 +211,7 @@ export function InvoiceEditor({ view, ops, mode }: { view: EditorView; ops: Invo
               <h2 className="text-sm font-bold text-fg-strong">What you are charging for</h2>
               {totals}
             </div>
-            {err('lines') === '' ? null : <p role="alert" className="text-xs text-red-600">{err('lines')}</p>}
+            {err('lines') === '' ? null : <LiveRegion as="p" kind="alert" className="text-xs text-red-600">{err('lines')}</LiveRegion>}
             {lines}
           </section>
 

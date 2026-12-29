@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { savedStatementFormatAction, searchStatementColumnsAction } from '@/server/domains/finance/bank-statement-actions';
@@ -187,23 +189,23 @@ export function StatementImportPanel({ bankAccountId, onClose }: { bankAccountId
       {info === null ? null : <div className="flex flex-wrap gap-2"><button type="button" className={buttonClass} disabled={busy || !ready} onClick={() => void check()}>Check the file</button></div>}
 
       {preview === null ? null : (
-        <div className="space-y-2 rounded-lg border border-line p-3 text-sm" role="status" aria-live="polite">
+        <LiveRegion as="div" className="space-y-2 rounded-lg border border-line p-3 text-sm" kind="status" aria-live="polite">
           {preview.errorCount > 0 ? (
-            <div role="alert" className="space-y-1 text-red-700">
+            <LiveRegion as="div" kind="alert" className="space-y-1 text-red-700">
               <p className="font-bold">The file cannot be imported yet ({preview.errorCount} problem{preview.errorCount === 1 ? '' : 's'}):</p>
               <ul className="list-disc pl-5 text-xs">{withKeys(preview.errors, 'e').map(({ key, item }) => <li key={key}>{item.message}</li>)}</ul>
-            </div>
+            </LiveRegion>
           ) : (
             <>
               <p><b>{preview.newCount}</b> new line{preview.newCount === 1 ? '' : 's'} from {preview.dateFrom} to {preview.dateTo}. Money in {money(preview.totalIn)}, money out {money(preview.totalOut)}.</p>
               {preview.duplicateCount > 0 ? <p className="text-xs text-fg-muted">{preview.duplicateCount} line{preview.duplicateCount === 1 ? '' : 's'} already imported before will be left out.</p> : null}
               {preview.opening !== null && preview.closing !== null ? <p className="text-xs text-fg-muted">The bank&apos;s balance goes from {money(preview.opening)} to {money(preview.closing)}.</p> : null}
-              {preview.balanceBreaks.length > 0 ? <p role="alert" className="text-xs font-semibold text-amber-700">The running balance does not follow from the amounts at {preview.balanceBreaks.length} row{preview.balanceBreaks.length === 1 ? '' : 's'} (first: line {preview.balanceBreaks[0]}). Check that the right columns are chosen.</p> : null}
+              {preview.balanceBreaks.length > 0 ? <Tell kind="warning" title={`The running balance does not follow from the amounts at ${preview.balanceBreaks.length} row${preview.balanceBreaks.length === 1 ? '' : 's'} (first: line ${String(preview.balanceBreaks[0] ?? '')}). Check that the right columns are chosen.`} /> : null}
               <ul className="space-y-1 text-xs">{withKeys(preview.first, 'l').map(({ key, item: l }) => <li key={key}>{l.date} · {lineLabel(l.description, l.reference)} · <b className={Number(l.amount) < 0 ? 'text-red-700' : 'text-green-700'}>{money(l.amount)}</b></li>)}</ul>
               <button type="button" className={primaryClass} disabled={busy || preview.newCount === 0} onClick={() => void doImport()}>Import {preview.newCount} line{preview.newCount === 1 ? '' : 's'}</button>
             </>
           )}
-        </div>
+        </LiveRegion>
       )}
     </section>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { DocumentLines } from '@/components/ui/DocumentLines';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -122,9 +123,9 @@ function Detail({ view }: { view: View }) {
       <PageHeader title={`Credit note ${view.vendorCreditNo}`} intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={state.tone}>{state.label}</Chip>{view.number === null ? null : <span>Our number {view.number}</span>}<span>For invoice {view.invoiceNo}</span>{view.revision > 1 ? <span>Version {view.revision}</span> : null}</span>} actions={<Link href="/vendor/credits" className={buttonClass}>All credit notes</Link>} />
       <Message notice={notice} />
       <p className="text-sm text-fg">{view.stateWords}</p>
-      {view.returnReason === null ? null : <section role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg"><p className="font-semibold">We sent this back: {view.returnReason.label}</p><p className="whitespace-pre-line">{view.returnReason.note}</p></section>}
-      {view.rejectReason === null ? null : <section role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg"><p className="font-semibold">We cannot accept this credit note: {view.rejectReason.label}</p>{view.rejectReason.note === '' ? null : <p className="whitespace-pre-line">{view.rejectReason.note}</p>}</section>}
-      {messages.length > 0 ? <ul role="alert" className="list-disc space-y-1 rounded-lg border border-red-500/30 bg-red-500/10 p-3 pl-7 text-sm text-fg">{messages.map((m, i) => <li key={`${m}-${String(i)}`}>{m}</li>)}</ul> : null}
+      {view.returnReason === null ? null : <LiveRegion as="section" kind="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg"><p className="font-semibold">We sent this back: {view.returnReason.label}</p><p className="whitespace-pre-line">{view.returnReason.note}</p></LiveRegion>}
+      {view.rejectReason === null ? null : <LiveRegion as="section" kind="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg"><p className="font-semibold">We cannot accept this credit note: {view.rejectReason.label}</p>{view.rejectReason.note === '' ? null : <p className="whitespace-pre-line">{view.rejectReason.note}</p>}</LiveRegion>}
+      {messages.length > 0 ? <LiveRegion as="ul" kind="alert" className="list-disc space-y-1 rounded-lg border border-red-500/30 bg-red-500/10 p-3 pl-7 text-sm text-fg">{messages.map((m, i) => <li key={`${m}-${String(i)}`}>{m}</li>)}</LiveRegion> : null}
 
       {editor ? (
         <form className="space-y-5" aria-label="Credit note" onSubmit={(e) => e.preventDefault()}>

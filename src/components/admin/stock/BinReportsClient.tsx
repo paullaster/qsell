@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { binReportAction, binReportCsvAction } from '@/server/domains/stock/bin-actions';
 import type { BinReport } from '@/server/domains/stock/bin-reports';
@@ -164,7 +165,7 @@ function ReportTable({ report }: { report: BinReport }) {
           </div>
         )}
       </div>
-      {report.truncated ? <p role="status" className="text-sm text-amber-700">Only the first rows are shown. Narrow the report, or download the spreadsheet for more.</p> : null}
+      {report.truncated ? <LiveRegion as="p" kind="status" className="text-sm text-amber-700">Only the first rows are shown. Narrow the report, or download the spreadsheet for more.</LiveRegion> : null}
       {report.notes.map((n) => <p key={n} className="text-xs text-fg-muted">{n}</p>)}
     </section>
   );

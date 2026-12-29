@@ -66,7 +66,7 @@ export function VendorInvitationAcceptClient({ token }: { token: string }) {
   if (view === 'invalid') return (
     <section className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-6">
       <h1 className="text-xl font-bold text-fg-strong">Invitation unavailable</h1>
-      <p role="alert" className="text-sm text-fg-muted">{error ?? 'This invitation is invalid or expired. Ask the buyer to send a fresh invitation.'}</p>
+      <Tell kind="error" title={error ?? 'This invitation is invalid or expired. Ask the buyer to send a fresh invitation.'} />
       <Link href="/vendor/login" className={buttonClass}>Go to vendor sign in</Link>
     </section>
   );

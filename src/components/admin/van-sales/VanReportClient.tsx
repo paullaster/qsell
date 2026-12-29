@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { vanReportAction, vanReportCsvAction } from '@/server/domains/van-sales/actions';
@@ -60,7 +61,7 @@ function Body({ first }: { first: VanReport }) {
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy}>{busy ? 'Working…' : 'Show'}</button>
       </form>
       <Message notice={notice} />
-      {report.truncated ? <p role="status" className="text-sm text-amber-700">The period has more days than one report holds, so the latest are left out. Choose a shorter period.</p> : null}
+      {report.truncated ? <LiveRegion as="p" kind="status" className="text-sm text-amber-700">The period has more days than one report holds, so the latest are left out. Choose a shorter period.</LiveRegion> : null}
       {report.rows.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted" data-testid="report-empty">No van went out in this period.</p>
       ) : (

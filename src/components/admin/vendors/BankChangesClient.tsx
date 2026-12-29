@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { vendorCardHref } from '@/lib/vendor-back';
 import { use, useId, useState } from 'react';
@@ -78,7 +79,7 @@ function ChangeCard({ row, page }: { row: Row; page: Page }) {
         {row.effectiveFrom === null ? null : <div><dt className="text-xs text-fg-muted">In use from</dt><dd>{new Date(row.effectiveFrom).toLocaleDateString()}</dd></div>}
         {row.callbackNote === null ? null : <div className="sm:col-span-2"><dt className="text-xs text-fg-muted">Call-back</dt><dd>{row.callbackNote}</dd></div>}
       </dl>
-      {row.sameAccountOnOtherVendors > 0 ? <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-sm text-fg"><span className="font-semibold">Warning:</span> this account number is already held by {row.sameAccountOnOtherVendors === 1 ? 'another vendor' : `${String(row.sameAccountOnOtherVendors)} other vendors`}. Check before approving.</p> : null}
+      {row.sameAccountOnOtherVendors > 0 ? <LiveRegion as="p" kind="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-2 text-sm text-fg"><span className="font-semibold">Warning:</span> this account number is already held by {row.sameAccountOnOtherVendors === 1 ? 'another vendor' : `${String(row.sameAccountOnOtherVendors)} other vendors`}. Check before approving.</LiveRegion> : null}
       {row.evidenceFileId !== null && page.can.viewDocuments ? <p className="text-sm"><a href={`/api/admin/vendors/files/${row.evidenceFileId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 hover:underline">Open the bank letter</a></p> : null}
       <Message notice={notice} />
       {mode === null ? (

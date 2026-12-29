@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -120,7 +121,7 @@ function Detail({ view }: { view: View }) {
               {rows.map((r, i) => (
                 <fieldset key={r.k} className="grid grid-cols-1 gap-3 rounded-lg border border-line p-3 sm:grid-cols-3" disabled={!canWrite}>
                   <legend className="px-1 text-sm font-semibold text-fg-strong">{r.isAlternative ? 'Alternative: ' : `${String(i + 1)}. `}{lineName(r.rfqLineId)}</legend>
-                  {p(r, 'line') === undefined ? null : <p role="alert" className="text-sm text-red-600 sm:col-span-3">{p(r, 'line')}</p>}
+                  {p(r, 'line') === undefined ? null : <LiveRegion as="p" kind="alert" className="text-sm text-red-600 sm:col-span-3">{p(r, 'line')}</LiveRegion>}
                   <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg sm:col-span-3"><input type="checkbox" className="h-5 w-5" checked={r.noBid} onChange={(e) => patch(r.k, { noBid: e.target.checked })} />Not bidding on this line</label>
                   {r.noBid ? null : (
                     <>
@@ -130,7 +131,7 @@ function Detail({ view }: { view: View }) {
                       {view.taxesOffered ? (
                         <div className="space-y-1">
                           <ChoicePicker label="Tax" source="quote-taxes" choice={r.taxCategoryId === '' ? null : { id: r.taxCategoryId, label: r.taxLabel }} onChoice={(c) => patch(r.k, { taxCategoryId: c?.id ?? '', taxLabel: c?.label ?? '', taxRate: c?.meta?.rate ?? '0' })} clearable={false} placeholder="Choose the tax…" disabled={!canWrite} />
-                          {p(r, 'taxCategoryId') === undefined ? null : <p role="alert" className="text-xs text-red-700">{p(r, 'taxCategoryId')}</p>}
+                          {p(r, 'taxCategoryId') === undefined ? null : <LiveRegion as="p" kind="alert" className="text-xs text-red-700">{p(r, 'taxCategoryId')}</LiveRegion>}
                           {(() => {
                             const item = view.lines.find((l) => l.id === r.rfqLineId)?.suggestedTax ?? null;
                             return item !== null && r.taxCategoryId !== '' && r.taxCategoryId !== item.id ? <p role="note" className="text-xs text-amber-700 dark:text-amber-300">The item is set to {item.label}. Keep your choice only if it does not apply here.</p> : null;

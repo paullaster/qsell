@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
 import { runStepAction, type runAction } from '@/server/domains/delivery/run-actions';
@@ -148,9 +149,9 @@ function Screen({ initial }: { initial: RunView }) {
           </p>
         )}
         {view.stops.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             No delivery is on this run yet. Put ready deliveries on it from the dispatch board.
-          </p>
+          </LiveRegion>
         ) : (
           <ol className="divide-y divide-line">
             {view.stops.map((s, i) => (

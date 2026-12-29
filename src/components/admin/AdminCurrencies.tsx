@@ -207,7 +207,7 @@ export function AdminCurrencies({ currenciesPromise, linkPromise, onRefreshAll }
       />
 
       {note === null ? null : <Tell kind="success" title={note} />}
-      {error !== null && editing === null ? <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
+      {error !== null && editing === null ? <Tell kind="error" title={error} /> : null}
 
       {base === null ? (
         <section className={cardClass} aria-label="The company’s currency">

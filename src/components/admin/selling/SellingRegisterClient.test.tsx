@@ -142,7 +142,8 @@ describe('the sales order list, a worklist for selling', () => {
 
   it('says once what was placed, where the person came from the screen that made it', async () => {
     await show({ placed: 'placed=ORD-9&waiting=1' });
-    expect(screen.getByTestId('order-placed').textContent).toBe('Sales order ORD-9 was placed. It is waiting for approval.');
+    // With no feedback system around, the message is drawn as a plain line, so its words are what is checked.
+    expect(screen.getByText('Sales order ORD-9 was placed. It is waiting for approval.')).toBeTruthy();
   });
 
   it('says there is nothing today of the person\'s own in a sentence', async () => {

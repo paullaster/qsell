@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, type Notice } from '@/components/ui/screen-kit';
 import { preparationSheetAction } from '@/server/domains/pricing/preparation-actions';
@@ -64,8 +66,8 @@ function Body({ today, initial }: { today: string; initial: PreparationView }) {
 
       <section id="preparation-print" aria-labelledby={`${uid}-title`} className="space-y-4" data-testid="preparation-sheet">
         <h2 id={`${uid}-title`} className="text-lg font-bold text-fg-strong">{title}</h2>
-        {view.truncated ? <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">There are more orders than one sheet holds. The first ones are shown; the totals are for those only.</p> : null}
-        {sheet.groups.length === 0 ? <p className="text-sm text-fg-muted" role="status">Nothing to prepare for this day.</p> : null}
+        {view.truncated ? <Tell kind="warning" title="There are more orders than one sheet holds. The first ones are shown; the totals are for those only." /> : null}
+        {sheet.groups.length === 0 ? <LiveRegion as="p" className="text-sm text-fg-muted" kind="status">Nothing to prepare for this day.</LiveRegion> : null}
 
         {sheet.groups.length === 0 ? null : (
           <div className={`${cardClass} space-y-4`} data-testid="preparation-totals">

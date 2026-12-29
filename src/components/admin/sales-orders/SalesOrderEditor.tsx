@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import { useEffect, useId, useState } from 'react';
 import { placeSalesOrderAction, priceSalesOrderAction, salesOrderBehaviourAction, salesOrderCreditAction, salesOrderPackageBuilderAction } from '@/server/domains/selling/sales-order-actions';
@@ -113,8 +114,8 @@ function CreditCard({ credit }: { credit: CreditPosition }) {
     <div className="space-y-1 text-sm" data-testid="credit-position">
       <p className="font-medium text-fg-strong">{credit.name}: credit account on {credit.termDays} days</p>
       <p className="text-fg-muted">{credit.creditLimitDisplay === 'static' ? `Set credit limit ${money(credit.creditLimit)} · owed ${money(credit.balance)}` : `Limit ${money(credit.creditLimit)} · owed ${money(credit.balance)} · available ${money(credit.available)}`}</p>
-      {credit.blocked ? <p role="alert" className="text-red-700">This customer is blocked from buying.</p> : null}
-      {credit.overdue ? <p role="alert" className="text-amber-700">This customer has an invoice that is overdue.</p> : null}
+      {credit.blocked ? <Tell kind="error" title="This customer is blocked from buying." /> : null}
+      {credit.overdue ? <Tell kind="warning" title="This customer has an invoice that is overdue." /> : null}
     </div>
   );
 }
@@ -288,12 +289,12 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order', 
         {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Type a name or code above, or browse the catalogue.</p> : (
           <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onLot={setLot} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
-        {pricing.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="pricing-problem">{pricing.problem}</p>}
+        {pricing.problem === null ? null : <Tell kind="error" title={pricing.problem} />}
       </section>
 
       {/* The totals and the buttons stay at the foot of the screen however long the lines are. */}
       <div className={page ? 'sticky bottom-3 z-20 space-y-2 rounded-xl border border-line bg-surface-raised/95 px-4 py-3 shadow-lg backdrop-blur sm:px-5' : 'sticky bottom-0 z-20 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5'} data-testid="order-footer">
-        <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="order-problem">{problem}</p>}</div>
+        <div aria-live="polite">{problem === null ? null : <Tell kind="error" title={problem} />}</div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <OrderTotals empty={lines.length === 0} priced={shownPrices} guide={guide} reason={whyNoPrice(customer !== null, pricing.busy)} />
           <div className="flex flex-wrap items-center gap-2">

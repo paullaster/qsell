@@ -101,7 +101,7 @@ function OpenForm({ onOpened }: { onOpened: () => Promise<void> }) {
       <h2 className="text-base font-bold text-fg-strong">Open a shift</h2>
       <ChoicePicker label="Till" source="shift-registers" choice={register} onChoice={setRegister} placeholder="Choose a till…" required />
       <CashCounter label="Count the float in the drawer" onChange={setFloat} />
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="shift-problem">{problem}</p>}
+      {problem === null ? null : <Tell kind="error" title={problem} />}
       <button type="submit" className={primaryClass} disabled={busy || register === null || float === null}>{busy ? 'Opening…' : 'Open shift'}</button>
     </form>
   );
@@ -163,7 +163,7 @@ function CloseForm({ shiftId, supervisor, approval, onClosed }: { shiftId: strin
       {approval ? <p className="text-sm text-fg-muted">If the till is out by more than the company allows, the close goes to approval and the shift is held until it is decided.</p> : null}
       <CashCounter label="Count the cash in the drawer" onChange={setDeclared} />
       <Field id={`close-why-${shiftId}`} label="Reason for any difference"><input id={`close-why-${shiftId}`} className={fieldClass} value={why} maxLength={200} onChange={(e) => setWhy(e.target.value)} /></Field>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="shift-problem">{problem}</p>}
+      {problem === null ? null : <Tell kind="error" title={problem} />}
       <button type="submit" className={primaryClass} disabled={busy || declared === null}>{busy ? 'Closing…' : 'Close shift'}</button>
     </form>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { addStopAction, moveStopAction, removeStopAction, updateStopAction, type RouteScreen } from '@/server/domains/van-sales/actions';
@@ -28,7 +29,7 @@ export function StopsPanel({ screen, run }: { screen: RouteScreen; run: RouteCal
         <StopForm routeId={screen.route.id} onCancel={() => setAdding(false)} run={run} onDone={() => setAdding(false)} />
       ) : null}
       {screen.stops.length === 0 ? (
-        <p role="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No customer on this route yet. Add the first one, with the days they are visited.</p>
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No customer on this route yet. Add the first one, with the days they are visited.</LiveRegion>
       ) : (
         <ol className="space-y-2" aria-label="The round">
           {screen.stops.map((s, i) => <StopRow key={s.id} stop={s} first={i === 0} last={i === screen.stops.length - 1} screen={screen} may={may} run={run} />)}

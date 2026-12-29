@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { LookupAutocomplete } from '@/components/ui/autocomplete/LookupAutocomplete';
@@ -78,21 +80,12 @@ export function ListFooter({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-3 text-xs text-fg-muted">
-      <p role="status" aria-live="polite">
+      <LiveRegion as="p" kind="status" aria-live="polite">
         {String(shown)} {noun} shown
         {hasMore ? ', more available' : ''}
-      </p>
+      </LiveRegion>
       {error !== null && (
-        <p role="alert" className="flex items-center gap-2 text-red-700">
-          {error}
-          <button
-            type="button"
-            onClick={onRetry}
-            className="min-h-9 rounded-md border border-line-strong px-3 py-1 font-medium text-fg hover:bg-hover"
-          >
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={error} actions={[{ label: 'Try again', onSelect: onRetry }]} />
       )}
       {hasMore && (
         <button

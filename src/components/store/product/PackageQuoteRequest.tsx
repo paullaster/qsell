@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
@@ -45,13 +46,13 @@ export function PackageQuoteRequest({ productId, choice, onCancel }: { productId
 
   if (sent !== null) {
     return (
-      <div role="status" data-testid="quote-requested" className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-fg">
+      <LiveRegion as="div" kind="status" data-testid="quote-requested" className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-fg">
         <p className="flex items-center gap-2 font-semibold text-fg-strong">
           <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
           We have your request: quote {sent}
         </p>
         <p className="text-fg-muted">We will check it and send you the price. You can then accept the quote and we will prepare the order.</p>
-      </div>
+      </LiveRegion>
     );
   }
 

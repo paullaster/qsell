@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { assignConversationsAction, attachConversationAction, inboxListAction, inboxTotalsAction, makeCaseFromConversationAction, makeLeadFromConversationAction, openConversationAction, replyAction, setConversationOpenAction } from '@/server/domains/crm/inbox-actions';
@@ -142,7 +143,7 @@ function Inbox({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <BulkBar count={live.size} noun="conversation" error={null} result={null} onClear={() => setTicked(new Set())}>
         {can.reply ? (
           <>
@@ -239,7 +240,7 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
           </section>
           {can.reply ? (
             <form className="space-y-2 rounded-xl border border-line p-3" aria-label="Reply" onSubmit={(e) => { e.preventDefault(); void run(replyAction({ id, body, subject, ...(row.windowOpen || template === null ? {} : { template: { id: template.id, params: values } }) }), 'Your reply was sent.', () => { setBody(''); setTemplate(null); setValues([]); }); }}>
-              {row.optedOut ? <p role="status" className="text-sm text-red-700">This person asked for no more messages. Nothing can be sent until they ask again.</p> : null}
+              {row.optedOut ? <LiveRegion as="p" kind="status" className="text-sm text-red-700">This person asked for no more messages. Nothing can be sent until they ask again.</LiveRegion> : null}
               {row.channel === 'email' ? <Field id={`${uid}-sub`} label="Subject"><input id={`${uid}-sub`} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} autoComplete="off" placeholder={row.subject ?? ''} /></Field> : null}
               {row.windowOpen ? (
                 <ChoicePicker label="Put an article in the reply" source="crm-articles" choice={article} onChoice={(c) => { setArticle(null); if (c !== null) setBody((b) => `${b}${b === '' ? '' : '\n\n'}${c.meta?.audience === 'public' ? `${c.label}: ${window.location.origin}/help/articles/${c.meta.slug ?? ''}` : (c.meta?.body ?? c.label)}`); }} placeholder="Search the help articles" clearable />

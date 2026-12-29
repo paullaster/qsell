@@ -109,7 +109,7 @@ export function StockTasksClient({ canManage }: { canManage: Promise<boolean> })
       </section>
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
 

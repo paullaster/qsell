@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useBusinessTimeZone, useWhen } from '@/components/business-time';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
@@ -53,9 +54,9 @@ function Screen({ initial }: { initial: Data }) {
         turnOn={turnOnLateAlertsAction}
         turnOff={turnOffLateAlertsAction}
       />
-      <p role="status" className="text-sm text-fg-muted">
+      <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
         {data.late.length === 0 ? 'Nothing is late or at risk.' : `${String(lateCount)} late, ${String(data.late.length - lateCount)} at risk.`}
-      </p>
+      </LiveRegion>
       <ul className="space-y-3" aria-label="Late delivery list">
         {data.late.map((d) => (
           <LateCard key={d.deliveryId} item={d} onDone={(t) => void reload(t)} onError={(t) => setNotice({ kind: 'error', text: t })} />

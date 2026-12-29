@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -80,11 +81,11 @@ function RefundFilesView({ files, candidates }: { files: Files; candidates: Cand
               </fieldset>
               <p className="text-sm" aria-live="polite"><strong>{picked.size}</strong> chosen · total <strong>{pickedTotal(rows, picked)}</strong></p>
               {mine.length > 0 ? (
-                <p role="alert" className="text-sm text-red-700">
+                <LiveRegion as="p" kind="alert" className="text-sm text-red-700">
                   You approved {mine.length === 1 ? 'one of these' : `${String(mine.length)} of these`}, so another person sends {mine.length === 1 ? 'it' : 'them'} to the bank. Untick {mine.length === 1 ? 'it' : 'them'}, or turn that rule off under <Link href={SEPARATION_PLACES.receivables.href} className="font-semibold underline">{SEPARATION_PLACES.receivables.words}</Link>, or set up who sends them under <Link href={WORKFLOWS_PLACE.href} className="font-semibold underline">{WORKFLOWS_PLACE.words}</Link>.
-                </p>
+                </LiveRegion>
               ) : null}
-              {waiting.length > 0 ? <p role="status" className="text-sm text-fg-muted">{waiting.length === 1 ? 'One of these is' : `${String(waiting.length)} of these are`} waiting for the approvers in the Approvals inbox. Untick {waiting.length === 1 ? 'it' : 'them'} until they agree.</p> : null}
+              {waiting.length > 0 ? <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{waiting.length === 1 ? 'One of these is' : `${String(waiting.length)} of these are`} waiting for the approvers in the Approvals inbox. Untick {waiting.length === 1 ? 'it' : 'them'} until they agree.</LiveRegion> : null}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <ChoicePicker label="Pay from" source="refund-file-methods" choice={method} onChoice={setMethod} clearable={false} required placeholder="Choose the bank…" />
                 <ChoicePicker label="File format" source="refund-file-formats" choice={format} onChoice={setFormat} clearable={false} required />

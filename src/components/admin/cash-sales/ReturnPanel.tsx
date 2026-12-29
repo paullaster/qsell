@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import { useEffect, useState } from 'react';
 import { finishReturnAction, returnableSaleAction, returnSaleAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
@@ -85,7 +86,7 @@ export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; 
   if (loadError !== null) {
     return (
       <section className={`${cardClass} space-y-2`} aria-label="Return goods" data-testid="return-panel">
-        <p role="alert" className="text-sm text-fg-muted" data-testid="return-load-error">{loadError}</p>
+        <Tell kind="error" title={loadError} />
         <button type="button" className={buttonClass} onClick={onClose}>Close</button>
       </section>
     );
@@ -129,7 +130,7 @@ export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; 
       {kind === 'mobile_money' ? <Field id="return-phone" label="M-Pesa number the refund goes to"><input id="return-phone" type="tel" className={fieldClass} value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} /></Field> : null}
       {kind === 'cash' ? <Field id="return-recipient" label="Who takes the cash" hint={`Left empty it is ${sale.customerName}.`}><input id="return-recipient" className={fieldClass} value={recipient} maxLength={80} onChange={(e) => setRecipient(e.target.value)} /></Field> : null}
       <p className="text-lg font-semibold text-fg-strong" data-testid="return-total">To refund: {money(total)}</p>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="return-problem">{problem}</p>}
+      {problem === null ? null : <Tell kind="error" title={problem} />}
       <div className="flex flex-wrap gap-2">
         {unfinished === null ? <button type="submit" className={primaryClass} disabled={busy || lines.length === 0 || reason === null || method === null}>{busy ? 'Working…' : 'Return and refund'}</button> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void retry()}>{busy ? 'Working…' : 'Finish return'}</button>}
         <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button>

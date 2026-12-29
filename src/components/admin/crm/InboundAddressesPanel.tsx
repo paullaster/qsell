@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useEffect, useState } from 'react';
 import { createInboundAddressAction, inboundAddressesAction, setInboundAddressActiveAction } from '@/server/domains/crm/inbox-actions';
 import { Chip, LoadFailed, Message, attempt, buttonClass, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -41,10 +42,10 @@ function Panel({ initial }: { initial: Loaded }) {
       <p className="text-sm text-fg-muted">Give your SMS or mail provider this address to post incoming messages to. It holds a secret, shown once. Making a new one stops the old one working. Texts go out through the default connection in SMS Providers.</p>
       <Message notice={notice} />
       {fresh === null ? null : (
-        <div role="status" className="space-y-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm">
+        <LiveRegion as="div" kind="status" className="space-y-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm">
           <p>The address for {INBOX_CHANNELS[fresh.channel]}. Copy it now: it is not shown again.</p>
           <p className="break-all font-mono text-xs">{fresh.url}</p>
-        </div>
+        </LiveRegion>
       )}
       <ul className="space-y-1.5">
         {POSTED_CHANNELS.map((c) => {

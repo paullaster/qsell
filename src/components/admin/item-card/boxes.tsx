@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { Suspense, use, type ReactNode } from 'react';
 import {
@@ -35,11 +36,11 @@ export function Box({ title, note, children, id }: { title: string; note?: strin
       <div className="mt-3">
         <Suspense
           fallback={
-            <div role="status" aria-busy="true" className="space-y-2">
+            <LiveRegion as="div" kind="status" aria-busy="true" className="space-y-2">
               <span className="sr-only">Loading {title.toLowerCase()}…</span>
               <div className="h-4 w-2/3 animate-pulse rounded bg-surface-sunken" />
               <div className="h-4 w-1/2 animate-pulse rounded bg-surface-sunken" />
-            </div>
+            </LiveRegion>
           }
         >
           {children}

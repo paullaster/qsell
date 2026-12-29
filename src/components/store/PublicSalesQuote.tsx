@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { useState } from 'react';
@@ -260,11 +261,11 @@ function QuoteOutcome({ outcome, quote }: { outcome: Outcome; quote: SharedQuote
   const w = words[outcome];
   return (
     <div className="space-y-5" data-testid="quote-outcome">
-      <div className={`rounded-xl border p-5 ${w.tone}`} role="status">
+      <LiveRegion as="div" className={`rounded-xl border p-5 ${w.tone}`} kind="status">
         <Icon className="mb-2 h-7 w-7" aria-hidden />
         <h2 className="text-lg font-semibold">{w.title}</h2>
         <p className="mt-1 text-sm">{w.body}</p>
-      </div>
+      </LiveRegion>
       {outcome === 'accepted' || outcome === 'rejected' ? (
         <dl className="grid gap-3 rounded-xl border border-line bg-surface-raised p-4 text-sm sm:grid-cols-3">
           <div><dt className="text-fg-muted">Quotation</dt><dd className="font-semibold text-fg-strong">{quote.quoteNumber}</dd></div>

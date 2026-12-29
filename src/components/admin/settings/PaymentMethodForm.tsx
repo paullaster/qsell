@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { PostingGroupChoice, createdId, placeNewInGroup } from '@/components/admin/finance/PostingGroupChoice';
 import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
@@ -118,7 +119,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
             <input type="checkbox" checked={channels.includes(c)} onChange={(e) => setChannels(cleanChannels(e.target.checked ? [...channels, c] : channels.filter((x) => x !== c)))} /> {PAYMENT_CHANNEL_LABELS[c]}
           </label>
         ))}
-        {channels.length === 0 ? <p role="alert" className="text-xs text-red-700">Choose at least one place.</p> : null}
+        {channels.length === 0 ? <Tell kind="error" title="Choose at least one place." /> : null}
       </fieldset>
       <fieldset className="space-y-1">
         <legend className="text-xs font-bold uppercase text-fg-muted">Paying out</legend>

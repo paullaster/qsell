@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import type { PriceTrace } from '@/server/domains/pricing/domain/types';
 import { Chip } from '../approvals/shared';
 
@@ -28,16 +29,16 @@ export function PriceTraceView({
         ))}
       </ol>
       {trace.belowFloor ? (
-        <p
-          role="status"
+        <LiveRegion as="p"
+          kind="status"
           className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-700"
         >
           This price is below the floor set for it ({trace.floorPrice}).
-        </p>
+        </LiveRegion>
       ) : null}
       {trace.discounts && trace.discounts.applied.length > 0 ? (
-        <div
-          role="status"
+        <LiveRegion as="div"
+          kind="status"
           className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-xs text-emerald-800"
         >
           <p className="font-semibold">
@@ -57,11 +58,11 @@ export function PriceTraceView({
               floor.
             </p>
           ) : null}
-        </div>
+        </LiveRegion>
       ) : null}
       {trace.guard && (trace.guard.floorNet != null || trace.guard.overridePercent > 0) ? (
-        <div
-          role="status"
+        <LiveRegion as="div"
+          kind="status"
           className={`rounded-lg border p-2 text-xs ${
             trace.guard.belowFloor || trace.guard.overOverrideLimit
               ? 'border-amber-500/30 bg-amber-500/10 text-amber-800'
@@ -84,7 +85,7 @@ export function PriceTraceView({
                 : '.'}
             </p>
           ) : null}
-        </div>
+        </LiveRegion>
       ) : null}
       {showCandidates && trace.candidates.length > 0 ? (
         <div className="overflow-x-auto">

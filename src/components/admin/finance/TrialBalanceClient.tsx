@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import { trialBalanceAction } from '@/server/domains/finance/actions';
 import { Field, LoadFailed, Message, PageHeader, cardClass, fieldClass, money, primaryClass, type Notice, attempt } from './ui';
@@ -47,9 +48,9 @@ function TrialBalanceView({ initial, from: f0, to: t0 }: { initial: Result; from
         <div className="flex items-end"><button type="submit" disabled={busy} className={primaryClass}>{busy ? 'Working…' : 'Show'}</button></div>
       </form>
       <Message notice={notice} />
-      <p role="status" className={`text-sm font-semibold ${balanced ? 'text-emerald-700' : 'text-red-700'}`}>
+      <LiveRegion as="p" kind="status" className={`text-sm font-semibold ${balanced ? 'text-emerald-700' : 'text-red-700'}`}>
         {balanced ? `In balance: ${money(data.totalDebit)} debits and credits.` : `Out of balance: debits ${money(data.totalDebit)}, credits ${money(data.totalCredit)}.`}
-      </p>
+      </LiveRegion>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[52rem] text-left text-sm">
           <caption className="sr-only">Trial balance</caption>
