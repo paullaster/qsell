@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { approvalRequests, pettyCashVouchers, supplierInvoices, purchaseOrderAmendments, purchaseOrders, stockDocuments, vendorAdvancePayments, vendorPaymentVouchers } from '@/server/db/drizzle/schema';
+import { approvalRequests, pettyCashVouchers, supplierInvoices, vendorPaymentBatches, purchaseOrderAmendments, purchaseOrders, stockDocuments, vendorAdvancePayments, vendorPaymentVouchers } from '@/server/db/drizzle/schema';
 import { ApprovalError } from '@/server/kernel/approvals/engine';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import { standingByKind, type StepStanding } from './step-approval';
@@ -24,7 +24,7 @@ interface Recallable {
   handlerReverts: boolean;
 }
 
-export type RecallKey = 'supplier_invoice' | 'sales_order' | 'sales_quote' | 'refund' | 'credit_adjustment' | 'purchase_order' | 'vendor_payment' | 'petty_cash_voucher' | 'vendor_advance' | 'po_amendment' | 'stock_transfer' | 'stock_count';
+export type RecallKey = 'payment_run' | 'supplier_invoice' | 'sales_order' | 'sales_quote' | 'refund' | 'credit_adjustment' | 'purchase_order' | 'vendor_payment' | 'petty_cash_voucher' | 'vendor_advance' | 'po_amendment' | 'stock_transfer' | 'stock_count';
 
 const services = async () => (await import('@/server/di/container')).getContainer();
 
@@ -45,6 +45,17 @@ const heldByWorkflow = (kind: string, noun: string): Recallable => ({
 });
 
 const REGISTRY: Record<RecallKey, Recallable> = {
+  payment_run: {
+    // The run itself is approved voucher by voucher; its own state has no request, so the approval module finds nothing to close here and the run puts itself back, closing each voucher's request.
+    kind: 'vendor_payment_run_approval',
+    noun: 'payment run',
+    read: async (tx, companyId, id) => {
+      const [r] = await tx.select({ status: vendorPaymentBatches.status, sender: vendorPaymentBatches.createdBy, company: vendorPaymentBatches.companyId }).from(vendorPaymentBatches).where(eq(vendorPaymentBatches.id, id)).for('update');
+      return r?.company === companyId ? { waiting: r.status === 'pending_approval', sender: r.sender } : null;
+    },
+    back: async (tx, id, ctx) => await (await services()).paymentRuns.recallIn(tx, ctx, id),
+    handlerReverts: false,
+  },
   supplier_invoice: {
     kind: 'vendor_invoice',
     noun: 'supplier invoice',

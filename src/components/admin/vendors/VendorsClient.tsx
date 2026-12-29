@@ -317,6 +317,7 @@ function VendorsView({ first }: { first: First }) {
         moreBusy={list.phase === 'more'}
         rowTone={(r) => (r.block !== 'none' ? 'attention' : undefined)}
         rowTestId="vendor-row"
+        from="2xl"
       />
     </div>
   );

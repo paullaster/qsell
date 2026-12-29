@@ -86,6 +86,7 @@ export function ContractCallOff({ contractId, currency, ceiling }: { contractId:
         onMore={list.cursor === null ? undefined : list.loadMore}
         moreBusy={list.phase === 'more'}
         rowTestId="call-off-row"
+        from="2xl"
       />
       {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
       <Message notice={notice} />

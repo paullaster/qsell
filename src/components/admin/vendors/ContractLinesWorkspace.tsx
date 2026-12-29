@@ -31,7 +31,7 @@ export interface ContractLine extends LineBase {
 const num = `${fieldClass} h-11 text-right font-mono tabular-nums`;
 const headCell = 'border-b border-line bg-surface-sunken px-2 py-2.5 text-xs font-bold tracking-wider text-fg-subtle uppercase';
 const cell = 'border-b border-line px-2 py-2 align-top';
-const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
+const small = 'text-xs font-semibold text-fg-subtle 2xl:sr-only';
 
 const IMPORT_WORDS = {
   title: 'Paste or import the items covered',
@@ -112,6 +112,7 @@ export function ContractLinesWorkspace({ id, editable, refreshKey, currency }: {
       noun="item"
       refreshKey={refreshKey ?? 0}
       importWords={IMPORT_WORDS}
+      tableFrom="2xl"
       head={
         <>
           <th scope="col" className={`${headCell} text-left`}>Item</th>

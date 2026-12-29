@@ -33,15 +33,15 @@ interface Filter {
   sort: 'newest' | 'oldest' | 'code' | 'name';
 }
 const EMPTY: Filter = { query: '', module: '', trigger: '', status: '', branchId: '', unpublished: false, sort: 'newest' };
-const SORTS: Record<Filter['sort'], string> = { newest: 'Changed, newest first', oldest: 'Changed, oldest first', code: 'Code', name: 'Name' };
-const STATUS_WORDS: Record<string, string> = { enabled: 'In use', draft: 'Draft', disabled: 'Switched off', retired: 'Retired' };
+const SORTS: Record<Filter['sort'], string> = { newest: 'Newest change', oldest: 'Oldest change', code: 'Code', name: 'Name' };
+const STATUS_WORDS: Record<string, string> = { enabled: 'On', draft: 'Draft', disabled: 'Off', retired: 'Retired' };
 
 const VIEWS: { id: string; label: string; set: Partial<Filter> }[] = [
   { id: 'all', label: 'All', set: {} },
-  { id: 'enabled', label: 'In use', set: { status: 'enabled' } },
+  { id: 'enabled', label: 'On', set: { status: 'enabled' } },
   { id: 'draft', label: 'Drafts', set: { status: 'draft' } },
   { id: 'unpublished', label: 'Unpublished changes', set: { unpublished: true } },
-  { id: 'disabled', label: 'Switched off', set: { status: 'disabled' } },
+  { id: 'disabled', label: 'Off', set: { status: 'disabled' } },
   { id: 'retired', label: 'Retired', set: { status: 'retired' } },
 ];
 
@@ -199,8 +199,7 @@ function Workflows({ first }: { first: FirstPage }) {
         label="Figures for this list"
         tiles={[
           { key: 'all', title: 'Workflows', pressLabel: 'Show every workflow', onPress: () => applyView('all'), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.total)}</span> },
-          { key: 'enabled', title: 'In use', pressLabel: 'Show the workflows in use', onPress: () => applyView('enabled'), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.enabled)}</span> },
-          { key: 'draft', title: 'Drafts', pressLabel: 'Show the drafts', onPress: () => applyView('draft'), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.draft)}</span> },
+          { key: 'enabled', title: 'On', pressLabel: 'Show the workflows that are on', onPress: () => applyView('enabled'), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.enabled)}</span> },
           { key: 'unpublished', title: 'With unpublished changes', pressLabel: 'Show the workflows with unpublished changes', onPress: () => applyView('unpublished'), ...(totals !== null && totals.unpublished > 0 ? { tone: 'warn' as const } : {}), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.unpublished)}</span> },
           { key: 'nosteps', title: 'With no approver step', ...(totals !== null && totals.noSteps > 0 ? { tone: 'attention' as const } : {}), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.noSteps)}</span> },
         ]}

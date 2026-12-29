@@ -772,6 +772,23 @@ describe.skipIf(!has(url))('approvals (database)', () => {
       expect((await c.approvals.inboxPage(p.sup, {})).rows.some((r) => r.documentId === s.documentId)).toBe(false);
     });
 
+    it('says who may take a request held by a workflow back, and stops saying it once it is recalled', async () => {
+      const { recallStanding } = await import('@/server/domains/controls/recall');
+      const p = await people();
+      const scope = randomUUID();
+      await workflow(scope, [step(1, { type: 'user', userId: p.sup })]);
+      const s = submit(scope, p.clerk, 500);
+      await s.run();
+      const mine = await recallStanding(db, companyId, 'sales_order', s.documentId, p.clerk);
+      expect(mine.canRecall).toBe(true);
+      expect(mine.standing.state).toBe('waiting');
+      expect(mine.standing.waitingOn).toHaveLength(1);
+      expect((await recallStanding(db, companyId, 'sales_order', s.documentId, p.sup)).standing.decidesInInbox).toBe(true);
+      expect((await recallStanding(db, companyId, 'sales_order', s.documentId, p.sup)).canRecall).toBe(false);
+      await recall(s.documentId, p.clerk);
+      expect((await recallStanding(db, companyId, 'sales_order', s.documentId, p.clerk)).canRecall).toBe(false);
+    });
+
     it('refuses once the first approver has approved and it has moved to the next stage', async () => {
       const p = await people();
       const scope = randomUUID();
