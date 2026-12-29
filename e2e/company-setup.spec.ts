@@ -31,15 +31,18 @@ test.describe('company setup', () => {
     await form.getByLabel('Email', { exact: true }).fill('admin@localhost');
     await form.getByLabel('KRA PIN').fill('P051234567Z');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(resultIn(form, 'alert')).toContainText(/email/i);
+    // An earlier error stays until it is closed, so the one asked about is picked out by its words.
+    await expect(resultIn(form, 'alert').filter({ hasText: /email/i })).toBeVisible();
     await form.getByLabel('Email', { exact: true }).fill('sales@e2e-trading.test');
     await form.getByLabel('KRA PIN').fill('12345');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(resultIn(form, 'alert')).toContainText(/KRA PIN/);
+    // An earlier error stays until it is closed, so the one asked about is picked out by its words.
+    await expect(resultIn(form, 'alert').filter({ hasText: /KRA PIN/ })).toBeVisible();
     await form.getByLabel('KRA PIN').fill('p051234567z');
     await form.getByLabel('Website').fill('javascript:alert(1)');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(resultIn(form, 'alert')).toContainText(/http/);
+    // An earlier error stays until it is closed, so the one asked about is picked out by its words.
+    await expect(resultIn(form, 'alert').filter({ hasText: /http/ })).toBeVisible();
     await form.getByLabel('Website').fill('https://e2e-trading.test');
     await form.getByLabel('Bank name').fill('E2E Bank');
     await form.getByLabel('Account number').fill('0011223344');
@@ -67,6 +70,16 @@ test.describe('company setup', () => {
   test('the installed app is named by the company: the short name ends on a whole word, the choice reaches the manifest and the page, and clearing it brings the trading name back', async ({ page, request }) => {
     await open(page, '/admin/company/profile', 'Company profile');
     const form = page.getByRole('form', { name: 'Company profile' });
+    // A profile cannot be saved without these, and this test does not rely on another test having filled them.
+    await form.getByLabel('Legal name', { exact: true }).fill('E2E Trading Ltd');
+    await form.getByLabel('Trading name', { exact: true }).fill('E2E Trading');
+    await form.getByLabel('Street address').fill('1 Test Road');
+    await form.getByLabel('City', { exact: true }).fill('Nairobi');
+    await form.getByLabel('County / state').fill('Nairobi');
+    await form.getByLabel('Postal code').fill('00100');
+    await form.getByLabel('Country', { exact: true }).fill('Kenya');
+    await form.getByLabel('Phone (mobile)').fill('+254 711 000 111');
+    await form.getByLabel('Email', { exact: true }).fill('sales@e2e-trading.test');
     const appName = form.getByLabel('App name', { exact: true });
     const short = form.getByLabel('Name under the icon');
     await expect(short).toHaveAttribute('maxlength', '12');

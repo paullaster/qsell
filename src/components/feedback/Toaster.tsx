@@ -29,6 +29,7 @@ interface ToastProps {
 function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
   const { Icon, card, icon, label } = KIND_STYLE[item.kind];
   const reduce = useReducedMotion() === true;
+  // The card itself lets clicks through, so a message never sits over the button a person is about to press; only its own buttons answer the pointer.
   // A message on its way out is no longer announced and is not part of the page for assistive technology.
   const [present] = usePresence();
   const liveRole = item.kind === 'warning' || item.kind === 'error' ? 'alert' : 'status';
@@ -68,7 +69,7 @@ function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className={`pointer-events-auto w-full max-w-md rounded-xl border shadow-xl ${compact ? 'p-3' : 'p-4'} ${card}`}
+      className={`pointer-events-none w-full max-w-md rounded-xl border shadow-xl ${compact ? 'p-3' : 'p-4'} ${card}`}
     >
       <div className="flex items-start gap-3">
         <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${icon}`} aria-hidden />
@@ -79,14 +80,18 @@ function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
           </p>
           <p className="mt-0.5 text-sm font-semibold">{item.title}</p>
           {item.message === undefined ? null : <p className="mt-0.5 text-sm leading-relaxed opacity-90">{item.message}</p>}
-          {item.reference === undefined ? null : <CopyReference reference={item.reference} />}
+          {item.reference === undefined ? null : (
+            <span className="pointer-events-auto inline-block">
+              <CopyReference reference={item.reference} />
+            </span>
+          )}
           <ActionButtons item={item} onChoose={onChoose} />
         </div>
         <button
           type="button"
           aria-label={`Close: ${item.title}`}
           onClick={() => onClose(item.id)}
-          className="-mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-70 hover:bg-black/5 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-white/10"
+          className="pointer-events-auto -mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-70 hover:bg-black/5 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-white/10"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
