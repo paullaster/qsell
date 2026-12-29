@@ -95,7 +95,7 @@ function Screen({ initial }: { initial: Settings }) {
         <h3 className="text-sm font-bold text-fg-strong">What riders hold</h3>
         <Tell kind="error" title={balanceError} />
         {balances === null && balanceError === null ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : null}
@@ -154,7 +154,7 @@ function Screen({ initial }: { initial: Settings }) {
       <section aria-label="Hand-ins" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Hand-ins</h3>
         {handIns.phase === 'loading' ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : null}
@@ -205,7 +205,7 @@ function Screen({ initial }: { initial: Settings }) {
           </p>
         ) : null}
         {list.phase === 'loading' ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : null}

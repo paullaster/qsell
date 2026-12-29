@@ -367,9 +367,7 @@ export function TransferLines({ id, editable, from, to, moved = false, receiving
             />
             <p className="text-xs text-fg-muted">For a long list, paste it or import a spreadsheet below: one product a row, its code then the quantity.</p>
             {note === null ? null : (
-              <p role="status" className="text-sm text-fg-muted">
-                {note}
-              </p>
+              <Tell kind="success" title={note} />
             )}
           </div>
         )}

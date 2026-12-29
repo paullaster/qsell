@@ -35,7 +35,7 @@ export function RunsClient() {
         <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading runs…
         </p>
       ) : null}

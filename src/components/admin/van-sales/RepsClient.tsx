@@ -77,7 +77,7 @@ function Body({ first }: { first: RepsPage }) {
       </div>
 
       {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       <ul className="space-y-3" aria-label="Sales reps">
         {list.rows.map((r) => <RepRow key={r.id} rep={r} canManage={first.canManage} onDone={done} onError={(t) => setNotice({ kind: 'error', text: t })} />)}
       </ul>

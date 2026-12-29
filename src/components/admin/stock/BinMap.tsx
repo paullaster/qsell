@@ -141,7 +141,7 @@ export function BinMap({
 
       <Tell kind="error" title={error} />
       {state === null && error === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}

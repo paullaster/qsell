@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { crmCustomer } from './support/crm-fixture';
@@ -15,7 +16,7 @@ test.describe('CRM inbox', () => {
     const panel = page.getByRole('region', { name: 'Incoming addresses' });
     await expect(panel).toBeVisible({ timeout: 30_000 });
     await panel.getByRole('listitem').filter({ hasText: 'SMS' }).getByRole('button', { name: /Make (an|a new) address/ }).click();
-    const shown = panel.getByRole('status');
+    const shown = resultIn(panel, 'status');
     await expect(shown).toContainText('/api/crm/inbound/sms/', { timeout: 30_000 });
     const url = (await shown.locator('p.font-mono').innerText()).trim();
 
@@ -40,7 +41,7 @@ test.describe('CRM inbox', () => {
     // Writing needs no customer: the person wrote first. With no SMS provider the refusal is in plain words and the message is kept as not sent.
     await thread.getByLabel('Your reply').fill('They will be ready on Thursday.');
     await thread.getByRole('button', { name: 'Send' }).click();
-    await expect(thread.getByRole('alert').or(thread.getByText('Not sent'))).toBeVisible({ timeout: 30_000 });
+    await expect(resultIn(thread, 'alert').or(thread.getByText('Not sent'))).toBeVisible({ timeout: 30_000 });
 
     // Attach by choosing the customer; only then can a case be opened.
     const attach = thread.getByRole('form', { name: 'Attach to a customer' });

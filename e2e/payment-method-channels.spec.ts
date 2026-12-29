@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { open, clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 
 const PLACES = ['Cash sales at the till', 'Web shop checkout', 'Van sales', 'Payment at the door on delivery', 'Receipts recorded by staff'];
@@ -29,7 +30,7 @@ test.describe('where a payment method can be used', () => {
 
     // None at all is refused before it is sent.
     for (const place of PLACES) await places.getByRole('checkbox', { name: place }).uncheck();
-    await expect(places.getByRole('alert')).toContainText('Choose at least one place');
+    await expect(resultIn(places, 'alert')).toContainText('Choose at least one place');
     await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
 
     // One place taken off, saved, and found again when the form is opened afresh.

@@ -95,7 +95,7 @@ export function Toaster({ toasts, settings, onClose, onExpire, onChoose }: { toa
   const shown = visibleToasts({ toasts, dialogs: [], history: [] }, settings);
   return (
     <div
-      aria-label="Messages"
+      aria-label="Notifications"
       role="region"
       data-feedback="off"
       className={`pointer-events-none fixed z-[80] flex w-[calc(100%-1.5rem)] max-w-md flex-col gap-2 sm:w-full ${PLACE[settings.position]} ${settings.position.startsWith('top') ? 'flex-col' : 'flex-col-reverse'}`}

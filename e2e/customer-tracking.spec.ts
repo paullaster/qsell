@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 import { openOrder, placeDeliveredOrder, step } from './support/delivery-shop';
@@ -46,7 +47,7 @@ test.describe('what the customer is told and shown', () => {
       const guest = await visitor.newPage();
       try {
         await guest.goto(url);
-        await expect(guest.getByRole('status').filter({ hasText: 'Your order is on its way to you' })).toBeVisible({ timeout: 60_000 });
+        await expect(resultIn(guest, 'status').filter({ hasText: 'Your order is on its way to you' })).toBeVisible({ timeout: 60_000 });
         await expect(guest.getByText(number)).toBeVisible();
         await expect(guest.getByRole('list', { name: `Steps of ${number}` }).locator('[aria-current="step"]')).toHaveText('On its way');
         await noHorizontalScroll(guest);
@@ -81,7 +82,7 @@ test.describe('what the customer is told and shown', () => {
       const again = await later.newPage();
       try {
         await again.goto(url);
-        await expect(again.getByRole('status').filter({ hasText: 'Your order has been delivered' })).toBeVisible({ timeout: 60_000 });
+        await expect(resultIn(again, 'status').filter({ hasText: 'Your order has been delivered' })).toBeVisible({ timeout: 60_000 });
         await expect(again.getByText('Received by Mama Wanjiku')).toBeVisible();
       } finally {
         await later.close();
@@ -101,7 +102,7 @@ test.describe('what the customer is told and shown', () => {
         await third.goto(url);
         await expect(third.getByText(/could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
         await third.goto(fresh);
-        await expect(third.getByRole('status').filter({ hasText: 'Your order has been delivered' })).toBeVisible({ timeout: 60_000 });
+        await expect(resultIn(third, 'status').filter({ hasText: 'Your order has been delivered' })).toBeVisible({ timeout: 60_000 });
       } finally {
         await check.close();
       }

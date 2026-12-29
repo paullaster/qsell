@@ -39,7 +39,7 @@ export function OrderTimelinePanel({ orderId }: { orderId: string }) {
         Timeline
       </h3>
       <Tell kind="error" title={error} />
-      {error === null && view === null ? <p role="status" className="text-xs text-fg-muted">Loading the timeline…</p> : null}
+      {error === null && view === null ? <p className="text-xs text-fg-muted" aria-busy="true">Loading the timeline…</p> : null}
       {view !== null && view.events.length === 0 ? <p className="text-xs text-fg-muted">No stages are recorded for this order yet.</p> : null}
       {view !== null && view.events.length > 0 ? (
         <ol className="space-y-3">

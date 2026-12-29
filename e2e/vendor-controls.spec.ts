@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { attemptTag, makeVendor, makeVendorInvitation, signedOutPage, signInAsVendor } from './support/vendors';
@@ -64,7 +65,7 @@ test.describe('invitations', () => {
     await invite.getByLabel('Owner’s full name').fill('Test users');
     await invite.getByLabel('Owner’s email').fill(`owner-${tag}@example.test`);
     await invite.getByRole('button', { name: 'Send the invitation' }).click();
-    await expect(invite.getByRole('alert')).toContainText('Enter the invitee’s real name');
+    await expect(resultIn(invite, 'alert')).toContainText('Enter the invitee’s real name');
     await invite.getByLabel('Owner’s full name').fill('Olive Owner');
     await invite.getByRole('button', { name: 'Send the invitation' }).click();
     await expect(people.getByText(/invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });

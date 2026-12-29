@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { quantityAt, setLedger, stockedProduct } from './support/stock-fixtures';
@@ -72,8 +73,8 @@ test.describe('adjusting the stock', () => {
     await page.getByRole('radio', { name: 'Less' }).check();
     await line.getByLabel(`Quantity of ${item.name}`).fill('9');
     await pick(page, line.getByRole('combobox', { name: 'Reason' }), 'Damaged', /Damaged/);
-    await expect(line.getByRole('alert').filter({ hasText: 'cannot be taken out' })).toBeVisible({ timeout: 30_000 });
-    await expect(line.getByRole('alert')).toHaveCount(1, { timeout: 30_000 });
+    await expect(resultIn(line, 'alert').filter({ hasText: 'cannot be taken out' })).toBeVisible({ timeout: 30_000 });
+    await expect(resultIn(line, 'alert')).toHaveCount(1, { timeout: 30_000 });
     await expect(page.getByTestId('adjust-hand-in')).toBeDisabled();
     expect(quantityAt(item.name, 'MAIN')).toBe(4);
     // Leaving asks first, since there is something typed that is not saved; nothing was moved.

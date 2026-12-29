@@ -255,7 +255,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
   let body: ReactNode;
   if (!ready) {
     body = (
-      <p role="status" className="py-10 text-center text-sm text-fg-muted">
+      <p className="py-10 text-center text-sm text-fg-muted" aria-busy="true">
         Checking your cart…
       </p>
     );

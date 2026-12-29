@@ -92,7 +92,7 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
       </section>
 
       <p role="status" className="text-sm text-fg-muted">Keep the order number: you can follow this order any time from “Track my order”{sessionName === null ? '' : ' or My orders'}.</p>
-      {notice === null ? null : <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</p>}
+      {notice === null ? null : <Tell kind="info" title={notice} />}
       <Tell kind="error" title={error} />
 
       {payOnDelivery ? null : (

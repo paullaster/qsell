@@ -81,9 +81,7 @@ export function ProductEtimsPanel({ productId }: { productId: string }) {
           <Tell kind="error" title={error} />
         ) : null}
         {notice ? (
-          <p role="status" className="text-xs text-emerald-700">
-            {notice}
-          </p>
+          <Tell kind="success" title={notice} />
         ) : null}
       </div>
 

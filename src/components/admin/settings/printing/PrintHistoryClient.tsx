@@ -92,7 +92,7 @@ function Body({ first }: { first: { rows: PrintHistoryRow[]; nextCursor: string 
         </dl>
       )}
       {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading printouts…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading printouts…</p> : null}
       {empty ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted" data-testid="prints-empty">{narrowed ? 'No printouts match.' : 'Nothing has been printed yet.'}</p> : null}
       <ul className="space-y-2" aria-label="Printouts" data-testid="print-history">
         {list.rows.map((row) => (

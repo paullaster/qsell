@@ -114,9 +114,7 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
       ) : null}
       {list.phase === 'loading' && rows.length === 0 ? (
         <p
-          role="status"
-          className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted"
-        >
+          className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted" aria-busy="true">
           Loading orders…
         </p>
       ) : null}

@@ -28,7 +28,7 @@ export function UnpaidHoldPanel() {
   }, []);
 
   if (error !== null) return <LoadFailed error={error} />;
-  if (view === null) return <p role="status" className="text-sm text-fg-muted">Loading…</p>;
+  if (view === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p>;
 
   const minutes = Number(text);
   const valid = text.trim() !== '' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 10080;

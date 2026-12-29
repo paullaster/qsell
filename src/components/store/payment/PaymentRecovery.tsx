@@ -195,7 +195,7 @@ export function PaymentRecovery({ mode, orderNumber }: { mode: RecoveryMode; ord
   }
   if (options === null) {
     return (
-      <p role="status" className="text-sm text-fg-muted">
+      <p className="text-sm text-fg-muted" aria-busy="true">
         Checking your payment…
       </p>
     );

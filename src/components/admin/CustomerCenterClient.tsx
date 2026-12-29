@@ -153,7 +153,7 @@ export function CustomerCenterClient({
         <Balance title="Status" value={status} />
       </section>
 
-      {relationship === null ? null : <Suspense fallback={<p className="text-sm text-fg-muted" role="status">Loading the relationship…</p>}>{relationship}</Suspense>}
+      {relationship === null ? null : <Suspense fallback={<p className="text-sm text-fg-muted" aria-busy="true">Loading the relationship…</p>}>{relationship}</Suspense>}
 
       {statementPromise === null ? (
         <p className="rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg-muted">
@@ -166,7 +166,7 @@ export function CustomerCenterClient({
           </h3>
           <Suspense
             fallback={
-              <p className="text-sm text-fg-muted" role="status">
+              <p className="text-sm text-fg-muted" aria-busy="true">
                 Loading the statement…
               </p>
             }

@@ -110,7 +110,7 @@ function Invitation({ productId, slug }: { productId: string; slug: string }) {
   const words = { pending: 'Your review is waiting to be checked.', approved: 'Your review is published. Thank you.', rejected: `Your review was not published.${note}` }[state.status];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-fg">
-      <p role="status">{words}</p>
+      <Tell kind="success" title={words} />
       <button type="button" onClick={() => setRewrite(true)} className="min-h-11 cursor-pointer rounded-lg border border-line-strong px-4 text-sm font-semibold text-fg-strong hover:bg-hover">Write it again</button>
     </div>
   );

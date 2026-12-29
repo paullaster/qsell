@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 
@@ -37,7 +38,7 @@ test.describe('delivery at the shop checkout', () => {
       await page.getByLabel('City or town').fill('Nairobi');
       await page.getByLabel('County or region').fill('Nairobi');
       await page.getByLabel(/Estate or area/).fill('Westlands');
-      await expect(section.getByRole('status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
+      await expect(resultIn(section, 'status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
       await expect(section).toContainText('Includes');
       await expect(section).toContainText('(16%)');
       const summary = page.getByRole('complementary', { name: 'Order summary' });
@@ -49,10 +50,10 @@ test.describe('delivery at the shop checkout', () => {
       // The device's location makes it a pin, and the charge is asked again; someone else can receive it.
       await section.getByRole('button', { name: 'Use my location' }).click();
       await expect(section.getByRole('button', { name: 'Remove the pin' })).toBeVisible({ timeout: 30_000 });
-      await expect(section.getByRole('status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
+      await expect(resultIn(section, 'status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
       await section.getByLabel('Someone else will receive the order').check();
       await page.getByRole('button', { name: /^Pay / }).click();
-      await expect(page.locator('form').getByRole('alert').first()).toContainText('name and mobile number of the person who will receive');
+      await expect(resultIn(page.locator('form'), 'alert').first()).toContainText('name and mobile number of the person who will receive');
       await section.getByLabel('Their name').fill('Mama Wanjiku');
       await section.getByLabel('Their mobile number').fill('0722 111 222');
       await section.getByLabel('Note for the rider (optional)').fill('Blue gate, ask for the guard');
@@ -128,7 +129,7 @@ test.describe('delivery at the shop checkout', () => {
       await page.getByLabel('City or town').fill('Nairobi');
       await page.getByLabel('County or region').fill('Nairobi');
       await page.getByLabel(/Estate or area/).fill('Westlands');
-      await expect(section.getByRole('status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
+      await expect(resultIn(section, 'status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
 
       // The times come with the price: the earliest first, a choice is optional, and a time can be taken back.
       const times = section.getByRole('group', { name: /When would you like it/ });
@@ -183,7 +184,7 @@ test.describe('delivery at the shop checkout', () => {
       await page.getByLabel('City or town').fill('Nairobi');
       await page.getByLabel('County or region').fill('Nairobi');
       await page.getByLabel(/Estate or area/).fill('Westlands');
-      await expect(section.getByRole('status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
+      await expect(resultIn(section, 'status').filter({ hasText: `Delivery from ${branchName}` })).toContainText('348', { timeout: 30_000 });
       // The price has arrived with the times, so their absence is the setting and not a slow answer.
       await expect(section.getByRole('group', { name: /When would you like it/ })).toHaveCount(0);
       await expect(section.getByText('Looking for delivery times')).toHaveCount(0);

@@ -13,7 +13,7 @@ import { accuracyNote } from '@/lib/geo-accuracy';
 // The map is drawn only in the browser, and only for a shop whose map service has one.
 const MapPicker = dynamic(() => import('@/components/store/checkout/MapPicker').then((m) => m.MapPicker), {
   ssr: false,
-  loading: () => <div role="status" className="flex h-64 items-center justify-center rounded-xl border border-line bg-surface-raised text-sm text-fg-muted">Loading the map…</div>,
+  loading: () => <div className="flex h-64 items-center justify-center rounded-xl border border-line bg-surface-raised text-sm text-fg-muted" aria-busy="true">Loading the map…</div>,
 });
 
 const inputClass =
@@ -37,7 +37,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
   const uid = useId();
   const { money } = useStore();
   const { options, quote } = delivery;
-  if (options === null) return delivery.loaded ? null : <p role="status" className="text-sm text-fg-muted">Checking how we can deliver to you…</p>;
+  if (options === null) return delivery.loaded ? null : <p className="text-sm text-fg-muted" aria-busy="true">Checking how we can deliver to you…</p>;
   if (options.methods.length === 0) return null;
   const map = options.clientMap;
   const leaflet = map !== null && map.driver === 'leaflet' && typeof map.options.tileUrl === 'string' ? { tileUrl: map.options.tileUrl, attribution: map.options.attribution ?? '© OpenStreetMap contributors' } : null;

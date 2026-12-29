@@ -118,7 +118,7 @@ function ChartView({ first, can }: { first: FirstPage; can: Can }) {
       </div>
 
       {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
 
       {/* Phone: cards. md and up: a table. */}
       <ul className="space-y-2 md:hidden" aria-label="Accounts">

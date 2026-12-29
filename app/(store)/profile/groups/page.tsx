@@ -12,7 +12,7 @@ export default function MyGroupsPage() {
     <AccountSubpage title="My group orders" intro="Group orders you started: who has chosen, and the order once you have placed it.">
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading your group orders…
           </p>
         }

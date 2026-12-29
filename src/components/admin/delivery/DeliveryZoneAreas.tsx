@@ -121,7 +121,7 @@ export function DeliveryZoneAreas({ zoneId, zoneCode, isActive, may, onChanged }
       ) : null}
 
       {list.phase === 'loading' ? (
-        <p role="status" className="text-xs text-fg-muted">
+        <p className="text-xs text-fg-muted" aria-busy="true">
           Loading places…
         </p>
       ) : null}

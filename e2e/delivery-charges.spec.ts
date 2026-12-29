@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { estimatedRoadKm } from '../src/lib/geo';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -95,7 +96,7 @@ test.describe('delivery charges', () => {
     await sim.getByLabel('Pin longitude (optional)').fill(String(CUSTOMER_PIN.longitude));
     await sim.getByRole('button', { name: 'Work out the charge' }).click();
     const expected = Math.round((150 + 20 * km) * 100) / 100;
-    const charge = sim.getByRole('status', { name: 'The charge' });
+    const charge = resultIn(sim, 'status', { name: 'The charge' });
     await expect(charge).toContainText(money(expected), { timeout: 30_000 });
     await expect(charge).toContainText(`Per km ${tag} (${code} v1)`);
     await expect(charge).toContainText(`${String(km)} km`);
@@ -107,7 +108,7 @@ test.describe('delivery charges', () => {
     await sim.getByLabel('Pin latitude (optional)').fill('');
     await sim.getByLabel('Pin longitude (optional)').fill('');
     await sim.getByRole('button', { name: 'Work out the charge' }).click();
-    await expect(sim.getByRole('alert')).toContainText('map pin or an address that can be found on the map', { timeout: 30_000 });
+    await expect(resultIn(sim, 'alert')).toContainText('map pin or an address that can be found on the map', { timeout: 30_000 });
     await noInnerHorizontalScroll(page);
 
     // A policy in force cannot be changed; a new version can. It replaces the first only when it goes in force.

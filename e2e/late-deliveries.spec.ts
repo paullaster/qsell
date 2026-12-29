@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 import { placeDeliveredOrder } from './support/delivery-shop';
@@ -80,7 +81,7 @@ test.describe('late deliveries', () => {
     await form.getByLabel('Text the dispatchers when a delivery is at risk or late').fill('0712 345 678, +254722111222');
     await form.getByLabel('Text the supervisors when it has been late too long').fill('0733000111');
     await form.getByLabel('Also text the rider whose run holds the delivery').check();
-    await expect(form.getByRole('status')).toContainText(/No SMS provider is connected|Texts go through the connection called/);
+    await expect(resultIn(form, 'status')).toContainText(/No SMS provider is connected|Texts go through the connection called/);
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved. The Late deliveries screen uses these from now on.')).toBeVisible({ timeout: 30_000 });
     // Put back what it was so other tests are not held to these numbers.

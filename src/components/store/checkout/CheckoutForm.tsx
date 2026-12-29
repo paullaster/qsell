@@ -265,7 +265,7 @@ export function CheckoutForm({ lines, packages = [], defaultCountry, submitting,
   let paymentBody: ReactNode;
   if (providers === null) {
     paymentBody = (
-            <p role="status" className="text-sm text-fg-muted">Loading the ways to pay…</p>
+            <p className="text-sm text-fg-muted" aria-busy="true">Loading the ways to pay…</p>
     );
   } else if (enabled.length === 0 && !canPayOnAccount && !canPayOnDelivery) {
     paymentBody = (

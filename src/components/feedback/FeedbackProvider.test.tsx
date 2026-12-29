@@ -152,7 +152,7 @@ describe('history', () => {
     act(() => void now().success('Second'));
     fireEvent.click(screen.getByRole('button', { name: 'Close: First' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close: Second' }));
-    await user.click(screen.getByRole('button', { name: 'Recent messages' }));
+    await user.click(screen.getByRole('button', { name: 'Notifications' }));
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items[0]).toContain('Second');
     expect(items[1]).toContain('First');

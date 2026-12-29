@@ -44,7 +44,7 @@ export function CategoryBinsPanel({ location, may }: { location: BinLocationView
   };
 
   let body: React.ReactNode;
-  if (value === null) body = <p role="status" className="text-sm text-fg-muted">Loading…</p>;
+  if (value === null) body = <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p>;
   else if (!value.ok) body = <LoadFailed error={value.error} />;
   else if (value.data.lines.length === 0) body = <p className="text-sm text-fg-muted">No category has a bin here yet.</p>;
   else body = (

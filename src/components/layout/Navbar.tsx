@@ -181,7 +181,7 @@ export function Navbar() {
                   <ThemeToggle />
                 </div>
                 <div className="flex min-h-12 items-center justify-between px-3 py-1 sm:hidden">
-                  <span className="text-sm text-fg">Recent messages</span>
+                  <span className="text-sm text-fg">Notifications</span>
                   <FeedbackHistoryButton />
                 </div>
               </div>

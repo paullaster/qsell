@@ -155,7 +155,7 @@ function Choose({ token, view, onChanged }: { token: string; view: GroupView; on
           return null;
         }}
       />
-      {done === null ? null : <p role="status" className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{done}</p>}
+      {done === null ? null : <Tell kind="success" title={done} />}
       <Tell kind="error" title={problem} />
       {mine === null ? null : (
         <InlineConfirm

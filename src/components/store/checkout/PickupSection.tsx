@@ -74,7 +74,7 @@ export function PickupSection({ delivery }: { delivery: ShopDelivery }) {
       <div aria-live="polite" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
         {quote.phase === 'idle' ? <p className="text-fg-muted">Choose a branch to collect from.</p> : null}
         {quote.phase === 'loading' ? (
-          <p role="status" className="text-fg-muted">
+          <p className="text-fg-muted" aria-busy="true">
             Checking the branch…
           </p>
         ) : null}

@@ -206,9 +206,7 @@ export function OrderCreditNotesPanel({ orderId }: { orderId: string }) {
       <div aria-live="polite" className="space-y-1">
         <Tell kind="error" title={error} />
         {notice !== null ? (
-          <p role="status" className="text-emerald-700">
-            {notice}
-          </p>
+          <Tell kind="info" title={notice} />
         ) : null}
       </div>
 

@@ -9,7 +9,7 @@ const OUTCOME: Record<FeedbackOutcome, string> = { closed: 'Closed', expired: 'W
 /** Every message that has gone, newest first, so nothing a person did not get to read is lost. */
 export function FeedbackHistory({ records, onClose, onClear }: { records: FeedbackRecord[]; onClose: () => void; onClear: () => void }) {
   return (
-    <Modal title="Recent messages" onClose={onClose}>
+    <Modal title="Notifications" onClose={onClose}>
       {records.length === 0 ? (
         <p className="text-sm text-fg-muted">Nothing yet. Messages you have seen appear here.</p>
       ) : (

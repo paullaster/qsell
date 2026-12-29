@@ -446,9 +446,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
         </ul>
       )}
 
-      <div className="sr-only" role="status" aria-live="polite">
-        {notice}
-      </div>
+      <Tell kind="success" title={notice} />
 
       <MediaLibraryDialog
         open={libraryOpen}

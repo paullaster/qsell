@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 import { attemptTag, makeShopper, signInAsShopper } from './support/vendors';
@@ -43,10 +44,10 @@ test.describe('the address follows the place chosen at checkout', () => {
       const street = page.getByLabel('Street, building or office');
       await expect(street).toBeVisible();
       await expect(street).not.toHaveValue(savedStreet);
-      await expect(section.getByRole('status').filter({ hasText: 'Delivery from' })).toBeVisible({ timeout: 30_000 });
-      await expect(section.getByRole('status').filter({ hasText: 'within about 2.4 km' })).toContainText('Drag the pin to your door');
+      await expect(resultIn(section, 'status').filter({ hasText: 'Delivery from' })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(section, 'status').filter({ hasText: 'within about 2.4 km' })).toContainText('Drag the pin to your door');
       // The built-in map cannot name a street: the shopper is told so and asked to write it, and no "use this address" is offered.
-      await expect(section.getByRole('status').filter({ hasText: 'cannot look up street names' })).toBeVisible();
+      await expect(resultIn(section, 'status').filter({ hasText: 'cannot look up street names' })).toBeVisible();
       await expect(section.getByRole('button', { name: 'Use this address' })).toHaveCount(0);
 
       // Choosing the saved address again puts back its own place (it has none), so the pin is gone and the charge is for the written address.
@@ -64,7 +65,7 @@ test.describe('the address follows the place chosen at checkout', () => {
       await street.fill('');
       await page.getByLabel(/number to pay from$/).fill('0733 555 666');
       await page.getByRole('button', { name: /^Pay / }).click();
-      await expect(page.locator('form').getByRole('alert').first()).toContainText('Write the street or building next to your pin');
+      await expect(resultIn(page.locator('form'), 'alert').first()).toContainText('Write the street or building next to your pin');
       await noInnerHorizontalScroll(page);
       await noHorizontalScroll(page);
 
@@ -113,7 +114,7 @@ test.describe('the address follows the place chosen at checkout', () => {
       await again.getByRole('button', { name: new RegExp(pinned) }).click();
       const delivery = page.getByRole('group', { name: 'Where to deliver and what it costs' });
       await expect(delivery.getByRole('button', { name: 'Remove the pin' })).toBeVisible({ timeout: 30_000 });
-      await expect(delivery.getByRole('status').filter({ hasText: 'Delivery from' })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(delivery, 'status').filter({ hasText: 'Delivery from' })).toBeVisible({ timeout: 30_000 });
       await again.getByRole('button', { name: new RegExp(savedStreet) }).click();
       await expect(delivery.getByRole('button', { name: 'Remove the pin' })).toHaveCount(0);
     } finally {

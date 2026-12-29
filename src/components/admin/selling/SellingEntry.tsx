@@ -126,7 +126,7 @@ export function SellingEntry({
           </button>
         )}
         {catalogue === null && failed === null ? (
-          <p role="status" className="self-center text-xs text-fg-muted">
+          <p className="self-center text-xs text-fg-muted" aria-busy="true">
             Loading the catalogue…
           </p>
         ) : null}

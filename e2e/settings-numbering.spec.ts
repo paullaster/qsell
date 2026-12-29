@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { pick } from './support/quotes';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -27,7 +28,7 @@ test.describe('number series', () => {
     await pick(page, line.getByRole('combobox', { name: 'Restart numbering' }), 'month', /Every month/);
     await expect(line.getByText(`${code}-000001`)).toBeVisible();
     await line.getByLabel('Prefix').fill(`${code}-{NOPE}`);
-    await expect(line.getByRole('alert')).toBeVisible();
+    await expect(resultIn(line, 'alert')).toBeVisible();
     await line.getByLabel('Prefix').fill(`${code}-`);
     await noHorizontalScroll(page);
     await line.getByRole('button', { name: 'Add line' }).click();

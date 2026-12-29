@@ -97,7 +97,7 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
           {done}
         </p>
       )}
-      {view === null && error === null ? <p role="status" className="text-xs text-fg-muted">Loading the stock…</p> : null}
+      {view === null && error === null ? <p className="text-xs text-fg-muted" aria-busy="true">Loading the stock…</p> : null}
       {view !== null && !view.ledgerOn ? <p className="text-xs text-fg-muted">Where the stock for each line is held is recorded once the new stock ledger is switched on.</p> : null}
       {view?.ledgerOn === true && view.lists.length > 0 ? (
         <p className="text-xs text-fg-muted">

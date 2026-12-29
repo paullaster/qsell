@@ -53,7 +53,7 @@ export function QuoteAcceptanceSettings({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="When a customer accepts a quote" onClose={() => { if (!busy) onClose(); }} wide>
-      {load.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {load.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       {load.phase === 'error' ? (
         <div className="space-y-3">
           <Tell kind="error" title={load.error} />

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { makeProduct, makeTradeCustomer, setManualDiscount } from './support/storefront-fixtures';
 import { openNewDocument, quickAdd } from './support/selling-kit';
@@ -86,7 +87,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       await expect(line).not.toContainText('price changed');
       await unitBox.fill('0');
       await unitBox.press('Enter');
-      await expect(line.getByRole('alert')).toContainText('above nothing');
+      await expect(resultIn(line, 'alert')).toContainText('above nothing');
 
       // Where the company allows a discount, it is given on the line, shown beside the price it came from, and the document is placed with it.
       setManualDiscount(doc.type, 'all_branches');

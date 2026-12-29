@@ -55,7 +55,7 @@ function SigningLog({ first }: { first: FirstPage }) {
         <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}
@@ -98,7 +98,7 @@ function DocumentRow({ latest, flow, onToggle }: { latest: SigningEventView; flo
       {flow === null ? null : (
         <Suspense
           fallback={
-            <p role="status" className="border-t border-line px-4 py-3 text-sm text-fg-muted">
+            <p className="border-t border-line px-4 py-3 text-sm text-fg-muted" aria-busy="true">
               Loading the steps…
             </p>
           }

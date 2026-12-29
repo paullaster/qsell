@@ -73,7 +73,7 @@ export function ProformaDetails({
           </div>
         </section>
         {quote === null ? (
-          <p role="status" className="text-sm text-fg-muted">Loading the lines…</p>
+          <p className="text-sm text-fg-muted" aria-busy="true">Loading the lines…</p>
         ) : (
           <div className="space-y-3">
             <DocumentLines

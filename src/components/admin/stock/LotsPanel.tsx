@@ -135,7 +135,7 @@ export function LotsPanel({ can }: { can: LotRights }) {
         </p>
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}

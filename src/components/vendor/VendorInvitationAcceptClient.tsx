@@ -62,7 +62,7 @@ export function VendorInvitationAcceptClient({ token }: { token: string }) {
     setView('accepted');
   };
 
-  if (view === 'loading') return <p role="status" className="mx-auto max-w-md rounded-xl border border-line bg-surface-raised p-5 text-sm text-fg-muted">Checking your invitation…</p>;
+  if (view === 'loading') return <p className="mx-auto max-w-md rounded-xl border border-line bg-surface-raised p-5 text-sm text-fg-muted" aria-busy="true">Checking your invitation…</p>;
   if (view === 'invalid') return (
     <section className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-6">
       <h1 className="text-xl font-bold text-fg-strong">Invitation unavailable</h1>

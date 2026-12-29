@@ -123,9 +123,7 @@ export function OrderCollectionPanel({ orderId, onChanged }: { orderId: string; 
 
       <Tell kind="error" title={error} />
       {notice === null ? null : (
-        <p role="status" className="text-xs text-emerald-700">
-          {notice}
-        </p>
+        <Tell kind="success" title={notice} />
       )}
       {fresh === null ? null : (
         <p role="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">

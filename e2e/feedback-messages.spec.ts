@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 
 // A person who is not signed in, so the sign-in screen is the one under test.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -10,7 +11,7 @@ test.describe('a result is told by the feedback system', () => {
       await page.getByPlaceholder('Email').fill('nobody@example.test');
       await page.getByPlaceholder('Password').fill('not-the-password-1');
       await page.getByRole('button', { name: /sign in|log in/i }).click();
-      const message = page.getByRole('region', { name: 'Messages' }).getByRole('alert').first();
+      const message = resultIn(page.getByRole('region', { name: 'Notifications' }), 'alert').first();
       await expect(message).toBeVisible({ timeout: 6000 });
       await expect(message).toContainText('Error');
       await expect(message).toBeInViewport();
@@ -18,7 +19,7 @@ test.describe('a result is told by the feedback system', () => {
     }).toPass({ timeout: 60_000 });
     // An error is not timed out by default: it is still there after the time a success would have gone.
     await page.waitForTimeout(5000);
-    const message = page.getByRole('region', { name: 'Messages' }).getByRole('alert').first();
+    const message = resultIn(page.getByRole('region', { name: 'Notifications' }), 'alert').first();
     await expect(message).toBeVisible();
     await message.getByRole('button', { name: /^Close:/ }).click();
     await expect(message).toBeHidden();

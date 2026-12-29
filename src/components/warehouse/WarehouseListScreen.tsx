@@ -46,7 +46,7 @@ export function WarehouseListScreen({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sentCount]);
 
-  if (value === null) return <p role="status" className="text-sm text-fg-muted">Loading the list…</p>;
+  if (value === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading the list…</p>;
   if (value.problem !== null) return <p role="alert" className="text-sm text-red-700">{value.problem}</p>;
   const list = value.list;
   if (list === null) return <p className="text-sm text-fg-muted">This list is not on the phone yet. Open it once with signal.</p>;

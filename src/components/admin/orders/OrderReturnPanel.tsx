@@ -110,12 +110,7 @@ export function OrderReturnPanel({ orderId, onDone }: { orderId: string; onDone?
       </div>
       <Tell kind="error" title={error} />
       {notice === null ? null : (
-        <p
-          role="status"
-          className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-sm text-fg"
-        >
-          {notice}
-        </p>
+        <Tell kind="success" title={notice} />
       )}
       {!form.eligible && form.why !== null ? (
         <p className="text-sm text-fg-muted">{form.why}</p>

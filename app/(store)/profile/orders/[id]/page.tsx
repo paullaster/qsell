@@ -16,7 +16,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
     <AccountSubpage title="Order details" back={{ href: '/profile/orders', label: 'My orders' }}>
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading your order…
           </p>
         }

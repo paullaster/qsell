@@ -127,7 +127,7 @@ function MessagesScreen({ initial }: { initial: MessagesForm }) {
         <p className="text-xs text-fg-muted">Enter 0 for a message that stays until it is closed. Anything else is between 1.5 and 60 seconds. A failure that stops the work always opens a dialog and stays.</p>
         <Row>
           <NumberField label="Messages at once" hint="The rest wait their turn." value={form.feedback.maxVisible} min={FEEDBACK_LIMITS.maxVisible.min} max={FEEDBACK_LIMITS.maxVisible.max} step={1} onChange={(maxVisible) => setFeedback({ maxVisible })} />
-          <NumberField label="Recent messages kept" hint="Shown under the bell in the header." value={form.feedback.historySize} min={FEEDBACK_LIMITS.historySize.min} max={FEEDBACK_LIMITS.historySize.max} step={10} onChange={(historySize) => setFeedback({ historySize })} />
+          <NumberField label="Past notifications kept" hint="Shown under the bell in the header." value={form.feedback.historySize} min={FEEDBACK_LIMITS.historySize.min} max={FEEDBACK_LIMITS.historySize.max} step={10} onChange={(historySize) => setFeedback({ historySize })} />
           <div className="flex flex-col justify-end gap-3 sm:col-span-2">
             <Toggle label="Play a short sound for a warning or an error" checked={form.feedback.sound} onChange={(sound) => setFeedback({ sound })} />
             <Toggle label="Vibrate a phone for a warning or an error" checked={form.feedback.vibrate} onChange={(vibrate) => setFeedback({ vibrate })} />

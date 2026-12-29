@@ -114,7 +114,7 @@ export function AdminReviewsClient() {
       {list.phase === 'error' ? (
         <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading reviews…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading reviews…</p> : null}
       {list.phase !== 'loading' && list.rows.length === 0 && list.phase !== 'error' ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">{status === 'pending' ? 'Nothing is waiting. New reviews will appear here.' : 'No reviews here.'}</p> : null}
       <ul className="space-y-3" aria-label="Reviews">
         {list.rows.map((row) => <ReviewCard key={row.id} row={row} busy={busy} onDecide={(decision, note) => void decide(row, decision, note)} />)}

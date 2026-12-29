@@ -369,7 +369,7 @@ export function AdjustmentEditor({ form, initial, startWith = null }: { form: Ad
         ) : null}
       </div>
 
-      {loadingLines ? <p role="status" className="text-sm text-fg-muted">Loading the lines…</p> : null}
+      {loadingLines ? <p className="text-sm text-fg-muted" aria-busy="true">Loading the lines…</p> : null}
       <ul className="space-y-3" aria-label="Lines of the adjustment">
         {lines.map((l, index) => (
           <LineCard key={l.key} line={l} index={index} form={form} binMode={shown?.binMode ?? 'off'} place={place} result={resultOf(index)} current={current} onChange={(over) => change(l.key, over)} onRemove={() => setLines((all) => all.filter((x) => x.key !== l.key))} documentReason={reason} />

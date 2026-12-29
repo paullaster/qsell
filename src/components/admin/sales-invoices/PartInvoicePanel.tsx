@@ -86,7 +86,7 @@ export function PartInvoicePanel({ orderId, currency, onIssued, initialView = nu
   };
 
   if (loadError !== null) return <Tell kind="error" title={loadError} />;
-  if (view === null) return <p role="status" className="text-sm text-fg-muted">Loading the order…</p>;
+  if (view === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading the order…</p>;
   // Where the company has not switched invoicing in parts on, the order screen says nothing about it.
   if (!view.enabled && view.invoices.length === 0) return null;
   if (!view.canPart && !view.canRest && view.invoices.length === 0) {

@@ -103,7 +103,7 @@ Decides how every result and every wait is shown to everyone who uses the shop a
 - **Spacing**: *Comfortable* (default) or *Compact*, for a busy counter screen.
 - **Seconds on screen**, one box each for *Done*, *Information*, *Warning* and *Error*. Defaults: 4, 5, 9 and 0. Entering 0 means the message stays until the person closes it, which is the default for errors. Any other value is kept between 1.5 and 60 seconds.
 - **Messages at once** (default 4, from 1 to 6): the rest wait their turn.
-- **Recent messages kept** (default 50, from 10 to 200): the list under the bell in the header, newest first, so nothing that went unread is lost.
+- **Past notifications kept** (default 50, from 10 to 200): the list under the bell in the header, newest first, so nothing that went unread is lost.
 - **Sound** and **vibration** for a warning or an error. Both off by default.
 - **Samples**: five buttons show a sample of each kind using the *saved* settings, so a change is checked after saving.
 - **Show a loader after** (default 200 milliseconds): work quicker than this shows nothing, so quick actions do not flash.

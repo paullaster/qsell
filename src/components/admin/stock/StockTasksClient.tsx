@@ -111,7 +111,7 @@ export function StockTasksClient({ canManage }: { canManage: Promise<boolean> })
       {list.phase === 'error' ? (
         <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
       ) : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:items-start">
         <ul className="space-y-2" aria-label="Job lists">
@@ -169,7 +169,7 @@ function ListDetail({ id, manage, onChanged }: { id: string; manage: boolean; on
     onChanged(words);
   };
 
-  if (value === null) return <p role="status" className="text-sm text-fg-muted">Loading…</p>;
+  if (value === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p>;
   if (!value.ok) return <LoadFailed error={value.error} />;
   const l: ListView = value.data.list;
   return (

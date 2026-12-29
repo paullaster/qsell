@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { holdOrderForApproval, makeProduct, makeProductByTheBox, makeSalesOrder, makeTradeCustomer, raiseOrderInvoice } from './support/storefront-fixtures';
@@ -118,7 +119,7 @@ test.describe('the sales invoice list', () => {
     const bar = page.getByTestId('bulk-bar');
     await expect(bar).toContainText('2 invoices chosen');
     await bar.getByRole('button', { name: 'Send again by email (2)' }).click();
-    await expect(bar.getByRole('status')).toContainText('2 of 2 invoices were sent again', { timeout: 90_000 });
+    await expect(resultIn(bar, 'status')).toContainText('2 of 2 invoices were sent again', { timeout: 90_000 });
     // Everything went, so nothing stays ticked; the answer can be closed.
     await bar.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByTestId('bulk-bar')).toHaveCount(0);

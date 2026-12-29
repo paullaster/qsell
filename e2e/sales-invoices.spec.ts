@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeSalesOrder, makeTradeCustomer } from './support/storefront-fixtures';
@@ -39,7 +40,7 @@ test.describe('sales invoices', () => {
     await panel.getByRole('button', { name: 'Raise the invoice' }).click();
     await expect(panel).toContainText('The invoice takes its number now');
     await panel.getByRole('button', { name: 'Raise invoice' }).click();
-    const notice = panel.getByRole('status').filter({ hasText: 'raised for order' });
+    const notice = resultIn(panel, 'status').filter({ hasText: 'raised for order' });
     await expect(notice).toContainText(`raised for order ${orderNumber}`, { timeout: 60_000 });
     const invoiceNumber = /Invoice (\S+) raised/.exec((await notice.textContent()) ?? '')?.[1] ?? '';
     expect(invoiceNumber).not.toBe('');

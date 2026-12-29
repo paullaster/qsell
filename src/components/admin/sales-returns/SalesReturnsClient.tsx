@@ -102,7 +102,7 @@ function Body({ kind, first }: { kind: SalesReturnKind; first: Extract<FirstPage
         </dl>
       )}
       {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading returns…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading returns…</p> : null}
       {empty ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted" data-testid="returns-empty">{narrowed ? 'No returns match.' : 'No returns yet.'}</p> : null}
       <ul className="space-y-2" aria-label="Returns" data-testid="sales-returns">
         {list.rows.map((row) => (

@@ -282,7 +282,7 @@ export function ProductTrashClient({ canPurge }: { canPurge: boolean }) {
       {error ? (
         <Tell kind="error" title={error} />
       ) : data === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading the trash…
         </p>
       ) : rows.length === 0 ? (

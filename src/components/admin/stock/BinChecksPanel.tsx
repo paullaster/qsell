@@ -41,7 +41,7 @@ export function BinChecksPanel({ may }: { may: boolean }) {
 
   const check = value?.ok === true ? value.data.check : null;
   let body: React.ReactNode;
-  if (value === null) body = <p role="status" className="text-sm text-fg-muted">Loading…</p>;
+  if (value === null) body = <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p>;
   else if (!value.ok) body = <LoadFailed error={value.error} />;
   else if (check === null) body = <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-fg-muted">The bins have not been checked yet.</p>;
   else body = (

@@ -118,7 +118,7 @@ export function ProductUnitsSection({
           </button>
         </div>
         {loading ? (
-          <p role="status" className="text-xs text-fg-muted">
+          <p className="text-xs text-fg-muted" aria-busy="true">
             Loading units…
           </p>
         ) : null}

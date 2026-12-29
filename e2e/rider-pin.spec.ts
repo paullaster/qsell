@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { riderTool } from './support/rider-fixtures';
 
@@ -8,7 +9,7 @@ async function freshPhone(browser: Browser, page: Page): Promise<Page> {
 }
 
 /** The message under the sign-in form (the page also has an empty alert of its own that announces new pages). */
-const failure = (p: Page) => p.getByRole('form', { name: 'Sign in with your phone number' }).getByRole('alert');
+const failure = (p: Page) => resultIn(p.getByRole('form', { name: 'Sign in with your phone number' }), 'alert');
 
 /** Types into the rider sign-in once the page has been wired up (a streamed page is drawn before it can be typed into). */
 async function signIn(phone: Page, number: string, pin: string): Promise<void> {
@@ -37,7 +38,7 @@ test.describe('rider sign-in with a phone number and PIN', () => {
     const panel = card.getByRole('region', { name: `PIN for ${name}` });
     await expect(panel).toContainText('No PIN', { timeout: 30_000 });
     await panel.getByRole('button', { name: 'Give a PIN' }).click();
-    const shown = panel.getByRole('status', { name: `New PIN for ${name}` });
+    const shown = resultIn(panel, 'status', { name: `New PIN for ${name}` });
     await expect(shown).toBeVisible({ timeout: 30_000 });
     const temporary = (await shown.locator('p.font-mono').innerText()).trim();
     expect(temporary).toMatch(/^\d{6}$/);

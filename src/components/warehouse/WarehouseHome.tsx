@@ -56,7 +56,7 @@ export function WarehouseHome() {
     else reload();
   };
 
-  if (value === null) return <p role="status" className="text-sm text-fg-muted">Loading your lists…</p>;
+  if (value === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading your lists…</p>;
   if (value.problem !== null) return <Tell kind="error" title={value.problem} />;
   if (home === null) return <p role="status" className="text-sm text-fg-muted">{offline ? 'This phone has no copy of your lists yet. Open the app once with signal.' : 'Loading your lists…'}</p>;
   return (
