@@ -7,6 +7,8 @@ import { installedNames } from '@/lib/pwa-name';
 import { getThemeModeAction } from '@/server/domains/theme/actions';
 import { CompanyUiConfigProvider } from '@/components/company/CompanyUiConfigProvider';
 import { FeedbackProvider } from '@/components/feedback/FeedbackProvider';
+import { LoadingProvider } from '@/components/loading/LoadingProvider';
+import { TopProgressBar } from '@/components/loading/TopProgressBar';
 import { FeedbackFocus } from '@/components/ui/FeedbackFocus';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { companyHtmlStyle } from '@/components/company/companyHtmlStyle';
@@ -104,8 +106,11 @@ export default async function RootLayout({
         <ThemeProvider initialMode={themeMode}>
           <CompanyUiConfigProvider value={uiConfig}>
             <FeedbackProvider>
-              {children}
-              {modal}
+              <LoadingProvider>
+                <TopProgressBar />
+                {children}
+                {modal}
+              </LoadingProvider>
             </FeedbackProvider>
             <FeedbackFocus />
           </CompanyUiConfigProvider>

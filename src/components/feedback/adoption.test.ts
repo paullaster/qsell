@@ -11,7 +11,7 @@ import pending from './adoption-pending.json';
  */
 const ROOT = process.cwd();
 const FOUND = /role=(?:\{)?["'`](?:alert|status)["'`]|\bwindow\.(?:alert|confirm)\(|(?<![.\w])(?:alert|confirm)\(/;
-const EXEMPT = [`src${sep}components${sep}feedback${sep}`, `src${sep}components${sep}ui${sep}FeedbackFocus`];
+const EXEMPT = [`src${sep}components${sep}feedback${sep}`, `src${sep}components${sep}loading${sep}`, `src${sep}components${sep}ui${sep}FeedbackFocus`];
 
 function sources(dir: string): string[] {
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {

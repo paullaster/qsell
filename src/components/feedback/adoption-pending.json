@@ -1,5 +1,4 @@
 [
-  "app/(store)/error.tsx",
   "app/(store)/product/[slug]/page.tsx",
   "app/(store)/profile/addresses/page.tsx",
   "app/(store)/profile/groups/page.tsx",

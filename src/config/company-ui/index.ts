@@ -30,6 +30,7 @@ export {
   type FeedbackSettings,
   type TimedKind,
 } from './feedback';
+export { DEFAULT_LOADING_SETTINGS, LOADING_LIMITS, resolveLoadingSettings, type LoadingSettings } from './loading';
 export { DEFAULT_COMPANY_SUPPORT_CONFIG } from './defaults';
 export { activeBanners, resolveBanners, safeBannerImage } from './banners';
 export { bannerColor, contrastRatio, isReadable, MIN_BANNER_CONTRAST, readableTextOn, textColorFor } from './banner-colors';
