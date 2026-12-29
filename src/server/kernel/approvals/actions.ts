@@ -12,6 +12,7 @@ import { getContainer } from '@/server/di/container';
 import { ReasonError } from '../reason-codes/service';
 import { isMalformedId, NO_SUCH_RECORD } from '@/server/domains/settings/errors';
 import { ApprovalConfigError } from './config-service';
+import { readWorkflowFilter, str } from './workflow-filter';
 import { ApprovalError, type Simulation } from './engine';
 import type { DefinitionIssue } from './domain/definition';
 import { triggerByCode, type TriggerDefinition } from './domain/triggers';
@@ -447,13 +448,14 @@ export interface WorkflowSummary {
   version: number | null;
   stepCount: number;
   hasUnpublishedChanges: boolean;
+  updatedAt: string;
 }
 
 /** One page of workflows in code order, each with its branch and published version named. */
-export async function workflowsPageAction(input: PageInput): Promise<ApprovalResult<{ rows: WorkflowSummary[]; nextCursor: string | null }>> {
+export async function workflowsPageAction(input: unknown): Promise<ApprovalResult<{ rows: WorkflowSummary[]; nextCursor: string | null }>> {
   return run('approvals:manage', async ({ companyId }) => {
     const { approvalConfig, numbering } = getContainer();
-    const page = await approvalConfig.pageWorkflows(companyId, input);
+    const page = await approvalConfig.pageWorkflows(companyId, readWorkflowFilter(input));
     const versions = await approvalConfig.versionsByIds(page.rows.flatMap((w) => (w.currentVersionId === null ? [] : [w.currentVersionId])));
     const branchLabels = await numbering.branchLabels(page.rows.flatMap((w) => (w.branchId === null ? [] : [w.branchId])));
     const rows = page.rows.map((w): WorkflowSummary => {
@@ -472,11 +474,52 @@ export async function workflowsPageAction(input: PageInput): Promise<ApprovalRes
         branchLabel: w.branchId === null ? null : (branchLabels.get(w.branchId) ?? null),
         version: current?.version ?? null,
         stepCount: draft?.steps.length ?? 0,
-        hasUnpublishedChanges: current === undefined ? true : JSON.stringify(current.definition) !== JSON.stringify(w.draft),
+        hasUnpublishedChanges: w.unpublished,
+        updatedAt: w.updatedAt.toISOString(),
       };
     });
     return { rows, nextCursor: page.nextCursor };
   });
+}
+
+/** Figures over the whole list a filter matches, not only the page on screen. */
+export async function workflowTotalsAction(input: unknown) {
+  return run('approvals:manage', async ({ companyId }) => await getContainer().approvalConfig.workflowCounts(companyId, readWorkflowFilter(input)));
+}
+
+const BULK_MAX = 500;
+const BULK_STEPS = ['publish', 'enable', 'disable', 'retire'] as const;
+const STATUS_OF = { enable: 'enabled', disable: 'disabled', retire: 'retired' } as const;
+
+/** One step on several workflows: each is tried alone, and the answer names those that could not be done and why. */
+export async function workflowBulkAction(input: unknown): Promise<ApprovalResult<{ words: string; results: { id: string; name: string; ok: boolean; error?: string }[] }>> {
+  const raw = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const step = BULK_STEPS.find((x) => x === raw.action);
+  if (step === undefined) return { ok: false, error: 'That step is not one this list can take for several workflows at once.' };
+  const r = await run('approvals:manage', async ({ companyId, actor }) => {
+    const ids = [...new Set((Array.isArray(raw.ids) ? raw.ids : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))];
+    if (ids.length === 0) throw new ApprovalConfigError('INVALID_DEFINITION', 'Choose at least one workflow.');
+    if (ids.length > BULK_MAX) throw new ApprovalConfigError('INVALID_DEFINITION', `Take at most ${String(BULK_MAX)} workflows at a time.`);
+    const reasonRaw = typeof raw.reason === 'object' && raw.reason !== null ? (raw.reason as Record<string, unknown>) : {};
+    const reason = { code: str(reasonRaw.code, 60), text: str(reasonRaw.text, 500) };
+    const config = getContainer().approvalConfig;
+    const names = await config.namesByIds(companyId, ids);
+    const results: { id: string; name: string; ok: boolean; error?: string }[] = [];
+    for (const id of ids) {
+      const name = names.get(id) ?? '';
+      try {
+        if (step === 'publish') await config.publish(companyId, id, actor, reason);
+        else await config.setWorkflowStatus(companyId, id, STATUS_OF[step], actor, reason);
+        results.push({ id, name, ok: true });
+      } catch (error) {
+        if (!(error instanceof ApprovalConfigError)) throw error;
+        results.push({ id, name, ok: false, error: error.message });
+      }
+    }
+    return { words: { publish: 'published', enable: 'enabled', disable: 'switched off', retire: 'retired' }[step], results };
+  });
+  if (r.ok) revalidateSettings();
+  return r;
 }
 
 export interface WorkflowDetail {

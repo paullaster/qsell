@@ -104,8 +104,8 @@ test.describe('approvals', () => {
 
     // Back in the list, found by search.
     await page.getByRole('link', { name: 'All workflows' }).click();
-    await page.getByLabel('Search workflows').fill(code);
-    await expect(page.getByRole('list', { name: 'Workflows' }).getByText(`E2E ${code}`)).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('searchbox', { name: 'Search' }).fill(code);
+    await expect(page.getByTestId('workflow-row').filter({ hasText: `E2E ${code}` })).toHaveCount(1, { timeout: 30_000 });
   });
 
   test('switches and the monitor open with pickers and no native dropdowns', async ({ page }) => {
