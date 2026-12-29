@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
 import { recordAssessmentAction, responseListAction, responseTotalsAction, sendSurveyAction } from '@/server/domains/crm/survey-actions';
@@ -153,7 +154,7 @@ function SendDialog({ onClose, onDone }: { onClose: () => void; onDone: (text: s
   return (
     <Modal title="Send a survey" onClose={onClose} wide>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         {url === null ? (
           <form className="space-y-3" aria-label="Send a survey" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -196,7 +197,7 @@ function AssessDialog({ assessments, onClose, onDone }: { assessments: First['da
   return (
     <Modal title="Fill in an assessment" onClose={onClose} wide>
       <form className="space-y-4" aria-label="Assessment" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2">
           <ChoicePicker label="Assessment" source="crm-survey-templates" filters={{ kind: 'assessment' }} choice={template} onChoice={(c) => { setTemplate(c); setAnswers({}); }} placeholder="Choose" clearable={false} />
           <SegmentedChoice label="About" value={about} options={[{ value: 'customer', label: 'A customer' }, { value: 'lead', label: 'A lead' }]} onChange={(v) => { setAbout(v); setCustomer(null); }} />

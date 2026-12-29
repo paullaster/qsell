@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -128,7 +129,7 @@ function PlaceField({ label, source, filters, id, listed, other, disabled, requi
         placeholder={placeholder}
       />
       {writing ? <Text id={`${uid}-o`} label={`Your ${label.toLowerCase()}`} value={other} onChange={onOther} disabled={disabled} required={required} autoComplete="off" /> : null}
-      {problem === undefined ? null : <p role="alert" className="text-xs text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </div>
   );
 }
@@ -164,7 +165,7 @@ function ProfileSection({ form }: { form: Form }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <ChoicePicker label="Country" source="vendor-countries" choice={d.country === '' ? null : { id: code === '' ? d.country : code, label: d.country }} onChoice={(x) => { setCode(x?.id ?? ''); setRegionId(''); setCityId(''); setD((p) => ({ ...p, country: x?.label ?? '', ...NO_COUNTY, ...NO_CITY, ...NO_TOWN, ...NO_POSTAL })); }} clearable={false} disabled={off} required placeholder="Choose the country…" />
-          {problems.country === undefined ? null : <p role="alert" className="text-xs text-red-700">{problems.country}</p>}
+          <Tell kind="error" title={problems.country} />
         </div>
         <Text id={`${uid}-y`} label="Year established" value={d.yearEstablished} onChange={(v) => set('yearEstablished', v)} problem={err(problems, 'yearEstablished')} disabled={off} />
         <Text id={`${uid}-st`} label="Street or building" value={d.physicalStreet} onChange={(v) => set('physicalStreet', v)} problem={err(problems, 'physicalStreet')} disabled={off} required autoComplete="address-line1" />
@@ -600,7 +601,7 @@ function AttachmentsSection({ form }: { form: Form }) {
                   <input id="doc-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} className={fieldClass} />
                 </div>
               ) : null}
-              {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+              <Tell kind="error" title={problem} />
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => setTarget(null)}>Cancel</button>
                 <button type="submit" className={primaryClass} disabled={busy || file === null || problem !== null}>{busy ? 'Uploading…' : 'Upload'}</button>

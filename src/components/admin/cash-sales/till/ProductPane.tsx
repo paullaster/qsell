@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState } from 'react';
 import { Package, ScanLine, Search, X } from 'lucide-react';
 import { AppImage } from '@/components/ui/AppImage';
@@ -130,7 +131,7 @@ export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillS
         <section aria-label="Products" className="space-y-2">
           {showRecent ? <h2 className="text-xs font-bold tracking-wider text-fg-subtle uppercase">All products</h2> : null}
           {tiles.length === 0 && !loading ? <p className="py-8 text-center text-sm text-fg-muted" data-testid="till-no-products">{wanted === '' ? 'Nothing to sell here yet.' : `Nothing found for “${wanted}”.`}</p> : <TileGrid tiles={tiles} inCart={inCart} onPick={onPick} />}
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           {next === null ? null : <button type="button" className="min-h-11 w-full rounded-xl border border-line text-sm font-semibold text-fg hover:bg-hover disabled:opacity-60" disabled={loading} onClick={() => void more()}>{loading ? 'Loading…' : 'Show more'}</button>}
         </section>
       </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -450,9 +451,7 @@ function Explain() {
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
       {result ? (
         <div role="status" className="space-y-2 text-sm">

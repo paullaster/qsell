@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { ProductEditLink } from '@/components/admin/ProductEditLink';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, DollarSign, FileText, Mail, MapPin, Phone, Printer, Truck, User } from 'lucide-react';
@@ -181,14 +182,7 @@ export function OrderDetailsModal({
             {SECTIONS.map(([id, label]) => (<li key={id}><button type="button" className="inline-flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-indigo-500" onClick={() => document.getElementById(id)?.scrollIntoView({ block: 'start' })}>{label}</button></li>))}
           </ul>
           <div aria-live="polite" className="space-y-2">
-            {error === null ? null : (
-              <p
-                role="alert"
-                className="rounded-lg border border-red-800 bg-red-50 p-3.5 text-red-800"
-              >
-                {error}
-              </p>
-            )}
+            <Tell kind="error" title={error} />
             {notice === null ? null : (
               <p
                 role="status"

@@ -111,6 +111,77 @@ describe.skipIf(!has(url))('vendors and the vendor ledger (database)', () => {
     });
   });
 
+  describe('removing a vendor, and the figures and views of the list', () => {
+    const exists = async (id: string) => (await db.select({ id: schema.vendors.id }).from(schema.vendors).where(eq(schema.vendors.id, id))).length === 1;
+
+    it('deletes a vendor that was never approved and has no records, and frees its email', async () => {
+      const email = `gone.${run}@example.test`;
+      const waiting = await vendor({ email }, false);
+      await c.vendorLifecycle.remove(ctx, waiting.id);
+      expect(await exists(waiting.id)).toBe(false);
+      const events = await db.select().from(schema.vendorEvents).where(eq(schema.vendorEvents.vendorId, waiting.id));
+      expect(events).toHaveLength(0);
+      const kept = await c.decisionLog.timeline('vendor', waiting.id);
+      expect(kept.map((d) => d.action)).toEqual(['vendor.deleted']);
+      expect(kept[0]?.actorId).toBe('tester');
+      const again = await vendor({ email }, false);
+      expect(await exists(again.id)).toBe(true);
+    });
+
+    it('the history of a vendor that stays can still not be deleted or changed by itself', async () => {
+      const waiting = await vendor({}, false);
+      expect(await codeOf(db.execute(sql`DELETE FROM vendor_events WHERE vendor_id = ${waiting.id}::uuid`))).not.toBe('OK');
+      expect(await codeOf(db.execute(sql`UPDATE vendor_events SET event = 'x' WHERE vendor_id = ${waiting.id}::uuid`))).not.toBe('OK');
+      expect((await db.select().from(schema.vendorEvents).where(eq(schema.vendorEvents.vendorId, waiting.id))).length).toBeGreaterThan(0);
+    });
+
+    it('refuses a vendor that has a number, active or not', async () => {
+      const active = await vendor({}, true);
+      expect(await codeOf(c.vendorLifecycle.remove(ctx, active.id))).toBe('NOT_ALLOWED');
+      await c.vendorLifecycle.suspend(ctx, active.id, { code: 'VENDOR_AT_REQUEST' });
+      expect(await codeOf(c.vendorLifecycle.remove(ctx, active.id))).toBe('NOT_ALLOWED');
+      expect(await exists(active.id)).toBe(true);
+    });
+
+    it('refuses a vendor any record still points at, and keeps it', async () => {
+      const waiting = await vendor({}, false);
+      await db.insert(schema.vendorInvitations).values({ companyId, vendorId: waiting.id, email: `i.${run}@example.test`.toLowerCase(), inviteeName: 'Invitee', portalRole: 'owner', tokenHash: randomUUID(), createdBy: 'tester', expiresAt: new Date(Date.now() + 86_400_000) });
+      expect(await codeOf(c.vendorLifecycle.remove(ctx, waiting.id))).toBe('NOT_ALLOWED');
+      expect(await exists(waiting.id)).toBe(true);
+    });
+
+    it('does not delete another company’s vendor, or one that does not exist', async () => {
+      const [other] = await db.insert(schema.companySettings).values({ legalName: 'O2', tradingName: 'O2', email: 'o2@b.c', phone: '1', streetAddress: 's', city: 'c', countyOrState: 'x', postalCode: '1', kraPin: 'P2' }).returning();
+      const v = await vendor({}, false);
+      expect(await codeOf(c.vendorLifecycle.remove({ ...ctx, companyId: required(other).id }, v.id))).toBe('NOT_FOUND');
+      expect(await codeOf(c.vendorLifecycle.remove(ctx, randomUUID()))).toBe('NOT_FOUND');
+      expect(await exists(v.id)).toBe(true);
+    });
+
+    it('a registered vendor can be blocked and archived, so one that never qualified can be put away', async () => {
+      const waiting = await vendor({}, false);
+      await c.vendorLifecycle.setBlock(ctx, waiting.id, 'all', { code: 'VENDOR_OTHER', text: 'No documents' });
+      await c.vendorLifecycle.archive(ctx, waiting.id, { code: 'VENDOR_OTHER', text: 'Never qualified' });
+      const [row] = await db.select().from(schema.vendors).where(eq(schema.vendors.id, waiting.id));
+      expect(row).toMatchObject({ status: 'archived', block: 'all' });
+    });
+
+    it('counts by standing over everything a search matches, and lists only blocked vendors on request', async () => {
+      const tag = `Fig${run}${seq}`;
+      const a = await vendor({ legalName: `${tag} active` }, true);
+      const b = await vendor({ legalName: `${tag} blocked` }, true);
+      await vendor({ legalName: `${tag} waiting` }, false);
+      await c.vendorLifecycle.setBlock(ctx, b.id, 'payment', { code: 'VENDOR_DISPUTE', text: 'Dispute' });
+      const counts = await c.vendors.counts(companyId, { q: tag });
+      expect(counts).toMatchObject({ total: 3, active: 2, waiting: 1, blocked: 1, suspended: 0, archived: 0 });
+      const blocked = await c.vendors.list(companyId, { q: tag, blocked: true });
+      expect(blocked.rows.map((r) => r.id)).toEqual([b.id]);
+      expect((await c.vendors.exportRows(companyId, { q: tag }, 10))?.length).toBe(3);
+      expect(await c.vendors.exportRows(companyId, { q: tag }, 2)).toBeNull();
+      expect(a.id).not.toBe(b.id);
+    });
+  });
+
   describe('portal links', () => {
     async function portalUser(vendorId: string, role: 'owner' | 'finance' = 'owner') {
       const [u] = await db.insert(schema.users).values({ email: `portal${randomUUID()}@example.test`, passwordHash: 'x', name: 'Portal', role: 'vendor' }).returning();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { attemptTag, invoiceTool, makePo, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
@@ -107,7 +108,7 @@ test.describe('supplier invoices', () => {
 
       await w.page.reload();
       await expect(w.page.getByText('We sent this back: Prices differ from the order')).toBeVisible({ timeout: 60_000 });
-      await expect(w.page.getByRole('status').getByText('Use the price on the order')).toBeVisible();
+      await expect(resultIn(w.page, 'status').getByText('Use the price on the order')).toBeVisible();
       await w.page.getByRole('button', { name: 'Send invoice' }).dispatchEvent('click');
       await expect(w.page.getByText(/Version 2/).first()).toBeVisible({ timeout: 60_000 });
     } finally {

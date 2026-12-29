@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { closeDayAction, closeVanTillAction, decideShortageAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -94,7 +95,7 @@ function TillSection({ screen, run }: { screen: DayScreen; run: DayCall }) {
           <label className="block text-xs text-fg-muted">Reason, if the count differs from what the till should hold (optional)
             <input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} aria-label="Reason for a difference in the till" />
           </label>
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <button type="submit" className={primaryClass} disabled={busy || counted.trim() === ''}>{busy ? 'Closing…' : 'Close the till'}</button>
         </form>
       ) : null}

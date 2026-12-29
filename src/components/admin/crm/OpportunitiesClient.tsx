@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -329,7 +330,7 @@ function DealForm({ deal, sources, onClose, onSaved }: { deal: OppRow | null; so
   return (
     <Modal title={deal === null ? 'Open a deal' : `Edit ${deal.name}`} onClose={onClose} extraWide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {deal === null ? <ChoicePicker label="Customer" source="trade-customers" choice={customer} onChoice={setCustomer} placeholder="Find the customer" clearable={false} /> : <Field id={`${uid}-cust`} label="Customer"><p id={`${uid}-cust`} className="min-h-10 py-2 text-sm">{deal.customerName}</p></Field>}
           <Field id={`${uid}-name`} label="Deal name"><input id={`${uid}-name`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={160} autoComplete="off" /></Field>
@@ -374,7 +375,7 @@ function MoveDialog({ deal, onClose, onDone }: { deal: OppRow; onClose: () => vo
   return (
     <Modal title={`Move ${deal.name}`} onClose={onClose}>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <p className="text-sm text-fg-muted">Now in {deal.stageName}.</p>
         <ChoicePicker label="Move to" source="crm-stages" filters={{ pipeline: deal.pipelineId }} choice={stage} onChoice={setStage} placeholder="Choose a step" clearable={false} />
         <div className="flex flex-wrap gap-2">
@@ -395,7 +396,7 @@ function LostDialog({ deal, onClose, onDone }: { deal: OppRow; onClose: () => vo
   return (
     <Modal title={`${deal.name} was lost`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(markLostAction({ id: deal.id, reasonId: reason?.id ?? '', note })); setBusy(false); if (r.ok) onDone(`${deal.name} is marked lost.`); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <ChoicePicker label="Why" source="crm-loss-reasons" choice={reason} onChoice={setReason} placeholder="Choose the reason" clearable={false} />
         <Field id={`${uid}-note`} label="Anything to add"><input id={`${uid}-note`} className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} autoComplete="off" /></Field>
         <div className="flex flex-wrap gap-2">

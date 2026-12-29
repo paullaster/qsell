@@ -471,7 +471,7 @@ function PoLine({ row: l, index: i, uid, currency, editable, removable, onPatch,
   );
 }
 
-const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** The facts of an order as a document: who, what kind, when, on what terms, and how far it has got. A fact that was not given is left out. */
 function PoSummary({ view, currency, today }: { view: View; currency: string; today: string }) {

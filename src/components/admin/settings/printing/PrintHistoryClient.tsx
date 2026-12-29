@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { Suspense, use, useEffect, useState } from 'react';
 import { printHistoryPageAction, printHistoryTotalsAction } from '@/server/domains/printing/actions';
@@ -90,8 +91,8 @@ function Body({ first }: { first: { rows: PrintHistoryRow[]; nextCursor: string 
           <div className="rounded-xl border border-line bg-surface-raised p-3"><dt className="text-xs text-fg-muted">Documents printed again</dt><dd className="text-lg font-bold text-fg-strong">{totals.reprinted.toLocaleString()}</dd></div>
         </dl>
       )}
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading printouts…</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading printouts…</p> : null}
       {empty ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted" data-testid="prints-empty">{narrowed ? 'No printouts match.' : 'Nothing has been printed yet.'}</p> : null}
       <ul className="space-y-2" aria-label="Printouts" data-testid="print-history">
         {list.rows.map((row) => (

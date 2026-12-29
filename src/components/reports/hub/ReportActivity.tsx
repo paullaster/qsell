@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useState } from 'react';
 import { formatInstant } from '@/lib/reports/format';
 import {
@@ -111,11 +112,7 @@ function List({
           emptyMessage="Nothing recorded."
         />
       )}
-      {problem === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {problem}
-        </p>
-      )}
+      <Tell kind="error" title={problem} />
       {next === null ? null : (
         <button
           type="button"

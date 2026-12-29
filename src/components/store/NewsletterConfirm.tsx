@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import Link from 'next/link';
 import { confirmNewsletterAction, unsubscribeNewsletterAction } from '@/server/domains/newsletter/actions';
@@ -34,7 +35,7 @@ export function NewsletterConfirm({ token, mode }: { token: string; mode: 'confi
       ) : (
         <>
           <p className="text-base text-fg-muted">{mode === 'confirm' ? 'Press the button to start receiving our news by email.' : 'Press the button to stop receiving our news by email.'}</p>
-          {state === null ? null : <p role="alert" className="text-sm text-red-700 dark:text-red-400">{state.text}</p>}
+          {state === null ? null : <Tell kind="error" title={state.text} />}
           <button type="button" disabled={busy} onClick={() => void run()} className="min-h-11 cursor-pointer rounded-lg bg-indigo-600 px-6 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">{busy ? 'Please wait…' : label}</button>
         </>
       )}

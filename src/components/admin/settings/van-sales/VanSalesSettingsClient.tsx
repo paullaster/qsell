@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState, type ReactNode } from 'react';
 import { saveVanSalesSettingsAction, type vanSalesSettingsScreenAction } from '@/server/domains/van-sales/settings-actions';
@@ -119,7 +120,7 @@ function Body({ initial }: { initial: VanSalesScreen }) {
           ) : null}
         </div>
 
-        {changed && !problem.ok ? <p role="alert" className="text-sm text-red-700">{problem.error}</p> : null}
+        {changed && !problem.ok ? <Tell kind="error" title={problem.error} /> : null}
         <ReasonField value={reason} onChange={setReason} source="van-sales-reasons" />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy || !changed || !problem.ok || reason.code === ''}>{busy ? 'Saving…' : 'Save'}</button>

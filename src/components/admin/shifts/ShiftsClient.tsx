@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { Suspense, use, useState } from 'react';
 import { closeShiftAction, openShiftAction, shiftHistoryAction, shiftMovementAction, shiftReportAction, shiftsScreenAction, withdrawShiftCloseAction, type ShiftsScreen } from '@/server/domains/selling/shifts/shift-actions';
@@ -238,7 +239,7 @@ function History({ data, onOpen }: { data: ShiftsScreen; onOpen: (report: ShiftR
           ))}
         </ul>
       )}
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {cursor === null ? null : <button type="button" className={buttonClass} disabled={more} onClick={() => void showMore()}>{more ? 'Loading…' : 'Show more'}</button>}
     </section>
   );

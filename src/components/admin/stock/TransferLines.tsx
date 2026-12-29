@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   addTransferItemsAction,
@@ -236,9 +237,7 @@ export function TransferLines({ id, editable, from, to, moved = false, receiving
                 {l.sku === '' ? null : <p className="font-mono text-xs text-fg-muted">{l.sku}</p>}
                 {problem === null ? null : <p className="mt-1 text-xs text-red-700">{problem}</p>}
                 {problem === null && short !== null ? (
-                  <p role="alert" className="mt-1 text-xs font-medium text-red-700">
-                    {short}
-                  </p>
+                  <Tell kind="error" title={short} />
                 ) : null}
                 {moved ? null : <Figures from={from.label} to={to.label} unit={l.baseUnit} here={l.from} there={l.to} />}
               </td>
@@ -368,9 +367,7 @@ export function TransferLines({ id, editable, from, to, moved = false, receiving
             />
             <p className="text-xs text-fg-muted">For a long list, paste it or import a spreadsheet below: one product a row, its code then the quantity.</p>
             {note === null ? null : (
-              <p role="status" className="text-sm text-fg-muted">
-                {note}
-              </p>
+              <Tell kind="success" title={note} />
             )}
           </div>
         )}

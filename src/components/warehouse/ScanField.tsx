@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Field, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { openCamera, readCodes, stopCamera, useCanScan } from './scan';
@@ -57,7 +58,7 @@ export function ScanField({ label, value, onChange, onCode, action = 'Check' }: 
       </Field>
       {canScan ? <button type="button" className={buttonClass} onClick={() => setScanning((s) => !s)}>{scanning ? 'Stop the camera' : 'Scan with the camera'}</button> : null}
       {scanning ? <video ref={video} className="aspect-video w-full rounded-lg bg-black" playsInline muted aria-label="Camera" /> : null}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { allowsCart, allowsQuote } from '@/server/domains/pricing/domain/package
 import { packageLine, type PackageCartLine } from '@/lib/package-cart';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { useStore } from '@/components/store/StoreContext';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 import { PackageBuilder } from '@/components/store/product/PackageBuilder';
 import { PackageQuoteRequest, type QuoteChoice } from '@/components/store/product/PackageQuoteRequest';
 

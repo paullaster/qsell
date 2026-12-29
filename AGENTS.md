@@ -21,9 +21,9 @@ The permanent, non-negotiable rules for this project (pinned versions, architect
 
 Every screen that is not a modal takes 95% of the available dynamic viewport width; every modal is wide enough for its content; there is never scrolling and never squeezed content; it must be easy on the eye. This binds every agent, human and tool that works here. See section 20 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
-## Every message is brought into view and focused (permanent, mandatory)
+## One feedback system and one way to show progress (permanent, mandatory, strict, nothing supersedes this)
 
-Every error, refusal or saved note is shown in the page as an alert or a status, and when it appears the screen scrolls to it and focus moves to it (`FeedbackFocus`, mounted at the root). It binds every agent, human and tool that works here. See section 21 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+Every success, piece of information, warning, error and fatal failure is told through the one shared feedback system (a toaster, and a dialog for fatal failures and decisions), with clear kinds, actions, a history and company settings; nothing prints its own alert or status. Every wait is shown by the shared loading system: a `loading.tsx` skeleton in every route segment, `Suspense` fallbacks, a top progress bar, spinners on the control that started an action and a screen loader for slow ones. This replaces the old rule that printed messages in the page and focused them. It binds every agent, human and tool that works here. See section 31 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
 ## One list component for every list, and every document built for 10,000 lines (permanent, mandatory)
 

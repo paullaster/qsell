@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { binMapAction } from '@/server/domains/stock/bin-actions';
 import type { MapBin } from '@/server/domains/stock/bins';
@@ -138,13 +139,9 @@ export function BinMap({
             ))}
       </ul>
 
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {state === null && error === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}

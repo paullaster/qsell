@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -206,9 +207,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
         className="mx-auto max-w-lg space-y-4 rounded-2xl border border-line bg-surface-raised p-6 text-center shadow-lg"
       >
         <h1 className="text-xl font-bold text-fg-strong">The payment did not go through</h1>
-        <p role="alert" className="text-sm text-fg">
-          {stage.message}
-        </p>
+        <Tell kind="error" title={stage.message} />
         <p className="text-sm text-fg-muted">
           Your order <span className="font-mono text-fg-strong">{stage.order.orderNumber}</span> is
           saved and nothing has been charged twice. You can try again.
@@ -256,7 +255,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
   let body: ReactNode;
   if (!ready) {
     body = (
-      <p role="status" className="py-10 text-center text-sm text-fg-muted">
+      <p className="py-10 text-center text-sm text-fg-muted" aria-busy="true">
         Checking your cart…
       </p>
     );
@@ -269,9 +268,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
         <h2 className="text-lg font-semibold text-fg-strong">Your cart is empty</h2>
         {/* A refusal can empty the cart (the item sold out); the reason must outlive the form it was shown in. */}
         {error !== null && (
-          <p role="alert" className="text-sm text-fg">
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
         <p className="text-sm text-fg-muted">Add something from the shop to check out.</p>
         <Link

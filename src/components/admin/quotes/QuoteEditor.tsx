@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { QuoteContactsField } from './QuoteContactsField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCustomerCreated } from '@/components/admin/customer-created';
@@ -356,12 +357,7 @@ export function QuoteEditor({
     >
       <form onSubmit={(event) => void submit(event)} className="space-y-5">
         {error !== null && (
-          <p
-            className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-            role="alert"
-          >
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
         {notices.length > 0 && (
           <div

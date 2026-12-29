@@ -2,10 +2,11 @@
 
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { archiveVendorAction, blockVendorAction, reinstateVendorAction, restoreVendorAction, suspendVendorAction } from '@/server/domains/vendors/admin-actions';
+import { archiveVendorAction, blockVendorAction, deleteVendorAction, reinstateVendorAction, restoreVendorAction, suspendVendorAction } from '@/server/domains/vendors/admin-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { VENDOR_BLOCK } from '@/lib/vendor-forms';
 import type { Choice } from '@/lib/payment-options';
+import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { Chip, Field, Message, attempt, buttonClass, cardClass, dangerClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -16,7 +17,7 @@ interface Props {
   status: string;
   block: string;
   standing: { reasonCode: string | null; reasonText: string | null; since: string | null } | null;
-  can: { suspend: boolean; block: boolean; archive: boolean };
+  can: { suspend: boolean; block: boolean; archive: boolean; delete: boolean };
 }
 
 const TITLES = { suspend: 'Suspend this vendor', block: 'Block this vendor', archive: 'Archive this vendor' } as const;
@@ -37,13 +38,17 @@ export function VendorStandingPanel({ vendorId, status, block, standing, can }: 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
-  const act = async (call: Promise<Result>, done: string) => {
+  const act = async (call: Promise<Result>, done: string, leave = false) => {
     setBusy(true);
     setNotice(null);
     const res = await attempt(call);
     setBusy(false);
     if (!res.ok) {
       setNotice({ kind: 'error', text: res.error });
+      return;
+    }
+    if (leave) {
+      router.push('/admin/vendors');
       return;
     }
     setNotice({ kind: 'ok', text: done });
@@ -69,10 +74,13 @@ export function VendorStandingPanel({ vendorId, status, block, standing, can }: 
   };
 
   const archived = status === 'archived';
-  const live = status === 'active' || status === 'suspended';
+  // A vendor whose application is being decided is answered through the review, not archived under it.
+  const inReview = status === 'profile_submitted' || status === 'under_review';
+  const notArchived = !archived;
+  // Only a vendor that was never approved can be deleted; the server checks that it also has no records.
+  const neverApproved = status !== 'active' && status !== 'suspended' && status !== 'archived';
   const needsComment = reason?.meta?.requiresComment === '1';
-  const anything = (live && (can.suspend || can.block || can.archive)) || (archived && can.archive) || (block !== 'none' && can.block);
-  if (!anything && block === 'none' && status !== 'suspended' && !archived) return null;
+  const mayAny = can.suspend || can.block || can.archive || can.delete;
 
   return (
     <section aria-label="Standing" className={cardClass}>
@@ -85,14 +93,24 @@ export function VendorStandingPanel({ vendorId, status, block, standing, can }: 
         {standing?.reasonCode == null ? null : <span className="text-fg-muted">Reason: {standing.reasonCode.replace(/^VENDOR_/, '').replace(/_/g, ' ').toLowerCase()}{standing.reasonText === null ? '' : ` — ${standing.reasonText}`}</span>}
       </p>
       <Message notice={notice} />
+      {mayAny ? null : <p className="mt-2 text-sm text-fg-muted">To suspend, block, archive or delete a vendor you need the matching permission (Suspend, Block, Archive or Delete vendors). An administrator gives it under Users and Access.</p>}
       {mode === null ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {status === 'active' && can.suspend ? <button type="button" className={buttonClass} disabled={busy} onClick={() => open('suspend')}>Suspend…</button> : null}
           {status === 'suspended' && can.suspend ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(reinstateVendorAction(vendorId), 'The vendor is active again.')}>Reinstate</button> : null}
-          {live && can.block ? <button type="button" className={buttonClass} disabled={busy} onClick={() => open('block')}>{block === 'none' ? 'Block…' : 'Change the block…'}</button> : null}
+          {notArchived && can.block ? <button type="button" className={buttonClass} disabled={busy} onClick={() => open('block')}>{block === 'none' ? 'Block…' : 'Change the block…'}</button> : null}
           {block !== 'none' && can.block ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(blockVendorAction(vendorId, 'none', { code: '', text: '' }), 'The block is lifted.')}>Lift the block</button> : null}
-          {live && can.archive ? <button type="button" className={dangerClass} disabled={busy} onClick={() => open('archive')}>Archive…</button> : null}
+          {notArchived && !inReview && can.archive ? <button type="button" className={dangerClass} disabled={busy} onClick={() => open('archive')}>Archive…</button> : null}
           {archived && can.archive ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void act(restoreVendorAction(vendorId), 'The vendor is restored as suspended. Reinstate it when you have checked it.')}>Restore</button> : null}
+          {neverApproved && can.delete ? (
+            <InlineConfirm
+              label="Delete this vendor"
+              action="Delete…"
+              confirm="Delete it for good"
+              busy={busy}
+              onConfirm={() => void act(deleteVendorAction(vendorId), 'The vendor is deleted.', true)}
+            />
+          ) : null}
         </div>
       ) : (
         <form onSubmit={submit} className="mt-3 space-y-3 rounded-lg border border-line p-3" aria-label={TITLES[mode]}>

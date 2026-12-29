@@ -24,13 +24,24 @@ const cursorOf = (value: unknown): Cursor | null => {
   return typeof createdAt === 'string' && typeof id === 'string' && UUID.test(id) && createdAt.length <= 40 ? { createdAt, id } : null;
 };
 
-export async function listVendorsAction(filter: { q?: string; status?: string; before?: Cursor | null } = {}) {
+const VIEW_FILTERS = ['blocked'] as const;
+
+export async function listVendorsAction(filter: { q?: string; status?: string; view?: string; before?: Cursor | null } = {}) {
   return run('vendors:read', { surface: 'vendors', action: 'list' }, async (ctx) => {
     const page = await getContainer().vendors.list(ctx.companyId, {
       q: typeof filter.q === 'string' ? filter.q.slice(0, 100) : undefined,
       status: typeof filter.status === 'string' ? filter.status : undefined,
+      ...(filter.view === VIEW_FILTERS[0] ? { blocked: true } : {}),
       before: cursorOf(filter.before),
     });
+    const [create, suspend, block, archive, remove, exp] = await Promise.all([
+      canPermission('vendors:create'),
+      canPermission('vendors:suspend'),
+      canPermission('vendors:block'),
+      canPermission('vendors:archive'),
+      canPermission('vendors:delete'),
+      canPermission('reports:export'),
+    ]);
     return {
       rows: page.rows.map((v) => ({
         id: v.id,
@@ -45,8 +56,15 @@ export async function listVendorsAction(filter: { q?: string; status?: string; b
         createdAt: v.createdAt.toISOString(),
       })),
       next: page.next,
-      can: { create: await canPermission('vendors:create') },
+      can: { create, suspend, block, archive, delete: remove, export: exp },
     };
+  });
+}
+
+/** Figures over everything the search matches (the status filter is left out so the tiles show the whole picture). */
+export async function vendorTotalsAction(filter: { q?: string } = {}) {
+  return run('vendors:read', { surface: 'vendors', action: 'totals' }, async (ctx) => {
+    return await getContainer().vendors.counts(ctx.companyId, { q: typeof filter.q === 'string' ? filter.q.slice(0, 100) : undefined });
   });
 }
 
@@ -66,16 +84,17 @@ export async function vendorDetailAction(id: string) {
     const documents = documentIds.length === 0 ? [] : await container.db.select({ id: vendorDocuments.id, name: vendorDocumentTypes.name }).from(vendorDocuments).innerJoin(vendorDocumentTypes, eq(vendorDocumentTypes.id, vendorDocuments.documentTypeId)).where(inArray(vendorDocuments.id, documentIds));
     const typeCodes = [...new Set(found.events.flatMap((e) => typeof e.data.type === 'string' ? [e.data.type] : []))];
     const documentTypes = typeCodes.length === 0 ? [] : await container.db.select({ code: vendorDocumentTypes.code, name: vendorDocumentTypes.name }).from(vendorDocumentTypes).where(and(eq(vendorDocumentTypes.companyId, ctx.companyId), inArray(vendorDocumentTypes.code, typeCodes)));
-    const [standing, canSuspend, canBlock, canArchive, canInvite] = await Promise.all([
+    const [standing, canSuspend, canBlock, canArchive, canInvite, canDelete] = await Promise.all([
       container.vendorLifecycle.standing(ctx.companyId, id),
       canPermission('vendors:suspend'),
       canPermission('vendors:block'),
       canPermission('vendors:archive'),
       canPermission('vendors:invite'),
+      canPermission('vendors:delete'),
     ]);
     return {
       standing,
-      can: { suspend: canSuspend, block: canBlock, archive: canArchive, invite: canInvite },
+      can: { suspend: canSuspend, block: canBlock, archive: canArchive, delete: canDelete, invite: canInvite },
       vendor: {
         id: v.id,
         number: v.number,

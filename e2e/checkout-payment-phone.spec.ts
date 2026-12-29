@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { storefrontTool } from './support/storefront-fixtures';
 
@@ -39,7 +40,7 @@ test.describe('paying from a different phone', () => {
     // Nothing is placed for something that cannot be a Kenyan mobile number.
     await field.fill('12345');
     await page.getByRole('button', { name: /^Pay / }).click();
-    await expect(page.locator('form').getByRole('alert')).toContainText('That is not a Kenyan mobile number. Enter the number to pay from, like 0712 345 678.');
+    await expect(resultIn(page.locator('form'), 'alert')).toContainText('That is not a Kenyan mobile number. Enter the number to pay from, like 0712 345 678.');
     await expect(page.getByRole('heading', { name: 'Checkout', level: 1 })).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);

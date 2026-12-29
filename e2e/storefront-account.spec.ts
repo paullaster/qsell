@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { attemptTag, makeShopper, signInAsShopper } from './support/vendors';
 
@@ -123,7 +124,7 @@ test.describe('a shopper’s account', () => {
     await expect(place).toContainText('Saved with this address');
     await fill('Street or building', '11 Haile Selassie');
     await expect(place).toContainText('None yet');
-    await expect(place.getByRole('alert')).toContainText('The place on the map was removed');
+    await expect(resultIn(place, 'alert')).toContainText('The place on the map was removed');
     await noInnerHorizontalScroll(page);
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(office).not.toContainText('Place on the map saved', { timeout: 30_000 });

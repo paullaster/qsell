@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { articleListAction, articleTotalsAction, articleVersionsAction, createArticleAction, restoreVersionAction, setArticleStatusAction, updateArticleAction } from '@/server/domains/crm/knowledge-actions';
@@ -166,7 +167,7 @@ function ArticleDialog({ article, canWrite, onClose, onSaved }: { article: Artic
   return (
     <Modal title={article === null ? 'Write an article' : article.title} onClose={onClose} extraWide>
       <form className="space-y-4" aria-label="Article" onSubmit={(e) => { e.preventDefault(); if (canWrite) void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field id={`${uid}-t`} label="Title"><input id={`${uid}-t`} className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} autoComplete="off" disabled={!canWrite} /></Field>
           <ChoicePicker label="For" source="crm-article-audiences" choice={audience} onChoice={(c) => c !== null && setAudience(c)} clearable={false} />

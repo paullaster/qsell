@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import { useCallback, useEffect, useState } from 'react';
 import { acknowledgeOfflineSaleAction, discardOfflineSaleAction, offlineReviewAction, retryParkedOfflineSaleAction, type OfflineReviewScreen } from '@/server/domains/selling/offline/offline-actions';
@@ -26,7 +27,7 @@ export function OfflineReview() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount: state is set when the answer arrives
     void load();
   }, [load]);
-  if (error !== null) return <p role="alert" className="text-sm text-red-700">{error}</p>;
+  if (error !== null) return <Tell kind="error" title={error} />;
   if (data === null || data.rows.length === 0) return null;
   const act = async (call: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
     setBusy(true);

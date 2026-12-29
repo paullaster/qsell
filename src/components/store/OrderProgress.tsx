@@ -28,7 +28,7 @@ export function OrderProgress({ orderNumber, contact }: { orderNumber: string; c
   }, [orderNumber, contact]);
 
   if (failed) return <p role="status" className="text-xs text-fg-muted">The progress of this order could not be loaded just now.</p>;
-  if (steps === null) return <p role="status" className="text-xs text-fg-muted">Loading progress…</p>;
+  if (steps === null) return <p className="text-xs text-fg-muted" aria-busy="true">Loading progress…</p>;
   if (steps.length === 0) return <p role="status" className="text-xs text-fg-muted">We will show each step here as it happens.</p>;
   return (
     <ol aria-label="Order progress" className="space-y-3">

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen, useDate } from '@/components/business-time';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
@@ -7,7 +8,7 @@ import { stockTransfersPageAction, stockTransferTotalsAction } from '@/server/do
 import type { TransferRow, TransferTotals } from '@/server/domains/stock/transfer-register';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
-import { Chip, LoadFailed, PageHeader, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
+import { Chip, LoadFailed, PageHeader, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { ExportLinks, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { TRANSFER_STATE_WORDS, isTransferState } from '@/lib/stock-documents';
@@ -233,12 +234,7 @@ function TransfersView({ first, may }: { first: FirstPage; may: boolean }) {
       />
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       <DataList

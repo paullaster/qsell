@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use } from 'react';
 import { OrderDetailClient } from '@/components/store/account/OrderDetailClient';
 import type { AccountResult } from '@/server/domains/customers/actions';
@@ -11,9 +12,7 @@ export function TrackedPayment({ result, token }: { result: Promise<AccountResul
   const order = use(result);
   if (!order.ok) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg">
-        {order.error}
-      </p>
+      <Tell kind="error" title={order.error} />
     );
   }
   return (

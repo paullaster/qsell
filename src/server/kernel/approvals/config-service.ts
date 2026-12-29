@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   approvalSwitches,
@@ -21,8 +21,24 @@ import { triggerByCode } from './domain/triggers';
 import type { StepDefinition, WorkflowDefinition } from './domain/types';
 
 import { has, required, trimToNull } from '@/lib/values';
+import { decodeCursor } from '@/server/domains/lookups/request';
 import { afterCursor, matching, pageOf, PAGE_SIZE, searchText, type PageInput } from '@/server/domains/settings/paging';
 import { ACTIVE_STAFF_ACCOUNT, IS_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
+
+export type WorkflowStatus = 'draft' | 'enabled' | 'disabled' | 'retired';
+export interface WorkflowFilter extends PageInput {
+  module?: string;
+  trigger?: string;
+  status?: string;
+  branchId?: string;
+  /** Only workflows whose draft differs from what is published (or that were never published). */
+  unpublished?: boolean;
+  sort?: 'newest' | 'oldest' | 'code' | 'name';
+}
+
+/** A draft that is not what is published (jsonb equality ignores key order), or that was never published. */
+const unpublishedSql = (): SQL<boolean> =>
+  sql<boolean>`(${approvalWorkflows.currentVersionId} IS NULL OR ${approvalWorkflows.draft} IS DISTINCT FROM (SELECT v.definition FROM approval_workflow_versions v WHERE v.id = ${approvalWorkflows.currentVersionId}))`;
 
 export class ApprovalConfigError extends Error {
   constructor(
@@ -308,14 +324,66 @@ export class ApprovalConfigService {
   }
 
   /** One page of workflows in code order, optionally narrowed by text. */
-  async pageWorkflows(companyId: string, input: PageInput) {
-    const rows = await this.db
-      .select()
-      .from(approvalWorkflows)
-      .where(and(eq(approvalWorkflows.companyId, companyId), matching(searchText(input), [approvalWorkflows.name, approvalWorkflows.code]), afterCursor(input.cursor, approvalWorkflows.code, approvalWorkflows.id)))
-      .orderBy(asc(approvalWorkflows.code), asc(approvalWorkflows.id))
-      .limit(PAGE_SIZE + 1);
-    return pageOf(rows, PAGE_SIZE, (r) => ({ k: r.code, id: r.id }));
+  private workflowConditions(companyId: string, f: WorkflowFilter): SQL[] {
+    const w = approvalWorkflows;
+    const conds: SQL[] = [eq(w.companyId, companyId)];
+    const text = matching(searchText(f), [w.name, w.code]);
+    if (text !== undefined) conds.push(text);
+    if (has(f.module)) conds.push(eq(w.module, f.module));
+    if (has(f.trigger)) conds.push(eq(w.trigger, f.trigger));
+    if (has(f.status)) conds.push(eq(w.status, f.status as WorkflowStatus));
+    if (has(f.branchId)) conds.push(eq(w.branchId, f.branchId));
+    if (f.unpublished === true) conds.push(unpublishedSql());
+    return conds;
+  }
+
+  /** One page of workflows, newest change first unless another order is asked for; the filter is applied in the database so ten thousand cost the same as ten. */
+  async pageWorkflows(companyId: string, f: WorkflowFilter) {
+    const w = approvalWorkflows;
+    const sort = f.sort ?? 'newest';
+    const conds = this.workflowConditions(companyId, f);
+    const after = typeof f.cursor === 'string' && f.cursor !== '' ? decodeCursor(f.cursor) : null;
+    const stamp = sql<string>`${w.updatedAt}::text`;
+    if (after !== null) {
+      if (sort === 'newest') conds.push(sql`(${stamp}, ${w.id}::text) < (${after.k}, ${after.id})`);
+      else if (sort === 'oldest') conds.push(sql`(${stamp}, ${w.id}::text) > (${after.k}, ${after.id})`);
+      else conds.push(sql`(${sort === 'name' ? w.name : w.code}, ${w.id}) > (${after.k}, ${after.id})`);
+    }
+    const order = { newest: [sql`${w.updatedAt} desc`, sql`${w.id} desc`], oldest: [sql`${w.updatedAt} asc`, sql`${w.id} asc`], code: [asc(w.code), asc(w.id)], name: [asc(w.name), asc(w.id)] }[sort];
+    const found = await this.db.select({ row: w, stamp, unpublished: unpublishedSql() }).from(w).where(and(...conds)).orderBy(...order).limit(PAGE_SIZE + 1);
+    const page = pageOf(found, PAGE_SIZE, (r) => ({ k: { newest: r.stamp, oldest: r.stamp, code: r.row.code, name: r.row.name }[sort], id: r.row.id }));
+    return { rows: page.rows.map((r) => ({ ...r.row, unpublished: r.unpublished })), nextCursor: page.nextCursor };
+  }
+
+  /** Figures over everything the search, module, trigger and branch match (status is left out, so the tiles show the whole picture). */
+  async workflowCounts(companyId: string, f: WorkflowFilter) {
+    const w = approvalWorkflows;
+    const [row] = await this.db
+      .select({
+        total: sql<number>`count(*)::int`,
+        enabled: sql<number>`count(*) FILTER (WHERE ${w.status} = 'enabled')::int`,
+        draft: sql<number>`count(*) FILTER (WHERE ${w.status} = 'draft')::int`,
+        disabled: sql<number>`count(*) FILTER (WHERE ${w.status} IN ('disabled','retired'))::int`,
+        unpublished: sql<number>`count(*) FILTER (WHERE ${unpublishedSql()})::int`,
+        noSteps: sql<number>`count(*) FILTER (WHERE jsonb_array_length(coalesce(${w.draft}->'steps', '[]'::jsonb)) = 0)::int`,
+      })
+      .from(w)
+      .where(and(...this.workflowConditions(companyId, { ...f, status: undefined, unpublished: false })));
+    return row ?? { total: 0, enabled: 0, draft: 0, disabled: 0, unpublished: 0, noSteps: 0 };
+  }
+
+  /** Every workflow a filter matches, in code order, for a download; null above the limit so a file is never cut short. */
+  async exportWorkflows(companyId: string, f: WorkflowFilter, max: number) {
+    const w = approvalWorkflows;
+    const rows = await this.db.select().from(w).where(and(...this.workflowConditions(companyId, f))).orderBy(asc(w.code), asc(w.id)).limit(max + 1);
+    return rows.length > max ? null : rows;
+  }
+
+  /** The names of these workflows, in one query. */
+  async namesByIds(companyId: string, ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.db.select({ id: approvalWorkflows.id, name: approvalWorkflows.name }).from(approvalWorkflows).where(and(eq(approvalWorkflows.companyId, companyId), inArray(approvalWorkflows.id, ids)));
+    return new Map(rows.map((r) => [r.id, r.name]));
   }
 
   /** The published versions with these ids, in one query. */

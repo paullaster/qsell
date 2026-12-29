@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { useMoney } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
@@ -70,7 +71,7 @@ function Body({ first }: { first: VansPage }) {
       </div>
 
       {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       <ul className="space-y-3" aria-label="Vans">
         {list.rows.map((v) => <VanRow key={v.id} van={v} canManage={first.canManage} onDone={done} onError={(t) => setNotice({ kind: 'error', text: t })} />)}
       </ul>
@@ -164,7 +165,7 @@ function VanForm({ van, onSaved, onCancel }: { van?: VanView; onSaved: (van: Van
       <Field id={`${uid}-max`} label={`Most cash the van should hold${currencyNote}, optional`} hint="Empty for no limit">
         <input id={`${uid}-max`} className={fieldClass} inputMode="decimal" value={maxCash} onChange={(e) => setMaxCash(e.target.value)} autoComplete="off" />
       </Field>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : submitWords}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

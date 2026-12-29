@@ -1,7 +1,7 @@
 'use client';
 
 import { Share2 } from 'lucide-react';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 
 async function copyAddress(url: string): Promise<void> {
   await navigator.clipboard.writeText(url);

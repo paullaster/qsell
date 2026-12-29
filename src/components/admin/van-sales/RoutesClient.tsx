@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { routesPageAction, type RoutesPage } from '@/server/domains/van-sales/actions';
@@ -69,8 +70,8 @@ function Body({ first }: { first: RoutesPage }) {
         </div>
       </div>
 
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       <ul className="space-y-3" aria-label="Routes">
         {list.rows.map((r) => (
           <li key={r.id} className={`${cardClass} space-y-2`}>

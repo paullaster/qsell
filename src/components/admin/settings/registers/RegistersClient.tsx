@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { saveRegisterAction, saveShiftSettingsAction, type registersScreenAction, type RegistersScreen } from '@/server/domains/selling/shifts/shift-actions';
@@ -94,7 +95,7 @@ function TillEditor({ register, onCancel, onSaved }: { register?: RegisterRow; o
         In use (a till that is switched off cannot have a shift opened on it)
       </label>
       <ReasonField value={reason} onChange={setReason} source="shift-reasons" />
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || reason.code === '' || branch === null || name.trim() === ''}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>
@@ -143,7 +144,7 @@ function ToleranceForm({ data, onSaved }: { data: RegistersScreen; onSaved: (nex
           : 'The cashier asks for the close, the shift is held (no cash moves) and the approval workflow for "Till shift closed with a difference beyond the allowance" decides. Set that workflow up in Approvals first; until you do, a close beyond the allowance is refused with a message saying so. A supervisor still closes another person\'s shift on the spot.'}
       </p>
       <ReasonField value={reason} onChange={setReason} source="shift-reasons" />
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <button type="submit" className={primaryClass} disabled={busy || reason.code === ''}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
   );

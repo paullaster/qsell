@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
@@ -103,7 +104,7 @@ export function OfflineSellForm({ pack, visit, stock, creditRoom, customer, onWr
           {Number.isFinite(paid) && paid > state.total ? <p className="text-sm text-fg-muted" data-testid="offline-change">Change to give {kes(round2(paid - state.total))}</p> : null}
         </div>
       ) : null}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy || !ready}>{kind === 'credit' ? 'Sell on account' : 'Complete the sale'}</button>
         <button type="button" className={`${buttonClass} min-h-11`} onClick={onCancel} disabled={busy}>Cancel</button>

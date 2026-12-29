@@ -15,7 +15,7 @@ export default function AddressesPage() {
     <AccountSubpage title="My addresses" intro="Where we deliver your orders.">
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading your addresses…
           </p>
         }

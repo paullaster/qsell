@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, LoaderCircle, XCircle } from 'lucide-react';
@@ -192,12 +193,7 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
                 </div>
               )}
               {has(error) && (
-                <p
-                  className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800"
-                  role="alert"
-                >
-                  {error}
-                </p>
+                <Tell kind="error" title={error} />
               )}
               <div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
                 <button

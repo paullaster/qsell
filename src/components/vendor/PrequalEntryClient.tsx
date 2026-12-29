@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -43,7 +44,7 @@ function QuestionField({ q, n, id, value, off, problem, onChange }: { q: Questio
         <div className={q.kind === 'yes_no' ? 'flex gap-4' : undefined}>
           {options.map((o) => <label key={o.v} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg"><input type="radio" className="h-5 w-5" name={id} checked={value === o.v} onChange={() => onChange(o.v)} />{o.t}</label>)}
         </div>
-        {problem === undefined ? null : <p role="alert" className="text-sm text-red-600">{problem}</p>}
+        <Tell kind="error" title={problem} />
       </fieldset>
     );
   }

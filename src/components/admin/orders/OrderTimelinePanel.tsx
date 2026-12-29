@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Circle, Clock, XCircle } from 'lucide-react';
@@ -37,8 +38,8 @@ export function OrderTimelinePanel({ orderId }: { orderId: string }) {
         <Clock className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
         Timeline
       </h3>
-      {error !== null ? <p role="alert" className="text-xs text-red-700">{error}</p> : null}
-      {error === null && view === null ? <p role="status" className="text-xs text-fg-muted">Loading the timeline…</p> : null}
+      <Tell kind="error" title={error} />
+      {error === null && view === null ? <p className="text-xs text-fg-muted" aria-busy="true">Loading the timeline…</p> : null}
       {view !== null && view.events.length === 0 ? <p className="text-xs text-fg-muted">No stages are recorded for this order yet.</p> : null}
       {view !== null && view.events.length > 0 ? (
         <ol className="space-y-3">

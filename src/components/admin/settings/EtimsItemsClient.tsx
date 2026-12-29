@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { etimsItemsPageAction, listRemoteEtimsItemsAction, reconcileEtimsItemAction, registerEtimsItemAction, removeEtimsItemAction, updateEtimsItemAction, updateEtimsStockAction, type ActionResult, type EtimsItemView, type listEtimsTargetsAction } from '@/server/domains/kra/etims/actions';
@@ -120,9 +121,7 @@ function Items({ targets, first }: { targets: EtimsTargetView[]; first: Awaited<
 
       <div aria-live="polite">
         {has(error) ? (
-          <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-700">
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         ) : null}
         {has(notice) ? (
           <p role="status" className="text-sm text-emerald-700">
@@ -143,15 +142,10 @@ function Items({ targets, first }: { targets: EtimsTargetView[]; first: Awaited<
               <input id="etims-item-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by product or KRA code" className={fieldClass} autoComplete="off" />
             </div>
             {list.phase === 'error' ? (
-              <p role="alert" className="text-sm text-red-700">
-                {list.error}{' '}
-                <button type="button" className={buttonClass} onClick={list.retry}>
-                  Try again
-                </button>
-              </p>
+              <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
             ) : null}
             {list.phase === 'loading' ? (
-              <p role="status" className="text-sm text-fg-muted">
+              <p className="text-sm text-fg-muted" aria-busy="true">
                 Loading…
               </p>
             ) : null}

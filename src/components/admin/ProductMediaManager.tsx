@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import {
   useCallback,
   useEffect,
@@ -320,11 +321,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
         ) : null}
       </div>
 
-      {limitError !== null ? (
-        <p role="alert" className="text-[11px] text-red-700">
-          {limitError}
-        </p>
-      ) : null}
+      <Tell kind="error" title={limitError} />
 
       {uploads.length > 0 ? (
         <ul className="space-y-2" aria-label="Uploads">
@@ -449,9 +446,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
         </ul>
       )}
 
-      <div className="sr-only" role="status" aria-live="polite">
-        {notice}
-      </div>
+      <Tell kind="success" title={notice} />
 
       <MediaLibraryDialog
         open={libraryOpen}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { Suspense, use, useEffect, useRef, useState } from 'react';
 import { type emailTemplateAction, previewEmailTemplateAction, restoreEmailTemplateAction, saveEmailTemplateAction } from '@/server/domains/email-templates/actions';
@@ -176,7 +177,7 @@ function Editor({ start }: { start: Loaded }) {
         <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
           <div className={`${cardClass} space-y-3`}>
             <p className="text-sm font-semibold text-fg-strong">How it will look</p>
-            {previewError === null ? null : <p role="alert" className="text-sm text-red-700">{previewError}</p>}
+            <Tell kind="error" title={previewError} />
             {previewError === null && preview === null ? <p className="text-sm text-fg-muted">Preparing the preview…</p> : null}
             {previewError === null && preview !== null ? (
               <>

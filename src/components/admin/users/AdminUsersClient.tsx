@@ -1,5 +1,7 @@
 'use client';
 
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
+import { Tell } from '@/components/feedback/Tell';
 import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import React, { use, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import {
@@ -137,6 +139,7 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
   const [form, setForm] = useState<UserFormState>(() => makeEmptyForm(''));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const feedback = useFeedback();
   const [pending, startTransition] = useTransition();
 
   const formHeadingId = useId();
@@ -330,11 +333,9 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
     });
   };
 
-  const removeUser = (row: UserListEntry) => {
-    // eslint-disable-next-line no-alert -- native confirm is keyboard and screen-reader accessible
-    if (!window.confirm(`Delete ${row.name} (${row.email})? This cannot be undone.`)) {
-      return;
-    }
+  const removeUser = async (row: UserListEntry) => {
+    const sure = await feedback.confirm({ title: `Delete ${row.name}?`, message: `${row.email} will no longer be able to sign in. This cannot be undone.`, confirmLabel: 'Delete', danger: true });
+    if (!sure) return;
     startTransition(async () => {
       try {
         setError(null);
@@ -419,12 +420,7 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
       ) : null}
 
       {error !== null ? (
-        <p
-          className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800"
-          role="alert"
-        >
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
       <div aria-live="polite">
         {notice !== null ? (
@@ -769,7 +765,7 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => removeUser(editingRow)}
+                onClick={() => void removeUser(editingRow)}
                 className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-red-700 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-400"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -865,7 +861,7 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
                     {access.userId !== row.id && can.del ? (
                       <button
                         type="button"
-                        onClick={() => removeUser(row)}
+                        onClick={() => void removeUser(row)}
                         aria-label={`Delete ${row.name}`}
                         className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-700 px-3 py-2 text-sm text-red-700 hover:bg-red-50 dark:text-red-400"
                       >
@@ -940,7 +936,7 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
                             {!isSelf && can.del ? (
                               <button
                                 type="button"
-                                onClick={() => removeUser(row)}
+                                onClick={() => void removeUser(row)}
                                 aria-label={`Delete ${row.name}`}
                                 className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs text-red-700 hover:bg-red-50 dark:text-red-400"
                               >

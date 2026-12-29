@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -120,7 +121,7 @@ function OwedCard({ balance, canManage, onDone }: { balance: View['balances'][nu
         <button type="button" className={buttonClass} aria-expanded={entries !== null} onClick={() => void toggle()}>Entries</button>
         {canManage ? <button type="button" className={buttonClass} aria-expanded={paying} onClick={() => setPaying(!paying)}>Record a repayment</button> : null}
       </div>
-      {error === null ? null : <p role="alert" className="mt-2 text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {entries === null ? null : (
         <ul className="mt-2 space-y-1" aria-label={`Entries of ${balance.name}`}>
           {entries.map((e) => <li key={e.id} className="flex flex-wrap justify-between gap-2"><span>{e.description} <span className="text-fg-muted">{when(e.createdAt)}</span></span><span className="font-mono">{e.amount < 0 ? '−' : ''}{money(String(Math.abs(e.amount)))}</span></li>)}
@@ -151,7 +152,7 @@ function RepayForm({ userId, owed, onDone }: { userId: string; owed: number; onD
       <Field id={`${id}-amount`} label={`Amount${currencyNote}`}><input id={`${id}-amount`} inputMode="decimal" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <ChoicePicker label="Paid back through" source="staff-repay-methods" choice={method} onChoice={setMethod} clearable={false} required placeholder="Which way of paying?" />
       <Field id={`${id}-ref`} label="Reference (optional)"><input id={`${id}-ref`} className={fieldClass} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /></Field>
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       <button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Record the repayment'}</button>
     </div>
   );

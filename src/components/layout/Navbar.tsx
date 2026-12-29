@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { has } from '@/lib/values';
 import { CompanyBrand } from '@/components/ui/CompanyBrand';
+import { FeedbackHistoryButton } from '@/components/feedback/FeedbackHistoryButton';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useCompanyUiConfig } from '@/components/company/CompanyUiConfigProvider';
 import { hasSupportContent } from '@/config/company-ui';
@@ -62,7 +63,8 @@ export function Navbar() {
         </div>
 
         <div className="order-2 ml-auto flex shrink-0 items-center gap-1 sm:order-3 sm:gap-2">
-          <div className="hidden sm:block">
+          <div className="hidden gap-2 sm:flex">
+            <FeedbackHistoryButton />
             <ThemeToggle />
           </div>
           <div ref={accountMenuRef} className="relative">
@@ -177,6 +179,10 @@ export function Navbar() {
                 <div className="flex min-h-12 items-center justify-between border-t border-line px-3 py-1 sm:hidden">
                   <span className="text-sm text-fg">Appearance</span>
                   <ThemeToggle />
+                </div>
+                <div className="flex min-h-12 items-center justify-between px-3 py-1 sm:hidden">
+                  <span className="text-sm text-fg">Notifications</span>
+                  <FeedbackHistoryButton />
                 </div>
               </div>
             ) : null}

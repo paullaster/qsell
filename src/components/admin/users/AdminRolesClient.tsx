@@ -1,5 +1,7 @@
 'use client';
 
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
+import { Tell } from '@/components/feedback/Tell';
 import React, { use, useMemo, useState, useTransition } from 'react';
 import { KeyRound, Pencil, Plus, RotateCw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { type AccessSnapshot } from '@/server/domains/access-control/engine';
@@ -85,6 +87,7 @@ export function AdminRolesClient({ setupPromise }: { setupPromise: Promise<Roles
   const [form, setForm] = useState<RoleFormState>(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const feedback = useFeedback();
   const [pending, startTransition] = useTransition();
   const canManage = useMemo(
     () => setup.access.permissions.includes('roles:manage'),
@@ -165,14 +168,9 @@ export function AdminRolesClient({ setupPromise }: { setupPromise: Promise<Roles
     });
   };
 
-  const removeRole = (role: RolesSetup['roles'][number]) => {
-     
-    if (
-      !window.confirm(
-        `Delete role '${role.name}' (${role.key})? Users holding it lose its permissions.`,
-      )
-    )
-      return;
+  const removeRole = async (role: RolesSetup['roles'][number]) => {
+    const sure = await feedback.confirm({ title: `Delete the role ${role.name}?`, message: `Users holding ${role.key} lose its permissions.`, confirmLabel: 'Delete', danger: true });
+    if (!sure) return;
     startTransition(async () => {
       try {
         setError(null);
@@ -222,12 +220,7 @@ export function AdminRolesClient({ setupPromise }: { setupPromise: Promise<Roles
       </header>
 
       {error !== null ? (
-        <p
-          className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800"
-          role="alert"
-        >
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
 
       {showForm ? (
@@ -358,7 +351,7 @@ export function AdminRolesClient({ setupPromise }: { setupPromise: Promise<Roles
                 disabled={pending}
                 onClick={() => {
                   const role = roles.find((r) => r.id === form.id);
-                  if (role) removeRole(role);
+                  if (role) void removeRole(role);
                 }}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-red-800 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
               >

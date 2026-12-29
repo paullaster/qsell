@@ -206,15 +206,9 @@ This binds every person, agent, session and tool that works here, whichever mode
 4. **Easy on the eye.** Enough spacing and a readable size, aligned columns, nothing crowded. Check the screen at 1280 by 720 and at 390 wide before calling it done, and say what was seen. This works together with section 19.
 5. **Old screens too.** A screen found breaking this rule is fixed in the change that touches it.
 
-## 21. Every message is brought into view and focused (permanent, mandatory, nothing supersedes this)
+## 21. Every message is brought into view and focused (superseded by section 31)
 
-This binds every person, agent, session and tool that works here, whichever model or tool it runs on.
-
-1. **Feedback is not a toast and not a pop-up.** An error, a refusal, a saved note or any other result is shown in the page, where it belongs, as `role="alert"` (something went wrong) or `role="status"` (a result or a note).
-2. **When it appears, the screen goes to it and focus moves to it.** A sighted person sees it wherever on the page it is; a keyboard or screen-reader user lands on it and hears it. `FeedbackFocus` (mounted once in the root layout) does this for every such message, new or changed, on every screen; a screen never scrolls or focuses by itself for this. The focused message shows no outline or border of its own; it is the message that is seen, not a frame around it.
-3. **What the helper leaves alone**, and screens must keep to: progress text ends in an ellipsis ("Saving…") and is announced, not focused; a message hidden for screen readers only (`sr-only`); a quiet count or hint marked `data-quiet`; a message behind an open modal dialog (focus stays in the dialog). While someone is typing in a field an error scrolls into view but focus stays with them. A note that is not an answer to something the person just did does not take focus.
-4. **New feedback is not finished** until it is a real alert or status element in the page (not a live region that is always present and empty, unless its text appears when the result does), its words say what happened and what to do, and a test or a look at the screen confirms the screen goes to it.
-5. **Never defeat it.** No `autoFocus` on something else at the same moment, no timer that hides a message before it has been read, no message drawn outside the page flow where the screen cannot scroll to it.
+Replaced by section 31. Messages are no longer printed in the page and focused; they go through the one feedback system. A screen not yet moved to it keeps `FeedbackFocus` working until it is moved, and nothing new is built the old way.
 
 ## 22. One list component for every list (permanent, mandatory, nothing supersedes this)
 
@@ -338,3 +332,34 @@ This binds every person, agent, session and tool that works here, whichever mode
 8. **Cash that is counted has its denominations in settings**, per currency, never a list of notes in code.
 9. **Examples and samples on screens, emails and documents carry no currency code of their own**; they use the company's, or none.
 10. **A new feature is not finished** while it names a currency, or writes one into a column, a type or a message. It is reviewed for this before it is called done.
+
+## 31. One feedback system and one way to show progress (permanent, mandatory, strict, nothing supersedes this)
+
+This binds every person, agent, session and tool that works here, whichever model or tool it runs on. It replaces section 21. Printing a message in the page and moving focus to it made the product feel heavy, so every result a person needs to hear is told by one fluid, friendly, configurable feedback system, and every wait is shown by one loading system.
+
+### A. Feedback
+
+1. **One system, used everywhere.** Every success, piece of information, warning, error and fatal failure, on every screen, in every module, is shown through the shared feedback system (`notify`, with the toaster and the decision dialog it draws). No screen prints its own result banner, alert box or status line, no component writes `role="alert"` or `role="status"` for a result, and nothing uses `window.alert`, `window.confirm` or a library toast of its own. Everything built from now on uses it. A test fails the build when a result message is built any other way; screens not yet moved are named on a shrinking pending list, as for the shared list (section 22).
+2. **Five kinds, each plainly told apart.** Success, information, warning, error and fatal. A kind is known by its icon, its label, its colour and its place and behaviour, never by colour alone. Success and information are quiet and leave by themselves. A warning waits to be read. An error stays until it is dismissed or the person acts on it. A fatal failure (work could not be completed or is at risk) opens a dialog that holds the screen, says what happened and what is safe, and offers the way out.
+3. **Every message says what happened, and what can be done.** A short title, one plain sentence in the words of section 14, and the actions that make sense: Retry, Undo, View it, Fix it, Contact support, Copy the reference for support. An action that changes something is confirmed in the message itself, not by a second pop-up. Never internal wording, ids or stack traces on the screen; the support reference is there to copy.
+4. **Configurable and customisable** (section 28). A company chooses, in Settings and Configuration, where messages appear, how long each kind stays, whether errors stay until dismissed, how many show at once, density, and whether a sound or a vibration accompanies an error. A person chooses their own where the company allows it. A call may adjust a message (its actions, its duration, its group) but never defeats a company setting that protects the person (an error is never timed out unless the company says so).
+5. **Nothing is lost.** A message that has left the screen is still found in a history the person opens from the header, newest first (section 25), with what was done about it. A message that repeats is grouped with a count, not stacked.
+6. **Accessible by design, not by focus-stealing.** The toaster is the one live region on the page: messages are announced by it (polite for success and information, assertive for warning, error and fatal) without moving focus, except the decision dialog, which takes focus, traps it, returns it on close and closes on Escape. Messages pause while hovered or focused, can be reached and dismissed from the keyboard, respect reduced motion, have WCAG AA contrast, and are 40px or more to touch. A message that appears while someone is typing never takes the cursor.
+7. **A field's own mistake stays at the field.** A rule broken in one field is told beside that field and linked to it (`aria-describedby`), and the system adds one short message that says how many need fixing and takes the person to the first. This is the only message that is not a toast.
+8. **Server results become messages in one place.** Server actions keep returning data (`{ ok, data } | { ok: false, error }`, section 3). The shared runners and the form and action hooks turn that result into the right message (`useActionFeedback`). A screen never maps a result to words by itself.
+9. **Plain and honest** (section 14): no congratulation for ordinary results, no exclamation marks, no emoji, say a thing once. A success that the screen already shows (a row that appeared) needs no message.
+10. **Tested.** The system has unit tests (kinds, timing, grouping, history, settings), component tests (announcement, keyboard, focus return in the dialog) and a browser test at desktop and phone width. Every screen moved to it keeps its tests and asserts the message by its kind and its words.
+
+### B. Progress and loading
+
+1. **Every wait is shown, by the shared loading system.** Whenever something is in progress, a page opening, a list fetching, an action saving, a file uploading, the person sees it. Nothing runs silently and nothing shows only the words "Saving...".
+2. **Next.js standard, everywhere.** Every route segment has a `loading.tsx` that draws a skeleton shaped like the page it stands for, so navigation answers at once and streams in (section 5). Slow parts inside a page sit in their own `<Suspense>` with their own fallback. `error.tsx` and `not-found.tsx` exist at the segments that need them and use the feedback system's wording and actions. A test fails the build when a route segment with a `page.tsx` has no `loading.tsx` above it, except those named on a shrinking pending list.
+3. **Navigation shows progress.** A thin progress bar at the top of the screen runs for every navigation and every transition that takes more than a moment.
+4. **An action in progress engages the person.** While a server action runs (`useTransition`, `useActionState`, `useFormStatus`), the control that started it shows a spinner and is disabled, and when the action is slow or blocks the screen, the shared screen loader covers only the part it blocks, says in a few plain words what is happening, and, for long work, shows real progress (a count or a percentage) and a way to carry on elsewhere or cancel where that is safe. It appears only after a short delay so quick actions do not flash, and stays long enough not to flicker.
+5. **Same words, same shape.** Skeletons use the shared tokens and match the final layout so nothing jumps (section 13). Motion is quiet and respects reduced motion. The loader is announced to screen readers once, not repeatedly.
+6. **Configurable** (section 28): the delay before a loader appears, whether the top bar and the screen loader are on, and their style are company settings with sensible defaults.
+7. **Tested.** The loader's timing (delay, minimum time), the disabled-while-working control and the segment `loading.tsx` rule each have a test.
+
+### C. Moving what exists
+
+Today the pages print results themselves (hundreds of alert and status elements) and almost no segment has a `loading.tsx`. These are moved module by module in the change that touches them, and the pending lists shrink; they never grow. A screen that is touched for any reason is brought onto this section in the same change, or the gap is named in the hand-over.

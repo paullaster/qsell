@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Plus, Search, ShoppingCart, X } from 'lucide-react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -565,9 +566,7 @@ export function CataloguePicker({
             </button>
           </div>
         </footer>
-        <p role="status" aria-live="polite" className="sr-only">
-          {said}
-        </p>
+        <Tell kind="success" title={said} />
       </section>
     </div>
   );

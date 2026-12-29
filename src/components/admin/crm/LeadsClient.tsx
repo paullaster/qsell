@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -280,7 +281,7 @@ function LeadForm({ lead, sources, onClose, onSaved }: { lead: LeadRow | null; s
   return (
     <Modal title={lead === null ? 'Add a lead' : `Edit ${lead.name}`} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field id={`${uid}-name`} label="Name"><input id={`${uid}-name`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" /></Field>
           <Field id={`${uid}-biz`} label="Business"><input id={`${uid}-biz`} className={fieldClass} value={business} onChange={(e) => setBusiness(e.target.value)} maxLength={120} autoComplete="off" /></Field>
@@ -310,7 +311,7 @@ function DisqualifyDialog({ lead, onClose, onDone }: { lead: LeadRow; onClose: (
   return (
     <Modal title={`${lead.name} is not a fit`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(setLeadStatusAction({ id: lead.id, status: 'disqualified', reason })); setBusy(false); if (r.ok) onDone(`${lead.name} is set aside.`); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <Field id={`${uid}-why`} label="Why not"><input id={`${uid}-why`} className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} autoComplete="off" /></Field>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Set aside'}</button>
@@ -337,7 +338,7 @@ function ConvertDialog({ lead, canCreate, onClose, onDone }: { lead: LeadRow; ca
   return (
     <Modal title={`Make ${lead.name} a customer`} onClose={onClose}>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <p className="text-sm text-fg-muted">A new customer card is made from this lead’s details{canCreate ? '' : ' (you may only link to an existing one)'}. Or link the lead to a customer you already have.</p>
         <ChoicePicker label="Link to an existing customer" source="trade-customers" choice={existing} onChoice={setExisting} placeholder="Make a new customer" clearable />
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={openDeal} onChange={(e) => setOpenDeal(e.target.checked)} /> Open a deal with this customer</label>
@@ -372,7 +373,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (text:
   return (
     <Modal title="Paste a list of leads" onClose={onClose} wide>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <p className="text-sm text-fg-muted">One lead a line: name, phone, email, business, source, what they want. Copy the rows from a spreadsheet, or start with a line naming the columns.</p>
         <Field id={`${uid}-text`} label="The list">
           <textarea id={`${uid}-text`} className={`${fieldClass} min-h-40 font-mono`} value={text} onChange={(e) => { setText(e.target.value); setReport(null); }} spellCheck={false} />

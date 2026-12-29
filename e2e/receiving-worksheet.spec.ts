@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { arrived, openDetails, refused, startCounting } from './support/receiving';
@@ -298,7 +299,7 @@ test.describe('the receiving worksheet', () => {
     await noNativeSelect(page);
     await expect(page.getByRole('list', { name: 'Vendors' })).toContainText(vendor.legalName, { timeout: 60_000 });
     await page.getByLabel('First day').fill('2999-01-01');
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('first day comes after the last day');
+    await expect(resultIn(page.getByRole('main'), 'alert')).toContainText('first day comes after the last day');
   });
 
   test('a photograph is kept with the note, opens from it, and goods cannot be refused without one when the company asks', async ({ page }, testInfo) => {

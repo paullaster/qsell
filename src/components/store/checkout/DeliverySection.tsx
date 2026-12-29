@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import dynamic from 'next/dynamic';
 import { useId } from 'react';
 import { LocateFixed, Search } from 'lucide-react';
@@ -12,7 +13,7 @@ import { accuracyNote } from '@/lib/geo-accuracy';
 // The map is drawn only in the browser, and only for a shop whose map service has one.
 const MapPicker = dynamic(() => import('@/components/store/checkout/MapPicker').then((m) => m.MapPicker), {
   ssr: false,
-  loading: () => <div role="status" className="flex h-64 items-center justify-center rounded-xl border border-line bg-surface-raised text-sm text-fg-muted">Loading the map…</div>,
+  loading: () => <div className="flex h-64 items-center justify-center rounded-xl border border-line bg-surface-raised text-sm text-fg-muted" aria-busy="true">Loading the map…</div>,
 });
 
 const inputClass =
@@ -36,7 +37,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
   const uid = useId();
   const { money } = useStore();
   const { options, quote } = delivery;
-  if (options === null) return delivery.loaded ? null : <p role="status" className="text-sm text-fg-muted">Checking how we can deliver to you…</p>;
+  if (options === null) return delivery.loaded ? null : <p className="text-sm text-fg-muted" aria-busy="true">Checking how we can deliver to you…</p>;
   if (options.methods.length === 0) return null;
   const map = options.clientMap;
   const leaflet = map !== null && map.driver === 'leaflet' && typeof map.options.tileUrl === 'string' ? { tileUrl: map.options.tileUrl, attribution: map.options.attribution ?? '© OpenStreetMap contributors' } : null;
@@ -77,11 +78,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
           </button>
         )}
       </div>
-      {delivery.locate.error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {delivery.locate.error}
-        </p>
-      )}
+      <Tell kind="error" title={delivery.locate.error} />
       {delivery.pin === null || accuracyNote(delivery.locate.accuracyM) === null ? null : (
         <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-fg-strong">
           {accuracyNote(delivery.locate.accuracyM)}
@@ -113,11 +110,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
               {delivery.search.busy ? 'Searching…' : 'Search'}
             </button>
           </div>
-          {delivery.search.error === null ? null : (
-            <p role="alert" className="text-sm text-red-700">
-              {delivery.search.error}
-            </p>
-          )}
+          <Tell kind="error" title={delivery.search.error} />
           {delivery.search.results.length === 0 ? null : (
             <ul aria-label="Places found" className="divide-y divide-line overflow-hidden rounded-lg border border-line">
               {delivery.search.results.map((place) => (

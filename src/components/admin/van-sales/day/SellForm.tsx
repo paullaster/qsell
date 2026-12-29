@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import {
   checkVanMpesaCodeAction,
@@ -297,11 +298,7 @@ export function SellForm({
             />
           </label>
         ) : null}
-        {problem === null ? null : (
-          <p role="alert" className="text-sm text-red-700">
-            {problem}
-          </p>
-        )}
+        <Tell kind="error" title={problem} />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy || !ready}>
             {sellWords(busy, kind, ordering, payByCash)}

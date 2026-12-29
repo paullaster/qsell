@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { openNewQuote, openQuoteOf, pick, saveQuote } from './support/quotes';
 import {
   clickUntilVisible,
@@ -47,7 +48,7 @@ test.describe('units of measure', () => {
     await form.getByLabel('Name', { exact: true }).fill(`E2E again ${tag}`);
     await pick(page, form.getByRole('combobox', { name: 'Kind' }), 'Mass', /Mass/);
     await form.getByRole('button', { name: 'Create unit' }).click();
-    await expect(form.getByRole('alert')).toContainText(/already exists/, { timeout: 30_000 });
+    await expect(resultIn(form, 'alert')).toContainText(/already exists/, { timeout: 30_000 });
 
     // A multiple of it: the base is picked from the server's list; a zero factor is refused before sending.
     await form.getByLabel('Code', { exact: true }).fill(multiple);
@@ -61,7 +62,7 @@ test.describe('units of measure', () => {
     );
     await form.getByLabel(new RegExp(`How many ${base} make 1`)).fill('0');
     await form.getByRole('button', { name: 'Create unit' }).click();
-    await expect(form.getByRole('alert')).toContainText(/more than zero/);
+    await expect(resultIn(form, 'alert')).toContainText(/more than zero/);
     await form.getByLabel(new RegExp(`How many ${base} make 1`)).fill('0.001');
     await form.getByRole('button', { name: 'Create unit' }).click();
     await expect(page.getByText(`${multiple} created.`)).toBeVisible({ timeout: 30_000 });
@@ -276,7 +277,7 @@ test.describe('fish sold by the kilogram', () => {
     await expect(dialog).toBeHidden({ timeout: 30_000 });
 
     const repaired = await openQuoteOf(page, buyer);
-    const notice = repaired.getByRole('status', { name: 'Changes made when this quote was opened' });
+    const notice = resultIn(repaired, 'status', { name: 'Changes made when this quote was opened' });
     await expect(notice).toContainText(`no longer sold in ${crate}`, { timeout: 30_000 });
     await expect(notice).toContainText('40 KG at 300 each');
     await expect(repaired.getByRole('spinbutton', { name: `Quantity of ${fish}` })).toHaveValue('40');
@@ -314,12 +315,12 @@ test.describe('credit notes in the unit the goods were sold in', () => {
 
     // More than is left: said in words, and nothing can be sent.
     await credit.fill('3.5');
-    await expect(form.getByRole('alert')).toContainText('Only 3 E2ECRATE left to credit.');
+    await expect(resultIn(form, 'alert')).toContainText('Only 3 E2ECRATE left to credit.');
     await expect(form.getByRole('button', { name: 'Issue credit note' })).toBeDisabled();
 
     // A crate and a half is 30 kg of the 60 kg: 9,000.
     await credit.fill('1.5');
-    await expect(form.getByRole('alert')).toHaveCount(0);
+    await expect(resultIn(form, 'alert')).toHaveCount(0);
     await expect(form).toContainText('Credit total: KES 9,000.00');
     await form.getByRole('button', { name: 'Issue credit note' }).click();
     await expect(panel.getByText(/Credit note .* issued/)).toBeVisible({ timeout: 30_000 });

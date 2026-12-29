@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { AUTH_FILE } from './support/constants';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { gotoAdmin } from './support/quotes';
@@ -18,7 +19,7 @@ async function ask(page: Page, lamp: string): Promise<void> {
   await form.getByRole('radio', { name: 'It arrived damaged' }).check();
   await noHorizontalScroll(page);
   await form.getByRole('button', { name: 'Send the request' }).click();
-  await expect(panel.getByRole('status')).toContainText('Your request has been sent', { timeout: 30_000 });
+  await expect(resultIn(panel, 'status')).toContainText('Your request has been sent', { timeout: 30_000 });
 }
 
 test.describe('a shopper sending goods back', () => {
@@ -46,7 +47,7 @@ test.describe('a shopper sending goods back', () => {
     await noInnerHorizontalScroll(page);
 
     await panel.getByRole('button', { name: 'Withdraw the request' }).click();
-    await expect(panel.getByRole('status')).toContainText('Your request was withdrawn', { timeout: 30_000 });
+    await expect(resultIn(panel, 'status')).toContainText('Your request was withdrawn', { timeout: 30_000 });
 
     await ask(page, lamp);
 

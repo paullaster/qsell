@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { type commitmentsAction, performanceAction, pettyCashReportAction, purchasesAction, qualificationAction, sourcingAction, watchListAction, withholdingReportAction } from '@/server/domains/vendors/insights-actions';
@@ -78,7 +79,7 @@ function Ranged<T>({ load, render }: { load: (from?: string, to?: string) => Pro
 
 function Shown<T>({ pending, render }: { pending: Promise<{ ok: true; data: T } | { ok: false; error: string }>; render: (data: T) => ReactNode }) {
   const res = use(pending);
-  return res.ok ? <>{render(res.data)}</> : <p role="alert" className="text-sm text-red-700">{res.error}</p>;
+  return res.ok ? <>{render(res.data)}</> : <Tell kind="error" title={res.error} />;
 }
 
 interface Col<R> { head: string; cell: (r: R) => ReactNode; right?: boolean }

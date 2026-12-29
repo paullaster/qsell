@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AdminSidebar } from './AdminSidebar';
 import { resolveContextualDoc } from '@/lib/docs/contextual-map';
+import { FeedbackHistoryButton } from '@/components/feedback/FeedbackHistoryButton';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useRealtimeEvents } from '@/lib/realtime';
 import { getCompanySettingsAction } from '@/server/domains/company/actions';
@@ -157,6 +158,7 @@ export function AdminShell({
                 title={isConnected ? 'Realtime connected' : 'Realtime offline'}
               />
 
+              <FeedbackHistoryButton />
               <ThemeToggle />
 
               {/* User Menu Dropdown */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Trash2 } from 'lucide-react';
 import { deleteProductsAction, previewProductDeleteAction } from '@/server/domains/catalog/actions';
@@ -217,9 +218,7 @@ export function ProductDeleteDialog({
               )}
 
               {previewError ? (
-                <p role="alert" className="text-red-700">
-                  {previewError}
-                </p>
+                <Tell kind="error" title={previewError} />
               ) : preview === null ? (
                 <p className="flex items-center gap-2 text-fg-muted" role="status">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -292,9 +291,7 @@ export function ProductDeleteDialog({
               ) : null}
 
               {error ? (
-                <p role="alert" className="text-red-700">
-                  {error}
-                </p>
+                <Tell kind="error" title={error} />
               ) : null}
             </div>
 

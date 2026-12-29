@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -67,7 +68,7 @@ export function StartGroupOrder({ productId }: { productId: string }) {
           <input id={`${uid}-c`} type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} className="block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg-strong" />
         </div>
       </div>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-400">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className="min-h-11 cursor-pointer rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-50">Start the group order</button>
         <button type="button" disabled={busy} onClick={() => setOpen(false)} className="min-h-11 cursor-pointer rounded-lg px-3 text-sm font-medium text-fg-muted hover:bg-hover">Not now</button>

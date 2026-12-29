@@ -17,7 +17,7 @@ import {
 } from '@/server/domains/wishlist/actions';
 import { mergeWishlists, parseWishlist, WISHLIST_KEY, withProduct } from '@/lib/wishlist';
 import { useStore } from '@/components/store/StoreContext';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 
 interface WishlistValue {
   ids: string[];

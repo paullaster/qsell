@@ -54,7 +54,7 @@ function OrderList({ first }: { first: AccountResult<Page> }) {
   }
   if (list.phase === 'loading' && list.rows.length === 0) {
     return (
-      <p role="status" className="text-sm text-fg-muted">
+      <p className="text-sm text-fg-muted" aria-busy="true">
         Loading your orders…
       </p>
     );

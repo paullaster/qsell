@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
@@ -105,7 +106,7 @@ export function OfflineReturnForm({ pack, visit, entries, customer, onWrite, onC
         Fit to sell again, so it goes back on the van
       </label>
       {typed.lines.length === 0 ? null : <p className="text-base font-bold text-fg-strong" data-testid="offline-refund">Pay the customer back {kes(total)} in cash</p>}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy || !ready}>Take the goods back</button>
         <button type="button" className={`${buttonClass} min-h-11`} onClick={onCancel} disabled={busy}>Cancel</button>

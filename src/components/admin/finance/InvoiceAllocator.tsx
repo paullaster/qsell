@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState } from 'react';
 import { receiptApplyOptionsAction } from '@/server/domains/finance/receivables/actions';
 import { chosenCents, fillOldest, fromCents, toCents, type OpenInvoiceView } from '@/lib/receipt-detail';
@@ -73,7 +74,7 @@ export function InvoiceAllocator({
   const room = toCents(available);
   const over = chosen > room;
 
-  if (error !== null) return <p role="alert" className="text-sm text-red-700">{error}</p>;
+  if (error !== null) return <Tell kind="error" title={error} />;
   if (invoices === null) return <p className="text-sm text-fg-muted" aria-live="polite">Loading the customer&apos;s unpaid invoices…</p>;
   if (invoices.length === 0) return <p className="text-sm text-fg-muted">This customer has no unpaid invoices.</p>;
 

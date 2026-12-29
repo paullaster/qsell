@@ -12,7 +12,7 @@ export default function MyQuoteRequestsPage() {
     <AccountSubpage title="My quote requests" intro="Quotes you asked for on the shop, and where each one stands.">
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading your quote requests…
           </p>
         }

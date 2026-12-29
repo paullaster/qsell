@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState } from 'react';
 import {
   ClipboardPaste,
@@ -780,9 +781,7 @@ export function QuoteLayoutBoard<L extends Placed, S extends BoardSection>({
         );
       })}
 
-      <p role="status" aria-live="polite" className="sr-only">
-        {said}
-      </p>
+      <Tell kind="info" title={said} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useEffect, useId, useState } from 'react';
 import { KeyRound } from 'lucide-react';
@@ -120,15 +121,9 @@ export function OrderCollectionPanel({ orderId, onChanged }: { orderId: string; 
         </ul>
       )}
 
-      {error === null ? null : (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {notice === null ? null : (
-        <p role="status" className="text-xs text-emerald-700">
-          {notice}
-        </p>
+        <Tell kind="success" title={notice} />
       )}
       {fresh === null ? null : (
         <p role="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">

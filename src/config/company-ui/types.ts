@@ -1,3 +1,5 @@
+import type { FeedbackSettings } from './feedback';
+import type { LoadingSettings } from './loading';
 /** Allowed product-grid density at the ~1140px desktop band. */
 export type ProductGridDesktopColumns = 2 | 3 | 4;
 
@@ -119,6 +121,10 @@ export const BANNER_LIMITS = { banners: 5, title: 80, text: 240, cta: 30, href: 
  * All fields optional — missing or invalid values resolve to defaults.
  */
 export interface CompanyUiConfigRaw {
+  /** How messages are shown: place, density, how long each kind stays. Validated by `resolveFeedbackSettings`. */
+  feedback?: unknown;
+  /** When the loaders appear and whether they do. Validated by `resolveLoadingSettings`. */
+  loading?: unknown;
   /** Company-specific printable document headers, footer notes and placement. Validated at the company settings boundary. */
   documentLayouts?: unknown;
   /** What the heading of a report download carries (see `lib/print-branding`). Validated where it is saved. */
@@ -153,6 +159,8 @@ export interface CompanyUiConfig {
   support: CompanySupportConfig;
   policies: PolicyPage[];
   banners: PromoBanner[];
+  feedback: FeedbackSettings;
+  loading: LoadingSettings;
 }
 
 export const PRODUCT_GRID_DESKTOP_COLUMNS = [

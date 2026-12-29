@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, Megaphone, Plus, Save, Trash2 } from 'lucide-react';
 import { type companyBannersAction, saveCompanyBannersAction } from '@/server/domains/company/actions';
@@ -141,7 +142,7 @@ function PictureField({ banner, number, onChange }: { banner: PromoBanner; numbe
       </Field>
       <div aria-live="polite">
         {busy ? <p role="status" className="text-xs text-indigo-600">Uploading the picture…</p> : null}
-        {problem === null ? null : <p role="alert" className="text-xs text-red-700">{problem}</p>}
+        <Tell kind="error" title={problem} />
       </div>
       {banner.imageUrl === '' ? null : (
         <div className="flex items-center gap-3">
@@ -199,8 +200,8 @@ function BannersForm({ initial }: { initial: PromoBanner[] }) {
           <Save className="h-4 w-4" aria-hidden="true" />{pending ? 'Saving…' : 'Save'}
         </button>
       </div>
-      <div aria-live="polite">{message === null ? null : <div role="status" className="rounded-lg border border-emerald-800 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}</div>
-      {error === null ? null : <div role="alert" className="rounded-lg border border-red-800 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      <div aria-live="polite">{message === null ? null : <Tell kind="success" title={message} />}</div>
+      <Tell kind="error" title={error} />
 
       <ul className="space-y-4">
         {banners.map((banner, index) => (

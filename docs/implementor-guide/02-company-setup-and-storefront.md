@@ -97,6 +97,21 @@ Governs the visual design of the customer storefront:
 - **Accent Color**: Color picker setting invoice brand marks, highlights, and promotional tags.
 - **Product Listing Density**: Configures desktop product catalog grid columns (3, 4, or 5 products per row) with live responsive previews.
 
+### Sub-Module 3a: Messages and loading (`/admin/company/messages`)
+Decides how every result and every wait is shown to everyone who uses the shop and the console. A person needs *Company: manage* to change it; *Company: read* to open it.
+- **Where messages appear**: top or bottom of the screen, left, centre or right. Default: bottom right.
+- **Spacing**: *Comfortable* (default) or *Compact*, for a busy counter screen.
+- **Seconds on screen**, one box each for *Done*, *Information*, *Warning* and *Error*. Defaults: 4, 5, 9 and 0. Entering 0 means the message stays until the person closes it, which is the default for errors. Any other value is kept between 1.5 and 60 seconds.
+- **Messages at once** (default 4, from 1 to 6): the rest wait their turn.
+- **Past notifications kept** (default 50, from 10 to 200): the list under the bell in the header, newest first, so nothing that went unread is lost.
+- **Sound** and **vibration** for a warning or an error. Both off by default.
+- **Samples**: five buttons show a sample of each kind using the *saved* settings, so a change is checked after saving.
+- **Show a loader after** (default 200 milliseconds): work quicker than this shows nothing, so quick actions do not flash.
+- **Keep it on screen at least** (default 400 milliseconds): so a loader never flickers.
+- **Top bar** and **screen loader** can each be switched off. Both on by default.
+
+A failure that stops the work always opens a dialog and stays until the person has read it; no setting changes that.
+
 ### Sub-Module 4: Modules (`/admin/company/modules`)
 Allows businesses to rename standard admin navigation modules to match company terminology (e.g. renaming *"Sales Quotes"* to *"Estimates"*, or *"Vendor Management"* to *"Purchasing"*).
 
@@ -223,3 +238,5 @@ The company profile has no invoice prefix. Every document takes its number from 
 | 3 | Change Brand Primary Color to company brand color. | Storefront buttons and active admin highlights reflect new color. | [ ] |
 | 4 | Print a sample Sales Quote PDF. | Header displays trading name, KRA PIN, address, and custom footer notes. | [ ] |
 | 5 | Verify Storefront Footer Links. | Privacy, Delivery, and Return policies render cleanly when clicked. | [ ] |
+| 6 | Open Messages and loading, press each sample button. | Each kind of message appears where chosen, with its own icon and word; the dialog sample holds the screen and closes with Escape. | [ ] |
+| 7 | Click a menu link in the shop on a slow connection. | A thin bar crosses the top of the screen and the page opens on a grey outline of itself. | [ ] |

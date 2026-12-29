@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { vendorLanding } from '@/lib/vendor-landing';
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -192,12 +193,7 @@ export function AuthForm({ mode = 'login' }: { mode?: 'login' | 'register' }) {
         </div>
       )}
       {error ? (
-        <p
-          className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
-          role="alert"
-        >
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
       {needsVerification ? <ResendVerification email={email} /> : null}
       <button

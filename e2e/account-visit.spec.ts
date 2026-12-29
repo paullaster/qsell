@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 import { attemptTag, makeShopper, signInAsShopper } from './support/vendors';
@@ -39,7 +40,7 @@ test.describe('a visit booked for the customer, on their own order page', () => 
     const ask = visit.getByRole('form', { name: 'Ask for another time' });
     await ask.getByLabel('When would suit you better?').fill('see https://example.test/now');
     await ask.getByRole('button', { name: 'Send' }).click();
-    await expect(ask.getByRole('alert')).toContainText('without a link');
+    await expect(resultIn(ask, 'alert')).toContainText('without a link');
     await ask.getByLabel('When would suit you better?').fill('Thursday morning, please');
     await ask.getByRole('button', { name: 'Send' }).click();
     await expect(visit).toContainText('You asked for another time: “Thursday morning, please”', { timeout: 30_000 });

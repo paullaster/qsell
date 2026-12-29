@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, Receipt as ReceiptIcon } from 'lucide-react';
@@ -51,7 +52,7 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
 function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   if (start !== null) return <ProductPane start={start} inCart={inCart} onPick={onPick} searchRef={searchRef} />;
   if (problem !== null) return <p role="alert" className="text-sm text-red-700">{problem}</p>;
-  return <p className="py-10 text-center text-sm text-fg-muted" role="status">Loading the products…</p>;
+  return <p className="py-10 text-center text-sm text-fg-muted" aria-busy="true">Loading the products…</p>;
 }
 
 function Counter({ initial }: { initial: CashSalesScreen }) {
@@ -393,7 +394,7 @@ function Sales({ data, onReceipt, onReturn }: { data: CashSalesScreen; onReceipt
           ))}
         </ul>
       )}
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {next === null ? null : <button type="button" className={buttonClass} disabled={more} onClick={() => void showMore()}>{more ? 'Loading…' : 'Show more'}</button>}
     </section>
   );

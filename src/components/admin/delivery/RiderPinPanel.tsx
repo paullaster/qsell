@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useState } from 'react';
 import { issueRiderPinAction, removeRiderPinAction, unlockRiderPinAction } from '@/server/domains/delivery/rider-actions';
@@ -82,9 +83,7 @@ export function RiderPinPanel({ riderId, riderName, initial, onError }: { riderI
         </div>
       )}
       {note === null ? null : (
-        <p role="status" className="text-xs text-fg">
-          {note}
-        </p>
+        <Tell kind="info" title={note} />
       )}
       <div className="flex flex-wrap items-center gap-2">
         {status === null ? (

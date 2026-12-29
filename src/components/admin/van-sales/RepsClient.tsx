@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { createRepAction, repsPageAction, setRepStatusAction, updateRepAction, type RepsPage } from '@/server/domains/van-sales/actions';
@@ -76,7 +77,7 @@ function Body({ first }: { first: RepsPage }) {
       </div>
 
       {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       <ul className="space-y-3" aria-label="Sales reps">
         {list.rows.map((r) => <RepRow key={r.id} rep={r} canManage={first.canManage} onDone={done} onError={(t) => setNotice({ kind: 'error', text: t })} />)}
       </ul>
@@ -189,7 +190,7 @@ function RepForm({ rep, onSaved, onCancel }: { rep?: RepView; onSaved: (rep: Rep
         <input type="checkbox" className="size-4" checked={price} onChange={(e) => setPrice(e.target.checked)} />
         May change a price
       </label>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : submitWords}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

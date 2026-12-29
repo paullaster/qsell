@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { addDropAction, closeDropAction, deliverDropAction, removeDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import type { DropView } from '@/server/domains/van-sales/drops';
@@ -44,7 +45,7 @@ export function DropsPanel({ screen, run }: { screen: DayScreen; run: DayCall })
       {adding ? (
         <form aria-label="Add an order to deliver" className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
           <ChoicePicker key={fresh} label="Order" source="van-day-orders" filters={{ day: day.id }} choice={order} onChoice={setOrder} placeholder="Search by order number or customer…" required />
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy || order === null}>{busy ? 'Adding…' : 'Add to the deliveries'}</button>
             <button type="button" className={buttonClass} onClick={() => { setAdding(false); setProblem(null); }} disabled={busy}>Cancel</button>
@@ -107,7 +108,7 @@ function DropRow({ drop, screen, atCustomer, run }: { drop: DropView; screen: Da
           <label className="block text-xs text-fg-muted">Who received it
             <input className={inputClass} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} aria-label="Who received the goods" autoComplete="off" />
           </label>
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy || receivedBy.trim().length < 2}>{busy ? 'Delivering…' : 'Delivered'}</button>
             <button type="button" className={buttonClass} onClick={() => { setMode('view'); setProblem(null); }} disabled={busy}>Cancel</button>

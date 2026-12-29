@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { saveBusinessTimeAction, type businessTimeScreenAction } from '@/server/domains/company/business-time-actions';
 import type { BusinessTimeView } from '@/server/domains/company/business-time-service';
@@ -76,7 +77,7 @@ function Body({ initial }: { initial: BusinessTimeView }) {
           Documents already made keep the dates they have. Only what is made after the change follows the new zone, so change it when the day is quiet and check the clock above afterwards.
         </p>
         <ReasonField value={reason} onChange={setReason} source="business-time-reasons" />
-        <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}</div>
+        <div aria-live="polite"><Tell kind="error" title={problem} /></div>
         <div className="flex flex-wrap items-center gap-3">
           <InlineConfirm
             label="Change the business time zone"

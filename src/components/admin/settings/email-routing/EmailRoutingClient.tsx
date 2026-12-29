@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { resetEmailRouteAction, saveEmailRouteAction, type emailRoutingScreenAction } from '@/server/domains/email-routing/actions';
@@ -163,7 +164,7 @@ function Editor({ point, onCancel, onSaved }: { point: PointView; onCancel: () =
         </fieldset>
       ))}
       <ReasonField value={reason} onChange={setReason} source="email-routing-reasons" />
-      <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}</div>
+      <div aria-live="polite"><Tell kind="error" title={problem} /></div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={primaryClass} disabled={busy || reason.code === ''}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

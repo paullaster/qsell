@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useKraEnabled } from '@/components/tax-authority';
 import { useId, useState } from 'react';
 import { createTaxCategoryAction, updateTaxCategoryAction } from '@/server/domains/taxes/actions';
@@ -55,11 +56,7 @@ export function TaxCategoryForm({ tax, onSaved, onCancel }: Props) {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4" aria-label={tax === null ? 'New tax rule' : 'Edit tax rule'}>
-      {error === null ? null : (
-        <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2">
           <ChoicePicker label="Country" source="countries" choice={form.countryCode === '' ? null : { id: form.countryCode, label: form.countryName }} onChoice={chooseCountry} placeholder="Choose the country…" required={tax === null} clearable={tax !== null} />

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -68,11 +69,7 @@ export function RiderPinScreen({ first }: { first: boolean }) {
             {hint}
           </p>
         )}
-        {error === null ? null : (
-          <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-            {error}
-          </p>
-        )}
+        <Tell kind="error" title={error} />
         <button type="submit" className={`${primaryClass} min-h-12 w-full text-base`} disabled={busy || !ready}>
           {busy ? 'Saving…' : 'Save my PIN'}
         </button>

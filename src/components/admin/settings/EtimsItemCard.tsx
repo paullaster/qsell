@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import type { EtimsItemView } from '@/server/domains/kra/etims/actions';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -49,9 +50,7 @@ export function EtimsItemCard({ item, disabled, onStock, onResync, onReconcile, 
       </dl>
 
       {has(item.errorMessage) ? (
-        <p role="alert" className="text-xs text-red-700">
-          {item.errorMessage}
-        </p>
+        <Tell kind="error" title={item.errorMessage} />
       ) : null}
 
       <div className="flex flex-wrap items-end gap-2">

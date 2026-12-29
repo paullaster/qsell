@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { use, useEffect, useMemo, useState } from 'react';
@@ -29,7 +30,7 @@ const ORDER_TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = {
 
 const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const words = (s: string): string => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
-const dayWords = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayWords = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** Which documents the list is showing, in words after the count: today, a day, or everything a search found. */
 function whenWords(searching: boolean, day: string, today: string): string {
   if (searching) return ' found, on any day';
@@ -281,7 +282,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
       {summary === '' ? null : <p className="text-sm text-fg-muted" data-testid="list-summary" data-quiet>{summary}</p>}
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       {inv && initial.can.send ? (

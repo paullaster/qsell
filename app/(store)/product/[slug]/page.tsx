@@ -157,7 +157,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
       <section aria-labelledby="product-reviews" className="max-w-3xl space-y-3">
         <h2 id="product-reviews" className="text-xl font-bold text-fg-strong">Reviews</h2>
-        <Suspense fallback={<p role="status" className="text-sm text-fg-muted">Loading reviews…</p>}>
+        <Suspense fallback={<p className="text-sm text-fg-muted" aria-busy="true">Loading reviews…</p>}>
           <ProductReviews productId={product.id} slug={productHref(product).slice('/product/'.length)} firstPage={productReviewsAction({ productId: product.id })} />
         </Suspense>
       </section>

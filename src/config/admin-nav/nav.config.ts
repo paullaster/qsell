@@ -52,6 +52,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
         permission: 'company:read',
       },
       {
+        id: 'company-messages',
+        title: 'Messages and loading',
+        name: 'company-messages',
+        href: '/admin/company/messages',
+        description: 'Where messages appear, how long they stay, and when loaders show',
+        icon: 'Bell',
+        permission: 'company:read',
+      },
+      {
         id: 'company-modules',
         title: 'Modules',
         name: 'company-modules',

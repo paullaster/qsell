@@ -18,7 +18,7 @@ vi.mock('@/server/domains/wishlist/actions', () => ({
 vi.mock('@/components/store/StoreContext', () => ({
   useStore: () => ({ sessionName: 'Signed-in shop user' }),
 }));
-vi.mock('@/components/store/ToastProvider', () => ({ useToast: () => vi.fn() }));
+vi.mock('@/components/store/useToast', () => ({ useToast: () => vi.fn() }));
 
 const { WishlistProvider } = await import('./WishlistProvider');
 const { WishlistButton } = await import('./WishlistButton');

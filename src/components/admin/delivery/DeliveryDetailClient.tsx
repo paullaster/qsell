@@ -737,7 +737,7 @@ function CostsPanel({ view, onError }: { view: DeliveryView; onError: (text: str
     <section aria-label="What it cost" className={`${cardClass} space-y-3`}>
       <h2 className="text-sm font-bold text-fg-strong">What it cost</h2>
       {costs === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : (

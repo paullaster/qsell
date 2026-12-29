@@ -19,7 +19,7 @@ export function UnitsBrowseModal({
     <RouteModal title="Units of measure" onClose={() => router.back()}>
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         }

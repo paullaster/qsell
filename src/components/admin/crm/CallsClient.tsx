@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { callListAction, callTotalsAction, logCallAction } from '@/server/domains/crm/call-actions';
@@ -128,7 +129,7 @@ function CallDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
   return (
     <Modal title="Log a call" onClose={onClose} extraWide>
       <form className="space-y-4" aria-label="Call" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <SegmentedChoice label="With" value={about} options={[{ value: 'customer', label: 'A customer' }, { value: 'lead', label: 'A lead' }]} onChange={(v) => { setAbout(v); setSubject(null); setContact(null); }} />
           {about === 'customer' ? <ChoicePicker label="Customer" source="trade-customers" choice={subject} onChoice={(c) => { setSubject(c); setContact(null); }} placeholder="Find the customer" clearable={false} /> : <ChoicePicker label="Lead" source="crm-lead-pick" choice={subject} onChoice={setSubject} placeholder="Find the lead" clearable={false} />}

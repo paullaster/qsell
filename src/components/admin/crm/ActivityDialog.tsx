@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { createActivityAction, updateActivityAction } from '@/server/domains/crm/activity-actions';
 import type { ActivityRow } from '@/server/domains/crm/activities';
@@ -55,7 +56,7 @@ export function ActivityDialog({ activity, link, wide, onClose, onSaved }: { act
     <Modal title={activity === null ? 'Add an activity' : 'Change the activity'} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {link?.label === undefined ? null : <p className="text-sm text-fg-muted">About {link.label}.</p>}
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <ChoicePicker label="Kind" source="crm-activity-kinds" choice={kind} onChoice={(c) => c !== null && setKind(c)} clearable={false} />
           <Field id={`${uid}-sub`} label="What to do"><input id={`${uid}-sub`} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} autoComplete="off" /></Field>

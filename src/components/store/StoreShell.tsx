@@ -10,7 +10,6 @@ import { CustomerHelpModal } from '@/components/store/CustomerHelpModal';
 import { CartProvider } from '@/components/store/cart/CartProvider';
 import { WishlistProvider } from '@/components/store/wishlist/WishlistProvider';
 import { StoreContextProvider, moneyFormatter, type StoreContextValue } from '@/components/store/StoreContext';
-import { ToastProvider } from '@/components/store/ToastProvider';
 import { useRealtimeEvents } from '@/lib/realtime';
 import type { CurrencyConfig } from '@/types/index';
 import type { PublicCompany } from '@/lib/company-view';
@@ -54,9 +53,8 @@ export function StoreShell({ children, year, company, currency, paymentLabels, c
 
   return (
     <StoreContextProvider value={value}>
-      <ToastProvider>
-        <CartProvider>
-          <WishlistProvider>
+      <CartProvider>
+        <WishlistProvider>
           <div className="flex min-h-dvh flex-col bg-canvas text-fg">
             <a
               href="#main-content"
@@ -73,9 +71,8 @@ export function StoreShell({ children, year, company, currency, paymentLabels, c
             <OrderTrackerModal isOpen={panel === 'track'} onClose={closeCart} />
             <CustomerHelpModal isOpen={panel === 'help'} onClose={closeCart} />
           </div>
-          </WishlistProvider>
-        </CartProvider>
-      </ToastProvider>
+        </WishlistProvider>
+      </CartProvider>
     </StoreContextProvider>
   );
 }

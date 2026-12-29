@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import { use, useEffect, useId, useState } from 'react';
 import { crmReportAction } from '@/server/domains/crm/report-actions';
@@ -78,7 +79,7 @@ function Report({ first }: { first: CrmReport }) {
         <Field id={`${uid}-t`} label="To"><input id={`${uid}-t`} type="date" className={fieldClass} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <div><button type="submit" className={buttonClass}>Show</button></div>
       </form>
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       <Section title="Leads">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Figure label="New leads" value={whole(r.leads.created)} />

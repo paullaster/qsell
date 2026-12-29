@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
 import { use, useEffect, useId, useImperativeHandle, useRef, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
@@ -363,7 +364,7 @@ function FilesSection({ view, draft, act }: { view: View; draft: boolean; act: (
           <SegmentedChoice label="What it shows" value={kind} options={FILE_KINDS} onChange={setKind} />
           <label htmlFor={`${uid}-f`} className="block text-sm font-medium text-fg">Attach a photograph or PDF</label>
           <input id={`${uid}-f`} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" disabled={busy} onChange={(e) => { const input = e.target; void upload(input.files?.[0]).then(() => { input.value = ''; }); }} className="block w-full text-sm" />
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
         </div>
       ) : null}
     </section>

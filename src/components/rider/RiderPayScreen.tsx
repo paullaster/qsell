@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { use } from 'react';
 import Link from 'next/link';
@@ -16,9 +17,7 @@ export function RiderPayScreen({ payPromise }: { payPromise: ReturnType<typeof m
   const res: Loaded = use(payPromise);
   if (!res.ok) {
     return (
-      <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        {res.error}
-      </p>
+      <Tell kind="error" title={res.error} />
     );
   }
   const pay = res.data;

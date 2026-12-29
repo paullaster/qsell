@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useMemo, useState } from 'react';
 import { addNumberSeriesLineAction, setNumberSeriesLineOpenAction, updateNumberSeriesLineAction, type LineView, type SeriesDetailView } from '@/server/kernel/numbering/actions';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -185,9 +186,7 @@ function LineEditor({ seriesId, mode, line, onDone, report }: EditorProps) {
           aria-invalid={has(problem) ? true : undefined}
         />
         {has(problem) ? (
-          <p role="alert" className="mt-1 text-[11px] text-red-700">
-            {problem}
-          </p>
+          <Tell kind="error" title={problem} />
         ) : null}
         {!has(problem) && has(opts.hint) ? <p className="mt-1 text-[11px] text-fg-muted">{opts.hint}</p> : null}
       </div>
@@ -206,9 +205,7 @@ function LineEditor({ seriesId, mode, line, onDone, report }: EditorProps) {
           {preview ?? '—'}
         </p>
         {has(templateProblem) ? (
-          <p role="alert" className="text-xs text-red-700">
-            {templateProblem}
-          </p>
+          <Tell kind="error" title={templateProblem} />
         ) : null}
       </div>
 

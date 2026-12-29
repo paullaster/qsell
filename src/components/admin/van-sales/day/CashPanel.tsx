@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { cashDropAction, witnessCashDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -60,7 +61,7 @@ export function CashPanel({ screen, run }: { screen: DayScreen; run: DayCall }) 
           <label className="block text-xs text-fg-muted">Note (optional)
             <input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note on the cash drop" maxLength={200} />
           </label>
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy || amount.trim() === ''}>{busy ? 'Saving…' : 'Take it off the van'}</button>
             <button type="button" className={buttonClass} onClick={() => { setOpen(false); setProblem(null); }} disabled={busy}>Cancel</button>

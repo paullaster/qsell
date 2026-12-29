@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { attachOrderReferenceAction } from '@/server/domains/payments/activity-actions';
 import { Field, fieldClass, primaryClass } from '@/components/ui/screen-kit';
@@ -65,11 +66,7 @@ export function OrderReferencePanel({ orderId, onChanged }: { orderId: string; o
           />
         </Field>
       </div>
-      {error === null ? null : (
-        <p role="alert" className="text-xs font-medium text-red-600">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       <button type="submit" disabled={busy || !has(reference.trim()) || reason.trim().length < 10} className={primaryClass}>
         {busy ? 'Saving...' : 'Add payment reference'}
       </button>

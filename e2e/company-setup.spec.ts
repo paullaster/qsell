@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -30,20 +31,20 @@ test.describe('company setup', () => {
     await form.getByLabel('Email', { exact: true }).fill('admin@localhost');
     await form.getByLabel('KRA PIN').fill('P051234567Z');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(form.getByRole('alert')).toContainText(/email/i);
+    await expect(resultIn(form, 'alert')).toContainText(/email/i);
     await form.getByLabel('Email', { exact: true }).fill('sales@e2e-trading.test');
     await form.getByLabel('KRA PIN').fill('12345');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(form.getByRole('alert')).toContainText(/KRA PIN/);
+    await expect(resultIn(form, 'alert')).toContainText(/KRA PIN/);
     await form.getByLabel('KRA PIN').fill('p051234567z');
     await form.getByLabel('Website').fill('javascript:alert(1)');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(form.getByRole('alert')).toContainText(/http/);
+    await expect(resultIn(form, 'alert')).toContainText(/http/);
     await form.getByLabel('Website').fill('https://e2e-trading.test');
     await form.getByLabel('Bank name').fill('E2E Bank');
     await form.getByLabel('Account number').fill('0011223344');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(form.getByRole('status')).toContainText('Company profile saved.', { timeout: 30_000 });
+    await expect(resultIn(form, 'status')).toContainText('Company profile saved.', { timeout: 30_000 });
     await expect(form.getByLabel('KRA PIN')).toHaveValue('P051234567Z');
     await expect(form.getByLabel('Invoice prefix')).toHaveCount(0);
 
@@ -77,7 +78,7 @@ test.describe('company setup', () => {
     await short.fill('E2E Shop');
     await expect(page.getByTestId('app-short-preview')).toHaveText('E2E Shop');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(form.getByRole('status')).toContainText('Company profile saved.', { timeout: 30_000 });
+    await expect(resultIn(form, 'status')).toContainText('Company profile saved.', { timeout: 30_000 });
 
     const manifest = (await (await request.get('/manifest.webmanifest')).json()) as { name: string; short_name: string };
     expect(manifest).toMatchObject({ name: 'E2E Trading Online Shop For Everyone', short_name: 'E2E Shop' });
@@ -90,7 +91,7 @@ test.describe('company setup', () => {
     await appName.fill('');
     await short.fill('');
     await form.getByRole('button', { name: 'Save profile' }).click();
-    await expect(form.getByRole('status')).toContainText('Company profile saved.', { timeout: 30_000 });
+    await expect(resultIn(form, 'status')).toContainText('Company profile saved.', { timeout: 30_000 });
     const back = (await (await request.get('/manifest.webmanifest')).json()) as { name: string; short_name: string };
     expect(back).toMatchObject({ name: 'E2E Trading', short_name: 'E2E Trading' });
   });
@@ -104,7 +105,7 @@ test.describe('company setup', () => {
     await form.getByRole('button', { name: '2 columns' }).click();
     await expect(form.getByRole('button', { name: '2 columns' })).toHaveAttribute('aria-pressed', 'true');
     await form.getByRole('button', { name: 'Save appearance' }).click();
-    await expect(form.getByRole('status')).toContainText('Appearance saved.', { timeout: 30_000 });
+    await expect(resultIn(form, 'status')).toContainText('Appearance saved.', { timeout: 30_000 });
 
     await open(page, '/admin/company/appearance', 'Appearance');
     const again = page.getByRole('form', { name: 'Appearance' });
@@ -114,7 +115,7 @@ test.describe('company setup', () => {
     await again.getByLabel('Primary (buttons & calls to action)').fill('#111827');
     await again.getByLabel('Accent (brand mark / invoices)').fill('#4f46e5');
     await again.getByRole('button', { name: 'Save appearance' }).click();
-    await expect(again.getByRole('status')).toContainText('Appearance saved.', { timeout: 30_000 });
+    await expect(resultIn(again, 'status')).toContainText('Appearance saved.', { timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 
@@ -126,7 +127,7 @@ test.describe('company setup', () => {
     await expect(first).toBeVisible();
     await first.fill('  Renamed by E2E  ');
     await form.getByRole('button', { name: 'Save names' }).click();
-    await expect(form.getByRole('status')).toContainText('Module names saved.', { timeout: 30_000 });
+    await expect(resultIn(form, 'status')).toContainText('Module names saved.', { timeout: 30_000 });
     await expect(first).toHaveValue('Renamed by E2E');
 
     await open(page, '/admin/company/modules', 'Module names');

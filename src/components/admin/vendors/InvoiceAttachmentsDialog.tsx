@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { invoiceAttachmentsAction } from '@/server/domains/vendors/invoice-actions';
 import { RouteModal } from '@/components/admin/RouteModal';
@@ -52,7 +53,7 @@ export function InvoiceAttachmentsDialog({ invoiceId, title, onClose }: { invoic
   return (
     <RouteModal title={title} onClose={onClose} wide>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <DataList label="Files of the invoice" rows={rows ?? []} rowKey={(r) => r.id} columns={columns} loading={rows === null && error === null} empty="No file was added to this invoice." />
         <div className="flex justify-end"><button type="button" className={buttonClass} onClick={onClose}>Close</button></div>
       </div>

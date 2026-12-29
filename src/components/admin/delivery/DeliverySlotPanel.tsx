@@ -57,7 +57,7 @@ export function DeliverySlotPanel({ deliveryId, onError, onDone }: { deliveryId:
     <section aria-label="Delivery slot" className={`${cardClass} space-y-3`}>
       <h3 className="text-sm font-bold text-fg-strong">Delivery slot</h3>
       {phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}

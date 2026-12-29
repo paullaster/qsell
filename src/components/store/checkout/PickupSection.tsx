@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId } from 'react';
 import { MapPin, Phone } from 'lucide-react';
 import { useStore } from '@/components/store/StoreContext';
@@ -28,11 +29,7 @@ export function PickupSection({ delivery }: { delivery: ShopDelivery }) {
           Finding the branches you can collect from…
         </p>
       ) : null}
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {points !== null && points.length === 0 ? (
         <p role="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg-muted">
           No branch can have everything in your basket ready for collection right now. You can have it delivered instead, or change your basket.
@@ -77,7 +74,7 @@ export function PickupSection({ delivery }: { delivery: ShopDelivery }) {
       <div aria-live="polite" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
         {quote.phase === 'idle' ? <p className="text-fg-muted">Choose a branch to collect from.</p> : null}
         {quote.phase === 'loading' ? (
-          <p role="status" className="text-fg-muted">
+          <p className="text-fg-muted" aria-busy="true">
             Checking the branch…
           </p>
         ) : null}

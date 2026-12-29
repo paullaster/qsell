@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { printOnce } from '@/lib/till/print-once';
@@ -50,9 +51,9 @@ export function SaleDone({ sale, brand, receiptDiscount, printAfterSale = false,
             <div key={t.label + t.kind + String(t.applied)} className="flex justify-between gap-3"><dt>{t.label}{t.reference === null ? '' : ` (${t.reference})`}</dt><dd className="font-mono">{kes(t.applied)}</dd></div>
           ))}
         </dl>
-        {sale.warning === undefined ? null : <p role="alert" className="text-sm text-amber-700">{sale.warning}</p>}
+        <Tell kind="error" title={sale.warning} />
         <PrintedReceipt sale={sale} brand={brand} receiptDiscount={receiptDiscount} job={job} />
-        {problem === null ? null : <p role="alert" className="text-sm text-red-700 print:hidden">{problem}</p>}
+        <Tell kind="error" title={problem} />
         <div className="flex flex-wrap gap-2 print:hidden">
           <button type="button" className="inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-line px-5 text-sm font-semibold text-fg hover:bg-hover" onClick={() => void print()}>Print receipt</button>
           <button type="button" autoFocus className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-5 text-base font-bold text-white hover:bg-indigo-500" onClick={onClose} data-testid="new-sale">New sale</button>

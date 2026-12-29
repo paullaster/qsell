@@ -248,7 +248,7 @@ export function RebateDetailClient({
           </div>
         </div>
         {!statement ? (
-          <p className="text-sm text-fg-muted" role="status">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : statement.rows.length === 0 ? (

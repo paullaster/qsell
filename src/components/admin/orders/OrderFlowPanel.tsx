@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { useEffect, useState } from 'react';
 import { Activity } from 'lucide-react';
@@ -137,11 +138,7 @@ function LateOrders() {
   return (
     <section aria-label="Late orders" className="mt-4 space-y-2 border-t border-line pt-3">
       <h3 className="text-xs font-bold tracking-wider text-fg-muted uppercase">Late orders</h3>
-      {error === null ? null : (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 rounded-lg border border-line p-3 sm:flex-row sm:items-center sm:justify-between">

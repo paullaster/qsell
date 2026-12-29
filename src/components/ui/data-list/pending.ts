@@ -17,7 +17,6 @@ export const LISTS_NOT_YET_ON_DATALIST: readonly string[] = [
   'src/components/admin/approvals/MonitorClient.tsx',
   'src/components/admin/approvals/MyRequestsClient.tsx',
   'src/components/admin/approvals/SwitchesClient.tsx',
-  'src/components/admin/approvals/WorkflowListClient.tsx',
   'src/components/admin/customers/ProfilesPanel.tsx',
   'src/components/admin/delivery/CourierInvoicesClient.tsx',
   'src/components/admin/delivery/DeliveriesClient.tsx',

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('customer messages', () => {
@@ -9,7 +10,7 @@ test.describe('customer messages', () => {
     await noHorizontalScroll(page);
     const form = page.getByRole('form', { name: 'Customer texts' });
     const on = form.getByLabel('Also text customers');
-    await expect(form.getByRole('status')).toContainText(/No SMS provider is connected|Texts go through the connection called/);
+    await expect(resultIn(form, 'status')).toContainText(/No SMS provider is connected|Texts go through the connection called/);
     // Whatever an earlier run left, start from off.
     if (await on.isChecked()) {
       await on.uncheck();

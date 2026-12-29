@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { buttonClass } from './ui';
 
@@ -53,7 +54,7 @@ export function PdfActions({ url, noun, number, compact = false }: { url: string
     <span className="inline-flex flex-wrap items-center gap-2">
       <a href={url} download className={`${buttonClass} ${size}`} aria-label={`Download ${noun} ${number} as PDF`}>Download {label}</a>
       <button type="button" className={`${buttonClass} ${size}`} disabled={busy} onClick={() => void print()} aria-label={`Print ${noun} ${number}`}>{busy ? 'Preparing…' : `Print ${label}`}</button>
-      {error !== null ? <span role="alert" className="basis-full text-xs text-red-700">{error}</span> : null}
+      <Tell kind="error" title={error} />
     </span>
   );
 }

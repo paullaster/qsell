@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { Truck } from 'lucide-react';
 import { planOrderDeliveryAction } from '@/server/domains/delivery/document-actions';
@@ -81,11 +82,7 @@ export function OrderPlanDeliveryForm({ orderId, prefill, onPlanned }: { orderId
             <input id={`${uid}-nt`} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} className={fieldClass} autoComplete="off" />
           </Field>
         </div>
-        {error === null ? null : (
-          <p role="alert" className="text-xs text-red-700 sm:col-span-2">
-            {error}
-          </p>
-        )}
+        <Tell kind="error" title={error} />
         <div className="sm:col-span-2">
           <button type="submit" className={primaryClass} disabled={busy}>
             {busy ? 'Planning…' : 'Plan the delivery'}

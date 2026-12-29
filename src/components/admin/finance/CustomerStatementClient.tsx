@@ -386,7 +386,7 @@ export function CustomerStatementPanel({
       {walletPromise === null ? null : (
         <Suspense
           fallback={
-            <p className="text-xs text-fg-muted" role="status">
+            <p className="text-xs text-fg-muted" aria-busy="true">
               Loading the wallet…
             </p>
           }
@@ -631,7 +631,7 @@ export function CustomerStatementPanel({
       {selected === null ? null : (
         <Modal title={`Transaction detail: ${selected.label}`} onClose={closeDetail} wide>
           {detail === null || detail.phase === 'loading' ? (
-            <p role="status" className="text-sm text-fg-muted">
+            <p className="text-sm text-fg-muted" aria-busy="true">
               Loading the transaction…
             </p>
           ) : null}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useEffect, useId, useState } from 'react';
 import { bankGroupsAction, changeBankGroupAccountsAction, createBankGroupAction } from '@/server/domains/finance/posting-group-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -110,7 +111,7 @@ function GroupForm({ group, onCancel, onDone }: { group: Group | null; onCancel:
 
   return (
     <form className="space-y-3 rounded-lg bg-surface-2 p-3" onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={group === null ? 'New bank group' : `Change the accounts of ${group.name}`}>
-      {problem === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{problem}</p>}
+      <Tell kind="error" title={problem} />
       {group === null ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block text-xs font-medium text-fg-muted" htmlFor={`${uid}-code`}>Code

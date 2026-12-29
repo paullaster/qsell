@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeLunchPackage } from './support/storefront-fixtures';
@@ -63,7 +64,7 @@ test.describe('a package sold by quote request', () => {
     await noHorizontalScroll(page);
     await form.getByLabel('Your name').fill(`Wanjiru ${tag}`);
     await form.getByRole('button', { name: 'Send request' }).click();
-    await expect(form.getByRole('alert')).toContainText('email address or a phone number');
+    await expect(resultIn(form, 'alert')).toContainText('email address or a phone number');
     await form.getByLabel('Email').fill(`${tag}@request.test`);
     await form.getByLabel('Anything we should know (optional)').fill('Office party of twelve');
     await form.getByRole('button', { name: 'Send request' }).click();

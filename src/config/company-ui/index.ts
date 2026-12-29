@@ -17,6 +17,20 @@ export {
   type SupportFaq,
   type SupportGuarantee,
 } from './types';
+export {
+  DEFAULT_FEEDBACK_SETTINGS,
+  FEEDBACK_DENSITIES,
+  FEEDBACK_KINDS,
+  FEEDBACK_LIMITS,
+  FEEDBACK_POSITIONS,
+  resolveFeedbackSettings,
+  type FeedbackDensity,
+  type FeedbackKind,
+  type FeedbackPosition,
+  type FeedbackSettings,
+  type TimedKind,
+} from './feedback';
+export { DEFAULT_LOADING_SETTINGS, LOADING_LIMITS, resolveLoadingSettings, type LoadingSettings } from './loading';
 export { DEFAULT_COMPANY_SUPPORT_CONFIG } from './defaults';
 export { activeBanners, resolveBanners, safeBannerImage } from './banners';
 export { bannerColor, contrastRatio, isReadable, MIN_BANNER_CONTRAST, readableTextOn, textColorFor } from './banner-colors';

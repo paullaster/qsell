@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useEffect, useId, useState } from 'react';
 import { Boxes } from 'lucide-react';
@@ -90,17 +91,13 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
         <Boxes className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
         Stock
       </h3>
-      {error === null ? null : (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {done === null ? null : (
         <p role="status" className="text-xs text-emerald-700">
           {done}
         </p>
       )}
-      {view === null && error === null ? <p role="status" className="text-xs text-fg-muted">Loading the stock…</p> : null}
+      {view === null && error === null ? <p className="text-xs text-fg-muted" aria-busy="true">Loading the stock…</p> : null}
       {view !== null && !view.ledgerOn ? <p className="text-xs text-fg-muted">Where the stock for each line is held is recorded once the new stock ledger is switched on.</p> : null}
       {view?.ledgerOn === true && view.lists.length > 0 ? (
         <p className="text-xs text-fg-muted">

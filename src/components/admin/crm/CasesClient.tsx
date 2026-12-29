@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -265,7 +266,7 @@ function CaseForm({ item, onClose, onSaved }: { item: CaseRow | null; onClose: (
   return (
     <Modal title={item === null ? 'Open a case' : `Edit ${item.number}`} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {item === null ? <ChoicePicker label="Customer" source="trade-customers" choice={customer} onChoice={(c) => { setCustomer(c); setContact(null); setOrder(null); }} placeholder="Find the customer" clearable={false} /> : <Field id={`${uid}-cust`} label="Customer"><p id={`${uid}-cust`} className="min-h-10 py-2 text-sm">{item.customerName}</p></Field>}
           {customer === null ? <Field id={`${uid}-ct`} label="Contact"><p id={`${uid}-ct`} className="min-h-10 py-2 text-sm text-fg-muted">Choose the customer first</p></Field> : <ChoicePicker key={`c-${customer.id}`} label="Contact" source="crm-customer-contacts" filters={{ customer: customer.id }} choice={contact} onChoice={setContact} placeholder="Who got in touch" clearable />}
@@ -350,7 +351,7 @@ function CasePanel({ row, can, onClose, onChanged, onEdit }: { row: CaseRow | nu
     <Modal title={`${row.number}: ${row.subject}`} onClose={onClose} extraWide>
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-semibold text-fg-muted">Customer</dt><dd><Link className="underline-offset-2 hover:underline" href={`/admin/customers/${row.customerId}`}>{row.customerName}</Link></dd></div>
             <div><dt className="text-xs font-semibold text-fg-muted">State</dt><dd><Chip tone={STATUS_TONE[row.status]}>{CASE_STATUSES[row.status]}</Chip>{row.holdReason === null ? null : <span className="ml-2 text-fg-muted">{row.holdReason}</span>}</dd></div>

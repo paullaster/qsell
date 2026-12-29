@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useKraEnabled, useTaxAuthority, useTaxNumberLabel } from '@/components/tax-authority';
 import { useEffect, useId, useState } from 'react';
 import { profilesPageAction } from '@/server/domains/customers/manage-actions';
@@ -96,11 +97,7 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4" aria-label="New customer">
-      {error === null ? null : (
-        <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       <Field id={`${uid}-name`} label="Customer name">
         <input id={`${uid}-name`} value={form.name} onChange={(e) => set('name', e.target.value)} className={fieldClass} required autoFocus autoComplete="off" />
       </Field>

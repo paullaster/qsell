@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 
@@ -37,10 +38,10 @@ test.describe('van sales settings', () => {
     const near = form.getByLabel(/How near counts as at the customer/);
     await expect(near).toBeVisible();
     await near.fill('5');
-    await expect(form.getByRole('alert')).toContainText('whole metres from 20 to 5000');
+    await expect(resultIn(form, 'alert')).toContainText('whole metres from 20 to 5000');
     await expect(save).toBeDisabled();
     await near.fill('150');
-    await expect(form.getByRole('alert')).toHaveCount(0);
+    await expect(resultIn(form, 'alert')).toHaveCount(0);
 
     // A reason is needed.
     await expect(save).toBeDisabled();

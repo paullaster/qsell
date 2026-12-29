@@ -281,7 +281,7 @@ export function summariseDiscount(
 
   const when: string[] = [];
   const day = (d: Date) =>
-    d.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+    d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   when.push(
     r.validTo
       ? `from ${day(r.validFrom)} to ${day(r.validTo)}`

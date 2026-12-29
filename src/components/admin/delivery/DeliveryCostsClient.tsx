@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { use, useEffect, useId, useState } from 'react';
 import { costBooksAction, costsPageAction, payRiderAction, recordRunningCostAction, payoutsPageAction, postCostsNowAction, reverseCostAction, setCostAccountsAction, setPayRulesAction, type payRulesAction } from '@/server/domains/delivery/cost-actions';
@@ -65,15 +66,10 @@ function Screen({ initial }: { initial: Rules }) {
           </Field>
         </div>
         {list.phase === 'error' ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {list.error}{' '}
-            <button type="button" className={buttonClass} onClick={list.retry}>
-              Try again
-            </button>
-          </p>
+          <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
         ) : null}
         {list.phase === 'loading' ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : null}
@@ -277,10 +273,10 @@ function BooksPanel({ onNotice, onChanged }: { onNotice: (n: Notice) => void; on
     },
     filters: {},
   });
-  if (loadError !== null) return <p role="alert" className="text-sm text-red-700 dark:text-red-300">{loadError}</p>;
+  if (loadError !== null) return <Tell kind="error" title={loadError} />;
   if (books === null) {
     return (
-      <p role="status" className="text-sm text-fg-muted">
+      <p className="text-sm text-fg-muted" aria-busy="true">
         Loading…
       </p>
     );

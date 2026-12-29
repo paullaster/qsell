@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useDeferredValue, useId, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -337,9 +338,7 @@ export function QuickAdd({
       )}
 
       {error && (
-        <p role="alert" className="text-xs font-semibold text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       )}
       <p
         role="status"

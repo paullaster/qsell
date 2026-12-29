@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -166,12 +167,7 @@ export function QuotesTable({
       </div>
 
       {!result.ok && (
-        <p
-          role="alert"
-          className="m-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-        >
-          {result.error}
-        </p>
+        <Tell kind="error" title={result.error} />
       )}
 
       {/* A phone shows each quote as a card (the table's rows are stacked), so nothing needs sideways scrolling; the roles keep it a table for screen readers. */}
@@ -219,9 +215,7 @@ export function QuotesTable({
           {cursor === null ? '' : ', more available'}
         </p>
         {moreError !== null && (
-          <p role="alert" className="text-red-700">
-            {moreError}
-          </p>
+          <Tell kind="error" title={moreError} />
         )}
         {cursor !== null && (
           <button

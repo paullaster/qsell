@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { createRouteAction, updateRouteAction, type RouteScreen } from '@/server/domains/van-sales/actions';
 import type { RouteView } from '@/server/domains/van-sales/routes';
@@ -78,7 +79,7 @@ export function RouteForm({ route, modes, onSaved, onCancel }: { route?: RouteVi
         <ChoicePicker key={branch?.id ?? 'none'} label="Usual van (optional)" source="van-vans" filters={branch === null ? undefined : { branch: branch.id }} choice={van} onChoice={setVan} placeholder="Choose a van of this branch…" clearable />
       )}
       <ChoicePicker label="Usual sales rep (optional)" source="van-reps" choice={rep} onChoice={setRep} placeholder="Choose a rep who is selling…" clearable />
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : submitWords}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>
