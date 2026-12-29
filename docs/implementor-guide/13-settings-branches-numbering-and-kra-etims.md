@@ -268,6 +268,14 @@ The words of every email the system sends, in one place. Behind its own permissi
 - **Every email is here.** A new email added to the system is not finished until it has a template; the build refuses one that does not.
 - **Pitfalls**: keep `{{...}}` values exactly as listed; write the subject for the person reading it, not for the system; after changing a customer-facing email, trigger a test (for example place a test order) and read it.
 
+### 7-0. The tax authority the company reports to (Company profile, `/admin/company`)
+
+The system does not assume a country's tax authority. In the **Company profile**, under *Identity & Tax*, the company names the **tax authority** it reports to. Today the choice is the Kenya Revenue Authority (KRA); a company in another country leaves it empty, and nothing for any authority is shown or sent.
+
+- **What the choice changes.** The taxpayer's number is called what the authority calls it ("KRA PIN" for KRA, "Tax ID" with no authority) on the company profile, on customers and on vendors, and is checked against that authority's shape when there is one. The KRA controls (the *Transmit this customer's invoices to KRA* ticks, the KRA and eTIMS codes on tax categories, the customer card's KRA line) are shown only for a company that reports to KRA. A company that names no authority is never asked for them and signs nothing.
+- **What it does not do.** Choosing an authority does not turn signing on; the settings below do that, per company and per branch. A company that has KRA settings but has not named KRA does not sign.
+- **Another authority.** Rwanda's authority (RRA, with its EBM system) and others are added as an entry in the list of authorities and an adapter that talks to them; they appear in this choice when they exist.
+
 ### 7. Tax Compliance & KRA eTIMS (`/admin/settings/tax-compliance`)
 The comprehensive regulatory suite divided into five sub-screens:
 1. **Tax Classification (`.../classification`)**: Maps company tax categories to official KRA eTIMS tax codes:

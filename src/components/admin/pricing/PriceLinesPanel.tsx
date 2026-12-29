@@ -22,8 +22,8 @@ import { EMPTY_PRICE_LINE_FILTER, PRICE_LINE_SORTS, isPriceLineSort, priceLineFi
 import type { Choice } from '@/lib/payment-options';
 import { PriceEditor, type EditorStart } from './PriceEditor';
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 const VIEWS: { id: string; label: string; set: Partial<PriceLineFilter> }[] = [
   { id: 'all', label: 'All', set: {} },

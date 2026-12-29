@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { Suspense, use, useState } from 'react';
 import { closeShiftAction, openShiftAction, shiftHistoryAction, shiftMovementAction, shiftReportAction, shiftsScreenAction, withdrawShiftCloseAction, type ShiftsScreen } from '@/server/domains/selling/shifts/shift-actions';
 import type { ShiftReport, ShiftRow } from '@/server/domains/selling/shifts/shift-service';
@@ -31,9 +32,9 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
   return <Body initial={first.data} />;
 }
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function Body({ initial }: { initial: ShiftsScreen }) {
+  const money = useMoney();
   const [data, setData] = useState(initial);
   const [notice, setNotice] = useState<Notice>(null);
   const [shown, setShown] = useState<ShiftReport | null>(null);
@@ -106,6 +107,7 @@ function OpenForm({ onOpened }: { onOpened: () => Promise<void> }) {
 }
 
 function MovementForm({ shiftId, onDone, onError }: { shiftId: string; onDone: (text: string) => Promise<void>; onError: (text: string) => void }) {
+  const currencyNote = useCurrencyNote();
   const [kind, setKind] = useState<'paid_in' | 'paid_out'>('paid_in');
   const [amount, setAmount] = useState('');
   const [why, setWhy] = useState('');
@@ -125,7 +127,7 @@ function MovementForm({ shiftId, onDone, onError }: { shiftId: string; onDone: (
       <h2 className="text-base font-bold text-fg-strong">Cash in or out</h2>
       <SegmentedChoice label="Kind" value={kind} options={[{ value: 'paid_in', label: 'Put in' }, { value: 'paid_out', label: 'Take out' }]} onChange={setKind} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field id="movement-amount" label="Amount (KES)"><input id="movement-amount" type="number" min={0} step="0.01" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field id="movement-amount" label={`Amount${currencyNote}`}><input id="movement-amount" type="number" min={0} step="0.01" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field id="movement-why" label="Why"><input id="movement-why" className={fieldClass} value={why} maxLength={200} onChange={(e) => setWhy(e.target.value)} /></Field>
       </div>
       <button type="submit" className={buttonClass} disabled={busy || amount === '' || why.trim().length < 3}>{busy ? 'Recording…' : 'Record'}</button>
@@ -167,6 +169,7 @@ function CloseForm({ shiftId, supervisor, approval, onClosed }: { shiftId: strin
 }
 
 function StatusChip({ row }: { row: ShiftRow }) {
+  const money = useMoney();
   if (row.status === 'open') return <Chip tone="amber">Open</Chip>;
   if (row.status === 'closing') return <Chip tone="amber">Waiting for approval</Chip>;
   if (row.variance === 0) return <Chip tone="green">Till right</Chip>;
@@ -174,6 +177,7 @@ function StatusChip({ row }: { row: ShiftRow }) {
 }
 
 function Waiting({ report, canWithdraw, onWithdrawn, onError }: { report: ShiftReport; canWithdraw: boolean; onWithdrawn: () => Promise<void>; onError: (text: string) => void }) {
+  const money = useMoney();
   const [busy, setBusy] = useState(false);
   const ask = report.closeRequest;
   const withdraw = async () => {

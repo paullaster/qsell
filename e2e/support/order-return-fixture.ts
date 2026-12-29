@@ -35,8 +35,8 @@ async function main(): Promise<void> {
     .returning();
   if (customer === undefined) throw new Error('no customer');
   const total = qty * 100;
-  await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, status)
-    VALUES (${id}, ${number}, 'u', ${branch.id}::uuid, ${customer.name}, 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${total}, 0, 0, ${total}, 'cash', ${customer.id}::uuid, 'processing')`);
+  await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, status)
+    VALUES ('KES', ${id}, ${number}, 'u', ${branch.id}::uuid, ${customer.name}, 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${total}, 0, 0, ${total}, 'cash', ${customer.id}::uuid, 'processing')`);
   await db.insert(schema.orderItems).values({
     orderId: id,
     productId: product.id,

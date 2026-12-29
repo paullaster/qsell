@@ -1,13 +1,13 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import { use, useEffect, useId, useState } from 'react';
 import { crmReportAction } from '@/server/domains/crm/report-actions';
 import type { CrmReport } from '@/server/domains/crm/reports';
 import { Field, LoadFailed, PageHeader, attempt, buttonClass, cardClass, fieldClass } from '@/components/ui/screen-kit';
 import { percentOf } from '@/lib/crm-reports';
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
-const kes = (n: number): string => `KES ${whole(n)}`;
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 export function CrmReportsClient({ firstPage }: { firstPage: ReturnType<typeof crmReportAction> }) {
   const first = use(firstPage);
@@ -46,6 +46,7 @@ function Breakdown({ label, rows }: { label: string; rows: { name: string; cells
 }
 
 function Report({ first }: { first: CrmReport }) {
+  const kes = useMoney();
   const uid = useId();
   const [report, setReport] = useState(first);
   const [from, setFrom] = useState(first.period.from);

@@ -38,7 +38,7 @@ describe.skipIf(!has(url))(
         })
         .returning();
       const orderId = `ord_${randomUUID()}`;
-      await db.insert(schema.orders).values({
+      await db.insert(schema.orders).values({ currency: 'KES',
         tradeCustomerId: await testCustomerId(db),
         id: orderId,
         orderNumber: `OP-${randomUUID().slice(0, 12)}`,
@@ -158,7 +158,7 @@ describe.skipIf(!has(url))(
         actor: { type: 'user', id: 'tester' },
         origin: { surface: 'test', action: 'run' },
       };
-      await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+      await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
       await fin.paymentMethods.seedStandard(ctx);
       methods = Object.fromEntries(
         (await fin.paymentMethods.list(companyId)).map((m) => [m.method.code, m.method.id]),
@@ -446,7 +446,7 @@ describe.skipIf(!has(url))(
         orderNumber: expect.any(String) as string,
         lines: [{ name: 'Blue shirt' }, { name: 'Cap' }],
       });
-      await db.insert(schema.invoiceDocuments).values({
+      await db.insert(schema.invoiceDocuments).values({ currency: 'KES',
         orderId: o.orderId,
         orderNumber: 'X',
         invoiceNumber: `INV-T-${randomUUID().slice(0, 8)}`,
@@ -471,7 +471,7 @@ describe.skipIf(!has(url))(
         .where(eq(schema.customers.id, a.customerId));
       // A second invoice for the same customer, newer than the first.
       const orderB = `ord_${randomUUID()}`;
-      await db.insert(schema.orders).values({
+      await db.insert(schema.orders).values({ currency: 'KES',
         tradeCustomerId: await testCustomerId(db),
         id: orderB,
         orderNumber: `OP-${randomUUID().slice(0, 12)}`,

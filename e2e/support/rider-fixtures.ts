@@ -134,7 +134,7 @@ async function mpesaSent(number: string): Promise<Record<string, string>> {
   await db.update(orders).set({ paymentMethod: 'mpesa_daraja', paymentMethodId: null }).where(eq(orders.id, o.id));
   const [attempt] = await db
     .insert(paymentAttempts)
-    .values({ branchId: branch.id, providerConfigId: provider.id, providerCode: 'mpesa_daraja', orderId: o.id, orderNumber: o.orderNumber, amount: d.doorAmount ?? '0', callbackToken: crypto.randomUUID(), callbackUrl: 'http://localhost/cb', status: 'pending', customerPhone: '254712345678' })
+    .values({ currency: 'KES', branchId: branch.id, providerConfigId: provider.id, providerCode: 'mpesa_daraja', orderId: o.id, orderNumber: o.orderNumber, amount: d.doorAmount ?? '0', callbackToken: crypto.randomUUID(), callbackUrl: 'http://localhost/cb', status: 'pending', customerPhone: '254712345678' })
     .returning({ id: paymentAttempts.id });
   if (attempt === undefined) throw new Error('e2e fixture: no attempt');
   await db.insert(deliveryDoorPrompts).values({ companyId: company.id, deliveryId: d.id, orderId: o.id, riderId: run.riderId, attemptId: attempt.id, phoneEnding: '678', amount: d.doorAmount ?? '0' });

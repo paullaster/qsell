@@ -1,5 +1,6 @@
 'use client';
 
+import { useKraEnabled, useTaxAuthority } from '@/components/tax-authority';
 import { use, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CustomerLedgerEntryRow, CustomerRow } from '@/server/db/drizzle/schema';
@@ -76,6 +77,8 @@ function Customers({
   canEdit: boolean;
   initialCard: CustomerCard;
 }) {
+  const authority = useTaxAuthority();
+  const kra = useKraEnabled();
   const router = useRouter();
   const [fields, setFields] = useState(initialFields);
   const [form, setForm] = useState<CardForm | null>(
@@ -347,19 +350,21 @@ function Customers({
                 className={`${fieldClass} font-mono`}
                 value={form.buyerKraPin}
                 onChange={(e) => set('buyerKraPin', e.target.value)}
-                placeholder="e.g. P051234567X"
+                placeholder={authority === null ? '' : `e.g. ${authority.taxNumberExample}`}
                 autoComplete="off"
               />
             </Field>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg sm:col-span-2">
-              <input
-                type="checkbox"
-                className="h-5 w-5"
-                checked={form.transmitInvoicesToKra}
-                onChange={(e) => set('transmitInvoicesToKra', e.target.checked)}
-              />
-              Transmit this customer&apos;s invoices to KRA
-            </label>
+            {kra ? (
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg sm:col-span-2">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={form.transmitInvoicesToKra}
+                  onChange={(e) => set('transmitInvoicesToKra', e.target.checked)}
+                />
+                Transmit this customer&apos;s invoices to KRA
+              </label>
+            ) : null}
           </div>
           {form.accountType === 'credit' && Number(form.creditLimit) <= 0 ? (
             <p className="text-xs text-amber-700">

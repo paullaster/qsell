@@ -37,7 +37,6 @@ export {
   createCurrencyAction,
   updateCurrencyAction,
   deleteCurrencyAction,
-  setBaseCurrencyAction,
 } from '@/server/domains/currencies/actions';
 
 export {

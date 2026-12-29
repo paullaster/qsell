@@ -1,5 +1,6 @@
 'use client';
 
+import { useKraEnabled } from '@/components/tax-authority';
 import { useId, useState } from 'react';
 import { createTaxCategoryAction, updateTaxCategoryAction } from '@/server/domains/taxes/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -24,6 +25,7 @@ const codeChoice = (list: readonly { code: string; label: string }[], code: stri
 
 /** One form for making and changing a tax rule: on the classification screen and in the product shortcut. */
 export function TaxCategoryForm({ tax, onSaved, onCancel }: Props) {
+  const kra = useKraEnabled();
   const uid = useId();
   const [form, setForm] = useState<TaxForm>(() => taxFormFrom(tax));
   const [busy, setBusy] = useState(false);
@@ -81,12 +83,16 @@ export function TaxCategoryForm({ tax, onSaved, onCancel }: Props) {
         <Field id={`${uid}-rate`} label="Rate (%)">
           <input id={`${uid}-rate`} type="number" min={0} step="0.01" inputMode="decimal" value={form.rate} onChange={(e) => set('rate', e.target.value)} className={fieldClass} required />
         </Field>
+        {kra ? (
+          <>
         <div className="lg:col-span-3">
           <ChoicePicker label="KRA TIMS code" source="kra-tims-codes" choice={codeChoice(TIMS_TAX_CODES, form.timsCode)} onChoice={(c) => set('timsCode', c?.id ?? '')} placeholder="Not mapped" />
         </div>
         <div className="lg:col-span-3">
           <ChoicePicker label="KRA eTIMS code" source="kra-etims-codes" choice={codeChoice(ETIMS_TAX_CODES, form.etimsCode)} onChoice={(c) => set('etimsCode', c?.id ?? '')} placeholder="Not mapped" />
         </div>
+          </>
+        ) : null}
         <div className="sm:col-span-2 lg:col-span-6">
           <Field id={`${uid}-desc`} label="Description">
             <input id={`${uid}-desc`} value={form.description} onChange={(e) => set('description', e.target.value)} className={fieldClass} />

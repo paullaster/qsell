@@ -2304,6 +2304,27 @@
       "when": 1798454384124,
       "tag": "0328_crm_calls_offline",
       "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1798454444124,
+      "tag": "0329_one_base_currency",
+      "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1798454504124,
+      "tag": "0330_tax_authority",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1798521766530,
+      "tag": "0331_no_country_default",
+      "breakpoints": true
     }
   ]
 }

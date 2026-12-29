@@ -69,3 +69,7 @@ Do what was asked and stop; ask before building anything larger; say what you ar
 ## A record tied to an entity is found by that entity's id, and by nothing else (permanent, mandatory)
 
 Every record that belongs to a customer (or vendor, product, branch, user) stores that entity's id and is found through it, never through an email, phone, name or PIN typed on it. The entity is created, with its id, before the record that names it. Email and phone are looked at in one place only: when a customer is being created or a guest checks out, to avoid making a second customer for the same email or phone (a guest is then that customer, re-used). This binds every agent, human and tool that works here. See section 30 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## The company's currency has one source and is never defaulted in code (permanent, mandatory)
+
+Not a single place in this system defaults a currency: never KES, never USD, never any code written as a fallback, a column default, a type, a label or a sample. There is one source of truth, the company's base currency (`finance_settings.base_currency`, read only through `baseCurrencyOf` / `requireBaseCurrency`), chosen by the company once; everything given no currency uses it; every other currency is on the company's own list; a country's currency is a company setting. A test fails the build on a violation. This binds every agent, human and tool that works here. See section 29 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

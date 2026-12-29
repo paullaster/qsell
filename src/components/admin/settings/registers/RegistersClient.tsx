@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { saveRegisterAction, saveShiftSettingsAction, type registersScreenAction, type RegistersScreen } from '@/server/domains/selling/shifts/shift-actions';
 import type { RegisterRow } from '@/server/domains/selling/shifts/shift-service';
@@ -103,6 +104,7 @@ function TillEditor({ register, onCancel, onSaved }: { register?: RegisterRow; o
 }
 
 function ToleranceForm({ data, onSaved }: { data: RegistersScreen; onSaved: (next: RegistersScreen, text: string) => void }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [amount, setAmount] = useState(String(data.tolerance.amount));
   const [percent, setPercent] = useState(String(data.tolerance.percent));
@@ -124,7 +126,7 @@ function ToleranceForm({ data, onSaved }: { data: RegistersScreen; onSaved: (nex
       <h2 className="text-base font-bold text-fg-strong">How far a till may be out, and who closes it when it is</h2>
       <p className="text-sm text-fg-muted">A difference up to either of these is only given a reason. Beyond both, it needs a supervisor, or an approval, as chosen below.</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field id={`${uid}-amount`} label="An amount (KES)"><input id={`${uid}-amount`} type="number" min={0} step="0.01" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field id={`${uid}-amount`} label={`An amount${currencyNote}`}><input id={`${uid}-amount`} type="number" min={0} step="0.01" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field id={`${uid}-percent`} label="Or a percent of what the till should hold"><input id={`${uid}-percent`} type="number" min={0} max={100} step="0.1" className={fieldClass} value={percent} onChange={(e) => setPercent(e.target.value)} /></Field>
       </div>
       <ChoicePicker label="Account for till differences (cash over and short)" source="variance-gl-accounts" choice={varianceGl} onChoice={setVarianceGl} placeholder="An expense account, for example Cash over and short…" />

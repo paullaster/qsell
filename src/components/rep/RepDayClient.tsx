@@ -5,7 +5,7 @@ import { use, useState } from 'react';
 import { arriveAction, type DayScreen, type dayScreenAction } from '@/server/domains/van-sales/actions';
 import { Chip, LoadFailed, Message, attempt, cardClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { currentPosition } from '@/lib/browser-position';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { progressPercent, progressWords } from '@/lib/van-sales/rep-labels';
 import { ROUTE_MODE_WORDS } from '@/lib/van-sales/settings';
 import { ContactLinks } from '@/components/admin/van-sales/day/ContactLinks';
@@ -30,6 +30,7 @@ export function RepDayClient({ viewPromise }: { viewPromise: ReturnType<typeof d
 }
 
 function Body({ initial }: { initial: DayScreen }) {
+  const kes = useMoney();
   const [screen, setScreen] = useState(initial);
   const [notice, setNotice] = useState<Notice>(null);
   const run: DayCall = async (call, okText) => {

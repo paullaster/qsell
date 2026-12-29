@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import { approveCommissionAction, payCommissionAction, setAsideCommissionAction, workCommissionAction } from '@/server/domains/van-sales/actions';
 import type { CommissionLine, CommissionList } from '@/server/domains/van-sales/commission';
@@ -8,11 +9,12 @@ import { Chip, Field, Message, attempt, buttonClass, cardClass, fieldClass, prim
 import type { Choice } from '@/lib/payment-options';
 import { COMMISSION_STATUSES, STATUS_WORDS, statementTotals, workWords, type CommissionStatus } from '@/lib/van-sales/commission';
 
-const kes = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kes = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const TONE: Record<CommissionStatus, 'amber' | 'sky' | 'green' | 'gray'> = { earned: 'amber', approved: 'sky', paid: 'green', set_aside: 'gray' };
 
 /** Works commission out for the closed days of a period that have none yet. */
 export function CommissionWork({ period, enabled, onList }: { period: { from: string; to: string }; enabled: boolean; onList: (l: CommissionList) => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [from, setFrom] = useState(period.from);
   const [to, setTo] = useState(period.to);
@@ -25,7 +27,7 @@ export function CommissionWork({ period, enabled, onList }: { period: { from: st
     setBusy(false);
     if (r.ok) {
       onList(r.data.list);
-      setNotice({ kind: 'ok', text: workWords(r.data.result) });
+      setNotice({ kind: 'ok', text: workWords(r.data.result, companyCurrency) });
     } else setNotice({ kind: 'error', text: r.error });
   };
   return (
@@ -118,19 +120,20 @@ export function CommissionStatement({ list, onList }: { list: CommissionList; on
 }
 
 function Row({ line, asking, why, busy, onAsk, onWhy, onCancel, onConfirm }: { line: CommissionLine; asking: boolean; why: string; busy: boolean; onAsk: () => void; onWhy: (v: string) => void; onCancel: () => void; onConfirm: () => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const open = line.status === 'earned' || line.status === 'approved';
   return (
     <li className="space-y-2 px-3 py-2" data-testid="commission-line">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-fg-strong">{line.dayDate} <span className="font-normal text-fg-muted">sold KES {kes(line.sales)}</span></p>
-          <p className="text-sm text-fg-muted">{line.rule}{line.bonus > 0 ? ` (bonus KES ${kes(line.bonus)})` : ''}</p>
+          <p className="text-sm font-semibold text-fg-strong">{line.dayDate} <span className="font-normal text-fg-muted">sold {companyCurrency} {kes(line.sales)}</span></p>
+          <p className="text-sm text-fg-muted">{line.rule}{line.bonus > 0 ? ` (bonus ${companyCurrency} ${kes(line.bonus)})` : ''}</p>
           {line.paidReference === null ? null : <p className="text-xs text-fg-muted">Paid, reference {line.paidReference}</p>}
           {line.setAsideReason === null ? null : <p className="text-xs text-fg-muted">Set aside: {line.setAsideReason}</p>}
         </div>
         <div className="flex items-center gap-2">
           <Chip tone={TONE[line.status]}>{STATUS_WORDS[line.status]}</Chip>
-          <span className="min-w-24 text-right text-sm font-bold text-fg-strong">KES {kes(line.amount)}</span>
+          <span className="min-w-24 text-right text-sm font-bold text-fg-strong">{companyCurrency} {kes(line.amount)}</span>
           {open && !asking ? <button type="button" className={buttonClass} disabled={busy} onClick={onAsk}>Set aside</button> : null}
         </div>
       </div>

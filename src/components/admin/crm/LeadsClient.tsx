@@ -23,7 +23,7 @@ export function LeadsClient({ firstPage }: { firstPage: ReturnType<typeof leadLi
   return <Leads first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const VIEWS: { id: string; label: string; set: Partial<LeadFilter> }[] = [
   { id: 'all', label: 'All', set: {} },
   { id: 'mine', label: 'Mine', set: { owner: 'me' } },

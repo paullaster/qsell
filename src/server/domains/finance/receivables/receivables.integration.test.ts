@@ -100,7 +100,7 @@ describe.skipIf(!has(url))('receivables (database)', () => {
     companyId = company.id;
     await reasons.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     ids = {
       methods: Object.fromEntries((await fin.paymentMethods.list(companyId)).map((m) => [m.method.code, m.method.id])),
@@ -136,7 +136,7 @@ describe.skipIf(!has(url))('receivables (database)', () => {
       const orderCols = `id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method`;
       const run = Math.random().toString(36).slice(2, 8);
       for (let i = 0; i < 3; i++) {
-        await db.execute(sql.raw(`INSERT INTO orders (${orderCols}, trade_customer_id) VALUES ('legacy_${run}_${i}', 'O-${run}-${i}', 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}', 1, 0, 0, 1, '${i === 2 ? 'on_account' : 'mpesa_daraja'}', '${await testCustomerId(db)}')`));
+        await db.execute(sql.raw(`INSERT INTO orders (currency, ${orderCols}, trade_customer_id) VALUES ('KES', 'legacy_${run}_${i}', 'O-${run}-${i}', 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}', 1, 0, 0, 1, '${i === 2 ? 'on_account' : 'mpesa_daraja'}', '${await testCustomerId(db)}')`));
       }
       const n = await fin.paymentMethods.backfillOrders(ctx);
       expect(n).toBeGreaterThanOrEqual(2);

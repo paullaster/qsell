@@ -1,6 +1,7 @@
 import { and, asc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { cities, countries, currencies, regions, towns, vendors } from '@/server/db/drizzle/schema';
+import { cities, companyCountryCurrencies, countries, currencies, regions, towns, vendors } from '@/server/db/drizzle/schema';
 import { checkCity, checkCountry, checkRegion, checkTown, type CityForm, type CountryForm, type PlaceKind, type RegionForm, type TownForm } from '@/lib/places';
 import { has, trimToNull } from '@/lib/values';
 import { isMalformedId, isUniqueViolation, SettingsError } from '@/server/domains/settings/errors';
@@ -126,6 +127,45 @@ export class PlacesService {
   async currencyEnabled(code: string): Promise<boolean> {
     const [c] = await this.db.select({ code: currencies.code }).from(currencies).where(and(eq(currencies.code, code.toUpperCase()), eq(currencies.isEnabled, true)));
     return c !== undefined;
+  }
+
+  /**
+   * The currency the company uses for a country (rule 29): the one it chose for that country when that is still switched on, else the company's own currency.
+   * Null only while the company has not chosen its currency yet.
+   */
+  async currencyFor(companyId: string, countryCode: string): Promise<string | null> {
+    const [own] = await this.db
+      .select({ code: companyCountryCurrencies.currencyCode })
+      .from(companyCountryCurrencies)
+      .innerJoin(currencies, eq(currencies.code, companyCountryCurrencies.currencyCode))
+      .where(and(eq(companyCountryCurrencies.companyId, companyId), eq(companyCountryCurrencies.countryCode, countryCode.trim().toUpperCase()), eq(currencies.isEnabled, true)));
+    return own?.code ?? (await baseCurrencyOf(this.db, companyId));
+  }
+
+  /** The countries the company has given a currency of its own, A to Z. */
+  async countryCurrencies(companyId: string): Promise<{ countryCode: string; country: string; currencyCode: string }[]> {
+    return await this.db
+      .select({ countryCode: companyCountryCurrencies.countryCode, country: countries.name, currencyCode: companyCountryCurrencies.currencyCode })
+      .from(companyCountryCurrencies)
+      .innerJoin(countries, eq(countries.code, companyCountryCurrencies.countryCode))
+      .where(eq(companyCountryCurrencies.companyId, companyId))
+      .orderBy(asc(countries.name));
+  }
+
+  /** Gives a country a currency of its own, or (with null) takes it back to the company's currency. Only a currency on the company's list, switched on. */
+  async setCountryCurrency(companyId: string, countryCode: string, currencyCode: string | null): Promise<void> {
+    const country = await this.country(countryCode);
+    if (country === null) throw new SettingsError('That country does not exist.', 'NOT_FOUND');
+    if (currencyCode === null) {
+      await this.db.delete(companyCountryCurrencies).where(and(eq(companyCountryCurrencies.companyId, companyId), eq(companyCountryCurrencies.countryCode, country.code)));
+      return;
+    }
+    const code = currencyCode.trim().toUpperCase();
+    if (!(await this.currencyEnabled(code))) throw new SettingsError(`${code} is not switched on. Add it under Currencies and FX first.`, 'INVALID');
+    await this.db
+      .insert(companyCountryCurrencies)
+      .values({ companyId, countryCode: country.code, currencyCode: code })
+      .onConflictDoUpdate({ target: [companyCountryCurrencies.companyId, companyCountryCurrencies.countryCode], set: { currencyCode: code, updatedAt: new Date() } });
   }
 
   /** One country, with what the forms copy from it: its nationality, dialling code and usual currency. */

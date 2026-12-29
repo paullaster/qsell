@@ -5,7 +5,7 @@ import { previewQuoteDiscountsAction } from '@/server/domains/pricing/discount-a
 import type { QuoteInput } from '@/server/domains/quotes/service';
 
 const money = (n: number) =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 type Preview = Extract<
   Awaited<ReturnType<typeof previewQuoteDiscountsAction>>,

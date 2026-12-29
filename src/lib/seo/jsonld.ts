@@ -87,7 +87,7 @@ export function websiteJsonLd(company: Pick<JsonLdCompany, 'tradingName' | 'lega
     url: root,
     name: company.tradingName,
     ...(company.legalName === company.tradingName ? {} : { alternateName: company.legalName }),
-    inLanguage: 'en-KE',
+    inLanguage: 'en',
     publisher: { '@id': `${root}/#organization` },
     potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${root}/?q={search_term_string}` }, 'query-input': 'required name=search_term_string' },
   };

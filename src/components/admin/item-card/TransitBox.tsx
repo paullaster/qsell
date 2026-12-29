@@ -47,7 +47,7 @@ export function TransitBox({ productId, transit, header, today }: { productId: s
         ) : (
           <>
             <span className="text-lg font-bold tabular-nums text-fg-strong">{figure(t.onItsWay)}</span>
-            {unit} on its way, in {t.open.toLocaleString('en-KE')} {t.open === 1 ? 'transfer' : 'transfers'}.
+            {unit} on its way, in {t.open.toLocaleString('en')} {t.open === 1 ? 'transfer' : 'transfers'}.
           </>
         )}
       </p>
@@ -62,8 +62,8 @@ export function TransitBox({ productId, transit, header, today }: { productId: s
           hideLabel
           value={scope}
           options={[
-            { value: 'open', label: `On its way (${t.open.toLocaleString('en-KE')})` },
-            { value: 'all', label: `Every transfer (${(t.open + t.finished).toLocaleString('en-KE')})` },
+            { value: 'open', label: `On its way (${t.open.toLocaleString('en')})` },
+            { value: 'all', label: `Every transfer (${(t.open + t.finished).toLocaleString('en')})` },
           ]}
           onChange={setScope}
         />

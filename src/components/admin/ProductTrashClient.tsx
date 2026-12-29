@@ -22,7 +22,7 @@ import {
   primaryButtonClass,
 } from '@/components/admin/approvals/shared';
 
-const n = (v: number) => v.toLocaleString('en-KE');
+const n = (v: number) => v.toLocaleString('en');
 
 /**
  * Deleted products. Restoring brings them back as drafts (they were hidden when deleted);

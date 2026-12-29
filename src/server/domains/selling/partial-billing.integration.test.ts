@@ -54,7 +54,7 @@ describe.skipIf(url === undefined || url === '')('invoicing part of an order (da
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_pb_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Part Billing Co');
     const [customer] = await db.insert(schema.customers).values({ companyId, number: `PBC-${randomUUID().slice(0, 8)}`, name: 'Part Buyer', email: `pbb-${randomUUID().slice(0, 6)}@pb.test`, phone: '0711000444', accountType: 'cash' } as never).returning();
     customerId = customer?.id ?? '';

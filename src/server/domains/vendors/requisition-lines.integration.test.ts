@@ -79,8 +79,7 @@ describe.skipIf(!has(url))('requisition lines at 10,000 (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(ctx('reviewer'), 'kenya', {
-      fiscalYearStart: '2026-01-01',
+    await c.finance.setup.applyTemplate(ctx('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01',
     });
     const cat = await c.categories.save(companyId, null, {
       ...emptyCategory(),

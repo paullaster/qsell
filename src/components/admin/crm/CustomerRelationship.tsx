@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { customerTimelineAction } from '@/server/domains/crm/actions';
@@ -10,10 +11,11 @@ import { Chip, LoadFailed, attempt, buttonClass, cardClass } from '@/components/
 import { useDate } from '@/components/business-time';
 import { HEALTH_WORDS } from '@/lib/crm-health';
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const TONE = { good: 'green', watch: 'amber', at_risk: 'red' } as const;
 
 export function CustomerRelationship({ customerId, summaryPromise, firstPage }: { customerId: string; summaryPromise: ReturnType<typeof customer360Action>; firstPage: ReturnType<typeof customerTimelineAction> }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const summary = use(summaryPromise);
   const page = use(firstPage);
   const date = useDate();
@@ -36,10 +38,10 @@ export function CustomerRelationship({ customerId, summaryPromise, firstPage }: 
   const items: TimelineItem[] = shown.map((r) => ({ id: String(r.seq), at: r.occurredAt, when: date(r.occurredAt), title: r.summary, tone: 'neutral', detail: r.reason, by: null }));
   const tiles: { label: string; value: string; href?: string }[] = [
     { label: 'Open cases', value: whole(s.openCases), href: '/admin/crm/cases' },
-    { label: 'Open deals', value: s.openDeals === 0 ? '0' : `${whole(s.openDeals)} (KES ${whole(s.openDealValue)})`, href: '/admin/crm/deals' },
+    { label: 'Open deals', value: s.openDeals === 0 ? '0' : `${whole(s.openDeals)} (${companyCurrency} ${whole(s.openDealValue)})`, href: '/admin/crm/deals' },
     { label: 'Follow-ups to do', value: whole(s.openActivities), href: '/admin/crm/my-day' },
     { label: 'Orders', value: whole(s.orders) },
-    { label: 'Worth so far', value: `KES ${whole(s.lifetimeValue)}` },
+    { label: 'Worth so far', value: `${companyCurrency} ${whole(s.lifetimeValue)}` },
     ...(s.lastOrderAt === null ? [] : [{ label: 'Last order', value: date(s.lastOrderAt) }]),
     ...(s.lastScorePercent === null ? [] : [{ label: 'Last survey score', value: `${String(s.lastScorePercent)}%` }]),
     { label: 'Contacts', value: whole(s.contacts), href: '/admin/crm/contacts' },

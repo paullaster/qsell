@@ -372,18 +372,6 @@ export class CatalogRepository {
     return rows.length > 0;
   }
 
-  async setBaseCurrency(code: string): Promise<void> {
-    const upper = code.toUpperCase().trim();
-    await this.db
-      .update(currencies)
-      .set({ isBaseCurrency: false, updatedAt: new Date() })
-      .where(sql`${currencies.code} <> ${upper}`);
-    await this.db
-      .update(currencies)
-      .set({ isBaseCurrency: true, updatedAt: new Date() })
-      .where(eq(currencies.code, upper));
-  }
-
   // ── Products ──────────────────────────────────────────────────────────────
 
   private productQuery() {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useModalKeys } from '@/components/ui/useModalKeys';
 import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
 import { orderLineParts } from '@/lib/shop-units';
@@ -82,6 +83,7 @@ function TrackedDeliveries({ orderNumber, contact }: { orderNumber: string; cont
 }
 
 function OpenTracker({ onClose }: { onClose: () => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const dialogRef = useModalKeys<HTMLDivElement>(onClose);
   const [searchTerm, setSearchTerm] = useState('');
   const [contact, setContact] = useState('');
@@ -264,7 +266,7 @@ function OpenTracker({ onClose }: { onClose: () => void }) {
                     Order Total
                   </span>
                   <span className="font-mono text-sm font-bold text-fg-strong">
-                    KES {matchedOrder.totalAmount.toLocaleString()}
+                    {companyCurrency} {matchedOrder.totalAmount.toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -333,7 +335,7 @@ function OpenTracker({ onClose }: { onClose: () => void }) {
                 <DocumentLines
                   label="Items in this shipment"
                   numbered={false}
-                  money={(n) => `KES ${n.toLocaleString()}`}
+                  money={(n) => `${companyCurrency} ${n.toLocaleString()}`}
                   lines={matchedOrder.items.map((item) => ({
                     name: item.productName,
                     sku: item.sku,

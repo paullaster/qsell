@@ -23,7 +23,7 @@ export function adjustmentProblem(form: AdjustmentForm): string | null {
   if (form.kind === null) return 'Choose what to do.';
   if (form.kind === 'waive_excess' && form.sourceId === null) return 'Choose which credit is being given up.';
   if (!(Number(form.amount) > 0)) return 'Enter an amount above zero.';
-  if (form.kind !== 'waive_excess' && form.currency.trim() !== '' && !/^[A-Za-z]{3}$/.test(form.currency.trim())) return 'A currency is three letters, such as KES.';
+  if (form.kind !== 'waive_excess' && form.currency.trim() !== '' && !/^[A-Za-z]{3}$/.test(form.currency.trim())) return 'A currency is three letters.';
   if (form.reasonCode === null) return 'Choose a reason.';
   return null;
 }

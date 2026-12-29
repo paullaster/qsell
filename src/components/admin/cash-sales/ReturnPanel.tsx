@@ -1,5 +1,6 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import { useEffect, useState } from 'react';
 import { finishReturnAction, returnableSaleAction, returnSaleAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import type { ReturnSummary } from '@/server/domains/selling/cash-sales/counter-return-service';
@@ -9,9 +10,9 @@ import type { Choice } from '@/lib/payment-options';
 
 type Loaded = NonNullable<Extract<Awaited<ReturnType<typeof returnableSaleAction>>, { ok: true }>['data']>;
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function StatusLine({ ret }: { ret: ReturnSummary }) {
+  const money = useMoney();
   if (ret.status === 'completed') return <Chip tone="green">{ret.cashPaid > 0 ? `${money(ret.cashPaid)} handed back` : 'Refunded'}</Chip>;
   if (ret.status === 'refund_pending') return <Chip tone="amber">Refund waiting for approval</Chip>;
   if (ret.status === 'refund_approved') return <Chip tone="amber">Refund approved, to be paid</Chip>;
@@ -20,6 +21,7 @@ function StatusLine({ ret }: { ret: ReturnSummary }) {
 
 /** Taking goods back from a counter sale: what is returned, why, whether it goes back into stock, and how the customer is paid back. */
 export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; onClose: () => void; onChanged: () => Promise<void> }) {
+  const money = useMoney();
   const [sale, setSale] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});

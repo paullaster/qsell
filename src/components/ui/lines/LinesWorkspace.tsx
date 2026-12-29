@@ -78,8 +78,8 @@ const countWords = (
 ): string => {
   if (data === null) return '';
   if (settled === '')
-    return `${data.count.toLocaleString('en-KE')} ${data.count === 1 ? noun : `${noun}s`}`;
-  return `${matching.toLocaleString('en-KE')} found of ${data.count.toLocaleString('en-KE')}`;
+    return `${data.count.toLocaleString('en')} ${data.count === 1 ? noun : `${noun}s`}`;
+  return `${matching.toLocaleString('en')} found of ${data.count.toLocaleString('en')}`;
 };
 const selectorOf = (
   reach: 'page' | 'found' | 'all',
@@ -381,7 +381,7 @@ export function LinesWorkspace<L extends LineBase>({
                 className={buttonClass}
                 onClick={() => setReach(settled === '' ? 'all' : 'found')}
               >
-                Choose all {matching.toLocaleString('en-KE')} {settled === '' ? 'lines' : 'found'}
+                Choose all {matching.toLocaleString('en')} {settled === '' ? 'lines' : 'found'}
               </button>
             ) : null}
             {removable ? (
@@ -553,7 +553,7 @@ export function LinesWorkspace<L extends LineBase>({
             Earlier
           </button>
           <span className="px-1 text-sm text-fg-muted tabular-nums">
-            Page {at.toLocaleString('en-KE')} of {pages.toLocaleString('en-KE')}
+            Page {at.toLocaleString('en')} of {pages.toLocaleString('en')}
           </span>
           <button
             type="button"
@@ -704,7 +704,7 @@ function ImportDialog<L extends LineBase>({
           </div>
           <div className="space-y-2 text-sm">
             <p className="font-semibold text-fg-strong">
-              {parsed.rows.length.toLocaleString('en-KE')}{' '}
+              {parsed.rows.length.toLocaleString('en')}{' '}
               {parsed.rows.length === 1 ? 'row' : 'rows'} read
               {parsed.problems.length > 0 ? `, ${String(parsed.problems.length)} to fix` : ''}
               {parsed.cut ? ', the rest left out (too long)' : ''}
@@ -712,7 +712,7 @@ function ImportDialog<L extends LineBase>({
             {report === null ? null : (
               <div role="status">
                 <p className="font-semibold text-fg-strong">
-                  {report.added.toLocaleString('en-KE')} {words?.done ?? 'added'}.
+                  {report.added.toLocaleString('en')} {words?.done ?? 'added'}.
                 </p>
                 {report.failed === null ? null : (
                   <p role="alert" className="text-red-700">
@@ -752,7 +752,7 @@ function ImportDialog<L extends LineBase>({
           >
             {busy
               ? (words?.busy ?? 'Adding…')
-              : `${words?.verb ?? 'Add'} ${parsed.rows.length.toLocaleString('en-KE')} ${parsed.rows.length === 1 ? 'item' : 'items'}`}
+              : `${words?.verb ?? 'Add'} ${parsed.rows.length.toLocaleString('en')} ${parsed.rows.length === 1 ? 'item' : 'items'}`}
           </button>
         </footer>
       </section>

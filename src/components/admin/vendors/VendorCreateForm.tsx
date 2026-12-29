@@ -1,5 +1,6 @@
 'use client';
 
+import { useTaxNumberLabel } from '@/components/tax-authority';
 import { useId, useState } from 'react';
 import { createVendorAction } from '@/server/domains/vendors/actions';
 import { countryDefaultsAction } from '@/server/domains/places/actions';
@@ -20,6 +21,7 @@ interface Props {
 
 /** The form to add a vendor on the company's behalf; the vendor completes its own profile in the portal. */
 export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
+  const taxLabel = useTaxNumberLabel();
   const uid = useId();
   const [form, setForm] = useState<VendorCreation>(emptyVendorCreation);
   const [activate, setActivate] = useState(false);
@@ -97,7 +99,7 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
         </Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field id={`${uid}-tax`} label="Tax ID (KRA PIN)" hint="Two vendors cannot share one.">
+        <Field id={`${uid}-tax`} label={taxLabel === 'Tax ID' ? 'Tax ID' : `Tax ID (${taxLabel})`} hint="Two vendors cannot share one.">
           <input id={`${uid}-tax`} value={form.taxId} onChange={(e) => set('taxId', e.target.value)} className={`${fieldClass} font-mono uppercase`} autoComplete="off" />
         </Field>
 <ChoicePicker label="Country" source="countries" choice={country} onChoice={chooseCountry} placeholder="Choose the country…" />

@@ -117,7 +117,7 @@ describe.skipIf(!has(url))('vendor controls: bank change, standing, expiry, invi
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     ctx = staff('reviewer');
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     notifier = new Notifier(db, outbox, c.companySettings);
     bank = new Bank(db, notifier);
     expiry = new Expiry(db, notifier);

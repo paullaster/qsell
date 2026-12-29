@@ -25,7 +25,7 @@ describe('the basics', () => {
   it('need a code, a name, a currency and a method', () => {
     expect(messages(make({ code: ' ' }))).toContain('Give the policy a code.');
     expect(messages(make({ name: '' }))).toContain('Give the policy a name.');
-    expect(messages(make({ currency: 'kes' }))).toContain('The currency is a three-letter code such as KES.');
+    expect(messages(make({ currency: 'kes' }))).toContain('The currency is a three-letter code.');
     expect(messages(make({ method: 'teleport' as never }))).toContain('Choose how the charge is worked out.');
     expect(messages(make({ distanceBasis: 'x' as never }))).toContain('Choose how the distance is measured.');
     expect(messages(make({ roundMode: 'x' as never }))).toContain('Choose how the charge is rounded.');

@@ -1,10 +1,11 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { cashDropAction, witnessCashDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import { useWhen } from '@/components/business-time';
 import { Chip, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { DROP_DESTINATIONS, DROP_DESTINATION_WORDS, type DropDestination } from '@/lib/van-sales/cash';
 import type { DayCall } from './call';
 
@@ -14,6 +15,8 @@ const STATE_WORDS = { ok: 'Within the limit', near: 'Near the limit', over: 'Ove
 
 /** The cash the van's till should hold against its limit, and the cash drops that keep it under: the rep takes cash off the van to the safe, a bank run or the office. */
 export function CashPanel({ screen, run }: { screen: DayScreen; run: DayCall }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const when = useWhen();
   const view = screen.cash;
   const status = screen.detail.day.status;
@@ -48,7 +51,7 @@ export function CashPanel({ screen, run }: { screen: DayScreen; run: DayCall }) 
       {mayDrop && !open ? <button type="button" className={view.state === 'ok' || view.state === 'no_limit' ? buttonClass : primaryClass} onClick={() => setOpen(true)}>Take cash off the van</button> : null}
       {open ? (
         <form aria-label="Take cash off the van" className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <label className="block text-xs text-fg-muted">Amount (KES)
+          <label className="block text-xs text-fg-muted">Amount{currencyNote}
             <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Cash taken off the van" />
           </label>
           <div role="group" aria-label="Where the cash goes" className="flex flex-wrap gap-2">

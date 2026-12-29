@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { COMPANY_CURRENCY_MISSING } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { bankAccounts, bankLedgerEntries, cashCustodyEntries, cashHandIns, deliveryDoorSettings, deliveryRiders, financeSettings, glAccounts, paymentMethods, users, type CashHandInRow } from '@/server/db/drizzle/schema';
 import { HAND_IN_WORDS, approverProblem, custodyBalance, custodyWrites, fromCents, handInCheck, handInLines, handInProblem, toCents, type HandInStatus } from '@/lib/door-payment';
@@ -122,7 +123,8 @@ export class DoorHandIns {
         const custody = await this.custodyAccount(tx, actor.companyId);
         if (custody === null) return fail('not_allowed', 'Cash at the door is not set up (Delivery › Door payments).');
         const [fin] = await tx.select({ base: financeSettings.baseCurrency, live: financeSettings.salesGlGoLive }).from(financeSettings).where(eq(financeSettings.companyId, actor.companyId));
-        const base = fin?.base ?? 'KES';
+        const base = fin?.base;
+        if (base === undefined) return fail('not_allowed', COMPANY_CURRENCY_MISSING);
         if (custody.currency.toUpperCase() !== base.toUpperCase()) return fail('not_allowed', `The account riders' cash is held in is in ${custody.currency}; hand-ins are taken in ${base} only.`);
         const [to] = await tx.select().from(bankAccounts).where(and(eq(bankAccounts.id, toId), eq(bankAccounts.companyId, actor.companyId)));
         if (to === undefined) return fail('not_found', 'That till or bank account could not be found.');

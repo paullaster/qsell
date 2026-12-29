@@ -53,7 +53,7 @@ describe.skipIf(url === '')('quotes list (database)', () => {
     await c.organizations.ensureDefaultOrgAndBranch(company.id, 'List Co');
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     const itemTypeId = `it_ql_${tag}`;
     await db

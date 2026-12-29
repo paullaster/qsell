@@ -26,7 +26,7 @@ interface Props {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString('en-KE')} ${n === 1 ? one : many}`;
+  `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
@@ -202,7 +202,7 @@ export function ProductDeleteDialog({
                     <p className="mt-1 font-semibold">
                       That includes {plural(preview.erases.movements, 'stock movement record')}
                       {preview.erases.productsWithStock > 0
-                        ? `, and ${plural(preview.erases.productsWithStock, 'product')} with stock on hand (${preview.erases.units.toLocaleString('en-KE')} units in total)`
+                        ? `, and ${plural(preview.erases.productsWithStock, 'product')} with stock on hand (${preview.erases.units.toLocaleString('en')} units in total)`
                         : ''}
                       .
                     </p>
@@ -378,7 +378,7 @@ function Done({
             </ul>
             {result.skipped > result.skippedSample.length ? (
               <p className="mt-1 text-xs text-fg-muted">
-                …and {(result.skipped - result.skippedSample.length).toLocaleString('en-KE')} more.
+                …and {(result.skipped - result.skippedSample.length).toLocaleString('en')} more.
               </p>
             ) : null}
           </div>

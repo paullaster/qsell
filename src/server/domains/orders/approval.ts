@@ -87,7 +87,7 @@ export function orderApprovalHandler(db: DrizzleDb): DocumentHandler {
         .from(orderItems)
         .where(eq(orderItems.orderId, orderId));
       return {
-        title: `${o.module === 'sales_invoice' ? 'Sales invoice' : 'Sales order'} ${o.number} for ${o.name}: ${o.currency} ${Number(o.total).toLocaleString('en-KE')}.`,
+        title: `${o.module === 'sales_invoice' ? 'Sales invoice' : 'Sales order'} ${o.number} for ${o.name}: ${o.currency} ${Number(o.total).toLocaleString('en')}.`,
         lines: guardLines(items.map((i) => ({ name: i.name, guard: i.trace?.guard }))),
       };
     },

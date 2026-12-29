@@ -22,7 +22,7 @@ export function InboxClient({ firstPage }: { firstPage: ReturnType<typeof inboxL
   return <Inbox first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const VIEWS: { id: string; label: string; set: Partial<InboxFilter> }[] = [
   { id: 'open', label: 'Open', set: {} },
   { id: 'unread', label: 'Unread', set: { unread: true } },

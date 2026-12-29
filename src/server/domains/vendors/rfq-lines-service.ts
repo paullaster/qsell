@@ -179,7 +179,7 @@ export class RfqLinesService {
     if (n + lines.length > DOCUMENT_LINES_MAX)
       throw new FinanceError(
         'TOO_MANY',
-        `A request can have at most ${DOCUMENT_LINES_MAX.toLocaleString('en-KE')} lines.`,
+        `A request can have at most ${DOCUMENT_LINES_MAX.toLocaleString('en')} lines.`,
       );
     const [{ top } = { top: -1 }] = await tx.execute<{ top: number }>(
       sql`SELECT coalesce(max(position), -1)::int AS top FROM rfq_lines WHERE rfq_id = ${id}::uuid`,
@@ -319,7 +319,7 @@ export class RfqLinesService {
     if (rows.length === 0 || rows.length > RFQ_IMPORT_MAX)
       throw new FinanceError(
         'INVALID',
-        `Send between 1 and ${RFQ_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`,
+        `Send between 1 and ${RFQ_IMPORT_MAX.toLocaleString('en')} rows at a time.`,
       );
     return await this.db.transaction(async (tx) => {
       await this.draftOf(tx, ctx, id);

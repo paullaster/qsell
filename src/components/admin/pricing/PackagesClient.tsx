@@ -14,7 +14,7 @@ import type { Choice } from '@/lib/payment-options';
 
 type Loaded = Awaited<ReturnType<typeof packagesScreenAction>>;
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 interface OptionDraft {
   key: string;

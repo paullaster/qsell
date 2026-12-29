@@ -1,14 +1,15 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import type { ShiftReport } from '@/server/domains/selling/shifts/shift-service';
 import { Chip, buttonClass } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 import { useShiftReportPdf } from './useShiftReportPdf';
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A shift's report: the X report while it is open (figures so far), the Z report once it is closed (kept as it closed, with its number). */
 export function ShiftReportView({ report }: { report: ShiftReport }) {
+  const money = useMoney();
   const when = useWhen();
   const pdf = useShiftReportPdf(report.id);
   const open = report.status === 'open';

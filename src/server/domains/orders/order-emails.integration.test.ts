@@ -59,7 +59,7 @@ describe.skipIf(url === undefined || url === '')('web shop order mails (database
     await db.update(schema.companySettings).set({ email: 'info@acme.test' }).where(eq(schema.companySettings.id, companyId));
     const itemTypeId = `it_oe_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Order Mail Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     productId = `prod_${randomUUID()}`;

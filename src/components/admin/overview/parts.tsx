@@ -146,7 +146,7 @@ export function AttentionList({
               />
               <span className="min-w-0 flex-1 text-fg-strong">{item.label}</span>
               <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-fg-strong">
-                {item.count.toLocaleString('en-KE')}
+                {item.count.toLocaleString('en')}
               </span>
             </Link>
           </li>

@@ -5,7 +5,7 @@ import { renderSlipPdf, type SlipModel } from '@/server/adapters/pdf/pdfkit-slip
 import type { PrintOptions } from '@/server/adapters/pdf/print-options';
 import type { ReceiptDocument } from '@/server/domains/finance/receivables/receipt-document';
 
-const money = (amount: string, currency: string): string => `${currency} ${Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (amount: string, currency: string): string => `${currency} ${Number(amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A payment receipt as it reads on a roll: the same facts, in one column. */
 export function receiptSlip(receipt: ReceiptDocument, generatedOn: string): SlipModel {
@@ -39,7 +39,7 @@ export function receiptSlip(receipt: ReceiptDocument, generatedOn: string): Slip
       ...(cheque === null ? [] : [['Cheque', `No. ${cheque.number}`] as [string, string]]),
       ...(usable(receipt.receivedBy) ? [['Received by', receipt.receivedBy] as [string, string]] : []),
     ],
-    items: receipt.items.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, price: i.unitPrice === null ? '' : Number(i.unitPrice).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), amount: Number(i.amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })),
+    items: receipt.items.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, price: i.unitPrice === null ? '' : Number(i.unitPrice).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), amount: Number(i.amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })),
     totals,
     notes,
     footer: `Produced on ${generatedOn}. Keep as proof of payment.`,

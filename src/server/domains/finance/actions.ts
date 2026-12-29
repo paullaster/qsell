@@ -15,6 +15,9 @@ import type { AccountInput } from './setup-service';
 import type { LineInput } from './journal-service';
 
 import { has } from '@/lib/values';
+import { sql } from 'drizzle-orm';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { countries } from '@/server/db/drizzle/schema';
 
 const fin = () => getContainer().finance;
 const ROOT = '/admin/finance';
@@ -30,6 +33,8 @@ export async function financeOverviewAction() {
     return {
       setUp: settings !== null,
       baseCurrency: settings?.baseCurrency ?? null,
+      /** What the company's own country usually uses, offered when the company has not chosen yet; the person still chooses. */
+      suggestedCurrency: settings === null ? await suggestedCurrencyFor(ctx.companyId) : null,
       chartTemplate: settings?.chartTemplate ?? null,
       postingFrom: settings?.postingFrom ?? null,
       postingTo: settings?.postingTo ?? null,
@@ -38,7 +43,6 @@ export async function financeOverviewAction() {
         code: t.code,
         name: t.name,
         description: t.description,
-        baseCurrency: t.baseCurrency,
         accounts: t.accounts.length,
       })),
       can: {
@@ -53,11 +57,11 @@ export async function financeOverviewAction() {
   });
 }
 
-export async function applyTemplateAction(code: string, fiscalYearStart?: string) {
+export async function applyTemplateAction(code: string, baseCurrency: string, fiscalYearStart?: string) {
   return run(
     'gl_templates:apply',
     { surface: 'finance/setup', action: 'apply_template' },
-    (ctx) => fin().setup.applyTemplate(ctx, code, has(fiscalYearStart) ? { fiscalYearStart } : {}),
+    (ctx) => fin().setup.applyTemplate(ctx, code, { baseCurrency, ...(has(fiscalYearStart) ? { fiscalYearStart } : {}) }),
     [ROOT],
   );
 }
@@ -409,4 +413,12 @@ export async function verifyChainAction() {
   return run('ledger_registers:read', { surface: 'finance/registers', action: 'verify_chain' }, (ctx) =>
     fin().reports.verifyChain(ctx.companyId),
   );
+}
+
+/** The usual currency of the country the company is in, from the company's own address and the list of countries. Only a suggestion. */
+async function suggestedCurrencyFor(companyId: string): Promise<string | null> {
+  const company = await getContainer().companySettings.ensureSeeded();
+  if (company.id !== companyId) return null;
+  const [country] = await drizzleDb.select({ currency: countries.currencyCode }).from(countries).where(sql`lower(${countries.name}) = lower(${company.country})`);
+  return country?.currency ?? null;
 }

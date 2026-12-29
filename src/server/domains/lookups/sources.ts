@@ -1,4 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
+import { TAX_AUTHORITIES } from '@/lib/tax-authorities';
+import { ISO_CURRENCIES } from '@/lib/iso-currencies';
+import { isBaseCurrencySql } from '@/server/domains/currencies/base';
 import { COUNTER_WAIT_FILTERS, FULFILMENT_STATUSES, STATUS_FILTERS } from '@/lib/order-admin';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -200,14 +203,14 @@ const businessItemTypes = tableSource({
   }),
 });
 
-const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:read' | 'rfq:create' | 'purchase_orders:create' | 'vendors:create') => tableSource({
+const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:read' | 'rfq:create' | 'purchase_orders:create' | 'vendors:create' | 'currencies:manage') => tableSource({
   key,
   permission,
   table: currencies,
   id: currencies.code,
   label: currencies.code,
   searchColumns: [currencies.code, currencies.name],
-  select: { name: currencies.name, symbol: currencies.symbol, isBase: currencies.isBaseCurrency },
+  select: ({ companyId }) => ({ name: currencies.name, symbol: currencies.symbol, isBase: isBaseCurrencySql(companyId) }),
   scope: ({ filters }) => {
     acceptFilters(filters, {});
     return [eq(currencies.isEnabled, true)];
@@ -225,6 +228,22 @@ const pricingCurrencies = enabledCurrenciesFor('pricing-currencies', 'pricing:re
 const rfqCurrencies = enabledCurrenciesFor('rfq-currencies', 'rfq:create');
 const poCurrencies = enabledCurrenciesFor('po-currencies', 'purchase_orders:create');
 const vendorCurrencies = enabledCurrenciesFor('vendor-currencies', 'vendors:create');
+const companyCurrencies = enabledCurrenciesFor('company-currencies', 'currencies:manage');
+
+/** The standard list of currencies, to add one to the company's list or to choose the company's own (rule 29). */
+const standardCurrenciesFor = (key: string, permission: 'currencies:manage' | 'gl_templates:apply') => staticSource({
+  key,
+  permission,
+  items: () => ISO_CURRENCIES.map((c) => ({ id: c.code, label: c.code, description: `${c.name}, ${c.symbol}`, badge: null })),
+});
+/** The tax authorities a company can name as the one it reports to (rule 28: the choice is the company's). */
+const taxAuthorities = staticSource({
+  key: 'tax-authorities',
+  permission: 'company:manage',
+  items: () => TAX_AUTHORITIES.map((a) => ({ id: a.code, label: a.name, description: a.invoicing, badge: null })),
+});
+const standardCurrencies = standardCurrenciesFor('standard-currencies', 'currencies:manage');
+const setupCurrencies = standardCurrenciesFor('setup-currencies', 'gl_templates:apply');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -329,6 +348,10 @@ const SOURCES: ReadonlyMap<string, LookupSource> = registry(
     rfqCurrencies,
     poCurrencies,
     vendorCurrencies,
+    companyCurrencies,
+    standardCurrencies,
+    taxAuthorities,
+    setupCurrencies,
     paymentMethods,
     quoteStatuses,
     templateStatuses,

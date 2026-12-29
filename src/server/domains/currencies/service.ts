@@ -2,23 +2,31 @@ import { getContainer } from '@/server/di/container';
 import { broadcastRealtime } from '@/server/realtime';
 import type { CurrencyConfig } from '@/types/index';
 import { toCurrency } from '@/server/domains/catalog/mappers';
+import { baseCurrencyOf, COMPANY_CURRENCY_MISSING } from './base';
+import { isoCurrency } from '@/lib/iso-currencies';
+import { has } from '@/lib/values';
+import { SettingsError } from '@/server/domains/settings/errors';
 
-/** How the shop's base currency and the books' compare: the shop follows the books' rates only when they are the same currency. */
+/** What the currencies screen needs to know about the company's currency: the one source (rule 29), null until the books are set up. */
 export interface FinanceLink {
   financeBase: string | null;
-  displayBase: string | null;
-  basesDiffer: boolean;
 }
 
 function repo() {
   return getContainer().catalog;
 }
 
-/** Enabled display currencies, backed by the `currencies` table. */
+async function companyBase(): Promise<{ companyId: string; base: string | null }> {
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  return { companyId: company.id, base: await baseCurrencyOf(container.db, company.id) };
+}
+
+/** The company's own list of currencies, backed by the `currencies` table. The base currency is on it at a rate of 1 and stays there. */
 export class CurrencyDomainService {
   static async getAll(): Promise<CurrencyConfig[]> {
-    const rows = await repo().listCurrencies();
-    return rows.map(toCurrency);
+    const [rows, { base }] = await Promise.all([repo().listCurrencies(), companyBase()]);
+    return rows.map((row) => toCurrency(row, base));
   }
 
   /**
@@ -27,15 +35,15 @@ export class CurrencyDomainService {
    */
   static async getAllForAdmin(): Promise<{ currencies: CurrencyConfig[]; link: FinanceLink }> {
     const container = getContainer();
-    const company = await container.companySettings.ensureSeeded();
-    const [rows, governing] = await Promise.all([repo().listCurrencies(), container.finance.fx.governing(container.db, company.id)]);
+    const { companyId, base } = await companyBase();
+    const [rows, governing] = await Promise.all([repo().listCurrencies(), container.finance.fx.governing(container.db, companyId)]);
     return {
-      currencies: rows.map((row) => ({ ...toCurrency(row), financeRate: row.isBaseCurrency ? null : (governing.rates.get(row.code) ?? null) })),
-      link: { financeBase: governing.financeBase, displayBase: governing.displayBase, basesDiffer: governing.basesDiffer },
+      currencies: rows.map((row) => ({ ...toCurrency(row, base), financeRate: row.code === base ? null : (governing.rates.get(row.code) ?? null) })),
+      link: { financeBase: base },
     };
   }
 
-  /** Brings the shop's rates in line with the books' (after a currency was added, enabled or made the base, or when a day starts). */
+  /** Brings the shop's rates in line with the books' (after a currency was added or enabled, or when a day starts). */
   static async syncWithBooks(): Promise<string[]> {
     const container = getContainer();
     const company = await container.companySettings.ensureSeeded();
@@ -45,24 +53,32 @@ export class CurrencyDomainService {
   }
 
   static async getByCode(code: string): Promise<CurrencyConfig | undefined> {
-    const row = await repo().getCurrencyByCode(code);
-    return row ? toCurrency(row) : undefined;
+    const [row, { base }] = await Promise.all([repo().getCurrencyByCode(code), companyBase()]);
+    return row ? toCurrency(row, base) : undefined;
   }
 
+  /** Adds a currency of the standard list to the company's list. The name, symbol and digits come from the list unless the person changed them. */
   static async create(data: CurrencyConfig): Promise<CurrencyConfig> {
+    const code = data.code.toUpperCase().trim();
+    const known = isoCurrency(code);
+    if (known === undefined) throw new SettingsError('Choose the currency from the list.', 'INVALID');
+    const { base } = await companyBase();
+    if (base === null) throw new SettingsError(COMPANY_CURRENCY_MISSING, 'INVALID');
+    if (code === base) throw new SettingsError(`${code} is the company’s own currency and is already on the list.`, 'INVALID');
+    if (!(data.exchangeRate > 0)) throw new SettingsError(`Enter how many ${base} one ${code} is worth.`, 'INVALID');
+    if (await repo().getCurrencyByCode(code)) throw new SettingsError(`${code} is already on the list.`, 'INVALID');
     const row = await repo().upsertCurrency({
-      code: data.code.toUpperCase().trim(),
-      name: data.name,
-      symbol: data.symbol,
+      code,
+      name: has(data.name) ? data.name.trim() : known.name,
+      symbol: has(data.symbol) ? data.symbol.trim() : known.symbol,
       exchangeRate: String(data.exchangeRate),
-      isBaseCurrency: data.isBaseCurrency ?? false,
-      decimalDigits: data.decimalDigits ?? 2,
+      decimalDigits: data.decimalDigits ?? known.decimals,
       symbolPosition: data.symbolPosition ?? 'prefix',
       isEnabled: data.isEnabled ?? true,
       flagEmoji: data.flagEmoji ?? null,
     });
     await CurrencyDomainService.syncWithBooks();
-    const created = toCurrency((await repo().getCurrencyByCode(row.code)) ?? row);
+    const created = toCurrency((await repo().getCurrencyByCode(row.code)) ?? row, base);
     void broadcastRealtime('currency_update', { type: 'created', currency: created });
     return created;
   }
@@ -70,14 +86,20 @@ export class CurrencyDomainService {
   static async update(code: string, updates: Partial<CurrencyConfig>): Promise<CurrencyConfig> {
     const upper = code.toUpperCase().trim();
     const existing = await repo().getCurrencyByCode(upper);
-    if (!existing) throw new Error(`Currency ${upper} not found`);
+    if (!existing) throw new SettingsError(`Currency ${upper} not found`, 'NOT_FOUND');
+    const { base } = await companyBase();
+
+    if (upper === base) {
+      if (updates.isEnabled === false) throw new SettingsError(`${upper} is the company’s own currency and cannot be switched off.`, 'INVALID');
+      if (updates.exchangeRate !== undefined && updates.exchangeRate !== 1) throw new SettingsError(`${upper} is the company’s own currency; its rate is always 1.`, 'INVALID');
+    }
 
     // A screen that sends the whole form back unchanged must not trip this: compare at the precision the rate is stored at.
     if (updates.exchangeRate !== undefined && Number(updates.exchangeRate.toFixed(8)) !== Number(existing.exchangeRate)) {
       const { currencies: all } = await CurrencyDomainService.getAllForAdmin();
       const books = all.find((c) => c.code === upper)?.financeRate ?? null;
       if (books !== null) {
-        throw new Error(`The rate of ${upper} comes from Finance → Exchange rates (1 ${upper} = ${Number(books.rate)} since ${books.since}). Change it there: the shop follows it.`);
+        throw new SettingsError(`The rate of ${upper} comes from Finance → Exchange rates (1 ${upper} = ${Number(books.rate)} since ${books.since}). Change it there: the shop follows it.`, 'INVALID');
       }
     }
 
@@ -94,10 +116,10 @@ export class CurrencyDomainService {
       ...(updates.isEnabled !== undefined ? { isEnabled: updates.isEnabled } : {}),
       ...(updates.flagEmoji !== undefined ? { flagEmoji: updates.flagEmoji ?? null } : {}),
     });
-    if (!row) throw new Error(`Currency ${upper} not found`);
+    if (!row) throw new SettingsError(`Currency ${upper} not found`, 'NOT_FOUND');
 
     await CurrencyDomainService.syncWithBooks();
-    const updated = toCurrency((await repo().getCurrencyByCode(upper)) ?? row);
+    const updated = toCurrency((await repo().getCurrencyByCode(upper)) ?? row, base);
     void broadcastRealtime('currency_update', { type: 'updated', currency: updated });
     return updated;
   }
@@ -107,10 +129,9 @@ export class CurrencyDomainService {
     const existing = await repo().getCurrencyByCode(upper);
     if (!existing) return false;
 
-    if (existing.isBaseCurrency) {
-      throw new Error(
-        'Cannot delete the primary base currency. Designate another base currency first.',
-      );
+    const { base } = await companyBase();
+    if (upper === base) {
+      throw new SettingsError(`${upper} is the company’s own currency and cannot be deleted.`, 'INVALID');
     }
 
     const deleted = await repo().deleteCurrency(upper);
@@ -118,16 +139,5 @@ export class CurrencyDomainService {
       void broadcastRealtime('currency_update', { type: 'deleted', currencyCode: upper });
     }
     return deleted;
-  }
-
-  static async setBase(code: string): Promise<CurrencyConfig> {
-    const upper = code.toUpperCase().trim();
-    const target = await repo().getCurrencyByCode(upper);
-    if (!target) throw new Error(`Currency ${upper} not found`);
-
-    await repo().setBaseCurrency(upper);
-    await CurrencyDomainService.syncWithBooks();
-    void broadcastRealtime('currency_update', { type: 'base_changed', baseCurrency: upper });
-    return toCurrency(target);
   }
 }

@@ -146,7 +146,7 @@ describe.skipIf(!has(url))('requests for quotation (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     // A quote line takes its tax from one of the company's own rules, never from a typed rate.
     const [vat] = await db.select({ id: schema.taxCategories.id, rate: schema.taxCategories.rate }).from(schema.taxCategories).where(sql`${schema.taxCategories.isActive} AND NOT ${schema.taxCategories.isInclusive} AND ${schema.taxCategories.rate} = 16`).limit(1);
     taxId = required(vat).id;

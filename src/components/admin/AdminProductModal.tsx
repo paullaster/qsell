@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { OFFER_LABELS, OFFER_TYPES, OFFERED_EVERYWHERE } from '@/lib/offered-in';
 import { useAdminNavAccess } from '@/components/admin/nav/AdminNavAccessProvider';
 import { limitsProblem } from '@/lib/quantity-limits';
@@ -125,6 +126,8 @@ function AdminProductModalForm({
   taxCategories: initialTaxCategories,
   onSuccess,
 }: AdminProductModalFormProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
+  const currencyNote = useCurrencyNote();
   const isEditing = Boolean(productToEdit);
   const template = productToEdit ?? duplicateFrom ?? null;
   const [tab, setTab] = useState<ProductFormTab>('basics');
@@ -872,7 +875,7 @@ function AdminProductModalForm({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className={labelClass}>
-                      Selling Price (KES)
+                      Selling Price{currencyNote}
                       {activeItemType?.isSellable !== false && !isService ? ' *' : ''}
                     </label>
                     <input
@@ -928,7 +931,7 @@ function AdminProductModalForm({
                     ) : null}
                   </div>
                   <div>
-                    <label className={labelClass}>Compare-at Price (KES)</label>
+                    <label className={labelClass}>Compare-at Price{currencyNote}</label>
                     <input
                       type="number"
                       min={0}
@@ -940,7 +943,7 @@ function AdminProductModalForm({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>{`Cost of Goods (KES)${isService ? '' : ' *'}`}</label>
+                    <label className={labelClass}>{`Cost of Goods${currencyNote}${isService ? '' : ' *'}`}</label>
                     <input
                       type="number"
                       min={0}
@@ -953,7 +956,7 @@ function AdminProductModalForm({
                   </div>
                   <div>
                     <label htmlFor="product-standard-price" className={labelClass}>
-                      Standard Price (KES)
+                      Standard Price{currencyNote}
                     </label>
                     <input
                       id="product-standard-price"
@@ -1029,7 +1032,7 @@ function AdminProductModalForm({
                       Net (Excl. Tax)
                     </span>
                     <span className="font-mono text-xs font-semibold text-fg-strong">
-                      KES {Math.round(netSellingPrice).toLocaleString()}
+                      {companyCurrency} {Math.round(netSellingPrice).toLocaleString()}
                     </span>
                   </div>
                   <div>
@@ -1037,7 +1040,7 @@ function AdminProductModalForm({
                       Tax ({taxRate}%)
                     </span>
                     <span className="font-mono text-xs font-semibold text-emerald-600">
-                      KES {Math.round(taxAmountPerUnit).toLocaleString()}
+                      {companyCurrency} {Math.round(taxAmountPerUnit).toLocaleString()}
                     </span>
                   </div>
                   <div>
@@ -1045,7 +1048,7 @@ function AdminProductModalForm({
                     <span
                       className={`font-mono text-xs font-bold ${unitGrossProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}`}
                     >
-                      KES {Math.round(unitGrossProfit).toLocaleString()}
+                      {companyCurrency} {Math.round(unitGrossProfit).toLocaleString()}
                     </span>
                   </div>
                   <div>

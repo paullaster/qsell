@@ -1,5 +1,6 @@
 'use server';
 
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { runSetting, type SettingsContext } from '@/server/domains/settings/action-runner';
@@ -105,7 +106,7 @@ export async function raiseQuoteAction(input: unknown) {
     const { blankQuoteForm } = await import('@/server/domains/quotes/quote-forms');
     const make = async (d: Parameters<Parameters<typeof raiseQuote>[1]>[0]) => {
       const made = await new SalesQuoteService().create(userId, {
-        ...blankQuoteForm(new Date()),
+        ...blankQuoteForm(new Date(), await requireBaseCurrency(drizzleDb, companyId)),
         customerId: d.customerId,
         customerName: d.customerName,
         customerEmail: d.customerEmail ?? '',

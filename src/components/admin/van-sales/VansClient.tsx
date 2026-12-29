@@ -1,5 +1,7 @@
 'use client';
 
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
+import { useMoney } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { createVanAction, setVanActiveAction, updateVanAction, vansPageAction, type VansPage } from '@/server/domains/van-sales/actions';
 import type { VanView } from '@/server/domains/van-sales/vans';
@@ -18,7 +20,6 @@ const FILTERS: { id: Status; label: string }[] = [
   { id: 'stopped', label: 'Stopped' },
   { id: 'all', label: 'All' },
 ];
-const kes = (n: number): string => `KES ${n.toLocaleString('en-KE', { maximumFractionDigits: 2 })}`;
 
 export function VansClient({ firstPromise }: { firstPromise: ReturnType<typeof vansPageAction> }) {
   const res: Loaded = use(firstPromise);
@@ -84,6 +85,7 @@ function Body({ first }: { first: VansPage }) {
 }
 
 function VanRow({ van, canManage, onDone, onError }: { van: VanView; canManage: boolean; onDone: (text: string) => void; onError: (text: string) => void }) {
+  const kes = useMoney();
   const [mode, setMode] = useState<'view' | 'edit' | 'stop'>('view');
   const [busy, setBusy] = useState(false);
   const run = async (call: ReturnType<typeof setVanActiveAction>, text: string) => {
@@ -128,6 +130,7 @@ function VanRow({ van, canManage, onDone, onError }: { van: VanView; canManage: 
 }
 
 function VanForm({ van, onSaved, onCancel }: { van?: VanView; onSaved: (van: VanView) => void; onCancel: () => void }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [name, setName] = useState(van?.name ?? '');
   const [branch, setBranch] = useState<Choice | null>(van === undefined ? null : { id: van.branchId, label: van.branchName });
@@ -158,7 +161,7 @@ function VanForm({ van, onSaved, onCancel }: { van?: VanView; onSaved: (van: Van
       )}
       <ChoicePicker label="Vehicle (optional)" source="van-vehicles" choice={vehicle} onChoice={setVehicle} placeholder="Choose from the vehicles…" clearable />
       <ChoicePicker label="Cash account for the till (optional)" source="van-cash-accounts" choice={cash} onChoice={setCash} placeholder="Where the van's cash is kept…" clearable />
-      <Field id={`${uid}-max`} label="Most cash the van should hold (KES, optional)" hint="Empty for no limit">
+      <Field id={`${uid}-max`} label={`Most cash the van should hold${currencyNote}, optional`} hint="Empty for no limit">
         <input id={`${uid}-max`} className={fieldClass} inputMode="decimal" value={maxCash} onChange={(e) => setMaxCash(e.target.value)} autoComplete="off" />
       </Field>
       {problem === null ? null : <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p>}

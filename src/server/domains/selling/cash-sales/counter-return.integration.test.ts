@@ -69,12 +69,12 @@ describe.skipIf(url === undefined || url === '')('returns at the till (database)
     await c.stockSettings.setLedgerMode(companyId, false).catch(() => undefined);
     itemTypeId = `it_cr_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Returns Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const ctx = { companyId, actor, origin: { surface: 'test', action: 'setup' } };
     // A second run on the same database finds the chart already there.
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.finance.paymentMethods.seedStandard(ctx).catch(() => undefined);

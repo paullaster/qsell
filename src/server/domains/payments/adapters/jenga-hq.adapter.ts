@@ -175,7 +175,7 @@ export class JengaHqAdapter implements PaymentPort {
       originatorId: null,
       requestIds: { reference },
       amountCents: cents,
-      currency: orElse(readText(b.currency), 'KES'),
+      currency: emptyToNull(readText(b.currency, '')),
       payerFingerprint: null,
       payerMasked: null,
       shortcode: null,

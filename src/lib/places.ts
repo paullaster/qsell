@@ -55,7 +55,7 @@ export function checkCountry(f: CountryForm): Record<string, string> {
   if (nat === '') p.nationality = 'Write what a person of this country is called, such as Kenyan.';
   else if (nat.length > 60) p.nationality = 'This can be up to 60 characters.';
   if (has(f.phoneCode) && !/^[0-9]{1,4}$/.test(f.phoneCode.trim())) p.phoneCode = 'The dialling code is digits only, without the plus, such as 254.';
-  if (has(f.currencyCode) && !/^[A-Za-z]{3}$/.test(f.currencyCode.trim())) p.currencyCode = 'A currency is a three-letter code such as KES.';
+  if (has(f.currencyCode) && !/^[A-Za-z]{3}$/.test(f.currencyCode.trim())) p.currencyCode = 'A currency is a three-letter code.';
   return p;
 }
 

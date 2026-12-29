@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { COMPANY_CURRENCY_MISSING } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { financeSettings, itemVendors, products, purchaseOrderLines, purchaseOrders, unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
@@ -91,7 +92,8 @@ export class ReorderOrderService {
     }
 
     const today = businessDate();
-    const currency = settings[0]?.base ?? 'KES';
+    const currency = settings[0]?.base;
+    if (currency === undefined) throw new FinanceError('CURRENCY_NOT_SET_UP', COMPANY_CURRENCY_MISSING);
     const made: DraftsResult['made'] = [];
     for (const draft of groupByVendor(items)) {
       const lead = draft.items.reduce<number | null>((n, it) => {

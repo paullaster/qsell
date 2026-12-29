@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { cashCustodyEntries, deliveries, deliveryLines, deliveryDoorSettings, deliveryRiders, financeSettings, orderItems, orders, paymentMethods } from '@/server/db/drizzle/schema';
 import { CUSTODY_WORDS, custodyBalance, doorAmount, fromCents, markProblem, toCents, type CustodyKind } from '@/lib/door-payment';
@@ -130,7 +131,7 @@ export class DoorPayments {
   /** What the shop's checkout may offer: on when the company switched it on and cash at the door is set up. Public: it says nothing private. */
   async payOnDeliveryOffer(companyId: string): Promise<PayOnDeliveryOffer> {
     const [door, [fin]] = await Promise.all([this.settings(companyId), this.db.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, companyId))]);
-    return { on: door.payOnDelivery && door.cashMethodId !== null, max: door.payOnDeliveryMax === null ? null : Number(door.payOnDeliveryMax), currency: fin?.base ?? 'KES' };
+    return { on: fin !== undefined && door.payOnDelivery && door.cashMethodId !== null, max: door.payOnDeliveryMax === null ? null : Number(door.payOnDeliveryMax), currency: fin?.base ?? null };
   }
 
   /** The words for why an order may not be placed to be paid on delivery, or null: the same rule the checkout showed, checked on the server. */
@@ -144,7 +145,7 @@ export class DoorPayments {
   private async markFacts(tx: Tx, actor: DocActor, row: typeof deliveries.$inferSelect) {
     const [order] = await tx.select().from(orders).where(eq(orders.id, row.orderId));
     if (order === undefined) return null;
-    const [fin] = await tx.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, actor.companyId));
+    const base = await requireBaseCurrency(tx, actor.companyId);
     const door = await this.settings(actor.companyId);
     const ordered = await tx.select({ productId: orderItems.productId, quantity: orderItems.quantity }).from(orderItems).where(eq(orderItems.orderId, row.orderId));
     const lines = await tx
@@ -164,7 +165,7 @@ export class DoorPayments {
     }
     let unplanned = 0;
     for (const [productId, q] of orderedBy) unplanned += Math.max(0, q - (here.get(productId) ?? 0));
-    return { order, base: fin?.base ?? 'KES', door, unplanned: Math.round(unplanned * 1000) / 1000, elsewhere: Math.round(elsewhere * 1000) / 1000 };
+    return { order, base, door, unplanned: Math.round(unplanned * 1000) / 1000, elsewhere: Math.round(elsewhere * 1000) / 1000 };
   }
 
   /**

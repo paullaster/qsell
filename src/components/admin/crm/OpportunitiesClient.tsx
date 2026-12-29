@@ -24,8 +24,8 @@ export function OpportunitiesClient({ firstPage }: { firstPage: ReturnType<typeo
   return <Deals first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const VIEWS: { id: string; label: string; set: Partial<OppFilter> }[] = [
   { id: 'open', label: 'Open', set: {} },
   { id: 'mine', label: 'Mine', set: { owner: 'me' } },

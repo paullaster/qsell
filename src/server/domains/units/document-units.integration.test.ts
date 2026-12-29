@@ -73,7 +73,7 @@ describe.skipIf(url === '')('decimal stock and document line units (database)', 
     branchId = (await c.organizations.ensureDefaultOrgAndBranch(company.id, 'Units Co')).branch.id;
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     itemTypeId = `it_du_${tag}`;
     await db

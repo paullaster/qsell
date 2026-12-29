@@ -70,7 +70,7 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     companyId = company.id;
     await container.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
   });

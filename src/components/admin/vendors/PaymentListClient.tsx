@@ -87,7 +87,7 @@ function ListView({ first }: { first: Data }) {
       <FigureTiles
         label="Figures for this list"
         tiles={[
-          { key: 'count', title: 'Vouchers', body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : totals.count.toLocaleString('en-KE')}</span> },
+          { key: 'count', title: 'Vouchers', body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : totals.count.toLocaleString('en')}</span> },
           {
             key: 'amount',
             title: 'Amount',

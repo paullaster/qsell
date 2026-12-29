@@ -170,7 +170,7 @@ export interface PriceTrace {
   inputs: {
     productId: string;
     quantity: number;
-    currency: string;
+    currency?: string;
     customerId?: string | null;
     customerGroupId?: string | null;
     branchId?: string | null;

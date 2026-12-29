@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { Chip, buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import { estimateCost, volumeFit, type GeoProviderInfo, type Judgement, type Level, type UsageProfile } from '@/lib/geo-providers';
 import type { ProviderMetrics } from '@/lib/geo-metrics';
@@ -12,7 +13,7 @@ function buttonWords(ready: boolean, inUse: boolean): string {
   return ready ? 'Choose this one' : 'Not available yet';
 }
 
-const usd = (n: number): string => `US$${n.toLocaleString('en-KE', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+const usd = (n: number): string => `US$${n.toLocaleString('en', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 function Row({ label, level, children }: { label: string; level?: Level; children: React.ReactNode }) {
   return (
@@ -40,7 +41,7 @@ function Observed({ m }: { m: ProviderMetrics | undefined }) {
   if (m === undefined) return <>No calls yet in the last 30 days. Choose it and this fills in from your own use.</>;
   return (
     <>
-      {m.calls.toLocaleString('en-KE')} calls: {m.successPercent}% worked, {m.within1000Percent}% answered within a second, {m.fallbackPercent}% fell back to the estimate. Average {m.averageMs} ms, slowest {m.maxMs} ms.
+      {m.calls.toLocaleString('en')} calls: {m.successPercent}% worked, {m.within1000Percent}% answered within a second, {m.fallbackPercent}% fell back to the estimate. Average {m.averageMs} ms, slowest {m.maxMs} ms.
     </>
   );
 }
@@ -52,7 +53,7 @@ function Observed({ m }: { m: ProviderMetrics | undefined }) {
 export function MapProviderCard({
   info,
   usage,
-  kesPerUsd,
+  billingRate,
   metrics,
   inUse,
   may,
@@ -60,12 +61,13 @@ export function MapProviderCard({
 }: {
   info: GeoProviderInfo;
   usage: UsageProfile;
-  kesPerUsd: number | null;
+  billingRate: number | null;
   metrics: ProviderMetrics | undefined;
   inUse: boolean;
   may: boolean;
   onChoose: () => void;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const cost = estimateCost(info.id, usage);
   const fit = volumeFit(info.id, usage);
   return (
@@ -85,12 +87,12 @@ export function MapProviderCard({
           <>
             <p className="text-lg font-semibold text-fg-strong">
               {cost.totalUsd === 0 ? 'Nothing: inside the free allowance' : `about ${usd(cost.totalUsd)}`}
-              {cost.totalUsd > 0 && kesPerUsd !== null ? <span className="text-sm font-normal text-fg-muted"> (about KES {Math.round(cost.totalUsd * kesPerUsd).toLocaleString('en-KE')})</span> : null}
+              {cost.totalUsd > 0 && billingRate !== null ? <span className="text-sm font-normal text-fg-muted"> (about {companyCurrency} {Math.round(cost.totalUsd * billingRate).toLocaleString('en')})</span> : null}
             </p>
             <ul className="mt-1 space-y-0.5 text-xs text-fg-muted">
               {cost.lines.map((l) => (
                 <li key={l.label}>
-                  {l.label}: {l.units.toLocaleString('en-KE')} (first {l.freeUnits.toLocaleString('en-KE')} free) = {usd(l.usd)}
+                  {l.label}: {l.units.toLocaleString('en')} (first {l.freeUnits.toLocaleString('en')} free) = {usd(l.usd)}
                 </li>
               ))}
             </ul>

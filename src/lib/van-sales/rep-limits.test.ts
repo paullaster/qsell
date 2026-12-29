@@ -16,8 +16,8 @@ describe('a rep\'s limits', () => {
   it('allows credit within the day\'s limit and says how much is left', () => {
     expect(creditProblem(limits, 5000, 0)).toBeNull();
     expect(creditProblem(limits, 5000, 15_000)).toBeNull();
-    expect(creditProblem(limits, 5000.01, 15_000)).toBe('You may give KES 5,000.00 more credit today.');
-    expect(creditProblem(limits, 1, 20_000)).toBe('You have given all the credit you may today (KES 20,000.00).');
+    expect(creditProblem(limits, 5000.01, 15_000)).toBe('You may give 5,000.00 more credit today.');
+    expect(creditProblem(limits, 1, 20_000)).toBe('You have given all the credit you may today (20,000.00).');
     expect(creditProblem(NO_LIMITS, 1, 0)).toBe('You are not allowed to sell on credit.');
     expect(creditProblem({ maySellOnCredit: true, maxCreditPerDay: 0 }, 1_000_000, 5_000_000)).toBeNull();
   });

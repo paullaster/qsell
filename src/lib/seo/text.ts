@@ -52,7 +52,7 @@ export function uniqueWords(list: readonly string[], max: number): string[] {
 
 /** An amount for a sentence: "KES 1,250" (two decimals only when there are cents). */
 export function priceText(amount: number, currencyCode: string | null): string {
-  const number = amount.toLocaleString('en-KE', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 });
+  const number = amount.toLocaleString('en', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 });
   return currencyCode === null ? number : `${currencyCode} ${number}`;
 }
 

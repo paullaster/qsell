@@ -60,7 +60,7 @@ describe.skipIf(url === undefined || url === '')('where it is offered (database)
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_of_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Offered Co');
     const [customer] = await db.insert(schema.customers).values({ companyId, number: `OFC-${randomUUID().slice(0, 8)}`, name: 'Offered Buyer', email: `ob-${randomUUID().slice(0, 6)}@of.test`, phone: '0711000222', accountType: 'credit', creditLimit: '100000', paymentTermDays: 30 } as never).returning();
     customerId = customer?.id ?? '';

@@ -24,7 +24,7 @@ export function ContactsClient({ firstPage }: { firstPage: ReturnType<typeof con
   return <Contacts first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const channelWords = (id: string | null): string => (id !== null && isCrmChannel(id) ? CRM_CHANNELS[id] : '');
 
 function Contacts({ first }: { first: First }) {

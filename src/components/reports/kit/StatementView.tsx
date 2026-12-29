@@ -12,7 +12,7 @@ type Column = StatementReport['columns'][number];
 export function statementCell(value: number | null, kind: Column['kind']): string {
   if (value === null) return '';
   if (kind === 'percent') return formatPercent(value, 1);
-  const text = Math.abs(value).toLocaleString('en-KE', {
+  const text = Math.abs(value).toLocaleString('en', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

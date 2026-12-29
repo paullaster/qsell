@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import React, { use, useState } from 'react';
 import {
   ShieldCheck,
@@ -28,6 +29,7 @@ export function AdminReconciliation({
   reconciliationLogsPromise,
   onRefresh,
 }: AdminReconciliationProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const when = useWhen();
   const logs = use(reconciliationLogsPromise);
 
@@ -202,10 +204,10 @@ export function AdminReconciliation({
                     {log.reconciliationType}
                   </td>
                   <td className="px-3 py-3.5 font-mono text-fg-strong">
-                    KES {log.orderTotal.toLocaleString()}
+                    {companyCurrency} {log.orderTotal.toLocaleString()}
                   </td>
                   <td className="px-3 py-3.5 font-mono font-semibold text-emerald-600">
-                    KES {log.receivedAmount.toLocaleString()}
+                    {companyCurrency} {log.receivedAmount.toLocaleString()}
                   </td>
                   <td className="px-3 py-3.5">
                     <span

@@ -3,7 +3,7 @@ import { planInvoices, type DeliveryBillingMode, type InvoiceFigures } from '@/l
 const SAMPLE_ORDER = { subtotal: 1000, tax: 208, shippingFee: 300, totalAmount: 1508 };
 const SAMPLE_DELIVERY = { net: 300, tax: 48, gross: 348, taxRate: 16 };
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function Sheet({ title, figures, products }: { title: string; figures: InvoiceFigures; products: boolean }) {
   return (

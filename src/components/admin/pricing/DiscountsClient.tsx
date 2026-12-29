@@ -13,7 +13,7 @@ import {
 import { DiscountSimulator } from './DiscountSimulator';
 
 export const money = (n: number) =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function discountChip(r: Pick<DiscountRuleDto, 'status' | 'approvalStatus' | 'validTo'>) {
   if (r.approvalStatus === 'pending') return <Chip tone="amber">Waiting for approval</Chip>;

@@ -307,7 +307,7 @@ export class RgnLinesService {
 
   /** Saves the counted lines of a page. Lines that cannot be saved come back named; the others are kept. */
   async save(ctx: FinanceContext, id: string, forms: RgnLineForm[]) {
-    if (forms.length === 0 || forms.length > RGN_CALL_MAX) throw new FinanceError('INVALID', `Send between 1 and ${RGN_CALL_MAX.toLocaleString('en-KE')} lines at a time.`);
+    if (forms.length === 0 || forms.length > RGN_CALL_MAX) throw new FinanceError('INVALID', `Send between 1 and ${RGN_CALL_MAX.toLocaleString('en')} lines at a time.`);
     return await this.db.transaction(async (tx) => {
       const note = await this.draft(tx, ctx, id);
       const { problems } = await this.write(tx, ctx, note, forms);
@@ -317,7 +317,7 @@ export class RgnLinesService {
 
   /** A pasted list or a scan: item code and quantity. The quantity is what arrived, in the unit of the order line; what is already counted on the line is replaced. */
   async importRows(ctx: FinanceContext, id: string, rows: ImportRow[]) {
-    if (rows.length === 0 || rows.length > RGN_IMPORT_MAX) throw new FinanceError('INVALID', `Send between 1 and ${RGN_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`);
+    if (rows.length === 0 || rows.length > RGN_IMPORT_MAX) throw new FinanceError('INVALID', `Send between 1 and ${RGN_IMPORT_MAX.toLocaleString('en')} rows at a time.`);
     return await this.db.transaction(async (tx) => {
       const note = await this.draft(tx, ctx, id);
       const codes = [...new Set(rows.map((r) => r.code.trim().toLowerCase()).filter((c) => c !== '' && c.length <= 80))];

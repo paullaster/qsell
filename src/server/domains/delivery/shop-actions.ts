@@ -1,5 +1,6 @@
 'use server';
 
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import { headers } from 'next/headers';
 import { auth } from '@/auth';
 import { getContainer } from '@/server/di/container';
@@ -61,8 +62,8 @@ export interface ShopDeliveryOptions {
   /** May be searched on every keystroke. When it may not, the shopper presses Search. */
   typeahead: boolean;
   canReverse: boolean;
-  /** Where the map opens: the middle of the branches that have a pin, else Nairobi. */
-  centre: GeoPoint;
+  /** Where the map opens: the middle of the branches that have a pin, else none: a map with nowhere to open is not shown. */
+  centre: GeoPoint | null;
   /** The ways the shop gets an order to the customer (a branch offers each; collection needs no charge policy). */
   methods: ('own_fleet' | 'courier' | 'pickup')[];
 }
@@ -75,13 +76,15 @@ export async function shopDeliveryOptionsAction(): Promise<ShopResult<ShopDelive
     const [caps, rows] = await Promise.all([geo.capabilities(), branchRepo.listByCompany(company.id)]);
     const active = rows.filter((b) => b.isActive);
     const pins = active.flatMap((b) => (b.latitude !== null && b.longitude !== null ? [{ latitude: b.latitude, longitude: b.longitude }] : []));
-    const centre = pins.length === 0 ? { latitude: -1.2921, longitude: 36.8219 } : { latitude: pins.reduce((n, p) => n + p.latitude, 0) / pins.length, longitude: pins.reduce((n, p) => n + p.longitude, 0) / pins.length };
+    const centre = pins.length === 0 ? null : { latitude: pins.reduce((n, p) => n + p.latitude, 0) / pins.length, longitude: pins.reduce((n, p) => n + p.longitude, 0) / pins.length };
     const [offered, inForce] = await Promise.all([deliveryMethods.forBranches(company.id, active.map((b) => b.id)), chargePolicies.inForce(company.id)]);
     // The shop offers a way of delivering only where a branch really offers it AND a charge policy in force covers that branch for
     // the shop. A method switched on before its charges are set up must never stop anyone checking out.
     const headers = inForce.map((p) => toHeader(p.row));
     const at = new Date();
-    const priced = new Set(active.filter((b) => choosePolicy(headers, { at, currency: 'KES', branchId: b.id, channel: 'ecommerce', salesType: 'cash' }).chosen !== null).map((b) => b.id));
+    // Until the company has chosen its currency no charge can be priced, so no delivery is offered.
+    const base = await baseCurrencyOf(getContainer().db, company.id);
+    const priced = new Set(base === null ? [] : active.filter((b) => choosePolicy(headers, { at, currency: base, branchId: b.id, channel: 'ecommerce', salesType: 'cash' }).chosen !== null).map((b) => b.id));
     const delivered = (['own_fleet', 'courier'] as const).filter((m) => active.some((b) => priced.has(b.id) && (offered.get(b.id) ?? []).some((r) => r.method === m && r.isActive)));
     // Collecting costs nothing, so it needs a branch that offers it and no charge policy.
     const collect = active.some((b) => (offered.get(b.id) ?? []).some((r) => r.method === 'pickup' && r.isActive));

@@ -59,7 +59,7 @@ describe('counts and percentages', () => {
   });
 
   it('formats with the locale given, not the browser', () => {
-    expect(DEFAULT_LOCALE).toBe('en-KE');
+    expect(DEFAULT_LOCALE).toBe('en-GB');
     expect(formatCount(1234567, 'de-DE')).toBe('1.234.567');
   });
 });

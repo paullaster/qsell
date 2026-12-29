@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import {
   confirmPaymentAction,
@@ -31,6 +32,7 @@ export function PaymentActivityClient({ initialPromise }: { initialPromise: Retu
 }
 
 function ActivityView({ initial }: { initial: Data }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const when = useWhen();
   const uid = useId();
   const [data, setData] = useState(initial);
@@ -140,7 +142,7 @@ function ActivityView({ initial }: { initial: Data }) {
             <ul className="space-y-2">
               {data.transactions.filter((t) => t.state === 'review').map((t) => (
                 <li key={t.id} className={`${cardClass} space-y-2`}>
-                  <p className="text-sm font-semibold text-fg-strong">{t.reference} · KES {money(t.amount)} <span className="font-normal text-fg-muted">· to {t.shortcode} · account “{t.accountReference ?? ''}” · {t.payer ?? ''} · {when(t.at)}</span></p>
+                  <p className="text-sm font-semibold text-fg-strong">{t.reference} · {companyCurrency} {money(t.amount)} <span className="font-normal text-fg-muted">· to {t.shortcode} · account “{t.accountReference ?? ''}” · {t.payer ?? ''} · {when(t.at)}</span></p>
                   {data.can.resolve ? <div className="flex flex-wrap gap-2"><button type="button" className={primaryClass} aria-expanded={panel?.id === t.id && panel.kind === 'place'} onClick={() => { setPanel({ kind: 'place', id: t.id }); setFound([]); setQ(t.accountReference ?? ''); }}>Place on a customer…</button><button type="button" className={buttonClass} aria-expanded={panel?.id === t.id && panel.kind === 'aside'} onClick={() => setPanel({ kind: 'aside', id: t.id })}>Set aside…</button></div> : null}
                   {panel?.id === t.id && panel.kind === 'place' ? (
                     <div className="space-y-2 rounded-lg border border-line p-3">
@@ -166,7 +168,7 @@ function ActivityView({ initial }: { initial: Data }) {
           <section aria-label="Received but not confirmed" className="space-y-2">
             <h2 className="text-sm font-bold text-fg-strong">Announced but not confirmed ({data.transactions.filter((t) => t.state === 'claimed' || t.state === 'rejected').length})</h2>
             <ul className="space-y-1 text-sm">
-              {data.transactions.filter((t) => t.state === 'claimed' || t.state === 'rejected').map((t) => <li key={t.id} className={`${cardClass} flex flex-wrap justify-between gap-2`}><span><b>{t.reference}</b> · KES {money(t.amount)} · {when(t.at)}</span><span className="flex items-center gap-2"><Chip tone={TONE[t.state] ?? 'gray'}>{words(t.state)}</Chip><span className="max-w-md text-xs text-red-700">{t.failureReason}</span></span></li>)}
+              {data.transactions.filter((t) => t.state === 'claimed' || t.state === 'rejected').map((t) => <li key={t.id} className={`${cardClass} flex flex-wrap justify-between gap-2`}><span><b>{t.reference}</b> · {companyCurrency} {money(t.amount)} · {when(t.at)}</span><span className="flex items-center gap-2"><Chip tone={TONE[t.state] ?? 'gray'}>{words(t.state)}</Chip><span className="max-w-md text-xs text-red-700">{t.failureReason}</span></span></li>)}
               {data.transactions.filter((t) => t.state === 'claimed' || t.state === 'rejected').length === 0 ? <li className="text-fg-muted">None.</li> : null}
             </ul>
           </section>

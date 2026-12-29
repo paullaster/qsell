@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useId, useRef, useState } from 'react';
 import { Copy, Plus, X } from 'lucide-react';
 import type { CatalogueProduct } from '@/lib/catalogue-entry';
@@ -51,9 +52,8 @@ const PRICE_SOURCES = [
   { value: 'fixed', label: 'Fixed' },
 ] as const;
 
-const CURRENCY = 'KES';
-const amount = (n: number) =>
-  `${CURRENCY} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const amount = (n: number, currency: string) =>
+  `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const field =
   'mt-1 block min-h-10 w-full rounded-lg border border-line bg-surface px-3 py-2 text-fg-strong focus-visible:outline-2 focus-visible:outline-indigo-500';
@@ -389,6 +389,7 @@ function SectionTemplateEditor({
   onClose: () => void;
   onSave: (input: SectionTemplateInput) => Promise<void>;
 }) {
+  const CURRENCY = useCompanyCurrency() ?? '';
   const uid = useId();
   const dialogRef = useModalKeys<HTMLElement>(onClose);
   const [input, setInput] = useState(initial);
@@ -646,7 +647,7 @@ function SectionTemplateEditor({
                       </div>
                       <div className="text-xs text-fg-muted">
                         {product?.sku} ·{' '}
-                        {product?.price == null ? 'Price list' : amount(product.price)}
+                        {product?.price == null ? 'Price list' : amount(product.price, CURRENCY)}
                       </div>
                     </td>
                     <td className="p-3">

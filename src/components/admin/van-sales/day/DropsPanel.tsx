@@ -7,7 +7,7 @@ import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { Chip, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
 import type { Choice } from '@/lib/payment-options';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { WhyPanel } from '../WhyPanel';
 import type { DayCall } from './call';
 
@@ -65,6 +65,7 @@ export function DropsPanel({ screen, run }: { screen: DayScreen; run: DayCall })
 }
 
 function DropRow({ drop, screen, atCustomer, run }: { drop: DropView; screen: DayScreen; atCustomer: boolean; run: DayCall }) {
+  const kes = useMoney();
   const dayId = screen.detail.day.id;
   const mayDeliver = screen.isRep && screen.maySell && screen.detail.day.status === 'out' && drop.state === 'planned';
   const [mode, setMode] = useState<'view' | 'deliver' | 'refuse' | 'fail'>('view');

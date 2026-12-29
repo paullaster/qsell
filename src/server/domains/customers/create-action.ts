@@ -26,8 +26,8 @@ const friendly = (error: unknown): string | null => {
 export async function createCustomerAction(form: CustomerForm) {
   return await runSetting(
     'customers:create',
-    async ({ companyId }): Promise<CreatedCustomer> => {
-      const checked = newCustomerPayload(form);
+    async ({ companyId, company }): Promise<CreatedCustomer> => {
+      const checked = newCustomerPayload(form, company.taxAuthority);
       if (!checked.ok) throw new SettingsError(checked.error);
       const row = await getContainer().customers.saveCustomer(companyId, { ...checked.payload, blocked: 'none' });
       return { id: row.id, number: row.number, name: row.name, email: row.email, accountType: row.accountType };

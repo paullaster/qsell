@@ -53,8 +53,8 @@ async function main(): Promise<void> {
     const number = `SH-${tag}-${String(n)}`;
     if (userId === customer.id) numbers.push(number);
     const created = new Date(Date.now() - n * 3_600_000).toISOString();
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, internal_notes, created_at, trade_customer_id)
-      VALUES (${id}, ${number}, ${userId}, ${branch.id}::uuid, ${name}, ${email}, '0711000111', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 1000, 160, 0, 1160, 'mpesa_daraja', ${n % 2 === 0 ? 'shipped' : 'pending'}, ${unpaid && n === 1 ? 'unpaid' : 'paid'}, ${`INTERNAL-${label}`}, ${created}::timestamptz, ${await testCustomerId(db)}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, internal_notes, created_at, trade_customer_id)
+      VALUES ('KES', ${id}, ${number}, ${userId}, ${branch.id}::uuid, ${name}, ${email}, '0711000111', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 1000, 160, 0, 1160, 'mpesa_daraja', ${n % 2 === 0 ? 'shipped' : 'pending'}, ${unpaid && n === 1 ? 'unpaid' : 'paid'}, ${`INTERNAL-${label}`}, ${created}::timestamptz, ${await testCustomerId(db)}::uuid)`);
     await db.execute(sql`INSERT INTO order_items (order_id, product_id, product_name, sku, quantity, unit_price, total_price, image_url)
       VALUES (${id}, 'p1', ${`Solar lamp ${tag}`}, 'SL-1', 2, 500, 1000, '')`);
     if (invoiced && n % 2 === 0 && userId === customer.id)

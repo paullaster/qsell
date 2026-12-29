@@ -29,7 +29,7 @@ export function mapOrderRow(row: OrderRow, items: OrderItem[]): Order {
     tax: num(row.tax),
     shippingFee: num(row.shippingFee),
     totalAmount: num(row.totalAmount),
-    currency: (row.currency as 'KES' | 'USD') || 'KES',
+    currency: row.currency,
     status: row.status as OrderStatus,
     paymentStatus: row.paymentStatus as PaymentStatus,
     paymentMethod: row.paymentMethod as PaymentProvider,

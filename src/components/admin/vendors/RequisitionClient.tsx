@@ -117,7 +117,7 @@ function View({ data }: { data: Data }) {
         </section>
 
         <div className="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5" data-testid="requisition-footer">
-          <p className="text-sm text-fg" aria-live="polite">Estimated total <span className="ml-1 font-mono text-xl font-bold tabular-nums text-fg-strong">{Number(total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> <span className="text-fg-muted">{currency?.id ?? ''}</span></p>
+          <p className="text-sm text-fg" aria-live="polite">Estimated total <span className="ml-1 font-mono text-xl font-bold tabular-nums text-fg-strong">{Number(total).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> <span className="text-fg-muted">{currency?.id ?? ''}</span></p>
           {editing ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="max-w-sm text-xs text-fg-muted">Someone other than you approves it before it can become a request for quotation or an order.</p>

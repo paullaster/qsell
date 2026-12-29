@@ -1,17 +1,20 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { checkVanMpesaCodeAction, collectAction, receivedVanMpesaAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import { ReceivedPayments, type PickedPayment } from '@/components/admin/cash-sales/till/ReceivedPayments';
 import type { OwingView } from '@/server/domains/van-sales/collections';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import type { DayCall } from './call';
 
 const inputClass = 'min-h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm';
 
 /** What the customer owes (the open invoices, oldest first) and the form to take a payment against it: cash, M-Pesa or card. */
 export function CollectForm({ screen, owing, customer, run, onDone, onCancel }: { screen: DayScreen; owing: OwingView; customer: string; run: DayCall; onDone: () => void; onCancel: () => void }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const [methodId, setMethodId] = useState(screen.tenders[0]?.id ?? '');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
@@ -43,7 +46,7 @@ export function CollectForm({ screen, owing, customer, run, onDone, onCancel }: 
       <div role="group" aria-label="Paid by" className="flex flex-wrap gap-2">
         {screen.tenders.map((m) => <button key={m.id} type="button" className={methodId === m.id ? primaryClass : buttonClass} aria-pressed={methodId === m.id} onClick={() => { setMethodId(m.id); setPicked(null); setUnverified(null); }}>{m.name}</button>)}
       </div>
-      <label className="block text-xs text-fg-muted">Amount paid (KES)
+      <label className="block text-xs text-fg-muted">Amount paid{currencyNote}
         <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setPicked(null); setUnverified(null); }} aria-label="Amount collected" />
       </label>
       {checked ? (

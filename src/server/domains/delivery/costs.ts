@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { deliveries, deliveryCosts, deliveryPaySettings, deliveryRiders, deliveryRuns, deliveryShipments, deliveryVehicles, financeSettings } from '@/server/db/drizzle/schema';
 import { COST_WORDS, courierChargeProblem, fuelFiguresProblem, runningCostProblem, dayPayKey, deliveryPayKey, isCostKind, money, readPayRules, reversalKey, type CostKind } from '@/lib/delivery-cost';
@@ -81,8 +82,7 @@ export class DeliveryCosts {
   }
 
   private async currencyIn(tx: Tx | DrizzleDb, companyId: string): Promise<string> {
-    const [fin] = await tx.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, companyId));
-    return fin?.base ?? 'KES';
+    return await requireBaseCurrency(tx, companyId);
   }
 
   // ── Earned as it happens (inside the caller's transaction) ───────────────────────────────────────────────────────

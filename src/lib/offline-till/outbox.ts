@@ -27,7 +27,7 @@ export const pendingTotal = (entries: readonly OutboxEntry[]): number => Math.ro
 /** Whether the shift may still sell this much offline, from what the server already counted and what is waiting here. */
 export function mayStillSell(input: { limits: OfflineLimits; soldSoFar: number; entries: readonly OutboxEntry[]; total: number }): { ok: true } | { ok: false; error: string } {
   const room = offlineRoom(input.limits, input.soldSoFar + pendingTotal(input.entries));
-  return input.total <= room + 1e-9 ? { ok: true } : { ok: false, error: `This shift can sell at most ${room.toLocaleString('en-KE', { minimumFractionDigits: 2 })} more with no connection (the company's limit). Wait for the connection, or ask a supervisor.` };
+  return input.total <= room + 1e-9 ? { ok: true } : { ok: false, error: `This shift can sell at most ${room.toLocaleString('en', { minimumFractionDigits: 2 })} more with no connection (the company's limit). Wait for the connection, or ask a supervisor.` };
 }
 
 export type AfterSend =

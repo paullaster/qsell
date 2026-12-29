@@ -82,7 +82,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
     companyId = company.id;
     await container.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
   });
@@ -198,7 +198,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
     const c = await customer();
     await receipt(c, '300', { deposit: true });
     const id = `wa_${run}_${++seq}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES (${id}, ${`WO-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 0, 0, 1000, 'on_account', ${c.id}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES ('KES', ${id}, ${`WO-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 0, 0, 1000, 'on_account', ${c.id}::uuid)`);
     await master.postInvoice({ customer: c, orderId: id, orderNumber: `WO-${run}-${seq}`, amount: 1000, currency: 'KES' });
     const [inv] = await db.select().from(schema.customerLedgerEntries).where(eq(schema.customerLedgerEntries.orderId, id));
     expect(inv.remainingAmount).toBe('700.00');
@@ -210,7 +210,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
     await receipt(c2, '300', { deposit: true });
     await fin.wallets.setFrozen(ctx, c2.id, 'KES', true);
     const id2 = `wb_${run}_${++seq}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES (${id2}, ${`WO-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 500, 0, 0, 500, 'on_account', ${c2.id}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES ('KES', ${id2}, ${`WO-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 500, 0, 0, 500, 'on_account', ${c2.id}::uuid)`);
     await master.postInvoice({ customer: c2, orderId: id2, orderNumber: `WO-${run}-${seq}`, amount: 500, currency: 'KES' });
     const [inv2] = await db.select().from(schema.customerLedgerEntries).where(eq(schema.customerLedgerEntries.orderId, id2));
     expect(inv2.remainingAmount).toBe('500.00');
@@ -221,7 +221,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
     const c = await customer();
     await receipt(c, '600', { deposit: true });
     const id = `wt_${run}_${++seq}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES (${id}, ${`WT-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 0, 0, 1000, 'mpesa_daraja', ${c.id}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES ('KES', ${id}, ${`WT-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 0, 0, 1000, 'mpesa_daraja', ${c.id}::uuid)`);
     const res = await container.tenders.apply(companyId, id, { wallet: 'all' }, { type: 'user', id: 'tester' });
     expect(res).toMatchObject({ tendered: 600, due: 400, paid: false });
     expect(await bal(c)).toBe('0.00');
@@ -308,7 +308,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
       const c = await customer();
       await receipt(c, '1000', { deposit: true });
       const id = `wc_${run}_${++seq}`;
-      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES (${id}, ${`WC-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 0, 0, 1000, 'mpesa_daraja', ${c.id}::uuid)`);
+      await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES ('KES', ${id}, ${`WC-${run}-${seq}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 0, 0, 1000, 'mpesa_daraja', ${c.id}::uuid)`);
       await container.tenders.apply(companyId, id, { wallet: 'all' }, { type: 'user', id: 'tester' });
       // a cash customer's order: paid in full by the wallet
       await db.update(schema.customers).set({ accountType: 'cash' }).where(eq(schema.customers.id, c.id));

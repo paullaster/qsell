@@ -203,7 +203,7 @@ export class ProductBulkDelete {
 const tooMany = (n: number | string) =>
   new BulkDeleteError(
     'TOO_MANY',
-    `That is ${typeof n === 'number' ? n.toLocaleString('en-KE') : n} products. Delete at most ${MAX_BULK_DELETE.toLocaleString('en-KE')} at a time.`,
+    `That is ${typeof n === 'number' ? n.toLocaleString('en') : n} products. Delete at most ${MAX_BULK_DELETE.toLocaleString('en')} at a time.`,
   );
 
 type Tx = Parameters<Parameters<typeof drizzleDb.transaction>[0]>[0];

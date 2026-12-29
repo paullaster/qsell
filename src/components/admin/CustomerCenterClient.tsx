@@ -1,5 +1,6 @@
 'use client';
 
+import { useKraEnabled } from '@/components/tax-authority';
 import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import { CustomerShelfLifeField } from '@/components/admin/CustomerShelfLifeField';
 import { CustomerGroupsField } from '@/components/admin/pricing/CustomerGroupsField';
@@ -50,6 +51,7 @@ export function CustomerCenterClient({
   canReadRefundsPromise,
   relationship = null,
 }: Props) {
+  const kra = useKraEnabled();
   const router = useRouter();
   const card = use(cardPromise);
   const canEdit = use(canEditPromise);
@@ -129,7 +131,7 @@ export function CustomerCenterClient({
             label="Credit limit"
             value={customer.accountType === 'credit' ? money(customer.creditLimit) : '—'}
           />
-          <Info label="KRA invoices" value={customer.transmitInvoicesToKra ? 'Transmit' : 'Skip'} />
+          {kra ? <Info label="KRA invoices" value={customer.transmitInvoicesToKra ? 'Transmit' : 'Skip'} /> : null}
           <Info label="Notes" value={customer.notes} />
         </dl>
       </section>

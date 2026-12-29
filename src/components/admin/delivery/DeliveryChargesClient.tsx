@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import {
   activateChargePolicyAction,
@@ -70,6 +71,7 @@ function ReasonAction({ label, action, confirm, busy, onConfirm }: { label: stri
 }
 
 function ChargesView({ first, may }: { first: FirstPage; may: boolean }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('live');
@@ -130,7 +132,7 @@ function ChargesView({ first, may }: { first: FirstPage; may: boolean }) {
           <ChargePolicyEditor
             key={editing === 'new' ? 'new' : `${editing.id}-${String(editing.revision)}`}
             policy={editing === 'new' ? null : editing}
-            currency="KES"
+            currency={companyCurrency}
             onCancel={() => setEditing(null)}
             onSaved={(saved) => {
               setEditing(null);

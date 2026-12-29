@@ -97,7 +97,7 @@ describe.skipIf(!has(url))('delivery for orders (database)', () => {
     const ours = await c.companySettings.ensureSeeded();
     companyId = ours.id;
     spy = vi.spyOn(c.companySettings, 'ensureSeeded').mockResolvedValue(ours);
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Delivery Test Co');
     itemTypeId = `it_do_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
@@ -533,7 +533,7 @@ describe.skipIf(!has(url))('delivery for orders (database)', () => {
       expect(options.data.methods).not.toContain('courier');
       expect(options.data.clientMap).toBeNull();
       expect(options.data.canSearch).toBe(false);
-      expect(options.data.centre.latitude).toBeLessThan(0);
+      expect(options.data.centre).not.toBeNull();
     });
 
     it('searches and names a pin only when asked, in words when it cannot, and never past its limit', async () => {

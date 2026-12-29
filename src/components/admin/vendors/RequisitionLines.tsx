@@ -41,7 +41,7 @@ const amountOf = (l: Pick<ReqLine, 'quantity' | 'estimatedUnitPrice'>): string =
   const q = Number(l.quantity);
   const p = Number(l.estimatedUnitPrice);
   return Number.isFinite(q) && Number.isFinite(p) && l.estimatedUnitPrice.trim() !== ''
-    ? (Math.round(q * p * 100) / 100).toLocaleString('en-KE', {
+    ? (Math.round(q * p * 100) / 100).toLocaleString('en', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })

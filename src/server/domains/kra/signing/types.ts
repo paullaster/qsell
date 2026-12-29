@@ -46,6 +46,7 @@ export type KraDocumentStatus = 'skipped' | 'failed' | 'transmitted' | 'deferred
 
 export type SigningGate =
   | 'document'
+  | 'authority'
   | 'scope'
   | 'mode'
   | 'mode_signing_switch'
@@ -82,6 +83,7 @@ export type LoggedDocumentType = SigningDocumentType | 'credit_note';
 export type SigningReason =
   | 'SIGN'
   | 'PROFORMA_NEVER_SIGNED'
+  | 'AUTHORITY_NOT_KRA'
   | 'KRA_NOT_CONFIGURED'
   | 'SIGNING_NOT_ENABLED_FOR_MODE'
   | 'ORIGINAL_NOT_SIGNED'

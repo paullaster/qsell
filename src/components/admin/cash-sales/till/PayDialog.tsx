@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CreditCard, Delete, Loader2, Smartphone, Trash2 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -9,7 +10,7 @@ import type { TillStart } from '@/server/domains/selling/cash-sales/till-actions
 import type { TillPromptStatus, TillPromptView } from '@/server/domains/selling/cash-sales/till-prompts';
 import { ReceivedPayments, type PickedPayment, type ReceivedKit } from './ReceivedPayments';
 import { toKenyanMsisdn } from '@/lib/phone';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { orElse } from '@/lib/values';
 
 type Method = TillStart['methods'][number];
@@ -54,6 +55,8 @@ const cents = (n: number): number => Math.round(n * 100) / 100;
 
 /** Taking the payment: the ways of paying as big buttons, a number pad, the cash buttons, a split across ways, and the change as it will be. */
 export function PayDialog({ total, methods, busy, problem, unfinished, onPay, onClose, prompts, received, canCloseUnverified }: { total: number; methods: Method[]; busy: boolean; problem: string | null; unfinished: boolean; onPay: (tenders: Tender[]) => void; onClose: () => void; prompts?: PromptKit; received?: ReceivedKit; canCloseUnverified?: boolean }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const [rows, setRows] = useState<Row[]>([]);
   const [phone, setPhone] = useState(prompts?.customerPhone ?? '');
   const [sending, setSending] = useState(false);
@@ -219,7 +222,7 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
                 </div>
               ) : null}
               <div className="space-y-2">
-                <label className="block text-xs font-medium text-fg-muted" htmlFor="pay-amount">{method.kind === 'cash' ? 'Cash handed over (KES)' : 'Amount (KES)'}</label>
+                <label className="block text-xs font-medium text-fg-muted" htmlFor="pay-amount">{method.kind === 'cash' ? `Cash handed over${currencyNote}` : `Amount${currencyNote}`}</label>
                 <input id="pay-amount" inputMode="decimal" autoComplete="off" className="min-h-14 w-full rounded-xl border border-line bg-surface px-4 text-right font-mono text-3xl font-bold text-fg-strong focus:border-indigo-500 focus:outline-none" value={entry} placeholder="0" onChange={(e) => setEntry(/^\d*\.?\d{0,2}$/.test(e.target.value) ? e.target.value : entry)} onKeyDown={(e) => { if (e.key === 'Enter' && canAdd) { e.preventDefault(); add(method, entered); } }} data-testid="pay-amount" />
                 <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number pad">
                   {KEYPAD_KEYS.map((k) => (

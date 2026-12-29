@@ -698,7 +698,12 @@ export function getContainer(): AppContainer {
   const etimsItems = new EtimsItemService(drizzleDb, kraResolver, branches);
   const kraSigning = new DocumentSigningService(
     drizzleDb,
-    new KraSigningPolicy(branches, kraConfigs, kraResolver),
+    new KraSigningPolicy(branches, kraConfigs, kraResolver, {
+      taxAuthorityOf: async (companyId) => {
+        const company = await companySettings.ensureSeeded();
+        return company.id === companyId ? company.taxAuthority : null;
+      },
+    }),
     etimsItems,
     etimsTransmission,
   );

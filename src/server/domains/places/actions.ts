@@ -29,14 +29,26 @@ export async function placeAction(kind: string, id: string) {
   return await runSetting('places:manage', async () => await getContainer().places.get(kindOf(kind), text(id, 40)));
 }
 
-/** What a form copies from a country once it is chosen: its nationality, dialling code and usual currency, and whether the company has that currency switched on. */
+/** What a form copies from a country once it is chosen: its nationality, dialling code and the currency the company uses for it (rule 29). */
 export async function countryDefaultsAction(code: string) {
-  return await runSetting('places:read', async () => {
+  return await runSetting('places:read', async (ctx) => {
     const c = await getContainer().places.country(text(code, 2));
     if (c === null) throw new SettingsError('That country does not exist.', 'NOT_FOUND');
-    const enabled = c.currencyCode === null ? false : await getContainer().places.currencyEnabled(c.currencyCode);
-    return { code: c.code, name: c.name, nationality: c.nationality, phoneCode: c.phoneCode, currencyCode: enabled ? c.currencyCode : null };
+    return { code: c.code, name: c.name, nationality: c.nationality, phoneCode: c.phoneCode, currencyCode: await getContainer().places.currencyFor(ctx.companyId, c.code) };
   });
+}
+
+/** The countries the company has given a currency of its own. */
+export async function countryCurrenciesAction() {
+  return await runSetting('currencies:manage', async (ctx) => await getContainer().places.countryCurrencies(ctx.companyId));
+}
+
+/** Gives a country a currency of its own; an empty currency takes it back to the company's. */
+export async function saveCountryCurrencyAction(countryCode: unknown, currencyCode: unknown) {
+  return await runSetting('currencies:manage', async (ctx) => {
+    const currency = text(currencyCode, 3).trim();
+    await getContainer().places.setCountryCurrency(ctx.companyId, text(countryCode, 2), currency === '' ? null : currency);
+  }, { paths: ['/admin/currencies'] });
 }
 
 export async function saveCountryAction(code: string | null, input: unknown, isActive: boolean) {

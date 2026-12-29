@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     const c = getContainer();
     const company = await c.companySettings.ensureSeeded();
     const rows = await c.advanceDocs.exportRows(company.id, filter);
-    if (rows === null) return fail(`That is more than ${ADVANCE_EXPORT_MAX.toLocaleString('en-KE')} advance payments. Narrow the list (a date range or a kind) and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${ADVANCE_EXPORT_MAX.toLocaleString('en')} advance payments. Narrow the list (a date range or a kind) and download again.`, 413);
     const now = new Date();
     const file = await buildAdvanceFile(rows, format, { company: company.tradingName, filter, now, timeZone: businessTimeZone(), printedAt: formatBusinessTime(now) });
     return new NextResponse(new Uint8Array(file.content), {

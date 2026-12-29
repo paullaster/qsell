@@ -58,13 +58,13 @@ describe.skipIf(url === undefined || url === '')('posting groups (database)', ()
     schema = await import('@/server/db/drizzle/schema');
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await c.finance.setup.applyTemplate(ctx(), 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(ctx(), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_pg_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
   }, 120_000);
 
   it('puts a customer in a group from today, and back in the default group', async () => {

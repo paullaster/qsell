@@ -62,7 +62,7 @@ export function validatePolicy(p: ChargePolicyDef): Issue[] {
   };
   if (p.code.trim() === '') bad('code', 'Give the policy a code.');
   if (p.name.trim() === '') bad('name', 'Give the policy a name.');
-  if (!/^[A-Z]{3}$/.test(p.currency)) bad('currency', 'The currency is a three-letter code such as KES.');
+  if (!/^[A-Z]{3}$/.test(p.currency)) bad('currency', 'The currency is a three-letter code.');
   if (!(CHARGE_METHODS as readonly string[]).includes(p.method)) bad('method', 'Choose how the charge is worked out.');
   if (!(DISTANCE_BASES as readonly string[]).includes(p.distanceBasis)) bad('distanceBasis', 'Choose how the distance is measured.');
   if (!(ROUND_MODES as readonly string[]).includes(p.roundMode)) bad('roundMode', 'Choose how the charge is rounded.');

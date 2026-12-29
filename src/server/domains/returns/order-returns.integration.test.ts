@@ -68,8 +68,8 @@ describe.skipIf(!has(process.env.TEST_DATABASE_URL))(
         .returning();
       const total = qty * 100;
       await k.db
-        .execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, status)
-      VALUES (${id}, ${`RTO-${tag}-${seq}`}, 'u', ${k.branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${total}, 0, 0, ${total}, 'cash', ${cust.id}::uuid, ${status})`);
+        .execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, status)
+      VALUES ('KES', ${id}, ${`RTO-${tag}-${seq}`}, 'u', ${k.branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${total}, 0, 0, ${total}, 'cash', ${cust.id}::uuid, ${status})`);
       await k.db.insert(k.schema.orderItems).values({
         orderId: id,
         productId,

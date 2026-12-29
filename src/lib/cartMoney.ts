@@ -76,9 +76,6 @@ export function formatCartAmount(amount: number, currency: CurrencyConfig | null
 }
 
 export function resolveBaseCurrency(currencies: CurrencyConfig[]): CurrencyConfig | null {
-  return (
-    currencies.find((currency) => currency.isBaseCurrency && currency.isEnabled) ??
-    currencies.find((currency) => currency.isEnabled) ??
-    null
-  );
+  // The company's own currency, and only that one: no other enabled currency stands in for it (rule 29).
+  return currencies.find((currency) => currency.isBaseCurrency && currency.isEnabled) ?? null;
 }

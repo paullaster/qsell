@@ -237,7 +237,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       <section className={`${cardClass} space-y-3`} aria-label="What arrived">
         <h3 className="text-sm font-bold text-fg-strong">What arrived</h3>
         {noteId === null ? (
-          <p className="text-sm text-fg-muted">{group === undefined ? 'Write the delivery note number above and start counting. The lines of the order come next, and every count is kept as it is typed.' : `${view.openLines.toLocaleString('en-KE')} lines of this order expect goods. They are listed once the delivery is started.`}</p>
+          <p className="text-sm text-fg-muted">{group === undefined ? 'Write the delivery note number above and start counting. The lines of the order come next, and every count is kept as it is typed.' : `${view.openLines.toLocaleString('en')} lines of this order expect goods. They are listed once the delivery is started.`}</p>
         ) : (
           <>
             {draft ? <p className="text-xs text-fg-muted">Count only the lines that arrived. What you refuse does not go into stock; say why.</p> : null}

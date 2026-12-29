@@ -86,7 +86,7 @@ describe.skipIf(url === undefined || url === '')('rep commission (database)', ()
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     itemTypeId = `it_cm_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     const [branch] = await db.insert(schema.branches).values({ companyId, name: name('Comm branch'), code: `CB${tag}${String(next())}`.toUpperCase().slice(0, 10) } as never).returning();
@@ -145,7 +145,7 @@ describe.skipIf(url === undefined || url === '')('rep commission (database)', ()
     expect(first.worked).toBeGreaterThanOrEqual(1);
     const line = (await c.vanCommission.list(companyId, { repId: x.rep.id })).lines[0];
     expect(line).toMatchObject({ dayId: x.day.id, sales: 400, base: 20, bonus: 50, amount: 70, status: 'earned', strikeRate: 100 });
-    expect(line?.rule).toContain('KES 5 for each unit');
+    expect(line?.rule).toContain('KES 5.00 for each unit');
     const again = await c.vanCommission.work(companyId, actor, period.from, period.to);
     expect(again.worked).toBe(0);
     expect(again.alreadyDone).toBeGreaterThanOrEqual(1);

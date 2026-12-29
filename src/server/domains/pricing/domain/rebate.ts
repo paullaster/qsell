@@ -170,7 +170,7 @@ export function summariseRebate(
   p: RebateProgramInput,
   names: { category?: Record<string, string>; group?: Record<string, string> } = {},
 ): string {
-  const fmt = (n: number) => n.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+  const fmt = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 2 });
   const steps = sorted(p.tiers).map((t) => `${fmt(t.percent)}% from ${fmt(t.from)}`);
   const t = p.target;
   const what =

@@ -1,23 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { checkClose, DEFAULT_TOLERANCE, expectedCash, KES_DENOMINATIONS, parseAmount, parseCount, toleranceProblem, totalOf, varianceKind, varianceOf } from './shift-rules';
+import { checkClose, DEFAULT_TOLERANCE, expectedCash, isDenomination, parseAmount, parseCount, toleranceProblem, totalOf, varianceKind, varianceOf } from './shift-rules';
 
 describe('counting the cash', () => {
   it('adds up notes and coins, largest first, and drops the ones counted none of', () => {
     const r = parseCount({ counted: [{ value: 50, count: 3 }, { value: 1000, count: 2 }, { value: 5, count: 0 }] }, 'float');
     expect(r).toEqual({ ok: true, counted: [{ value: 1000, count: 2 }, { value: 50, count: 3 }], total: 2150 });
     expect(totalOf([{ value: 20, count: 7 }])).toBe(140);
-    expect(KES_DENOMINATIONS[0]).toBe(1000);
   });
 
   it('takes a quick total instead, and refuses what cannot be a count', () => {
     expect(parseCount({ total: 1234.5 }, 'float')).toEqual({ ok: true, counted: [], total: 1234.5 });
     expect(parseCount({ total: -1 }, 'float').ok).toBe(false);
     expect(parseCount({ total: Number.NaN }, 'float').ok).toBe(false);
-    expect(parseCount({ counted: [{ value: 7, count: 1 }] }, 'float').ok).toBe(false);
+    expect(parseCount({ counted: [{ value: 0, count: 1 }] }, 'float').ok).toBe(false);
+    expect(parseCount({ counted: [{ value: 0.005, count: 1 }] }, 'float').ok).toBe(false);
+    expect(parseCount({ counted: [{ value: 'x', count: 1 }] }, 'float').ok).toBe(false);
     expect(parseCount({ counted: [{ value: 50, count: 1 }, { value: 50, count: 2 }] }, 'float').ok).toBe(false);
     expect(parseCount({ counted: [{ value: 50, count: 1.5 }] }, 'float').ok).toBe(false);
     expect(parseCount({ counted: [{ value: 50, count: -1 }] }, 'float').ok).toBe(false);
     expect(parseCount(null, 'float')).toEqual({ ok: false, error: 'Count the float.' });
+  });
+
+  it('takes the notes and coins the person says the drawer holds, whatever the currency', () => {
+    expect(parseCount({ counted: [{ value: 7, count: 1 }, { value: 0.5, count: 2 }] }, 'float')).toEqual({ ok: true, counted: [{ value: 7, count: 1 }, { value: 0.5, count: 2 }], total: 8 });
+    expect(isDenomination(5000)).toBe(true);
+    expect(isDenomination(-1)).toBe(false);
   });
 
   it('reads an amount as more than nothing with at most two decimals', () => {

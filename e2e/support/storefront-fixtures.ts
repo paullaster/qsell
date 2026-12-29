@@ -36,8 +36,8 @@ async function reviewer(tag: string, productName: string): Promise<Record<string
   const [product] = await db.execute<{ id: string; name: string }>(sql`SELECT id, name FROM products WHERE name = ${productName} AND deleted_at IS NULL LIMIT 1`);
   if (product === undefined) throw new Error(`e2e fixture: no product called ${productName}`);
   const id = `rv_${tag}`;
-  await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, trade_customer_id)
-    VALUES (${id}, ${`RV-${tag}`}, ${user.id}, ${branch.id}::uuid, ${name}, ${email}, '0711000222', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', 'delivered', 'paid', ${await testCustomerId(db)}::uuid)`);
+  await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, trade_customer_id)
+    VALUES ('KES', ${id}, ${`RV-${tag}`}, ${user.id}, ${branch.id}::uuid, ${name}, ${email}, '0711000222', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', 'delivered', 'paid', ${await testCustomerId(db)}::uuid)`);
   await db.execute(sql`INSERT INTO order_items (order_id, product_id, product_name, sku, quantity, unit_price, total_price, image_url) VALUES (${id}, ${product.id}, ${product.name}, 'x', 1, 100, 100, '')`);
   return { email, password: E2E_SHOPPER_PASSWORD, productName };
 }
@@ -118,8 +118,8 @@ async function lateOrder(tag: string, hours: string): Promise<Record<string, str
   if (branch === null) throw new Error('e2e fixture: the company has no default branch');
   const id = `late_${tag}`;
   const number = `LATE-${tag}`.toUpperCase();
-  await db.execute(sql`INSERT INTO orders (id, order_number, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, current_stage, current_stage_since, stage_seq, trade_customer_id)
-    VALUES (${id}, ${number}, ${branch.id}::uuid, 'Late Buyer', ${`late-${tag}@example.test`}, '0711000333', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', 'pending', 'unpaid', 'payment_started', now() - make_interval(hours => ${Number(hours)}), 1, ${await testCustomerId(db)}::uuid)`);
+  await db.execute(sql`INSERT INTO orders (currency, id, order_number, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, current_stage, current_stage_since, stage_seq, trade_customer_id)
+    VALUES ('KES', ${id}, ${number}, ${branch.id}::uuid, 'Late Buyer', ${`late-${tag}@example.test`}, '0711000333', '{"street":"1 Moi Avenue","city":"Nairobi","countyOrState":"Nairobi","country":"Kenya"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', 'pending', 'unpaid', 'payment_started', now() - make_interval(hours => ${Number(hours)}), 1, ${await testCustomerId(db)}::uuid)`);
   await container.orderSla.sweep(company.id, new Date());
   return { orderNumber: number };
 }

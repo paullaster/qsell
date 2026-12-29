@@ -1,4 +1,6 @@
 import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { ensureBaseOnList } from '@/server/domains/currencies/base';
+import { isoCurrency } from '@/lib/iso-currencies';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   businessPostingGroups,
@@ -365,7 +367,9 @@ export class FinanceSetupService {
    * Imports a chart template once. The company owns every row afterwards; applying again is
    * refused while any account exists, so a template can never overwrite someone's chart.
    */
-  async applyTemplate(ctx: FinanceContext, code: string, opts: { fiscalYearStart?: string } = {}) {
+  async applyTemplate(ctx: FinanceContext, code: string, opts: { baseCurrency: string; fiscalYearStart?: string }) {
+    const baseCurrency = opts.baseCurrency.trim().toUpperCase();
+    if (isoCurrency(baseCurrency) === undefined) throw new FinanceError('CURRENCY_UNKNOWN', 'Choose the company’s currency from the list.');
     const template = findTemplate(code);
     if (!template) throw new FinanceError('TEMPLATE_UNKNOWN', `There is no template "${code}".`);
     const problems = validateChart(template.accounts);
@@ -457,7 +461,7 @@ export class FinanceSetupService {
         })),
       );
 
-      const baseCurrency = await this.baseCurrencyFor(tx, template.baseCurrency);
+      await ensureBaseOnList(tx, baseCurrency);
       await tx
         .insert(financeSettings)
         .values({
@@ -492,8 +496,4 @@ export class FinanceSetupService {
   }
 
   /** The company's base currency if one is marked, else the template's suggestion. */
-  private async baseCurrencyFor(db: Pick<DrizzleDb, 'select'>, suggestion: string): Promise<string> {
-    const [base] = await db.select({ code: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
-    return base?.code ?? suggestion;
-  }
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import { useEffect, useId, useState } from 'react';
 import { placeSalesOrderAction, priceSalesOrderAction, salesOrderBehaviourAction, salesOrderCreditAction, salesOrderPackageBuilderAction } from '@/server/domains/selling/sales-order-actions';
 import { creditSaleBehaviourAction, creditSaleCreditAction, creditSalePackageBuilderAction, placeCreditSaleAction, priceCreditSaleAction } from '@/server/domains/selling/credit-sale-actions';
@@ -65,6 +66,7 @@ function whyNoPrice(hasCustomer: boolean, busy: boolean): string {
 
 /** The figures at the foot of the document: the server's price for this customer when it has one, else the list-price guide and why. */
 function OrderTotals({ empty, priced, guide, reason }: { empty: boolean; priced: Priced | null; guide: number | null; reason: string }) {
+  const money = useMoney();
   const row = 'flex items-baseline gap-2';
   let figures: React.ReactNode;
   if (empty) {
@@ -86,6 +88,7 @@ function OrderTotals({ empty, priced, guide, reason }: { empty: boolean; priced:
 
 /** What the goods cost and what is left of the net price, for a person who may see margins. */
 function MarginFigures({ subtotal, cost }: { subtotal: number; cost: number }) {
+  const money = useMoney();
   const profit = subtotal - cost;
   const percent = subtotal > 0 ? (profit / subtotal) * 100 : 0;
   const low = profit < 0;
@@ -98,11 +101,11 @@ function MarginFigures({ subtotal, cost }: { subtotal: number; cost: number }) {
   );
 }
 
-const money = (amount: number): string => new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', currencyDisplay: 'code' }).format(amount);
 let counter = 0;
 const nextKey = (): string => `line-${String((counter += 1))}`;
 
 function CreditCard({ credit }: { credit: CreditPosition }) {
+  const money = useMoney();
   if (!credit.hasCreditAccount) {
     return <p className="text-sm text-fg-muted" data-testid="credit-position">{credit.name} is a cash customer: no credit account.</p>;
   }
@@ -135,6 +138,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 }
 
 export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order', layout = 'card' }: { onCancel: () => void; onPlaced: (note: PlacedNote) => void; variant?: EditorVariant; /** `page` is the screen of its own: two numbered cards and a floating foot. `card` is one card with a title, for where it sits among other things. */ layout?: 'card' | 'page' }) {
+  const money = useMoney();
   const page = layout === 'page';
   const id = useId();
   const v = VARIANTS[variant];

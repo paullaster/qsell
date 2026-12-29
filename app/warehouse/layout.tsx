@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { CompanyScope } from '@/components/company-scope';
 import { BusinessTimeZoneProvider } from '@/components/business-time';
 import { getContainer } from '@/server/di/container';
 import { WarehouseShell } from '@/components/warehouse/WarehouseShell';
@@ -18,8 +19,10 @@ export default async function WarehouseLayout({ children }: { children: React.Re
   const company = await getContainer().companySettings.ensureSeeded();
   return (
     <BusinessTimeZoneProvider timeZone={company.timezone}>
-      <RegisterWarehouseWorker />
-      <WarehouseShell>{children}</WarehouseShell>
+      <CompanyScope>
+        <RegisterWarehouseWorker />
+        <WarehouseShell>{children}</WarehouseShell>
+      </CompanyScope>
     </BusinessTimeZoneProvider>
   );
 }

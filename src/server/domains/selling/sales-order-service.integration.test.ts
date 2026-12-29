@@ -46,7 +46,7 @@ describe.skipIf(url === undefined || url === '')('sales orders taken by staff (d
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_so_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Sales Orders Co');
     const [user] = await db.insert(schema.users).values({ email: `staff-${randomUUID().slice(0, 8)}@so.test`, passwordHash: 'x', name: 'Order Taker', role: 'manager' }).returning();
     staffId = user?.id ?? '';

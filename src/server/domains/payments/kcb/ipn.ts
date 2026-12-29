@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { KCB_BUNI_CURRENCY } from '@/server/domains/payments/provider-currencies';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { paymentMethods, type PaymentMethodRow, type ProviderEventRow } from '@/server/db/drizzle/schema';
 import type { DarajaC2b } from '../daraja/c2b';
@@ -147,7 +148,7 @@ export class KcbBuniIpn {
     const fail = async (code: string, reason: string): Promise<void> => {
       await this.events.setState(event.id, 'mismatch', { failureCode: code, failureReason: reason, platformReference: reference });
     };
-    if (ipn.currency !== 'KES') {
+    if (ipn.currency !== KCB_BUNI_CURRENCY) {
       await fail('CURRENCY_NOT_SUPPORTED', `The payment is in ${ipn.currency}; only Kenyan shillings are counted from a notification.`);
       return;
     }

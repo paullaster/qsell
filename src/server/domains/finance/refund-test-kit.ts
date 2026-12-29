@@ -81,7 +81,7 @@ export function refundKit(label: string): RefundKit {
     k.reqCtx = { ...k.ctx, actor: { type: 'user', id: k.requester } };
     k.bossCtx = { ...k.ctx, actor: { type: 'user', id: k.boss } };
     k.today = businessDate();
-    await fin.setup.applyTemplate(k.ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(k.ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(k.ctx);
     k.acct = {};
     k.methodId = {};
@@ -111,8 +111,8 @@ export function refundKit(label: string): RefundKit {
     const [cust] = await db.insert(schema.customers).values({ companyId: k.companyId, number: `KT${run}${seq}`, name: `Kit customer ${seq}`, phone: `0711${String(100000 + seq)}`, accountType: 'cash', creditLimit: '0' }).returning();
     const id = `kt_${run}_${seq}`;
     const total = 580 * qty;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, payment_status)
-      VALUES (${id}, ${`KTO-${run}-${seq}`}, 'u', ${k.branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, 'mpesa_daraja', ${cust.id}::uuid, 'paid')`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, payment_status)
+      VALUES ('KES', ${id}, ${`KTO-${run}-${seq}`}, 'u', ${k.branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, 'mpesa_daraja', ${cust.id}::uuid, 'paid')`);
     await db.insert(schema.orderItems).values({ orderId: id, productId, productName: 'Widget', sku: 'W', quantity: qty, unitPrice: '580.00', totalPrice: total.toFixed(2), imageUrl: '', unitCost: '300.0000' });
     await master.postInvoice({ customer: cust, orderId: id, orderNumber: `KTO-${run}-${seq}`, amount: total, currency: 'KES' });
     await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId, productName: 'Widget', changeAmount: 0, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });

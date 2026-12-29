@@ -25,7 +25,7 @@ describe('deciding a shortage', () => {
     expect(decideProblem({ ...ok, isRep: true })).toContain('does not decide');
   });
   it('needs a manager above the limit', () => {
-    expect(decideProblem({ ...ok, value: 1500 })).toBe('This shortage is worth KES 1500, above KES 1000: a manager decides it.');
+    expect(decideProblem({ ...ok, value: 1500 })).toBe('This shortage is worth 1500, above 1000: a manager decides it.');
     expect(decideProblem({ ...ok, value: 1500, mayApprove: true })).toBeNull();
   });
 });

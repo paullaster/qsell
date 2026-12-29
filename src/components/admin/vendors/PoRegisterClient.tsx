@@ -50,10 +50,10 @@ export function PoRegisterClient({
 }
 
 const money = (n: number): string =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const day = (iso: string): string =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-KE', {
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

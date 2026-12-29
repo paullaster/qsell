@@ -56,7 +56,7 @@ describe.skipIf(!url)('business overview (database)', () => {
     }[] = [],
   ) => {
     const id = `ord_${randomUUID()}`;
-    await db.insert(schema.orders).values({
+    await db.insert(schema.orders).values({ currency: 'KES',
       tradeCustomerId: await testCustomerId(db),
       id,
       orderNumber: `RPT-${randomUUID().slice(0, 12)}`,
@@ -94,7 +94,7 @@ describe.skipIf(!url)('business overview (database)', () => {
   };
 
   const attempt = async (orderId: string, provider: string, amount: string, paidAt: Date) => {
-    await db.insert(schema.paymentAttempts).values({
+    await db.insert(schema.paymentAttempts).values({ currency: 'KES',
       branchId,
       providerConfigId: mpesaConfigId,
       providerCode: provider as never,
@@ -116,7 +116,7 @@ describe.skipIf(!url)('business overview (database)', () => {
     const companyId = (await container.companySettings.ensureSeeded()).id;
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
 
     const mkBranch = async (n: string) =>
@@ -195,7 +195,7 @@ describe.skipIf(!url)('business overview (database)', () => {
     await attempt(o2, 'pesapal_v3', '500', at('10:06')); // provider not configured
     await attempt(randomUUID(), 'mpesa_daraja', '123', at('10:07', '2026-03-09')); // previous day: 123
     // Legacy transaction for an order that already has a successful attempt: must not double count.
-    await db.insert(schema.paymentTransactions).values({
+    await db.insert(schema.paymentTransactions).values({ currency: 'KES',
       id: `ptx_${randomUUID()}`,
       orderId: o2,
       gatewayProvider: 'pesapal_v3',
@@ -206,7 +206,7 @@ describe.skipIf(!url)('business overview (database)', () => {
     });
     // Legacy transaction for an order with no attempt: must be counted (under mpesa).
     const legacyOrder = await order({ totalAmount: '70', createdAt: at('09:00', '2026-03-09') });
-    await db.insert(schema.paymentTransactions).values({
+    await db.insert(schema.paymentTransactions).values({ currency: 'KES',
       id: `ptx_${randomUUID()}`,
       orderId: legacyOrder,
       gatewayProvider: 'mpesa_daraja',

@@ -1,4 +1,5 @@
 import type { InboundClaim } from '../engine/types';
+import { DARAJA_CURRENCY } from '@/server/domains/payments/provider-currencies';
 import { maskPhone, phoneFingerprint } from '../engine/redact';
 import { toCentsLoose } from './security';
 
@@ -40,7 +41,7 @@ function emptyClaim(kind: string): InboundClaim {
     originatorId: null,
     requestIds: {},
     amountCents: null,
-    currency: 'KES',
+    currency: DARAJA_CURRENCY,
     payerFingerprint: null,
     payerMasked: null,
     shortcode: null,

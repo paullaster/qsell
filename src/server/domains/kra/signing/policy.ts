@@ -44,6 +44,8 @@ export class KraSigningPolicy {
     private readonly branches: KraBranchLookup,
     private readonly configs: KraConfigReader,
     private readonly resolver: KraConfigResolver,
+    /** Which authority the company reports to. The application always gives one; without it the gate is not applied (unit tests of the other gates). */
+    private readonly authorities?: { taxAuthorityOf(companyId: string): Promise<string | null> },
   ) {}
 
   async decide(req: SigningRequest): Promise<SigningDecision> {
@@ -84,6 +86,23 @@ export class KraSigningPolicy {
       source: 'document_type',
       detail: 'Document type can be signed.',
     });
+
+    // 1b. authority: only a company that reports to KRA signs with KRA, whatever else is set up.
+    if (this.authorities !== undefined) {
+      const authority = await this.authorities.taxAuthorityOf(req.companyId);
+      settings.taxAuthority = authority;
+      if (authority !== 'kra') {
+        gates.push({
+          gate: 'authority',
+          result: 'skip',
+          value: authority,
+          source: 'company_settings.tax_authority',
+          detail: 'The company has not named KRA as the tax authority it reports to, so nothing is signed with KRA.',
+        });
+        return done('skip', 'AUTHORITY_NOT_KRA');
+      }
+      gates.push({ gate: 'authority', result: 'pass', value: authority, source: 'company_settings.tax_authority', detail: 'The company reports to KRA.' });
+    }
 
     // 2. scope
     let scope: KraConfigSource = 'company';

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import { sendOutAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import { Field, Chip, cardClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
@@ -7,6 +8,7 @@ import type { DayCall } from './call';
 
 /** Sending the day out. The rep does it, counting the cash into the van's till; everyone else sees where it stands and what is missing. */
 export function RunPanel({ screen, run }: { screen: DayScreen; run: DayCall }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const { day } = screen.detail;
   const [cash, setCash] = useState('0');
@@ -32,7 +34,7 @@ export function RunPanel({ screen, run }: { screen: DayScreen; run: DayCall }) {
       {mayRun ? (
         <form aria-label="Send the day out" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           {sellsFromVan ? (
-            <Field id={`${uid}-float`} label="Cash counted into the van's till (KES)" hint="Count the float you start with. Put 0 if the till starts empty.">
+            <Field id={`${uid}-float`} label={`Cash counted into the van's till${currencyNote}`} hint="Count the float you start with. Put 0 if the till starts empty.">
               <input id={`${uid}-float`} className={`${fieldClass} max-w-xs`} inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} autoComplete="off" />
             </Field>
           ) : (

@@ -44,15 +44,15 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
     fx = container.finance.fx;
     companyId = (await container.companySettings.ensureSeeded()).id;
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin: { surface: 'test', action: 'rate-sync' } };
-    // The shop needs a base currency, and the books must use the same one for the two to agree.
-    const existingBase = (await db.select().from(schema.currencies).where(eq(schema.currencies.isBaseCurrency, true)))[0];
-    base = existingBase?.code ?? 'ZZK';
-    if (existingBase === undefined) await db.insert(schema.currencies).values({ code: base, name: 'Test base', symbol: 'B', exchangeRate: '1', isBaseCurrency: true });
+    // The company's one base currency is the books'; this test uses it, or makes one of its own when the database has none.
+    const existingBase = (await db.select().from(schema.financeSettings).where(eq(schema.financeSettings.companyId, companyId)))[0]?.baseCurrency;
+    base = existingBase ?? 'ZZK';
+    if ((await db.select().from(schema.currencies).where(eq(schema.currencies.code, base))).length === 0) await db.insert(schema.currencies).values({ code: base, name: 'Test base', symbol: 'B', exchangeRate: '1' });
     previousFinanceBase = (await db.select().from(schema.financeSettings).where(eq(schema.financeSettings.companyId, companyId)))[0]?.baseCurrency ?? null;
     await setFinanceBase(base);
     await db.insert(schema.currencies).values([
-      { code: USD, name: 'Test dollar', symbol: '$', exchangeRate: '0.01000000', isBaseCurrency: false, isEnabled: true },
-      { code: EUR, name: 'Test euro', symbol: 'E', exchangeRate: '0.02000000', isBaseCurrency: false, isEnabled: true },
+      { code: USD, name: 'Test dollar', symbol: '$', exchangeRate: '0.01000000', isEnabled: true },
+      { code: EUR, name: 'Test euro', symbol: 'E', exchangeRate: '0.02000000', isEnabled: true },
     ]).onConflictDoUpdate({ target: schema.currencies.code, set: { exchangeRate: '0.01000000' } });
     await db.update(schema.currencies).set({ exchangeRate: '0.02000000' }).where(eq(schema.currencies.code, EUR));
     await clearRates();
@@ -105,7 +105,7 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
 
   it('marks each currency with the rate that decides it, for the admin screen', async () => {
     const { currencies, link } = await service.getAllForAdmin();
-    expect(link).toEqual({ financeBase: base, displayBase: base, basesDiffer: false });
+    expect(link).toEqual({ financeBase: base });
     expect(currencies.find((c) => c.code === USD)?.financeRate).toMatchObject({ since: today });
     expect(currencies.find((c) => c.code === EUR)?.financeRate).toBeNull();
     expect(currencies.find((c) => c.code === base)?.financeRate).toBeNull();
@@ -122,17 +122,15 @@ describe.skipIf(url === '')('the shop rate follows the books rate (database)', (
     expect(saved.exchangeRate).toBeCloseTo(0.0079, 8);
   });
 
-  it('does not follow the books when the two bases are different currencies', async () => {
-    await fx.setRate(ctx, { currency: USD, effectiveOn: today, rate: '130' });
-    expect((await row(USD))?.exchangeRate).toBe('0.00769231');
-    await setFinanceBase('ZZY');
-    const governing = await fx.governing(db, companyId);
-    expect(governing.basesDiffer).toBe(true);
-    expect(governing.rates.size).toBe(0);
-    expect(await ownSync()).toEqual([]);
-    // With nothing deciding the rate, it can be typed.
+  it('keeps the company’s own currency on the list: it cannot be switched off, deleted or given another rate', async () => {
+    await expect(service.update(base, { isEnabled: false })).rejects.toThrow(/cannot be switched off/);
+    await expect(service.update(base, { exchangeRate: 2 })).rejects.toThrow(/always 1/);
+    await expect(service.remove(base)).rejects.toThrow(/cannot be deleted/);
+    expect((await row(base))?.isEnabled).toBe(true);
+  });
+
+  it('lets a rate be typed once nothing decides it', async () => {
     const saved = await service.update(USD, { exchangeRate: 0.0075 });
     expect(saved.exchangeRate).toBeCloseTo(0.0075, 8);
-    await setFinanceBase(base);
   });
 });

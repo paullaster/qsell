@@ -187,7 +187,7 @@ export function checkDiscountRule(r: DiscountRuleInput): RuleChecks {
 }
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const fmt = (n: number) => n.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+const fmt = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 2 });
 
 /**
  * One plain sentence for what a rule does, for the screen and for an approver:
@@ -281,7 +281,7 @@ export function summariseDiscount(
 
   const when: string[] = [];
   const day = (d: Date) =>
-    d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+    d.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
   when.push(
     r.validTo
       ? `from ${day(r.validFrom)} to ${day(r.validTo)}`

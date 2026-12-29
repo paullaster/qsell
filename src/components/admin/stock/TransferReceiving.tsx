@@ -8,7 +8,7 @@ import { TransferLines } from './TransferLines';
 import type { ArrivalSummary } from '@/server/domains/stock/transfer-lines-service';
 import type { Choice } from '@/lib/payment-options';
 
-const units = (n: string): string => Number(n).toLocaleString('en-KE', { maximumFractionDigits: 3 });
+const units = (n: string): string => Number(n).toLocaleString('en', { maximumFractionDigits: 3 });
 
 /**
  * Receiving a transfer: every product that is still on its way is counted in a table that comes a page at a time, so a transfer of two
@@ -46,14 +46,14 @@ export function TransferReceiving({ t, busy, onRecord }: { t: TransferDetail; bu
       {summary === null ? null : (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-line bg-surface-sunken px-4 py-2.5 text-sm" aria-label="The whole count">
           <span>
-            <span className="font-mono font-bold tabular-nums text-fg-strong">{summary.waiting.toLocaleString('en-KE')}</span> {summary.waiting === 1 ? 'product' : 'products'} on the way
+            <span className="font-mono font-bold tabular-nums text-fg-strong">{summary.waiting.toLocaleString('en')}</span> {summary.waiting === 1 ? 'product' : 'products'} on the way
           </span>
           <span>
             <span className="font-mono font-bold tabular-nums text-fg-strong">{units(summary.arriving)}</span> of {units(summary.units)} units counted as arriving
           </span>
           {summary.short > 0 ? (
             <span role="status" className="font-medium text-amber-700">
-              {summary.short.toLocaleString('en-KE')} {summary.short === 1 ? 'product is' : 'products are'} short by {units(summary.shortUnits)} units
+              {summary.short.toLocaleString('en')} {summary.short === 1 ? 'product is' : 'products are'} short by {units(summary.shortUnits)} units
             </span>
           ) : (
             <span className="text-fg-muted">Everything on its way is counted as arriving</span>

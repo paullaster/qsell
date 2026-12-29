@@ -337,7 +337,7 @@ export class PoLinesService {
     if (n + lines.length > DOCUMENT_LINES_MAX)
       throw new FinanceError(
         'TOO_MANY',
-        `An order can have at most ${DOCUMENT_LINES_MAX.toLocaleString('en-KE')} lines.`,
+        `An order can have at most ${DOCUMENT_LINES_MAX.toLocaleString('en')} lines.`,
       );
     const [{ top } = { top: -1 }] = await tx.execute<{ top: number }>(
       sql`SELECT coalesce(max(position), -1)::int AS top FROM purchase_order_lines WHERE po_id = ${id}::uuid`,
@@ -514,7 +514,7 @@ export class PoLinesService {
     if (rows.length === 0 || rows.length > PO_IMPORT_MAX)
       throw new FinanceError(
         'INVALID',
-        `Send between 1 and ${PO_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`,
+        `Send between 1 and ${PO_IMPORT_MAX.toLocaleString('en')} rows at a time.`,
       );
     return await this.db.transaction(async (tx) => {
       await this.draftOf(tx, ctx, id);

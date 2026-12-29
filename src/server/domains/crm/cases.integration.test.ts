@@ -40,7 +40,7 @@ describe.skipIf(!has(url))('CRM cases (database)', () => {
   };
   const order = async (customerId: string): Promise<string> => {
     const id = `ord_${randomUUID()}`;
-    await db.insert(schema.orders).values({ id, orderNumber: `O-${tag()}`, customerName: 'x', customerEmail: 'a@b.co', customerPhone: '+254700000001', shippingAddress: {}, subtotal: '100', tax: '0', shippingFee: '0', totalAmount: '100', paymentMethod: 'cash', tradeCustomerId: customerId } as never);
+    await db.insert(schema.orders).values({ currency: 'KES', id, orderNumber: `O-${tag()}`, customerName: 'x', customerEmail: 'a@b.co', customerPhone: '+254700000001', shippingAddress: {}, subtotal: '100', tax: '0', shippingFee: '0', totalAmount: '100', paymentMethod: 'cash', tradeCustomerId: customerId } as never);
     return id;
   };
 
@@ -50,6 +50,8 @@ describe.skipIf(!has(url))('CRM cases (database)', () => {
     db = (await import('@/server/db/drizzle/client')).drizzleDb;
     schema = await import('@/server/db/drizzle/schema');
     companyId = (await c.companySettings.ensureSeeded()).id;
+    // The company's currency is chosen once with the books; a document made here takes it (rule 29).
+    await db.insert(schema.financeSettings).values({ companyId, baseCurrency: 'KES' }).onConflictDoNothing();
     const [other] = await db.insert(schema.companySettings).values({ legalName: `Other ${tag()}`, tradingName: 'Other', email: 'other@example.test', phone: '+254700000000', streetAddress: 'Test Road', city: 'Nairobi', countyOrState: 'Nairobi', postalCode: '00100' } as never).returning();
     otherCompanyId = other?.id ?? '';
   });

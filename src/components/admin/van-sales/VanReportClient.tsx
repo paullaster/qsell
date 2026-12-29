@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { vanReportAction, vanReportCsvAction } from '@/server/domains/van-sales/actions';
 import type { VanReport } from '@/server/domains/van-sales/report';
@@ -8,7 +9,7 @@ import { GROUP_WORDS, REPORT_GROUPS, type ReportGroup, type ReportRow } from '@/
 
 type Loaded = Awaited<ReturnType<typeof vanReportAction>>;
 
-const kes = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kes = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (n: number | null): string => (n === null ? 'none' : `${String(n)}%`);
 const money = (n: number | null): string => (n === null ? 'none' : kes(n));
 
@@ -77,13 +78,14 @@ function Body({ first }: { first: VanReport }) {
 }
 
 function Cards({ report }: { report: VanReport }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const all = report.totals === null ? report.rows : [...report.rows, { ...report.totals, label: 'Total' }];
   return (
     <ul className="space-y-3 md:hidden" aria-label="Report rows">
       {all.map((r) => (
         <li key={r.key + r.label} className={`${cardClass} space-y-2`} data-testid="report-card">
           <p className="text-base font-bold text-fg-strong">{r.label}</p>
-          <p className="text-2xl font-bold text-fg-strong">KES {kes(r.totalValue)}</p>
+          <p className="text-2xl font-bold text-fg-strong">{companyCurrency} {kes(r.totalValue)}</p>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
             <Stat label="Days" value={String(r.days)} />
             <Stat label="Strike rate" value={pct(r.strikeRate)} />

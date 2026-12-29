@@ -13,7 +13,8 @@ export interface PayOnDeliveryOffer {
   on: boolean;
   /** The largest order taken this way, in the company's currency; null means no limit. */
   max: number | null;
-  currency: string;
+  /** The company's currency; null until it has chosen one, and then nothing is offered. */
+  currency: string | null;
 }
 
 export interface OrderFacts {
@@ -26,7 +27,7 @@ export interface OrderFacts {
 
 /** Why an order cannot be placed to be paid on delivery, in words for the shopper, or null when it can. */
 export function payOnDeliveryProblem(offer: PayOnDeliveryOffer, order: OrderFacts): string | null {
-  if (!offer.on) return 'Pay on delivery is not available. Please choose another way to pay.';
+  if (!offer.on || offer.currency === null) return 'Pay on delivery is not available. Please choose another way to pay.';
   if (order.deliveryMethod !== 'own_fleet') return 'Pay on delivery is only for orders we deliver ourselves. Please choose another way to pay.';
   if (order.currency.toUpperCase() !== offer.currency.toUpperCase()) return `Pay on delivery is only for orders in ${offer.currency}. Please choose another way to pay.`;
   if (offer.max !== null && order.total > offer.max) return `Pay on delivery is for orders up to ${offer.currency} ${offer.max.toFixed(2)}. Please choose another way to pay.`;

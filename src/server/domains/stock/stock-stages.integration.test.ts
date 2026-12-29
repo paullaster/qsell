@@ -77,7 +77,7 @@ describe.skipIf(!has(url))('the stock stages of an order (database)', () => {
     createOrder = (input) => writer.createOrder(input);
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Stage Test Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     itemTypeId = `it_ss_${randomUUID().slice(0, 8)}`;

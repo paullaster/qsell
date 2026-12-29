@@ -10,7 +10,7 @@ import { ProductPick } from './PriceLinesPanel';
 
 const MONEY = /^\d{1,12}(\.\d{1,4})?$/;
 const QTY = /^\d{1,9}(\.\d{1,3})?$/;
-const number = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const number = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 interface Row {
   key: number;

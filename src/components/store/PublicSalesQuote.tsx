@@ -252,7 +252,7 @@ function TotalRow({
 function QuoteOutcome({ outcome, quote }: { outcome: Outcome; quote: SharedQuote }) {
   const date = useDate();
   const shop = quote.company.tradingName;
-  const total = `${quote.currency} ${Number(quote.totalAmount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const total = `${quote.currency} ${Number(quote.totalAmount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const words: Record<Outcome, { title: string; body: string; tone: string }> = {
     accepted: { title: 'Quote accepted successfully', body: `Thank you, ${quote.customerName}. ${shop} has received your acceptance of quotation ${quote.quoteNumber} and will be in touch about your order.`, tone: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
     rejected: { title: 'Quote declined', body: `Your response has been recorded. Contact ${shop} if you would like a revised quotation.`, tone: 'border-line bg-surface-raised text-fg' },

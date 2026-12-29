@@ -12,7 +12,6 @@ export interface ChartTemplate {
   name: string;
   description: string;
   version: string;
-  baseCurrency: string;
   /** Shape of the fiscal year it suggests (the company can change it). */
   fiscalYearStartMonth: number;
   calendarShape: 'monthly' | 'weeks_445' | 'weeks_454' | 'weeks_544' | 'weeks_13x4';

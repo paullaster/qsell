@@ -322,7 +322,7 @@ export async function caseDetail(db: DrizzleDb, companyId: string, id: string): 
   const linkedReturns = returnIds.length === 0 ? [] : await db.select({ id: returnRequests.id, status: returnRequests.status }).from(returnRequests).where(and(eq(returnRequests.companyId, companyId), inArray(returnRequests.id, returnIds)));
   const linkedCredits = creditIds.length === 0 ? [] : await db.select({ id: creditNotes.id, no: creditNotes.creditNoteNo, total: creditNotes.totalAmount }).from(creditNotes).where(and(eq(creditNotes.companyId, companyId), inArray(creditNotes.id, creditIds)));
   const returnLabel = (r: { id: string; status: string }) => `Return request, ${r.status.replace(/_/g, ' ')}`;
-  const creditLabel = (r: { no: string; total: string }) => `Credit note ${r.no}, ${Number(r.total).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
+  const creditLabel = (r: { no: string; total: string }) => `Credit note ${r.no}, ${Number(r.total).toLocaleString('en', { minimumFractionDigits: 2 })}`;
   const have = new Set(links.map((l) => `${l.kind}:${l.refId}`));
   return {
     notes: notes.map((n) => ({ id: n.id, direction: n.direction as NoteDirection, channel: n.channel, body: n.body, authorName: names.get(n.authorId) ?? null, createdAt: n.createdAt.toISOString() })),

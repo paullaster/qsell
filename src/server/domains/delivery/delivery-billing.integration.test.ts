@@ -114,7 +114,7 @@ describe.skipIf(!has(url))('delivery billing (database)', () => {
     const ours = await c.companySettings.ensureSeeded();
     companyId = ours.id;
     spy = vi.spyOn(c.companySettings, 'ensureSeeded').mockResolvedValue(ours);
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Billing Test Co');
     itemTypeId = `it_db_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });

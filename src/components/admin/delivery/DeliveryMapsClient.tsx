@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import type { geoSettingsPageAction } from '@/server/domains/geo/actions';
 import { DEFAULT_USAGE, CHECKED_ON, GEO_PROVIDERS, GEO_PROVIDER_IDS, monthlyVolumes, type GeoProviderId, type UsageProfile } from '@/lib/geo-providers';
@@ -21,6 +22,7 @@ const number = (text: string, fallback: number): number => {
 };
 
 function MapsView({ page, may }: { page: Extract<Page, { ok: true }>; may: boolean }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const { metrics, shop } = page.data;
   const [choice, setChoice] = useState<{ driver: GeoProviderId; config: Record<string, unknown>; version: number }>({ driver: page.data.choice.driver, config: page.data.choice.config, version: page.data.choice.version });
@@ -52,7 +54,7 @@ function MapsView({ page, may }: { page: Extract<Page, { ok: true }>; may: boole
       <section aria-label="Your volume" className={`${cardClass} space-y-3`}>
         <h2 className="text-sm font-semibold text-fg-strong">Your volume</h2>
         <p className="text-xs text-fg-muted">
-          Costs below are worked out from these numbers. Orders are filled in from the last 30 days ({shop.ordersLast30Days.toLocaleString('en-KE')} orders, {shop.branches} {shop.branches === 1 ? 'branch' : 'branches'}); change them to plan for growth.
+          Costs below are worked out from these numbers. Orders are filled in from the last 30 days ({shop.ordersLast30Days.toLocaleString('en')} orders, {shop.branches} {shop.branches === 1 ? 'branch' : 'branches'}); change them to plan for growth.
         </p>
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Field id={`${uid}-orders`} label="Orders a month">
@@ -70,12 +72,12 @@ function MapsView({ page, may }: { page: Extract<Page, { ok: true }>; may: boole
           <Field id={`${uid}-views`} label="Map views per order">
             <input id={`${uid}-views`} inputMode="decimal" value={fields.views} onChange={(e) => set('views', e.target.value)} className={fieldClass} autoComplete="off" />
           </Field>
-          <Field id={`${uid}-rate`} label="KES per US$ (optional)" hint="Shows costs in shillings too">
+          <Field id={`${uid}-rate`} label={`${companyCurrency} per US$ (optional)`} hint="Shows costs in the company’s currency too">
             <input id={`${uid}-rate`} inputMode="decimal" value={fields.rate} onChange={(e) => set('rate', e.target.value)} className={fieldClass} autoComplete="off" />
           </Field>
         </div>
         <p className="text-xs text-fg-muted" aria-live="polite">
-          That is about {volumes.lookups.toLocaleString('en-KE')} address lookups, {volumes.routeElements.toLocaleString('en-KE')} distances and {volumes.mapViews.toLocaleString('en-KE')} map views a month.
+          That is about {volumes.lookups.toLocaleString('en')} address lookups, {volumes.routeElements.toLocaleString('en')} distances and {volumes.mapViews.toLocaleString('en')} map views a month.
         </p>
       </section>
 
@@ -85,7 +87,7 @@ function MapsView({ page, may }: { page: Extract<Page, { ok: true }>; may: boole
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {GEO_PROVIDER_IDS.map((id) => (
-          <MapProviderCard key={id} info={GEO_PROVIDERS[id]} usage={usage} kesPerUsd={rate > 0 ? rate : null} metrics={metrics.find((m) => m.provider === id)} inUse={choice.driver === id} may={may} onChoose={() => setSetting(id)} />
+          <MapProviderCard key={id} info={GEO_PROVIDERS[id]} usage={usage} billingRate={rate > 0 ? rate : null} metrics={metrics.find((m) => m.provider === id)} inUse={choice.driver === id} may={may} onChoose={() => setSetting(id)} />
         ))}
       </div>
       <p className="text-xs text-fg-muted">

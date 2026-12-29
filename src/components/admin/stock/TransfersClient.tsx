@@ -25,7 +25,7 @@ const VIEWS: { id: string; label: string; set: Partial<TransferFilter> }[] = [
   { id: 'mine', label: 'Mine', set: { mine: true } },
 ];
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const ageWords = (days: number): string => {
   if (days === 0) return 'sent today';
   return days === 1 ? 'on its way for 1 day' : `on its way for ${String(days)} days`;

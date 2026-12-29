@@ -65,7 +65,7 @@ export function decide(counts: readonly Counted[], rule: { shortage: ShortageRul
 export const decisionWords = (d: Decision): string => {
   if (d.rows.length === 0) return 'The van is exactly as it should be.';
   const parts: string[] = [];
-  if (d.shortValue > 0) parts.push(`short by KES ${d.shortValue.toFixed(2)}`);
-  if (d.overValue > 0) parts.push(`over by KES ${d.overValue.toFixed(2)}`);
+  if (d.shortValue > 0) parts.push(`short by ${d.shortValue.toFixed(2)}`);
+  if (d.overValue > 0) parts.push(`over by ${d.overValue.toFixed(2)}`);
   return `The van is ${parts.join(' and ')} at cost.${d.needsApproval ? ' A second person must decide this.' : ''}`;
 };

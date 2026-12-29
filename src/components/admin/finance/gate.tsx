@@ -13,7 +13,7 @@ export async function FinanceGate({ children }: { children: (overview: Overview)
   const overview = await financeOverviewAction();
   if (!overview.ok) return <LoadFailed error={overview.error} />;
   if (!overview.data.setUp) {
-    return <FinanceSetupCard templates={overview.data.templates} canApply={overview.data.can.applyTemplate} />;
+    return <FinanceSetupCard templates={overview.data.templates} canApply={overview.data.can.applyTemplate} suggestedCurrency={overview.data.suggestedCurrency} />;
   }
   return await children(overview.data);
 }

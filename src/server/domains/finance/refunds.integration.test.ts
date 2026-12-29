@@ -59,8 +59,8 @@ describe.skipIf(!has(url))('refunds (database)', () => {
     const [cust] = await db.insert(schema.customers).values({ companyId, number: `RF${run}${seq}`, name: `Refund customer ${seq}`, phone: `0711${String(100000 + seq)}`, accountType: 'cash', creditLimit: '0' }).returning();
     const id = `rf_${run}_${seq}`;
     const total = o.total ?? 580 * qty;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, payment_status)
-      VALUES (${id}, ${`RFO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, 'mpesa_daraja', ${cust.id}::uuid, 'paid')`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id, payment_status)
+      VALUES ('KES', ${id}, ${`RFO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, 'mpesa_daraja', ${cust.id}::uuid, 'paid')`);
     await db.insert(schema.orderItems).values({ orderId: id, productId, productName: 'Widget', sku: 'W', quantity: qty, unitPrice: '580.00', totalPrice: total.toFixed(2), imageUrl: '', unitCost: '300.0000' });
     await master.postInvoice({ customer: cust, orderId: id, orderNumber: `RFO-${run}-${seq}`, amount: total, currency: 'KES' });
     await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId, productName: 'Widget', changeAmount: 0, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });
@@ -111,7 +111,7 @@ describe.skipIf(!has(url))('refunds (database)', () => {
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
     reqCtx = { ...ctx, actor: { type: 'user', id: requester } };
     bossCtx = { ...ctx, actor: { type: 'user', id: boss } };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
     for (const m of await fin.paymentMethods.list(companyId)) methodId[m.method.code] = m.method.id;
@@ -292,8 +292,8 @@ describe.skipIf(!has(url))('refunds (database)', () => {
     }
     const code = () => `RV${run.toUpperCase()}${String(++seq).padStart(4, '0')}`.slice(0, 12);
     async function paidByStk(orderId: string, providerId: string, amount: string, ref: string) {
-      const [attempt] = await db.insert(schema.paymentAttempts).values({ branchId, providerConfigId: providerId, providerCode: 'mpesa_daraja', orderId, orderNumber: `RFO-${run}`, amount, status: 'successful', callbackToken: randomUUID(), callbackUrl: 'https://x.test/cb' }).returning();
-      await db.insert(schema.providerTransactions).values({ companyId, providerId, methodId: methodId.MPESA, kind: 'stk', platformReference: ref, amount, state: 'consumed', consumedType: 'payment_attempt', consumedId: attempt.id, shortcode: '174379' });
+      const [attempt] = await db.insert(schema.paymentAttempts).values({ currency: 'KES', branchId, providerConfigId: providerId, providerCode: 'mpesa_daraja', orderId, orderNumber: `RFO-${run}`, amount, status: 'successful', callbackToken: randomUUID(), callbackUrl: 'https://x.test/cb' }).returning();
+      await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId, methodId: methodId.MPESA, kind: 'stk', platformReference: ref, amount, state: 'consumed', consumedType: 'payment_attempt', consumedId: attempt.id, shortcode: '174379' });
       return attempt;
     }
 
@@ -334,7 +334,7 @@ describe.skipIf(!has(url))('refunds (database)', () => {
         const ref = code();
         const rc = await fin.receipts.create(ctx, { customerId: o.customer.id, paymentMethodId: methodId.MPESA, amount: '250', paymentDate: today, externalReference: ref, source: 'pos' });
         await fin.receipts.post(ctx, rc.id, { allocate: 'none' });
-        await db.insert(schema.providerTransactions).values({ companyId, providerId: m.providerId, methodId: methodId.MPESA, kind: 'c2b', platformReference: ref, amount: '250', state: 'consumed', consumedType: 'customer_receipt', consumedId: rc.id, shortcode: '174379' });
+        await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: m.providerId, methodId: methodId.MPESA, kind: 'c2b', platformReference: ref, amount: '250', state: 'consumed', consumedType: 'customer_receipt', consumedId: rc.id, shortcode: '174379' });
         const r = await request(o.customer.id, 'receipt_unapplied', rc.id, '250', { paymentMethodId: methodId.MPESA, payoutDetails: { phone: required(o.customer.phone) } });
         await fin.refunds.submit(reqCtx, r.id);
         expect(await fin.refunds.reversalOption(companyId, r.id)).toMatchObject({ ok: true, original: { transactionId: ref, amountCents: 25_000 } });

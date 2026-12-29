@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useMemo, useState } from 'react';
 import { simulateAction, type SimulationView } from '@/server/kernel/approvals/actions';
 import { PICK_SOURCES, pickOf, triggerByCode } from '@/server/kernel/approvals/domain/triggers';
@@ -14,6 +15,7 @@ import { Notice, cardClass, fieldClass, labelClass, primaryButtonClass, type Mes
 
 /** Shows who would be asked for an example document, using the draft as it is on screen. Nothing is saved or sent. */
 export function WorkflowTestPanel({ triggerCode, def }: { triggerCode: string; def: WorkflowDefinition }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const trigger = triggerByCode(triggerCode);
   const extra = useMemo(() => (trigger === undefined ? [] : extraFields(trigger.fields)), [trigger]);
@@ -52,7 +54,7 @@ export function WorkflowTestPanel({ triggerCode, def }: { triggerCode: string; d
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor={`${uid}-a`} className={labelClass}>
-              Amount (KES)
+              Amount{currencyNote}
             </label>
             <input id={`${uid}-a`} type="number" min={0} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className={fieldClass} />
           </div>

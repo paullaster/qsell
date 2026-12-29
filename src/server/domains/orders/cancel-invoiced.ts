@@ -1,4 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
+import { moneyWords } from '@/lib/money-words';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import {
   approvalParkedActions,
@@ -146,7 +148,7 @@ export async function cancelInvoicedOrder(
       facts: { reasonCode: 'order_cancelled', isFullReturn: true },
       action: 'order_cancel',
       payload: { orderId, reason: text },
-      summary: `Cancel order ${preview.orderNumber} and credit KES ${plan.amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} to the customer.`,
+      summary: `Cancel order ${preview.orderNumber} and credit ${moneyWords(plan.amount, await baseCurrencyOf(getContainer().db, preview.companyId))} to the customer.`,
     },
     async () =>
       await withAfterCommit(

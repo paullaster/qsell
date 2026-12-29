@@ -29,6 +29,7 @@ const DEFAULT_COMPANY: Omit<CompanySettingsInsert, 'id' | 'createdAt' | 'updated
   appName: null,
   appShortName: null,
   kraPin: '',
+  taxAuthority: null,
   vatNumber: null,
   registrationNumber: null,
   bankName: null,

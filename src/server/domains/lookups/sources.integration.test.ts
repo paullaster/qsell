@@ -48,7 +48,7 @@ describe.skipIf(url === '')('lookup sources (database)', () => {
   };
 
   const template = (name: string, over: Record<string, unknown> = {}) =>
-    db.insert(schema.salesQuoteTemplates).values({ companyId, name: `${tag} ${name}`, ...over });
+    db.insert(schema.salesQuoteTemplates).values({ currency: 'KES', companyId, name: `${tag} ${name}`, ...over });
 
   beforeAll(async () => {
     const mod = await import('@/server/di/container');
@@ -78,7 +78,7 @@ describe.skipIf(url === '')('lookup sources (database)', () => {
     await template('Gamma', { status: 'archived' });
     await db
       .insert(schema.salesQuoteTemplates)
-      .values({ companyId: otherCompanyId, name: `${tag} Alpha elsewhere` });
+      .values({ currency: 'KES', companyId: otherCompanyId, name: `${tag} Alpha elsewhere` });
     for (let i = 0; i < 7; i += 1) await template(`Page ${String(i).padStart(2, '0')}`);
   });
 
@@ -188,7 +188,7 @@ describe.skipIf(url === '')('lookup sources (database)', () => {
     // A database built only from the migrations has no currencies; the test brings its own.
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     await db
       .insert(schema.currencies)

@@ -51,7 +51,7 @@ describe.skipIf(!has(url))('guest checkout without an email (database)', () => {
     companyId = (await c.companySettings.ensureSeeded()).id;
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Guest Test Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;

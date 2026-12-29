@@ -7,7 +7,7 @@ import { setItemUnitPriceAction, setItemUnitShopOfferAction } from '@/server/dom
 import { attempt, buttonClass, fieldClass, LoadFailed, Message, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import type { Answer } from './boxes';
 
-const kes = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kes = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** What the unit is priced at now, in words. */
 function priceWords(row: UnitPriceRow, view: UnitPricesView): string {

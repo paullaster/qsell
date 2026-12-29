@@ -199,7 +199,7 @@ export function returnFormProblem(f: { lines: readonly unknown[]; over: ReturnLe
 
 /** What the rep tells the customer once something is written down: the reference to quote, and what follows. */
 export function slipWords(deviceRef: string, kind: OfflineKind, total: number): string {
-  const amount = `KES ${total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const amount = total.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (kind === 'collect') return `Payment ${deviceRef}, ${amount}. Give the customer this reference: the receipt follows.`;
   if (kind === 'return') return `Goods taken back ${deviceRef}, ${amount} paid back. Give the customer this reference: the credit note follows.`;
   return `Slip ${deviceRef}, ${amount}. Give the customer this reference: the tax receipt follows.`;

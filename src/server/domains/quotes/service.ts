@@ -2134,7 +2134,7 @@ export class SalesQuoteService {
         ...(quote.neededOn === null ? {} : { fulfilmentDate: quote.neededOn }),
         quotedItems,
         quotedTotals,
-        currency: quote.currency as 'KES' | 'USD',
+        currency: quote.currency,
         // A credit sale is on the customer's account; the others keep how the quote said they would pay.
         paymentMethod: target === 'credit_sale' ? 'on_account' : (quote.paymentMethod as PaymentProvider),
         // The quote's price stands. What its discounts used is recorded against the order.

@@ -117,7 +117,7 @@ describe.skipIf(!has(url))('KCB Buni instant payment notification (database)', (
     const [company] = await db.insert(schema.companySettings).values({ legalName: 'KI', tradingName: 'KI', email: 'a@b.c', phone: '1', streetAddress: 's', city: 'c', countyOrState: 'x', postalCode: '1', kraPin: 'P', publicBaseUrl: 'https://shop.example' }).returning();
     companyId = company.id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await fin.setup.applyTemplate(ctx(), 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx(), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     const accts = await fin.setup.listAccounts(companyId);
     glMobile = required(accts.find((a) => a.no === '1125')).id;
     bankId = (await fin.bankAccounts.create(ctx(), { code: `KIB${run}`, name: 'KCB till account', kind: 'mobile_money', currency: 'KES' })).id;
