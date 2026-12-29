@@ -53,7 +53,7 @@ describe('the messages and loading settings screen', () => {
     save.mockImplementation((form: { feedback: typeof DEFAULT_FEEDBACK_SETTINGS; loading: typeof DEFAULT_LOADING_SETTINGS }) => Promise.resolve({ ok: true, data: form }));
     await view();
     await user.click(await screen.findByLabelText('Top centre'));
-    const errorTime = screen.getByLabelText('Error: seconds on screen');
+    const errorTime = screen.getByLabelText('Error (seconds)');
     fireEvent.change(errorTime, { target: { value: '12' } });
     await user.click(screen.getByLabelText('Play a short sound for a warning or an error'));
     await user.click(screen.getByRole('button', { name: 'Save settings' }));

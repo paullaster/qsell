@@ -96,7 +96,7 @@ function MessagesScreen({ initial }: { initial: MessagesForm }) {
       </div>
 
       <Section title="Messages" icon={<Bell className="h-4 w-4 text-indigo-600" aria-hidden="true" />}>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
           <SegmentedChoice
             label="Where messages appear"
             value={form.feedback.position}
@@ -110,12 +110,11 @@ function MessagesScreen({ initial }: { initial: MessagesForm }) {
             onChange={(density) => setFeedback({ density })}
           />
         </div>
-        <Row>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
           {TIMED.map(({ kind, label }) => (
             <NumberField
               key={kind}
-              label={`${label}: seconds on screen`}
-              hint={form.feedback.durationMs[kind] === 0 ? 'Stays until it is closed.' : undefined}
+              label={`${label} (seconds)`}
               value={seconds(form.feedback.durationMs[kind])}
               min={0}
               max={FEEDBACK_LIMITS.durationMs.max / 1000}
@@ -123,30 +122,30 @@ function MessagesScreen({ initial }: { initial: MessagesForm }) {
               onChange={(s) => setFeedback({ durationMs: { ...form.feedback.durationMs, [kind]: Math.round(s * 1000) } })}
             />
           ))}
-        </Row>
-        <p className="text-xs text-fg-muted">Enter 0 for a message that stays until it is closed. Anything else is between 1.5 and 60 seconds. A failure that stops the work always opens a dialog and stays.</p>
-        <Row>
-          <NumberField label="Messages at once" hint="The rest wait their turn." value={form.feedback.maxVisible} min={FEEDBACK_LIMITS.maxVisible.min} max={FEEDBACK_LIMITS.maxVisible.max} step={1} onChange={(maxVisible) => setFeedback({ maxVisible })} />
-          <NumberField label="Past notifications kept" hint="Shown under the bell in the header." value={form.feedback.historySize} min={FEEDBACK_LIMITS.historySize.min} max={FEEDBACK_LIMITS.historySize.max} step={10} onChange={(historySize) => setFeedback({ historySize })} />
-          <div className="flex flex-col justify-end gap-3 sm:col-span-2">
+          <NumberField label="Messages at once" value={form.feedback.maxVisible} min={FEEDBACK_LIMITS.maxVisible.min} max={FEEDBACK_LIMITS.maxVisible.max} step={1} onChange={(maxVisible) => setFeedback({ maxVisible })} />
+          <NumberField label="Past notifications kept" value={form.feedback.historySize} min={FEEDBACK_LIMITS.historySize.min} max={FEEDBACK_LIMITS.historySize.max} step={10} onChange={(historySize) => setFeedback({ historySize })} />
+        </div>
+        <p className="text-xs text-fg-muted">Seconds on screen: 0 stays until closed, otherwise 1.5 to 60. Messages beyond the number shown at once wait their turn. A failure that stops the work always opens a dialog.</p>
+        <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[auto_1fr]">
+          <div className="space-y-2">
             <Toggle label="Play a short sound for a warning or an error" checked={form.feedback.sound} onChange={(sound) => setFeedback({ sound })} />
             <Toggle label="Vibrate a phone for a warning or an error" checked={form.feedback.vibrate} onChange={(vibrate) => setFeedback({ vibrate })} />
           </div>
-        </Row>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-fg-muted">Show a sample, using the saved settings:</span>
-          <button type="button" className={buttonClass} onClick={() => feedback.success('Order saved')}>Done</button>
-          <button type="button" className={buttonClass} onClick={() => feedback.info('Stock was updated', 'Two items changed.')}>Information</button>
-          <button type="button" className={buttonClass} onClick={() => feedback.warning('Credit limit nearly reached', 'The customer has used most of their limit.')}>Warning</button>
-          <button type="button" className={buttonClass} onClick={() => feedback.error('Could not send the email', 'The mail server did not answer.')}>Error</button>
-          <button type="button" className={buttonClass} onClick={() => feedback.fatal('Payment could not be completed', 'Nothing was charged.', { reference: 'SAMPLE-001' })}>Dialog</button>
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <span className="text-xs text-fg-muted">Samples (saved settings):</span>
+            <button type="button" className={buttonClass} onClick={() => feedback.success('Order saved')}>Done</button>
+            <button type="button" className={buttonClass} onClick={() => feedback.info('Stock was updated', 'Two items changed.')}>Information</button>
+            <button type="button" className={buttonClass} onClick={() => feedback.warning('Credit limit nearly reached', 'The customer has used most of their limit.')}>Warning</button>
+            <button type="button" className={buttonClass} onClick={() => feedback.error('Could not send the email', 'The mail server did not answer.')}>Error</button>
+            <button type="button" className={buttonClass} onClick={() => feedback.fatal('Payment could not be completed', 'Nothing was charged.', { reference: 'SAMPLE-001' })}>Dialog</button>
+          </div>
         </div>
       </Section>
 
       <Section title="Loading" icon={<Hourglass className="h-4 w-4 text-indigo-600" aria-hidden="true" />}>
         <Row>
-          <NumberField label="Show a loader after (milliseconds)" hint="Quicker work shows nothing." value={form.loading.delayMs} min={LOADING_LIMITS.delayMs.min} max={LOADING_LIMITS.delayMs.max} step={50} onChange={(delayMs) => setLoading({ delayMs })} />
-          <NumberField label="Keep it on screen at least (milliseconds)" hint="So it does not flicker." value={form.loading.minVisibleMs} min={LOADING_LIMITS.minVisibleMs.min} max={LOADING_LIMITS.minVisibleMs.max} step={50} onChange={(minVisibleMs) => setLoading({ minVisibleMs })} />
+          <NumberField label="Show a loader after (ms)" hint="Quicker work shows nothing." value={form.loading.delayMs} min={LOADING_LIMITS.delayMs.min} max={LOADING_LIMITS.delayMs.max} step={50} onChange={(delayMs) => setLoading({ delayMs })} />
+          <NumberField label="Keep it on screen at least (ms)" hint="So it does not flicker." value={form.loading.minVisibleMs} min={LOADING_LIMITS.minVisibleMs.min} max={LOADING_LIMITS.minVisibleMs.max} step={50} onChange={(minVisibleMs) => setLoading({ minVisibleMs })} />
           <div className="flex flex-col justify-end gap-3 sm:col-span-2">
             <Toggle label="Show the thin bar at the top while a page opens" checked={form.loading.topBar} onChange={(topBar) => setLoading({ topBar })} />
             <Toggle label="Show the loader over work that holds the screen" checked={form.loading.screenLoader} onChange={(screenLoader) => setLoading({ screenLoader })} />
