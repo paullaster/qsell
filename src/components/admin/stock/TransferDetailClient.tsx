@@ -1,6 +1,7 @@
 'use client';
 
 import { SeparationNote } from '@/components/ui/SeparationNote';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { separationState } from '@/lib/separation';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
@@ -145,6 +146,7 @@ function Detail({ t }: { t: TransferDetail }) {
         </section>
       ) : null}
 
+      {needsApprovalFirst ? <RecallPanel kind="stock_transfer" documentId={t.id} /> : null}
       {needsApprovalFirst && t.may.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approval">
           <SeparationNote sep={t.separation} did="asked for this transfer" verb="approve" className="text-sm text-fg-muted" />

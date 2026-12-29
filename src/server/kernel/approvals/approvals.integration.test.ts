@@ -750,4 +750,37 @@ describe.skipIf(!has(url))('approvals (database)', () => {
       );
     }
   });
+
+  describe('recall', () => {
+    const recall = (documentId: string, by: string) => tx((t) => c.approvals.recall(companyId, 'sales_order', documentId, { userId: by }, t));
+
+    it('lets only the sender take a waiting request back, closes it, and tells the document it is editable again', async () => {
+      const p = await people();
+      const scope = randomUUID();
+      await workflow(scope, [step(1, { type: 'user', userId: p.sup })]);
+      const s = submit(scope, p.clerk, 500);
+      await s.run();
+      expect(await openEntries(s.documentId)).toHaveLength(1);
+      await expect(recall(s.documentId, p.sup)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+      expect(await recall(s.documentId, p.clerk)).toBe(1);
+      expect(reopened).toContain(s.documentId);
+      expect(await openEntries(s.documentId)).toHaveLength(0);
+      const requests = await c.approvals.forDocument(companyId, 'sales_order', s.documentId);
+      expect(requests.map((r) => r.status)).toEqual(['canceled']);
+      expect((await c.decisionLog.timeline('approval_request', required(requests[0]).id)).map((t) => t.action)).toContain('approvals.recalled');
+      expect(await recall(s.documentId, p.clerk)).toBe(0);
+      expect((await c.approvals.inboxPage(p.sup, {})).rows.some((r) => r.documentId === s.documentId)).toBe(false);
+    });
+
+    it('refuses once the first approver has approved and it has moved to the next stage', async () => {
+      const p = await people();
+      const scope = randomUUID();
+      await workflow(scope, [step(1, { type: 'user', userId: p.sup }), step(2, { type: 'user', userId: p.mgr })]);
+      const s = submit(scope, p.clerk, 500);
+      await s.run();
+      await approve(required((await openEntries(s.documentId))[0]).id, p.sup);
+      await expect(recall(s.documentId, p.clerk)).rejects.toMatchObject({ code: 'ALREADY_STARTED' });
+      expect(await openEntries(s.documentId)).toHaveLength(1);
+    });
+  });
 });

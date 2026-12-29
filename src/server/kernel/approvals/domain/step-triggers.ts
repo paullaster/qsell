@@ -26,7 +26,7 @@ const step = (code: string, module: string, documentKind: string, label: string,
 export const STEP_TRIGGERS: readonly StepTrigger[] = [
   step('po.amend', 'vendors', 'po_amendment', 'Change to a sent purchase order', 'purchase_order_amendments', null, null, 'po_amendment_proposer_decides', "status = 'pending_approval'"),
   step('contract.approve', 'vendors', 'vendor_contract', 'Vendor contract approved', 'vendor_contracts', 'number', 'max_value', 'contract_writer_approves', "status = 'pending_approval'"),
-  step('requisition.approve', 'vendors', 'purchase_requisition', 'Purchase requisition approved', 'purchase_requisitions', 'number', null, 'requisition_writer_approves', "status = 'submitted'"),
+  step('requisition.approve', 'vendors', 'purchase_requisition', 'Purchase requisition approved', 'purchase_requisitions', 'number', 'estimated_total', 'requisition_writer_approves', "status = 'submitted'"),
   step('purchase_return.post', 'vendors', 'purchase_return', 'Goods sent back to a vendor, posted', 'purchase_returns', 'number', null, 'purchase_return_writer_posts', "status = 'draft'"),
   step('stock_return.post', 'vendors', 'vendor_stock_return', 'Stock returned to a vendor, posted', 'vendor_stock_returns', 'number', null, 'stock_return_writer_posts', "status = 'draft'"),
   step('landed_cost.post', 'vendors', 'landed_cost', 'Freight, duty or other charge posted', 'landed_costs', 'number', 'amount', 'landed_cost_writer_posts', "status = 'draft'"),
@@ -40,3 +40,15 @@ export const STEP_TRIGGERS: readonly StepTrigger[] = [
   step('count.approve', 'inventory', 'stock_count', 'Stock count approved', 'stock_documents', 'number', null, 'count_approver_took_part', "state = 'counted'"),
   step('transfer.approve', 'inventory', 'stock_transfer', 'Stock transfer approved', 'stock_documents', 'number', null, 'transfer_requester_approves', "state = 'requested'"),
 ];
+
+/** The column that says what a document is for, where it has one, so the approver sees "Stock eggs" and not only a number. Names written here, never from a request. */
+export const STEP_TITLE_COLUMN: Readonly<Record<string, string>> = {
+  'requisition.approve': 'title',
+  'contract.approve': 'title',
+};
+
+/**
+ * The steps that are one decision, "approve this document": when the approvers agree, the step is carried out for them, in the name of the last approver, so
+ * nobody has to press the button on the document a second time. The steps that post or pay stay where they are: the person who takes them does so deliberately.
+ */
+export const STEPS_DONE_ON_APPROVAL: readonly string[] = ['requisition.approve', 'contract.approve', 'po.amend', 'count.approve', 'transfer.approve'];

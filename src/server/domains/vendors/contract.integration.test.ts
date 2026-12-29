@@ -14,7 +14,9 @@ import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import type { PortalActor } from './profile-service';
 import { separationOf } from '@/server/domains/controls/separation';
+import { withAfterCommit } from '@/server/kernel/after-commit';
 import { separationState } from '@/lib/separation';
+import { ContractLinesService } from './contract-lines-service';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -115,6 +117,7 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     return cat.id;
   }
   const cHeader = (vendorId: string, categoryId: string, over: Partial<ContractHeaderForm> = {}): ContractHeaderForm => ({ vendorId, categoryId, title: 'Panels 2027', currency: 'KES', validFrom: today, validTo: nextYear, maxValue: '', terms: '', ...over });
+  const lineViews = async (id: string) => (await new ContractLinesService(db).page(companyId, id, { query: '', offset: 0, limit: 200 })).rows;
   const cLine = (over: Partial<ContractLineForm> = {}): ContractLineForm => ({ ...emptyContractLine(), description: 'Solar panel 450W', unit: unit.code, unitPrice: '100', taxRate: '16', maxQuantity: '100', ...over });
   async function active(over: Partial<ContractHeaderForm> = {}, lines: ContractLineForm[] = [cLine()]) {
     const v = await approvedVendor();
@@ -123,7 +126,7 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     await c.contracts.submit(staff('buyer'), id);
     await c.contracts.approve(staff('boss'), id);
     const got = required(await c.contracts.get(companyId, id));
-    return { v, cat, id, lines: got.lines.map((l) => l.id), number: required(got.contract.number) };
+    return { v, cat, id, lines: (await lineViews(id)).map((l) => l.id), number: required(got.contract.number) };
   }
   const callOff = async (id: string, lineId: string, quantity: string) => await c.purchaseOrders.createFromContract(staff('buyer'), id, [{ contractLineId: lineId, quantity }], { expectedDate: '', notes: '' });
 
@@ -163,23 +166,82 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     const cat = await category();
     const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
     await c.contracts.submit(staff(writer), id);
-    // A workflow covers the step, so the writer is offered it, and the first attempt is sent to the approvers; asking again does not send it twice.
+    // A workflow covers the step, so the approvers have it in their queue the moment it is sent, and the writer cannot decide it on its own screen.
     const outlook = async () => separationState(await separationOf(db, companyId, { concern: 'purchasing', control: 'contract_writer_approves', own: true, step: 'contract.approve', documentId: id }));
-    expect(await outlook()).toBe('button');
+    expect(await outlook()).toBe('waiting');
+    const open = required((await c.approvals.forDocument(companyId, 'vendor_contract', id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+    expect(open.approverUserId).toBe(owner);
     expect(await codeOf(c.contracts.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
     expect(await outlook()).toBe('waiting');
-    expect(await codeOf(c.contracts.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
-    const open = required((await c.approvals.forDocument(companyId, 'vendor_contract', id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
-    expect(open).toBeTruthy();
-    await db.transaction(async (tx) => await c.approvals.approve(open.id, owner, null, tx));
-    // Approved but not yet used: the writer is offered the step again.
-    expect(await outlook()).toBe('button');
-    // Approved: the writer may now carry it out, though the company has not relaxed the rule, and the database agrees.
-    const out = await c.contracts.approve(staff(writer), id);
-    expect(out.number).toMatch(/^CTR-/);
-    expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0])).toMatchObject({ status: 'active', approvedBy: writer, createdBy: writer });
+    expect((await c.approvals.forDocument(companyId, 'vendor_contract', id)).filter((r) => r.status === 'pending')).toHaveLength(1);
+    // The approver decides in the inbox and that is all: the contract is approved in their name, with no second press by anyone.
+    await withAfterCommit(db, async (tx) => await c.approvals.approve(open.id, owner, null, tx));
+    const done = required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0]);
+    expect(done).toMatchObject({ status: 'active', approvedBy: owner, createdBy: writer });
+    expect(done.number).toMatch(/^CTR-/);
     expect((await db.select().from(schema.approvalStepUses)).length).toBeGreaterThan(0);
   });
+
+  describe('taking a document back before an approver has approved it', () => {
+    const mk = async (label: string) => required((await db.insert(schema.users).values({ email: `${label}-${randomUUID()}@example.test`, passwordHash: 'x', name: label, role: 'manager' }).returning())[0]).id;
+    const actor = { type: 'user' as const, id: 'wf-test' };
+    const reason = { code: 'POLICY_CHANGE' };
+    async function workflowFor(writer: string, approvers: string[]) {
+      for (const a of approvers) await c.approvalConfig.saveProfile(companyId, { userId: a, limits: [] }, actor, reason);
+      const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Contracts', trigger: 'contract.approve' }, actor);
+      await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field: 'requestedBy', value: writer }, steps: approvers.map((a, i) => ({ sequence: i + 1, name: `Step ${String(i + 1)}`, approver: { type: 'user', userId: a } })) } as never, actor);
+      await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+      return wf.id;
+    }
+    const pending = async (id: string) => (await c.approvals.forDocument(companyId, 'vendor_contract', id)).filter((r) => r.status === 'pending');
+
+    it('lets the writer recall it with no reason, which closes the request and makes it a draft they can change and send again', async () => {
+      const [first, writer] = await Promise.all([mk('rc-boss'), mk('rc-writer')]);
+      await workflowFor(writer, [first]);
+      const v = await approvedVendor();
+      const cat = await category();
+      const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
+      await c.contracts.submit(staff(writer), id);
+      expect(await pending(id)).toHaveLength(1);
+      expect(await codeOf(c.contracts.recall(staff(first), id))).toBe('NOT_YOURS');
+      await c.contracts.recall(staff(writer), id);
+      expect(await pending(id)).toHaveLength(0);
+      expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0])).toMatchObject({ status: 'draft', submittedAt: null });
+      expect((await c.contracts.get(companyId, id))?.events.map((e) => e.event)).toContain('recalled');
+      expect(await codeOf(c.contracts.recall(staff(writer), id))).toBe('WRONG_STATE');
+      // It is a draft again: changed, and sent again as a fresh request.
+      await c.contracts.saveHeader(staff(writer), id, cHeader(v.vendorId, cat, { title: 'Changed after recall' }));
+      await c.contracts.submit(staff(writer), id);
+      expect(await pending(id)).toHaveLength(1);
+    });
+
+    it('cannot be recalled once the first approver has approved and it has moved on, and is then completed by the last approver', async () => {
+      const [one, two, writer] = await Promise.all([mk('rs-one'), mk('rs-two'), mk('rs-writer')]);
+      await workflowFor(writer, [one, two]);
+      const v = await approvedVendor();
+      const cat = await category();
+      const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
+      await c.contracts.submit(staff(writer), id);
+      const entry = async (status: string) => required((await c.approvals.forDocument(companyId, 'vendor_contract', id)).flatMap((r) => r.entries).find((e) => e.status === status));
+      await withAfterCommit(db, async (tx) => await c.approvals.approve((await entry('open')).id, one, null, tx));
+      expect(await codeOf(c.contracts.recall(staff(writer), id))).toBe('ALREADY_STARTED');
+      expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0]).status).toBe('pending_approval');
+      await withAfterCommit(db, async (tx) => await c.approvals.approve((await entry('open')).id, two, null, tx));
+      expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0])).toMatchObject({ status: 'active', approvedBy: two });
+    });
+
+    it('lets the writer recall one that no workflow covers, and refuses everyone else', async () => {
+      const writer = await mk('rn-writer');
+      const v = await approvedVendor();
+      const cat = await category();
+      const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
+      await c.contracts.submit(staff(writer), id);
+      expect(await codeOf(c.contracts.recall(staff('someone-else'), id))).toBe('NOT_YOURS');
+      await c.contracts.recall(staff(writer), id);
+      expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0]).status).toBe('draft');
+    });
+  });
+
 
   it('is written, approved by another person, numbered, and then cannot be changed', async () => {
     const v = await approvedVendor();
@@ -212,10 +274,10 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     const second = await callOff(k.id, required(panel), '40');
     expect(await codeOf(callOff(k.id, required(inverter), '1'))).toBe('OVER_CONTRACT');
     const detail = required(await c.contracts.get(companyId, k.id));
-    expect(detail.lines[0]).toMatchObject({ usedQuantity: 100, remaining: 0 });
+    expect((await lineViews(k.id))[0]).toMatchObject({ used: '100', left: '0' });
     expect(detail).toMatchObject({ usedValue: '11600.00', leftValue: '400.00' });
     await c.purchaseOrders.cancel(staff('buyer'), second.id, 'Ordered by mistake');
-    expect(required(await c.contracts.get(companyId, k.id)).lines[0]).toMatchObject({ usedQuantity: 60, remaining: 40 });
+    expect((await lineViews(k.id))[0]).toMatchObject({ used: '60', left: '40' });
     expect((await callOff(k.id, required(inverter), '1')).id).toBeDefined();
     // The order is the contract's: it cannot be edited as a free draft.
     expect(await codeOf(c.purchaseOrders.saveDraft(staff('buyer'), first.id, { ...emptyPoHeader(today), vendorId: k.v.vendorId, categoryId: k.cat, currency: 'KES', noRfqReason: 'Because' }, [{ ...emptyPoLine(), description: 'Solar panel', unit: 'each', unitPrice: '1' }], false))).toBe('FROM_CONTRACT');
@@ -247,7 +309,7 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
     const amended = await c.purchaseOrders.amend(staff('buyer'), orderId, input(), false);
     expect(amended.applied).toBe(true);
     await c.purchaseOrders.saveSettings(staff('admin'), { rfqRequiredAbove: '', amendmentTolerancePercent: '0' });
-    expect(required(await c.contracts.get(companyId, k.id)).lines[0]?.usedQuantity).toBe(12);
+    expect((await lineViews(k.id))[0]?.used).toBe('12');
     await c.contracts.close(staff('boss'), k.id, 'Vendor changed its prices');
     expect(noticed.some((n) => n[0] === 'contractEnded' && n[3] === 'Vendor changed its prices')).toBe(true);
     expect(await codeOf(callOff(k.id, required(k.lines[0]), '1'))).toBe('OVER_CONTRACT');

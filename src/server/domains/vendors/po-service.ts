@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { consumeStep, gateStep, requestStep } from '@/server/domains/controls/step-approval';
 import { isRelaxed } from '@/server/domains/controls/controls';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
@@ -408,7 +408,11 @@ export class PurchaseOrderService {
     return await this.db.transaction(async (tx) => {
       const [c] = await tx.select().from(vendorContracts).where(and(eq(vendorContracts.companyId, ctx.companyId), eq(vendorContracts.id, contractId))).for('update');
       if (c === undefined) throw new FinanceError('NOT_FOUND', 'That contract does not exist.');
-      const cLines = await tx.select().from(vendorContractLines).where(eq(vendorContractLines.contractId, contractId)).orderBy(asc(vendorContractLines.position));
+      if (asked.length > DOCUMENT_LINES_MAX) throw new FinanceError('TOO_MANY', `An order can have at most ${DOCUMENT_LINES_MAX.toLocaleString('en')} lines.`);
+      // Only the lines asked for are read, in one statement, so a contract of ten thousand lines costs an order of ten what it should.
+      const askedIds = [...new Set(asked.map((a) => a.contractLineId))].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+      const cLines = askedIds.length === 0 ? [] : await tx.select().from(vendorContractLines).where(and(eq(vendorContractLines.contractId, contractId), sql`${vendorContractLines.id} = ANY(${`{${askedIds.join(',')}}`}::uuid[])`)).orderBy(asc(vendorContractLines.position));
+      const cLineById = new Map(cLines.map((l) => [l.id, l]));
       const used = await contractUsage(tx, contractId);
       const problems = callOffProblems({
         status: c.status,
@@ -424,7 +428,7 @@ export class PurchaseOrderService {
       if (input.expectedDate !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(input.expectedDate)) throw new FinanceError('INVALID', 'Use a date like 2026-12-31.');
       await this.vendorOf(tx, ctx.companyId, c.vendorId);
       const lines: (PoLineForm & { contractLineId: string })[] = asked.map((a) => {
-        const l = cLines.find((x) => x.id === a.contractLineId);
+        const l = cLineById.get(a.contractLineId);
         if (l === undefined) throw new FinanceError('NOT_FOUND', 'One of the lines is not on the contract.');
         return { contractLineId: l.id, productId: l.productId ?? '', description: l.description, specification: l.specification ?? '', quantity: a.quantity.trim(), unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxRate: l.taxRate, expectedDate: input.expectedDate };
       });
@@ -691,13 +695,25 @@ export class PurchaseOrderService {
       if (needs) {
         await tx.update(purchaseOrders).set({ status: 'amendment_pending', updatedAt: now }).where(eq(purchaseOrders.id, id));
         await this.event(tx, ctx.actor, id, 'amendment_proposed', po.status, 'amendment_pending', { reason: reason.slice(0, 500) });
-        return { applied: false, version: null, notice: null };
+        return { applied: false, version: null, notice: null, amendmentId: row.id };
       }
       const applied = await this.applyIn(tx, ctx.actor, po, proposed, row.id, reason, now);
-      return { applied: true, version: applied.version, notice: applied };
+      return { applied: true, version: applied.version, notice: applied, amendmentId: row.id };
     });
+    // A change that needs approval is in the approvers' queue from this moment.
+    if (!result.applied) await requestStep(this.db, { companyId: ctx.companyId, step: 'po.amend', documentId: result.amendmentId, actorId: ctx.actor.id });
     if (result.notice !== null) await this.notify?.poAmended(result.notice.vendorId, result.notice.number, result.notice.version, result.notice.changes, reason.slice(0, 500));
     return { applied: result.applied, version: result.version };
+  }
+
+  /** A change waiting for approval is taken back by the person who proposed it: the order is as it was, and the change is marked withdrawn. */
+  async withdrawAmendmentIn(tx: Tx, amendmentId: string, now: Date = new Date()): Promise<void> {
+    const [a] = await tx.select().from(purchaseOrderAmendments).where(eq(purchaseOrderAmendments.id, amendmentId)).for('update');
+    if (a?.status !== 'pending_approval') return;
+    const previous = (a.proposed.previousStatus as PurchaseOrderStatus | undefined) ?? 'approved';
+    await tx.update(purchaseOrderAmendments).set({ status: 'withdrawn', decidedAt: now, decisionNote: 'Recalled by the person who proposed it.' }).where(eq(purchaseOrderAmendments.id, amendmentId));
+    await tx.update(purchaseOrders).set({ status: previous, updatedAt: now }).where(eq(purchaseOrders.id, a.poId));
+    await this.event(tx, { type: 'user', id: a.proposedBy }, a.poId, 'amendment_withdrawn', 'amendment_pending', previous, { reason: 'Recalled by the person who proposed it.' });
   }
 
   private async applyIn(tx: Tx, actor: Actor, po: PurchaseOrderRow, proposed: Record<string, unknown>, amendmentId: string, reason: string, now: Date) {

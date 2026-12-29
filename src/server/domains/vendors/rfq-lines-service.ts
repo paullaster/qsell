@@ -6,6 +6,7 @@ import { escapeLike } from '@/server/domains/lookups/request';
 import { checkRfqLine, type RfqLineForm } from '@/lib/rfq';
 import type { ImportRow } from '@/lib/line-import';
 import { DOCUMENT_LINES_MAX, insertInChunks } from './chunks';
+import { itemUnits, unitCodes } from './lines-units';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -104,36 +105,12 @@ export class RfqLinesService {
     };
   }
 
-  private async unitCodes(tx: Tx): Promise<Map<string, string>> {
-    const known = await tx.execute<{ code: string; name: string; symbol: string | null }>(
-      sql`SELECT code, name, symbol FROM units_of_measure WHERE is_active`,
-    );
-    const map = new Map<string, string>();
-    for (const u of known)
-      for (const w of [u.code, u.name, u.symbol])
-        if (typeof w === 'string' && w !== '') map.set(w.toLowerCase(), u.code);
-    return map;
+  private unitCodes(tx: Tx): Promise<Map<string, string>> {
+    return unitCodes(tx);
   }
 
-  private async itemUnits(
-    tx: Tx,
-    productIds: readonly string[],
-  ): Promise<{ known: Set<string>; units: Map<string, Set<string>> }> {
-    const units = new Map<string, Set<string>>();
-    if (productIds.length === 0) return { known: new Set(), units };
-    const list = sql.join(
-      productIds.map((p) => sql`${p}`),
-      sql`, `,
-    );
-    const own = await tx.execute<{ id: string; code: string }>(
-      sql`SELECT p.id, u.code FROM products p JOIN units_of_measure u ON u.id = p.base_unit_id WHERE p.id IN (${list})`,
-    );
-    const more = await tx.execute<{ id: string; code: string }>(
-      sql`SELECT pu.product_id AS id, u.code FROM product_units pu JOIN units_of_measure u ON u.id = pu.unit_id WHERE pu.product_id IN (${list})`,
-    );
-    for (const r of [...own, ...more])
-      (units.get(r.id) ?? units.set(r.id, new Set()).get(r.id))?.add(r.code.toLowerCase());
-    return { known: new Set(own.map((r) => r.id)), units };
+  private itemUnits(tx: Tx, productIds: readonly string[]) {
+    return itemUnits(tx, productIds);
   }
 
   private async problemsOf(

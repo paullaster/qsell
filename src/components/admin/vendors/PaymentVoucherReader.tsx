@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Check, Clock, Printer, X } from 'lucide-react';
@@ -135,6 +136,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
             {step === 'cancelled' ? 'Cancelled' : null}
             {step === 'draft' ? 'Draft' : null}
           </h3>
+          {step === 'wait_other_approver' || step === 'wait_permission_to_approve' || step === 'wait_workflow' ? <RecallPanel kind="vendor_payment" documentId={v.id} /> : null}
           {step === 'approve' ? (
             <>
               <p className="text-sm text-fg-muted">Prepared by {found.createdName ?? 'a colleague'}. Check the vendor, the amount and what it pays, then approve.</p>

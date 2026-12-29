@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
@@ -222,7 +223,7 @@ function Workspace({ view }: { view: View }) {
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">{next.action}</div>
+          <div className="flex flex-wrap items-center gap-2">{next.action}{stage === 'pending_approval' ? <RecallPanel kind="supplier_invoice" documentId={inv.id} /> : null}</div>
         </section>
       )}
 
