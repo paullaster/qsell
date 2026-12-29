@@ -15,6 +15,7 @@ import type { FinanceContext } from '@/server/domains/finance/errors';
 import type { PortalActor } from './profile-service';
 import { separationOf } from '@/server/domains/controls/separation';
 import { withAfterCommit } from '@/server/kernel/after-commit';
+import { completionOn, listCompletion, setCompletion } from '@/server/domains/controls/completion-settings';
 import { separationState } from '@/lib/separation';
 import { ContractLinesService } from './contract-lines-service';
 
@@ -228,6 +229,40 @@ describe.skipIf(!has(url))('vendor contracts (database)', () => {
       expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0]).status).toBe('pending_approval');
       await withAfterCommit(db, async (tx) => await c.approvals.approve((await entry('open')).id, two, null, tx));
       expect(required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0])).toMatchObject({ status: 'active', approvedBy: two });
+    });
+
+    it('leaves the step with a person when the company has turned carrying it out off, and carries it out when it is on', async () => {
+      const [boss, writer] = await Promise.all([mk('cs-boss'), mk('cs-writer')]);
+      await workflowFor(writer, [boss]);
+      const v = await approvedVendor();
+      const cat = await category();
+      const state = async (id: string) => required((await db.select().from(schema.vendorContracts).where(eq(schema.vendorContracts.id, id)))[0]);
+      expect((await listCompletion(db, companyId)).find((r) => r.step === 'contract.approve')).toMatchObject({ on: true, isDefault: true });
+      await setCompletion(db, companyId, 'contract.approve', false, 'admin');
+      try {
+        expect((await listCompletion(db, companyId)).find((r) => r.step === 'contract.approve')).toMatchObject({ on: false, isDefault: false });
+        const { id } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
+        await c.contracts.submit(staff(writer), id);
+        const open = required((await c.approvals.forDocument(companyId, 'vendor_contract', id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+        await withAfterCommit(db, async (tx) => await c.approvals.approve(open.id, boss, null, tx));
+        // Approved by the approvers, and left for a person: nothing was carried out.
+        expect((await state(id)).status).toBe('pending_approval');
+        // The person takes the step, using the approval once.
+        expect((await c.contracts.approve(staff(writer), id)).number).toMatch(/^CTR-/);
+        expect((await state(id)).status).toBe('active');
+      } finally {
+        await setCompletion(db, companyId, 'contract.approve', true, 'admin');
+      }
+      const { id: next } = await c.contracts.saveDraft(staff(writer), null, cHeader(v.vendorId, cat), [cLine()]);
+      await c.contracts.submit(staff(writer), next);
+      const entry = required((await c.approvals.forDocument(companyId, 'vendor_contract', next)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+      await withAfterCommit(db, async (tx) => await c.approvals.approve(entry.id, boss, null, tx));
+      expect(await state(next)).toMatchObject({ status: 'active', approvedBy: boss });
+    });
+
+    it('refuses to set a step that cannot be carried out on approval', async () => {
+      await expect(setCompletion(db, companyId, 'payment_run.confirm', true, 'admin')).rejects.toThrow();
+      expect(await completionOn(db, companyId, 'payment_run.confirm')).toBe(false);
     });
 
     it('lets the writer recall one that no workflow covers, and refuses everyone else', async () => {

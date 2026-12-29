@@ -251,6 +251,35 @@ describe.skipIf(!has(url))('payment runs (database)', () => {
       await c.supplierInvoices.sendForApproval(staff('checker'), inv.id);
     });
 
+    it('pays an approved voucher in the approver’s name only where its way of paying says to, and the choice changes the behaviour', async () => {
+      const { vi } = await import('vitest');
+      const spy = vi.spyOn(c.vendorPayments, 'prepareMpesaPayout').mockRejectedValue(Object.assign(new Error('not mpesa'), { name: 'FinanceError' }));
+      const { FinanceError } = await import('@/server/domains/finance/errors');
+      spy.mockRejectedValue(new FinanceError('NOT_MPESA', 'This voucher’s way of paying does not go through an M-Pesa connection.'));
+      try {
+        const approveOne = async (on: boolean) => {
+          await db.update(schema.paymentMethods).set({ payWhenApproved: on }).where(eq(schema.paymentMethods.id, transfer));
+          const a = await booked();
+          const run = await pending(transfer, [pick(a)]);
+          const vouchers = await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.batchId, run.id));
+          spy.mockClear();
+          await c.paymentRuns.approve(staff('boss'), run.id, { approveIds: vouchers.map((v) => v.id), sendBackReason: '' });
+          return vouchers.map((v) => v.id);
+        };
+        const off = await approveOne(false);
+        expect(spy).not.toHaveBeenCalled();
+        expect(off.length).toBeGreaterThan(0);
+        const on = await approveOne(true);
+        expect(spy).toHaveBeenCalledTimes(on.length);
+        expect(spy.mock.calls[0]?.[0]).toMatchObject({ actor: { id: 'boss' } });
+        // A refusal (not an M-Pesa method here) never undoes the approval: the voucher is approved and keeps its Pay step.
+        expect((await statusOf(required(on[0]))).status).toBe('approved');
+      } finally {
+        spy.mockRestore();
+        await db.update(schema.paymentMethods).set({ payWhenApproved: true }).where(eq(schema.paymentMethods.id, transfer));
+      }
+    });
+
     it('cannot be recalled once it is approved', async () => {
       const a = await booked();
       const run = await approvedRun(transfer, [pick(a)]);

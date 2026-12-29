@@ -17,9 +17,12 @@ export function RecallPanel({ kind, documentId, refreshKey = 0 }: { kind: 'payme
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
     let live = true;
-    void documentStandingAction(kind, documentId).then((res) => {
-      if (live && res.ok) setLoaded(res.data);
-    });
+    // Where the answer cannot be had the panel stays out of the way: the screen has everything it needs without it.
+    void documentStandingAction(kind, documentId)
+      .then((res) => {
+        if (live && res.ok) setLoaded(res.data);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };

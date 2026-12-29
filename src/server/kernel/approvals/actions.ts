@@ -13,6 +13,7 @@ import { ReasonError } from '../reason-codes/service';
 import { isMalformedId, NO_SUCH_RECORD } from '@/server/domains/settings/errors';
 import { ApprovalConfigError } from './config-service';
 import { readWorkflowFilter, str } from './workflow-filter';
+import { COMPLETABLE_STEPS, listCompletion, setCompletion, type StepCompletionRow } from '@/server/domains/controls/completion-settings';
 import { ApprovalError, type Simulation } from './engine';
 import type { DefinitionIssue } from './domain/definition';
 import { triggerByCode, type TriggerDefinition } from './domain/triggers';
@@ -561,6 +562,23 @@ export async function workflowBulkAction(input: unknown): Promise<ApprovalResult
       }
     }
     return { words: { publish: 'published', enable: 'enabled', disable: 'switched off', retire: 'retired' }[step], results };
+  });
+  if (r.ok) revalidateSettings();
+  return r;
+}
+
+/** The steps a company may have carried out for the approvers when they agree, each on or off. */
+export async function stepCompletionAction(): Promise<ApprovalResult<StepCompletionRow[]>> {
+  return run('approvals:manage', async ({ companyId }) => await listCompletion(drizzleDb, companyId));
+}
+
+/** Turns one step's carrying-out on or off for the company, recording who and when. */
+export async function setStepCompletionAction(step: string, on: boolean): Promise<ApprovalResult<StepCompletionRow[]>> {
+  const r = await run('approvals:manage', async ({ companyId, userId }) => {
+    if (!COMPLETABLE_STEPS.includes(step) || typeof on !== 'boolean') throw new ApprovalConfigError('INVALID_DEFINITION', 'That step is not one that can be carried out on approval.');
+    await setCompletion(drizzleDb, companyId, step, on, userId);
+    await getContainer().decisionLog.record({ companyId, subject: { type: 'approval_step', id: step }, action: 'approvals.completion_changed', actor: { type: 'user', id: userId }, from: on ? 'off' : 'on', to: on ? 'on' : 'off', reason: { text: `Carrying out ${step} when it is approved was turned ${on ? 'on' : 'off'}.` } });
+    return await listCompletion(drizzleDb, companyId);
   });
   if (r.ok) revalidateSettings();
   return r;
