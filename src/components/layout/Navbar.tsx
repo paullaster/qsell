@@ -6,13 +6,14 @@ import {
   ChevronDown,
   HelpCircle,
   Heart,
+  LayoutDashboard,
   LogOut,
   MapPin,
-  Search,
   ShoppingBag,
   Truck,
   User,
 } from 'lucide-react';
+import { has } from '@/lib/values';
 import { CompanyBrand } from '@/components/ui/CompanyBrand';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useCompanyUiConfig } from '@/components/company/CompanyUiConfigProvider';
@@ -26,7 +27,7 @@ import { CategoryMenu } from './CategoryMenu';
 import { StoreSearch } from './StoreSearch';
 
 export function Navbar() {
-  const { company, categories, sessionName: activeCustomerName, openCart, openTrackOrder, openHelp } = useStore();
+  const { company, categories, sessionName: activeCustomerName, isStaff, openCart, openTrackOrder, openHelp } = useStore();
   const { count: cartItemCount } = useCart();
   const wishlist = useWishlist();
   const { support } = useCompanyUiConfig();
@@ -68,7 +69,7 @@ export function Navbar() {
             <button
               type="button"
               aria-label={
-                activeCustomerName ? `Account menu for ${activeCustomerName}` : 'Account menu'
+                has(activeCustomerName) ? `Account menu for ${activeCustomerName}` : 'Account menu'
               }
               aria-haspopup="menu"
               aria-expanded={isAccountMenuOpen}
@@ -78,7 +79,7 @@ export function Navbar() {
             >
               <User className="h-4 w-4 shrink-0 text-indigo-500" />
               <span className="hidden max-w-28 truncate text-xs font-medium md:inline">
-                {activeCustomerName || 'Account'}
+                {has(activeCustomerName) ? activeCustomerName : 'Account'}
               </span>
               <ChevronDown
                 className={`hidden h-3.5 w-3.5 transition-transform sm:block ${isAccountMenuOpen ? 'rotate-180' : ''}`}
@@ -91,7 +92,7 @@ export function Navbar() {
                 aria-label="Account"
                 className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-line bg-surface-raised p-1 shadow-xl"
               >
-                {activeCustomerName ? (
+                {has(activeCustomerName) ? (
                   <>
                     <Link
                       href="/profile"
@@ -117,6 +118,16 @@ export function Navbar() {
                     >
                       <Truck className="h-4 w-4" /> My Orders
                     </Link>
+                    {isStaff ? (
+                      <Link
+                        href="/admin"
+                        role="menuitem"
+                        onClick={() => setIsAccountMenuOpen(false)}
+                        className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-fg hover:bg-hover"
+                      >
+                        <LayoutDashboard className="h-4 w-4" /> Back to admin console
+                      </Link>
+                    ) : null}
                     <hr className="my-1 border-line" />
                     <form action={logoutAction}>
                       <input type="hidden" name="returnTo" value="/" />

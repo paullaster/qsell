@@ -14,6 +14,8 @@ export interface StoreContextValue {
   categories: StorefrontCategory[];
   /** The signed-in shopper's name (or email), or null for a guest. */
   sessionName: string | null;
+  /** True when the signed-in person is staff, so the shop can offer a way back to the admin console. */
+  isStaff: boolean;
   /** The year for the copyright line, read once on the server so the page and the browser agree. */
   year: number;
   money: (amount: number) => string;
