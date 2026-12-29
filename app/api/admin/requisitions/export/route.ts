@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     const rows = await exportRequisitions(drizzleDb, company.id, filter, userId, businessDate());
     if (rows === null)
       return fail(
-        `That is more than ${REQ_EXPORT_MAX.toLocaleString('en-KE')} requisitions. Narrow the list and download again.`,
+        `That is more than ${REQ_EXPORT_MAX.toLocaleString('en')} requisitions. Narrow the list and download again.`,
         413,
       );
     const now = new Date();

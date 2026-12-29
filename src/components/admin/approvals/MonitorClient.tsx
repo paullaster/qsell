@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useCallback, useId, useState } from 'react';
 import { adminCancelRequestAction, pendingCountsAction, pendingPageAction, rerouteEntryAction, sweepOverdueNowAction, type PendingRequest } from '@/server/kernel/approvals/actions';
 import { DOCUMENT_KIND_LABELS } from '@/server/kernel/approvals/domain/triggers';
@@ -114,6 +115,7 @@ function Monitor({ first, initialCounts }: { first: FirstPage; initialCounts: Co
 }
 
 function Row({ request: r, onDone }: { request: PendingRequest; onDone: (text: string) => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -142,7 +144,7 @@ function Row({ request: r, onDone }: { request: PendingRequest; onDone: (text: s
             {DOCUMENT_KIND_LABELS[r.documentKind] ?? r.documentKind} · {r.documentId}
           </p>
           <p className="mt-2 text-sm text-fg">
-            {money(r.amount)} · from {r.requestedByName}
+            {money(r.amount, companyCurrency)} · from {r.requestedByName}
             {has(r.oldestWaitingSince) ? (
               <>
                 {' '}

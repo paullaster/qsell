@@ -132,7 +132,7 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     const notifier = new VendorNotifier(db, outbox, c.companySettings);
     orders = new Svc(db, c.numbering, c.prequalLifecycle, notifier);
     portal = new Portal(db, orders);

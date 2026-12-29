@@ -19,7 +19,7 @@ import { ProductPick } from './PriceLinesPanel';
 const money = (n: number | null) =>
   n == null
     ? '—'
-    : n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    : n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const OUTCOME_TONE: Record<string, 'green' | 'grey' | 'amber' | 'red'> = {
   applied: 'green',

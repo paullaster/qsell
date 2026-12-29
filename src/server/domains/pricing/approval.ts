@@ -57,7 +57,7 @@ export function priceListApprovalHandler(db: DrizzleDb): DocumentHandler {
       const config = await service();
       const lines = await config.openLineCountIn(db, id);
       return {
-        title: `Put price list ${l.code} (${l.name}) in force: ${lines.toLocaleString('en-KE')} price${lines === 1 ? '' : 's'}, ${l.currency}.`,
+        title: `Put price list ${l.code} (${l.name}) in force: ${lines.toLocaleString('en')} price${lines === 1 ? '' : 's'}, ${l.currency}.`,
         lines: [`Applies to: ${describeScopes(l.scopes, await config.scopeNames([l]))}`],
       };
     },
@@ -252,9 +252,9 @@ export function rebateSettlementApprovalHandler(db: DrizzleDb): DocumentHandler 
       const v = await (await service()).settlementView(id);
       if (!v) return null;
       return {
-        title: `Pay ${v.customer} a rebate of ${Number(v.amount).toLocaleString('en-KE', { minimumFractionDigits: 2 })}.`,
+        title: `Pay ${v.customer} a rebate of ${Number(v.amount).toLocaleString('en', { minimumFractionDigits: 2 })}.`,
         lines: [
-          `${v.code} (${v.name}), ${v.periodKey}: purchases of ${Number(v.basis).toLocaleString('en-KE')} reached ${Number(v.percent)}%.`,
+          `${v.code} (${v.name}), ${v.periodKey}: purchases of ${Number(v.basis).toLocaleString('en')} reached ${Number(v.percent)}%.`,
         ],
       };
     },

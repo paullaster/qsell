@@ -1,5 +1,6 @@
 'use client';
 
+import { useKraEnabled } from '@/components/tax-authority';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Users, X } from 'lucide-react';
@@ -14,6 +15,7 @@ export function CustomerProfileCreateModal({
 }: {
   presentation: 'intercepted' | 'page';
 }) {
+  const kra = useKraEnabled();
   const router = useRouter();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -153,14 +155,16 @@ export function CustomerProfileCreateModal({
               />
             </label>
           </div>
-          <label className="flex items-center gap-2 text-sm text-fg">
-            <input
-              type="checkbox"
-              checked={transmitInvoicesToKra}
-              onChange={(e) => setTransmitInvoicesToKra(e.target.checked)}
-            />
-            Mark invoices for KRA
-          </label>
+          {kra ? (
+            <label className="flex items-center gap-2 text-sm text-fg">
+              <input
+                type="checkbox"
+                checked={transmitInvoicesToKra}
+                onChange={(e) => setTransmitInvoicesToKra(e.target.checked)}
+              />
+              Mark invoices for KRA
+            </label>
+          ) : null}
           <button
             type="submit"
             disabled={isSubmitting}

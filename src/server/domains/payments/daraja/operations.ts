@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { DARAJA_CURRENCY } from '@/server/domains/payments/provider-currencies';
 import { eq } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { paymentMethods, paymentProviderConfigs, type PaymentMethodRow, type ProviderOperationRow } from '@/server/db/drizzle/schema';
@@ -147,7 +148,7 @@ export class DarajaOperations {
       subjectType: input.subject?.type ?? null,
       subjectId: input.subject?.id ?? null,
       amount,
-      currency: 'KES',
+      currency: DARAJA_CURRENCY,
       input: input.input,
       requestedBy: input.requestedBy ?? null,
       origin: input.origin ?? {},

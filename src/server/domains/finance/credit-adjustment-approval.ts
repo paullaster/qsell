@@ -31,7 +31,7 @@ export function creditAdjustmentApprovalHandler(db: DrizzleDb): DocumentHandler 
         .where(eq(creditAdjustments.id, id));
       if (!row) return null;
       return {
-        title: `${KIND_WORDS[row.a.kind] ?? 'Change the credit of'} ${row.customer}: ${row.a.currency} ${Number(row.a.amount).toLocaleString('en-KE', { minimumFractionDigits: 2 })}.`,
+        title: `${KIND_WORDS[row.a.kind] ?? 'Change the credit of'} ${row.customer}: ${row.a.currency} ${Number(row.a.amount).toLocaleString('en', { minimumFractionDigits: 2 })}.`,
         lines: [`Reason: ${row.a.reasonCode.replace(/_/g, ' ')}${has(row.a.reasonText) ? ` — ${row.a.reasonText}` : ''}.`],
       };
     },

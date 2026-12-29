@@ -26,7 +26,7 @@ import {
 import { ProductPick } from './PriceLinesPanel';
 
 const money = (n: number) =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 interface Draft {
   productId: string;

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { auth } from '@/auth';
+import { CompanyScope } from '@/components/company-scope';
 import { BusinessTimeZoneProvider } from '@/components/business-time';
 import { getContainer } from '@/server/di/container';
 import { logoutAction } from '@/server/domains/auth/actions';
@@ -26,29 +27,31 @@ export default async function VendorPortalLayout({ children }: { children: React
   const business = await getContainer().vendors.portalView(access.vendorId);
   return (
     <BusinessTimeZoneProvider timeZone={company.timezone}>
-    <div className="min-h-dvh bg-canvas">
-      <header className="border-b border-line bg-surface-raised">
-        <div className="mx-auto flex w-[95%] flex-wrap items-center justify-between gap-3 py-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-wider text-fg-subtle uppercase">Vendor portal</p>
-            <p className="truncate text-base font-bold text-fg-strong">{business?.legalName ?? company.tradingName}</p>
+      <CompanyScope>
+      <div className="min-h-dvh bg-canvas">
+        <header className="border-b border-line bg-surface-raised">
+          <div className="mx-auto flex w-[95%] flex-wrap items-center justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-wider text-fg-subtle uppercase">Vendor portal</p>
+              <p className="truncate text-base font-bold text-fg-strong">{business?.legalName ?? company.tradingName}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-right text-xs leading-tight text-fg-muted">
+                <span className="block font-semibold text-fg-strong">{user.name}</span>
+                <span className="block capitalize">{access.portalRole === 'readonly' ? 'View only' : access.portalRole}</span>
+              </span>
+              <ThemeToggle />
+              <form action={logoutAction}>
+                <input type="hidden" name="returnTo" value="/vendor/login" />
+                <button type="submit" className={buttonClass}>Sign out</button>
+              </form>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-right text-xs leading-tight text-fg-muted">
-              <span className="block font-semibold text-fg-strong">{user.name}</span>
-              <span className="block capitalize">{access.portalRole === 'readonly' ? 'View only' : access.portalRole}</span>
-            </span>
-            <ThemeToggle />
-            <form action={logoutAction}>
-              <input type="hidden" name="returnTo" value="/vendor/login" />
-              <button type="submit" className={buttonClass}>Sign out</button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <VendorPortalNavigation role={access.portalRole} />
-      <main className="mx-auto w-[95%] py-6">{children}</main>
-    </div>
+        </header>
+        <VendorPortalNavigation role={access.portalRole} />
+        <main className="mx-auto w-[95%] py-6">{children}</main>
+      </div>
+      </CompanyScope>
     </BusinessTimeZoneProvider>
   );
 }

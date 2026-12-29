@@ -38,8 +38,8 @@ describe.skipIf(!has(url))('checkout through payment methods (database)', () => 
   const order = async (branchId: string) => {
     seq += 1;
     const id = `co_${run}_${seq}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
-      VALUES (${id}, ${`CO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '254700000001', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', 'pending', ${await testCustomerId(db)}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
+      VALUES ('KES', ${id}, ${`CO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '254700000001', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 16, 0, 116, 'mpesa_daraja', 'pending', ${await testCustomerId(db)}::uuid)`);
     return { id, number: `CO-${run}-${seq}` };
   };
 
@@ -73,7 +73,7 @@ describe.skipIf(!has(url))('checkout through payment methods (database)', () => 
     companyId = company.id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin: { surface: 'test', action: 'run' } };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     [branchA, branchB] = await Promise.all(['A', 'B'].map(async (n) => (await db.insert(schema.branches).values({ companyId, code: `CK${run}${n}`, name: `Branch ${n}`, isDefault: false }).returning())[0]));
     providerId = (await fin.paymentProviders.create(ctx, { providerCode: 'mpesa_daraja', displayName: 'M-Pesa Checkout' })).id;
     await fin.paymentProviders.setCredentials(ctx, providerId, { consumerKey: 'K', consumerSecret: 'S', passkey: 'P', shortcode: '174379' });

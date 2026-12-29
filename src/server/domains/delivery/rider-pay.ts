@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, notExists, sql } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { deliveries, deliveryCosts, deliveryPayPayoutItems, deliveryPayPayouts, paymentMethods } from '@/server/db/drizzle/schema';
 import { COST_WORDS, PAYS_RIDERS, money } from '@/lib/delivery-cost';
@@ -59,7 +60,7 @@ export class RiderPay {
     ]);
     const t = totals[0];
     return {
-      currency: t?.currency ?? 'KES',
+      currency: t?.currency ?? (await requireBaseCurrency(this.db, self.companyId)),
       owed: money(cents(t?.owed)),
       earnedThisMonth: money(cents(t?.month)),
       monthFrom,

@@ -148,7 +148,7 @@ describe.skipIf(!url)('pricing insights (database)', () => {
       .values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'P5 Co');
   });

@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { baseCurrencyOf, requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   categories,
@@ -688,7 +689,7 @@ export class RebateConfigService {
         );
       const ref = `RBT-${s.periodKey}-${s.id.slice(0, 8).toUpperCase()}`;
       const today = businessDate();
-      const currency = open[0]?.currency ?? 'KES';
+      const currency = open[0]?.currency ?? (await requireBaseCurrency(tx, customer!.companyId));
       const [credit] = await tx
         .insert(customerLedgerEntries)
         .values({

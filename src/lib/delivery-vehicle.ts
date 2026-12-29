@@ -65,7 +65,7 @@ export function kilos(kg: number): string {
 /** "1,200 litres" or "1 litre". */
 export function litres(l: number): string {
   const n = round3(l);
-  return `${n.toLocaleString('en-KE')} ${n === 1 ? 'litre' : 'litres'}`;
+  return `${n.toLocaleString('en')} ${n === 1 ? 'litre' : 'litres'}`;
 }
 
 /** The load against the limits, for the run screen: "85 kg of 120 kg · 300 litres of 500 litres · 4 of 6 stops", or what there is when a part has no limit. */

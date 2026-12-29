@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const company = await getContainer().companySettings.ensureSeeded();
     const zone = businessTimeZone();
     const rows = await exportCustomers(drizzleDb, company.id, filter, zone);
-    if (rows === null) return fail(`That is more than ${CUSTOMER_EXPORT_MAX.toLocaleString('en-KE')} customers. Narrow the list (a profile, a group or a date range) and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${CUSTOMER_EXPORT_MAX.toLocaleString('en')} customers. Narrow the list (a profile, a group or a date range) and download again.`, 413);
     const [profile] = filter.profileId === '' ? [] : await drizzleDb.select({ name: customerProfiles.name }).from(customerProfiles).where(and(eq(customerProfiles.companyId, company.id), eq(customerProfiles.id, filter.profileId))).limit(1);
     const [group] = filter.groupId === '' ? [] : await drizzleDb.select({ name: customerGroups.name }).from(customerGroups).where(and(eq(customerGroups.companyId, company.id), eq(customerGroups.id, filter.groupId))).limit(1);
     const now = new Date();

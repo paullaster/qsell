@@ -5,6 +5,7 @@ import { AdminShell } from '@/components/admin/AdminShell';
 import { BusinessTimeZoneProvider } from '@/components/business-time';
 import { getContainer } from '@/server/di/container';
 import { myAccessSnapshot } from '@/server/domains/access-control/guard';
+import { CompanyScope } from '@/components/company-scope';
 
 /** The console is never listed by search engines. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -36,11 +37,13 @@ export default async function AdminLayout({
 
   return (
     <BusinessTimeZoneProvider timeZone={company.timezone}>
-      <AdminShell access={{ superAdmin, permissions }}>
-        {children}
-        {modal}
-        {create}
-      </AdminShell>
+      <CompanyScope>
+        <AdminShell access={{ superAdmin, permissions }}>
+          {children}
+          {modal}
+          {create}
+        </AdminShell>
+      </CompanyScope>
     </BusinessTimeZoneProvider>
   );
 }

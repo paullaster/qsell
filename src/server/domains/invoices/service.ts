@@ -82,7 +82,7 @@ function documentLabels(documentType: InvoiceDocumentType) {
 }
 
 function formatMoney(amount: number, currency: string): string {
-  return `${currency} ${amount.toLocaleString('en-KE', {
+  return `${currency} ${amount.toLocaleString('en', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

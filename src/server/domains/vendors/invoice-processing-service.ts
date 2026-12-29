@@ -239,7 +239,7 @@ export class InvoiceProcessingService {
 
   /** Saves the linked quantity and the account of the lines of a page. A line that cannot be saved comes back named by its id; the others are kept. */
   async save(ctx: FinanceContext, id: string, items: { lineId: string; quantity: string; accountId: string }[], now: Date = new Date()) {
-    if (items.length === 0 || items.length > PROCESS_CALL_MAX) throw new FinanceError('INVALID', `Send between 1 and ${PROCESS_CALL_MAX.toLocaleString('en-KE')} lines at a time.`);
+    if (items.length === 0 || items.length > PROCESS_CALL_MAX) throw new FinanceError('INVALID', `Send between 1 and ${PROCESS_CALL_MAX.toLocaleString('en')} lines at a time.`);
     return await this.db.transaction(async (tx) => {
       const inv = await this.linkable(tx, ctx, id);
       const problems: { key: string; message: string }[] = [];
@@ -320,7 +320,7 @@ export class InvoiceProcessingService {
 
   /** A pasted list or a spreadsheet: item code and the quantity to link. */
   async importRows(ctx: FinanceContext, id: string, rows: ImportRow[], now: Date = new Date()) {
-    if (rows.length === 0 || rows.length > PROCESS_IMPORT_MAX) throw new FinanceError('INVALID', `Send between 1 and ${PROCESS_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`);
+    if (rows.length === 0 || rows.length > PROCESS_IMPORT_MAX) throw new FinanceError('INVALID', `Send between 1 and ${PROCESS_IMPORT_MAX.toLocaleString('en')} rows at a time.`);
     return await this.db.transaction(async (tx) => {
       const inv = await this.linkable(tx, ctx, id);
       const codes = [...new Set(rows.map((r) => r.code.trim().toLowerCase()).filter((c) => c !== '' && c.length <= 80))];

@@ -76,13 +76,13 @@ const saved = {
 
 describe('the customer details on a quote', () => {
   it('are shown on a new quote unless someone hides them', () => {
-    expect(blankQuoteForm(new Date('2026-11-01')).showBillingAddress).toBe(true);
+    expect(blankQuoteForm(new Date('2026-11-01'), 'KES').showBillingAddress).toBe(true);
   });
 });
 
 describe('the form for a new quote', () => {
   it('is empty, in shillings, valid for thirty days', () => {
-    const form = blankQuoteForm(new Date('2026-10-14T10:00:00Z'));
+    const form = blankQuoteForm(new Date('2026-10-14T10:00:00Z'), 'KES');
     expect(form).toMatchObject({
       customerName: '',
       currency: 'KES',

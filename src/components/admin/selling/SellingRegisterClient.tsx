@@ -27,9 +27,9 @@ type AnyRow = OrderRegisterRow | SalesInvoiceRow;
 
 const ORDER_TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = { pending: 'amber', processing: 'sky', shipped: 'sky', delivered: 'green', cancelled: 'red' };
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const words = (s: string): string => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
-const dayWords = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayWords = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** Which documents the list is showing, in words after the count: today, a day, or everything a search found. */
 function whenWords(searching: boolean, day: string, today: string): string {
   if (searching) return ' found, on any day';

@@ -36,7 +36,7 @@ describe.skipIf(url === undefined || url === '')('payment method channels (datab
     schema = await import('@/server/db/drizzle/schema');
     c = (await import('@/server/di/container')).getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await c.finance.setup.applyTemplate(ctx(), 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(ctx(), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Channels Co');

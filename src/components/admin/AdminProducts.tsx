@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import React, { use, useRef, useState } from 'react';
 import {
   Package,
@@ -71,6 +72,8 @@ export function AdminProducts({
   canPurge = false,
   trashCount,
 }: AdminProductsProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
+  const currencyNote = useCurrencyNote();
   const products = use(productsPromise);
   const categories = use(categoriesPromise);
 
@@ -180,7 +183,7 @@ export function AdminProducts({
         ? { mode: 'all', excludeIds: [...excluded] }
         : { mode: 'ids', ids: [...selectedProductIds] },
       count: selectionCount,
-      label: `${selectionCount.toLocaleString('en-KE')} product${selectionCount === 1 ? '' : 's'}`,
+      label: `${selectionCount.toLocaleString('en')} product${selectionCount === 1 ? '' : 's'}`,
     });
   };
 
@@ -189,7 +192,7 @@ export function AdminProducts({
     if (workingRef.current || count === 0) return;
     workingRef.current = true;
     setNotice(null);
-    const what = `${count.toLocaleString('en-KE')} product${count === 1 ? '' : 's'}`;
+    const what = `${count.toLocaleString('en')} product${count === 1 ? '' : 's'}`;
     setWorking(`${active ? 'Publishing' : 'Hiding'} ${what}…`);
     const r = await setProductsActiveAction(selection, active, count);
     workingRef.current = false;
@@ -202,10 +205,10 @@ export function AdminProducts({
     const state = active ? 'Active' : 'Draft';
     const parts = [
       d.changed > 0
-        ? `${d.changed.toLocaleString('en-KE')} product${d.changed === 1 ? '' : 's'} marked ${state}.`
+        ? `${d.changed.toLocaleString('en')} product${d.changed === 1 ? '' : 's'} marked ${state}.`
         : `Nothing changed.`,
-      d.unchanged > 0 ? `${d.unchanged.toLocaleString('en-KE')} already ${state}.` : '',
-      d.skipped > 0 ? `${d.skipped.toLocaleString('en-KE')} left as they were.` : '',
+      d.unchanged > 0 ? `${d.unchanged.toLocaleString('en')} already ${state}.` : '',
+      d.skipped > 0 ? `${d.skipped.toLocaleString('en')} left as they were.` : '',
     ].filter(Boolean);
     setNotice({
       tone: d.skipped > 0 ? 'warn' : 'ok',
@@ -213,7 +216,7 @@ export function AdminProducts({
       details: [
         ...d.skippedSample.map((x) => `${x.name} (${x.sku}): ${x.reason}`),
         ...(d.skipped > d.skippedSample.length
-          ? [`…and ${(d.skipped - d.skippedSample.length).toLocaleString('en-KE')} more.`]
+          ? [`…and ${(d.skipped - d.skippedSample.length).toLocaleString('en')} more.`]
           : []),
       ],
     });
@@ -281,7 +284,7 @@ export function AdminProducts({
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               Trash
               {trashCount !== undefined && trashCount > 0
-                ? ` (${trashCount.toLocaleString('en-KE')})`
+                ? ` (${trashCount.toLocaleString('en')})`
                 : ''}
             </Link>
           ) : null}
@@ -400,8 +403,8 @@ export function AdminProducts({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold" role="status">
                 {allInCatalog && excluded.size === 0
-                  ? `All ${selectionCount.toLocaleString('en-KE')} products in the catalogue selected`
-                  : `${selectionCount.toLocaleString('en-KE')} product${selectionCount > 1 ? 's' : ''} selected`}
+                  ? `All ${selectionCount.toLocaleString('en')} products in the catalogue selected`
+                  : `${selectionCount.toLocaleString('en')} product${selectionCount > 1 ? 's' : ''} selected`}
               </span>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -455,7 +458,7 @@ export function AdminProducts({
                   }}
                   className="min-h-9 cursor-pointer font-semibold text-indigo-700 underline hover:no-underline"
                 >
-                  Select all {products.length.toLocaleString('en-KE')} products in the catalogue
+                  Select all {products.length.toLocaleString('en')} products in the catalogue
                 </button>
                 {filteredProducts.length < products.length
                   ? ' (including ones the filters hide)'
@@ -490,7 +493,7 @@ export function AdminProducts({
                 </th>
                 <th className="px-4 py-3">Product / SKU / Stock Code</th>
                 <th className="px-4 py-3">Category</th>
-                <th className="px-4 py-3 text-right">Price (KES)</th>
+                <th className="px-4 py-3 text-right">Price{currencyNote}</th>
                 <th className="px-4 py-3 text-right">Cost / Margin</th>
                 <th className="px-4 py-3 text-center">Available Stock</th>
                 <th className="px-4 py-3 text-center">Status</th>
@@ -571,10 +574,10 @@ export function AdminProducts({
                       <td className="px-4 py-3.5 text-right font-mono font-semibold text-fg-strong">
                         {sellPrice != null ? (
                           <>
-                            KES {sellPrice.toLocaleString()}
+                            {companyCurrency} {sellPrice.toLocaleString()}
                             {p.compareAtPrice != null && p.compareAtPrice > sellPrice && (
                               <div className="text-[10px] text-fg-subtle line-through">
-                                KES {p.compareAtPrice.toLocaleString()}
+                                {companyCurrency} {p.compareAtPrice.toLocaleString()}
                               </div>
                             )}
                           </>
@@ -585,7 +588,7 @@ export function AdminProducts({
                       <td className="px-4 py-3.5 text-right font-mono text-[11px]">
                         {cost != null ? (
                           <>
-                            <span className="block text-fg-muted">KES {cost.toLocaleString()}</span>
+                            <span className="block text-fg-muted">{companyCurrency} {cost.toLocaleString()}</span>
                             {marginPct != null ? (
                               <span
                                 className={`font-semibold ${Number(marginPct) >= 20 ? 'text-emerald-600' : 'text-amber-600'}`}

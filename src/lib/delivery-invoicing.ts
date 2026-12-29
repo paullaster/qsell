@@ -75,7 +75,7 @@ export interface InvoicePlan {
   deliveryInvoice: InvoiceFigures | null;
 }
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rateWords = (r: number): string => (r > 0 ? ` (${String(r)}%)` : '');
 
 /** Lays out the invoice or invoices of an order. `delivery` is null for an order with no delivery charge to bill. */

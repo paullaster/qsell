@@ -281,7 +281,7 @@ export class TransferLinesService {
     const have = await tx.execute<{ id: string; product_id: string; quantity: string; entered: string | null; unit_id: string | null }>(sql`SELECT id, product_id, quantity::text, entered_quantity::text AS entered, entered_unit_id AS unit_id FROM stock_document_lines WHERE document_id = ${id}::uuid AND product_id IN (${list(ids)}) AND bin_id IS NULL AND lot_code IS NULL`);
     const onIt = new Map(have.map((h) => [h.product_id, h]));
     const fresh = ids.filter((p) => !onIt.has(p));
-    if (this.limitBreaks(await this.count(tx, id), fresh.length)) throw new StockError(`A transfer can have at most ${MAX_TRANSFER_LINES.toLocaleString('en-KE')} lines.`, 'TOO_MANY');
+    if (this.limitBreaks(await this.count(tx, id), fresh.length)) throw new StockError(`A transfer can have at most ${MAX_TRANSFER_LINES.toLocaleString('en')} lines.`, 'TOO_MANY');
     const round = (n: number): number => Math.round(n * 1000) / 1000;
     const changed = have.map((h) => {
       const g = grouped.get(h.product_id);
@@ -338,7 +338,7 @@ export class TransferLinesService {
 
   /** A pasted list or a spreadsheet, up to 2,000 rows a call, each looked up by SKU or stock code in one statement; a fourth column may name the unit. */
   async importRows(companyId: string, actorId: string, id: string, rows: ImportRow[]): Promise<{ added: number; problems: { row: number; code: string; message: string }[]; total: string }> {
-    if (rows.length === 0 || rows.length > TRANSFER_IMPORT_MAX) throw new StockError(`Send between 1 and ${TRANSFER_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`, 'INVALID');
+    if (rows.length === 0 || rows.length > TRANSFER_IMPORT_MAX) throw new StockError(`Send between 1 and ${TRANSFER_IMPORT_MAX.toLocaleString('en')} rows at a time.`, 'INVALID');
     return await this.db.transaction(async (tx) => {
       await this.draftOf(tx, companyId, id);
       const codes = [...new Set(rows.map((r) => r.code.trim().toLowerCase()).filter((c) => c !== '' && c.length <= 80))];
@@ -505,7 +505,7 @@ export class TransferLinesService {
 
   /** A pasted list or a scan of what arrived, by item code and quantity. What does not match a product on the transfer is reported by its row. */
   async importArrivals(companyId: string, actorId: string, id: string, rows: ImportRow[]): Promise<{ counted: number; problems: { row: number; code: string; message: string }[] }> {
-    if (rows.length === 0 || rows.length > TRANSFER_IMPORT_MAX) throw new StockError(`Send between 1 and ${TRANSFER_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`, 'INVALID');
+    if (rows.length === 0 || rows.length > TRANSFER_IMPORT_MAX) throw new StockError(`Send between 1 and ${TRANSFER_IMPORT_MAX.toLocaleString('en')} rows at a time.`, 'INVALID');
     return await this.db.transaction(async (tx) => {
       await this.movingOf(tx, companyId, id);
       const codes = [...new Set(rows.map((r) => r.code.trim().toLowerCase()).filter((c) => c !== '' && c.length <= 80))];

@@ -22,7 +22,7 @@ export function perPieceLine(pair: Pair, size: number): Pair {
 }
 
 const round4 = (n: number): number => Math.round((n + Number.EPSILON) * 1e4) / 1e4;
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function noted(result: PriceResult, unit: UnitTrace, words: string): PriceResult {
   return { ...result, trace: { ...result.trace, unit, steps: [words, ...result.trace.steps] } };

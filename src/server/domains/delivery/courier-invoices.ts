@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { courierInvoiceCharges, courierInvoices, deliveries, deliveryCosts } from '@/server/db/drizzle/schema';
 import { INVOICE_WORDS, chargeIds, invoiceProblem, reconcile, type InvoiceState } from '@/lib/courier-invoice';
@@ -73,7 +74,8 @@ export class CourierInvoices {
     const read = invoiceProblem(input, businessDate());
     if ('error' in read) return fail('bad_input', read.error);
     const v = read.value;
-    const [{ currency } = { currency: 'KES' }] = await this.db.select({ currency: sql<string>`coalesce(max(${deliveryCosts.currency}), 'KES')` }).from(deliveryCosts).where(eq(deliveryCosts.companyId, actor.companyId));
+    const [seen] = await this.db.select({ currency: sql<string | null>`max(${deliveryCosts.currency})` }).from(deliveryCosts).where(eq(deliveryCosts.companyId, actor.companyId));
+    const currency = seen?.currency ?? (await requireBaseCurrency(this.db, actor.companyId));
     return await this.db.transaction(async (tx): Promise<DocResult<{ id: string }>> => {
         const [row] = await tx
           .insert(courierInvoices)

@@ -6,7 +6,7 @@
  * browser: the same report must read the same on every machine. The functions are pure.
  */
 
-export const DEFAULT_LOCALE = 'en-KE';
+export const DEFAULT_LOCALE = 'en-GB';
 
 export function formatMoney(
   amount: number,

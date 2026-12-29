@@ -42,7 +42,7 @@ graph TD
     LIMIT --> TRANS[6. Financial Invoicing & Postings Active]
 ```
 
-1. **Chart of Accounts**: Defined under `/admin/finance/accounts` (Assets, Liabilities, Equity, Revenue, COGS, Expenses).
+1. **Chart of Accounts and the company's currency**: set up once, on the first finance screen ("Set up your books"). You choose the starting chart and, from the standard list of currencies, **the company's currency**. Nothing in the system assumes one: a company in Rwanda chooses the Rwandan franc, one in Kenya the Kenyan shilling. It is set once and is not changed afterwards. The chart is then edited under `/admin/finance/accounts` (Assets, Liabilities, Equity, Revenue, COGS, Expenses).
 2. **Posting Setup Matrix**: Configured under `/admin/finance/posting-setup` (Mapping which G/L accounts receive sales revenue, inventory, tax, and receivables postings).
 3. **Fiscal Calendar**: Periods opened under `/admin/finance/periods` (At least one active open accounting period).
 4. **Customer Credit & Wallet Policy**: Defined under `/admin/finance/receivables/wallet-policy`.
@@ -204,7 +204,7 @@ graph TD
 | **Customer**             | Account making the payment.      | Lookup Autocomplete | **Required** | Loads customer's open invoices and current wallet balance. |
 | **Receipt Date**         | Date funds cleared.              | Date (YYYY-MM-DD)   | **Required** | Must fall within an open fiscal period.                    |
 | **Payment Method**       | Ingress payment channel.         | Dropdown            | **Required** | e.g. _M-Pesa Paybill_, _KCB Bank Transfer_, _Cash Till_.   |
-| **Amount Received**      | Monetary sum paid.               | Currency (KES)      | **Required** | Must be $> 0$. Format: 2 decimal places.                   |
+| **Amount Received**      | Monetary sum paid.               | Currency (the receipt's own) | **Required** | Must be $> 0$. Format: 2 decimal places.                   |
 | **Reference / Trx ID**   | Bank or M-Pesa transaction code. | Text (Max 60 chars) | **Required** | e.g. `QA812739182` or Cheque number.                       |
 | **Overpayment Handling** | What to do with excess cash.     | Dropdown            | **Required** | `Credit to Customer Wallet`, `Leave as Unapplied Receipt`. |
 
@@ -284,6 +284,19 @@ A posting group decides which ledger accounts a customer, vendor, item or staff 
     - **Making a group, changing its accounts.** **New group** takes a code, a name and the accounts (each must be an open account that can be posted to; the cash or bank and cheques in clearing accounts must be asset accounts). **Change accounts** takes a date: today applies at once, a later date is kept and carried out on it (checked every ten minutes and whenever a posting groups screen is opened). Two changes cannot start on the same day for one group, and a date in the past is refused. A change is kept as it was made and cannot be edited or removed.
     - **What is not held back.** A bank account always has entries in it, so nothing holds a change: what was posted before keeps the account it was posted to, and cash reports include the old account. The record's own earlier account is not remembered when it leaves a group that set it.
     - **Who may.** Seeing the screens needs *Posting groups: read*. Putting a bank account or a method in a group, making a bank group and changing its accounts need *Posting groups: assign bank*, a separate permission from *assign*, held by no role until it is given, because it moves where cash, charges and cheques are booked.
+
+### The company's currency, other currencies, and currency by country (Currencies and FX, `/admin/currencies`)
+
+This is one rule for the whole system (project rule 29): no screen, message, email, column or setting assumes a currency. There is one source of truth and everything else follows it.
+
+- **The company's currency** is chosen once, in the books' setup, from the standard list. Everything given no currency of its own (a new quote, a vendor with no currency, an order placed in the shop, a report, a till) uses it. The Currencies and FX screen names it at the top and says so. Until it is chosen the screen says that it has not been, with a link to the books' setup, and nothing that needs a currency is guessed.
+- **It is always on the list.** The company's own currency is on the list of currencies at a rate of 1. It cannot be switched off, deleted or given another rate, and it is set once, with the books, and not changed afterwards.
+- **Other currencies** are added with **Add a currency**: search the standard list by code or name, and the name, symbol and the digits after the point come with it (none for the Rwandan franc, two for the dollar, three for the Kuwaiti dinar). You then say how many units of the company's currency one of the new currency is worth, whether it is switched on, and whether the symbol goes before or after the amount. A currency that has a rate under *Finance, Exchange rates* takes that rate from Finance and shows where it comes from; one with no Finance rate is typed here, and documents in it cannot be booked until Finance has a rate.
+- **Every place that asks for a currency** (vendors, purchase orders, quotations, price lists, requests for quotation, exchange rates, bank accounts, gift cards) picks from this one list of switched-on currencies. Add a currency once and it can be chosen everywhere.
+- **Currency by country.** The section below the list lets the company say that everything for a country is in a currency of its own, for example Uganda in US dollars. A country that is not listed uses the company's currency. Choosing the country on a vendor then offers the currency set for it; the person can still change it. Taking a country off the list returns it to the company's currency.
+- **Who may.** Adding, changing and removing currencies and setting currency by country needs *Currencies: manage*; setting the company's currency needs *Apply a chart template*.
+- **Cash counting** (till shifts) no longer has a fixed list of notes and coins: the person enters each kind that the drawer holds and how many there are, in whatever the company's currency has.
+- **What a provider carries is not a default.** M-Pesa (Safaricom), KCB and KRA's eTIMS each carry the Kenyan shilling by their own nature; they say so for themselves and refuse an amount in another currency. They never fill in a currency that a document does not have. A company that does not use them is not affected.
 
 ### Direct Posting Lock on Control Accounts
 

@@ -75,8 +75,8 @@ describe.skipIf(url === '')(
         await db.transaction(async (tx) => {
           await tx.execute(sql`ALTER TABLE orders DROP CONSTRAINT orders_customer_chk`);
           for (const [n, o] of Object.entries(legacy)) {
-            await tx.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status)
-            VALUES (${id(n)}, ${`BF-${tag}-${n}`}, ${o.user ?? null}, ${o.name}, ${o.email}, ${o.phone}, ${JSON.stringify(address)}::jsonb, 1, 0, 0, 1, 'cash', 'unpaid')`);
+            await tx.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status)
+            VALUES ('KES', ${id(n)}, ${`BF-${tag}-${n}`}, ${o.user ?? null}, ${o.name}, ${o.email}, ${o.phone}, ${JSON.stringify(address)}::jsonb, 1, 0, 0, 1, 'cash', 'unpaid')`);
           }
           const ids = Object.keys(legacy).map(id);
           const deps = {
@@ -144,7 +144,7 @@ describe.skipIf(url === '')(
           ) => {
             const [q] = await tx
               .insert(schema.salesQuotes)
-              .values({
+              .values({ currency: 'KES',
                 companyId,
                 quoteNumber: `BQ-${tag}-${n}`,
                 customerName: name,
@@ -225,7 +225,7 @@ describe.skipIf(url === '')(
       const owner = await card({ name: `Quoted ${tag}`, email: `quoted-${tag}@old.test` });
       await db
         .insert(schema.salesQuotes)
-        .values({
+        .values({ currency: 'KES',
           companyId,
           quoteNumber: `BQ-${tag}-del`,
           customerName: owner.name,

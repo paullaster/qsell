@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { currencies, exchangeRates, financeSettings, fxRevaluations, customerReceipts, ledgerRegisters, type ExchangeRateRow, type FxRevaluationRow } from '@/server/db/drizzle/schema';
 import type { DecisionLog } from '@/server/kernel/decision-log/service';
@@ -49,7 +50,7 @@ export class FxService {
 
   async setRate(ctx: FinanceContext, input: { currency: string; effectiveOn: string; rate: string; note?: string | null }): Promise<ExchangeRateRow> {
     const currency = input.currency.trim().toUpperCase();
-    if (!/^[A-Z]{3}$/.test(currency)) throw new FinanceError('CURRENCY_INVALID', 'A currency is three letters, such as USD.');
+    if (!/^[A-Z]{3}$/.test(currency)) throw new FinanceError('CURRENCY_INVALID', 'A currency is a three-letter code.');
     const problem = checkRate(input.rate);
     if (problem !== null) throw new FinanceError('RATE_INVALID', problem);
     const today = businessDate();
@@ -127,23 +128,18 @@ export class FxService {
   }
 
   /**
-   * Which foreign currencies the books' rate decides, and what that rate is. The shop's display rate is a multiplier against the shop's
-   * base currency, so it can follow the books only when the two bases are the same currency; when they are not, nothing is decided and
-   * `basesDiffer` says so (someone has to make them the same before the two can agree).
+   * Which foreign currencies the books' rate decides, and what that rate is. The company has one base currency, the books' (rule 29),
+   * so the shop's display rates, which are multipliers against it, can always follow the books.
    */
-  async governing(w: Pick<DrizzleDb, 'select' | 'selectDistinctOn' | 'execute'>, companyId: string): Promise<{ financeBase: string | null; displayBase: string | null; basesDiffer: boolean; rates: Map<string, { rate: string; since: string }> }> {
-    const [s] = await w.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, companyId));
-    const [displayBase] = await w.select({ code: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
-    const financeBase = s?.base ?? null;
-    const shopBase = displayBase?.code ?? null;
-    const basesDiffer = financeBase !== null && shopBase !== null && financeBase !== shopBase;
-    if (financeBase === null || shopBase === null || basesDiffer) return { financeBase, displayBase: shopBase, basesDiffer, rates: new Map() };
+  async governing(w: Pick<DrizzleDb, 'select' | 'selectDistinctOn' | 'execute'>, companyId: string): Promise<{ financeBase: string | null; rates: Map<string, { rate: string; since: string }> }> {
+    const financeBase = await baseCurrencyOf(w, companyId);
+    if (financeBase === null) return { financeBase, rates: new Map() };
     const inForce = await w
       .selectDistinctOn([exchangeRates.currency])
       .from(exchangeRates)
       .where(and(eq(exchangeRates.companyId, companyId), sql`${exchangeRates.effectiveOn} <= ${businessDate()}::date`))
       .orderBy(exchangeRates.currency, desc(exchangeRates.effectiveOn));
-    return { financeBase, displayBase: shopBase, basesDiffer, rates: new Map(inForce.map((r) => [r.currency, { rate: r.rate, since: r.effectiveOn }])) };
+    return { financeBase, rates: new Map(inForce.map((r) => [r.currency, { rate: r.rate, since: r.effectiveOn }])) };
   }
 
   /**
@@ -153,12 +149,12 @@ export class FxService {
    * it writes only what differs. Returns the currencies it changed.
    */
   async syncDisplayRates(w: Pick<DrizzleDb, 'select' | 'selectDistinctOn' | 'execute' | 'update'>, companyId: string): Promise<string[]> {
-    const { rates } = await this.governing(w, companyId);
+    const { rates, financeBase } = await this.governing(w, companyId);
     if (rates.size === 0) return [];
     const shop = await w.select().from(currencies);
     const changed: string[] = [];
     for (const row of shop) {
-      if (row.isBaseCurrency) continue;
+      if (row.code === financeBase) continue;
       const books = rates.get(row.code);
       if (books === undefined) continue;
       const next = displayRate(books.rate);

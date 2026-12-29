@@ -1,7 +1,10 @@
+import { moneyWords } from '@/lib/money-words';
 import { describe, expect, it } from 'vitest';
 import { addToCart, changeUnit, discountWords, guideTotal, readDiscount, removeLine, setDiscount, setLot, setPrice, setQuantity, stepLine, unitCount, type Cart } from './cart';
 
 const item = (id: string, price: number | null = 100) => ({ productId: id, name: id, listPrice: price, imageUrl: '' });
+
+const money = (n: number): string => moneyWords(n, 'KES');
 
 describe('the till cart', () => {
   it('adds one more when the same product is tapped again, and a new line for a new product', () => {
@@ -69,8 +72,8 @@ describe('a discount typed on a line', () => {
     expect(setDiscount(two, 'nope', { kind: 'amount', value: 5 })).toEqual(two);
   });
   it('says it in words', () => {
-    expect(discountWords({ kind: 'percent', value: 10 })).toBe('10% off');
-    expect(discountWords({ kind: 'amount', value: 50 })).toMatch(/50\.00 off each/);
+    expect(discountWords({ kind: 'percent', value: 10 }, money)).toBe('10% off');
+    expect(discountWords({ kind: 'amount', value: 50 }, money)).toMatch(/50\.00 off each/);
   });
 });
 

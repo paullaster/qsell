@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useCallback, useEffect, useId, useState } from 'react';
 import {
   approveEntryAction,
@@ -174,6 +175,7 @@ function InboxCard({
   onToggle: () => void;
   onDone: (entryId: string, text: string) => void;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const panelId = useId();
   return (
     <article className={cardClass} aria-label={`${item.triggerLabel}, ${item.documentId}`}>
@@ -184,7 +186,7 @@ function InboxCard({
             {DOCUMENT_KIND_LABELS[item.documentKind] ?? item.documentKind} · {item.documentId}
           </p>
           <p className="mt-2 text-sm text-fg">
-            {money(item.amount)} · requested by {item.requestedByName} ·{' '}
+            {money(item.amount, companyCurrency)} · requested by {item.requestedByName} ·{' '}
             <When iso={item.waitingSince} />
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -439,7 +441,7 @@ function WithoutWorkflow({ items }: { items: readonly Waiting[] }) {
         columns={[
           { id: 'kind', header: 'Kind', width: 'w-[16%]', card: 'subtitle', cell: (r) => r.kindLabel },
           { id: 'title', header: 'What', card: 'title', cell: (r) => r.title },
-          { id: 'amount', header: 'Amount', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => <span className="font-mono tabular-nums">{r.currency} {Number(r.amount).toLocaleString("en-KE", { minimumFractionDigits: 2 })}</span> },
+          { id: 'amount', header: 'Amount', width: 'w-[16%]', align: 'right', card: 'end', cell: (r) => <span className="font-mono tabular-nums">{r.currency} {Number(r.amount).toLocaleString("en", { minimumFractionDigits: 2 })}</span> },
           { id: 'by', header: 'Written by', width: 'w-[16%]', cell: (r) => (r.mine ? 'You' : r.requestedByName) },
           { id: 'since', header: 'Waiting since', width: 'w-[14%]', cell: (r) => dayOf(r.since.slice(0, 10)) },
           { id: 'turn', header: 'Your turn', width: 'w-[14%]', card: 'status', cell: (r) => (r.mine ? <Chip tone="grey">Another person approves</Chip> : <Chip tone="amber">You can approve</Chip>) },

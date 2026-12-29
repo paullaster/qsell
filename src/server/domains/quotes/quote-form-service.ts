@@ -1,4 +1,5 @@
 import { required } from '@/lib/values';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import { randomUUID } from 'node:crypto';
 import { getContainer } from '@/server/di/container';
 import { CatalogService } from '@/server/domains/catalog/service';
@@ -20,7 +21,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class QuoteFormService {
   /** The form for a new quote: the company's default template if it has one, otherwise blank. */
   async startNew(): Promise<QuoteInput> {
-    return (await new TemplateSwapService().defaultDraft()) ?? blankQuoteForm(new Date());
+    const fromTemplate = await new TemplateSwapService().defaultDraft();
+    if (fromTemplate !== null) return fromTemplate;
+    const company = await getContainer().companySettings.ensureSeeded();
+    return blankQuoteForm(new Date(), await requireBaseCurrency(getContainer().db, company.id));
   }
 
   /**
@@ -146,7 +150,7 @@ export class QuoteFormService {
       city: customer.city ?? '',
       countyOrState: customer.countyOrState ?? '',
       postalCode: customer.postalCode ?? '',
-      country: customer.country ?? 'Kenya',
+      country: customer.country ?? '',
     };
     const credit = customer.accountType === 'credit';
     let paymentMethod = form.paymentMethod;
@@ -195,7 +199,7 @@ export class QuoteFormService {
       city: customer.city ?? '',
       countyOrState: customer.countyOrState ?? '',
       postalCode: customer.postalCode ?? '',
-      country: customer.country ?? 'Kenya',
+      country: customer.country ?? '',
     };
     let paymentMethod = form.paymentMethod;
     if (customer.accountType === 'credit') paymentMethod = 'on_account';

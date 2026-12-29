@@ -60,7 +60,7 @@ describe.skipIf(!has(url))('carton prices in price lists (database)', () => {
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_ulp_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const [a] = await db.insert(schema.unitsOfMeasure).values({ code: `PC${randomUUID().slice(0, 4)}`.toUpperCase(), name: `List piece ${randomUUID().slice(0, 6)}`, kind: 'count', symbol: 'pc' } as never).returning({ id: schema.unitsOfMeasure.id });
     const [b] = await db.insert(schema.unitsOfMeasure).values({ code: `CT${randomUUID().slice(0, 4)}`.toUpperCase(), name: `List carton ${randomUUID().slice(0, 6)}`, kind: 'count', symbol: 'ctn' } as never).returning({ id: schema.unitsOfMeasure.id });
     piece = a?.id ?? '';

@@ -16,7 +16,7 @@ import { PayDialog } from '@/components/admin/cash-sales/till/PayDialog';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import type { Choice } from '@/lib/payment-options';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { saleLinesOf, type SaleTender, type TypedLine } from '@/lib/van-sales/sell';
 import type { DayCall } from './call';
 
@@ -61,6 +61,7 @@ export function SellForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const kes = useMoney();
   const limits = screen.repLimits;
   const ordering = mode === 'order';
   const [kind, setKind] = useState<'cash' | 'credit'>('cash');

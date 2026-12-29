@@ -167,7 +167,7 @@ export const blankAddress: AddressFields = {
   city: '',
   countyOrState: '',
   postalCode: '',
-  country: 'Kenya',
+  country: '',
   latitude: null,
   longitude: null,
   isDefault: false,

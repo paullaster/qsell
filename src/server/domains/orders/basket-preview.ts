@@ -1,4 +1,5 @@
 import { inArray } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { computeCheckoutTotals } from '@/lib/checkoutPricing';
 import { priceItemFor } from '@/server/domains/pricing/service';
@@ -37,7 +38,7 @@ export type BasketPreview =
       stockLines: { productId: string; quantity: number }[];
       /** What promotions and promo codes did to this basket, as the order will apply them. */
       promotions: BasketPromotions;
-      currency: 'KES';
+      currency: string;
     }
   | { ok: false; error: string };
 
@@ -158,6 +159,6 @@ export async function previewShopBasket(rawItems: readonly BasketItem[], custome
       }, 0),
     stockLines: inventoryLines,
     promotions,
-    currency: 'KES',
+    currency: await requireBaseCurrency(getContainer().db, company.id),
   };
 }

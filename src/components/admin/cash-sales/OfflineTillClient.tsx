@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Trash2, Wifi, WifiOff } from 'lucide-react';
@@ -15,7 +16,6 @@ import { deviceId, getMeta, nextCounter, outboxAll, outboxDelete, outboxPut } fr
 import { prepareOfflineTill } from '@/lib/offline-till/ready';
 import { PrintButton } from '@/components/ui/PrintButton';
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const KIND_WORDS: Record<string, string> = { cash: 'Cash', card: 'Card', mobile_money: 'M-Pesa or mobile money' };
 let counter = 0;
 const nextKey = (): string => `row-${String((counter += 1))}`;
@@ -42,6 +42,7 @@ interface TenderRow {
  * connection returns. It never prices by rule and never decides anything the server must: it only rings up and remembers.
  */
 export function OfflineTillClient() {
+  const money = useMoney();
   const [snapshot, setSnapshot] = useState<OfflineSnapshot | null>(null);
   const [ready, setReady] = useState(false);
   const [online, setOnline] = useState(true);
@@ -245,7 +246,7 @@ export function OfflineTillClient() {
                   return (
                     <li key={t.key} className="grid gap-2 sm:grid-cols-[1fr_9rem_auto]" data-testid="tender">
                       <Autocomplete label={n === 0 ? 'Paid with' : `And with (${String(n + 1)})`} value={method?.id ?? null} valueLabel={method?.name ?? null} onChange={(o) => setTenders((c) => c.map((x) => (x.key === t.key ? { ...x, methodId: o?.id ?? '' } : x)))} loadOptions={() => Promise.resolve({ options: snapshot.methods.map((m) => ({ id: m.id, label: m.name, description: KIND_WORDS[m.kind] ?? null, badge: null })), nextCursor: null })} placeholder="Cash, M-Pesa or card…" />
-                      <Field id={`amount-${t.key}`} label={method?.kind === 'cash' ? 'Handed over (KES)' : 'Amount (KES)'}><input id={`amount-${t.key}`} type="number" inputMode="decimal" min={0} step="0.01" className={fieldClass} value={t.amount} onChange={(e) => setTenders((c) => c.map((x) => (x.key === t.key ? { ...x, amount: e.target.value } : x)))} /></Field>
+                      <Field id={`amount-${t.key}`} label={method?.kind === 'cash' ? 'Handed over${currencyNote}' : 'Amount${currencyNote}'}><input id={`amount-${t.key}`} type="number" inputMode="decimal" min={0} step="0.01" className={fieldClass} value={t.amount} onChange={(e) => setTenders((c) => c.map((x) => (x.key === t.key ? { ...x, amount: e.target.value } : x)))} /></Field>
                       {tenders.length > 1 ? <button type="button" className={`${buttonClass} self-end`} aria-label="Remove this way of paying" onClick={() => setTenders((c) => c.filter((x) => x.key !== t.key))}><Trash2 className="size-4" aria-hidden /></button> : null}
                       {method?.requiresReference === true ? <div className="sm:col-span-3"><Field id={`ref-${t.key}`} label={method.kind === 'card' ? 'Card slip number' : 'M-Pesa code'}><input id={`ref-${t.key}`} className={fieldClass} value={t.reference} maxLength={60} onChange={(e) => setTenders((c) => c.map((x) => (x.key === t.key ? { ...x, reference: e.target.value } : x)))} /></Field></div> : null}
                     </li>
@@ -269,12 +270,14 @@ export function OfflineTillClient() {
 }
 
 function PlanLine({ plan }: { plan: ReturnType<typeof planTenders> | null }) {
+  const money = useMoney();
   if (plan === null) return null;
   if (!plan.ok) return <p role="alert" className="text-sm text-amber-700" data-testid="sale-plan-problem">{plan.error}</p>;
   return <p className="text-lg font-semibold text-emerald-700" data-testid="sale-change">Change to give: {money(plan.changeDue)}</p>;
 }
 
 function Slip({ entry, onClose }: { entry: OutboxEntry; onClose: () => void }) {
+  const money = useMoney();
   return (
     <section id="offline-slip" className={`${cardClass} space-y-2 text-sm`} aria-label="Slip" data-testid="till-slip">
       <h2 className="text-base font-bold text-fg-strong">Slip {entry.sale.deviceRef}</h2>

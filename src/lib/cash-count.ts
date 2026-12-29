@@ -66,7 +66,7 @@ export function totalOfCount(
 }
 
 const words = (c: number) =>
-  (Math.abs(c) / 100).toLocaleString('en-KE', {
+  (Math.abs(c) / 100).toLocaleString('en', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

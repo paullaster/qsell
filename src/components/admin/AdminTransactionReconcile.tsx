@@ -22,7 +22,7 @@ import { classifyCallbackEventAction } from '@/server/domains/payments/classify-
 import { has } from '@/lib/values';
 import { useWhen } from '@/components/business-time';
 
-const amountFormat = new Intl.NumberFormat('en-KE', {
+const amountFormat = new Intl.NumberFormat('en', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });

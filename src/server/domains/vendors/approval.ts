@@ -10,7 +10,7 @@ type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 const KIND_NOTE = { supplier: '', salary: 'A salary advance, taken back from pay.', expense: 'An expense advance, accounted for by receipts.' } as const;
 const PAYS = { invoices: 'invoices', advance: 'an advance', on_account: 'on account' } as const;
 
-const money = (amount: string, currency: string): string => `${currency} ${Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`;
+const money = (amount: string, currency: string): string => `${currency} ${Number(amount).toLocaleString('en', { minimumFractionDigits: 2 })}`;
 
 /** The context an approval is carried out under: the person whose approval completed the workflow. Their own limits and four-eyes rules still apply. */
 async function released(tx: Tx, kind: VendorApprovalKind, id: string, companyId: string, action: string): Promise<FinanceContext> {

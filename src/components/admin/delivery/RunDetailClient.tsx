@@ -20,7 +20,7 @@ const stopTone = (status: string): 'green' | 'red' | 'sky' => {
   if (status === 'delivered') return 'green';
   return status === 'failed_attempt' ? 'red' : 'sky';
 };
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function RunDetailClient({ viewPromise }: { viewPromise: ReturnType<typeof runAction> }) {
   const res: Loaded = use(viewPromise);

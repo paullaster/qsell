@@ -92,7 +92,7 @@ export interface ConversionChoice {
   cautions: string[];
 }
 
-const money = (currency: string, value: number): string => `${currency} ${value.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (currency: string, value: number): string => `${currency} ${value.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const stockWords = (s: KindSettings): string => {
   if (s.stockRelease === 'on_issue') return 'The stock leaves as soon as it is issued.';

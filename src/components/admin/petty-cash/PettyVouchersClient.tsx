@@ -21,8 +21,8 @@ export function PettyVouchersClient({ firstPage }: { firstPage: ReturnType<typeo
   return first.ok ? <Register first={first} /> : <LoadFailed error={first.error} />;
 }
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 /** The views people work from, each one tap away. */
 const VIEWS: { id: string; label: string; set: Partial<VoucherFilter> }[] = [

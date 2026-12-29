@@ -60,7 +60,7 @@ describe.skipIf(!has(url))('proforma invoices from quotes (database)', () => {
     await c.reasonCodes.ensureSystemReasons(settings.id);
     itemTypeId = `it_pf_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(settings.id, 'Proforma Co');
     userId = nth(await db.insert(schema.users).values({ email: `pf-${randomUUID()}@t.test`, passwordHash: 'x', name: 'Proforma Staff', role: 'manager' }).returning(), 0).id;
     quotes = new (await import('./service')).SalesQuoteService();

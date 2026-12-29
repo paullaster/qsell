@@ -55,7 +55,7 @@ describe.skipIf(!has(url))('financial statements (database)', () => {
 
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     const [company] = await db
       .insert(schema.companySettings)
@@ -74,7 +74,7 @@ describe.skipIf(!has(url))('financial statements (database)', () => {
     companyId = company?.id ?? '';
     const origin = { surface: 'test', action: 'run' };
     const ctx = { companyId, actor: { type: 'user' as const, id: 'tester' }, origin };
-    await setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     for (const a of await setup.listAccounts(companyId)) acct[a.no] = a.id;
 
     let n = 0;

@@ -80,7 +80,7 @@ describe.skipIf(!has(url))('vendor profile, documents and review (database)', ()
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'reviewer' }, origin: { surface: 'test', action: 'run' } };
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
   });
 
   describe('writing the profile', () => {

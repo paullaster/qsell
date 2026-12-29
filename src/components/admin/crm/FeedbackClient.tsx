@@ -40,7 +40,7 @@ const assessmentWords = (passed: boolean | null): string => {
   return passed ? 'The assessment was recorded: passed.' : 'The assessment was recorded: not passed.';
 };
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Feedback({ first }: { first: First }) {
   const date = useDate();

@@ -103,13 +103,13 @@ export function describeLimits(v: RefundLimitValues): string {
   const parts: string[] = [];
   if (v.maxPerCustomer !== null) parts.push(`${String(v.maxPerCustomer)} per customer`);
   if (v.maxCentsPerCustomer !== null)
-    parts.push(`${(v.maxCentsPerCustomer / 100).toLocaleString('en-KE')} per customer in money`);
+    parts.push(`${(v.maxCentsPerCustomer / 100).toLocaleString('en')} per customer in money`);
   if (v.maxPerDestination !== null)
     parts.push(`${String(v.maxPerDestination)} per phone number or account`);
   if (v.maxPerRequester !== null) parts.push(`${String(v.maxPerRequester)} per person asking`);
   if (v.maxCentsPerRequester !== null)
     parts.push(
-      `${(v.maxCentsPerRequester / 100).toLocaleString('en-KE')} per person asking in money`,
+      `${(v.maxCentsPerRequester / 100).toLocaleString('en')} per person asking in money`,
     );
   const past =
     v.mode === 'refuse'

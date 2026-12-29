@@ -26,7 +26,7 @@ export function refundApprovalHandler(db: DrizzleDb): DocumentHandler {
       if (!row) return null;
       const where = Object.entries(row.r.payoutDetails).map(([k, v]) => `${k}: ${v}`).join(', ');
       return {
-        title: `Refund ${row.r.currency} ${Number(row.r.amount).toLocaleString('en-KE', { minimumFractionDigits: 2 })} to ${row.customer} (${row.method}).`,
+        title: `Refund ${row.r.currency} ${Number(row.r.amount).toLocaleString('en', { minimumFractionDigits: 2 })} to ${row.customer} (${row.method}).`,
         lines: [
           `Reason: ${row.r.reasonCode.replace(/_/g, ' ')}${has(row.r.reasonText) ? ` — ${row.r.reasonText}` : ''}. Owed from ${row.r.sourceKind.replace(/_/g, ' ')}.`,
           has(where) ? `Paid to: ${where}.` : '',

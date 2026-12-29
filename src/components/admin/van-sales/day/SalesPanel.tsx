@@ -3,10 +3,11 @@
 import { useWhen } from '@/components/business-time';
 import type { DayScreen } from '@/server/domains/van-sales/actions';
 import { Chip, cardClass } from '@/components/ui/screen-kit';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 
 /** What the day has sold so far and how it was paid. Shown once something has been sold. */
 export function SalesPanel({ screen }: { screen: DayScreen }) {
+  const kes = useMoney();
   const when = useWhen();
   const { rows, totals, ordered } = screen.sales;
   const collected = screen.collections;

@@ -10,7 +10,7 @@ import { useWhen } from '@/components/business-time';
 type Result = Awaited<ReturnType<typeof invoiceAttachmentsAction>>;
 type Attachment = Extract<Result, { ok: true }>['data'][number];
 
-const size = (bytes: number): string => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('en-KE')} KB`);
+const size = (bytes: number): string => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('en')} KB`);
 const href = (id: string): string => `/api/admin/vendors/invoice-files/${id}`;
 
 /** The files of a supplier invoice, in the shared list: what each is, who added it and when, and a way to view it or download it. */

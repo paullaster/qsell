@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { AlertTriangle, Banknote, Check, CheckCircle2, FileText, HandCoins, Lock, Receipt } from 'lucide-react';
@@ -29,6 +30,7 @@ type Load = { phase: 'loading' } | { phase: 'error'; error: string } | { phase: 
  * stand in every case. The server decides again when it is confirmed; nothing here is trusted.
  */
 export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { quoteId: string; quoteNumber: string; onClose: () => void; onDone: () => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [target, setTarget] = useState<QuoteTarget | null>(null);
@@ -78,7 +80,7 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
     onDone();
   };
 
-  if (step === 'done' && result !== null) return <Done result={result} quoteNumber={quoteNumber} onClose={onClose} currency={load.phase === 'ready' ? load.view.currency : 'KES'} />;
+  if (step === 'done' && result !== null) return <Done result={result} quoteNumber={quoteNumber} onClose={onClose} currency={load.phase === 'ready' ? load.view.currency : companyCurrency} />;
 
   if (step === 'pay' && load.phase === 'ready' && target === 'cash_sale') {
     return <PayDialog total={load.view.total} methods={load.view.cashMethods} busy={busy} problem={problem} unfinished={unfinished} onPay={(t) => void confirm(t)} onClose={() => { if (!busy) { setStep('choose'); setProblem(null); } }} />;

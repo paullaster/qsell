@@ -49,11 +49,11 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
   };
   /** A quote row and, when asked, an order it became, made directly: quote and order rules are tested with the quotes. */
   const makeQuote = (withOrder: boolean) => async (d: { customerId: string; customerName: string }) => {
-    const [q] = await db.insert(schema.salesQuotes).values({ companyId, quoteNumber: `QT-${tag()}`, customerName: d.customerName, customerId: d.customerId } as never).returning();
+    const [q] = await db.insert(schema.salesQuotes).values({ currency: 'KES', companyId, quoteNumber: `QT-${tag()}`, customerName: d.customerName, customerId: d.customerId } as never).returning();
     if (q === undefined) throw new Error('no quote');
     if (withOrder) {
       const orderId = `ord_${randomUUID()}`;
-      await db.insert(schema.orders).values({ id: orderId, orderNumber: `O-${tag()}`, customerName: d.customerName, customerEmail: 'a@b.co', customerPhone: '+254700000001', shippingAddress: {}, subtotal: '100', tax: '0', shippingFee: '0', totalAmount: '100', paymentMethod: 'cash', companyId, tradeCustomerId: d.customerId } as never);
+      await db.insert(schema.orders).values({ currency: 'KES', id: orderId, orderNumber: `O-${tag()}`, customerName: d.customerName, customerEmail: 'a@b.co', customerPhone: '+254700000001', shippingAddress: {}, subtotal: '100', tax: '0', shippingFee: '0', totalAmount: '100', paymentMethod: 'cash', companyId, tradeCustomerId: d.customerId } as never);
       await db.update(schema.salesQuotes).set({ convertedOrderId: orderId, status: 'converted' }).where(eq(schema.salesQuotes.id, q.id));
     }
     return { id: q.id, quoteNumber: q.quoteNumber };
@@ -65,6 +65,8 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
     db = (await import('@/server/db/drizzle/client')).drizzleDb;
     schema = await import('@/server/db/drizzle/schema');
     companyId = (await c.companySettings.ensureSeeded()).id;
+    // The company's currency is chosen once with the books; a document made here takes it (rule 29).
+    await db.insert(schema.financeSettings).values({ companyId, baseCurrency: 'KES' }).onConflictDoNothing();
     const [other] = await db.insert(schema.companySettings).values({ legalName: `Other ${tag()}`, tradingName: 'Other', email: 'other@example.test', phone: '+254700000000', streetAddress: 'Test Road', city: 'Nairobi', countyOrState: 'Nairobi', postalCode: '00100' } as never).returning();
     otherCompanyId = other?.id ?? '';
   });

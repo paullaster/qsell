@@ -1,4 +1,3 @@
-import { kes } from './tile-style';
 import { unitListPrice, type TileUnit } from './units';
 
 /** The sale being rung up, as the till holds it. Pure: every change returns a new cart. Prices shown here are only a guide; the server prices the sale. */
@@ -119,9 +118,9 @@ export function setDiscount(cart: Cart, key: string, discount: LineDiscount | nu
   });
 }
 
-/** "10% off" or "KES 50.00 off each". */
-export function discountWords(discount: LineDiscount): string {
-  return discount.kind === 'percent' ? `${String(discount.value)}% off` : `${kes(discount.value)} off each`;
+/** "10% off" or "RWF 50.00 off each"; `money` writes an amount in the company's currency. */
+export function discountWords(discount: LineDiscount, money: (amount: number) => string): string {
+  return discount.kind === 'percent' ? `${String(discount.value)}% off` : `${money(discount.value)} off each`;
 }
 
 export function removeLine(cart: Cart, key: string): Cart {
@@ -144,16 +143,16 @@ export function guideTotal(cart: Cart): number | null {
 }
 
 /** What the total reads as: the server's figure once it has priced the sale, until then a guide from list prices, or a dash for an empty sale. */
-export function totalShown(pricedTotal: number | null, cart: Cart): string {
-  if (pricedTotal !== null) return kes(pricedTotal);
+export function totalShown(pricedTotal: number | null, cart: Cart, money: (amount: number) => string): string {
+  if (pricedTotal !== null) return money(pricedTotal);
   if (cart.length === 0) return '—';
   const guide = guideTotal(cart);
-  return guide === null ? '…' : kes(guide);
+  return guide === null ? '…' : money(guide);
 }
 
-/** "KES 50.00 each" for a line, from the server's price when it has one, else the list price, else nothing. A line in a unit reads "per CT". */
-export function eachShown(serverUnit: number | null, listPrice: number | null, unitCode?: string): string {
+/** "RWF 50.00 each" for a line, from the server's price when it has one, else the list price, else nothing. A line in a unit reads "per CT". */
+export function eachShown(serverUnit: number | null, listPrice: number | null, money: (amount: number) => string, unitCode?: string): string {
   const unit = serverUnit ?? listPrice;
   if (unit === null) return '';
-  return unitCode === undefined ? `${kes(unit)} each` : `${kes(unit)} per ${unitCode}`;
+  return unitCode === undefined ? `${money(unit)} each` : `${money(unit)} per ${unitCode}`;
 }

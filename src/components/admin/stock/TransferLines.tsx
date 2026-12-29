@@ -152,14 +152,14 @@ export function TransferLines({ id, editable, from, to, moved = false, receiving
       {summary !== null && summary.lines > 0 && !moved ? (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-line bg-surface-sunken px-4 py-2.5 text-sm" aria-label="The whole transfer">
           <span>
-            <span className="font-mono font-bold tabular-nums text-fg-strong">{summary.lines.toLocaleString('en-KE')}</span> {summary.lines === 1 ? 'product' : 'products'}
+            <span className="font-mono font-bold tabular-nums text-fg-strong">{summary.lines.toLocaleString('en')}</span> {summary.lines === 1 ? 'product' : 'products'}
           </span>
           <span>
-            <span className="font-mono font-bold tabular-nums text-fg-strong">{Number(summary.units).toLocaleString('en-KE')}</span> {Number(summary.units) === 1 ? 'unit' : 'units'} in all
+            <span className="font-mono font-bold tabular-nums text-fg-strong">{Number(summary.units).toLocaleString('en')}</span> {Number(summary.units) === 1 ? 'unit' : 'units'} in all
           </span>
           {summary.short > 0 ? (
             <span role="status" className="font-medium text-red-700">
-              {summary.short.toLocaleString('en-KE')} {summary.short === 1 ? 'product asks' : 'products ask'} for more than {from.label} has free
+              {summary.short.toLocaleString('en')} {summary.short === 1 ? 'product asks' : 'products ask'} for more than {from.label} has free
             </span>
           ) : (
             <span className="text-fg-muted">Everything asked for is free at {from.label}</span>
@@ -169,7 +169,7 @@ export function TransferLines({ id, editable, from, to, moved = false, receiving
       <LinesWorkspace<TransferLine>
         api={api}
         editable={editable}
-        money={(t) => `${Number(t).toLocaleString('en-KE')} units`}
+        money={(t) => `${Number(t).toLocaleString('en')} units`}
         noun="product"
         removable={!receiving}
         {...(receiving ? { quickSearches: [{ label: 'Short only', query: '@short' }, { label: 'Still on its way', query: '@waiting' }], importWords: { title: 'Paste or scan what arrived', help: <>One product a row: <strong>code, quantity</strong>. The code is the item&apos;s SKU or stock code and the quantity is what arrived, in the stock unit. Counts are kept until you record them.</>, done: 'counted', verb: 'Count', busy: 'Counting…' } } : {})}

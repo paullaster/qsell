@@ -11,7 +11,7 @@ test.describe('the shop rate and the books rate', () => {
 
     // The shop has the currency, and no books rate decides it yet.
     await page.goto('/admin/currencies');
-    await expect(page.getByRole('heading', { name: 'Multi-Market Currency Management' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'Currencies and exchange rates' })).toBeVisible({ timeout: 60_000 });
     await expect(franc).toBeVisible({ timeout: 30_000 });
 
     // The rate is set where the books keep it.
@@ -35,6 +35,6 @@ test.describe('the shop rate and the books rate', () => {
     const note = page.getByRole('note', { name: 'Where this rate comes from' });
     await expect(note).toContainText(`1 CHF = ${rate} KES`);
     await expect(note.getByRole('link', { name: 'Finance, exchange rates' })).toBeVisible();
-    await expect(page.getByPlaceholder('130.00')).toHaveCount(0);
+    await expect(page.getByPlaceholder('0.00')).toHaveCount(0);
   });
 });

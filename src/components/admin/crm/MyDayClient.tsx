@@ -34,7 +34,7 @@ const VIEWS: { id: string; label: string; set: Partial<ActivityFilter> }[] = [
 ];
 const TONE = { overdue: 'red', today: 'amber', soon: 'sky', later: 'gray', undated: 'gray', closed: 'green' } as const;
 const WORDS = { overdue: 'Overdue', today: 'Today', soon: 'This week', later: 'Later', undated: 'No day', closed: 'Finished' } as const;
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Day({ first }: { first: First }) {
   const date = useDate();

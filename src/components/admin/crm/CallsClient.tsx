@@ -23,7 +23,7 @@ export function CallsClient({ firstPage }: { firstPage: ReturnType<typeof callLi
   return <Calls first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Calls({ first }: { first: First }) {
   const when = useWhen();

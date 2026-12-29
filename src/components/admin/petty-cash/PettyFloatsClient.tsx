@@ -19,8 +19,8 @@ export function PettyFloatsClient({ firstPage }: { firstPage: ReturnType<typeof 
   return first.ok ? <Register first={first} /> : <LoadFailed error={first.error} />;
 }
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 /** The views people ask for most, each one tap away. */
 const VIEWS: { id: string; label: string; set: Partial<FloatFilter> }[] = [

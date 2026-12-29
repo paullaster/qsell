@@ -1,4 +1,5 @@
 import type { CompanySettingsRow } from '@/server/db/drizzle/schema';
+import { taxAuthority, taxNumberProblem } from '@/lib/tax-authorities';
 import { normalizeHexColor } from '@/config/company-ui/theme';
 import {
   PRODUCT_GRID_DESKTOP_COLUMNS,
@@ -24,7 +25,10 @@ export interface ProfileForm {
   postalCode: string;
   country: string;
   locationLabel: string;
+  /** The company's taxpayer number, as its tax authority writes it. */
   kraPin: string;
+  /** The tax authority the company reports to (a code from the list of authorities); empty until it names one. */
+  taxAuthority: string;
   vatNumber: string;
   registrationNumber: string;
   bankName: string;
@@ -53,6 +57,7 @@ export const profileFormFrom = (row: CompanySettingsRow): ProfileView => ({
   country: row.country,
   locationLabel: row.locationLabel ?? '',
   kraPin: row.kraPin,
+  taxAuthority: row.taxAuthority ?? '',
   vatNumber: row.vatNumber ?? '',
   registrationNumber: row.registrationNumber ?? '',
   bankName: row.bankName ?? '',
@@ -77,6 +82,7 @@ export type ProfileUpdate = Omit<
   | 'bankBranch'
   | 'bankAccountName'
   | 'bankAccountNumber'
+  | 'taxAuthority'
 > & {
   tagline: string | null;
   appName: string | null;
@@ -90,11 +96,11 @@ export type ProfileUpdate = Omit<
   bankBranch: string | null;
   bankAccountName: string | null;
   bankAccountNumber: string | null;
+  taxAuthority: string | null;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[0-9][0-9\s()-]{5,22}$/;
-const KRA_PIN = /^[AP]\d{9}[A-Z]$/;
 
 const REQUIRED: [keyof ProfileForm, string, number][] = [
   ['legalName', 'Legal name', 120],
@@ -164,12 +170,12 @@ export function profilePayload(
       ok: false,
       error: 'The landline number should be digits only (spaces, dashes and a leading + are fine).',
     };
+  const authority = form.taxAuthority.trim();
+  if (authority !== '' && taxAuthority(authority) === null)
+    return { ok: false, error: 'Choose the tax authority from the list.' };
   const kraPin = form.kraPin.trim().toUpperCase();
-  if (has(kraPin) && !KRA_PIN.test(kraPin))
-    return {
-      ok: false,
-      error: 'A KRA PIN is a letter (A or P), nine digits and a letter, like P051234567Z.',
-    };
+  const numberProblem = taxNumberProblem(kraPin, authority === '' ? null : authority);
+  if (numberProblem !== null) return { ok: false, error: numberProblem };
   const website = webAddress(form.website);
   if (website === null)
     return {
@@ -195,6 +201,7 @@ export function profilePayload(
       country: form.country.trim(),
       locationLabel: orNull(form.locationLabel),
       kraPin,
+      taxAuthority: authority === '' ? null : authority,
       vatNumber: orNull(form.vatNumber),
       registrationNumber: orNull(form.registrationNumber),
       bankName: orNull(form.bankName),

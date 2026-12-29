@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { saveOfflineSellingAction, type offlineSellingScreenAction, type OfflineSellingScreen } from '@/server/domains/selling/offline/offline-actions';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -13,6 +14,7 @@ export function OfflineSellingClient({ firstPromise }: { firstPromise: ReturnTyp
 }
 
 function Body({ initial }: { initial: OfflineSellingScreen }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [data, setData] = useState(initial);
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -58,7 +60,7 @@ function Body({ initial }: { initial: OfflineSellingScreen }) {
           Allow tills to sell with no connection
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id={`${uid}-max`} label="Most to sell offline in one shift (KES)"><input id={`${uid}-max`} type="number" min={1} step="1" className={fieldClass} value={maxPerShift} onChange={(e) => setMaxPerShift(e.target.value)} /></Field>
+          <Field id={`${uid}-max`} label={`Most to sell offline in one shift${currencyNote}`}><input id={`${uid}-max`} type="number" min={1} step="1" className={fieldClass} value={maxPerShift} onChange={(e) => setMaxPerShift(e.target.value)} /></Field>
           <Field id={`${uid}-hours`} label="Longest an offline sale may wait to be sent (hours)"><input id={`${uid}-hours`} type="number" min={1} max={168} step="1" className={fieldClass} value={maxHours} onChange={(e) => setMaxHours(e.target.value)} /></Field>
         </div>
         <ReasonField value={reason} onChange={setReason} source="offline-reasons" />

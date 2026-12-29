@@ -26,7 +26,7 @@ export function CasesClient({ firstPage }: { firstPage: ReturnType<typeof caseLi
   return <Cases first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const VIEWS: { id: string; label: string; set: Partial<CaseFilter> }[] = [
   { id: 'live', label: 'Being worked', set: {} },
   { id: 'mine', label: 'Mine', set: { owner: 'me' } },

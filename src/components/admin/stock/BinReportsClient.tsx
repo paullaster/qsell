@@ -29,7 +29,7 @@ const USES: Record<BinReportCode, { period?: boolean; groups?: [string, string][
 const cellText = (v: string | number | null, kind: string): string => {
   if (v === null) return '';
   if (typeof v === 'string') return v;
-  return kind === 'money' ? v.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString('en-KE', { maximumFractionDigits: 3 });
+  return kind === 'money' ? v.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString('en', { maximumFractionDigits: 3 });
 };
 
 /** The warehouse reports: pick one, narrow it, read it here or take it as a spreadsheet. Each answers one question and adds up to the ledgers it reads. */

@@ -1,4 +1,5 @@
 import { eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { isBaseCurrencySql } from '@/server/domains/currencies/base';
 import { APPLIES_ANYWHERE } from '@/server/kernel/reason-codes/lookup-sources';
 import { LIMIT_MODES } from '@/lib/refund-limits-form';
 import { bankAccounts, bankPostingGroups, currencies, customerPostingGroups, customers, glAccounts, paymentMethods, paymentProviderConfigs, productPostingGroups, products, reasonCodes, staffPostingGroups, users, vendorPostingGroups, vendors } from '@/server/db/drizzle/schema';
@@ -483,7 +484,7 @@ const accountCurrencies = tableSource({
   id: currencies.code,
   label: currencies.code,
   searchColumns: [currencies.code, currencies.name],
-  select: { name: currencies.name, isBase: currencies.isBaseCurrency },
+  select: ({ companyId }) => ({ name: currencies.name, isBase: isBaseCurrencySql(companyId) }),
   scope: ({ filters }) => {
     acceptFilters(filters, {});
     return [eq(currencies.isEnabled, true)];
@@ -730,10 +731,21 @@ export const FINANCE_LOOKUP_SOURCES: readonly LookupSource[] = [
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: text(row.code), badge: null }),
   }),
   methodSource('refund-replacement-methods', 'refunds:record_return', 'customer_refund', true),
-  fixedChoices('fx-currencies', 'exchange_rates:read', [
-    ['USD', 'US dollar'], ['EUR', 'Euro'], ['GBP', 'Pound sterling'], ['UGX', 'Ugandan shilling'], ['TZS', 'Tanzanian shilling'], ['RWF', 'Rwandan franc'],
-    ['ZAR', 'South African rand'], ['AED', 'UAE dirham'], ['CNY', 'Chinese yuan'], ['INR', 'Indian rupee'], ['JPY', 'Japanese yen'], ['CAD', 'Canadian dollar'], ['AUD', 'Australian dollar'], ['CHF', 'Swiss franc'],
-  ].map(([id = '', name = '']) => ({ id, label: `${id} · ${name}` }))),
+  // The currencies a rate can be set for are the company's own list, without its base currency (rule 29): one list for every picker.
+  tableSource({
+    key: 'fx-currencies',
+    permission: 'exchange_rates:read',
+    table: currencies,
+    id: currencies.code,
+    label: currencies.code,
+    searchColumns: [currencies.code, currencies.name],
+    select: { name: currencies.name },
+    scope: ({ companyId, filters }) => {
+      acceptFilters(filters, {});
+      return [eq(currencies.isEnabled, true), sql`NOT ${isBaseCurrencySql(companyId)}`];
+    },
+    toOption: (row) => ({ id: text(row.id), label: `${text(row.id)} · ${text(row.name)}` }),
+  }),
   fixedChoices('adjustment-kinds', 'credit_adjustments:request', ADJUSTMENT_KINDS),
   fixedChoices('refund-file-formats', 'refund_files:generate', [{ id: 'csv', label: 'CSV (opens in Excel; most banks\' upload tools)' }, { id: 'pain001', label: 'ISO 20022 XML (pain.001)' }]),
   fixedStatuses('adjustment-statuses', 'credit_adjustments:read', ADJUSTMENT_STATUS),

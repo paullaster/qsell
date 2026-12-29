@@ -92,7 +92,7 @@ export const emptyBand = (fromKm = '0', key = '0'): BandLine => ({ key, fromKm, 
 export const emptyTier = (key = '0'): TierLine => ({ key, minOrderValue: '', percentOff: '' });
 export const emptySurcharge = (key = '0'): SurchargeLine => ({ key, label: '', kind: 'fixed', amount: '', days: new Array<boolean>(7).fill(false), hoursOn: false, from: '22:00', to: '06:00', seasonOn: false, dateFrom: '12-01', dateTo: '01-05' });
 
-export const emptyPolicyForm = (currency = 'KES'): PolicyForm => ({
+export const emptyPolicyForm = (currency: string): PolicyForm => ({
   code: '', name: '', description: '', method: 'flat', currency, priority: '0', firstDay: '', lastDay: '', scopes: {}, distanceBasis: 'one_way', maxRangeKm: '', perMinute: '', includedKg: '', perExtraKg: '', maxWeightKg: '', minCharge: '', maxCharge: '', roundTo: '', roundMode: 'nearest', taxRate: '', taxInclusive: false,
   rates: [{ ...emptyRate() }], bands: [emptyBand()], tiers: [], surcharges: [],
 });

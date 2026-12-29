@@ -103,7 +103,7 @@ export function stepApprovalHandlers(db: DrizzleDb): Record<string, DocumentHand
         const [row] = await db.execute<{ a: string | null; b: string | null }>(sql`SELECT ${select} FROM ${sql.identifier(def.table)} WHERE id::text = ${id}`);
         if (row === undefined) return null;
         const title = row.a === null || row.a === '' ? `${def.label}.` : `${def.label}: ${row.a}.`;
-        return { title, lines: row.b === null || Number(row.b) === 0 ? [] : [`Amount ${Number(row.b).toLocaleString('en-KE', { minimumFractionDigits: 2 })}.`] };
+        return { title, lines: row.b === null || Number(row.b) === 0 ? [] : [`Amount ${Number(row.b).toLocaleString('en', { minimumFractionDigits: 2 })}.`] };
       },
     };
   }

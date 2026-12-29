@@ -14,7 +14,7 @@ const PROMISE_TONE = { on_track: 'sky', at_risk: 'amber', late: 'red', met: 'gre
 type Loaded = Awaited<ReturnType<typeof dispatchBoardAction>>;
 type Board = Extract<Loaded, { ok: true }>['data'];
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function DispatchBoardClient({ firstLoad }: { firstLoad: ReturnType<typeof dispatchBoardAction> }) {
   const res: Loaded = use(firstLoad);

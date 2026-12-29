@@ -111,13 +111,15 @@ export const companySettings = pgTable(
     city: text('city').notNull(),
     countyOrState: text('county_or_state').notNull(),
     postalCode: text('postal_code').notNull(),
-    country: text('country').notNull().default('Kenya'),
+    country: text('country').notNull().default(''),
     locationLabel: text('location_label'),
     tagline: text('tagline'),
     /** The name the installed app goes by (null: the trading name), and the short one under its icon (null: made from the name). */
     appName: text('app_name'),
     appShortName: text('app_short_name'),
     kraPin: text('kra_pin').notNull().default(''),
+    /** The tax authority the company reports to (a code from `src/lib/tax-authorities.ts`); empty until the company names one. */
+    taxAuthority: text('tax_authority'),
     vatNumber: text('vat_number'),
     registrationNumber: text('registration_number'),
     bankName: text('bank_name'),
@@ -171,7 +173,7 @@ export const branches = pgTable(
     city: text('city'),
     countyOrState: text('county_or_state'),
     postalCode: text('postal_code'),
-    country: text('country').default('Kenya'),
+    country: text('country'),
     kraPin: text('kra_pin'),
     vatNumber: text('vat_number'),
     registrationNumber: text('registration_number'),
@@ -3009,7 +3011,7 @@ export const paymentAttempts = pgTable(
     orderId: text('order_id').notNull(),
     orderNumber: text('order_number').notNull(),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     status: text('status').$type<PaymentAttemptStatus>().notNull().default('initiated'),
     /** Unique last path segment for provider callbacks (UUIDv7). */
     callbackToken: text('callback_token').notNull().unique(),
@@ -3091,7 +3093,7 @@ export const invoiceDocuments = pgTable('invoice_documents', {
   documentType: text('document_type').notNull().default('tax_invoice'),
   customerEmail: text('customer_email').notNull(),
   customerName: text('customer_name').notNull(),
-  currency: text('currency').notNull().default('KES'),
+  currency: text('currency').notNull(),
   subtotal: numeric('subtotal', { precision: 14, scale: 2 }).notNull(),
   tax: numeric('tax', { precision: 14, scale: 2 }).notNull(),
   shippingFee: numeric('shipping_fee', { precision: 14, scale: 2 }).notNull(),
@@ -3374,7 +3376,7 @@ export const orders = pgTable(
     tax: numeric('tax', { precision: 14, scale: 2 }).notNull(),
     shippingFee: numeric('shipping_fee', { precision: 14, scale: 2 }).notNull(),
     totalAmount: numeric('total_amount', { precision: 14, scale: 2 }).notNull(),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     status: text('status').notNull().default('pending'),
     paymentStatus: text('payment_status').notNull().default('unpaid'),
     /** What the customer chose, as the provider/legacy code (kept; reports and rules read it). */
@@ -4187,7 +4189,7 @@ export const itemVendors = pgTable(
   ],
 );
 
-/** Enabled display currencies. Exactly one row has is_base_currency = true. */
+/** The company's own list of currencies. Its base currency is `finance_settings.base_currency`; no row here says which one it is (rule 29). */
 export const currencies = pgTable('currencies', {
   /** ISO 4217 alpha code, e.g. "KES". Primary key. */
   code: text('code').primaryKey(),
@@ -4195,7 +4197,6 @@ export const currencies = pgTable('currencies', {
   symbol: text('symbol').notNull(),
   /** Multiplier against the store base currency. */
   exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }).notNull().default('1'),
-  isBaseCurrency: boolean('is_base_currency').notNull().default(false),
   decimalDigits: integer('decimal_digits').notNull().default(2),
   symbolPosition: text('symbol_position').notNull().default('prefix'),
   isEnabled: boolean('is_enabled').notNull().default(true),
@@ -4233,6 +4234,21 @@ export const countries = pgTable(
     check('countries_phone_chk', sql`${t.phoneCode} IS NULL OR ${t.phoneCode} ~ '^[0-9]{1,4}$'`),
     check('countries_currency_chk', sql`${t.currencyCode} IS NULL OR ${t.currencyCode} ~ '^[A-Z]{3}$'`),
   ],
+);
+
+/**
+ * The currency a company uses for everything to do with a country (rule 29): a company may say that everything for Uganda is in USD.
+ * A country with no row here uses the company's base currency.
+ */
+export const companyCountryCurrencies = pgTable(
+  'company_country_currencies',
+  {
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    countryCode: text('country_code').notNull().references(() => countries.code, { onDelete: 'cascade' }),
+    currencyCode: text('currency_code').notNull().references(() => currencies.code, { onDelete: 'restrict' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.countryCode] })],
 );
 
 /** A county, state or province of a country. */
@@ -5762,7 +5778,7 @@ export const paymentTransactions = pgTable(
     transactionReference: text('transaction_reference').notNull(),
     externalReference: text('external_reference'),
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull().default('0'),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     status: text('status').notNull().default('initiated'),
     customerPhone: text('customer_phone'),
     customerEmail: text('customer_email'),
@@ -7016,7 +7032,7 @@ export const salesQuoteTemplates = pgTable(
     status: text('status').notNull().default('active'),
     isDefault: boolean('is_default').notNull().default(false),
     tags: jsonb('tags').$type<string[]>().notNull().default([]),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     paymentMethod: text('payment_method').notNull().default('mpesa_daraja'),
     paymentTerms: text('payment_terms'),
     showBillingAddress: boolean('show_billing_address').notNull().default(true),
@@ -7197,7 +7213,7 @@ export const salesQuotes = pgTable(
     showBillingAddress: boolean('show_billing_address').notNull().default(true),
     paymentDetails: text('payment_details'),
     termsAndConditions: text('terms_and_conditions'),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     subtotal: numeric('subtotal', { precision: 14, scale: 2 }).notNull().default('0'),
     taxAmount: numeric('tax_amount', { precision: 14, scale: 2 }).notNull().default('0'),
     discountAmount: numeric('discount_amount', { precision: 14, scale: 2 }).notNull().default('0'),
@@ -9729,7 +9745,7 @@ export const giftCards = pgTable(
     code: text('code').notNull(),
     initialValue: numeric('initial_value', { precision: 14, scale: 2 }).notNull(),
     balance: numeric('balance', { precision: 14, scale: 2 }).notNull(),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     /** What one unit of the card's currency was worth in the books' currency when it was issued ("1" in that currency): the card is carried at it. */
     rate: text('rate').notNull().default('1'),
     status: text('status').$type<'active' | 'blocked'>().notNull().default('active'),
@@ -10732,7 +10748,7 @@ export const providerTransactions = pgTable(
     kind: text('kind').notNull(),
     platformReference: text('platform_reference').notNull(),
     amount: numeric('amount', { precision: 20, scale: 4 }).notNull(),
-    currency: text('currency').notNull().default('KES'),
+    currency: text('currency').notNull(),
     payerMasked: text('payer_masked'),
     payerHash: text('payer_hash'),
     /** The name Safaricom gave for the payer, shown to a cashier choosing which payment is the customer's. Never a phone number. */

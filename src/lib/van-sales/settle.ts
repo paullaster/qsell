@@ -27,7 +27,7 @@ export function decideProblem(f: { dayStatus: string; decided: boolean; value: n
   if (f.dayStatus !== 'reconciling') return 'Shortages are decided while the day is being counted.';
   if (f.decided) return 'That shortage has already been decided.';
   if (f.isRep) return 'The rep whose van it was does not decide its shortages.';
-  if (shortageNeedsApproval(f.value, f.limit) && !f.mayApprove) return `This shortage is worth KES ${String(money(f.value))}, above KES ${String(money(f.limit))}: a manager decides it.`;
+  if (shortageNeedsApproval(f.value, f.limit) && !f.mayApprove) return `This shortage is worth ${String(money(f.value))}, above ${String(money(f.limit))}: a manager decides it.`;
   return null;
 }
 

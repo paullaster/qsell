@@ -656,7 +656,7 @@ export class PricingConfigService {
           validFrom: opts.validFrom?.toISOString() ?? null,
           overrideLock: opts.overrideLock === true,
         },
-        summary: `Change ${changed.toLocaleString('en-KE')} live price${changed === 1 ? '' : 's'} on ${list.code} (${list.name}): ${added} new, largest rise ${round1(largestRise)}%, largest cut ${round1(largestCut)}%. Reason: ${why.code.replace(/_/g, ' ').toLowerCase()}${why.text ? ` — ${why.text}` : ''}.`,
+        summary: `Change ${changed.toLocaleString('en')} live price${changed === 1 ? '' : 's'} on ${list.code} (${list.name}): ${added} new, largest rise ${round1(largestRise)}%, largest cut ${round1(largestCut)}%. Reason: ${why.code.replace(/_/g, ' ').toLowerCase()}${why.text ? ` — ${why.text}` : ''}.`,
       },
       direct,
     );
@@ -718,7 +718,7 @@ export class PricingConfigService {
           reason: why,
           overrideLock: opts.overrideLock === true,
         },
-        summary: `Stop pricing ${open.length.toLocaleString('en-KE')} product${open.length === 1 ? '' : 's'} on ${list.code} (${list.name}); they fall back to other lists or the standard price. Reason: ${why.code.replace(/_/g, ' ').toLowerCase()}${why.text ? ` — ${why.text}` : ''}.`,
+        summary: `Stop pricing ${open.length.toLocaleString('en')} product${open.length === 1 ? '' : 's'} on ${list.code} (${list.name}); they fall back to other lists or the standard price. Reason: ${why.code.replace(/_/g, ' ').toLowerCase()}${why.text ? ` — ${why.text}` : ''}.`,
       },
       direct,
     );

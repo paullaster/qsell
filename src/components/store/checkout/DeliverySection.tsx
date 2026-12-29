@@ -133,7 +133,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
         </div>
       ) : null}
 
-      {leaflet === null ? null : (
+      {leaflet === null || options.centre === null ? null : (
         <div className="space-y-1">
           <MapPicker tileUrl={leaflet.tileUrl} attribution={leaflet.attribution} centre={options.centre} pin={delivery.pin} onPin={delivery.setPin} label="Map. Tap or click to drop your delivery pin, drag the pin to adjust it." />
           <p className="text-xs text-fg-muted">{delivery.pin === null ? 'Tap the map to drop your pin.' : 'Pin placed. Drag it to adjust.'}</p>

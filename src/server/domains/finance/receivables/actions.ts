@@ -1,5 +1,6 @@
 'use server';
 
+import { COMPANY_CURRENCY_MISSING } from '@/server/domains/currencies/base';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { postingPermissions, run } from '../action-runner';
@@ -242,7 +243,8 @@ export async function receiptFormOptionsAction() {
     { surface: 'finance/receipts', action: 'form_options' },
     async (ctx) => {
       const settings = await fin().setup.getSettings(ctx.companyId);
-      return { baseCurrency: settings?.baseCurrency ?? 'KES' };
+      if (settings === null) throw new FinanceError('CURRENCY_NOT_SET_UP', COMPANY_CURRENCY_MISSING);
+      return { baseCurrency: settings.baseCurrency };
     },
   );
 }

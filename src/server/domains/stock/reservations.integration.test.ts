@@ -65,7 +65,7 @@ describe.skipIf(!has(url))('holds on stock per location (database)', () => {
     createOrder = (input) => writer.createOrder(input);
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Holds Test Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     itemTypeId = `it_rs_${randomUUID().slice(0, 8)}`;

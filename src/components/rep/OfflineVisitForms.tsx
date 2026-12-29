@@ -1,8 +1,9 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import type { DocBody, DocLine, DocTender } from '@/lib/van-sales/offline';
 import type { PackVisit, VanPack } from '@/server/domains/van-sales/offline';
 
@@ -29,6 +30,7 @@ function useLines(pack: VanPack, visit: PackVisit, stock: ReadonlyMap<string, nu
 }
 
 function LineInputs({ visit, stock, state }: { visit: PackVisit; stock: ReadonlyMap<string, number>; state: ReturnType<typeof useLines> }) {
+  const kes = useMoney();
   if (state.products.length === 0) return <p className="text-sm text-fg-muted">Nothing on the van has a price for this customer.</p>;
   return (
     <ul className="space-y-2" aria-label="What is on the van">
@@ -44,6 +46,8 @@ function LineInputs({ visit, stock, state }: { visit: PackVisit; stock: Readonly
 
 /** Selling at a customer with no signal: the lines at this customer's prices, paid now (cash with change, M-Pesa or card) or, where allowed, on the customer's account. */
 export function OfflineSellForm({ pack, visit, stock, creditRoom, customer, onWrite, onCancel }: { pack: VanPack; visit: PackVisit; stock: ReadonlyMap<string, number>; creditRoom: number; customer: string; onWrite: (body: DocBody, words: string, total: number) => Promise<void>; onCancel: () => void }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const state = useLines(pack, visit, stock);
   const mayCredit = pack.maySellOnCredit && visit.credit !== null && !visit.blocked;
   const [kind, setKind] = useState<'cash' | 'credit'>('cash');
@@ -87,7 +91,7 @@ export function OfflineSellForm({ pack, visit, stock, creditRoom, customer, onWr
           <div role="group" aria-label="Paid by" className="flex flex-wrap gap-2">
             {pack.methods.map((m) => <button key={m.id} type="button" className={methodId === m.id ? primaryClass : buttonClass} aria-pressed={methodId === m.id} onClick={() => setMethodId(m.id)}>{m.name}</button>)}
           </div>
-          <label className="block text-xs text-fg-muted">Handed over (KES)
+          <label className="block text-xs text-fg-muted">Handed over{currencyNote}
             <input className={inputClass} inputMode="decimal" value={handed} placeholder={String(state.total)} onChange={(e) => setHanded(e.target.value)} aria-label="Amount handed over" />
           </label>
           {method?.requiresReference === true ? (
@@ -110,6 +114,7 @@ export function OfflineSellForm({ pack, visit, stock, creditRoom, customer, onWr
 
 /** Taking an order at a customer with no signal: the lines, at the customer's prices as the phone knows them (the server prices the order when it is sent), and the day it is needed. */
 export function OfflineOrderForm({ pack, visit, customer, onWrite, onCancel }: { pack: VanPack; visit: PackVisit; customer: string; onWrite: (body: DocBody, words: string, total: number) => Promise<void>; onCancel: () => void }) {
+  const kes = useMoney();
   const full = new Map(pack.products.map((p) => [p.id, Number.MAX_SAFE_INTEGER]));
   const state = useLines(pack, visit, full);
   const [neededOn, setNeededOn] = useState('');

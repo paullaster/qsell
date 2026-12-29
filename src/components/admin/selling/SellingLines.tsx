@@ -1,5 +1,6 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import { useState } from 'react';
 import { Package, RotateCcw, Trash2 } from 'lucide-react';
 import { DiscountEditor } from '@/components/admin/cash-sales/till/DiscountEditor';
@@ -9,7 +10,6 @@ import { fieldClass } from '@/components/ui/screen-kit';
 import { lineShown, pricedFor, readTypedPrice, type DocLine, type LineShown, type Priced } from '@/lib/selling/lines';
 import type { LineDiscount } from '@/lib/till/cart';
 
-const money = (amount: number): string => new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', currencyDisplay: 'code' }).format(amount);
 const inputClass = `${fieldClass} h-11 text-right font-mono tabular-nums`;
 const labelClass = 'text-xs font-semibold text-fg-subtle xl:sr-only';
 
@@ -61,6 +61,7 @@ function UnitPrice({ line, unit, onPrice }: { line: DocLine; unit: number | null
 
 /** What stands in the unit price column: a box for someone who may change the price, else the price charged (with what it was, when a discount took it down). */
 function UnitCell({ line, shown, canPrice, onPrice }: { line: DocLine; shown: LineShown; canPrice: boolean; onPrice: (price: number | null) => void }) {
+  const money = useMoney();
   if (line.package !== undefined) return <p className="flex h-11 items-center justify-end font-mono text-sm text-fg-muted">{shown.unit === null ? 'Set by the package' : money(shown.unit)}</p>;
   if (canPrice && line.discount === undefined) return <UnitPrice key={`${line.key}-${String(line.price)}`} line={line} unit={shown.unit} onPrice={onPrice} />;
   return (
@@ -91,6 +92,7 @@ export function SellingLines({ lines, priced, canPrice, canDiscount, onQuantity,
   onDiscount: (key: string, discount: LineDiscount | null) => void;
   onRemove: (key: string) => void;
 }) {
+  const money = useMoney();
   const answers = pricedFor(priced, lines);
   const head = 'xl:bg-surface-sunken xl:px-3 xl:py-2 xl:text-xs xl:font-bold xl:tracking-wider xl:text-fg-subtle xl:uppercase';
   return (

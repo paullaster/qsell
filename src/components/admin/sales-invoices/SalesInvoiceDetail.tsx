@@ -14,8 +14,8 @@ import { Chip, buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import { orderHref } from '@/lib/order-links';
 import { useWhen } from '@/components/business-time';
 
-const moneyIn = (currency: string) => (amount: number): string => new Intl.NumberFormat('en-KE', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
-const count = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 3 });
+const moneyIn = (currency: string) => (amount: number): string => new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
+const count = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 3 });
 
 /** What to say while the invoice is not on screen: it is opening, it could not be read, or it is not there. */
 function whyNotShown(detail: undefined | null | 'failed'): string {

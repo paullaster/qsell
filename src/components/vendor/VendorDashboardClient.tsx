@@ -233,7 +233,7 @@ function ApplicationJourney({ v }: { v: Overview }) {
   );
 }
 
-const approvedOn = (iso: string): string => new Date(iso).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const approvedOn = (iso: string): string => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 interface Tile {
   key: string;

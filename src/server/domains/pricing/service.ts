@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, isNull, lte, or } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   currencies,
@@ -141,13 +142,13 @@ export class PricingService {
     for (const w of weightRows) {
       if (w.dimension in weights) weights[w.dimension as keyof SpecificityWeights] = w.weight;
     }
+    const base = await requireBaseCurrency(this.db, companyId);
     const cur = new Map(
       currencyRows.map((c) => [
         c.code,
-        { rate: Number(c.exchangeRate), decimals: c.decimalDigits, isBase: c.isBaseCurrency },
+        { rate: Number(c.exchangeRate), decimals: c.decimalDigits, isBase: c.code === base },
       ]),
     );
-    const base = currencyRows.find((c) => c.isBaseCurrency)?.code ?? 'KES';
     const snap: Snapshot = {
       at: Date.now(),
       headers: headers.map(toHeader),

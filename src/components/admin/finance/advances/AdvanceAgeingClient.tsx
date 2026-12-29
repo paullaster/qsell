@@ -60,9 +60,9 @@ function View({ first }: { first: Data }) {
       <FigureTiles
         label="Figures for this list"
         tiles={[
-          { key: 'holders', title: 'Held by', body: <span className="text-2xl font-bold tabular-nums">{data.lines.length.toLocaleString('en-KE')}</span> },
+          { key: 'holders', title: 'Held by', body: <span className="text-2xl font-bold tabular-nums">{data.lines.length.toLocaleString('en')}</span> },
           { key: 'left', title: 'Still out', body: <span className="block space-y-0.5">{[...totals].map(([currency, cents]) => <span key={currency} className="block text-sm tabular-nums"><span className="text-lg font-bold">{money((cents / 100).toFixed(2))}</span> <span className="text-fg-muted">{currency}</span></span>)}</span> },
-          { key: 'old', title: 'Over 90 days', body: <span className="text-2xl font-bold tabular-nums">{older.toLocaleString('en-KE')}</span> },
+          { key: 'old', title: 'Over 90 days', body: <span className="text-2xl font-bold tabular-nums">{older.toLocaleString('en')}</span> },
         ]}
       />
       <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface-raised p-4">

@@ -75,13 +75,13 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
     schema = await import('@/server/db/drizzle/schema');
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await c.finance.setup.applyTemplate({ companyId, actor, origin: { surface: 'test', action: 'setup' } }, 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate({ companyId, actor, origin: { surface: 'test', action: 'setup' } }, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_uv_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Unverified Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const [daraja] = await db.insert(schema.paymentProviderConfigs).values({ companyId, providerCode: 'mpesa_daraja', displayName: `M-Pesa ${randomUUID().slice(0, 6)}`, isEnabled: true, apiBaseUrl: 'https://daraja.invalid', environment: 'sandbox' } as never).returning({ id: schema.paymentProviderConfigs.id });
@@ -120,7 +120,7 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
     const product = await tea();
     expect(await sell(person, product, 'SHORT')).toMatchObject({ ok: false, error: words(/ten letters/) });
     const came = code();
-    await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: came, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date() } as never);
+    await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: came, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date() } as never);
     expect(await sell(person, product, came)).toMatchObject({ ok: false, error: words(/has come in/) });
   });
 
@@ -167,7 +167,7 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
     const done = await sell(person, product, ref);
     expect(done.ok).toBe(true);
     // The announcement arrives after the sale (the cashier's check ran before it), and the statement carries the code.
-    const [tx] = await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: ref, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date(), verifiedBy: 'test' } as never).returning();
+    const [tx] = await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: ref, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date(), verifiedBy: 'test' } as never).returning();
     await statement([{ reference: ref, amount: '200.0000' }]);
     const out = await c.unverifiedMpesa.settle(ctx(), bankId);
     expect(out.verified).toBeGreaterThanOrEqual(1);
@@ -184,7 +184,7 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
     const product = await tea();
     const ref = code();
     expect((await sell(person, product, ref)).ok).toBe(true);
-    await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: ref, amount: '200.0000', shortcode: SHORTCODE, state: 'consumed', consumedType: 'customer_receipt', consumedId: randomUUID(), consumedAt: new Date(), occurredAt: new Date() } as never);
+    await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: ref, amount: '200.0000', shortcode: SHORTCODE, state: 'consumed', consumedType: 'customer_receipt', consumedId: randomUUID(), consumedAt: new Date(), occurredAt: new Date() } as never);
     await statement([{ reference: ref, amount: '200.0000' }]);
     await c.unverifiedMpesa.settle(ctx(), bankId);
     expect(await unverifiedOf(ref)).toMatchObject({ state: 'debited' });
@@ -231,7 +231,7 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
       const shiftId = await shiftFor(person);
       const product = await tea();
       const known = code();
-      await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: known, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', payerName: 'Jane Wanjiru', occurredAt: new Date() } as never);
+      await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: known, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', payerName: 'Jane Wanjiru', occurredAt: new Date() } as never);
       expect((await offlineSale(person, product, known)).ok).toBe(true);
       expect(await unverifiedOf(known)).toBeUndefined();
       const [counted] = await db.select().from(schema.providerTransactions).where(eq(schema.providerTransactions.platformReference, known));
@@ -281,7 +281,7 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
       expect(await refused(receipt(methodId, 'SHORT'))).toEqual(words(/ten letters and numbers/));
 
       const known = code();
-      await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: known, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', payerName: 'Jane Wanjiru', occurredAt: new Date() } as never);
+      await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: known, amount: '200.0000', shortcode: SHORTCODE, state: 'verified', payerName: 'Jane Wanjiru', occurredAt: new Date() } as never);
       const made = await receipt(methodId, known);
       expect(made.number).toBeTruthy();
       const [counted] = await db.select().from(schema.providerTransactions).where(eq(schema.providerTransactions.platformReference, known));
@@ -290,11 +290,11 @@ describe.skipIf(url === undefined || url === '')('unverified M-Pesa and staff de
       expect(await refused(receipt(methodId, known))).not.toBeNull();
       // A payment of another amount does not stand for it.
       const other = code();
-      await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: other, amount: '150.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date() } as never);
+      await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: other, amount: '150.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date() } as never);
       expect(await refused(receipt(methodId, other))).toEqual(words(/less than the amount/));
       // A payment of more than the amount typed is received in full: the receipt is for what was paid.
       const more = code();
-      await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: more, amount: '320.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date() } as never);
+      await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId, kind: 'c2b', platformReference: more, amount: '320.0000', shortcode: SHORTCODE, state: 'verified', occurredAt: new Date() } as never);
       const big = await receipt(methodId, more);
       const [row] = await db.select().from(schema.customerReceipts).where(eq(schema.customerReceipts.id, big.id));
       expect(row?.amount).toBe('320.00');

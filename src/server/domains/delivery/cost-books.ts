@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { COMPANY_CURRENCY_MISSING } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { bankAccounts, bankLedgerEntries, deliveryCostPostings, deliveryCosts, deliveryPayPayoutItems, deliveryPayPayouts, deliveryPaySettings, deliveryRiders, financeSettings, glAccounts, paymentMethods } from '@/server/db/drizzle/schema';
 import { PAYS_RIDERS, costPostingLines, isPayoutMethodKind, money, payoutPostingLines, payoutProblem, retryAfterSeconds } from '@/lib/delivery-cost';
@@ -225,7 +226,8 @@ export class DeliveryCostBooks {
         if (!method.enabled || !isPayoutMethodKind(method.kind)) return fail('bad_input', 'Choose a payment method that is switched on and pays in cash, M-Pesa or through the bank.');
         const [bank] = await tx.select({ code: bankAccounts.code, currency: bankAccounts.currency, blocked: bankAccounts.blocked }).from(bankAccounts).where(eq(bankAccounts.id, method.bank));
         const [fin] = await tx.select({ base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, actor.companyId));
-        const base = fin?.base ?? 'KES';
+        const base = fin?.base;
+        if (base === undefined) return fail('not_allowed', COMPANY_CURRENCY_MISSING);
         if (bank === undefined || bank.blocked) return fail('not_allowed', 'The account that method pays from is not available.');
         if (bank.currency.toUpperCase() !== base.toUpperCase()) return fail('not_allowed', `Pay is in ${base}; that method pays from a ${bank.currency} account.`);
 

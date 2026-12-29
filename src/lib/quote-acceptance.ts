@@ -75,7 +75,7 @@ export interface AcceptanceNotice {
   push: { title: string; body: string; url: string; tag: string };
 }
 
-const money = (currency: string, total: string): string => `${currency} ${Number(total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (currency: string, total: string): string => `${currency} ${Number(total).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** What happened, and what the staff member is to do, in one sentence each. */
 export function acceptanceSentences(f: AcceptanceFacts): { what: string; next: string } {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import Image from 'next/image';
 import { providerOperationLogAction, requestPayoutAction, runProviderOperationAction, saveProviderSettingsAction } from '@/server/domains/payments/activity-actions';
@@ -47,6 +48,7 @@ export function DarajaPanel({ setup, provider: p, daraja: d, onChanged }: { setu
 const pick = (list: readonly Choice[], id: string): Choice => ({ id, label: labelOf(list, id) ?? id });
 
 function DarajaSettingsForm({ providerId, daraja: d, canEdit, onChanged }: { providerId: string; daraja: Daraja; canEdit: boolean; onChanged: (text?: string) => void }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -113,7 +115,7 @@ function DarajaSettingsForm({ providerId, daraja: d, canEdit, onChanged }: { pro
             </li>
           ))}
         </ul>
-        <Field id={`${uid}-dpl`} label="Most that may be paid out in any 24 hours (KES)" hint="Counts everything requested, approved and sent. Empty = no cap."><input id={`${uid}-dpl`} inputMode="decimal" value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} className={fieldClass} disabled={!canEdit} /></Field>
+        <Field id={`${uid}-dpl`} label={`Most that may be paid out in any 24 hours${currencyNote}`} hint="Counts everything requested, approved and sent. Empty = no cap."><input id={`${uid}-dpl`} inputMode="decimal" value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} className={fieldClass} disabled={!canEdit} /></Field>
       </fieldset>
       {canEdit ? <button type="submit" className={primaryClass} disabled={busy}>Save M-Pesa settings</button> : null}
     </form>

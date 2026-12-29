@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useMemo, useState } from 'react';
 import { Gift, LayoutGrid, Package } from 'lucide-react';
 import { sellingCatalogueAction } from '@/server/domains/selling/catalogue-actions';
@@ -43,6 +44,7 @@ export function SellingEntry({
   onEntries: (batch: EntryBatch) => void;
   onPackage: () => void;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const [catalogue, setCatalogue] = useState<SellingCatalogue | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -85,7 +87,7 @@ export function SellingEntry({
       {failed === null ? (
         <QuickAdd
           index={index}
-          currency="KES"
+          currency={companyCurrency}
           destination={`this ${noun}`}
           countHere={() => 0}
           quantityHere={held}
@@ -137,7 +139,7 @@ export function SellingEntry({
           allowPrice={canPrice}
           allowDiscount={canDiscount}
           index={index}
-          currency="KES"
+          currency={companyCurrency}
           destination={`this ${noun}`}
           priceHint="Leave the price empty to use the customer's price. A price you type is kept on the line."
           quantityHere={held}

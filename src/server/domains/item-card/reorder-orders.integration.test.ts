@@ -72,7 +72,7 @@ describe.skipIf(!has(url))('draft orders from the reorder list (database)', () =
     companyId = (await c.companySettings.ensureSeeded()).id;
     ctx = { companyId, actor: { type: 'user', id: 'buyer-1' }, origin: { surface: 'test', action: 'run' } };
     service = new ReorderOrderService(db, replenishment, async (fctx, header, lines) => await c.purchaseOrders.saveDraft(fctx, null, header, lines, false));
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Reorder Orders Co');
     itemTypeId = `it_ro_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });

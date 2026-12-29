@@ -1,5 +1,6 @@
 'use client';
 
+import { useKraEnabled, useTaxAuthority, useTaxNumberLabel } from '@/components/tax-authority';
 import { useEffect, useId, useState } from 'react';
 import { profilesPageAction } from '@/server/domains/customers/manage-actions';
 import { defaultCreditProfile, profileChoice } from '@/lib/customer-card';
@@ -30,6 +31,9 @@ const applyProfile = (prev: CustomerForm, c: Choice): CustomerForm => ({
 
 /** The quick form for a new customer: the details the pickers need, with the full card left to the customers screen. */
 export function CustomerCreateForm({ onSaved, onCancel }: Props) {
+  const authority = useTaxAuthority();
+  const kra = useKraEnabled();
+  const taxLabel = useTaxNumberLabel();
   const uid = useId();
   const [form, setForm] = useState<CustomerForm>(emptyCustomerForm);
   const [busy, setBusy] = useState(false);
@@ -67,7 +71,7 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
       onSaved(made);
       return;
     }
-    const checked = newCustomerPayload(form);
+    const checked = newCustomerPayload(form, authority?.code ?? null);
     if (!checked.ok) {
       setError(checked.error);
       return;
@@ -123,13 +127,15 @@ export function CustomerCreateForm({ onSaved, onCancel }: Props) {
           </Field>
         </div>
       ) : null}
-      <Field id={`${uid}-pin`} label="Buyer KRA PIN" hint="Needed on tax invoices for businesses.">
-        <input id={`${uid}-pin`} value={form.buyerKraPin} onChange={(e) => set('buyerKraPin', e.target.value)} placeholder="A123456789Z" className={`${fieldClass} font-mono uppercase`} autoComplete="off" />
+      <Field id={`${uid}-pin`} label={`Buyer ${taxLabel}`} hint="Needed on tax invoices for businesses.">
+        <input id={`${uid}-pin`} value={form.buyerKraPin} onChange={(e) => set('buyerKraPin', e.target.value)} placeholder={authority?.taxNumberExample ?? ""} className={`${fieldClass} font-mono uppercase`} autoComplete="off" />
       </Field>
-      <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
-        <input type="checkbox" className="h-5 w-5" checked={form.transmitInvoicesToKra} onChange={(e) => set('transmitInvoicesToKra', e.target.checked)} />
-        Send this customer’s invoices to KRA
-      </label>
+      {kra ? (
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
+          <input type="checkbox" className="h-5 w-5" checked={form.transmitInvoicesToKra} onChange={(e) => set('transmitInvoicesToKra', e.target.checked)} />
+          Send this customer’s invoices to KRA
+        </label>
+      ) : null}
       <Field id={`${uid}-notes`} label="Notes">
         <input id={`${uid}-notes`} value={form.notes} onChange={(e) => set('notes', e.target.value)} className={fieldClass} />
       </Field>

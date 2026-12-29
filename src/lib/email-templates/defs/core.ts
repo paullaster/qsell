@@ -113,7 +113,7 @@ export const SHOP_TEMPLATES = [
     domain: 'shop',
     name: 'An order was paid',
     when: 'To your team when a web shop order is paid. Who is told is set under Email, Routing.',
-    variables: [v('customerName', 'The customer’s name', 'Wanjiku Mwangi'), ORDER, v('total', 'The order total', 'KES 4,250.00')],
+    variables: [v('customerName', 'The customer’s name', 'Wanjiku Mwangi'), ORDER, v('total', 'The order total', '4,250.00')],
     adds: 'The customer’s contact details, how it was paid, each item and the total.',
     defaults: {
       subject: 'Order {{orderNumber}} is paid ({{total}})',
@@ -150,7 +150,7 @@ export const QUOTE_TEMPLATES = [
     when: 'To the customer when staff send a quote from Sales Quotes.',
     variables: [
       v('quoteNumber', 'The quote number', 'QT-000045'),
-      v('currency', 'The currency', 'KES'),
+      v('currency', 'The currency', 'the currency'),
       v('total', 'The quote total', '12,400.00'),
       v('validUntil', 'The date the quote is valid until, empty when none', '30 December 2026'),
       v('notes', 'The note written on the quote for the customer, empty when none', 'Delivery is free within Nairobi.'),
@@ -173,7 +173,7 @@ export const QUOTE_TEMPLATES = [
     variables: [
       v('proformaNumber', 'The proforma invoice number', 'PRO-26-0000000012'),
       v('quoteNumber', 'The number of the quote it was made from, empty for a proforma invoice raised on its own', 'QT-000045'),
-      v('currency', 'The currency', 'KES'),
+      v('currency', 'The currency', 'the currency'),
       v('total', 'The amount to pay', '12,400.00'),
       v('validUntil', 'The date it stands until, empty when none', '30 December 2026'),
       v('contacts', 'The business emails shown on the document, empty when none', 'sales@example.co.ke'),
@@ -195,7 +195,7 @@ export const QUOTE_TEMPLATES = [
       v('customerName', 'The customer’s name', 'Wanjiku Mwangi'),
       v('quoteNumber', 'The quote number', 'QT-000045'),
       v('needsAction', 'Has something in it when someone has to act on the acceptance', 'yes'),
-      v('what', 'What happened, in a sentence or two', 'Wanjiku Mwangi accepted quotation QT-000045 for KES 12,400.00. It became sales order SO-000081.'),
+      v('what', 'What happened, in a sentence or two', 'Wanjiku Mwangi accepted quotation QT-000045 for 12,400.00. It became sales order SO-000081.'),
       v('next', 'What the person should do next', 'Nothing is needed unless you want to change it.'),
       v('link', 'The link to the quote, empty when the site address is not known', 'https://shop.example/admin/quotes'),
     ],
@@ -254,7 +254,7 @@ export const INVOICE_TEMPLATES = [
       v('subjectKind', 'The document’s name for the subject line', 'Tax Invoice'),
       v('documentTitle', 'The document’s title', 'Tax Invoice'),
       v('invoiceNumber', 'The document number', 'INV-000123'),
-      v('total', 'The document total with its currency', 'KES 4,250.00'),
+      v('total', 'The document total with its currency', '4,250.00'),
     ],
     adds: 'Your business details, a table of the items and totals, where it ships, how to pay, the footer set under Selling documents, and the invoice as a PDF attachment.',
     defaults: {

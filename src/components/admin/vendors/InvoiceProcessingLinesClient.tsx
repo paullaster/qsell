@@ -29,8 +29,8 @@ const headCell = 'border-b border-line bg-surface-sunken px-2 py-2.5 text-xs fon
 const cell = 'border-b border-line px-2 py-2 align-top';
 const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
 const TONE = { blocked: 'text-red-600 dark:text-red-400', note: 'text-fg-muted' } as const;
-const figure = (v: string): string => (v === '' ? v : Number(v).toLocaleString('en-KE'));
-const money = (v: string): string => Number(v).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const figure = (v: string): string => (v === '' ? v : Number(v).toLocaleString('en'));
+const money = (v: string): string => Number(v).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The lines of a supplier invoice as staff work on them: read a page at a time, the linked goods typed or filled in by one step, the check shown on the line. */
 export function InvoiceProcessingLinesClient({ ctx }: { ctx: ProcessingContext }) {

@@ -90,7 +90,7 @@ export class BankAccountService {
       throw new FinanceError('CODE_INVALID', 'The code uses capital letters, digits, "-" or "_" (up to 20).');
     }
     if (!KINDS.includes(input.kind)) throw new FinanceError('INVALID', 'Unknown kind of account.');
-    if (!/^[A-Z]{3}$/.test(input.currency)) throw new FinanceError('CURRENCY_INVALID', 'The currency is a 3-letter code such as KES.');
+    if (!/^[A-Z]{3}$/.test(input.currency)) throw new FinanceError('CURRENCY_INVALID', 'The currency is a 3-letter code.');
   }
 
   async create(ctx: FinanceContext, input: BankAccountInput): Promise<BankAccountRow> {

@@ -14,7 +14,7 @@ type Answer = Extract<Awaited<ReturnType<typeof quoteDeliveryAction>>, { ok: tru
 type Charge = Extract<Answer, { ok: true }>;
 type Refusal = Extract<Answer, { ok: false }>;
 
-const money = (currency: string, n: number): string => `${currency} ${n.toLocaleString('en-KE', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const money = (currency: string, n: number): string => `${currency} ${n.toLocaleString('en', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /** Asks the server what a delivery would cost, with the same rules an order uses, and shows how it was worked out. Nothing is saved. */
 export function ChargeSimulator() {

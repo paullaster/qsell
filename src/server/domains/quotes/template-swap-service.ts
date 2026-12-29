@@ -202,7 +202,7 @@ export class TemplateSwapService {
           city: customer.city ?? '',
           countyOrState: customer.countyOrState ?? '',
           postalCode: customer.postalCode ?? '',
-          country: customer.country ?? 'Kenya',
+          country: customer.country ?? '',
         }
       : {};
     const hasCustomer = form !== undefined && (form.customerName !== '' || form.customerId != null);

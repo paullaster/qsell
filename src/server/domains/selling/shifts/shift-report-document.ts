@@ -1,4 +1,5 @@
 import { whenOrBlank } from '@/lib/business-time-format';
+import { moneyWords } from '@/lib/money-words';
 import type { CompanyProfile } from '@/server/ports/communications';
 import type { ShiftReport } from './shift-service';
 
@@ -20,11 +21,11 @@ export interface ShiftReportDocument {
   printedOn: string;
 }
 
-export const kes = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const signed = (amount: number): string => `${amount > 0 ? '+' : ''}${kes(amount)}`;
 
 /** The report as a document to print: the same figures the screen shows, written once. Pure: the zone and the time of printing are given. */
-export function buildShiftReportDocument(report: ShiftReport, company: CompanyProfile, timeZone: string, now: Date): ShiftReportDocument {
+export function buildShiftReportDocument(report: ShiftReport, company: CompanyProfile, timeZone: string, now: Date, currency: string | null): ShiftReportDocument {
+  const kes = (amount: number): string => moneyWords(amount, currency);
+  const signed = (amount: number): string => `${amount > 0 ? '+' : ''}${kes(amount)}`;
   const open = report.status !== 'closed';
   const cash: ShiftReportDocument['cash'] = [
     { label: 'Opening float', value: kes(report.openingFloat), strong: false },
@@ -55,7 +56,7 @@ export function buildShiftReportDocument(report: ShiftReport, company: CompanyPr
     meta,
     cash,
     other,
-    counted: report.closingCounted.map((c) => ({ label: `${c.value.toLocaleString('en-KE')} x ${String(c.count)}`, value: kes(c.value * c.count) })),
+    counted: report.closingCounted.map((c) => ({ label: `${c.value.toLocaleString('en')} x ${String(c.count)}`, value: kes(c.value * c.count) })),
     movements: report.movements.map((m) => ({ kind: m.kind === 'paid_in' ? 'In' : 'Out', amount: kes(m.amount), reason: m.reason, by: m.by, at: whenOrBlank(m.at, timeZone) })),
     note: report.varianceReason === null ? null : `Reason for the difference: ${report.varianceReason}`,
     printedOn: whenOrBlank(now, timeZone),

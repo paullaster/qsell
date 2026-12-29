@@ -2,6 +2,7 @@
  * Rep commission (docs/architecture/van-sales.md §8), apart from the database: the rule a rep is paid by, what one closed day earns, and the
  * statement of a rep's days. Pure: the day's figures and the rules are passed in.
  */
+import { moneyWords } from '@/lib/money-words';
 import { isRecord } from '@/lib/values';
 
 export const COMMISSION_METHODS = ['percent', 'per_unit'] as const;
@@ -99,10 +100,10 @@ export function readRule(raw: unknown): RuleRead {
 }
 
 /** The rule in a sentence, for the list of rules and the statement. */
-export function ruleWords(rule: CommissionRule): string {
-  const base = rule.method === 'percent' ? `${String(rule.rate)}% of sales` : `KES ${String(rule.rate)} for each unit sold`;
+export function ruleWords(rule: CommissionRule, currency: string | null): string {
+  const base = rule.method === 'percent' ? `${String(rule.rate)}% of sales` : `${moneyWords(rule.rate, currency)} for each unit sold`;
   if (rule.bonusStrikeRate === null || rule.bonusAmount === null) return base;
-  return `${base}, and KES ${String(rule.bonusAmount)} on a day with a strike rate of ${String(rule.bonusStrikeRate)}% or more`;
+  return `${base}, and ${moneyWords(rule.bonusAmount, currency)} on a day with a strike rate of ${String(rule.bonusStrikeRate)}% or more`;
 }
 
 /** One line of a statement, as read from a stored commission. */
@@ -162,9 +163,9 @@ export const MAX_STEP_LINES = 500;
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
 /** What working commission out did, in a sentence or two. */
-export function workWords(r: { worked: number; amount: number; withoutRule: number; alreadyDone: number; truncated: boolean }): string {
+export function workWords(r: { worked: number; amount: number; withoutRule: number; alreadyDone: number; truncated: boolean }, currency: string | null): string {
   const parts: string[] = [];
-  parts.push(r.worked === 0 ? 'Nothing new to work out.' : `Worked out ${plural(r.worked, 'day', 'days')}, KES ${r.amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} in all.`);
+  parts.push(r.worked === 0 ? 'Nothing new to work out.' : `Worked out ${plural(r.worked, 'day', 'days')}, ${moneyWords(r.amount, currency)} in all.`);
   if (r.withoutRule > 0) parts.push(`${plural(r.withoutRule, 'day has', 'days have')} no rule to pay by yet, so ${r.withoutRule === 1 ? 'it was' : 'they were'} left.`);
   if (r.truncated) parts.push('The period had more days than one run reads. Run the rest with a shorter period.');
   return parts.join(' ');

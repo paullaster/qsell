@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { bankAccounts, bankLedgerEntries, glAccounts, paymentMethods, staffAccounts, staffLedgerEntries, staffPostingGroups, users, type StaffEntryKind } from '@/server/db/drizzle/schema';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -137,6 +138,7 @@ export class StaffDebtorService {
     const group = await this.groupOf(ctx.companyId, input.userId, tx);
     const [method] = await tx.select({ glAccountId: paymentMethods.glAccountId, bankAccountId: paymentMethods.balancingBankAccountId }).from(paymentMethods).where(eq(paymentMethods.id, input.methodId)).limit(1);
     if (method === undefined) throw new FinanceError('NO_METHOD', 'The way of paying has no account to take the money from.');
+    const base = await requireBaseCurrency(tx, ctx.companyId);
     const [account] = await tx.select({ currency: bankAccounts.currency }).from(bankAccounts).where(eq(bankAccounts.id, method.bankAccountId)).limit(1);
     const today = businessDate(new Date());
     const entryId = crypto.randomUUID();
@@ -148,7 +150,7 @@ export class StaffDebtorService {
       documentType: 'staff_debt',
       documentNo: input.documentNo,
       description: input.description.slice(0, 200),
-      currency: account?.currency ?? 'KES',
+      currency: account?.currency ?? base,
       rate: '1',
       rateSource: 'base',
       lines: [
@@ -161,7 +163,7 @@ export class StaffDebtorService {
       postedBy: 'engine',
     };
     const registerId = (await this.engine.post(req, ENGINE, tx)).registerId;
-    await tx.insert(bankLedgerEntries).values({ companyId: ctx.companyId, bankAccountId: method.bankAccountId, glAccountId: method.glAccountId, postingDate: today, documentType: 'staff_debt', documentNo: input.documentNo, description: input.description.slice(0, 300), amount: `-${amount}`, currency: account?.currency ?? 'KES', registerId, createdBy: ctx.actor.id });
+    await tx.insert(bankLedgerEntries).values({ companyId: ctx.companyId, bankAccountId: method.bankAccountId, glAccountId: method.glAccountId, postingDate: today, documentType: 'staff_debt', documentNo: input.documentNo, description: input.description.slice(0, 300), amount: `-${amount}`, currency: account?.currency ?? base, registerId, createdBy: ctx.actor.id });
     await tx.insert(staffLedgerEntries).values({ companyId: ctx.companyId, id: entryId, userId: input.userId, postingGroupId: group.id, kind: input.kind, amount, description: input.description, postingDate: today, sourceType: input.sourceType, sourceId: input.sourceId, registerId, createdBy: ctx.actor.id ?? ctx.actor.type });
     return { entryId, registerId };
   }
@@ -176,7 +178,8 @@ export class StaffDebtorService {
       const group = await this.groupOf(ctx.companyId, input.userId, tx);
       const [method] = await tx.select({ glAccountId: paymentMethods.glAccountId, bankAccountId: paymentMethods.balancingBankAccountId, enabled: paymentMethods.enabled }).from(paymentMethods).where(and(eq(paymentMethods.id, input.methodId), eq(paymentMethods.companyId, ctx.companyId))).limit(1);
       if (method?.enabled !== true) throw new FinanceError('NO_METHOD', 'That way of paying is not available.');
-      const [account] = await tx.select({ currency: bankAccounts.currency }).from(bankAccounts).where(eq(bankAccounts.id, method.bankAccountId)).limit(1);
+      const base = await requireBaseCurrency(tx, ctx.companyId);
+    const [account] = await tx.select({ currency: bankAccounts.currency }).from(bankAccounts).where(eq(bankAccounts.id, method.bankAccountId)).limit(1);
       const today = businessDate(new Date());
       const entryId = crypto.randomUUID();
       const amount = fromCents(cents);
@@ -190,7 +193,7 @@ export class StaffDebtorService {
             documentType: 'staff_repayment',
             documentNo: entryId.slice(0, 8).toUpperCase(),
             description: note,
-            currency: account?.currency ?? 'KES',
+            currency: account?.currency ?? base,
             rate: '1',
             rateSource: 'base',
             lines: [
@@ -206,7 +209,7 @@ export class StaffDebtorService {
           tx,
         )
       ).registerId;
-      await tx.insert(bankLedgerEntries).values({ companyId: ctx.companyId, bankAccountId: method.bankAccountId, glAccountId: method.glAccountId, postingDate: today, documentType: 'staff_repayment', documentNo: entryId.slice(0, 8).toUpperCase(), description: note, amount, currency: account?.currency ?? 'KES', registerId, createdBy: ctx.actor.id });
+      await tx.insert(bankLedgerEntries).values({ companyId: ctx.companyId, bankAccountId: method.bankAccountId, glAccountId: method.glAccountId, postingDate: today, documentType: 'staff_repayment', documentNo: entryId.slice(0, 8).toUpperCase(), description: note, amount, currency: account?.currency ?? base, registerId, createdBy: ctx.actor.id });
       await tx.insert(staffLedgerEntries).values({ id: entryId, companyId: ctx.companyId, userId: input.userId, postingGroupId: group.id, kind: 'repayment', amount: `-${amount}`, description: note, postingDate: today, sourceType: 'staff_repayment', sourceId: entryId, registerId, createdBy: ctx.actor.id ?? ctx.actor.type });
       return { entryId };
     });

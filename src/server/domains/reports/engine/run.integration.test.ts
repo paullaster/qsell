@@ -74,7 +74,7 @@ describe.skipIf(!has(url))('report runner: business overview (database)', () => 
     const companyId = (await container.companySettings.ensureSeeded()).id;
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     const [branch] = await db
       .insert(schema.branches)
@@ -98,7 +98,7 @@ describe.skipIf(!has(url))('report runner: business overview (database)', () => 
     noBranchUserId = await mkUser(null);
 
     const orderId = `ord_${randomUUID()}`;
-    await db.insert(schema.orders).values({
+    await db.insert(schema.orders).values({ currency: 'KES',
       tradeCustomerId: await testCustomerId(db),
       id: orderId,
       orderNumber: `RUN-${randomUUID().slice(0, 12)}`,

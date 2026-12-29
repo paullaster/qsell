@@ -1,5 +1,6 @@
 'use client';
 
+import type { FinanceLink } from '@/server/domains/currencies/service';
 import type { ordersPageAction } from '@/server/domains/orders/actions';
 import React, { Suspense, useState, use } from 'react';
 import {
@@ -60,6 +61,7 @@ interface AdminViewProps {
   categoriesPromise: Promise<Category[]>;
   taxesPromise: Promise<TaxCategory[]>;
   currenciesPromise: Promise<CurrencyConfig[]>;
+  currencyLinkPromise: Promise<FinanceLink>;
   gatewaysPromise: Promise<PaymentGatewayConfig[]>;
   ordersPromise: ReturnType<typeof ordersPageAction>;
   transactionsPromise: Promise<TransactionRecord[]>;
@@ -74,6 +76,7 @@ export function AdminView({
   categoriesPromise,
   taxesPromise,
   currenciesPromise,
+  currencyLinkPromise,
   gatewaysPromise,
   ordersPromise,
   transactionsPromise,
@@ -200,7 +203,7 @@ export function AdminView({
 
       {activeTab === 'currencies' && (
         <Suspense fallback={<SkeletonTable />}>
-          <AdminCurrencies currenciesPromise={currenciesPromise} onRefreshAll={onRefreshAll} />
+          <AdminCurrencies currenciesPromise={currenciesPromise} linkPromise={currencyLinkPromise} onRefreshAll={onRefreshAll} />
         </Suspense>
       )}
 

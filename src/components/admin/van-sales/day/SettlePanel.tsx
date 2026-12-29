@@ -1,10 +1,11 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { closeDayAction, closeVanTillAction, decideShortageAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import type { ShortageView } from '@/server/domains/van-sales/settle';
 import { Chip, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { RULE_WORDS } from '@/lib/van-sales/settle';
 import { WhyPanel } from '../WhyPanel';
 import type { DayCall } from './call';
@@ -35,6 +36,7 @@ export function SettlePanel({ screen, run }: { screen: DayScreen; run: DayCall }
 }
 
 function ShortageRow({ shortage: s, screen, run }: { shortage: ShortageView; screen: DayScreen; run: DayCall }) {
+  const kes = useMoney();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const dayId = screen.detail.day.id;
@@ -62,6 +64,8 @@ function ShortageRow({ shortage: s, screen, run }: { shortage: ShortageView; scr
 }
 
 function TillSection({ screen, run }: { screen: DayScreen; run: DayCall }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const [counted, setCounted] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,7 +88,7 @@ function TillSection({ screen, run }: { screen: DayScreen; run: DayCall }) {
       {till.status === 'closing' ? <p className="text-sm text-fg-muted">The close is waiting for approval.</p> : null}
       {mayClose ? (
         <form aria-label="Count the till" className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <label className="block text-xs text-fg-muted">Cash counted in the till (KES)
+          <label className="block text-xs text-fg-muted">Cash counted in the till{currencyNote}
             <input className={inputClass} inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} aria-label="Cash counted in the till" />
           </label>
           <label className="block text-xs text-fg-muted">Reason, if the count differs from what the till should hold (optional)

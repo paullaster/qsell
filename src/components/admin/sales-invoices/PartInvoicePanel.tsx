@@ -7,7 +7,7 @@ import type { PlannedBilling } from '@/server/domains/selling/domain/partial-bil
 import { Chip, buttonClass, cardClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 
-const money = (currency: string, amount: number): string => `${currency} ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (currency: string, amount: number): string => `${currency} ${amount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Invoicing part of an order: what is ordered, invoiced and left on each line, the part invoices already made, and (when the company

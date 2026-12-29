@@ -1,4 +1,5 @@
 import { cartonWeightWay } from './shop-units';
+import { baseCurrencyOf, COMPANY_CURRENCY_MISSING } from '@/server/domains/currencies/base';
 import { cartonLineWeightKg } from '@/lib/unit-prices';
 import { isOfferedIn, notOfferedRefusal, offerTypeOfModule } from '@/lib/offered-in';
 import { packageAsLineRefusal, packageOnlyRefusal } from '@/lib/package-only';
@@ -166,7 +167,8 @@ export const OrderWriteService = {
     orderNumber?: string;
     /** The date the order is for (`YYYY-MM-DD`) when it has no delivery slot (a staff order, a collection): package rules of notice, days and daily limits count against it. */
     fulfilmentDate?: string;
-    currency: 'KES' | 'USD';
+    /** Left out, the order is in the company's currency (rule 29). */
+    currency?: string;
     paymentMethod: PaymentProvider;
     /**
      * The invoicing module this sale belongs to. Defaults to the store. A sale on account is
@@ -222,7 +224,10 @@ export const OrderWriteService = {
     // A shopper may leave the email out; whatever is given is checked here, not trusted from the browser.
     const contact = readOptionalEmail(raw.customerEmail);
     if (!contact.ok) return { success: false, error: contact.error, code: 'invalid_input' };
-    const params = { ...raw, customerEmail: contact.email };
+    const company = await getContainer().companySettings.ensureSeeded();
+    const currency = has(raw.currency) ? raw.currency.trim().toUpperCase() : await baseCurrencyOf(getContainer().db, company.id);
+    if (currency === null) return { success: false, error: COMPANY_CURRENCY_MISSING, code: 'other' };
+    const params = { ...raw, customerEmail: contact.email, currency };
     // A credit account is charged only for a buyer who has proven who they are (the shop passes `false` for anyone not signed in as
     // that customer; staff and other trusted callers leave it out).
     if (params.paymentMethod === 'on_account' && params.identityVerified === false) {
@@ -820,7 +825,7 @@ export const OrderWriteService = {
     const orderAddress =
       delivered?.pickup === undefined
         ? params.shippingAddress
-        : { street: `Collect at ${delivered.pickup.name}${delivered.pickup.street === null || delivered.pickup.street.trim() === '' ? '' : `, ${delivered.pickup.street.trim()}`}`, city: orElse(delivered.pickup.city?.trim(), delivered.pickup.name), countyOrState: delivered.pickup.county?.trim() ?? '', country: orElse(params.shippingAddress.country, 'Kenya') };
+        : { street: `Collect at ${delivered.pickup.name}${delivered.pickup.street === null || delivered.pickup.street.trim() === '' ? '' : `, ${delivered.pickup.street.trim()}`}`, city: orElse(delivered.pickup.city?.trim(), delivered.pickup.name), countyOrState: delivered.pickup.county?.trim() ?? '', country: orElse(params.shippingAddress.country, '') };
     // A delivered order is charged what the quote said; any other keeps the shipping its caller worked out.
     const shippingFee = delivered?.quote.split.net ?? goodsTotals.shippingFee;
     // Tax on the charge joins the order's tax, so the books, the invoice and the total all agree.

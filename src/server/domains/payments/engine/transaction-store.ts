@@ -9,7 +9,7 @@ export interface ClaimInput {
   kind: string;
   platformReference: string;
   amount: string;
-  currency?: string;
+  currency: string;
   payerMasked?: string | null;
   payerHash?: string | null;
   payerName?: string | null;
@@ -36,7 +36,7 @@ export class ProviderTransactionStore {
         kind: input.kind,
         platformReference: input.platformReference,
         amount: input.amount,
-        currency: input.currency ?? 'KES',
+        currency: input.currency,
         payerMasked: input.payerMasked ?? null,
         payerHash: input.payerHash ?? null,
         payerName: input.payerName ?? null,

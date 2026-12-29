@@ -21,7 +21,7 @@ describe('paying a counter sale', () => {
     expect(planTenders(1450, [mpesa(1450)])).toMatchObject({ ok: true, changeDue: 0 });
     expect(planTenders(1450, [card(1450)])).toMatchObject({ ok: true, changeDue: 0 });
     expect(planTenders(1450, [mpesa(1500)])).toEqual({ ok: false, error: 'M-Pesa and card cannot be more than the sale: they cannot give change.' });
-    expect(planTenders(1450, [mpesa(1000)])).toEqual({ ok: false, error: 'The sale is KES 1450.00 and 1000.00 was paid: 450.00 is still to pay.' });
+    expect(planTenders(1450, [mpesa(1000)])).toEqual({ ok: false, error: 'The sale is 1450.00 and 1000.00 was paid: 450.00 is still to pay.' });
   });
   it('splits a sale: the exact ways first, the cash covers the rest and change is worked from that', () => {
     const plan = planTenders(1450, [mpesa(1000), cash(500)]);

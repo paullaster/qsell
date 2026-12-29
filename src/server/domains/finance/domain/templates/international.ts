@@ -123,7 +123,6 @@ export const INTERNATIONAL_TEMPLATE: ChartTemplate = {
   description:
     'A standard chart in the usual order: assets, liabilities, equity, income, cost of sales, expenses. Control accounts are marked so only sub-ledgers post to them.',
   version: '1',
-  baseCurrency: 'USD',
   fiscalYearStartMonth: 1,
   calendarShape: 'monthly',
   accounts: INTERNATIONAL_ACCOUNTS,

@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   try {
     const company = await getContainer().companySettings.ensureSeeded();
     const rows = await exportFloats(drizzleDb, company.id, filter, userId, businessDate());
-    if (rows === null) return fail(`That is more than ${FLOAT_EXPORT_MAX.toLocaleString('en-KE')} floats. Narrow the list and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${FLOAT_EXPORT_MAX.toLocaleString('en')} floats. Narrow the list and download again.`, 413);
     const [custodian] = filter.custodianId === '' ? [] : await drizzleDb.select({ name: users.name }).from(users).where(eq(users.id, filter.custodianId)).limit(1);
     const now = new Date();
     const file = await buildFloatFile(rows, format, {

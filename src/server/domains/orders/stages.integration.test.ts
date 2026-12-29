@@ -73,7 +73,7 @@ describe.skipIf(!has(url))('the order stage timeline (database)', () => {
     createOrder = (input) => writer.createOrder(input);
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Timeline Test Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const itemTypeId = `it_tl_${randomUUID().slice(0, 8)}`;
@@ -337,8 +337,8 @@ describe.skipIf(!has(url))('the order stage timeline (database)', () => {
     const oldOrder = async (over: { status?: string; paymentStatus?: string; shipped?: boolean; delivered?: boolean } = {}) => {
       const id = `old_${randomUUID()}`;
       const created = new Date('2026-01-10T08:00:00Z');
-      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, shipped_at, delivered_at, created_at, updated_at, trade_customer_id)
-        VALUES (${id}, ${`OLD-${randomUUID()}`}, 'u', ${branchId}::uuid, 'Old', 'old@x.io', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', ${over.status ?? 'delivered'}, ${over.paymentStatus ?? 'paid'},
+      await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, status, payment_status, shipped_at, delivered_at, created_at, updated_at, trade_customer_id)
+        VALUES ('KES', ${id}, ${`OLD-${randomUUID()}`}, 'u', ${branchId}::uuid, 'Old', 'old@x.io', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 100, 0, 0, 100, 'mpesa_daraja', ${over.status ?? 'delivered'}, ${over.paymentStatus ?? 'paid'},
           ${over.shipped === false ? null : '2026-01-11T09:00:00Z'}::timestamptz, ${over.delivered === false ? null : '2026-01-12T10:00:00Z'}::timestamptz, ${created.toISOString()}::timestamptz, '2026-01-12T10:00:00Z'::timestamptz, ${await testCustomerId(db)}::uuid)`);
       return id;
     };

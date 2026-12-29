@@ -93,7 +93,7 @@ const wholeThousandths = (n: number): boolean => Math.abs(n * 1000 - Math.round(
 /** Checks the lines of a transfer as typed: some, no product twice, each a positive quantity of at most three decimals. */
 export function checkTransferLines(raw: unknown): CheckedLines {
   if (!Array.isArray(raw) || raw.length === 0) return { ok: false, error: 'Add at least one product to move.' };
-  if (raw.length > MAX_TRANSFER_LINES) return { ok: false, error: `A transfer can have at most ${MAX_TRANSFER_LINES.toLocaleString('en-KE')} lines.` };
+  if (raw.length > MAX_TRANSFER_LINES) return { ok: false, error: `A transfer can have at most ${MAX_TRANSFER_LINES.toLocaleString('en')} lines.` };
   const seen = new Set<string>();
   const lines: { productId: string; quantity: number }[] = [];
   for (const entry of raw as (QuantityLineInput | null)[]) {

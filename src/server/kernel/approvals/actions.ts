@@ -209,7 +209,7 @@ function describeFact(
   if (value === null || value === undefined) text = '—';
   else if (typeof value === 'boolean') text = value ? 'Yes' : 'No';
   else if (typeof value === 'number')
-    text = value.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+    text = value.toLocaleString('en', { maximumFractionDigits: 2 });
   else text = readText(value);
   return { label: field.label, value: text };
 }

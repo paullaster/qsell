@@ -165,14 +165,14 @@ describe.skipIf(!has(url))('cash at the door (database)', () => {
     const ours = await c.companySettings.ensureSeeded();
     companyId = ours.id;
     spy = vi.spyOn(c.companySettings, 'ensureSeeded').mockResolvedValue(ours);
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Riders Test Co');
     itemTypeId = `it_rd_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     // Finance: a chart of accounts and the standard payment methods (one of them is cash), for the company the tests use.
     const ctx = { companyId, actor: { type: 'user' as const, id: 'tester' }, origin: { surface: 'test', action: 'run' } };
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch(() => undefined);
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch(() => undefined);
     await c.finance.paymentMethods.seedStandard(ctx);
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
     cashMethod = methods.find((m) => m.kind === 'cash')?.id ?? '';
@@ -633,7 +633,7 @@ describe.skipIf(!has(url))('cash at the door (database)', () => {
       const [branchRow] = await db.select({ id: schema.branches.id }).from(schema.branches).where(eq(schema.branches.companyId, companyId));
       const [attempt] = await db
         .insert(schema.paymentAttempts)
-        .values({ branchId: branchRow?.id ?? '', providerConfigId: provider?.id ?? '', providerCode: 'mpesa_daraja', orderId: input.orderId, orderNumber: order?.orderNumber ?? '', amount: order?.totalAmount ?? '0.00', callbackToken: randomUUID(), callbackUrl: 'http://localhost/cb', status: 'pending', customerPhone: input.payerPhone })
+        .values({ currency: 'KES', branchId: branchRow?.id ?? '', providerConfigId: provider?.id ?? '', providerCode: 'mpesa_daraja', orderId: input.orderId, orderNumber: order?.orderNumber ?? '', amount: order?.totalAmount ?? '0.00', callbackToken: randomUUID(), callbackUrl: 'http://localhost/cb', status: 'pending', customerPhone: input.payerPhone })
         .returning();
       return { attemptId: attempt?.id ?? '', status: 'pending', customerMessage: 'Enter your PIN.' };
     };
@@ -817,7 +817,7 @@ describe.skipIf(!has(url))('cash at the door (database)', () => {
       const service = new DoorMpesa(db, {
         start: async (input) => {
           const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, input.orderId));
-          const [attempt] = await db.insert(schema.paymentAttempts).values({ branchId: branchRow?.id ?? '', providerConfigId: provider?.id ?? '', providerCode: 'mpesa_daraja', orderId: input.orderId, orderNumber: order?.orderNumber ?? '', amount: order?.totalAmount ?? '0.00', callbackToken: randomUUID(), callbackUrl: 'http://localhost/cb', status: 'pending', customerPhone: input.payerPhone }).returning();
+          const [attempt] = await db.insert(schema.paymentAttempts).values({ currency: 'KES', branchId: branchRow?.id ?? '', providerConfigId: provider?.id ?? '', providerCode: 'mpesa_daraja', orderId: input.orderId, orderNumber: order?.orderNumber ?? '', amount: order?.totalAmount ?? '0.00', callbackToken: randomUUID(), callbackUrl: 'http://localhost/cb', status: 'pending', customerPhone: input.payerPhone }).returning();
           return { attemptId: attempt?.id ?? '', status: 'pending', customerMessage: 'Enter your PIN.' };
         },
         amountDue: async (id) => { const [o] = await db.select({ t: schema.orders.totalAmount }).from(schema.orders).where(eq(schema.orders.id, id)); return o === undefined ? null : Number(o.t); },

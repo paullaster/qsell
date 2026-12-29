@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { assignStaffGroupAction, repayStaffAction, settleUnverifiedAction, staffEntriesAction, type staffDebtorsOverviewAction } from '@/server/domains/finance/staff-debtor-actions';
@@ -17,6 +18,7 @@ export function StaffDebtorsClient({ viewPromise }: { viewPromise: ReturnType<ty
 }
 
 function StaffDebtorsView({ view }: { view: View }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -47,7 +49,7 @@ function StaffDebtorsView({ view }: { view: View }) {
             {view.open.map((u) => (
               <li key={u.id} className="rounded-lg border border-line p-3 text-sm" data-testid="unverified-row">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-fg-strong">{u.code} · KES {money(String(u.amount))}</span>
+                  <span className="font-semibold text-fg-strong">{u.code} · {companyCurrency} {money(String(u.amount))}</span>
                   <Chip tone="amber">Waiting</Chip>
                 </div>
                 <p className="text-fg-muted">Sale {u.orderNumber}, closed by {u.cashier}, {when(u.closedAt)}</p>
@@ -63,7 +65,7 @@ function StaffDebtorsView({ view }: { view: View }) {
               {view.settled.map((u) => (
                 <li key={u.id} className="rounded-lg border border-line p-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-fg-strong">{u.code} · KES {money(String(u.amount))}</span>
+                    <span className="font-semibold text-fg-strong">{u.code} · {companyCurrency} {money(String(u.amount))}</span>
                     <Chip tone={u.state === 'verified' ? 'green' : 'red'}>{u.state === 'verified' ? 'Verified' : `Charged to ${u.cashier}`}</Chip>
                   </div>
                   <p className="text-fg-muted">Sale {u.orderNumber}, {when(u.closedAt)}</p>
@@ -98,6 +100,7 @@ function StaffDebtorsView({ view }: { view: View }) {
 }
 
 function OwedCard({ balance, canManage, onDone }: { balance: View['balances'][number]; canManage: boolean; onDone: (text: string) => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const [entries, setEntries] = useState<Entries | null>(null);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +114,7 @@ function OwedCard({ balance, canManage, onDone }: { balance: View['balances'][nu
     <div className="rounded-lg border border-line p-3 text-sm" data-testid="owed-row">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span><b className="text-fg-strong">{balance.name}</b> <span className="text-fg-muted">({balance.groupCode})</span></span>
-        <b className="font-mono">KES {money(String(balance.balance))}</b>
+        <b className="font-mono">{companyCurrency} {money(String(balance.balance))}</b>
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className={buttonClass} aria-expanded={entries !== null} onClick={() => void toggle()}>Entries</button>
@@ -129,6 +132,7 @@ function OwedCard({ balance, canManage, onDone }: { balance: View['balances'][nu
 }
 
 function RepayForm({ userId, owed, onDone }: { userId: string; owed: number; onDone: (text: string) => void }) {
+  const currencyNote = useCurrencyNote();
   const id = useId();
   const [amount, setAmount] = useState(String(owed));
   const [method, setMethod] = useState<Choice | null>(null);
@@ -144,7 +148,7 @@ function RepayForm({ userId, owed, onDone }: { userId: string; owed: number; onD
   };
   return (
     <div className="mt-3 space-y-3 rounded-lg bg-hover p-3">
-      <Field id={`${id}-amount`} label="Amount (KES)"><input id={`${id}-amount`} inputMode="decimal" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+      <Field id={`${id}-amount`} label={`Amount${currencyNote}`}><input id={`${id}-amount`} inputMode="decimal" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       <ChoicePicker label="Paid back through" source="staff-repay-methods" choice={method} onChoice={setMethod} clearable={false} required placeholder="Which way of paying?" />
       <Field id={`${id}-ref`} label="Reference (optional)"><input id={`${id}-ref`} className={fieldClass} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /></Field>
       {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}

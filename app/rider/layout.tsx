@@ -1,3 +1,4 @@
+import { CompanyScope } from '@/components/company-scope';
 import { BusinessTimeZoneProvider } from '@/components/business-time';
 import { getContainer } from '@/server/di/container';
 import type { Metadata, Viewport } from 'next';
@@ -20,10 +21,12 @@ export default async function RiderLayout({ children }: { children: React.ReactN
   const [session, company] = await Promise.all([auth(), getContainer().companySettings.ensureSeeded()]);
   return (
     <BusinessTimeZoneProvider timeZone={company.timezone}>
-      <RiderShell signedIn={session?.user !== undefined}>
-        <RegisterWorker />
-        {children}
-      </RiderShell>
+      <CompanyScope>
+        <RiderShell signedIn={session?.user !== undefined}>
+          <RegisterWorker />
+          {children}
+        </RiderShell>
+      </CompanyScope>
     </BusinessTimeZoneProvider>
   );
 }

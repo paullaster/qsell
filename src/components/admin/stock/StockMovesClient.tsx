@@ -22,10 +22,10 @@ export function StockMovesClient({
   return first.ok ? <MovesView first={first} /> : <LoadFailed error={first.error} />;
 }
 
-const figure = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 3 });
+const figure = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 3 });
 const signed = (n: number): string => (n > 0 ? `+${figure(n)}` : figure(n));
 const amount = (n: number): string =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const cell = 'border-b border-line px-1.5 py-2 align-top break-words';
 const head = 'border-b border-line px-1.5 py-2 text-left align-bottom font-semibold';

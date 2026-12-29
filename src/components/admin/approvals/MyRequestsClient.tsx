@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import {
   cancelRequestAction,
@@ -120,6 +121,7 @@ function RequestCard({
   request: MyRequest;
   onDone: (text: string) => void;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [action, setAction] = useState<'withdraw' | 'reopen' | null>(null);
   const [reason, setReason] = useState('');
@@ -154,7 +156,7 @@ function RequestCard({
             {DOCUMENT_KIND_LABELS[r.documentKind] ?? r.documentKind} · {r.documentId}
           </p>
           <p className="mt-2 text-sm text-fg">
-            {money(r.amount)} · sent <When iso={r.createdAt} />
+            {money(r.amount, companyCurrency)} · sent <When iso={r.createdAt} />
             {r.attempt > 1 ? ` · attempt ${r.attempt}` : ''}
           </p>
           {r.status === 'pending' && r.waitingOn.length > 0 ? (

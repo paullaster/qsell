@@ -58,7 +58,7 @@ describe.skipIf(url === undefined || url === '')('the selling lists (database)',
     await c.reasonCodes.ensureSystemReasons(companyId);
     const itemTypeId = `it_rg_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Lists Co');
     ann = await staff('Ann');
     ben = await staff('Ben');

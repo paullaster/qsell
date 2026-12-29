@@ -1,5 +1,6 @@
 'use server';
 
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
 import { runSetting } from '@/server/domains/settings/action-runner';
@@ -220,7 +221,7 @@ export async function shiftReportPdfAction(shiftId: unknown): Promise<{ ok: true
   try {
     const c = getContainer();
     const company = await c.companySettings.getProfile();
-    const pdf = await renderShiftReportPdf(buildShiftReportDocument(shown.data, company, businessTimeZone(), new Date()));
+    const pdf = await renderShiftReportPdf(buildShiftReportDocument(shown.data, company, businessTimeZone(), new Date(), await baseCurrencyOf(c.db, (await c.companySettings.ensureSeeded()).id)));
     const name = shown.data.status === 'closed' ? `z-report-${shown.data.zNumber ?? shown.data.id.slice(0, 8)}` : `x-report-${shown.data.id.slice(0, 8)}`;
     return { ok: true, data: { base64: pdf.toString('base64'), filename: `${name.replace(/[^A-Za-z0-9._-]/g, '-')}.pdf` } };
   } catch (error) {

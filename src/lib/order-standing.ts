@@ -15,7 +15,7 @@ export function returnStateOf(sold: number, returned: number): ReturnState | nul
 }
 
 const kes = (amount: number, currency: string): string =>
-  `${currency} ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `${currency} ${amount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * What staff should know once a credit note is issued on an order the customer had already paid: the part of the credit that is money

@@ -238,7 +238,7 @@ describe.skipIf(!has(url))('statement pull (database)', () => {
       actor: { type: 'user', id: 'tester' },
       origin: { surface: 'test', action: 'run' },
     };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
   });
 
   afterAll(() => {

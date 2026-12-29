@@ -1,15 +1,16 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import { useCallback, useEffect, useState } from 'react';
 import { acknowledgeOfflineSaleAction, discardOfflineSaleAction, offlineReviewAction, retryParkedOfflineSaleAction, type OfflineReviewScreen } from '@/server/domains/selling/offline/offline-actions';
 import { flagWords } from '@/server/domains/selling/offline/offline-rules';
 import { Chip, buttonClass, cardClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS: Record<string, { label: string; tone: 'amber' | 'red' | 'sky' }> = { needs_review: { label: 'Needs a look', tone: 'sky' }, parked: { label: 'Not made yet', tone: 'amber' }, rejected: { label: 'Refused', tone: 'red' } };
 
 /** Offline sales that need a person: accepted with a difference, kept because the stock was not there, or refused. A supervisor looks, tries again, or gives one up with a reason. */
 export function OfflineReview() {
+  const money = useMoney();
   const [data, setData] = useState<OfflineReviewScreen | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [giving, setGiving] = useState<string | null>(null);

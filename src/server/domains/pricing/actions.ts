@@ -1,5 +1,6 @@
 'use server';
 
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import { baseUnitCodes } from '@/server/domains/units/product-units';
 import { has, required } from '@/lib/values';
 import { readPriceLinesCsv } from '@/lib/price-lines-csv';
@@ -287,17 +288,18 @@ export interface PricingLookups {
 export async function getPricingLookupsAction(): Promise<PricingResult<PricingLookups>> {
   return run('pricing:read', async ({ companyId }) => {
     const { pricingConfig, branches: branchRepo } = getContainer();
-    const [branchRows, currencyRows, groups] = await Promise.all([
+    const [branchRows, currencyRows, groups, base] = await Promise.all([
       branchRepo.listByCompany(companyId),
       drizzleDb.select().from(currencies).where(eq(currencies.isEnabled, true)),
       pricingConfig.listGroups(companyId),
+      baseCurrencyOf(drizzleDb, companyId),
     ]);
     return {
       branches: branchRows.map((b) => ({ id: b.id, code: b.code, name: b.name })),
       currencies: currencyRows.map((c) => ({
         code: c.code,
         name: c.name,
-        isBase: c.isBaseCurrency,
+        isBase: c.code === base,
       })),
       groups: groups
         .filter((g) => g.isActive)
@@ -305,7 +307,7 @@ export async function getPricingLookupsAction(): Promise<PricingResult<PricingLo
       channels: CHANNELS,
       salesTypes: SALES_TYPES,
       // Empty when the company has not marked a base currency: nothing is guessed on its behalf.
-      baseCurrency: currencyRows.find((c) => c.isBaseCurrency)?.code ?? '',
+      baseCurrency: base ?? '',
     };
   });
 }

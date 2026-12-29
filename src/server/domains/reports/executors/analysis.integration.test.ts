@@ -62,7 +62,7 @@ describe.skipIf(!has(url))('sales, stock and collections reports (database)', ()
     const companyId = (await container.companySettings.ensureSeeded()).id;
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     const [b] = await db
       .insert(schema.branches)
@@ -135,7 +135,7 @@ describe.skipIf(!has(url))('sales, stock and collections reports (database)', ()
       const id = `ord_${randomUUID()}`;
       // The same phone is the same person's card; no phone is the walk-in card.
       const phone = over.customerPhone ?? '';
-      await db.insert(schema.orders).values({
+      await db.insert(schema.orders).values({ currency: 'KES',
         tradeCustomerId: await testCustomerId(
           db,
           phone === '' ? { walkIn: true } : { key: `${tag}-${phone}`, name: over.customerName ?? undefined },

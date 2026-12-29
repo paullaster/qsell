@@ -37,7 +37,7 @@ async function main() {
   const companyId = company!.id;
   const ctx = { companyId, actor: { type: 'job' as const, id: 'finance-load' }, origin: { surface: 'script', action: 'finance-load' } };
   const year = new Date().getUTCFullYear();
-  await finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: `${year}-01-01` });
+  await finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: process.env.LOAD_BASE_CURRENCY ?? '', fiscalYearStart: `${year}-01-01` });
   const acct = new Map((await finance.setup.listAccounts(companyId)).map((a) => [a.no, a.id]));
   const date = `${year}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(new Date().getUTCDate(), 28)).padStart(2, '0')}`;
 

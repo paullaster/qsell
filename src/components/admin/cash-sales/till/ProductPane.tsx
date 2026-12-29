@@ -6,7 +6,8 @@ import { AppImage } from '@/components/ui/AppImage';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { tillCodeAction, tillTilesAction, type TillStart } from '@/server/domains/selling/cash-sales/till-actions';
 import type { CounterTile } from '@/server/domains/selling/cash-sales/counter-catalogue-service';
-import { hueOf, initials, kes } from '@/lib/till/tile-style';
+import { hueOf, initials } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { unitListPrice, unitWords, type TileUnit } from '@/lib/till/units';
 
 type Cursor = TillStart['next'];
@@ -158,6 +159,7 @@ function TileGrid({ tiles, inCart, onPick, compact = false }: { tiles: CounterTi
 }
 
 function Tile({ tile, count, onPick }: { tile: CounterTile; count: number; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void }) {
+  const kes = useMoney();
   const out = tile.inStock !== null && tile.inStock <= 0;
   const hue = hueOf(tile.name);
   return (

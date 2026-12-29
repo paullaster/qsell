@@ -158,7 +158,8 @@ async function main() {
 
   // ---------------------------------------------------------------- currencies
   for (const c of (snapshot.currencies ?? []) as Row[]) {
-    const code = String(c.code ?? 'KES').toUpperCase();
+    if (c.code === undefined || c.code === null || String(c.code) === '') continue;
+    const code = String(c.code).toUpperCase();
     await drizzleDb
       .insert(currencies)
       .values({
@@ -166,7 +167,6 @@ async function main() {
         name: c.name ?? code,
         symbol: c.symbol ?? code,
         exchangeRate: num(c.exchangeRate ?? 1),
-        isBaseCurrency: bool(c.isBaseCurrency),
         decimalDigits: Number(c.decimalDigits ?? 2),
         symbolPosition: c.symbolPosition ?? 'prefix',
         isEnabled: bool(c.isEnabled ?? true),

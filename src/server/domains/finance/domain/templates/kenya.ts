@@ -60,10 +60,9 @@ const accounts: AccountDraft[] = [
 export const KENYA_TEMPLATE: ChartTemplate = {
   ...INTERNATIONAL_TEMPLATE,
   code: 'kenya',
-  name: 'Kenya (KES, KRA VAT, M-Pesa)',
+  name: 'Kenya (KRA VAT, M-Pesa)',
   description:
     'The international chart with KRA-named tax accounts and M-Pesa accounts. A starting point: have a qualified Kenyan accountant review it before go-live.',
-  baseCurrency: 'KES',
   fiscalYearStartMonth: 1,
   accounts,
   bankAccounts: [

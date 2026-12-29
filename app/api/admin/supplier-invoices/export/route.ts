@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   try {
     const company = await getContainer().companySettings.ensureSeeded();
     const rows = await exportSupplierInvoices(drizzleDb, company.id, filter, userId, businessDate());
-    if (rows === null) return fail(`That is more than ${INVOICE_EXPORT_MAX.toLocaleString('en-KE')} invoices. Narrow the list (a date range or a vendor) and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${INVOICE_EXPORT_MAX.toLocaleString('en')} invoices. Narrow the list (a date range or a vendor) and download again.`, 413);
     const [named] = filter.vendorId === '' ? [] : await drizzleDb.select({ name: vendors.legalName }).from(vendors).where(eq(vendors.id, filter.vendorId)).limit(1);
     const now = new Date();
     const file = await buildInvoiceFile(rows, format, { company: company.tradingName, filter, names: named === undefined ? {} : { vendor: named.name }, now, timeZone: businessTimeZone(), printedAt: formatBusinessTime(now) });

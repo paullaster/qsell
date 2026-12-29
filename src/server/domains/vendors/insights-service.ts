@@ -199,7 +199,7 @@ export class VendorInsightsService {
            WHERE r.company_id = ${companyId}::uuid AND r.status = 'posted' AND r.return_date BETWEEN ${range.from}::date AND ${range.to}::date
            GROUP BY v.id, v.number, v.legal_name, po.currency
           UNION ALL
-          SELECT v.id::text, v.number, v.legal_name, COALESCE((SELECT c.code FROM currencies c WHERE c.is_base_currency LIMIT 1), 'KES'), COALESCE(SUM(l.quantity * l.unit_cost), 0)
+          SELECT v.id::text, v.number, v.legal_name, (SELECT f.base_currency FROM finance_settings f WHERE f.company_id = ${companyId}::uuid), COALESCE(SUM(l.quantity * l.unit_cost), 0)
             FROM vendor_stock_returns r
             JOIN vendor_stock_return_lines l ON l.return_id = r.id
             JOIN vendors v ON v.id = r.vendor_id

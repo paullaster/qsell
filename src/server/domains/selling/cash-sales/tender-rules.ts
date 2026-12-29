@@ -51,7 +51,7 @@ export function planTenders(total: number, requests: readonly TenderRequest[]): 
   const cash = requests.find((r) => r.kind === 'cash');
   const dueInCash = totalCents - exact;
   if (cash === undefined) {
-    if (dueInCash > 0) return { ok: false, error: `The sale is KES ${fromCents(totalCents).toFixed(2)} and ${fromCents(exact).toFixed(2)} was paid: ${fromCents(dueInCash).toFixed(2)} is still to pay.` };
+    if (dueInCash > 0) return { ok: false, error: `The sale is ${fromCents(totalCents).toFixed(2)} and ${fromCents(exact).toFixed(2)} was paid: ${fromCents(dueInCash).toFixed(2)} is still to pay.` };
   } else {
     if (dueInCash === 0) return { ok: false, error: 'The other ways of paying already cover the sale: take the cash off.' };
     if (cents(cash.amount) < dueInCash) return { ok: false, error: `The cash is short: ${fromCents(dueInCash - cents(cash.amount)).toFixed(2)} more is needed.` };

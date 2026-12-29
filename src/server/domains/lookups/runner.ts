@@ -63,8 +63,8 @@ interface TableSourceConfig {
   /** Conditions that always apply: the company, and whatever the filters say. */
   scope: (input: SourceInput) => SQL[];
   toOption: (row: Record<string, unknown>) => LookupOption;
-  /** Extra columns to read for `toOption`, by name. */
-  select: Record<string, AnyPgColumn | SQL>;
+  /** Extra columns to read for `toOption`, by name; a function when what is read depends on the company asking. */
+  select: Record<string, AnyPgColumn | SQL> | ((input: SourceInput) => Record<string, AnyPgColumn | SQL>);
 }
 
 /**
@@ -89,7 +89,7 @@ export function tableSource(config: TableSourceConfig): LookupSource {
           : sql`(${config.label}, ${config.id}) > (${input.after.k}, ${input.after.id})`,
       ];
       const rows = await drizzleDb
-        .select({ id: config.id, label: config.label, ...config.select })
+        .select({ id: config.id, label: config.label, ...(typeof config.select === 'function' ? config.select(input) : config.select) })
         .from(config.table)
         .where(and(...conditions))
         .orderBy(asc(config.label), asc(config.id))

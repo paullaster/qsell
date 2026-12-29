@@ -336,7 +336,7 @@ export class CustomerMasterService {
         city: input.city.trim(),
         countyOrState: input.countyOrState.trim(),
         postalCode: emptyToNull(input.postalCode?.trim()),
-        country: orElse(input.country.trim(), 'Kenya'),
+        country: input.country.trim(),
         ...pinColumns(input.latitude, input.longitude),
         isDefault: makeDefault,
       })
@@ -1075,7 +1075,7 @@ export class CustomerMasterService {
         city: customer.city.trim(),
         countyOrState: orElse(customer.countyOrState?.trim(), ''),
         postalCode: emptyToNull(customer.postalCode?.trim()),
-        country: orElse(customer.country?.trim(), 'Kenya'),
+        country: (customer.country?.trim() ?? ''),
         isDefault: true,
       });
       return;
@@ -1123,7 +1123,7 @@ export class CustomerMasterService {
       city: customer.city.trim(),
       countyOrState: orElse(customer.countyOrState?.trim(), ''),
       postalCode: emptyToNull(customer.postalCode?.trim()),
-      country: orElse(customer.country?.trim(), 'Kenya'),
+      country: (customer.country?.trim() ?? ''),
       isDefault: true,
     });
   }

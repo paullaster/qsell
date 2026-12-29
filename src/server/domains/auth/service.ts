@@ -65,7 +65,8 @@ export class AuthService {
       country: string;
     };
     items: { productId: string; quantity: number }[];
-    currency: 'KES' | 'USD';
+    /** Left out, the order is in the company's currency. */
+    currency?: string;
     paymentMethod: PaymentProvider;
   }): Promise<{ success: boolean; order?: Order; error?: string }> {
     return OrderWriteService.createOrder(params);

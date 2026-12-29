@@ -71,7 +71,7 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
     facts = new ItemFacts(db);
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Item Card Co');
     itemTypeId = `it_ic_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
@@ -247,7 +247,7 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
     const stamp = (n: number) => new Date(Date.UTC(2026, 10, 1, 8, 0, n));
     const salesOrder = async (productId: string, quantity: number, at: Date) => {
       const id = `ord_ic_${randomUUID()}`;
-      await db.insert(schema.orders).values({
+      await db.insert(schema.orders).values({ currency: 'KES',
         tradeCustomerId: await testCustomerId(db),
         id,
         orderNumber: `ORD-IC-${randomUUID().slice(0, 6)}`,
@@ -269,7 +269,7 @@ describe.skipIf(!has(url))('item card facts (database)', () => {
       const [card] = await db.insert(schema.customers).values({ companyId: forCompany, number: `QIC-${randomUUID().slice(0, 10)}`, name: 'Quote customer', accountType: 'cash' }).returning();
       const [q] = await db
         .insert(schema.salesQuotes)
-        .values({ companyId: forCompany, customerId: card?.id ?? null, quoteNumber: `Q-IC-${randomUUID().slice(0, 6)}`, customerName: 'Quote customer', createdAt: at } as never)
+        .values({ currency: 'KES', companyId: forCompany, customerId: card?.id ?? null, quoteNumber: `Q-IC-${randomUUID().slice(0, 6)}`, customerName: 'Quote customer', createdAt: at } as never)
         .returning({ id: schema.salesQuotes.id });
       await db.insert(schema.salesQuoteLines).values({ quoteId: q?.id ?? '', productId, lineNumber: 1, description: 'Card item', quantity: String(quantity), unitPrice: '10', unitCost: '5', netAmount: '10', taxAmount: '0', lineAmount: '10', costAmount: '5' } as never);
       return q?.id ?? '';

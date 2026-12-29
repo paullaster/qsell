@@ -7,7 +7,7 @@ import type { Choice } from '@/lib/payment-options';
 import { DiscountEditor } from './DiscountEditor';
 import { unitWords } from '@/lib/till/units';
 import { eachShown, totalShown, unitCount, type Cart, type LineDiscount } from '@/lib/till/cart';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 
 export interface Priced {
   total: number;
@@ -62,6 +62,7 @@ export function CartPane({
   onClear: () => void;
   onPay: () => void;
 }) {
+  const kes = useMoney();
   const [choosingCustomer, setChoosingCustomer] = useState(false);
   const [editingPrice, setEditingPrice] = useState<{ key: string; draft: string } | null>(null);
   const finishPrice = (key: string, draft: string) => {
@@ -91,11 +92,11 @@ export function CartPane({
     if (canPrice) {
       return (
         <button type="button" className={`inline-flex min-h-10 min-w-0 flex-1 items-center gap-1 truncate rounded-lg px-2 text-left text-xs hover:bg-hover ${l.price === undefined ? 'text-fg-muted' : 'font-semibold text-amber-700'}`} title="Change the price of one" data-testid="price-edit" onClick={() => setEditingPrice({ key: l.key, draft: String(l.price ?? p.unit ?? l.listPrice ?? '') })}>
-                        <Pencil className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{eachShown(p.unit ?? null, l.listPrice, l.unit?.code)}{l.price === undefined ? '' : ' · price changed'}</span>
+                        <Pencil className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{eachShown(p.unit ?? null, l.listPrice, kes, l.unit?.code)}{l.price === undefined ? '' : ' · price changed'}</span>
                       </button>
       );
     }
-    return <p className="min-w-0 flex-1 truncate text-xs text-fg-muted">{eachShown(p.unit ?? null, l.listPrice, l.unit?.code)}</p>;
+    return <p className="min-w-0 flex-1 truncate text-xs text-fg-muted">{eachShown(p.unit ?? null, l.listPrice, kes, l.unit?.code)}</p>;
   };
   const empty = cart.length === 0;
   const canPay = !busy && priced !== null && !empty;
@@ -171,7 +172,7 @@ export function CartPane({
 
       <div className="space-y-2 border-t border-line bg-surface px-4 py-3" aria-live="polite">
         {priced === null ? null : <p className="flex justify-between text-xs text-fg-muted"><span>of which tax</span><span className="font-mono">{kes(priced.tax)}</span></p>}
-        <p className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-fg">Total</span><span className="font-mono text-3xl font-bold text-fg-strong" data-testid="sale-total">{totalShown(priced?.total ?? null, cart)}</span></p>
+        <p className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-fg">Total</span><span className="font-mono text-3xl font-bold text-fg-strong" data-testid="sale-total">{totalShown(priced?.total ?? null, cart, kes)}</span></p>
         {pricing === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="sale-pricing-problem">{pricing}</p>}
         <div className="flex gap-2">
           <button type="button" className="inline-flex min-h-14 flex-1 cursor-pointer items-center justify-center rounded-xl bg-emerald-600 px-4 text-lg font-bold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50" disabled={!canPay} onClick={onPay} data-testid="till-pay">Pay{priced === null ? '' : ` ${kes(priced.total)}`}<span className="ml-2 hidden text-xs font-medium opacity-80 sm:inline">F4</span></button>

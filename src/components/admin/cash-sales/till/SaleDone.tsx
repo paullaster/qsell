@@ -10,7 +10,7 @@ import { Modal } from '@/components/ui/Modal';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import { has, orElse } from '@/lib/values';
 import type { BrandBlock } from '@/lib/print-branding';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { cashReceiptPrintAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import type { ReceiptDiscount } from '@/server/domains/selling/cash-sales/till-rules';
 
@@ -19,6 +19,7 @@ const WALK_IN_NAME = 'Walk-in customer';
 
 /** After the sale: the receipt, the change to give in large figures, print, and the next sale one press away. */
 export function SaleDone({ sale, brand, receiptDiscount, printAfterSale = false, onClose }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; printAfterSale?: boolean; onClose: () => void }) {
+  const kes = useMoney();
   const { job, problem, print } = useReceiptPrinting(sale.orderId);
   const asked = useRef(false);
   useEffect(() => {
@@ -166,6 +167,7 @@ export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale:
 }
 
 function PrintedReceipt({ sale, brand, receiptDiscount, job = null }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; job?: ReceiptJob | null }) {
+  const kes = useMoney();
   const when = useWhen();
   if (typeof document === 'undefined') return null;
   const marks = job === null ? [''] : job.marks;

@@ -114,7 +114,7 @@ describe.skipIf(!has(url))('cash counts (database)', () => {
       actor: { type: 'user', id: 'tester' },
       origin: { surface: 'test', action: 'run' },
     };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     const accts = await fin.setup.listAccounts(companyId);
     glCash = required(accts.find((a) => a.no === '1120')).id;

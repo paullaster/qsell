@@ -107,7 +107,7 @@ describe.skipIf(url === undefined || url === '')('selling from the van (database
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     itemTypeId = `it_sl_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     const [branch] = await db.insert(schema.branches).values({ companyId, name: name('Sale branch'), code: `SB${tag}${String(next())}`.toUpperCase().slice(0, 10) } as never).returning();
@@ -119,7 +119,7 @@ describe.skipIf(url === undefined || url === '')('selling from the van (database
     await c.vanSalesSettings.save(companyId, actor, { ...VAN_SALES_DEFAULTS, ...now.settings, vanSell: true, preSell: true, position: 'record', offRoute: 'allow' }, now.version, reason);
     // A chart is applied before any account is added by hand: any account at all stops a template from being applied later, for every file after this one.
     const financeCtx = { companyId, actor, origin: { surface: 'test', action: 'setup' } };
-    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.finance.paymentMethods.seedStandard(financeCtx).catch(() => undefined);
@@ -226,7 +226,7 @@ describe.skipIf(url === undefined || url === '')('selling from the van (database
       expect((await at(s.p, warehouse)).n).toBe(80);
       expect((await c.vanSales.forDay(companyId, s.day.id)).totals).toEqual({ all: 200, cash: 0, mobileMoney: 0, card: 0, credit: 200 });
       // 200 of the 500 is given: another 300 fits, 301 does not.
-      await expect(c.vanSales.sell(companyId, as(s.user), s.day.id, { visitId: s.v2?.id, kind: 'credit', saleKey: randomUUID(), lines: lines(s.p, 4) }, true)).rejects.toThrow('You may give KES 300.00 more credit today');
+      await expect(c.vanSales.sell(companyId, as(s.user), s.day.id, { visitId: s.v2?.id, kind: 'credit', saleKey: randomUUID(), lines: lines(s.p, 4) }, true)).rejects.toThrow('You may give 300.00 more credit today');
       const more = await c.vanSales.sell(companyId, as(s.user), s.day.id, { visitId: s.v2?.id, kind: 'credit', saleKey: randomUUID(), lines: lines(s.p, 3) }, true);
       expect(more.total).toBe(300);
       await expect(c.vanSales.sell(companyId, as(s.user), s.day.id, { visitId: s.v2?.id, kind: 'credit', saleKey: randomUUID(), lines: lines(s.p, 1) }, true)).rejects.toThrow('given all the credit you may today');

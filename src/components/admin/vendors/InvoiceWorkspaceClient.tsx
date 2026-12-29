@@ -73,7 +73,7 @@ function Workspace({ view }: { view: View }) {
   const router = useRouter();
   const inv = view.invoice;
   const etimsOwed = inv.etimsInvoiceNo === null && Number(inv.taxTotal) > 0;
-  const money = (v: string): string => Number(v).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (v: string): string => Number(v).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -157,13 +157,13 @@ function Workspace({ view }: { view: View }) {
   const next = ((): { words: React.ReactNode; action: React.ReactNode } | null => {
     if (stage === 'submitted') return { words: 'This invoice is waiting in the queue. Picking it up makes it yours and stops the vendor taking it back.', action: view.can.process ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(pickUpInvoiceAction(inv.id), 'Picked up. Link the received goods next.')}>Pick up this invoice</button> : <span className="text-xs text-fg-muted">You are not allowed to process invoices.</span> };
     if (stage === 'received' && !inv.advanceBasis) {
-      const parts = [summary !== null && summary.unlinked > 0 ? `${summary.unlinked.toLocaleString('en-KE')} of ${summary.lines.toLocaleString('en-KE')} lines have no goods linked.` : null, summary !== null && summary.notesUnmatched > 0 ? `${summary.notesUnmatched.toLocaleString('en-KE')} delivery ${summary.notesUnmatched === 1 ? 'note is' : 'notes are'} not matched to a received goods note.` : null].filter((x): x is string => x !== null);
+      const parts = [summary !== null && summary.unlinked > 0 ? `${summary.unlinked.toLocaleString('en')} of ${summary.lines.toLocaleString('en')} lines have no goods linked.` : null, summary !== null && summary.notesUnmatched > 0 ? `${summary.notesUnmatched.toLocaleString('en')} delivery ${summary.notesUnmatched === 1 ? 'note is' : 'notes are'} not matched to a received goods note.` : null].filter((x): x is string => x !== null);
       return { words: parts.length === 0 ? 'Link the received goods to the lines.' : parts.join(' '), action: linkable && summary !== null && summary.unlinked > 0 ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void linkAll()}>Link the goods that arrived</button> : null };
     }
     if (stage === 'rgn_linked' && view.can.process) {
       const unchecked = summary?.unchecked ?? 0;
-      if (exceptions > 0 && unchecked === 0) return { words: `${exceptions.toLocaleString('en-KE')} ${exceptions === 1 ? 'line has' : 'lines have'} a difference from the order or the goods.`, action: view.can.override ? <button type="button" className={buttonClass} onClick={() => setPanel('override')}>Accept the differences…</button> : <span className="text-xs text-fg-muted">The differences can be accepted only by someone allowed to, or the invoice can be returned to the vendor.</span> };
-      return { words: unchecked === 0 ? 'Every line has been checked.' : `${unchecked.toLocaleString('en-KE')} ${unchecked === 1 ? 'line is' : 'lines are'} waiting to be checked against the order and the goods linked.`, action: <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id), (d) => ((d as { ok?: boolean }).ok === true ? 'Checked. No differences.' : 'Checked. There are differences to look at.'))}>Run the check</button> };
+      if (exceptions > 0 && unchecked === 0) return { words: `${exceptions.toLocaleString('en')} ${exceptions === 1 ? 'line has' : 'lines have'} a difference from the order or the goods.`, action: view.can.override ? <button type="button" className={buttonClass} onClick={() => setPanel('override')}>Accept the differences…</button> : <span className="text-xs text-fg-muted">The differences can be accepted only by someone allowed to, or the invoice can be returned to the vendor.</span> };
+      return { words: unchecked === 0 ? 'Every line has been checked.' : `${unchecked.toLocaleString('en')} ${unchecked === 1 ? 'line is' : 'lines are'} waiting to be checked against the order and the goods linked.`, action: <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id), (d) => ((d as { ok?: boolean }).ok === true ? 'Checked. No differences.' : 'Checked. There are differences to look at.'))}>Run the check</button> };
     }
     if (stage === 'matched' && view.can.process) return { words: 'Checked with no differences.', action: <><button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendInvoiceForApprovalAction(inv.id), 'Sent for approval.')}>Send for approval</button><button type="button" className={buttonClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id, true), 'Checked again, every line.')}>Check every line again</button></> };
     if (stage === 'pending_approval') {
@@ -218,7 +218,7 @@ function Workspace({ view }: { view: View }) {
             <p className="text-sm text-fg">{next.words}</p>
             {summary === null || summary.lines === 0 ? null : (
               <p className="text-xs text-fg-muted">
-                {summary.lines.toLocaleString('en-KE')} lines · {summary.linked.toLocaleString('en-KE')} linked · {summary.checked.toLocaleString('en-KE')} checked{summary.exceptions > 0 ? ` · ${summary.exceptions.toLocaleString('en-KE')} with differences` : ''}
+                {summary.lines.toLocaleString('en')} lines · {summary.linked.toLocaleString('en')} linked · {summary.checked.toLocaleString('en')} checked{summary.exceptions > 0 ? ` · ${summary.exceptions.toLocaleString('en')} with differences` : ''}
               </p>
             )}
           </div>

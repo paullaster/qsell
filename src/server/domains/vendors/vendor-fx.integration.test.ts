@@ -164,8 +164,8 @@ describe.skipIf(!has(url))('foreign-currency vendor payments (database)', () => 
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(staff('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
     for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment'] }).where(eq(schema.paymentMethods.id, m.id));
@@ -212,7 +212,7 @@ describe.skipIf(!has(url))('foreign-currency vendor payments (database)', () => 
   };
 
   beforeAll(async () => {
-    await db.insert(schema.currencies).values({ code: 'USD', name: 'US dollar', symbol: '$', isBaseCurrency: false }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'USD', name: 'US dollar', symbol: '$' }).onConflictDoNothing();
     const bank = await c.finance.bankAccounts.create(staff('reviewer'), { code: `FXB${run}`.toUpperCase().slice(0, 20), name: 'Dollar account', kind: 'bank', currency: 'USD' });
     const [base] = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.id, transfer));
     const [made] = await db.insert(schema.paymentMethods).values({ ...required(base), id: randomUUID(), code: `USD${run}`.slice(0, 20).toUpperCase(), name: 'Dollar transfer', balancingBankAccountId: bank.id }).returning();

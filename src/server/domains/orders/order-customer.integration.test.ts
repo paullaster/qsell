@@ -19,8 +19,8 @@ describe.skipIf(url === '')('every order has a customer (database)', () => {
   const tag = randomUUID().slice(0, 8);
 
   const place = (id: string, customerId: string | null) =>
-    db.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
-      VALUES (${id}, ${`OC-${id}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1, 0, 0, 1, 'cash', ${customerId}::uuid)`);
+    db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
+      VALUES ('KES', ${id}, ${`OC-${id}`}, 'u', 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1, 0, 0, 1, 'cash', ${customerId}::uuid)`);
 
   beforeAll(async () => {
     const mod = await import('@/server/di/container');

@@ -1,5 +1,6 @@
 'use server';
 
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import { vendorApprovals } from './approval-gate';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { canPermission } from '@/server/domains/access-control/guard';
@@ -108,10 +109,10 @@ export async function poVendorDefaultsAction(vendorId: string) {
   return await run('purchase_orders:create', { surface: 'po/edit', action: 'vendor_defaults' }, async (ctx) => {
     const [v] = await drizzleDb.select({ currency: vendors.currency, days: vendors.paymentTermDays }).from(vendors).where(and(eq(vendors.companyId, ctx.companyId), eq(vendors.id, id(vendorId))));
     if (v === undefined) throw new FinanceError('NOT_FOUND', 'That vendor does not exist.');
-    const [base] = await drizzleDb.select({ code: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
+    const base = await baseCurrencyOf(drizzleDb, ctx.companyId);
     const own = has(v.currency) ? v.currency : null;
     const [enabled] = own === null ? [] : await drizzleDb.select({ code: currencies.code }).from(currencies).where(and(eq(currencies.code, own), eq(currencies.isEnabled, true)));
-    return { currency: enabled?.code ?? base?.code ?? null, paymentTerms: v.days === 0 ? 'Payment on delivery' : `${String(v.days)} days` };
+    return { currency: enabled?.code ?? base, paymentTerms: v.days === 0 ? 'Payment on delivery' : `${String(v.days)} days` };
   });
 }
 

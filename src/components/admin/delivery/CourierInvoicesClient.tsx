@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useWhen } from '@/components/business-time';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { addCourierInvoiceAction, courierInvoiceChargesAction, courierInvoicesPageAction, courierInvoicesScreenAction, matchCourierChargesAction, unmatchCourierChargeAction, voidCourierInvoiceAction } from '@/server/domains/delivery/courier-invoice-actions';
@@ -92,6 +93,7 @@ function Screen({ initial }: { initial: Data }) {
 }
 
 function Unbilled({ rows }: { rows: Data['unbilled'] }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   return (
     <section aria-label="Not on an invoice" className={`${cardClass} space-y-2`}>
       <h3 className="text-sm font-bold text-fg-strong">Charged to us, on no invoice yet</h3>
@@ -105,7 +107,7 @@ function Unbilled({ rows }: { rows: Data['unbilled'] }) {
             <li key={r.courier} className="flex items-center justify-between gap-3 py-2">
               <span className="font-semibold text-fg-strong">{r.courier === '' ? 'Courier not named' : r.courier}</span>
               <span className="text-fg">
-                {r.count} {r.count === 1 ? 'charge' : 'charges'} · KES {r.total}
+                {r.count} {r.count === 1 ? 'charge' : 'charges'} · {companyCurrency} {r.total}
               </span>
             </li>
           ))}

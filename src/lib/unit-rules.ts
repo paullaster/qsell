@@ -324,7 +324,7 @@ export function checkPackagings(
   return { ok: true, value: rows };
 }
 
-const grouped = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 4 });
+const grouped = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 4 });
 
 /**
  * Why a quantity is too large to record at all, whatever the unit, in words for the person; null when it fits. A typing slip (an

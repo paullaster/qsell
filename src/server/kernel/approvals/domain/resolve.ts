@@ -151,7 +151,7 @@ export function nextOffers(input: ResolveInput): Offer {
         const next = directory.approverOf(from);
         if (!has(next) || visited.has(next)) {
           throw new NoEligibleApprover(
-            `Step "${step.name}": nobody up the approval chain can approve ${amount.toLocaleString('en-KE')} for this document.`,
+            `Step "${step.name}": nobody up the approval chain can approve ${amount.toLocaleString('en')} for this document.`,
           );
         }
         visited.add(next);

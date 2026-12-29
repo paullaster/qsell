@@ -40,7 +40,7 @@ describe.skipIf(url === undefined || url === '')('tax invoices only for confirme
     await c.reasonCodes.ensureSystemReasons(companyId);
     const itemTypeId = `it_ic_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Confirmation Co');
     const [user] = await db.insert(schema.users).values({ email: `staff-${randomUUID().slice(0, 8)}@ic.test`, passwordHash: 'x', name: 'Invoice Staff', role: 'manager' }).returning();
     staffId = user?.id ?? '';

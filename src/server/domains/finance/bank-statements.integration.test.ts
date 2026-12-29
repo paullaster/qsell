@@ -86,7 +86,7 @@ describe.skipIf(!has(url))('bank statements (database)', () => {
     companyId = company.id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     const accts = await fin.setup.listAccounts(companyId);
     glBank = required(accts.find((a) => a.no === '1120')).id;

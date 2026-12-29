@@ -419,7 +419,7 @@ function CustomerPoints({ canManage, active }: { canManage: boolean; active: boo
             <strong>{account.customerName}</strong> has{' '}
             <strong>{account.balance.toLocaleString()}</strong> points
             {active
-              ? ` (worth ${account.worth.toLocaleString('en-KE', { minimumFractionDigits: 2 })})`
+              ? ` (worth ${account.worth.toLocaleString('en', { minimumFractionDigits: 2 })})`
               : ''}
             , {account.lifetimeEarned.toLocaleString()} earned in all.{' '}
             {account.tier ? <Chip tone="sky">{account.tier.name}</Chip> : null}

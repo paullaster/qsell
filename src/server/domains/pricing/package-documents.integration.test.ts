@@ -170,7 +170,7 @@ describe.skipIf(url === undefined || url === '')('a package sold by every docume
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_pd_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Package Documents Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
   });

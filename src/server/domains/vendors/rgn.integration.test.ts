@@ -121,8 +121,8 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh' }).onConflictDoNothing();
     const probe = await product(0, '1');
     const [p] = await db.select({ unitId: schema.products.baseUnitId }).from(schema.products).where(eq(schema.products.id, probe));
     const [u] = await db.select({ code: schema.unitsOfMeasure.code, name: schema.unitsOfMeasure.name }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, required(p).unitId));
@@ -237,7 +237,7 @@ describe.skipIf(!has(url))('received goods notes (database)', () => {
       const wrongUnit = await sentOrder(v, [stockLine(prod, { unit: 'DOZ' })]);
       const bad = await c.rgns.saveDraft(staff('storeman'), null, wrongUnit.id, header(dn()), [rl(required(wrongUnit.lines[0]), '1')]);
       expect(await codeOf(c.rgns.post(staff('storeman'), bad.id))).toBe('UNIT_MISMATCH');
-      await db.insert(schema.currencies).values({ code: 'USD', name: 'US dollar', symbol: '$', isBaseCurrency: false }).onConflictDoNothing();
+      await db.insert(schema.currencies).values({ code: 'USD', name: 'US dollar', symbol: '$' }).onConflictDoNothing();
       const dollars = await sentOrder(v, [stockLine(prod)], { currency: 'USD' });
       const foreign = await c.rgns.saveDraft(staff('storeman'), null, dollars.id, header(dn()), [rl(required(dollars.lines[0]), '1')]);
       // Stock from a foreign-currency order needs the day's rate, and then costs what it is worth in the books' currency.

@@ -22,7 +22,7 @@ export function KnowledgeClient({ firstPage }: { firstPage: ReturnType<typeof ar
   return <Knowledge first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const TONE = { draft: 'gray', published: 'green', archived: 'gray' } as const;
 
 function Knowledge({ first }: { first: First }) {

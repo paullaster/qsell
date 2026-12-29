@@ -93,7 +93,7 @@ describe.skipIf(!has(url))('credit adjustments (database)', () => {
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
     askCtx = { ...ctx, actor: { type: 'user', id: asker } };
     decideCtx = { ...ctx, actor: { type: 'user', id: decider } };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
     await policy();

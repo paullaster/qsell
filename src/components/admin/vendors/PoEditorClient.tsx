@@ -219,7 +219,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
                   {view.status === 'approved' && view.can.release ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendPoAction(view.id), 'Sent to the vendor.')}>Send to the vendor</button> : null}
                   {view.status === 'sent' && view.can.release ? <button type="button" className={buttonClass} onClick={() => setPanel('confirm')}>Record the vendor’s confirmation…</button> : null}
                   {released && view.can.amend && view.amendable ? <button type="button" className={buttonClass} onClick={() => { setPanel('amend'); setText(''); }}>Change this order…</button> : null}
-                  {released && view.can.amend && !view.amendable ? <p className="max-w-md text-xs text-fg-muted">This order has {view.lineCount.toLocaleString('en-KE')} lines. Changing a released order of more than 500 lines is not done on screen yet: take it back to draft, change it there, and send it for approval again.</p> : null}
+                  {released && view.can.amend && !view.amendable ? <p className="max-w-md text-xs text-fg-muted">This order has {view.lineCount.toLocaleString('en')} lines. Changing a released order of more than 500 lines is not done on screen yet: take it back to draft, change it there, and send it for approval again.</p> : null}
                   {(view.status === 'pending_approval' || view.status === 'approved') && view.can.cancel ? <button type="button" className={buttonClass} onClick={() => setPanel('reopen')}>Take back to draft…</button> : null}
                   {view.can.cancel && !['cancelled', 'closed', 'draft'].includes(view.status) ? <button type="button" className={dangerClass} onClick={() => setPanel('cancel')}>Cancel the order…</button> : null}
                   {view.can.cancel && ['confirmed', 'sent'].includes(view.status) ? <button type="button" className={buttonClass} onClick={() => setPanel('close')}>Close the order…</button> : null}
@@ -310,7 +310,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
           ) : (
             <PoLinesWorkspace id={view.id} editable={draft} onTotal={(t) => setServerTotal(t)} />
           )}
-          <p className="text-sm text-fg" aria-live="polite">Total: <span className="font-semibold">{view === null ? '0.00' : amending ? toMoney(totals.total) : Number(serverTotal ?? view.totals.total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency?.id ?? ''}</span></p>
+          <p className="text-sm text-fg" aria-live="polite">Total: <span className="font-semibold">{view === null ? '0.00' : amending ? toMoney(totals.total) : Number(serverTotal ?? view.totals.total).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency?.id ?? ''}</span></p>
           {draft ? <div className="flex flex-wrap items-center gap-2"><button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : view === null ? 'Save and add lines' : 'Save the details'}</button></div> : null}
         </section>
         {actionsSection}
@@ -471,7 +471,7 @@ function PoLine({ row: l, index: i, uid, currency, editable, removable, onPatch,
   );
 }
 
-const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** The facts of an order as a document: who, what kind, when, on what terms, and how far it has got. A fact that was not given is left out. */
 function PoSummary({ view, currency, today }: { view: View; currency: string; today: string }) {

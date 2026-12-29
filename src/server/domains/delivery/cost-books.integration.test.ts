@@ -159,14 +159,14 @@ describe.skipIf(!has(url))('rider pay in the books (database)', () => {
     const ours = await c.companySettings.ensureSeeded();
     companyId = ours.id;
     spy = vi.spyOn(c.companySettings, 'ensureSeeded').mockResolvedValue(ours);
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Riders Test Co');
     itemTypeId = `it_rd_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
     // Finance: a chart of accounts and the standard payment methods (one of them is cash), for the company the tests use.
     const ctx = { companyId, actor: { type: 'user' as const, id: 'tester' }, origin: { surface: 'test', action: 'run' } };
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch(() => undefined);
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch(() => undefined);
     await c.finance.paymentMethods.seedStandard(ctx);
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
     cashMethod = methods.find((m) => m.kind === 'cash')?.id ?? '';

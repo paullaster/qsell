@@ -70,7 +70,7 @@ describe.skipIf(url === undefined || url === '')('selling document behaviour in 
     await c.reasonCodes.ensureSystemReasons(companyId);
     const itemTypeId = `it_sb_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Selling Behaviour Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const [user] = await db.insert(schema.users).values({ email: `staff-${randomUUID().slice(0, 8)}@selling.test`, passwordHash: 'x', name: 'Selling Staff', role: 'manager' }).returning();
@@ -219,7 +219,7 @@ describe.skipIf(url === undefined || url === '')('selling document behaviour in 
       // The customer pays: a receipt is posted against the invoice, which makes the order paid.
       const fin = c.finance;
       const ctx = { companyId, actor: { type: 'user' as const, id: 'selling-test' }, origin: { surface: 'test', action: 'run' } };
-      await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch(() => undefined);
+      await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch(() => undefined);
       await fin.paymentMethods.seedStandard(ctx).catch(() => undefined);
       const methods = Object.fromEntries((await fin.paymentMethods.list(companyId)).map((m) => [m.method.code, m.method.id]));
       const receipt = await fin.receipts.create(ctx, { customerId: buyer.id, paymentMethodId: methods.CASH ?? '', amount: String(o.totalAmount), paymentDate: '2026-10-10' });

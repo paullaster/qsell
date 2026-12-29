@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
 import { useWhen } from '@/components/business-time';
 import { CODE_WAIT_SECONDS, cleanMpesaCode, MPESA_CODE, type CodeCheck, type ReceivedView } from '@/lib/till-mpesa';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { orElse } from '@/lib/values';
 
 /** Looking up M-Pesa payments made straight to the till: what has come in for the amount, and a way to check a code from the customer's message. */
@@ -25,6 +25,7 @@ const CHECK_MS = 3000;
 
 /** The payments received for this amount, to pick from, and a box for the code. Nothing here is believed: the server checks the choice again when the sale is completed. */
 export function ReceivedPayments({ methodId, amount, taken, kit, onPick, onUnverified, orMore }: { methodId: string; amount: number; /** Money received against what a customer owes: a payment of more than the amount also stands for it. */ orMore?: boolean; taken: string[]; kit: ReceivedKit; onPick: (p: PickedPayment) => void; /** Given when this person may close the sale on a code that could not be confirmed. */ onUnverified?: (code: string) => void }) {
+  const kes = useMoney();
   const when = useWhen();
   const [found, setFound] = useState<{ key: string; list: ReceivedView[] } | null>(null);
   const key = `${methodId}:${String(amount)}`;

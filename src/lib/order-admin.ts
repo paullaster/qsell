@@ -63,7 +63,7 @@ export const isOrderPaid = (order: Pick<Order, 'paymentStatus'>): boolean =>
   order.paymentStatus === 'paid' || order.paymentStatus === 'reconciled';
 
 export function money(amount: number, currency: string): string {
-  return `${currency} ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${amount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** How many units an order holds in all (goods sold by weight count by the unit they were sold in). */

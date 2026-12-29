@@ -1,5 +1,6 @@
 'use client';
 
+import { useMoney } from '@/components/company-currency';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { acknowledgeVanOfflineAction, discardVanOfflineAction, retryVanOfflineAction, type vanOfflineReviewAction, type VanOfflineReview } from '@/server/domains/van-sales/actions';
@@ -16,7 +17,6 @@ const STATUS: Record<string, { words: string; tone: 'amber' | 'red' | 'sky' }> =
   rejected: { words: 'Refused', tone: 'red' },
   needs_review: { words: 'Taken in with a difference', tone: 'sky' },
 };
-const kes = (n: number): string => `KES ${n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function OfflineReviewClient({ firstPromise }: { firstPromise: ReturnType<typeof vanOfflineReviewAction> }) {
   const res: Loaded = use(firstPromise);
@@ -72,6 +72,7 @@ interface RowProps {
 }
 
 function Row({ r, busy, anyBusy, giving, reason, setReason, onGive, onKeep, onRetry, onDiscard, onLooked }: RowProps) {
+  const kes = useMoney();
   const when = useWhen();
   const status = STATUS[r.status] ?? { words: r.status, tone: 'sky' as const };
   return (

@@ -23,7 +23,7 @@ export function CampaignsClient({ firstPage }: { firstPage: ReturnType<typeof ca
 }
 
 const TONE = { draft: 'gray', awaiting_approval: 'amber', scheduled: 'sky', sending: 'sky', sent: 'green', cancelled: 'gray' } as const;
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Campaigns({ first }: { first: First }) {
   const [filter, setFilter] = useState<CampaignFilter>(EMPTY_CAMPAIGN_FILTER);

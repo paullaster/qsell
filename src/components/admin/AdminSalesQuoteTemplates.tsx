@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { useCustomerCreated } from '@/components/admin/customer-created';
 import { Copy, Plus, Star, X } from 'lucide-react';
@@ -61,12 +62,12 @@ const PRICE_SOURCES = [
 const amount = (n: number, currency: string) =>
   `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function emptyTemplate(): QuoteTemplateInput {
+function emptyTemplate(currency: string): QuoteTemplateInput {
   return {
     name: '',
     category: '',
     description: '',
-    currency: 'KES',
+    currency,
     paymentMethod: 'mpesa_daraja',
     paymentTerms: '',
     paymentDetails: '',
@@ -160,6 +161,7 @@ export function AdminSalesQuoteTemplates({
   /** The first page, when the server sent it with the screen. */
   initialPage?: PageResult<TemplateListRow>;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const [filters, setFilters] = useState<{ query: string; status: TemplateStatusFilter }>({
     query: '',
     status: 'all',
@@ -444,7 +446,7 @@ export function AdminSalesQuoteTemplates({
 
       {editorOpen && (
         <TemplateEditor
-          initial={editing ? templateInput(editing) : (base?.draft.input ?? emptyTemplate())}
+          initial={editing ? templateInput(editing) : (base?.draft.input ?? emptyTemplate(companyCurrency))}
           base={editing ? null : base}
           canBase={!editing}
           products={products}

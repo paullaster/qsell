@@ -46,7 +46,7 @@ const headCell =
 const cell = 'border-b border-line px-2 py-2 align-top';
 const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
 const money = (n: number): string =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** What a line comes to as it is typed (the server works out the real figure when it saves): quantity times price, less the discount, plus tax. */
 const amountOf = (l: PoLine): string => {

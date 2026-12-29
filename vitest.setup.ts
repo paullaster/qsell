@@ -70,6 +70,26 @@ if (typeof window === 'undefined' && testDatabase !== undefined && testDatabase 
       await sql.end({ timeout: 2 });
     }
   };
+  // The company's currency is chosen once, with the books (rule 29): nothing in the product assumes one. A test company is set up the way a
+  // real one is, so a document made in a test takes the company's currency like any other. Tests that check a company with no currency
+  // chosen make a company of their own.
+  const ensureCompanyCurrency = async (): Promise<void> => {
+    const sql = postgres(testDatabase, { max: 1, onnotice: () => undefined });
+    try {
+      await sql`INSERT INTO company_settings (legal_name, trading_name, email, phone, street_address, city, county_or_state, postal_code, country, primary_color, accent_color, ui_config)
+        SELECT 'Company', 'Company', 'admin@localhost', '', '', '', '', '', '', '#111827', '#4F46E5', '{}'::jsonb
+        WHERE NOT EXISTS (SELECT 1 FROM company_settings WHERE is_active)`;
+      await sql`INSERT INTO currencies (code, name, symbol, decimal_digits, exchange_rate, is_enabled) VALUES ('KES', 'Kenyan Shilling', 'KSh', 2, 1, true) ON CONFLICT (code) DO NOTHING`;
+      await sql`INSERT INTO finance_settings (company_id, base_currency)
+        SELECT id, 'KES' FROM company_settings WHERE is_active ORDER BY created_at, id LIMIT 1
+        ON CONFLICT (company_id) DO NOTHING`;
+    } catch {
+      // No such table yet (a unit test run against an empty database): nothing to set up.
+    } finally {
+      await sql.end({ timeout: 2 });
+    }
+  };
+  beforeAll(ensureCompanyCurrency);
   beforeAll(ensureStandardRate);
   beforeAll(putFirstCompanyForward);
   afterAll(putFirstCompanyForward);
