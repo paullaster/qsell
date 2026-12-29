@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { stockMatrixAction, type MatrixRow, type StockMatrix } from '@/server/domains/stock/matrix-actions';
@@ -79,12 +80,7 @@ function MatrixView({ first }: { first: First }) {
       {more ? <p className="text-xs text-fg-muted">There are more locations than fit as columns. Choose one location to see it.</p> : null}
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
         <p role="status" className="text-sm text-fg-muted">

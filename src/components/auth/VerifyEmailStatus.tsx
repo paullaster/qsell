@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
@@ -60,9 +61,7 @@ export function VerifyEmailStatus({ token }: { token: string }) {
         <>
           <XCircle className="h-8 w-8 text-red-500" aria-hidden="true" />
           <h1 className="text-xl font-bold text-fg-strong">We couldn’t confirm your email</h1>
-          <p className="text-sm text-fg-muted" role="alert">
-            {outcome.error}
-          </p>
+          <Tell kind="error" title={outcome.error} />
         </>
       ) : null}
       {outcome.state === 'pending' ? null : (

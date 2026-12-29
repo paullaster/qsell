@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
@@ -280,11 +281,7 @@ export function PaymentRecovery({ mode, orderNumber }: { mode: RecoveryMode; ord
       ) : null}
 
       <div aria-live="polite" className="space-y-2">
-        {problem === null ? null : (
-          <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">
-            {problem}
-          </p>
-        )}
+        <Tell kind="error" title={problem} />
         {answer === null ? null : (
           <p role="status" className={`rounded-lg border p-3 text-sm text-fg-strong ${toneOf(answer.stage)}`}>
             {answer.message}

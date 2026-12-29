@@ -137,7 +137,7 @@ export function DataList<Row>({
   if (rows.length === 0) {
     return loading ? (
       <div
-        role="status"
+        aria-busy="true"
         aria-label={`Loading ${label.toLowerCase()}`}
         className="space-y-2"
         data-testid="data-list-loading"

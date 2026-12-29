@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -153,7 +154,7 @@ function PlaceForm({ kind, row, detail, onDone, onCancel }: { kind: PlaceKind; r
   const filter = PARENT[kind];
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className={`${cardClass} space-y-3`} aria-label={editing ? `Change ${row.name}` : `New ${PLACE_WORDS[kind].one}`}>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
+      <Tell kind="error" title={error} />
       {filter === null ? null : <ChoicePicker label={filter.label} source={filter.source} choice={parent} onChoice={(c) => { setParent(c); setRegion(null); }} required clearable={false} placeholder={`Choose the ${filter.label.toLowerCase()}…`} />}
       {kind === 'city' && parent !== null ? <ChoicePicker label="County, state or province (optional)" source="regions" filters={{ country: parent.id }} choice={region} onChoice={setRegion} placeholder="Choose, or leave empty" /> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

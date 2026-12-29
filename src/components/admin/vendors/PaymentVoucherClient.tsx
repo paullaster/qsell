@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -235,7 +236,7 @@ function CancelBox({ id }: { id: string }) {
     <span className="flex flex-wrap items-center gap-2">
       <input aria-label="Why cancel it?" placeholder="Why cancel it?" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} className={`${fieldClass} w-48`} autoComplete="off" />
       <InlineConfirm label="Cancel this payment voucher" action="Cancel voucher" confirm="Yes, cancel it" busy={reason.trim() === ''} onConfirm={() => void attempt(cancelVoucherAction(id, reason)).then((r) => { if (r.ok) router.push('/admin/vendors/payments'); else setError(r.error); })} />
-      {error === '' ? null : <span role="alert" className="text-xs text-red-600">{error}</span>}
+      {error === '' ? null : <Tell kind="error" title={error} />}
     </span>
   );
 }

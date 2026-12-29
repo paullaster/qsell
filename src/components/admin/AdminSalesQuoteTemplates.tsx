@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { useCustomerCreated } from '@/components/admin/customer-created';
@@ -695,12 +696,7 @@ function TemplateEditor({
         </header>
         <form onSubmit={(event) => void submit(event)} className="space-y-5">
           {error !== null && (
-            <p
-              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-              role="alert"
-            >
-              {error}
-            </p>
+            <Tell kind="error" title={error} />
           )}
           {canBase && (
             <fieldset className="space-y-3 rounded-xl border border-line p-3 sm:p-4">
@@ -744,9 +740,7 @@ function TemplateEditor({
                     </p>
                   )}
                   {baseError !== null && (
-                    <p role="alert" className="text-sm text-red-700">
-                      {baseError}
-                    </p>
+                    <Tell kind="error" title={baseError} />
                   )}
                   {pending && (
                     <div

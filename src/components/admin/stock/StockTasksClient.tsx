@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import {
   assignTaskListAction,
@@ -184,7 +185,7 @@ function ListDetail({ id, manage, onChanged }: { id: string; manage: boolean; on
         Made {when(l.createdAt)}{l.startedAt === null ? '' : `, started ${when(l.startedAt)}`}{l.finishedAt === null ? '' : `, finished ${when(l.finishedAt)}`}.
         {l.cancelledReason === null ? '' : ` Cancelled: ${l.cancelledReason}.`}
       </p>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
 
       <div className="overflow-hidden rounded-xl border border-line" role="table" aria-label="Jobs">
         <div role="row" className="hidden grid-cols-[2.5rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_5rem_4rem_minmax(0,1fr)] gap-x-3 border-b border-line bg-surface-sunken/60 px-3 py-2 text-xs font-semibold text-fg-muted md:grid">

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useEffect, useId, useState } from 'react';
 import { Boxes } from 'lucide-react';
@@ -90,11 +91,7 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
         <Boxes className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
         Stock
       </h3>
-      {error === null ? null : (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {done === null ? null : (
         <p role="status" className="text-xs text-emerald-700">
           {done}

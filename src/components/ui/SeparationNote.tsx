@@ -9,8 +9,8 @@ import { HELD_NOTE, SEPARATION_PLACES, STEP_VERBS, WAITING_NOTE, WORKFLOWS_PLACE
 export function SeparationNote({ sep, did, verb, className = 'text-xs text-amber-700' }: { sep: Separation; did: string; verb: StepVerb; className?: string }) {
   const state = separationState(sep);
   if (state === 'button') return null;
-  if (state === 'held') return <p role="status" className="text-sm text-fg-muted">{HELD_NOTE}</p>;
-  if (state === 'waiting') return <p role="status" className="text-sm text-fg-muted">{WAITING_NOTE}</p>;
+  if (state === 'held') return <p className="text-sm text-fg-muted">{HELD_NOTE}</p>;
+  if (state === 'waiting') return <p className="text-sm text-fg-muted">{WAITING_NOTE}</p>;
   const place = SEPARATION_PLACES[sep.concern];
   return (
     <p className={className}>

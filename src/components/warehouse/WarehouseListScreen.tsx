@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { taskListAction } from '@/server/domains/stock/task-actions';
@@ -189,7 +190,7 @@ function JobCard({ list, job, index, onDone }: { list: ListView; job: TaskView; 
         {canScan ? <button type="button" className={buttonClass} onClick={() => setScanning((s) => !s)}>{scanning ? 'Stop the camera' : 'Scan with the camera'}</button> : null}
         {scanning ? <video ref={video} className="aspect-video w-full rounded-lg bg-black" playsInline muted aria-label="Camera" /> : null}
         {checked ? <p role="status" className="text-sm font-semibold text-emerald-700">Right bin.</p> : null}
-        {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+        <Tell kind="error" title={problem} />
         {putting && !checked ? (
           <details className="text-sm">
             <summary className="min-h-10 cursor-pointer py-2 text-indigo-700">Put it in a different bin</summary>

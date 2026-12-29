@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, LifeBuoy, Plus, Save, Trash2 } from 'lucide-react';
 import { type companySupportAction, saveCompanySupportAction } from '@/server/domains/company/actions';
@@ -176,14 +177,7 @@ function SupportForm({ initial }: { initial: CompanySupportConfig }) {
           </div>
         )}
       </div>
-      {error === null ? null : (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-800 bg-red-50 px-4 py-3 text-sm text-red-800"
-        >
-          {error}
-        </div>
-      )}
+      <Tell kind="error" title={error} />
 
       <section className={cardClass} aria-labelledby="support-names">
         <h3 id="support-names" className="text-sm font-bold text-fg-strong">

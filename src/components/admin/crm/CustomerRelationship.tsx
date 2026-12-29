@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useState } from 'react';
 import Link from 'next/link';
@@ -67,7 +68,7 @@ export function CustomerRelationship({ customerId, summaryPromise, firstPage }: 
       </dl>
       <div className={`${cardClass} space-y-2`}>
         <h4 className="text-sm font-bold text-fg-strong">Activity</h4>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         {items.length === 0 ? <p className="text-sm text-fg-muted">Nothing has been recorded for this customer yet.</p> : <Timeline label="Customer history" items={items} />}
         {cursor === null ? null : <button type="button" className={buttonClass} onClick={() => void more()}>Show more</button>}
       </div>

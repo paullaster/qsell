@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useMemo, useState } from 'react';
 import { Gift, LayoutGrid, Package } from 'lucide-react';
@@ -98,9 +99,7 @@ export function SellingEntry({
           onAdd={(entry) => take([entry])}
         />
       ) : (
-        <p role="alert" className="p-3 text-sm text-red-700">
-          {failed}
-        </p>
+        <Tell kind="error" title={failed} />
       )}
       <div className="flex flex-wrap gap-2 border-t border-line bg-surface-sunken p-3">
         <button

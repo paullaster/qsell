@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -368,12 +369,7 @@ function Register({ first, fields }: { first: First; fields: Fields }) {
           />
 
           {list.phase === 'error' ? (
-            <p role="alert" className="text-sm text-red-700">
-              {list.error}{' '}
-              <button type="button" className={buttonClass} onClick={list.retry}>
-                Try again
-              </button>
-            </p>
+            <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
           ) : null}
 
           <BulkBar

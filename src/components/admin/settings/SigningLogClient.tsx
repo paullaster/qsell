@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useId, useState } from 'react';
 import { signingDocumentsPageAction, signingFlowAction, type SigningEventView } from '@/server/domains/kra/signing/actions';
 import { SIGNING_MODULE_LABELS, isSigningModule } from '@/server/domains/kra/signing/types';
@@ -51,12 +52,7 @@ function SigningLog({ first }: { first: FirstPage }) {
       </div>
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
         <p role="status" className="text-sm text-fg-muted">
@@ -120,9 +116,7 @@ function Flow({ flow }: { flow: ReturnType<typeof signingFlowAction> }) {
   const res = use(flow);
   if (!res.ok) {
     return (
-      <p role="alert" className="border-t border-line px-4 py-3 text-sm text-red-700">
-        {res.error}
-      </p>
+      <Tell kind="error" title={res.error} />
     );
   }
   const events = res.data;
@@ -139,9 +133,7 @@ function Flow({ flow }: { flow: ReturnType<typeof signingFlowAction> }) {
             {e.mode === null ? '' : ` · ${e.mode === 'etims' ? 'eTIMS' : 'TIMS'}`}
           </p>
           {has(e.error) ? (
-            <p role="alert" className="text-red-700">
-              {e.error}
-            </p>
+            <Tell kind="error" title={e.error} />
           ) : null}
           {has(e.scuReceiptNo) ? (
             <p className="text-fg-muted">

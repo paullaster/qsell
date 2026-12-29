@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { KeyRound, MapPin, Phone, RefreshCw } from 'lucide-react';
 import type { CollectionState } from '@/components/store/useCollection';
 
@@ -17,9 +18,7 @@ export function CollectionPanel({ state, onRefresh }: { state: CollectionState; 
   if (state.phase === 'loading' || state.phase === 'none') return null;
   if (state.phase === 'error') {
     return (
-      <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
-        {state.error}
-      </p>
+      <Tell kind="error" title={state.error} />
     );
   }
   const { view, code } = state.collection;

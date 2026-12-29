@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { use, useState } from 'react';
 import { Tags, Plus, Search, Edit2, Check, X, Package, Star } from 'lucide-react';
 import { type ItemType, type Product } from '@/types/index';
@@ -194,11 +195,7 @@ export function AdminItemTypes({
         </button>
       </div>
 
-      {pageError === null ? null : (
-        <p role="alert" className="rounded-lg border border-red-800 bg-red-50/50 px-3 py-2 text-xs text-red-800">
-          {pageError}
-        </p>
-      )}
+      <Tell kind="error" title={pageError} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { customerShelfLifeAction, saveCustomerShelfLifeAction } from '@/server/domains/stock/customer-shelf-life-actions';
 import { shelfLifeWords, type ShelfLifeAsk } from '@/lib/customer-shelf-life';
@@ -61,7 +62,7 @@ export function CustomerShelfLifeField({ customerId, canEdit = true }: { custome
           </button>
         </div>
       ) : null}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </div>
   );
 }

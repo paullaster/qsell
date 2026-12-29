@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Star } from 'lucide-react';
@@ -78,7 +79,7 @@ function ReviewForm({ productId, again, onDone }: { productId: string; again: bo
         <textarea id={`${id}-body`} value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={REVIEW_LIMITS.bodyMax} className={inputClass} />
         <p className="mt-1 text-xs text-fg-muted">{body.length} / {REVIEW_LIMITS.bodyMax}. Reviews are checked before they appear. Please keep web links out of them.</p>
       </div>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
+      <Tell kind="error" title={error} />
       <button type="submit" disabled={busy} className="min-h-11 cursor-pointer rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">{busy ? 'Sending…' : 'Send review'}</button>
     </form>
   );

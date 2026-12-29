@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import React, { use, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import {
@@ -419,12 +420,7 @@ export function AdminUsersClient({ setupPromise }: { setupPromise: Promise<Users
       ) : null}
 
       {error !== null ? (
-        <p
-          className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800"
-          role="alert"
-        >
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
       <div aria-live="polite">
         {notice !== null ? (

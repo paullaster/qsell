@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { Download, SlidersHorizontal } from 'lucide-react';
+import { Tell } from '@/components/feedback/Tell';
 import { Chip, buttonClass, fieldClass } from '@/components/ui/screen-kit';
 
 const TONE = {
@@ -253,11 +254,7 @@ export function BulkBar({
           </button>
         </div>
       ) : null}
-      {error === undefined || error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {result}
       {count === 0 && result !== undefined ? (
         <button type="button" className={buttonClass} onClick={onClear}>

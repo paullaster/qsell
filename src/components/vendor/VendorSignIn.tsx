@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -117,12 +118,7 @@ export function VendorSignIn() {
           </p>
         ) : null}
         {error === null ? null : (
-          <p
-            className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-            role="alert"
-          >
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
         {needsVerification ? <ResendVerification email={email} /> : null}
         <button type="submit" disabled={pending} className={`${primaryClass} min-h-12 w-full`}>

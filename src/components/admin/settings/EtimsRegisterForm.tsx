@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { cardClass, Field, fieldClass, primaryClass } from '@/components/ui/screen-kit';
@@ -64,9 +65,7 @@ export function EtimsRegisterForm({ scope, disabled, onRegister }: Props) {
         </Field>
       </div>
       {has(problem) ? (
-        <p role="alert" className="text-sm text-red-700">
-          {problem}
-        </p>
+        <Tell kind="error" title={problem} />
       ) : null}
       <button type="submit" disabled={disabled || !canRegister(product)} className={primaryClass}>
         Register with KRA

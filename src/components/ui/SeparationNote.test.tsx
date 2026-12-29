@@ -29,8 +29,8 @@ describe('the note in place of a step the person may not take', () => {
   });
 
   it('says the approvers are deciding while a workflow waits, and that the inbox decides when a workflow holds the document', () => {
-    expect(render(<SeparationNote sep={sep({ workflow: 'waiting' })} did="wrote this contract" verb="approve" />).getByRole('status').textContent).toContain('Sent to the approvers');
+    expect(render(<SeparationNote sep={sep({ workflow: 'waiting' })} did="wrote this contract" verb="approve" />).container.textContent).toContain('Sent to the approvers');
     cleanup();
-    expect(render(<SeparationNote sep={sep({ workflow: 'held' })} did="wrote this order" verb="approve" />).getByRole('status').textContent).toBe('An approval workflow covers this, so it is decided in the Approvals inbox.');
+    expect(render(<SeparationNote sep={sep({ workflow: 'held' })} did="wrote this order" verb="approve" />).container.textContent).toBe('An approval workflow covers this, so it is decided in the Approvals inbox.');
   });
 });

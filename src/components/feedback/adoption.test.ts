@@ -30,11 +30,11 @@ const found = ['src', 'app']
 
 describe('every result goes through the feedback system', () => {
   it('has no screen outside the pending list that builds its own alert or status', () => {
-    const listed = new Set<string>(pending);
+    const listed = new Set(pending);
     expect(found.filter((file) => !listed.has(file)), 'Tell this through useFeedback() instead of an alert or status element of its own').toEqual([]);
   });
   it('has nothing on the pending list that has already been moved', () => {
     const present = new Set(found);
-    expect((pending as string[]).filter((file) => !present.has(file)), 'These files are clean now: take them off adoption-pending.json').toEqual([]);
+    expect(pending.filter((file) => !present.has(file)), 'These files are clean now: take them off adoption-pending.json').toEqual([]);
   });
 });

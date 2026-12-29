@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useId, useState, useTransition } from 'react';
 import {
   getProductEtimsAction,
@@ -77,12 +78,7 @@ export function ProductEtimsPanel({ productId }: { productId: string }) {
 
       <div aria-live="polite" className="space-y-1">
         {error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-700"
-          >
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         ) : null}
         {notice ? (
           <p role="status" className="text-xs text-emerald-700">
@@ -229,9 +225,7 @@ function TargetRow({
             </p>
           ) : null}
           {item.errorMessage ? (
-            <p role="alert" className="text-xs text-red-700">
-              {item.errorMessage}
-            </p>
+            <Tell kind="error" title={item.errorMessage} />
           ) : null}
           <div className="flex flex-wrap gap-2">
             {item.status === 'registered' ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect } from 'react';
 import Link from 'next/link';
 import { myAlertsStateAction, turnOffMyAlertsAction, turnOnMyAlertsAction, type myRunsAction } from '@/server/domains/delivery/rider-app-actions';
@@ -17,9 +18,7 @@ export function RiderHome({ runsPromise }: { runsPromise: ReturnType<typeof myRu
   const res = use(runsPromise);
   if (!res.ok) {
     return (
-      <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        {res.error}
-      </p>
+      <Tell kind="error" title={res.error} />
     );
   }
   return <Home data={res.data} />;

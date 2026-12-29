@@ -1,12 +1,13 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { stockMovesAction } from '@/server/domains/stock/moves-actions';
 import type { StockMove } from '@/server/domains/stock/moves';
 import { DataList } from '@/components/ui/data-list/DataList';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
-import { buttonClass, fieldClass, LoadFailed, PageHeader } from '@/components/ui/screen-kit';
+import { fieldClass, LoadFailed, PageHeader } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 import { moveWords } from '@/lib/stock-moves';
 import type { Choice } from '@/lib/payment-options';
@@ -117,12 +118,7 @@ function MovesView({ first }: { first: First }) {
       </div>
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       <DataList
         label="Stock moves"

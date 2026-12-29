@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { UnitReadout } from '@/components/ui/UnitReadout';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
@@ -401,7 +402,7 @@ function Editor({ initial, onCancel, onSaved }: { initial: Draft; onCancel: () =
       </div>
 
       <ReasonField value={reason} onChange={setReason} source="pricing-reasons" />
-      <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}</div>
+      <div aria-live="polite"><Tell kind="error" title={problem} /></div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={primaryClass} disabled={busy || reason.code === '' || draft.product === null}>{busy ? 'Saving…' : 'Save package'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

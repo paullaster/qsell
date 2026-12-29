@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { useWhen } from '@/components/business-time';
 import { addOnRouteAction, addVisitAction, arriveAction, closedShopAction, finishVisitAction, moveVisitAction, removeVisitAction, skipVisitAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -48,7 +49,7 @@ export function VisitsPanel({ screen, run, nextStopId }: { screen: DayScreen; ru
       {adding ? (
         <form aria-label="Add a customer to the day" className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void add(); }}>
           <ChoicePicker key={fresh} label="Customer" source={mayAddOnRoute ? 'van-rep-customers' : 'van-plan-customers'} filters={{ day: day.id }} choice={customer} onChoice={setCustomer} placeholder="Search customers by name, phone or number…" required />
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy || customer === null}>{busy ? 'Adding…' : 'Add to the visits'}</button>
             <button type="button" className={buttonClass} onClick={() => { setAdding(false); setProblem(null); }} disabled={busy}>Cancel</button>

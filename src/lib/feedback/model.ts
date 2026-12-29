@@ -70,7 +70,7 @@ export type FeedbackEvent =
 /** A fatal failure and anything marked modal is a dialog; everything else is a toast. */
 export const isDialog = (input: Pick<FeedbackInput, 'kind' | 'modal'>): boolean => input.kind === 'fatal' || input.modal === true;
 
-const sameMessage = (a: FeedbackInput, b: FeedbackInput): boolean =>
+export const sameMessage = (a: FeedbackInput, b: FeedbackInput): boolean =>
   a.group !== undefined || b.group !== undefined
     ? a.group === b.group
     : a.kind === b.kind && a.title === b.title && (a.message ?? '') === (b.message ?? '');

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Building, Check, CreditCard, Lock, LogIn, MapPin, Smartphone, User, UserPlus } from 'lucide-react';
@@ -406,11 +407,7 @@ export function CheckoutForm({ lines, packages = [], defaultCountry, submitting,
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-12" aria-busy={submitting}>
       <div className="space-y-8 lg:col-span-7">
-        {shownError === null ? null : (
-          <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3.5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
-            {shownError}
-          </div>
-        )}
+        <Tell kind="error" title={shownError} />
 
         <section aria-label="Your details" className="space-y-4">
           <SectionTitle number={1} icon={<User className="h-4 w-4" aria-hidden="true" />}>Your details</SectionTitle>

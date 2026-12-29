@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import { sendOutAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -40,7 +41,7 @@ export function RunPanel({ screen, run }: { screen: DayScreen; run: DayCall }) {
           ) : (
             <p className="text-sm text-fg-muted">This day only takes orders, so there is no till and no float.</p>
           )}
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <button type="submit" className={primaryClass} disabled={busy || screen.outProblem !== null}>{busy ? 'Sending out…' : 'Send the day out'}</button>
         </form>
       ) : (

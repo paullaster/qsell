@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
@@ -157,7 +158,7 @@ export function OfflineVanClient() {
         {slip === null ? null : <p className="rounded-lg border border-line bg-surface p-3 text-sm text-fg-strong" data-testid="van-slip" role="status">{slip}</p>}
         {sentLines.length === 0 ? null : <ul className="space-y-1 text-sm text-fg-muted" data-testid="van-sent" aria-label="Sent">{sentLines.map((l) => <li key={l}>{l}</li>)}</ul>}
         {attention.length === 0 ? null : <p className="text-sm text-amber-700" role="status">{attention.length} {attention.length === 1 ? 'thing needs' : 'things need'} a person at the office: {attention.map((e) => `${e.doc.deviceRef} (${e.reason ?? 'waiting'})`).join(', ')}</p>}
-        {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+        <Tell kind="error" title={problem} />
       </section>
       <ol className="space-y-3" aria-label="Visits in order">
         {pack.visits.map((v) => {

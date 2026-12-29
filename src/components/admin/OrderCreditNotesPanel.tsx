@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { orderBillingViewAction } from '@/server/domains/selling/partial-billing-actions';
@@ -203,14 +204,7 @@ export function OrderCreditNotesPanel({ orderId }: { orderId: string }) {
       </div>
 
       <div aria-live="polite" className="space-y-1">
-        {error !== null ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-red-700"
-          >
-            {error}
-          </p>
-        ) : null}
+        <Tell kind="error" title={error} />
         {notice !== null ? (
           <p role="status" className="text-emerald-700">
             {notice}

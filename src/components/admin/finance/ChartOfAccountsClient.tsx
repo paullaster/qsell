@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -116,7 +117,7 @@ function ChartView({ first, can }: { first: FirstPage; can: Can }) {
         <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by number or name" className={fieldClass} autoComplete="off" />
       </div>
 
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
 
       {/* Phone: cards. md and up: a table. */}

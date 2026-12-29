@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { has } from '@/lib/values';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -267,12 +268,7 @@ export function AdminOrders({ firstPage }: AdminOrdersProps) {
             </div>
           )}
           {list.phase === 'error' ? (
-            <p role="alert" className="text-center text-sm text-red-700">
-              {list.error}{' '}
-              <button type="button" className="underline" onClick={list.retry}>
-                Try again
-              </button>
-            </p>
+            <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
           ) : null}
         </>
       ) : null}

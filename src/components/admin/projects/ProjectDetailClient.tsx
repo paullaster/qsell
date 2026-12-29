@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -366,7 +367,7 @@ function TaskRow({
       </div>
       {open ? (
         <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label={`Change task ${task.code}`} onSubmit={(e) => void save(e)}>
-          {problem !== null ? <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p> : null}
+          <Tell kind="error" title={problem} />
           <Field id={`${uid}-code`} label="Code"><input id={`${uid}-code`} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })} className={fieldClass} required maxLength={20} autoComplete="off" /></Field>
           <Field id={`${uid}-name`} label="Task name"><input id={`${uid}-name`} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className={fieldClass} required maxLength={120} autoComplete="off" /></Field>
           <Field id={`${uid}-budget`} label="Task budget"><input id={`${uid}-budget`} inputMode="decimal" value={draft.budgetAmount} onChange={(e) => setDraft({ ...draft, budgetAmount: e.target.value })} className={fieldClass} autoComplete="off" /></Field>

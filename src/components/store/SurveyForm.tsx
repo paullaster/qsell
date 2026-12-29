@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 
 interface Question {
@@ -91,7 +92,7 @@ export function SurveyForm({ secret }: { secret: string }) {
               ) : null}
             </fieldset>
           ))}
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <button type="submit" className="min-h-11 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white disabled:opacity-60" disabled={busy}>{busy ? 'Sending…' : 'Send my answers'}</button>
         </form>
       ) : null}

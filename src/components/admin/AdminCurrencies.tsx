@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus, Search } from 'lucide-react';
@@ -263,7 +264,7 @@ export function AdminCurrencies({ currenciesPromise, linkPromise, onRefreshAll }
       {editing === null ? null : (
         <Modal title={current === null ? 'Add a currency' : `Change ${current.code}`} onClose={() => setEditing(null)} wide>
           <form onSubmit={(event) => void save(event)} noValidate className="space-y-4" aria-label={editing === 'new' ? 'Add a currency' : 'Change a currency'}>
-            {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+            <Tell kind="error" title={error} />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {editing === 'new' ? (
                 <ChoicePicker label="Currency" source="standard-currencies" choice={draft.code} onChoice={pick} placeholder="Search by code or name…" clearable={false} />

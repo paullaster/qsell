@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { campaignListAction, campaignProblemsAction, cancelCampaignAction, createCampaignAction, launchCampaignAction, previewAudienceAction, updateCampaignAction } from '@/server/domains/crm/campaign-actions';
@@ -163,7 +164,7 @@ function CampaignDialog({ campaign, onClose, onSaved }: { campaign: CampaignRow 
   return (
     <Modal title={campaign === null ? 'New campaign' : campaign.name} onClose={onClose} extraWide>
       <form className="space-y-4" aria-label="Campaign" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field id={`${uid}-n`} label="Name"><input id={`${uid}-n`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" /></Field>
           <ChoicePicker label="Send by" source="crm-campaign-channels" choice={channel} onChoice={(c) => c !== null && setChannel(c)} clearable={false} />

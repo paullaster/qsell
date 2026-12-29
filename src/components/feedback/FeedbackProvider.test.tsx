@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CompanyUiConfigProvider } from '@/components/company/CompanyUiConfigProvider';
 import { FeedbackHistoryButton } from './FeedbackHistoryButton';
 import { FeedbackProvider, useFeedback, type FeedbackApi } from './FeedbackProvider';
+import { Tell } from './Tell';
 import { useActionFeedback, type ActionAnswer } from './useActionFeedback';
 
 // The animation library is not what these tests are about: a message that is removed is removed at once.
@@ -53,8 +54,8 @@ describe('toasts', () => {
     mount();
     const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
     elsewhere.focus();
-    act(() => now().success('Order saved'));
-    act(() => now().error('Could not send', 'The mail server did not answer.'));
+    act(() => void now().success('Order saved'));
+    act(() => void now().error('Could not send', 'The mail server did not answer.'));
     expect(screen.getByRole('status')).toHaveTextContent('Done');
     expect(screen.getByRole('status')).toHaveTextContent('Order saved');
     expect(screen.getByRole('alert')).toHaveTextContent('Error');
@@ -65,8 +66,8 @@ describe('toasts', () => {
   it('lets success go by itself after the company time, and keeps an error until it is closed', () => {
     vi.useFakeTimers();
     mount({ durationMs: { success: 2000 } });
-    act(() => now().success('Saved'));
-    act(() => now().error('Failed'));
+    act(() => void now().success('Saved'));
+    act(() => void now().error('Failed'));
     act(() => void vi.advanceTimersByTime(2100));
     expect(screen.queryByText('Saved')).toBeNull();
     expect(screen.getByText('Failed')).toBeTruthy();
@@ -77,7 +78,7 @@ describe('toasts', () => {
   it('waits while the person is reading it', () => {
     vi.useFakeTimers();
     mount({ durationMs: { info: 2000 } });
-    act(() => now().info('Stock updated'));
+    act(() => void now().info('Stock updated'));
     const card = screen.getByRole('status');
     fireEvent.mouseEnter(card);
     act(() => void vi.advanceTimersByTime(5000));
@@ -89,8 +90,8 @@ describe('toasts', () => {
 
   it('shows the same message arriving twice as one message with a count', () => {
     mount();
-    act(() => now().error('Could not save'));
-    act(() => now().error('Could not save'));
+    act(() => void now().error('Could not save'));
+    act(() => void now().error('Could not save'));
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.getByText('2 times')).toBeTruthy();
   });
@@ -99,14 +100,14 @@ describe('toasts', () => {
     const user = userEvent.setup();
     const undo = vi.fn();
     mount({ maxVisible: 2 });
-    act(() => now().success('Item deleted', undefined, { actions: [{ label: 'Undo', onSelect: undo }] }));
+    act(() => void now().success('Item deleted', undefined, { actions: [{ label: 'Undo', onSelect: undo }] }));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(undo).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Item deleted')).toBeNull();
     act(() => {
-      now().info('one');
-      now().info('two');
-      now().info('three');
+      void now().info('one');
+      void now().info('two');
+      void now().info('three');
     });
     expect(screen.queryByText('one')).toBeNull();
     expect(screen.getByText('three')).toBeTruthy();
@@ -119,7 +120,7 @@ describe('the dialog', () => {
     mount();
     const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
     elsewhere.focus();
-    act(() => now().fatal('Payment could not be completed', 'Nothing was charged.', { reference: 'PAY-42' }));
+    act(() => void now().fatal('Payment could not be completed', 'Nothing was charged.', { reference: 'PAY-42' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Payment could not be completed' });
     expect(dialog).toHaveTextContent('Could not complete');
     expect(dialog).toHaveTextContent('Nothing was charged.');
@@ -147,8 +148,8 @@ describe('history', () => {
   it('keeps what has gone, newest first, and opens from the header button', async () => {
     const user = userEvent.setup();
     mount();
-    act(() => now().success('First'));
-    act(() => now().success('Second'));
+    act(() => void now().success('First'));
+    act(() => void now().success('Second'));
     fireEvent.click(screen.getByRole('button', { name: 'Close: First' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close: Second' }));
     await user.click(screen.getByRole('button', { name: 'Recent messages' }));
@@ -191,5 +192,38 @@ describe('useActionFeedback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'go' }));
     expect(await screen.findByText('You are not allowed to do that')).toBeTruthy();
     expect(screen.getByRole('alert')).toHaveTextContent('Warning');
+  });
+});
+
+describe('Tell', () => {
+  function Held({ problem, retry }: { problem: string | null; retry: () => void }) {
+    return <Tell kind="error" title={problem} actions={[{ label: 'Try again', onSelect: retry }]} />;
+  }
+  const hold = (problem: string | null, retry: () => void) => (
+    <CompanyUiConfigProvider value={null}>
+      <FeedbackProvider>
+        <Held problem={problem} retry={retry} />
+      </FeedbackProvider>
+    </CompanyUiConfigProvider>
+  );
+
+  it('shows a held problem once however often the screen draws, runs the latest button, and withdraws the problem when it is cleared', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(hold('The list could not be loaded.', first));
+    rerender(hold('The list could not be loaded.', second));
+    rerender(hold('The list could not be loaded.', second));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(/times/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    rerender(hold(null, second));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is a plain line when there is no feedback system around', () => {
+    render(<Tell kind="error" title="Could not save" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save');
   });
 });

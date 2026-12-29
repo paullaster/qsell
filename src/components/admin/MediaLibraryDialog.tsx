@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Loader2, Search, Trash2, X } from 'lucide-react';
 import { deleteMediaAction, listMediaAction } from '@/server/domains/media/actions';
@@ -224,11 +225,7 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
             </p>
           ) : null}
 
-          {error !== null ? (
-            <p role="alert" className="rounded-lg border border-red-800 bg-red-50/80 p-3 text-xs text-red-800">
-              {error}
-            </p>
-          ) : null}
+          <Tell kind="error" title={error} />
 
           {error === null && !loading && items.length === 0 ? (
             <p className="py-10 text-center text-xs text-fg-muted">

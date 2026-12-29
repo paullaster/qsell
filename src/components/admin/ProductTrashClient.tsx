@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { RotateCcw, Search, Trash2 } from 'lucide-react';
@@ -279,9 +280,7 @@ export function ProductTrashClient({ canPurge }: { canPurge: boolean }) {
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : data === null ? (
         <p role="status" className="text-sm text-fg-muted">
           Loading the trash…

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Mail, MapPin, Package, Printer, Smartphone } from 'lucide-react';
@@ -92,7 +93,7 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
 
       <p role="status" className="text-sm text-fg-muted">Keep the order number: you can follow this order any time from “Track my order”{sessionName === null ? '' : ' or My orders'}.</p>
       {notice === null ? null : <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</p>}
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
+      <Tell kind="error" title={error} />
 
       {payOnDelivery ? null : (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

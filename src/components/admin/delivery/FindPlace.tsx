@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { Field, attempt, buttonClass, fieldClass } from '@/components/ui/screen-kit';
 import type { GeoPoint } from '@/lib/geo';
@@ -62,11 +63,7 @@ export function FindPlace({ search, onPick }: { search: (q: string) => Promise<{
           </button>
         </div>
       </Field>
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {found !== null && found.length === 0 ? (
         <p role="status" className="text-sm text-fg-muted">
           No place was found for that. Try the town or the estate, or type the latitude and longitude.

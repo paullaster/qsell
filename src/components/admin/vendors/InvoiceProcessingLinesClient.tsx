@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { autoLinkLinesAction, clearLinksAction, importProcessingRowsAction, lineDeliveriesAction, processingLinesAction, saveLineDeliveriesAction, saveProcessingLinesAction } from '@/server/domains/vendors/invoice-actions';
@@ -234,7 +235,7 @@ function Deliveries({ l, ctx, onClose, onSaved }: { l: ProcessingLine; ctx: Proc
           The invoice charges for <span className="font-semibold">{figure(l.quantity)} {l.unit}</span>. Most lines are for one delivery and the step <span className="font-semibold">Link the goods that arrived</span> does that for every line at once.
           Use this to split the line across deliveries, or to take it from one in particular.
         </p>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         {rows === null ? <p className="text-sm text-fg-muted">Loading…</p> : null}
         {rows !== null && rows.length === 0 ? <p className="text-sm text-amber-700">Nothing has been received for this line yet. Receive the goods first, or return the invoice.</p> : null}
         {rows !== null && rows.length > 0 ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useState } from 'react';
 import { resubmitOrderApprovalAction } from '@/server/domains/orders/actions';
@@ -66,9 +67,7 @@ export function OrderApprovalBanner({ order, onChanged }: { order: Order; onChan
         </Link>
       ) : null}
       {has(error) ? (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
     </div>
   );

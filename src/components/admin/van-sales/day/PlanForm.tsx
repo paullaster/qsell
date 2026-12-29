@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { planDayAction } from '@/server/domains/van-sales/actions';
 import type { DayDetail } from '@/server/domains/van-sales/days';
@@ -37,7 +38,7 @@ export function PlanForm({ onPlanned, onCancel }: { onPlanned: (day: DayDetail) 
       ) : (
         <ChoicePicker label="Van (optional)" source="van-plan-vans" choice={van} onChoice={setVan} placeholder="The route's usual van" clearable />
       )}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Planning…' : 'Plan the day'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

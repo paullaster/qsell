@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { consentHistoryAction, contactListAction, contactTotalsAction, createContactAction, makeMainContactAction, recordConsentAction, setContactActiveAction, updateContactAction } from '@/server/domains/crm/actions';
@@ -263,11 +264,7 @@ function ContactForm({ contact, onClose, onSaved }: { contact: ContactRow | null
           void save();
         }}
       >
-        {error === null ? null : (
-          <p role="alert" className="text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             {contact === null ? (
@@ -353,7 +350,7 @@ function ConsentDialog({ contact, onClose, onSaved }: { contact: ContactRow; onC
       <div className="grid gap-5 lg:grid-cols-2">
         <section aria-label="What is allowed now" className="space-y-2">
           <h3 className="text-sm font-bold text-fg-strong">Allowed now</h3>
-          {loadError === null ? null : <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+          <Tell kind="error" title={loadError} />
           <ul className="space-y-1.5">
             {(Object.keys(CRM_CHANNELS) as CrmChannel[]).map((c) => {
               const row = latest.get(c);
@@ -382,7 +379,7 @@ function ConsentDialog({ contact, onClose, onSaved }: { contact: ContactRow; onC
           }}
         >
           <h3 className="text-sm font-bold text-fg-strong">Record what they said</h3>
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <div className="grid gap-3 sm:grid-cols-2">
             <ChoicePicker label="Channel" source="crm-channels" choice={channel} onChoice={setChannel} placeholder="Choose a channel" clearable={false} />
             <ChoicePicker label="How they told us" source="crm-consent-sources" choice={source} onChoice={setSource} placeholder="Choose" clearable={false} />

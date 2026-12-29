@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useState } from 'react';
 import { profilesPageAction, saveProfileAction } from '@/server/domains/customers/manage-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -122,12 +123,7 @@ export function ProfilesPanel({ fields, openNew }: { fields: CardField[]; openNe
         <input id="profile-search" type="search" className={`${fieldClass} sm:max-w-xs`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Code or name" autoComplete="off" />
       </Field>
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
         <p role="status" className="text-sm text-fg-muted">

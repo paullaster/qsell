@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { MessageCircle, X } from 'lucide-react';
 
@@ -92,7 +93,7 @@ export function StoreChat({ greeting }: { greeting: string | null }) {
             ))}
           </div>
           <form className="space-y-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            {error === null ? null : <p role="alert" className="text-xs text-red-700">{error}</p>}
+            <Tell kind="error" title={error} />
             {token === null ? (
               <div>
                 <label htmlFor={`${uid}-name`} className="mb-1 block text-xs font-semibold text-fg">Your name</label>

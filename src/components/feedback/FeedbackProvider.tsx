@@ -2,16 +2,16 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { useCompanyUiConfig } from '@/components/company/CompanyUiConfigProvider';
-import type { FeedbackKind } from '@/config/company-ui/feedback';
+import type { FeedbackKind, FeedbackSettings } from '@/config/company-ui/feedback';
 import {
   EMPTY_FEEDBACK,
   isUrgent,
   reduceFeedback,
+  sameMessage,
   type FeedbackAction,
   type FeedbackInput,
   type FeedbackItem,
   type FeedbackOutcome,
-  type FeedbackRecord,
 } from '@/lib/feedback/model';
 import { FeedbackDialog } from './FeedbackDialog';
 import { FeedbackHistory } from './FeedbackHistory';
@@ -30,20 +30,25 @@ export interface ConfirmOptions {
 
 /** What a screen uses to tell a person something. One message is one call; the system decides how it is shown. */
 export interface FeedbackApi {
-  notify: (input: FeedbackInput) => void;
-  success: (title: string, message?: string, extras?: Extras) => void;
-  info: (title: string, message?: string, extras?: Extras) => void;
-  warning: (title: string, message?: string, extras?: Extras) => void;
-  error: (title: string, message?: string, extras?: Extras) => void;
-  fatal: (title: string, message?: string, extras?: Extras) => void;
+  /** Tells the person something. Returns the message's id, which `dismiss` takes to withdraw it. */
+  notify: (input: FeedbackInput) => string;
+  success: (title: string, message?: string, extras?: Extras) => string;
+  info: (title: string, message?: string, extras?: Extras) => string;
+  warning: (title: string, message?: string, extras?: Extras) => string;
+  error: (title: string, message?: string, extras?: Extras) => string;
+  fatal: (title: string, message?: string, extras?: Extras) => string;
   /** Asks in a dialog and answers true only when the person chooses to go on. Closing the dialog is a no. */
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   dismiss: (id: string) => void;
-  history: FeedbackRecord[];
   openHistory: () => void;
 }
 
 const FeedbackContext = createContext<FeedbackApi | null>(null);
+
+/** The feedback system when there is one around; null in a screen drawn on its own, such as in a component test. */
+export function useOptionalFeedback(): FeedbackApi | null {
+  return useContext(FeedbackContext);
+}
 
 export function useFeedback(): FeedbackApi {
   const api = useContext(FeedbackContext);
@@ -72,7 +77,9 @@ function beep(): void {
 
 /** Mounted once, at the root: the one place messages are shown, announced and remembered. */
 export function FeedbackProvider({ children }: { children: ReactNode }) {
-  const settings = useCompanyUiConfig().feedback;
+  // A fresh copy of the same settings (after a page refresh) must not look like a change: the key is their content.
+  const key = JSON.stringify(useCompanyUiConfig().feedback);
+  const settings = useMemo(() => JSON.parse(key) as FeedbackSettings, [key]);
   const [state, dispatch] = useReducer(reduceFeedback, EMPTY_FEEDBACK);
   const [historyOpen, setHistoryOpen] = useState(false);
   const counter = useRef(0);
@@ -82,13 +89,18 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   const notify = useCallback(
-    (input: FeedbackInput) => {
+    (input: FeedbackInput): string => {
+      // The same message that is already on screen keeps its id, so a screen that withdraws it withdraws the right one.
+      const current = stateRef.current;
+      const existing = [...current.toasts, ...current.dialogs].find((item) => sameMessage(item, input));
       counter.current += 1;
-      dispatch({ type: 'add', id: `feedback-${String(counter.current)}`, input, now: Date.now(), settings });
+      const id = existing?.id ?? `feedback-${String(counter.current)}`;
+      dispatch({ type: 'add', id, input, now: Date.now(), settings });
       if (isUrgent(input.kind)) {
         if (settings.vibrate && typeof navigator.vibrate === 'function') navigator.vibrate(120);
         if (settings.sound) beep();
       }
+      return id;
     },
     [settings],
   );
@@ -112,7 +124,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   );
 
   const api = useMemo<FeedbackApi>(() => {
-    const kind = (k: FeedbackKind) => (title: string, message?: string, extras?: Extras) => notify({ ...extras, kind: k, title, ...(message === undefined ? {} : { message }) });
+    const kind = (k: FeedbackKind) => (title: string, message?: string, extras?: Extras): string => notify({ ...extras, kind: k, title, ...(message === undefined ? {} : { message }) });
     return {
       notify,
       success: kind('success'),
@@ -137,10 +149,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           });
         }),
       dismiss: (id) => remove(id, 'closed'),
-      history: state.history,
       openHistory: () => setHistoryOpen(true),
     };
-  }, [notify, remove, state.history]);
+  }, [notify, remove]);
 
   const dialog = state.dialogs.at(0);
   return (

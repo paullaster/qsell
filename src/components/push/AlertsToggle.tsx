@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { attempt, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
 import { canPush, subscribeThisBrowser, thisBrowserEndpoint, unsubscribeThisBrowser } from './push-browser';
@@ -90,11 +91,7 @@ export function AlertsToggle({ title, help, workerUrl, scope, load, turnOn, turn
       <h2 className="text-sm font-bold text-fg-strong">{title}</h2>
       <p className="text-xs text-fg-muted">{help}</p>
       {body}
-      {problem === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {problem}
-        </p>
-      )}
+      <Tell kind="error" title={problem} />
     </section>
   );
 }

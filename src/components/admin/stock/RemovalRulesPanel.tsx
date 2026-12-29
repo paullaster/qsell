@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import {
   copyRemovalRuleToDraftAction,
@@ -167,7 +168,7 @@ function RuleForm({ rule, onCancel, onSaved }: { rule: RemovalRuleView | null; o
         <input type="checkbox" checked={oneLot} onChange={(e) => setOneLot(e.target.checked)} />
         A whole line must come from one batch (the line is short if no single batch covers it)
       </label>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Save as a draft'}</button>
         <button type="button" className={buttonClass} onClick={onCancel}>Cancel</button>

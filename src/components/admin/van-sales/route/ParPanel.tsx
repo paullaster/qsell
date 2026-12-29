@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { setParAction, type RouteScreen } from '@/server/domains/van-sales/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -89,7 +90,7 @@ function ParEditor({ screen, run }: { screen: RouteScreen; run: RouteCall }) {
           ))}
         </ul>
       )}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       {may ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primaryClass} disabled={busy || !changed} onClick={() => void save()}>{busy ? 'Saving…' : 'Save the usual stock'}</button>

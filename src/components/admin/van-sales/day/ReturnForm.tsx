@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { returnGoodsAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import type { ReturnableSale } from '@/server/domains/van-sales/returns';
@@ -70,7 +71,7 @@ export function ReturnForm({ screen, sales, visitId, customer, run, onDone, onCa
         </label>
       ) : null}
       <p className="text-base font-bold text-fg-strong" data-testid="return-total">To pay back {kes(total)}</p>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || lines.length === 0 || reason === null || methodId === ''}>{busy ? 'Working…' : 'Take back and pay'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import type { CurrencyConfig } from '@/types/index';
 import type { Choice } from '@/lib/payment-options';
@@ -66,7 +67,7 @@ export function CountryCurrencies({ base, currencies }: { base: string; currenci
           A country not listed here uses {base}. Give a country another currency when everything for it, such as its vendors, is in that currency.
         </p>
       </div>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+      <Tell kind="error" title={error} />
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
         <ChoicePicker label="Country" source="countries" choice={country} onChoice={setCountry} placeholder="Choose the country…" />
         <ChoicePicker label="Currency" source="company-currencies" choice={currency} onChoice={setCurrency} placeholder="Choose the currency…" disabled={currencies.length === 0} />

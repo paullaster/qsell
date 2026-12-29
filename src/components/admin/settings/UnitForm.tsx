@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { createUnitAction, updateUnitAction, type UnitView } from '@/server/domains/units/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -94,11 +95,7 @@ export function UnitForm({
   const title = unit === null ? 'New unit of measure' : `Edit ${unit.code}`;
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4" aria-label={title}>
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {locked ? (
         <p
           role="note"

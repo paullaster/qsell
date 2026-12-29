@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useState } from 'react';
 import { myTaskListsAction, takeTaskListAction } from '@/server/domains/stock/task-actions';
@@ -56,7 +57,7 @@ export function WarehouseHome() {
   };
 
   if (value === null) return <p role="status" className="text-sm text-fg-muted">Loading your lists…</p>;
-  if (value.problem !== null) return <p role="alert" className="text-sm text-red-700">{value.problem}</p>;
+  if (value.problem !== null) return <Tell kind="error" title={value.problem} />;
   if (home === null) return <p role="status" className="text-sm text-fg-muted">{offline ? 'This phone has no copy of your lists yet. Open the app once with signal.' : 'Loading your lists…'}</p>;
   return (
     <div className="space-y-5">

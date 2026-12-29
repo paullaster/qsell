@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { use, useMemo, useState, useTransition } from 'react';
 import { KeyRound, Pencil, Plus, RotateCw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { type AccessSnapshot } from '@/server/domains/access-control/engine';
@@ -222,12 +223,7 @@ export function AdminRolesClient({ setupPromise }: { setupPromise: Promise<Roles
       </header>
 
       {error !== null ? (
-        <p
-          className="rounded-lg border border-red-500/40 bg-red-50 px-3 py-2 text-sm text-red-800"
-          role="alert"
-        >
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
 
       {showForm ? (

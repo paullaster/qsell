@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import type { GuardTrace, PriceTrace } from '@/server/domains/pricing/domain/types';
 import { PriceTraceView } from './PriceTraceView';
 
@@ -20,9 +21,7 @@ export function QuoteLinePriceNote({
 }) {
   if (problem)
     return (
-      <p role="alert" className="mt-1 max-w-48 text-xs text-red-700">
-        {problem}
-      </p>
+      <Tell kind="error" title={problem} />
     );
   const source =
     mode === 'manual'

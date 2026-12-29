@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import { useState } from 'react';
 import { Package, RotateCcw, Trash2 } from 'lucide-react';
@@ -54,7 +55,7 @@ function UnitPrice({ line, unit, onPrice }: { line: DocLine; unit: number | null
           </button>
         )}
       </div>
-      {problem === null ? null : <p role="alert" className="text-xs text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </div>
   );
 }

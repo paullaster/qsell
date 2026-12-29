@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { addGroupEntryAction, groupToCartAction, groupViewAction, removeGroupEntryAction, setGroupStatusAction, updateGroupEntryAction } from '@/server/domains/pricing/package-group-actions';
@@ -155,7 +156,7 @@ function Choose({ token, view, onChanged }: { token: string; view: GroupView; on
         }}
       />
       {done === null ? null : <p role="status" className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{done}</p>}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-400">{problem}</p>}
+      <Tell kind="error" title={problem} />
       {mine === null ? null : (
         <InlineConfirm
           label="Withdraw my choice"

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { dayOf } from '@/lib/business-time-format';
 import { useEffect, useId, useState } from 'react';
@@ -131,11 +132,7 @@ export function OrderDeliveriesPanel({ orderId, onChanged }: { orderId: string; 
         </ul>
       )}
 
-      {error === null ? null : (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {notice === null ? null : (
         <p role="status" className="text-xs text-emerald-700">
           Delivery <Link href={`/admin/delivery/deliveries/${notice.id}`} className="font-mono font-semibold underline">{notice.number}</Link> is made.

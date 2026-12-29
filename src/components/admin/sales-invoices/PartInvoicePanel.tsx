@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useState } from 'react';
 import { issuePartInvoiceAction, orderBillingViewAction, partInvoicePdfAction, previewPartInvoiceAction } from '@/server/domains/selling/partial-billing-actions';
 import type { OrderBillingView } from '@/server/domains/selling/partial-billing-service';
@@ -84,7 +85,7 @@ export function PartInvoicePanel({ orderId, currency, onIssued, initialView = nu
     URL.revokeObjectURL(url);
   };
 
-  if (loadError !== null) return <p role="alert" className="text-sm text-red-700">{loadError}</p>;
+  if (loadError !== null) return <Tell kind="error" title={loadError} />;
   if (view === null) return <p role="status" className="text-sm text-fg-muted">Loading the order…</p>;
   // Where the company has not switched invoicing in parts on, the order screen says nothing about it.
   if (!view.enabled && view.invoices.length === 0) return null;

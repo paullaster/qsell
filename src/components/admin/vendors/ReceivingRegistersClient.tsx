@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { usePagedList } from '@/components/ui/usePagedList';
@@ -20,7 +21,7 @@ export function ReceivingRegistersClient({ stamps, containers }: { stamps: Retur
       <StampRegister first={first} />
       <section className={`${cardClass} space-y-3`} aria-label="Returnable containers">
         <h2 className="text-sm font-bold text-fg-strong">Returnable containers</h2>
-        {!held.ok ? <p role="alert" className="text-sm text-red-700">{held.error}</p> : null}
+        {!held.ok ? <Tell kind="error" title={held.error} /> : null}
         {held.ok && !held.data.configured ? <p className="text-sm text-fg-muted">Choose the category the containers are in under Settings, Inventory, Receiving goods. Crates, kegs and bottles with a deposit are then counted here as they are received and sent back.</p> : null}
         {held.ok && held.data.configured && held.data.rows.length === 0 ? <p className="text-sm text-fg-muted">No vendor holds any of our containers, and none is owed.</p> : null}
         {held.ok && held.data.rows.length > 0 ? (
@@ -50,7 +51,7 @@ function StampRegister({ first }: { first: Stamps }) {
         <label htmlFor={`${uid}-q`} className="sr-only">Search the stamps</label>
         <input id={`${uid}-q`} type="search" role="searchbox" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Series, serial number, note or item" className={`${fieldClass} max-w-sm`} />
       </div>
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error}</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} /> : null}
       <ul className="space-y-2">
         {list.rows.map((r) => <RangeCard key={r.id} row={r} may={first.data.may} />)}
       </ul>

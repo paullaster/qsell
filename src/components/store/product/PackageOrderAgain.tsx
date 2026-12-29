@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { Repeat } from 'lucide-react';
 import { packageOrderAgainAction } from '@/server/domains/pricing/package-shop-actions';
@@ -62,7 +63,7 @@ export function PackageOrderAgain({ productId }: { productId: string }) {
           </li>
         ))}
       </ul>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-400">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </section>
   );
 }

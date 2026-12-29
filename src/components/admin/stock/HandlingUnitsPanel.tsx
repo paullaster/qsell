@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -118,7 +119,7 @@ function NewUnit({ location, onCancel, onMade }: { location: BinLocationView; on
         <ChoicePicker label="Which bin is it in" source="stock-bins" filters={{ location: location.id }} choice={bin} onChoice={setBin} placeholder="Choose a bin" required />
         <Field id={`${uid}-note`} label="Note (optional)"><input id={`${uid}-note`} value={note} onChange={(e) => setNote(e.target.value)} className={fieldClass} maxLength={200} autoComplete="off" /></Field>
       </div>
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || bin === null}>{busy ? 'Making…' : `Make the ${HANDLING_KIND_WORDS[kind].toLowerCase()}`}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

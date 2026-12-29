@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { LocateFixed, MapPin } from 'lucide-react';
 import {
@@ -213,7 +214,7 @@ function AddressBook({ start }: { start: CustomerAddress[] }) {
                 </button>
               )}
             </div>
-            {locationNote === null ? null : <p role="alert" className="text-xs text-fg-muted">{locationNote}</p>}
+            <Tell kind="error" title={locationNote} />
           </div>
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
             <input

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { assignConversationsAction, attachConversationAction, inboxListAction, inboxTotalsAction, makeCaseFromConversationAction, makeLeadFromConversationAction, openConversationAction, replyAction, setConversationOpenAction } from '@/server/domains/crm/inbox-actions';
 import type { ConversationRow, MessageView } from '@/server/domains/crm/inbox';
@@ -219,7 +220,7 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
     <Modal title={`${INBOX_CHANNELS[row.channel]}: ${row.displayName ?? row.address}`} onClose={onClose} extraWide>
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <section aria-label="Messages" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-fg-strong">Messages</h3>

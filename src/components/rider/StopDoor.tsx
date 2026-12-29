@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deliverStopAction, failStopAction, mpesaStatusAction, promptMpesaAction } from '@/server/domains/delivery/rider-app-actions';
@@ -219,11 +220,7 @@ export function StopDoor({ runId, riderId, stop, waiting }: { runId: string; rid
                       {prompt.message}
                     </p>
                   ) : null}
-                  {promptNote === null ? null : (
-                    <p role="alert" className="text-sm font-semibold text-red-800">
-                      {promptNote}
-                    </p>
-                  )}
+                  <Tell kind="error" title={promptNote} />
                   <button
                     type="button"
                     className={`${buttonClass} min-h-11`}

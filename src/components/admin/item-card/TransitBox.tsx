@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { figure, type ItemHeader, type TransitSummary, type TransitTransferRow } from '@/lib/item-card';
 import { itemTransfersAction } from '@/server/domains/item-card/actions';
@@ -7,7 +8,7 @@ import { TRANSFER_STATE_WORDS, isTransferState } from '@/lib/stock-documents';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { DataList } from '@/components/ui/data-list/DataList';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
-import { Chip, LoadFailed, buttonClass } from '@/components/ui/screen-kit';
+import { Chip, LoadFailed } from '@/components/ui/screen-kit';
 import { useDate } from '@/components/business-time';
 import type { Answer } from './boxes';
 
@@ -69,12 +70,7 @@ export function TransitBox({ productId, transit, header, today }: { productId: s
         />
       )}
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {t.open + t.finished === 0 ? null : (
         <DataList

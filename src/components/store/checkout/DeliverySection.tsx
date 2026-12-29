@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import dynamic from 'next/dynamic';
 import { useId } from 'react';
 import { LocateFixed, Search } from 'lucide-react';
@@ -77,11 +78,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
           </button>
         )}
       </div>
-      {delivery.locate.error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {delivery.locate.error}
-        </p>
-      )}
+      <Tell kind="error" title={delivery.locate.error} />
       {delivery.pin === null || accuracyNote(delivery.locate.accuracyM) === null ? null : (
         <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-fg-strong">
           {accuracyNote(delivery.locate.accuracyM)}
@@ -113,11 +110,7 @@ export function DeliverySection({ delivery, recipient, onRecipient, notes, onNot
               {delivery.search.busy ? 'Searching…' : 'Search'}
             </button>
           </div>
-          {delivery.search.error === null ? null : (
-            <p role="alert" className="text-sm text-red-700">
-              {delivery.search.error}
-            </p>
-          )}
+          <Tell kind="error" title={delivery.search.error} />
           {delivery.search.results.length === 0 ? null : (
             <ul aria-label="Places found" className="divide-y divide-line overflow-hidden rounded-lg border border-line">
               {delivery.search.results.map((place) => (

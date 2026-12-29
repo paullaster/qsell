@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { checkVanMpesaCodeAction, collectAction, receivedVanMpesaAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -63,7 +64,7 @@ export function CollectForm({ screen, owing, customer, run, onDone, onCancel }: 
           <input className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} aria-label="Payment reference" autoComplete="off" />
         </label>
       ) : null}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || amount.trim() === '' || !settled}>{busy ? 'Saving…' : 'Collect'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

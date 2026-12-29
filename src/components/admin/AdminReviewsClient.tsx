@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Star } from 'lucide-react';
@@ -111,7 +112,7 @@ export function AdminReviewsClient() {
       </div>
       {waiting === null ? null : <p role="status" className="text-sm text-fg-muted">{waiting} waiting to be checked.</p>}
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading reviews…</p> : null}
       {list.phase !== 'loading' && list.rows.length === 0 && list.phase !== 'error' ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">{status === 'pending' ? 'Nothing is waiting. New reviews will appear here.' : 'No reviews here.'}</p> : null}

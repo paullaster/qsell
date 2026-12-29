@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -174,7 +175,7 @@ function FinishDialog({ activity, onClose, onDone }: { activity: ActivityRow; on
   return (
     <Modal title={`Done: ${activity.subject}`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(completeActivityAction({ id: activity.id, outcome })); setBusy(false); if (r.ok) onDone(r.data.nextId === null ? 'It is done.' : 'It is done, and the next one is made.'); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <Field id={`${uid}-out`} label="What came of it" hint="Optional."><input id={`${uid}-out`} className={fieldClass} value={outcome} onChange={(e) => setOutcome(e.target.value)} maxLength={1000} autoComplete="off" /></Field>
         <div className="flex flex-wrap gap-2"><button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Done'}</button><button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button></div>
       </form>
@@ -191,7 +192,7 @@ function MoveDialog({ activity, onClose, onDone }: { activity: ActivityRow; onCl
   return (
     <Modal title={`Move: ${activity.subject}`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(rescheduleActivityAction({ id: activity.id, dueOn: day, dueTime: time })); setBusy(false); if (r.ok) onDone('The activity was moved.'); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id={`${uid}-d`} label="New day"><input id={`${uid}-d`} className={fieldClass} type="date" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
           <Field id={`${uid}-t`} label="Time" hint="Optional."><input id={`${uid}-t`} className={fieldClass} type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>

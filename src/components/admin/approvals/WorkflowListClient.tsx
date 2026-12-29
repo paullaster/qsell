@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useMemo, useState } from 'react';
 import { workflowBulkAction, workflowTotalsAction, workflowsPageAction, type WorkflowSummary } from '@/server/kernel/approvals/actions';
@@ -231,7 +232,7 @@ function Workflows({ first }: { first: FirstPage }) {
       />
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       <BulkBar count={live.size} noun="workflow" error={bulk.error} result={result} onClear={() => { setTicked(new Set()); close(); }}>

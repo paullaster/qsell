@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -27,9 +28,7 @@ export function RiderRunScreen({ runPromise }: { runPromise: ReturnType<typeof m
   const res = use(runPromise);
   if (!res.ok) {
     return (
-      <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        {res.error}
-      </p>
+      <Tell kind="error" title={res.error} />
     );
   }
   return <Run run={res.data} />;

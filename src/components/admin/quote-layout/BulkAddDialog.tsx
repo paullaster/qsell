@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useDeferredValue, useId, useMemo, useState } from 'react';
 import { FileUp, X } from 'lucide-react';
 import type { CatalogueEntry } from '@/lib/quote-layout';
@@ -126,9 +127,7 @@ export function BulkAddDialog({
             </label>
           </div>
           {fileError && (
-            <p role="alert" className="text-sm font-semibold text-red-700">
-              {fileError}
-            </p>
+            <Tell kind="error" title={fileError} />
           )}
 
           <label className="block text-sm font-medium text-fg" htmlFor={`${uid}-text`}>

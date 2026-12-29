@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { DocumentLines } from '@/components/ui/DocumentLines';
 import { useId, useState } from 'react';
 import { approveLoadAction, cancelLoadAction, receiveUnloadAction, shipLoadAction, signLoadAction, type DayScreen } from '@/server/domains/van-sales/actions';
@@ -95,7 +96,7 @@ function SignForm({ load, screen, run, onDone }: { load: LoadView; screen: DaySc
           <input id={`${uid}-why`} className={fieldClass} value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} autoComplete="off" />
         </Field>
       ) : null}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Signing…' : 'Sign for it'}</button>
         <button type="button" className={buttonClass} onClick={onDone} disabled={busy}>Cancel</button>
@@ -128,7 +129,7 @@ function ReceiveForm({ load, run, onDone }: { load: LoadView; run: DayCall; onDo
           <input className={`${fieldClass} w-28`} inputMode="decimal" value={counts[l.productId] ?? ''} onChange={(e) => setCounts((cur) => ({ ...cur, [l.productId]: e.target.value }))} autoComplete="off" />
         </label>
       ))}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Receiving…' : 'Receive it'}</button>
         <button type="button" className={buttonClass} onClick={onDone} disabled={busy}>Cancel</button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency } from '@/components/company-currency';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
@@ -240,7 +241,7 @@ function Done({ result, quoteNumber, currency, onClose }: { result: QuoteConvers
               <p className="text-lg font-bold text-fg-strong" data-testid="convert-change">Give the customer {formatMoney(result.receipt.changeDue, currency)} change</p>
             ) : <p className="text-lg font-bold text-fg-strong">Paid in full: {formatMoney(result.receipt.total, currency)}</p>}
             <ul className="text-sm text-fg-muted">{result.receipt.tenders.map((t) => <li key={t.label}>{t.label}: {formatMoney(t.applied, currency)}</li>)}</ul>
-            {result.receipt.warning === undefined ? null : <p role="alert" className="text-sm text-amber-800">{result.receipt.warning}</p>}
+            <Tell kind="error" title={result.receipt.warning} />
           </div>
         )}
         {result.waitingForApproval ? <p role="status" className="flex gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />It is waiting for approval. It goes through, with its stock and invoice, once it is approved.</p> : null}

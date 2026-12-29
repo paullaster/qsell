@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { saveSurveyTemplateAction, setSurveyTemplateActiveAction, surveyTemplatesAction } from '@/server/domains/crm/survey-actions';
@@ -93,7 +94,7 @@ function Editor({ template, onClose, onSaved }: { template: Template | null; onC
   return (
     <Modal title={template === null ? 'New set of questions' : `Edit ${template.name}`} onClose={onClose} extraWide>
       <form className="space-y-4" aria-label="Set of questions" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {template === null ? <ChoicePicker label="Kind" source="crm-survey-kinds" choice={{ id: kind, label: SURVEY_KINDS[kind] }} onChoice={(c) => c !== null && setKind(c.id as SurveyKind)} clearable={false} /> : <Field id={`${uid}-k`} label="Kind"><p id={`${uid}-k`} className="min-h-10 py-2 text-sm">{SURVEY_KINDS[kind]}</p></Field>}
           <Field id={`${uid}-n`} label="Name"><input id={`${uid}-n`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="off" /></Field>

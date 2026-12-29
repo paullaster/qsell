@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import {
   documentHref,
   DOCUMENT_KIND_WORDS,
@@ -9,7 +10,6 @@ import {
 } from '@/lib/item-card';
 import { itemDocumentsAction } from '@/server/domains/item-card/actions';
 import { usePagedList } from '@/components/ui/usePagedList';
-import { buttonClass } from '@/components/ui/screen-kit';
 import { DataList } from '@/components/ui/data-list/DataList';
 import { useWhen } from '@/components/business-time';
 
@@ -28,12 +28,7 @@ export function DocumentsTab({ productId }: { productId: string }) {
   return (
     <div className="space-y-3" data-tab="documents">
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
         <p role="status" className="text-sm text-fg-muted">

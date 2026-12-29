@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { AlertCircle, CheckCircle2, Download, FileUp, Loader2, RotateCw, X } from 'lucide-react';
 import {
@@ -226,14 +227,7 @@ function ImportDialogContent({ onClose, onImported }: Omit<ProductImportDialogPr
         </header>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
-          {error !== null ? (
-            <p
-              role="alert"
-              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-            >
-              {error}
-            </p>
-          ) : null}
+          <Tell kind="error" title={error} />
 
           {view.kind === 'tracking' ? (
             <JobProgress

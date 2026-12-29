@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { use, useEffect, useId, useState } from 'react';
 import { approveHandInAction, doorBalancesAction, doorEntriesAction, finishDoorPostingAction, handInsAction, recordHandInAction, refuseHandInAction, setDoorCashMethodAction, setDoorDifferencesAction, setPayOnDeliveryAction, type doorSettingsAction } from '@/server/domains/delivery/door-payment-actions';
@@ -92,7 +93,7 @@ function Screen({ initial }: { initial: Settings }) {
 
       <section aria-label="What riders hold" className={`${cardClass} space-y-3`}>
         <h3 className="text-sm font-bold text-fg-strong">What riders hold</h3>
-        {balanceError === null ? null : <p role="alert" className="text-sm text-red-700 dark:text-red-300">{balanceError}</p>}
+        <Tell kind="error" title={balanceError} />
         {balances === null && balanceError === null ? (
           <p role="status" className="text-sm text-fg-muted">
             Loading…

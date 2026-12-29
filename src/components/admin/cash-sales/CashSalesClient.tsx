@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, Receipt as ReceiptIcon } from 'lucide-react';
@@ -393,7 +394,7 @@ function Sales({ data, onReceipt, onReturn }: { data: CashSalesScreen; onReceipt
           ))}
         </ul>
       )}
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {next === null ? null : <button type="button" className={buttonClass} disabled={more} onClick={() => void showMore()}>{more ? 'Loading…' : 'Show more'}</button>}
     </section>
   );

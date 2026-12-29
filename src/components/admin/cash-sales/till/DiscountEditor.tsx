@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency, useMoney } from '@/components/company-currency';
 import { useState } from 'react';
 import { Check, Percent, X } from 'lucide-react';
@@ -41,7 +42,7 @@ export function DiscountEditor({ name, discount, onChange }: { name: string; dis
           <button type="button" aria-label="Give this discount" data-testid="discount-apply" onClick={apply} className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-500"><Check className="size-4" aria-hidden /></button>
           <button type="button" aria-label="Cancel the discount" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-hover" onClick={() => { setEditing(false); setProblem(null); }}><X className="size-4" aria-hidden /></button>
         </div>
-        {problem === null ? null : <p role="alert" className="text-xs text-red-700">{problem}</p>}
+        <Tell kind="error" title={problem} />
       </div>
     );
   }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { Bell, CheckCircle2, Mail, MessageSquareText } from 'lucide-react';
@@ -55,7 +56,7 @@ export function QuoteAcceptanceSettings({ onClose }: { onClose: () => void }) {
       {load.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
       {load.phase === 'error' ? (
         <div className="space-y-3">
-          <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-700">{load.error}</p>
+          <Tell kind="error" title={load.error} />
           <button type="button" className={buttonClass} onClick={onClose}>Close</button>
         </div>
       ) : null}

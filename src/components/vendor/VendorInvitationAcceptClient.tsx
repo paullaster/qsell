@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { vendorInvitationPreviewAction, acceptVendorInvitationAction, type InvitationPreview } from '@/server/domains/vendors/invitation-actions';
@@ -117,7 +118,7 @@ export function VendorInvitationAcceptClient({ token }: { token: string }) {
         <h1 className="text-xl font-bold text-fg-strong">Join {invitation.businessName}</h1>
         <p className="mt-1 text-sm text-fg-muted">Hello {invitation.name}. You were invited as a {roleWord(invitation.role).toLowerCase()} using {invitation.email}. This link expires {date(invitation.expiresAt)}.</p>
       </div>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {needsSignOut ? <form action={logoutAction}><input type="hidden" name="returnTo" value={`/vendor/invitations/accept?token=${token}`} /><button type="submit" className={buttonClass}>Sign out and return to invitation</button></form> : null}
       {invitationAction}
     </section>

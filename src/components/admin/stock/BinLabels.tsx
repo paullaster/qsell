@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { binLabelsAction } from '@/server/domains/stock/bin-actions';
 import { attempt, buttonClass, primaryClass } from '@/components/ui/screen-kit';
@@ -143,11 +144,7 @@ export function BinLabels({
           </button>
         ))}
       </div>
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {state === null && error === null ? (
         <p role="status" className="text-sm text-fg-muted">
           Loading…

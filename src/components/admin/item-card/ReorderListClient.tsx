@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { makeReorderDraftsAction, needsReorderingAction } from '@/server/domains/item-card/actions';
@@ -64,12 +65,7 @@ function ReorderList({ first, canMakeOrders }: { first: { lines: ReorderLine[]; 
         intro="Items whose available stock plus what is already on order has fallen to the reorder point. Set the points on each item card."
       />
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {canMakeOrders && orderable.length > 0 ? (
         <section className="space-y-3 rounded-xl border border-line bg-surface-raised p-3 sm:p-4" aria-label="Make draft orders">
