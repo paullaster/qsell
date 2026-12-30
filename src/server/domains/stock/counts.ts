@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { consumeStep, gateStep, requestStep } from '@/server/domains/controls/step-approval';
 import { isRelaxed } from '@/server/domains/controls/controls';
 import { underPath } from './bin-paths';
 import { products, stockBins, stockDocumentLines, stockDocuments, stockLocations, stockLots, stockSettings, type StockDocumentLineRow, type StockDocumentRow, type StockLocationRow } from '@/server/db/drizzle/schema';
@@ -320,6 +320,16 @@ export class CountService {
       await touch(tx, id, { state: 'counted' });
       await logStep(this.deps, tx, doc, 'handed_in', actor, 'counting', 'counted', { outcome: { counted: lines.filter((l) => l.countedQuantity !== null).length } });
     });
+    // Where a workflow covers the approval, the approvers have it in their queue from this moment.
+    await requestStep(this.deps.db, { companyId, step: 'count.approve', documentId: id, actorId: actor.id });
+  }
+
+  /** The person who handed the count in takes it back to counting, until the first approver has approved. Inside the caller's transaction. */
+  async recallIn(tx: Tx, companyId: string, actor: DocActor, id: string): Promise<void> {
+    const doc = await lockDocument(tx, companyId, id, 'count');
+    mustBe(doc, ['counted'], 'recalled');
+    await touch(tx, id, { state: 'counting' });
+    await logStep(this.deps, tx, doc, 'recalled', actor, 'counted', 'counting');
   }
 
   /** Back to counting, to correct figures, before it is posted. */

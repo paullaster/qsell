@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { consumeStep, gateStep, requestStep } from '@/server/domains/controls/step-approval';
 import { isRelaxed } from '@/server/domains/controls/controls';
 import { givenForIssue } from './pick-issue';
 import { stockBalances, stockDocumentLines, stockDocuments, stockLocations, stockSettings, type StockDocumentLineRow, type StockDocumentRow } from '@/server/db/drizzle/schema';
@@ -142,6 +142,16 @@ export class TransferService {
       await touch(tx, id, { state: 'requested', requestedBy: actor.id, requestedAt: sql`now()` });
       await logStep(this.deps, tx, doc, 'requested', actor, 'draft', 'requested');
     });
+    // Where a workflow covers the approval, the approvers have it in their queue from this moment.
+    await requestStep(this.deps.db, { companyId, step: 'transfer.approve', documentId: id, actorId: actor.id });
+  }
+
+  /** The person who asked takes the request back to a draft, to change it, until the first approver has approved. Inside the caller's transaction. */
+  async recallIn(tx: Tx, companyId: string, actor: DocActor, id: string): Promise<void> {
+    const doc = await lockDocument(tx, companyId, id, 'transfer');
+    mustBe(doc, ['requested'], 'recalled');
+    await touch(tx, id, { state: 'draft', requestedBy: null, requestedAt: null });
+    await logStep(this.deps, tx, doc, 'recalled', actor, 'requested', 'draft');
   }
 
   /** A second person agrees. Whoever asked for the transfer cannot approve it. */

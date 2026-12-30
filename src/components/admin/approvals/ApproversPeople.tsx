@@ -1,7 +1,6 @@
 'use client';
 
-import { useCompanyCurrency } from '@/components/company-currency';
-import { useCurrencyNote } from '@/components/company-currency';
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import { peoplePageAction, saveProfileAction } from '@/server/kernel/approvals/actions';
 import { DOCUMENT_KIND_LABELS, TRIGGERS } from '@/server/kernel/approvals/domain/triggers';

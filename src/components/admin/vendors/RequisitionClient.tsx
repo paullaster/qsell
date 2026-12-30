@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import {
   approveRequisitionAction,
+  recallRequisitionAction,
   cancelRequisitionAction,
   convertToOrderAction,
   convertToRfqAction,
@@ -19,6 +20,7 @@ import type { Choice } from '@/lib/payment-options';
 import { RequisitionLines } from '@/components/admin/vendors/RequisitionLines';
 import { SeparationNote } from '@/components/ui/SeparationNote';
 import { separationState } from '@/lib/separation';
+import { ApproverStanding } from '@/components/ui/ApproverStanding';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -132,7 +134,13 @@ function View({ data }: { data: Data }) {
         </div>
       </section>
 
-      {r?.status === 'submitted' && data.can.approve ? (
+      {r?.status === 'submitted' && data.standing !== null ? (
+        <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval">
+          <ApproverStanding standing={data.standing} canRecall={data.can.create && iWrote} recall={() => recallRequisitionAction(r.id)} />
+        </section>
+      ) : null}
+
+      {r?.status === 'submitted' && data.can.approve && data.standing?.state !== 'waiting' ? (
         <section className={`${cardClass} space-y-2`} aria-label="Decide">
           {data.separation === null ? null : <SeparationNote sep={data.separation} did="wrote this requisition" verb="decide" />}
           {data.separation === null || separationState(data.separation) !== 'button' ? null : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveRequisitionAction(r.id), 'Approved.')}>Approve</button>}

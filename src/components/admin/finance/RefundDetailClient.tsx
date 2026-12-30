@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { use, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { cancelRefundAction, recordRefundPayoutAction, payRefundThroughMpesaAction, reverseRefundPaymentAction, submitRefundAction, type refundDetailAction } from '@/server/domains/finance/refund-actions';
@@ -79,6 +80,7 @@ function RefundDetailView({ view }: { view: View }) {
         intro={<span className="flex flex-wrap items-center gap-2"><Chip tone={statusInfo(REFUND_STATUS, s).tone}>{statusInfo(REFUND_STATUS, s).label}</Chip>{view.detailsChanged ? <Chip tone="red">Different payout details</Chip> : null}{has(view.bankMatchedAt) ? <Chip tone="green">Seen on the bank statement</Chip> : null}{!has(view.bankMatchedAt) && s === 'paid' ? <Chip tone="gray">Not on a bank statement yet</Chip> : null}<span>to <Link className="font-semibold text-indigo-600 hover:underline" href={`/admin/finance/receivables/customer/${view.customer.id}`}>{view.customer.name}</Link> ({view.customer.number})</span></span>}
         actions={<Link href="/admin/finance/refunds" className={buttonClass}>All refunds</Link>}
       />
+      {s === 'pending_approval' ? <RecallPanel kind="refund" documentId={view.id} /> : null}
       <Message notice={notice} />
       <section className={`${cardClass} grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4`} aria-label="Refund details">
         {([['Amount', `${view.currency} ${money(view.amount)}`], ['Pay by', view.method.name], ['Owed from', view.source], ['Reason', `${words(view.reason)}${has(view.reasonText) ? ` — ${view.reasonText}` : ''}`], ['Asked by', view.requestedBy ?? '—'], ['Approved by', view.approvedBy ?? '—'], ['Paid by', view.paidBy ?? '—'], ['Payment reference', view.payoutReference ?? '—'], ...Object.entries(view.payoutDetails).map(([k, v]) => [words(k.replace(/([A-Z])/g, ' $1')), v] as [string, string])]).map(([k, v]) => (

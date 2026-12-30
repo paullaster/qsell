@@ -203,7 +203,7 @@ const businessItemTypes = tableSource({
   }),
 });
 
-const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:read' | 'rfq:create' | 'purchase_orders:create' | 'vendors:create' | 'currencies:manage') => tableSource({
+const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:read' | 'rfq:create' | 'purchase_orders:create' | 'vendors:create' | 'currencies:manage' | 'contracts:create') => tableSource({
   key,
   permission,
   table: currencies,
@@ -226,6 +226,7 @@ const enabledCurrenciesFor = (key: string, permission: 'quotes:read' | 'pricing:
 const enabledCurrencies = enabledCurrenciesFor('currencies', 'quotes:read');
 const pricingCurrencies = enabledCurrenciesFor('pricing-currencies', 'pricing:read');
 const rfqCurrencies = enabledCurrenciesFor('rfq-currencies', 'rfq:create');
+const contractCurrencies = enabledCurrenciesFor('contract-currencies', 'contracts:create');
 const poCurrencies = enabledCurrenciesFor('po-currencies', 'purchase_orders:create');
 const vendorCurrencies = enabledCurrenciesFor('vendor-currencies', 'vendors:create');
 const companyCurrencies = enabledCurrenciesFor('company-currencies', 'currencies:manage');
@@ -346,6 +347,7 @@ const SOURCES: ReadonlyMap<string, LookupSource> = registry(
     enabledCurrencies,
     pricingCurrencies,
     rfqCurrencies,
+    contractCurrencies,
     poCurrencies,
     vendorCurrencies,
     companyCurrencies,

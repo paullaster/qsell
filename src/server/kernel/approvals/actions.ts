@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { withAfterCommit } from '../after-commit';
-import { approverGroups, roles, users } from '@/server/db/drizzle/schema';
+import { approvalEntries, approverGroups, roles, users } from '@/server/db/drizzle/schema';
 import { AccessDeniedError } from '@/server/domains/access-control/engine';
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import type { BuiltInPendingItem } from './built-in-pending';
@@ -134,6 +134,8 @@ export interface InboxItem {
   /** It reached you because the earlier approver did not answer in time, or an administrator sent it. */
   handedOver: boolean;
   waitingSince: string;
+  documentTitle: string | null;
+  documentLines: string[];
 }
 
 export interface Fact {
@@ -183,6 +185,11 @@ export interface MyRequest {
   attempt: number;
   createdAt: string;
   waitingOn: string[];
+  /** The document in plain words: its number series number and kind ("Requisition PRQ-2026-00001"), and what it is for and its amount. */
+  documentTitle: string | null;
+  documentLines: string[];
+  /** The sender may take it back: it is still waiting and no approver has approved it yet. */
+  canRecall: boolean;
 }
 
 export interface PendingRequest extends MyRequest {
@@ -236,10 +243,13 @@ export async function inboxPageAction(input: PageInput & { overdueOnly?: boolean
   return run('approvals:act', async ({ userId }) => {
     const page = await getContainer().approvals.inboxPage(userId, { query: input.query, cursor: input.cursor, overdueOnly: input.overdueOnly === true });
     const names = await namesOf(page.rows.flatMap((r) => [r.requestedBy, r.onBehalfOfUserId]));
+    const what = await getContainer().approvals.describeMany(page.rows);
     const now = Date.now();
     return {
       nextCursor: page.nextCursor,
       rows: page.rows.map((r) => ({
+        documentTitle: what.get(`${r.documentKind}:${r.documentId}`)?.title ?? null,
+        documentLines: what.get(`${r.documentKind}:${r.documentId}`)?.lines ?? [],
         entryId: r.entryId,
         requestId: r.requestId,
         documentKind: r.documentKind,
@@ -294,7 +304,7 @@ export async function getRequestDetailAction(
       workflowVersion: d.version,
       attempt: d.request.attempt,
       createdAt: d.request.createdAt.toISOString(),
-      what: d.what?.title ?? null,
+      what: d.what === null ? null : [d.what.title, ...(d.what.lines ?? [])].join(' · '),
       facts,
       steps: [...def.steps]
         .sort((a, b) => a.sequence - b.sequence)
@@ -367,8 +377,14 @@ export async function rejectEntryAction(
 function toMine(
   r: Awaited<ReturnType<ReturnType<typeof getContainer>['approvals']['requestsPage']>>['rows'][number],
   names: Map<string, string>,
+  what: Map<string, { title: string; lines: string[] }>,
+  started: ReadonlySet<string>,
 ): MyRequest {
+  const about = what.get(`${r.documentKind}:${r.documentId}`);
   return {
+    documentTitle: about?.title ?? null,
+    documentLines: about?.lines ?? [],
+    canRecall: r.status === 'pending' && !started.has(r.id),
     requestId: r.id,
     submissionId: r.submissionId,
     documentKind: r.documentKind,
@@ -392,7 +408,11 @@ export async function myRequestsPageAction(input: PageInput & { status?: string 
     const status = REQUEST_STATUSES.find((s) => s === input.status);
     const page = await getContainer().approvals.requestsPage(companyId, userId, { cursor: input.cursor, status });
     const names = await namesOf(page.rows.flatMap((r) => r.openEntries.flatMap((e) => [e.approverUserId, e.onBehalfOfUserId])));
-    return { nextCursor: page.nextCursor, rows: page.rows.map((r) => toMine(r, names)) };
+    const what = await getContainer().approvals.describeMany(page.rows);
+    const pendingIds = page.rows.filter((r) => r.status === 'pending').map((r) => r.id);
+    const startedRows = pendingIds.length === 0 ? [] : await drizzleDb.select({ id: approvalEntries.requestId }).from(approvalEntries).where(and(inArray(approvalEntries.requestId, pendingIds), eq(approvalEntries.status, 'approved')));
+    const started = new Set(startedRows.map((x) => x.id));
+    return { nextCursor: page.nextCursor, rows: page.rows.map((r) => toMine(r, names, what, started)) };
   });
 }
 
@@ -405,6 +425,30 @@ export async function cancelRequestAction(
       getContainer().approvals.cancel(submissionId, { userId }, { text: reason }, tx),
     ),
   );
+  if (!result.ok) return result;
+  revalidate();
+  return { ok: true, data: null };
+}
+
+/**
+ * The person who sent a document takes it back, with nothing to explain, while no approver has approved it. A document that has a service of its own
+ * for it (a requisition, a contract) is recalled through that service, so its own state and history change with the request; every other kind is
+ * recalled by the engine, whose handler makes the document editable again.
+ */
+export async function recallRequestAction(submissionId: string): Promise<ApprovalResult<null>> {
+  const result = await run('approvals:request', async ({ companyId, userId }) => {
+    const request = await getContainer().approvals.requestBySubmission(companyId, submissionId);
+    if (request === null) throw new ApprovalError('NOT_PENDING', 'Nothing in this submission is waiting for approval.');
+    const container = getContainer();
+    const ctx = { companyId, actor: { type: 'user' as const, id: userId }, origin: { surface: 'approvals/my-requests', action: 'recall' } };
+    if (request.documentKind === 'purchase_requisition') await container.requisitions.recall(ctx, request.documentId);
+    else if (request.documentKind === 'vendor_contract') await container.contracts.recall(ctx, request.documentId);
+    else {
+      const closed = await withAfterCommit(drizzleDb, (tx) => container.approvals.recall(companyId, request.documentKind, request.documentId, { userId }, tx));
+      if (closed === 0) throw new ApprovalError('NOT_PENDING', 'Nothing in this submission is waiting for approval.');
+    }
+    return null;
+  });
   if (!result.ok) return result;
   revalidate();
   return { ok: true, data: null };
@@ -856,11 +900,12 @@ export async function pendingPageAction(input: PageInput & { overdueOnly?: boole
       ...rows.map((r) => r.requestedBy),
       ...rows.flatMap((r) => r.openEntries.flatMap((e) => [e.approverUserId, e.onBehalfOfUserId])),
     ]);
+    const what = await getContainer().approvals.describeMany(rows);
     const now = Date.now();
     return {
       nextCursor: page.nextCursor,
       rows: rows.map((r) => ({
-        ...toMine(r, names),
+        ...toMine(r, names, what, new Set()),
         requestedByName: names.get(r.requestedBy) ?? 'Unknown',
         oldestWaitingSince: r.openEntries.map((e) => e.createdAt.toISOString()).sort()[0] ?? null,
         overdue: r.openEntries.some((e) => e.dueAt !== null && e.dueAt.getTime() < now),

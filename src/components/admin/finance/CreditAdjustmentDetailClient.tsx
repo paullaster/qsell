@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { cancelCreditAdjustmentAction, decideCreditAdjustmentAction, type creditAdjustmentDetailAction } from '@/server/domains/finance/credit-adjustment-actions';
@@ -71,6 +72,7 @@ function CreditAdjustmentView({ view }: { view: View }) {
         {view.can.decide ? <button type="button" className={dangerClass} disabled={busy} aria-expanded={panel === 'reject'} onClick={() => setPanel('reject')}>Turn down…</button> : null}
         {view.can.cancel ? <button type="button" className={buttonClass} disabled={busy} aria-expanded={panel === 'cancel'} onClick={() => setPanel('cancel')}>Cancel the request…</button> : null}
       </div>
+      {view.status === 'requested' ? <RecallPanel kind="credit_adjustment" documentId={view.id} /> : null}
       {view.status === 'requested' && !view.can.decide ? <p className="text-sm text-fg-muted">Waiting for someone other than the person who asked to decide it.</p> : null}
 
       {panel === 'reject' ? (

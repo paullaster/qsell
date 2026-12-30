@@ -82,24 +82,24 @@ When a document enters a workflow step, the engine resolves who must act based o
 ### Part A: Front-Office Operations (`/admin/approvals`)
 
 #### 1. Waiting on Me (`/admin/approvals/inbox`)
-- The actionable executive queue: Displays all documents currently requiring the logged-in user's approval.
-- Summary columns: Document Type (`Purchase Order`, `Sales Order`, `Credit Memo`, `Stock Write-Off`, `Customer Refund`), Document No, Requester Name, Total Amount, Due In / Overdue indicator.
-- Action Buttons:
-  - **Approve**: Instantly releases the document to the next step or final approved state.
-  - **Reject**: Opens mandatory rejection modal requiring a reason code and explanatory note.
-  - **Delegate**: Forwards the request to another qualified user or designated substitute.
+- The queue of documents waiting for the signed-in person's decision, oldest first. A document is in the queue **from the moment its writer sends it for approval**, not when someone presses a button on it.
+- Each card is the document itself: its kind and number from the number series ("Requisition PRQ-2026-00001"), what it is for and its amount, who asked, and how long it has waited. A badge says when it is overdue, handed over, or covering for someone. No internal ids are shown.
+- **Review** opens the document's details and the steps of the workflow with who has answered. **Approve** and **Reject** are decided here; rejecting needs a reason and the person who asked is told. **Delegate** forwards it to a substitute.
+- Where an approval is one decision ("approve this requisition", "approve this contract"), approving it here is all that is needed: the document is approved in the approver's name and the writer is told. Nobody presses a second button on the document.
 
 #### 2. My Requests (`/admin/approvals/requests`)
-- Personal submissions tracking: Shows documents submitted by the user that are currently in-flight.
-- Shows current step, assigned approver, submission date, and time elapsed.
-- Action: **Cancel Request** (withdraws the document back to `Draft` state before an approver acts).
+- What the signed-in person has sent for approval, newest first, by document number and what it is for, with who it is waiting on.
+- **Recall**: one button, no reason needed. The sender takes a document back to a draft, to change it and send it again, for as long as **no approver has approved it**. The moment the first approver approves and it moves on, it counts as being worked on and Recall is no longer offered (the reason is shown if it is tried). A document with no workflow can also be recalled from its own screen.
+- **Where Recall is also on the document itself:** requisitions, vendor contracts, purchase orders and changes proposed to a sent order, supplier invoices, payment vouchers, petty cash vouchers, advance payments, stock transfers, stock counts, sales orders, sales quotes, refunds and credit adjustments, each showing who it is waiting for (the last four where an approval workflow holds them). Approving a requisition, a contract, an order change, a stock count or a stock transfer in the Approvals inbox carries the step out for the approver; documents whose approval posts or pays (a payment voucher, a payment run, a landed cost, a refund booked) are still posted or paid by a person after the approvers agree. Whatever the document, Recall is in My requests. A document the company has no workflow for is recalled from its own screen. Recall puts the document back as a draft with its history kept; the approvers' queue loses it at once.
+- **Reopen** is offered on a rejected document.
+- A document's own screen shows who it is waiting for (and, to an approver, a link to their inbox) in place of an Approve button that could not decide, and the Recall button to the person who sent it. Approve stays on the document only where no workflow covers it and the company's own rule applies.
 
 ---
 
 ### Part B: Governance Configuration (`/admin/settings/approvals`)
 
 #### 3. Workflows (`/admin/settings/approvals/workflows`)
-- **The list** is built for a business with thousands of workflows. Figures over the whole list (workflows, in use, drafts, with unpublished changes, with no approver step), one-tap views (All, In use, Drafts, Unpublished changes, Switched off, Retired), a search by name or code, and choices for module, situation, status and branch. It opens with the most recently changed first; the person can sort by code, name or oldest change. Each row shows name and code, module, when it applies, branch, number of steps, when it was last changed and its status, with a mark when the draft differs from what is published. A row with nothing to approve at its steps while in use is tinted. A CSV of exactly what the filter matches can be downloaded by anyone who may export (refused in words above 50,000).
+- **The list** is built for a business with thousands of workflows. Figures over the whole list (workflows, on, with unpublished changes, with no approver step), one-tap views (All, On, Drafts, Unpublished changes, Off, Retired), a search by name or code, and choices for module, situation, status and branch. It opens with the most recently changed first; the person can sort by code, name or oldest change. Each row shows name and code, module, when it applies, branch, number of steps, when it was last changed and its status, with a mark when the draft differs from what is published. A row with nothing to approve at its steps while in use is tinted. A CSV of exactly what the filter matches can be downloaded by anyone who may export (refused in words above 50,000).
 - **Steps on several at once.** Tick workflows and Publish, Switch on, Switch off or Retire them together (500 at most per step). A reason from the list is required and is written against each one. Each workflow is tried on its own; the answer says how many were done and names each one that was refused and why. The buttons show how many of the ticked ones each step can reach (only a workflow with unpublished changes and at least one step can be published; only a switched-off one can be switched on; only one in use can be switched off).
 - Visual workflow designer:
   - **Trigger Catalogue**: Select event (e.g. *Purchase Order Released*, *Order Exceeds Credit Limit*, *Stock Count Variance > Threshold*).

@@ -162,6 +162,37 @@ describe.skipIf(!has(url))('stock transfer actions (database)', () => {
     }
   });
 
+  it('lets the person who asked for a transfer take the request back to a draft, until it is approved', async () => {
+    const { recallDocument, recallStanding } = await import('@/server/domains/controls/recall');
+    const by = (id: string) => ({ companyId, actor: { type: 'user' as const, id }, origin: { surface: 'test', action: 'run' } });
+    const code = async (promise: Promise<unknown>) => {
+      try {
+        await promise;
+        return 'OK';
+      } catch (e) {
+        return (e as { code?: string }).code ?? `OTHER:${(e as Error).message}`;
+      }
+    };
+    await db.update(schema.stockSettings).set({ transferRequiresApproval: true }).where(eq(schema.stockSettings.companyId, companyId));
+    try {
+      const id = await draft([{ productId: await product(4), quantity: 1 }]);
+      await ok(a.requestStockTransferAction(id));
+      expect((await recallStanding(db, companyId, 'stock_transfer', id, 'user-a')).canRecall).toBe(true);
+      expect((await recallStanding(db, companyId, 'stock_transfer', id, 'user-b')).canRecall).toBe(false);
+      expect(await code(recallDocument(db, by('user-b'), 'stock_transfer', id))).toBe('NOT_YOURS');
+      await recallDocument(db, by('user-a'), 'stock_transfer', id);
+      expect((await detail(id)).state).toBe('draft');
+      expect(await code(recallDocument(db, by('user-a'), 'stock_transfer', id))).toBe('WRONG_STATE');
+      await ok(a.requestStockTransferAction(id));
+      asUser = 'user-b';
+      await ok(a.approveStockTransferAction(id));
+      asUser = 'user-a';
+      expect(await code(recallDocument(db, by('user-a'), 'stock_transfer', id))).toBe('WRONG_STATE');
+    } finally {
+      await db.update(schema.stockSettings).set({ transferRequiresApproval: false }).where(eq(schema.stockSettings.companyId, companyId));
+    }
+  });
+
   it('settles what did not arrive through the actions, and refuses without a reason or a real choice', async () => {
     const p = await product(6);
     const id = await draft([{ productId: p, quantity: 6 }]);

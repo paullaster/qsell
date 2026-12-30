@@ -46,6 +46,7 @@ export type ApprovalErrorCode =
   | 'NOT_APPROVER'
   | 'NOT_ALLOWED'
   | 'NOT_REJECTED'
+  | 'ALREADY_STARTED'
   | 'COMMENT_REQUIRED';
 
 export class ApprovalError extends Error {
@@ -546,6 +547,58 @@ export class ApprovalEngine {
       comment,
     });
     return { outcome: 'rejected' };
+  }
+
+  /**
+   * The person who sent a document takes it back, with nothing to explain, for as long as no approver has approved it. Once the first approver
+   * has approved and it has moved on, it is being worked on and can no longer be recalled. A document with no request waiting (one that no
+   * workflow covers) answers 0: its own screen checks its own state. The document handler is told the way it is for a withdrawal, so the
+   * document is editable again in the same transaction.
+   */
+  async recall(companyId: string, documentKind: string, documentId: string, actor: { userId: string }, tx: Tx): Promise<number> {
+    const pending = await tx
+      .select()
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.companyId, companyId), eq(approvalRequests.documentKind, documentKind), eq(approvalRequests.documentId, documentId), eq(approvalRequests.status, 'pending')))
+      .for('update');
+    if (pending.length === 0) return 0;
+    const first = required(pending[0], 'the first pending request');
+    if (pending.some((r) => r.requestedBy !== actor.userId)) throw new ApprovalError('NOT_ALLOWED', 'Only the person who sent it can recall it.');
+    const [acted] = await tx
+      .select({ id: approvalEntries.id })
+      .from(approvalEntries)
+      .where(and(inArray(approvalEntries.requestId, pending.map((r) => r.id)), eq(approvalEntries.status, 'approved')))
+      .limit(1);
+    if (acted !== undefined) throw new ApprovalError('ALREADY_STARTED', 'An approver has already approved it and it has moved on, so it can no longer be recalled.');
+    for (const r of pending) {
+      await this.closeRequest(tx, r, 'canceled', 'Recalled by the person who sent it.');
+      await this.decisions.record({ companyId: r.companyId, subject: { type: 'approval_request', id: r.id }, action: 'approvals.recalled', actor: { type: 'user', id: actor.userId }, from: 'pending', to: 'canceled', reason: { text: 'Recalled by the person who sent it.' } }, tx);
+    }
+    const h = this.handler(first.documentKind);
+    await (h.onCanceled ?? h.onReopened)(first.documentId, tx);
+    return pending.length;
+  }
+
+  /** One request of a submission, to find which document it is about. */
+  async requestBySubmission(companyId: string, submissionId: string): Promise<{ documentKind: string; documentId: string } | null> {
+    const [row] = await this.db
+      .select({ documentKind: approvalRequests.documentKind, documentId: approvalRequests.documentId })
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.companyId, companyId), eq(approvalRequests.submissionId, submissionId)))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** What each document is, in plain words (its number, what it is for, its amount), for the screens that list requests. One call per document kind's handler, run together. */
+  async describeMany(items: readonly { documentKind: string; documentId: string }[]): Promise<Map<string, { title: string; lines: string[] }>> {
+    const out = new Map<string, { title: string; lines: string[] }>();
+    await Promise.all(
+      items.map(async (i) => {
+        const what = await this.handlers.get(i.documentKind)?.describe?.(i.documentId);
+        if (what) out.set(`${i.documentKind}:${i.documentId}`, { title: what.title, lines: what.lines ?? [] });
+      }),
+    );
+    return out;
   }
 
   /** Withdraws a pending submission. Only the requester, or an administrator, may. */

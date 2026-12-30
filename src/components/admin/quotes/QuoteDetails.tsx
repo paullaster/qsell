@@ -2,6 +2,7 @@
 
 import { Tell } from '@/components/feedback/Tell';
 import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { BadgeCheck, Ban, Check, FilePlus2, Mail, Receipt, ShoppingCart, Files, X } from 'lucide-react';
 
 import type { SalesQuote } from '@/server/domains/quotes/service';
@@ -323,6 +324,7 @@ export function QuoteDetails({
               Send for approval again
             </ActionButton>
           )}
+          {quote.status === 'pending_approval' ? <RecallPanel kind="sales_quote" documentId={quote.id} /> : null}
           {quote.status === 'pending_approval' &&
             canApprove &&
             quote.approvalManagedBy !== 'workflow' && (

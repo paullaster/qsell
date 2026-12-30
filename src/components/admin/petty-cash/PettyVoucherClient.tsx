@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useId, useRef, useState } from 'react';
 import {
@@ -181,6 +182,8 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
           ) : null}
         </section>
       )}
+
+      {v?.status === 'pending_approval' ? <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval"><RecallPanel kind="petty_cash_voucher" documentId={v.id} /></section> : null}
 
       {v?.status === 'pending_approval' && data.can.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approve">

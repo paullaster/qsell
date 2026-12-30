@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { use, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check as TickIcon, Trash2 } from 'lucide-react';
@@ -208,6 +209,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void submit()}>Save and send for approval</button>
                     </>
                   ) : null}
+                  {view.status === 'pending_approval' ? <RecallPanel kind="purchase_order" documentId={view.id} /> : null}
                   {view.status === 'pending_approval' && (view.inWorkflow || view.can.approve) ? <SeparationNote sep={view.separation} did="wrote this order" verb="approve" className="text-sm text-fg-muted" /> : null}
                   {view.status === 'pending_approval' && view.can.approve && separationState(view.separation) === 'button' ? (
                     <>
@@ -242,6 +244,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
               {pendingAmendment === undefined ? null : (
                 <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3" role="group" aria-label="A change is waiting">
                   <p className="text-sm text-fg">A change is waiting for approval: {pendingAmendment.reason}</p>
+                  <RecallPanel kind="po_amendment" documentId={pendingAmendment.id} />
                   {view.can.approve && separationState(pendingAmendment.separation) === 'button' ? (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(decideAmendmentAction(pendingAmendment.id, true, ''), 'The change is applied. The vendor was asked to confirm again.')}>Approve the change</button>

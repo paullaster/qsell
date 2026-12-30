@@ -1,13 +1,12 @@
 import type { VendorNotifier } from './notifier';
-import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
+import { consumeStep, gateStep, recallStep, RecallRefused, requestStep } from '@/server/domains/controls/step-approval';
 import { isRelaxed } from '@/server/domains/controls/controls';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import { unitsOfMeasure } from '@/server/db/drizzle/schema';
 import { unitsOfItem } from './po-units';
 import { DOCUMENT_LINES_MAX, insertInChunks } from './chunks';
 import { RequisitionLinesService } from './requisition-lines-service';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { branches, procurementCategories, products, purchaseRequisitionEvents, purchaseRequisitionLines, purchaseRequisitions, users, type PurchaseRequisitionRow } from '@/server/db/drizzle/schema';
+import { branches, procurementCategories, products, purchaseRequisitionEvents, purchaseRequisitionLines, purchaseRequisitions, unitsOfMeasure, users, type PurchaseRequisitionRow } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
 import { checkRequisitionHeader, checkRequisitionLine, estimatedTotalCents, type RequisitionHeaderForm, type RequisitionLineForm } from '@/lib/purchase-requisition';
 import { emptyRfqHeader } from '@/lib/rfq';
@@ -137,6 +136,30 @@ export class RequisitionService {
   }
 
   async submit(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<{ number: string }> {
+    const sent = await this.submitDraft(ctx, id, now);
+    // Where a workflow covers the approval, the approvers have it in their queue from this moment.
+    await requestStep(this.db, { companyId: ctx.companyId, step: 'requisition.approve', documentId: id, actorId: ctx.actor.id });
+    return sent;
+  }
+
+  /** The sender takes it back to a draft, with nothing to explain, until the first approver has approved it. */
+  async recall(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const r = await this.lock(tx, ctx.companyId, id);
+      if (r.status !== 'submitted') throw new FinanceError('WRONG_STATE', 'This requisition is not waiting for approval.');
+      if (r.requesterId !== null && r.requesterId !== ctx.actor.id) throw new FinanceError('NOT_YOURS', 'Only the person who sent a requisition can recall it.');
+      try {
+        await recallStep(tx, { companyId: ctx.companyId, step: 'requisition.approve', documentId: id, actorId: ctx.actor.id });
+      } catch (error) {
+        if (error instanceof RecallRefused) throw new FinanceError('ALREADY_STARTED', error.message);
+        throw error;
+      }
+      await tx.update(purchaseRequisitions).set({ status: 'draft', submittedAt: null, updatedAt: now }).where(eq(purchaseRequisitions.id, id));
+      await this.event(tx, ctx, id, 'recalled');
+    });
+  }
+
+  private async submitDraft(ctx: FinanceContext, id: string, now: Date): Promise<{ number: string }> {
     return await this.db.transaction(async (tx) => {
       const r = await this.lock(tx, ctx.companyId, id);
       if (r.status !== 'draft') throw new FinanceError('NOT_DRAFT', 'Only a draft can be sent for approval.');

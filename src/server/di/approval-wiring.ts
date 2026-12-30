@@ -45,7 +45,34 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
   });
 
   for (const [kind, handler] of Object.entries(vendorApprovalHandlers(drizzleDb))) engine.registerDocument(kind, handler);
-  for (const [kind, handler] of Object.entries(stepApprovalHandlers(drizzleDb))) engine.registerDocument(kind, handler);
+  // "Approve this document" is one decision: when the approvers agree, the step is carried out for them in the name of the last approver.
+  const asApprover = async (input: { companyId: string; approverId: string }) => {
+    const { getContainer } = await import('@/server/di/container');
+    return { container: getContainer(), ctx: { companyId: input.companyId, actor: { type: 'user' as const, id: input.approverId }, origin: { surface: 'approvals/inbox', action: 'approved_in_workflow' } } };
+  };
+  const completers = {
+    'requisition.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.requisitions.approve(ctx, i.documentId);
+    },
+    'contract.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.contracts.approve(ctx, i.documentId);
+    },
+    'po.amend': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.purchaseOrders.decideAmendment(ctx, i.documentId, true, '');
+    },
+    'count.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container } = await asApprover(i);
+      await container.stockCounts.approve(i.companyId, { id: i.approverId }, i.documentId);
+    },
+    'transfer.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container } = await asApprover(i);
+      await container.stockTransfers.approve(i.companyId, { id: i.approverId }, i.documentId);
+    },
+  };
+  for (const [kind, handler] of Object.entries(stepApprovalHandlers(drizzleDb, completers))) engine.registerDocument(kind, handler);
 
   gate.attach('price_list_change', priceChangeExecutors());
 

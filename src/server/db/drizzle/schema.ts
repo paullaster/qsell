@@ -14401,7 +14401,7 @@ export const vendorContractLines = pgTable(
     productId: text('product_id').references(() => products.id, { onDelete: 'set null' }),
     description: text('description').notNull(),
     specification: text('specification'),
-    unit: text('unit').notNull().default('each'),
+    unit: text('unit').notNull(),
     unitPrice: numeric('unit_price', { precision: 14, scale: 2 }).notNull(),
     discountPercent: numeric('discount_percent', { precision: 5, scale: 2 }).notNull().default('0'),
     taxRate: numeric('tax_rate', { precision: 5, scale: 2 }).notNull().default('0'),

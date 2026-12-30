@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import {
@@ -147,6 +148,8 @@ function Run({ view }: { view: View }) {
           </form>}
         </section>
       ) : null}
+
+      {b.status === 'pending_approval' ? <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval"><RecallPanel kind="payment_run" documentId={b.id} /></section> : null}
 
       {(b.status === 'draft' || b.status === 'pending_approval' || b.status === 'approved' || b.status === 'released') && view.can.create ? (
         <section className={`${cardClass} space-y-2`} aria-label="Cancel the run">
