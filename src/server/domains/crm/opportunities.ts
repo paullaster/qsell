@@ -34,6 +34,8 @@ export interface OppRow {
   ownerName: string | null;
   expectedValue: number | null;
   expectedClose: string | null;
+  sourceId: string | null;
+  sourceName: string | null;
   competitor: string | null;
   notes: string | null;
   quoteId: string | null;
@@ -93,6 +95,7 @@ export async function listOpportunities(db: DrizzleDb, companyId: string, f: Opp
       quoteStatus: salesQuotes.status,
       quoteOrder: salesQuotes.convertedOrderId,
       lossReason: crmLossReasons.name,
+      sourceName: crmLeadSources.name,
       lines: sql<number>`(SELECT count(*)::int FROM ${crmOpportunityLines} l WHERE l.opportunity_id = ${crmOpportunities.id})`,
       key: sql<string>`(${s.expr})::text`,
     })
@@ -102,6 +105,7 @@ export async function listOpportunities(db: DrizzleDb, companyId: string, f: Opp
     .innerJoin(crmStages, eq(crmStages.id, crmOpportunities.stageId))
     .leftJoin(salesQuotes, eq(salesQuotes.id, crmOpportunities.quoteId))
     .leftJoin(crmLossReasons, eq(crmLossReasons.id, crmOpportunities.lossReasonId))
+    .leftJoin(crmLeadSources, eq(crmLeadSources.id, crmOpportunities.sourceId))
     .where(and(...conditions(companyId, f, v), ...keyset))
     .orderBy(order)
     .limit(PAGE + 1);
@@ -124,6 +128,8 @@ export async function listOpportunities(db: DrizzleDb, companyId: string, f: Opp
       ownerName: r.o.ownerId === null ? null : (names.get(r.o.ownerId) ?? null),
       expectedValue: r.o.expectedValue === null ? null : Number(r.o.expectedValue),
       expectedClose: r.o.expectedClose,
+      sourceId: r.o.sourceId,
+      sourceName: r.sourceName,
       competitor: r.o.competitor,
       notes: r.o.notes,
       quoteId: r.o.quoteId,

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { resultIn } from './support/messages';
+import { inMenu } from './support/row-actions';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('CRM leads', () => {
@@ -44,19 +45,19 @@ test.describe('CRM leads', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     // Follow-up states.
-    await row.getByRole('button', { name: 'Contacted' }).click();
+    await inMenu(page, row, 'Mark contacted');
     await expect(page.getByRole('status').filter({ hasText: 'is marked contacted' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('Contacted');
 
     // Setting aside needs the words.
-    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Not a fit' }).click();
+    await inMenu(page, page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first(), 'Not a fit');
     const why = page.getByRole('dialog', { name: /is not a fit/ });
     await why.getByRole('button', { name: 'Set aside' }).click();
     await expect(resultIn(why, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await why.getByLabel('Why not').fill('Too far away');
     await why.getByRole('button', { name: 'Set aside' }).click();
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('Disqualified', { timeout: 30_000 });
-    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Reopen' }).click();
+    await inMenu(page, page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first(), 'Reopen');
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('New', { timeout: 30_000 });
 
     // A pasted list: the good lines go in, the bad one is reported by its line number.
@@ -71,7 +72,7 @@ test.describe('CRM leads', () => {
     await expect(page.getByTestId('lead-row').filter({ hasText: `Wafula ${tag}` }).first()).toBeVisible({ timeout: 30_000 });
 
     // Making a customer: the lead now links to its card.
-    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Make a customer' }).click();
+    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: /^Make a customer/ }).click();
     const convert = page.getByRole('dialog', { name: `Make Achieng ${tag} a customer` });
     await convert.getByRole('button', { name: 'Make a new customer' }).click();
     await expect(page.getByRole('status').filter({ hasText: /is now the customer/ })).toBeVisible({ timeout: 30_000 });

@@ -287,4 +287,24 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
     expect(deal).toMatchObject({ name: 'Bulk rice', customerId: done.customerId, leadId: lead.id });
     expect(deal?.contactId).not.toBeNull();
   });
+
+  it('lists a deal with its source, so editing the deal shows where it came from and saving keeps it', async () => {
+    const { createLead, convertLead } = await import('./leads');
+    const { openDealFromLead, listOpportunities, updateOpportunity } = await import('./opportunities');
+    const { readOppFilter } = await import('@/lib/crm-opportunities');
+    const make = async (d: { name: string; email: string | null; phone: string | null }) => {
+      const row = await c.customers.createFromDetails(companyId, d);
+      return { id: row.id, name: row.name };
+    };
+    const [source] = await db.insert(schema.crmLeadSources).values({ companyId, name: `Chat ${tag()}` }).returning();
+    if (source === undefined) throw new Error('no source');
+    const lead = await createLead(db, companyId, 'u1', { name: `Source Lead ${tag()}`, businessName: null, phone: `+2547${String(Math.floor(10000000 + Math.random() * 89999999))}`, email: null, sourceId: source.id, interest: 'Packaging', notes: null }, null);
+    await convertLead(db, make, companyId, 'u1', lead.id, null);
+    const dealId = await openDealFromLead(db, companyId, 'u1', lead.id);
+    const find = async () => (await listOpportunities(db, companyId, readOppFilter({ query: '', status: '' }), viewer, null)).rows.find((r) => r.id === dealId);
+    const row = await find();
+    expect(row).toMatchObject({ sourceId: source.id, sourceName: source.name });
+    await updateOpportunity(db, companyId, 'u1', dealId, input(row?.customerId ?? '', { name: 'Packaging deal', sourceId: row?.sourceId ?? null }), row?.version);
+    expect(await find()).toMatchObject({ name: 'Packaging deal', sourceId: source.id, sourceName: source.name });
+  });
 });

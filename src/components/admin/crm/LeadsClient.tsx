@@ -4,7 +4,7 @@ import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Pencil, PhoneCall, Plus, RotateCcw, UserPlus, UserX } from 'lucide-react';
 import { assignLeadsAction, convertLeadAction, createLeadAction, importLeadsAction, leadListAction, leadTotalsAction, setLeadStatusAction, updateLeadAction } from '@/server/domains/crm/lead-actions';
 import type { LeadRow, LeadTotals } from '@/server/domains/crm/leads';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -13,6 +13,7 @@ import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { EMPTY_LEAD_FILTER, LEAD_SORTS, LEAD_STATUSES, leadFiltersInUse, parseLeadPaste, type LeadFilter, type LeadSort, type LeadStatus } from '@/lib/crm-leads';
 import { ActivityDialog } from './ActivityDialog';
 import type { Choice } from '@/lib/payment-options';
@@ -159,21 +160,34 @@ function Leads({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[20%]',
+      width: 'w-[12%]',
       card: 'detail',
       cell: (r) =>
         r.status === 'converted' ? (
           <OpenCustomer id={r.customerId} />
         ) : (
-          <span className="flex flex-wrap gap-1.5">
-            {can.update ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-            <button type="button" className={buttonClass} onClick={() => setFollowing(r)}>Follow up</button>
-            {can.update && r.status === 'new' ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'contacted' }), `${r.name} is marked contacted.`)}>Contacted</button> : null}
-            {can.update && (r.status === 'new' || r.status === 'contacted') ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'qualified' }), `${r.name} is qualified.`)}>Qualified</button> : null}
-            {can.update && r.status !== 'disqualified' ? <button type="button" className={buttonClass} onClick={() => setDisqualifying(r)}>Not a fit</button> : null}
-            {can.update && r.status === 'disqualified' ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'new' }), `${r.name} is a new lead again.`)}>Reopen</button> : null}
-            {can.convert && r.status !== 'disqualified' ? <button type="button" className={primaryClass} onClick={() => setConverting(r)}>Make a customer</button> : null}
-          </span>
+          <RowActions
+            subject={r.name}
+            actions={[
+              { id: 'follow', label: 'Follow up', icon: CalendarClock, pinned: true, onSelect: () => setFollowing(r) },
+              ...(can.convert && r.status !== 'disqualified'
+                ? [{ id: 'convert', label: 'Make a customer', icon: UserPlus, pinned: true, primary: true, onSelect: () => setConverting(r) }]
+                : []),
+              ...(can.update ? [{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditing(r) }] : []),
+              ...(can.update && r.status === 'new'
+                ? [{ id: 'contacted', label: 'Mark contacted', icon: PhoneCall, onSelect: () => void step(setLeadStatusAction({ id: r.id, status: 'contacted' }), `${r.name} is marked contacted.`) }]
+                : []),
+              ...(can.update && (r.status === 'new' || r.status === 'contacted')
+                ? [{ id: 'qualified', label: 'Mark qualified', icon: BadgeCheck, onSelect: () => void step(setLeadStatusAction({ id: r.id, status: 'qualified' }), `${r.name} is qualified.`) }]
+                : []),
+              ...(can.update && r.status === 'disqualified'
+                ? [{ id: 'reopen', label: 'Reopen', icon: RotateCcw, onSelect: () => void step(setLeadStatusAction({ id: r.id, status: 'new' }), `${r.name} is a new lead again.`) }]
+                : []),
+              ...(can.update && r.status !== 'disqualified'
+                ? [{ id: 'notfit', label: 'Not a fit', icon: UserX, danger: true, onSelect: () => setDisqualifying(r) }]
+                : []),
+            ]}
+          />
         ),
     },
   ];

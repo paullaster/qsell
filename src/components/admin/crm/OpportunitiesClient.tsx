@@ -3,7 +3,7 @@
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, FilePlus2, Pencil, Plus, RotateCcw, Trash2, Trophy, XCircle } from 'lucide-react';
 import { assignOpportunitiesAction, createOpportunityAction, forecastAction, markLostAction, markWonAction, moveOpportunityAction, opportunityLinesAction, opportunityListAction, opportunityTotalsAction, raiseQuoteAction, reopenOpportunityAction, updateOpportunityAction } from '@/server/domains/crm/opportunity-actions';
 import type { ForecastRow, OppRow, OppTotals } from '@/server/domains/crm/opportunities';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -12,6 +12,7 @@ import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { useDate } from '@/components/business-time';
 import { EMPTY_OPP_FILTER, OPP_SORTS, OPP_STATUSES, oppFiltersInUse, type OppFilter, type OppSort } from '@/lib/crm-opportunities';
 import { ActivityDialog } from './ActivityDialog';
@@ -113,21 +114,33 @@ function Deals({ first }: { first: First }) {
     if (r.status === 'won') return null;
     if (r.status === 'lost') {
       return (
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-normal text-fg-muted">{r.lossReason}</span>
-          {can.close ? <button type="button" className={buttonClass} onClick={() => void step(reopenOpportunityAction({ id: r.id }), `${r.name} is open again.`)}>Reopen</button> : null}
+          {can.close ? (
+            <RowActions
+              subject={r.name}
+              actions={[{ id: 'reopen', label: 'Reopen', icon: RotateCcw, pinned: true, onSelect: () => void step(reopenOpportunityAction({ id: r.id }), `${r.name} is open again.`) }]}
+            />
+          ) : null}
         </span>
       );
     }
     return (
-      <span className="flex flex-wrap gap-1.5">
-        {can.update ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-        {can.update ? <button type="button" className={buttonClass} onClick={() => setMoving(r)}>Move</button> : null}
-        <button type="button" className={buttonClass} onClick={() => setFollowing(r)}>Follow up</button>
-        {can.update && can.quote && r.quoteNumber === null && r.lines > 0 ? <button type="button" className={buttonClass} onClick={() => void step(raiseQuoteAction({ id: r.id }), 'The quote was raised.')}>Raise a quote</button> : null}
-        {can.close && r.quoteConverted ? <button type="button" className={primaryClass} onClick={() => void step(markWonAction({ id: r.id }), `${r.name} is won.`)}>Mark won</button> : null}
-        {can.close ? <button type="button" className={buttonClass} onClick={() => setLosing(r)}>Mark lost</button> : null}
-      </span>
+      <RowActions
+        subject={r.name}
+        actions={[
+          ...(can.update ? [{ id: 'move', label: 'Move', icon: ArrowRightLeft, pinned: true, onSelect: () => setMoving(r) }] : []),
+          { id: 'follow', label: 'Follow up', icon: CalendarClock, pinned: true, onSelect: () => setFollowing(r) },
+          ...(can.close && r.quoteConverted
+            ? [{ id: 'won', label: 'Mark won', icon: Trophy, pinned: true, primary: true, onSelect: () => void step(markWonAction({ id: r.id }), `${r.name} is won.`) }]
+            : []),
+          ...(can.update ? [{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditing(r) }] : []),
+          ...(can.update && can.quote && r.quoteNumber === null && r.lines > 0
+            ? [{ id: 'quote', label: 'Raise a quote', icon: FilePlus2, onSelect: () => void step(raiseQuoteAction({ id: r.id }), 'The quote was raised.') }]
+            : []),
+          ...(can.close ? [{ id: 'lost', label: 'Mark lost', icon: XCircle, danger: true, onSelect: () => setLosing(r) }] : []),
+        ]}
+      />
     );
   };
 
@@ -175,7 +188,7 @@ function Deals({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[22%]',
+      width: 'w-[16%]',
       card: 'detail',
       cell: (r) => <DealActions r={r} />,
     },
@@ -295,7 +308,7 @@ function DealForm({ deal, sources, onClose, onSaved }: { deal: OppRow | null; so
   const [pipeline, setPipeline] = useState<Choice | null>(null);
   const [value, setValue] = useState(deal?.expectedValue == null ? '' : String(deal.expectedValue));
   const [close, setClose] = useState(deal?.expectedClose ?? '');
-  const [source, setSource] = useState<Choice | null>(null);
+  const [source, setSource] = useState<Choice | null>(deal?.sourceId == null ? null : { id: deal.sourceId, label: deal.sourceName ?? '' });
   const [competitor, setCompetitor] = useState(deal?.competitor ?? '');
   const [notes, setNotes] = useState(deal?.notes ?? '');
   const [take, setTake] = useState(false);
