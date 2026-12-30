@@ -105,6 +105,7 @@ test.describe('a shopper’s account', () => {
     await fill('Street or building', '9 Haile Selassie');
     await fill('Town or city', 'Nairobi');
     await fill('County or state', 'Nairobi');
+    await fill('Country', 'Kenya');
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(page.getByText('Office')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
