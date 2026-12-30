@@ -87,11 +87,12 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
     onDone(method ? `${name} saved.` : `${name} added under ${providerName}.`);
   };
 
+  const row = 'flex min-h-10 items-center gap-2 text-sm lg:min-h-8';
   return (
     <form onSubmit={(e) => void save(e)} className="space-y-4 rounded-xl border border-line bg-surface p-4" aria-label={method ? `Edit ${method.name}` : `New payment method under ${providerName}`}>
       <h4 className="text-sm font-bold text-fg-strong">{method ? `Edit ${method.name}` : `New payment method under ${providerName}`}</h4>
       <Message notice={notice} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field id={`${uid}-n`} label="Name" hint="What staff and customers see, e.g. “M-Pesa paybill — Nairobi”.">
           <input id={`${uid}-n`} value={name} onChange={(e) => setName(e.target.value)} className={fieldClass} required maxLength={80} autoComplete="off" />
         </Field>
@@ -106,40 +107,41 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
         <Field id={`${uid}-cn`} label="Number">
           <input id={`${uid}-cn`} value={channelNumber} onChange={(e) => setChannelNumber(e.target.value)} className={fieldClass} maxLength={40} inputMode="numeric" autoComplete="off" />
         </Field>
-      </div>
-      {method ? <PostingGroupField kind="payment_method" entityId={method.id} /> : <PostingGroupChoice kind="payment_method" choice={group} onChoice={setGroup} />}
-      <fieldset className="space-y-1">
-        <legend className="text-xs font-bold uppercase text-fg-muted">What must be recorded</legend>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={reqRef} onChange={(e) => setReqRef(e.target.checked)} /> A transaction reference (M-Pesa code, bank reference)</label>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={reqEv} onChange={(e) => setReqEv(e.target.checked)} /> Evidence (slip, screenshot)</label>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={reqCp} onChange={(e) => setReqCp(e.target.checked)} /> The payer&apos;s details (cheque number, bank, drawer)</label>
-      </fieldset>
-      <fieldset className="space-y-1">
-        <legend className="text-xs font-bold uppercase text-fg-muted">Where it can be used</legend>
-        {PAYMENT_CHANNELS.map((c) => (
-          <label key={c} className="flex min-h-10 items-center gap-2 text-sm">
-            <input type="checkbox" checked={channels.includes(c)} onChange={(e) => setChannels(cleanChannels(e.target.checked ? [...channels, c] : channels.filter((x) => x !== c)))} /> {PAYMENT_CHANNEL_LABELS[c]}
-          </label>
-        ))}
-        {channels.length === 0 ? <Tell kind="error" title="Choose at least one place." /> : null}
-      </fieldset>
-      <fieldset className="space-y-1">
-        <legend className="text-xs font-bold uppercase text-fg-muted">Paying out</legend>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payVendors} onChange={(e) => setPayVendors(e.target.checked)} /> Vendors can be paid through this method</label>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payStaff} onChange={(e) => setPayStaff(e.target.checked)} /> Staff can be paid through this method</label>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payOnApproval} onChange={(e) => setPayOnApproval(e.target.checked)} /> Pay a vendor as soon as the payment is approved, where this method can pay by itself</label>
-        <p className="text-xs text-fg-muted">Staff includes anyone who is not a vendor, such as a tax authority. A method then appears under “How it will be paid” on that kind of payment voucher. The bank account chosen above must be open.</p>
-      </fieldset>
-      <fieldset className="space-y-1">
-        <legend className="text-xs font-bold uppercase text-fg-muted">Refunds</legend>
-        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={refundable} onChange={(e) => setRefundable(e.target.checked)} /> Customers can be refunded through this method</label>
-        {refundable ? (
-          <ChoicePicker label="Paid out" source="refund-payout-modes" choice={refundDest} onChoice={setRefundDest} clearable={false} required />
-        ) : null}
-      </fieldset>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {method ? <div className="sm:col-span-2"><PostingGroupField kind="payment_method" entityId={method.id} /></div> : <PostingGroupChoice kind="payment_method" choice={group} onChoice={setGroup} />}
         <Field id={`${uid}-mn`} label="Smallest payment (optional)"><input id={`${uid}-mn`} inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} className={fieldClass} /></Field>
         <Field id={`${uid}-mx`} label="Largest payment (optional)"><input id={`${uid}-mx`} inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} className={fieldClass} /></Field>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <fieldset className="space-y-1">
+          <legend className="text-xs font-bold uppercase text-fg-muted">What must be recorded</legend>
+          <label className={row}><input type="checkbox" checked={reqRef} onChange={(e) => setReqRef(e.target.checked)} /> A transaction reference (M-Pesa code, bank reference)</label>
+          <label className={row}><input type="checkbox" checked={reqEv} onChange={(e) => setReqEv(e.target.checked)} /> Evidence (slip, screenshot)</label>
+          <label className={row}><input type="checkbox" checked={reqCp} onChange={(e) => setReqCp(e.target.checked)} /> The payer&apos;s details (cheque number, bank, drawer)</label>
+        </fieldset>
+        <fieldset className="space-y-1">
+          <legend className="text-xs font-bold uppercase text-fg-muted">Where it can be used</legend>
+          {PAYMENT_CHANNELS.map((c) => (
+            <label key={c} className={row}>
+              <input type="checkbox" checked={channels.includes(c)} onChange={(e) => setChannels(cleanChannels(e.target.checked ? [...channels, c] : channels.filter((x) => x !== c)))} /> {PAYMENT_CHANNEL_LABELS[c]}
+            </label>
+          ))}
+          {channels.length === 0 ? <Tell kind="error" title="Choose at least one place." /> : null}
+        </fieldset>
+        <fieldset className="space-y-1">
+          <legend className="text-xs font-bold uppercase text-fg-muted">Paying out</legend>
+          <label className={row}><input type="checkbox" checked={payVendors} onChange={(e) => setPayVendors(e.target.checked)} /> Vendors can be paid through this method</label>
+          <label className={`${row} pl-6 ${payVendors ? '' : 'text-fg-muted'}`}><input type="checkbox" checked={payOnApproval} disabled={!payVendors} onChange={(e) => setPayOnApproval(e.target.checked)} /> Pay as soon as the payment is approved</label>
+          <p className="pl-6 text-xs text-fg-muted">Only where this method can pay by itself; otherwise a person presses Pay.</p>
+          <label className={row}><input type="checkbox" checked={payStaff} onChange={(e) => setPayStaff(e.target.checked)} /> Staff can be paid through this method</label>
+          <p className="text-xs text-fg-muted">Staff includes anyone who is not a vendor, such as a tax authority. The bank account chosen above must be open.</p>
+        </fieldset>
+        <fieldset className="space-y-1">
+          <legend className="text-xs font-bold uppercase text-fg-muted">Refunds</legend>
+          <label className={row}><input type="checkbox" checked={refundable} onChange={(e) => setRefundable(e.target.checked)} /> Customers can be refunded through this method</label>
+          {refundable ? (
+            <ChoicePicker label="Paid out" source="refund-payout-modes" choice={refundDest} onChoice={setRefundDest} clearable={false} required />
+          ) : null}
+        </fieldset>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || channels.length === 0}>{method ? 'Save' : 'Add method'}</button>
