@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll } from './support/page';
 import { pick } from './support/quotes';
 import { attemptTag, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
@@ -239,10 +239,10 @@ test.describe('staff review a vendor', () => {
       await expect(v.getByText('We asked you to fix:')).toBeVisible({ timeout: 60_000 });
       await v.getByLabel('Payment terms you offer (days)').fill('45');
       await v.getByRole('button', { name: 'Save', exact: true }).last().click();
-      await expect(v.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Saved.')).toBeVisible({ timeout: 30_000 });
       await v.goto('/vendor/profile');
       await v.getByRole('button', { name: 'Send my profile for review' }).click();
-      await expect(v.getByText('Your profile has been sent for review.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Your profile has been sent for review.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await vendorWindow.close();
     }

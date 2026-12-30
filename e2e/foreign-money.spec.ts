@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
 import { businessDay } from './support/dates';
@@ -21,7 +22,7 @@ test.describe('money in another currency', () => {
     await noNativeSelect(page);
     await form.getByLabel('Value of each card').fill(value);
     await pick(page, form.getByRole('combobox', { name: 'Currency' }), 'US', /USD/);
-    await expect(form.getByText('A card in another currency pays orders in that currency only.')).toBeVisible();
+    await expect(saidIn(form, 'A card in another currency pays orders in that currency only.')).toBeVisible();
     const reason = form.getByRole('combobox', { name: 'Reason' });
     await reason.click();
     await page.getByRole('option').first().click();

@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
@@ -119,7 +120,7 @@ test.describe('collecting an order from a branch', () => {
       await expect(panel).toContainText('Waiting to be prepared');
       await expect(panel).not.toContainText(code);
       await panel.getByRole('button', { name: 'Mark ready for collection' }).click();
-      await expect(panel.getByText('Marked ready for collection.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(panel, 'Marked ready for collection.')).toBeVisible({ timeout: 30_000 });
       await expect(panel).toContainText('Ready, waiting for the customer');
       // Just marked ready, so nothing says it has been left yet.
       await expect(panel.getByLabel('Left at the counter')).toHaveCount(0);
@@ -138,7 +139,7 @@ test.describe('collecting an order from a branch', () => {
 
       await panel.getByLabel('Code the customer shows').fill(shown(code).toLowerCase());
       await panel.getByRole('button', { name: 'Hand over', exact: true }).click();
-      await expect(panel.getByText('Handed over to the customer.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(panel, 'Handed over to the customer.')).toBeVisible({ timeout: 30_000 });
       await expect(panel).toContainText('Collected');
       await expect(panel.getByLabel('Code the customer shows')).toHaveCount(0);
       expect(deliveryTool('collection', orderNumber)).toMatchObject({ status: 'collected', how: 'code', orderStatus: 'delivered', code: '' });
@@ -184,7 +185,7 @@ test.describe('collecting an order from a branch', () => {
       await openOrder(page, orderNumber);
       const panel = page.getByRole('region', { name: 'Collection' });
       await panel.getByRole('button', { name: 'Remind the customer now' }).click();
-      await expect(panel.getByText('The customer is being reminded.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(panel, 'The customer is being reminded.')).toBeVisible({ timeout: 30_000 });
       await expect(panel.getByRole('list', { name: 'Messages to the customer' })).toContainText('Still waiting to be collected (email)', { timeout: 30_000 });
       // At three days the automatic reminder may be listed too, so what is checked is that the refused press adds nothing.
       const listed = panel.getByRole('list', { name: 'Messages to the customer' }).getByText(/Still waiting to be collected \(email\)/);
@@ -263,7 +264,7 @@ test.describe('collecting an order from a branch', () => {
       await panel.getByLabel('Why (kept with the hand-over)').fill('The customer lost the phone with the code');
       await clickUntilVisible(panel.getByRole('button', { name: 'Hand over after an ID check', exact: true }), confirm);
       await confirm.click();
-      await expect(panel.getByText('Handed over after an ID check.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(panel, 'Handed over after an ID check.')).toBeVisible({ timeout: 30_000 });
       await expect(panel).toContainText('after an ID check');
       expect(deliveryTool('collection', orderNumber)).toMatchObject({ status: 'collected', how: 'id_check', orderStatus: 'delivered' });
     } finally {

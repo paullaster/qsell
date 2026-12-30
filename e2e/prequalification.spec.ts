@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -72,7 +73,7 @@ test.describe('a vendor applies', () => {
       await expect(v.getByText('Enter a number.').first()).toBeVisible({ timeout: 30_000 });
       await v.getByLabel(/How many projects/).fill('12');
       await v.getByRole('button', { name: 'Send the application' }).click();
-      await expect(v.getByText('Your application was sent. We will evaluate it.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Your application was sent. We will evaluate it.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Sent, waiting for an evaluator').first()).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('button', { name: 'Send the application' })).toHaveCount(0);
       await noHorizontalScroll(v);
@@ -169,7 +170,7 @@ test.describe('staff evaluate and decide', () => {
       await expect(v.getByText('Changes asked for').first()).toBeVisible();
       await v.getByLabel(/How many projects/).fill('15');
       await v.getByRole('button', { name: 'Save and send again' }).click();
-      await expect(v.getByText('Your application was sent. We will evaluate it.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Your application was sent. We will evaluate it.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await w.close();
     }

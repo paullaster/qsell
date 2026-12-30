@@ -78,7 +78,7 @@ describe('toasts', () => {
     act(() => void vi.advanceTimersByTime(2100));
     expect(screen.queryByText('Saved')).toBeNull();
     expect(screen.getByText('Failed')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close: Failed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide this message' }));
     expect(screen.queryByText('Failed')).toBeNull();
   });
 
@@ -157,8 +157,7 @@ describe('history', () => {
     mount();
     act(() => void now().success('First'));
     act(() => void now().success('Second'));
-    fireEvent.click(screen.getByRole('button', { name: 'Close: First' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close: Second' }));
+    for (const hide of screen.getAllByRole('button', { name: 'Hide this message' }).reverse()) fireEvent.click(hide);
     await user.click(screen.getByRole('button', { name: 'Notifications' }));
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items[0]).toContain('Second');

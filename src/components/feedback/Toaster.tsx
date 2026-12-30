@@ -89,7 +89,7 @@ function Toast({ item, settings, onClose, onExpire, onChoose }: ToastProps) {
         </div>
         <button
           type="button"
-          aria-label={`Close: ${item.title}`}
+          aria-label="Hide this message"
           onClick={() => onClose(item.id)}
           className="pointer-events-auto -mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-70 hover:bg-black/5 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-white/10"
         >

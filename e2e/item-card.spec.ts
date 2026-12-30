@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { resultIn } from './support/messages';
 import { pick } from './support/quotes';
@@ -161,7 +162,7 @@ test.describe('the item card', () => {
     await item.getByLabel('Most to hold').fill('200');
     await item.getByLabel('Lead time (days)').fill('6');
     await item.getByRole('button', { name: 'Save' }).click();
-    await expect(item.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(item, 'Saved.')).toBeVisible({ timeout: 30_000 });
 
     const add = box.getByRole('form', { name: 'Add a vendor' });
     await pick(page, add.getByRole('combobox', { name: 'Vendor' }), vendor.slice(-5), new RegExp(vendor));
@@ -506,13 +507,13 @@ test.describe('the item card', () => {
     await expect(own).toBeChecked();
     await pieces.check();
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(page, 'Saved.')).toBeVisible({ timeout: 30_000 });
     await page.reload();
     await expect(page.getByRole('radio', { name: /The pieces inside/ })).toBeChecked({ timeout: 60_000 });
     // Back to the usual way.
     await page.getByRole('radio', { name: /The carton.s own weight/ }).check();
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(page, 'Saved.')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 });

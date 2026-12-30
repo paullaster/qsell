@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect } from './support/page';
@@ -131,7 +132,7 @@ test.describe('customers screen', () => {
     const applications = isMobile
       ? dialog.getByText('Amount applied', { exact: true })
       : dialog.getByRole('columnheader', { name: 'Amount applied' });
-    await expect(applications.or(dialog.getByText('Nothing has been applied to this document.'))).toBeVisible();
+    await expect(applications.or(saidIn(dialog, 'Nothing has been applied to this document.'))).toBeVisible();
     if (!isMobile) {
       await expect(dialog.getByRole('columnheader', { name: 'When' })).toBeVisible();
       await expect(dialog.getByRole('columnheader', { name: 'What happened' })).toBeVisible();

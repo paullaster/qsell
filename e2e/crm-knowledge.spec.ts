@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -47,7 +48,7 @@ test.describe('CRM knowledge base', () => {
     await expect(visitor.locator('script[type="application/ld+json"]').first()).toBeAttached();
     expect(await visitor.locator('link[rel="canonical"]').getAttribute('href')).toContain(`/help/articles/${slug}`);
     await visitor.getByRole('button', { name: 'Yes' }).click();
-    await expect(visitor.getByText('Thank you for telling us.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(visitor, 'Thank you for telling us.')).toBeVisible({ timeout: 30_000 });
     await visitor.goto('/help/articles');
     await expect(visitor.getByRole('link', { name: title })).toBeVisible({ timeout: 30_000 });
 
