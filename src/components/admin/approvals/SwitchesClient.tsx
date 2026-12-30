@@ -9,6 +9,7 @@ import { attempt, LoadFailed } from '@/components/ui/screen-kit';
 import { effectiveSwitch, labelIn, ON_OFF, parseScope, switchQuestion } from '@/lib/approval-forms';
 import type { Choice } from '@/lib/payment-options';
 import { ReasonField, type ReasonValue } from '../settings/numbering/ReasonField';
+import { StepCompletionCard } from './StepCompletionCard';
 import { Chip, Notice, PageHeader, buttonClass, cardClass, primaryButtonClass, type Message } from './shared';
 
 const modules = [...new Set(TRIGGERS.map((t) => t.module))];
@@ -136,6 +137,8 @@ function Switches({ initial, firstBranches }: { initial: SwitchView[]; firstBran
           </section>
         );
       })}
+
+      <StepCompletionCard />
 
       <section className={`${cardClass} space-y-3`} aria-labelledby={`${uid}-branch`}>
         <h3 id={`${uid}-branch`} className="text-sm font-bold text-fg-strong">

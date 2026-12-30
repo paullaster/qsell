@@ -1,3 +1,5 @@
+import { autoPayAfterApproval } from './auto-pay';
+import { afterCommit } from '@/server/kernel/after-commit';
 import { vendorApprovals, writerMayApprove } from './approval-gate';
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
@@ -490,10 +492,13 @@ export class VendorPaymentService {
   }
 
   async approve(ctx: FinanceContext, id: string, now: Date = new Date(), outer?: Tx): Promise<{ number: string }> {
-    return await this.inTx(outer, async (tx) => {
+    const done = await this.inTx(outer, async (tx) => {
       await vendorApprovals.refuseIfHeld(tx, ctx.companyId, 'vendor_payment', id);
       return await this.approveIn(tx, ctx, id, now);
     });
+    // A person's own approval, outside a larger transaction, is followed by the payment where it goes through M-Pesa.
+    if (outer === undefined) await autoPayAfterApproval(ctx.companyId, id, ctx.actor.id);
+    return done;
   }
 
   /** The approval inside the caller's transaction: by a person here, or by the engine when its workflow is complete. */
@@ -549,6 +554,8 @@ export class VendorPaymentService {
     else if (advanceTax.withholdingCents > 0) settlementFields = { withholdingAmount: fromCents(advanceTax.withholdingCents), cashAmount: fromCents(toCents(v.amount) - advanceTax.withholdingCents) };
     await tx.update(vendorPaymentVouchers).set({ status: 'approved', number, approvedBy: ctx.actor.id, approvedAt: now, needsThree: three, vendorBankAccountId: accountId, destination, ...settlementFields, updatedAt: now }).where(eq(vendorPaymentVouchers.id, id));
     if (three) await this.askRelease(tx, ctx, id, { amount: Number(v.amount), snapshot: { vendor: { id: v.vendorId }, voucherKind: v.kind, methodKind: method.kind, currency: v.currency } });
+    // Paid in the approver's name through M-Pesa where that is the way of paying and no third person has to release it; otherwise the Pay step stays.
+    if (!three) afterCommit(tx, () => autoPayAfterApproval(ctx.companyId, id, ctx.actor.id));
     await this.event(tx, ctx.actor, id, 'approved', 'pending_approval', 'approved', { data: { number, needsThree: three, flagged: flags.reasons, destination, cash: fromCents(plan?.cashCents ?? toCents(v.amount) - advanceTax.withholdingCents), withholding: fromCents(plan?.withholdingCents ?? advanceTax.withholdingCents), discount: fromCents(plan?.discountCents ?? 0) } });
     return { number };
   }
@@ -563,6 +570,7 @@ export class VendorPaymentService {
   async releaseApprovedIn(tx: Tx, ctx: FinanceContext, id: string): Promise<void> {
     await tx.update(vendorPaymentVouchers).set({ needsThree: false, updatedAt: new Date() }).where(and(eq(vendorPaymentVouchers.id, id), eq(vendorPaymentVouchers.companyId, ctx.companyId)));
     await this.event(tx, ctx.actor, id, 'release_approved', 'approved', 'approved', {});
+    afterCommit(tx, () => autoPayAfterApproval(ctx.companyId, id, ctx.actor.id));
   }
 
   async releaseRefusedIn(tx: Tx, ctx: FinanceContext, id: string, why: string): Promise<void> {

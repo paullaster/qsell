@@ -35,6 +35,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
   const [reqRef, setReqRef] = useState(method?.requiresReference ?? false);
   const [reqEv, setReqEv] = useState(method?.requiresEvidence ?? false);
   const [reqCp, setReqCp] = useState(method?.requiresCounterparty ?? false);
+  const [payOnApproval, setPayOnApproval] = useState(method?.payWhenApproved ?? true);
   const [refundable, setRefundable] = useState(method ? method.usableFor.includes('customer_refund') : false);
   const [payVendors, setPayVendors] = useState(method ? method.usableFor.includes('vendor_payment') : false);
   const [payStaff, setPayStaff] = useState(method ? method.usableFor.includes('staff_payment') : false);
@@ -71,6 +72,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
       requiresReference: reqRef,
       requiresEvidence: reqEv,
       requiresCounterparty: reqCp,
+      payWhenApproved: payOnApproval,
       usableFor: usesOf(refundable, payVendors, payStaff, method?.usableFor ?? []),
       refundDestination: refundDestination(refundable, refundDest?.id),
       channels,
@@ -124,6 +126,7 @@ export function PaymentMethodForm({ setup, providerId, providerName, method, onD
         <legend className="text-xs font-bold uppercase text-fg-muted">Paying out</legend>
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payVendors} onChange={(e) => setPayVendors(e.target.checked)} /> Vendors can be paid through this method</label>
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payStaff} onChange={(e) => setPayStaff(e.target.checked)} /> Staff can be paid through this method</label>
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={payOnApproval} onChange={(e) => setPayOnApproval(e.target.checked)} /> Pay a vendor as soon as the payment is approved, where this method can pay by itself</label>
         <p className="text-xs text-fg-muted">Staff includes anyone who is not a vendor, such as a tax authority. A method then appears under “How it will be paid” on that kind of payment voucher. The bank account chosen above must be open.</p>
       </fieldset>
       <fieldset className="space-y-1">

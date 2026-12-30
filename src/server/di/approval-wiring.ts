@@ -63,6 +63,26 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
       const { container, ctx } = await asApprover(i);
       await container.purchaseOrders.decideAmendment(ctx, i.documentId, true, '');
     },
+    'landed_cost.post': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.landedCosts.post(ctx, i.documentId);
+    },
+    'purchase_return.post': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.purchaseReturns.post(ctx, i.documentId);
+    },
+    'stock_return.post': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.stockReturns.post(ctx, i.documentId);
+    },
+    'credit_memo.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.creditMemos.approve(ctx, i.documentId);
+    },
+    'bank_change.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
+      const { container, ctx } = await asApprover(i);
+      await container.vendorBank.approve(ctx, i.documentId);
+    },
     'count.approve': async (i: { companyId: string; documentId: string; approverId: string }) => {
       const { container } = await asApprover(i);
       await container.stockCounts.approve(i.companyId, { id: i.approverId }, i.documentId);

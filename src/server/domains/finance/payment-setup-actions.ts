@@ -61,6 +61,7 @@ export async function paymentSetupAction() {
         channelNumber: r.method.channelNumber,
         requiresReference: r.method.requiresReference,
         requiresEvidence: r.method.requiresEvidence,
+        payWhenApproved: r.method.payWhenApproved,
         requiresCounterparty: r.method.requiresCounterparty,
         usableFor: r.method.usableFor,
         channels: r.method.channels,

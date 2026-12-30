@@ -2785,6 +2785,24 @@ export const approvalWorkflows = pgTable(
 );
 
 /** Immutable once written: requests in flight keep the version they started under. */
+/**
+ * Whether a step the approvers decide is carried out for them when they agree (posted, approved or applied in the name of the last approver) or is left
+ * with a person, per company and step. A step with no row follows the shipped default; a change is recorded with who and when.
+ */
+export const approvalStepCompletion = pgTable(
+  'approval_step_completion',
+  {
+    companyId: uuid('company_id')
+      .notNull()
+      .references(() => companySettings.id, { onDelete: 'cascade' }),
+    stepCode: text('step_code').notNull(),
+    autoComplete: boolean('auto_complete').notNull(),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.stepCode] })],
+);
+
 export const approvalWorkflowVersions = pgTable(
   'approval_workflow_versions',
   {
@@ -7872,6 +7890,8 @@ export const paymentMethods = pgTable(
       .references(() => bankAccounts.id, { onDelete: 'restrict' }),
     requiresReference: boolean('requires_reference').notNull().default(false),
     requiresEvidence: boolean('requires_evidence').notNull().default(false),
+    /** An approved vendor payment through this method is paid in the name of the last approver, with nothing left to press, where the provider can pay by itself. Off leaves the Pay step with a person. */
+    payWhenApproved: boolean('pay_when_approved').notNull().default(true),
     /** Cheque number, bank and drawer must be given. */
     requiresCounterparty: boolean('requires_counterparty').notNull().default(false),
     /** The one provider this method goes through (the built-in "Manual" one for cash, cheques and the like). */

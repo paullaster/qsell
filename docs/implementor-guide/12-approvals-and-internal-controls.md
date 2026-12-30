@@ -114,6 +114,7 @@ When a document enters a workflow step, the engine resolves who must act based o
   - **Substitute Approver Picker**: Assign an alternate staff member and activate substitute mode when traveling.
 
 #### 5. Switches (`/admin/settings/approvals/switches`)
+- **Carried out when approved** (a card on the same screen): for each step the approvers decide where the next move is one click (approve a requisition, a contract or an order change, a stock count or transfer, a credit memo or a bank change, post a landed cost or a return), On carries the step out in the name of the last approver as soon as they agree, so nobody presses it again; Off leaves it with a person, who takes it with the approval. Each step is On until the company turns it Off, and a change is recorded with who and when. Steps that need something only a person has, a payment reference or a receipt (confirming a payment run, a refund file or a refund from a vendor as paid), are not on the list. Paying a vendor on approval is chosen for each payment method under Payments.
 - Three-tier on/off control switches:
   1. *Module Switches*: Turn approvals on/off globally for an entire module (e.g. disable all Purchase Order approvals).
   2. *Scenario Switches*: Toggle specific triggers (e.g. enable Order Credit Limit Approvals, but disable Margin Floor Approvals).

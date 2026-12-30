@@ -5,6 +5,7 @@ import { ApprovalError, type DocumentHandler } from '@/server/kernel/approvals/e
 import { STEP_TITLE_COLUMN, STEP_TRIGGERS, STEPS_DONE_ON_APPROVAL, type StepTrigger } from '@/server/kernel/approvals/domain/step-triggers';
 import { DOCUMENT_KINDS } from '@/server/kernel/numbering/document-kinds';
 import { afterCommit } from '@/server/kernel/after-commit';
+import { completionOn } from './completion-settings';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
@@ -108,7 +109,9 @@ export function stepApprovalHandlers(db: DrizzleDb, complete: Readonly<Record<st
             .where(and(eq(approvalRequests.documentKind, def.documentKind), eq(approvalRequests.documentId, documentId), eq(approvalEntries.status, 'approved')))
             .orderBy(desc(approvalEntries.actedAt))
             .limit(1);
-          if (last !== undefined) await done({ companyId: last.companyId, documentId, approverId: last.approverId });
+          if (last === undefined) return;
+          // Carried out only where the company has it on for this step: a company that wants a person to press it turns it off.
+          if (await completionOn(db, last.companyId, def.code)) await done({ companyId: last.companyId, documentId, approverId: last.approverId });
         });
         return Promise.resolve();
       },

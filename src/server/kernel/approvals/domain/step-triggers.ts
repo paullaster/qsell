@@ -51,4 +51,16 @@ export const STEP_TITLE_COLUMN: Readonly<Record<string, string>> = {
  * The steps that are one decision, "approve this document": when the approvers agree, the step is carried out for them, in the name of the last approver, so
  * nobody has to press the button on the document a second time. The steps that post or pay stay where they are: the person who takes them does so deliberately.
  */
-export const STEPS_DONE_ON_APPROVAL: readonly string[] = ['requisition.approve', 'contract.approve', 'po.amend', 'count.approve', 'transfer.approve'];
+export const STEPS_DONE_ON_APPROVAL: readonly string[] = [
+  'requisition.approve',
+  'contract.approve',
+  'po.amend',
+  'count.approve',
+  'transfer.approve',
+  // The steps that post: when the approvers agree, the posting is made in the name of the last approver, so nothing is pressed again.
+  'landed_cost.post',
+  'purchase_return.post',
+  'stock_return.post',
+  'credit_memo.approve',
+  'bank_change.approve',
+];
