@@ -94,6 +94,7 @@ test.describe('a shopper’s account', () => {
     await fill('Street or building', '5 Kenyatta Avenue');
     await fill('Town or city', 'Nairobi');
     await fill('County or state', 'Nairobi');
+    await fill('Country', 'Kenya');
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(page.getByText('Address saved.')).toBeVisible({ timeout: 30_000 });
     const second = page.getByRole('button', { name: 'Add an address' });
