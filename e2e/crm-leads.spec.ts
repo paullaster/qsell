@@ -65,7 +65,7 @@ test.describe('CRM leads', () => {
     await paste.getByLabel('The list').fill(`Wafula ${tag},07${String(Number(digits) + 1).padStart(8, '0')}\nNobody ${tag}\nOmondi ${tag},07${String(Number(digits) + 2).padStart(8, '0')}`);
     await expect(paste.getByText(/2 lines look right, 1 to fix/)).toBeVisible();
     await paste.getByRole('button', { name: 'Add the leads' }).click();
-    await expect(resultIn(paste, 'status').filter({ hasText: /2 added })).toBeVisible(1 not taken/, { timeout: 30_000 });
+    await expect(resultIn(paste, 'status').filter({ hasText: /2 added, 1 not taken/ })).toBeVisible({ timeout: 30_000 });
     await expect(resultIn(paste, 'status').filter({ hasText: 'Line 2' })).toBeVisible();
     await paste.getByRole('button', { name: 'Close' }).first().click();
     await expect(page.getByTestId('lead-row').filter({ hasText: `Wafula ${tag}` }).first()).toBeVisible({ timeout: 30_000 });
