@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -29,13 +30,13 @@ test.describe('withholding tax', () => {
     const accounts = page.getByRole('form', { name: 'Payment accounts' });
     await pick(page, accounts.getByRole('combobox', { name: 'Tax withheld (payable to the tax authority)' }), '2320', /^2320/);
     await accounts.getByRole('button', { name: 'Save' }).dispatchEvent('click');
-    await expect(accounts.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
+    await expect(saidIn(accounts, 'Saved.')).toBeVisible({ timeout: 60_000 });
 
     await open(page, `/admin/vendors/${vendor.vendorId}`, vendor.legalName);
     const terms = page.getByRole('form', { name: 'How this vendor is paid' });
     await pick(page, terms.getByRole('combobox', { name: 'Tax withheld from payments' }), code, new RegExp(`^${code}`));
     await terms.getByRole('button', { name: 'Save' }).dispatchEvent('click');
-    await expect(terms.getByText('Saved. It applies to payments approved from now on.')).toBeVisible({ timeout: 60_000 });
+    await expect(saidIn(terms, 'Saved. It applies to payments approved from now on.')).toBeVisible({ timeout: 60_000 });
 
     await open(page, `/admin/vendors/payments/new?invoice=${booked.purchaseInvoiceId ?? ''}`, 'New payment');
     await expect(page.getByLabel('Amount to pay')).toHaveValue('464.00', { timeout: 60_000 });

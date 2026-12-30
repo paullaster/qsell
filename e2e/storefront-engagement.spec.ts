@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, open } from './support/page';
 import { makeProduct, makeReviewer, storefrontTool } from './support/storefront-fixtures';
 import { attemptTag, signedOutPage } from './support/vendors';
@@ -41,7 +41,7 @@ test.describe('reviews', () => {
       const href = (await link.getAttribute('href')) ?? '/';
       await buyer.page.goto(href);
       await expect(buyer.page.getByRole('heading', { name: 'Reviews', level: 2 })).toBeVisible({ timeout: 30_000 });
-      await expect(buyer.page.getByText('There are no reviews yet.')).toBeVisible();
+      await expect(saidIn(buyer.page, 'There are no reviews yet.')).toBeVisible();
       await expect(buyer.page.getByRole('link', { name: 'Sign in' }).last()).toBeVisible({ timeout: 30_000 });
 
       // Signed in as someone whose order was delivered: the form is there, and a link is refused.
@@ -56,10 +56,10 @@ test.describe('reviews', () => {
       const words = `Cooks well and tastes great. Arrived in good time. ${tag}`;
       await form.getByLabel('Your review').fill(words);
       await form.getByRole('button', { name: 'Send review' }).click();
-      await expect(buyer.page.getByText('Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
       // Waiting for approval: nothing is public, and the product has no stars yet.
       await buyer.page.reload();
-      await expect(buyer.page.getByText('Your review is waiting to be checked.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Your review is waiting to be checked.')).toBeVisible({ timeout: 30_000 });
       await expect(buyer.page.getByText(words)).toHaveCount(0);
 
       // The company sees it in the queue, with the buyer shown as a first name and an initial, and publishes it.
@@ -89,7 +89,7 @@ test.describe('reviews', () => {
       await buyer.page.goto('/?q=Flour 2kg');
       const other = (await buyer.page.getByRole('list', { name: 'Products' }).getByRole('link', { name: 'Flour 2kg' }).first().getAttribute('href')) ?? '/';
       await buyer.page.goto(other);
-      await expect(buyer.page.getByText('Reviews come from people who have received this product.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Reviews come from people who have received this product.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await buyer.close();
     }
@@ -110,7 +110,7 @@ test.describe('reviews', () => {
       const words = `Terrible, a total waste of money honestly. ${tag}`;
       await form.getByLabel('Your review').fill(words);
       await form.getByRole('button', { name: 'Send review' }).click();
-      await expect(buyer.page.getByText('Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
 
       await open(page, '/admin/reviews', 'Product reviews');
       await page.getByRole('searchbox', { name: 'Search reviews' }).fill(tag);

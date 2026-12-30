@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { attemptTag, makeVendor, makeVendorInvitation, signedOutPage, signInAsVendor } from './support/vendors';
@@ -20,10 +20,10 @@ test.describe('staff control a vendor’s standing', () => {
     await expect(suspend.getByRole('button', { name: 'Suspend this vendor' })).toBeDisabled();
     await pick(page, suspend.getByRole('combobox', { name: 'Reason' }), 'compliance', /compliance document/i);
     await suspend.getByRole('button', { name: 'Suspend this vendor' }).click();
-    await expect(standing.getByText('The vendor is suspended.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(standing, 'The vendor is suspended.')).toBeVisible({ timeout: 30_000 });
     await expect(standing.getByText('Suspended', { exact: true })).toBeVisible({ timeout: 30_000 });
     await standing.getByRole('button', { name: 'Reinstate' }).click();
-    await expect(standing.getByText('The vendor is active again.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(standing, 'The vendor is active again.')).toBeVisible({ timeout: 30_000 });
 
     // A reason that needs an explanation is refused without one, in words.
     await standing.getByRole('button', { name: 'Block…' }).click();
@@ -33,17 +33,17 @@ test.describe('staff control a vendor’s standing', () => {
     await expect(block.getByLabel('Explain (required)')).toBeVisible();
     await block.getByLabel('Explain (required)').fill('Invoice 123 is disputed');
     await block.getByRole('button', { name: 'Block this vendor' }).click();
-    await expect(standing.getByText('The block is in place.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(standing, 'The block is in place.')).toBeVisible({ timeout: 30_000 });
     await expect(standing.getByText('Payments blocked')).toBeVisible({ timeout: 30_000 });
     await standing.getByRole('button', { name: 'Lift the block' }).click();
-    await expect(standing.getByText('The block is lifted.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(standing, 'The block is lifted.')).toBeVisible({ timeout: 30_000 });
     await expect(standing.getByText('Payments blocked')).toHaveCount(0);
 
     await standing.getByRole('button', { name: 'Archive…' }).click();
     const archive = page.getByRole('form', { name: 'Archive this vendor' });
     await pick(page, archive.getByRole('combobox', { name: 'Reason' }), 'asked', /vendor asked us to/i);
     await archive.getByRole('button', { name: 'Archive this vendor' }).click();
-    await expect(standing.getByText('The vendor is archived.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(standing, 'The vendor is archived.')).toBeVisible({ timeout: 30_000 });
     await expect(standing.getByText('Archived', { exact: true })).toBeVisible({ timeout: 30_000 });
     await standing.getByRole('button', { name: 'Restore' }).click();
     await expect(standing.getByText(/restored as suspended/)).toBeVisible({ timeout: 30_000 });
@@ -76,7 +76,7 @@ test.describe('invitations', () => {
     await expect(people.getByText(/invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
     await people.getByRole('button', { name: /Cancel the invitation to/ }).click();
     await people.getByRole('button', { name: /Confirm: Cancel the invitation/ }).click();
-    await expect(people.getByText('The invitation is cancelled.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(people, 'The invitation is cancelled.')).toBeVisible({ timeout: 30_000 });
     await expect(people.getByRole('button', { name: 'Invite the owner' })).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
@@ -106,7 +106,7 @@ test.describe('invitations', () => {
       await noHorizontalScroll(v);
       await v.getByRole('button', { name: 'Remove Fiona Finance from your team' }).click();
       await v.getByRole('button', { name: /Confirm: Remove Fiona Finance/ }).click();
-      await expect(v.getByText('Removed.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Removed.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Invited, not joined')).toHaveCount(0, { timeout: 30_000 });
     } finally {
       await w.close();
@@ -247,7 +247,7 @@ test.describe('changing where a vendor is paid', () => {
       await card.getByRole('button', { name: 'Save the call-back' }).click();
       await card.getByLabel(/Who you spoke to/).fill('Phoned the finance manager on the number in our records; confirmed.');
       await card.getByRole('button', { name: 'Save the call-back' }).click();
-      await expect(card.getByText('The call-back is recorded.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(card, 'The call-back is recorded.')).toBeVisible({ timeout: 30_000 });
       await expect(card.getByText(/so another person approves it/)).toBeVisible({ timeout: 30_000 });
       await expect(card.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     } finally {
@@ -265,7 +265,7 @@ test.describe('changing where a vendor is paid', () => {
     await expect(card.getByText(`•••• ${vendor.newLast4 ?? ''}`)).toBeVisible();
     await card.getByRole('link', { name: 'Open the bank letter' }).waitFor({ state: 'visible', timeout: 10_000 }).catch(() => undefined);
     await card.getByRole('button', { name: 'Approve', exact: true }).click();
-    await expect(card.getByText('Approved. The account will be used after the cool-off.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(card, 'Approved. The account will be used after the cool-off.')).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText('Approved · waiting out the cool-off')).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText('In use from')).toBeVisible();
 

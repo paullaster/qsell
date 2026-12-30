@@ -139,7 +139,7 @@ test.describe('collecting an order from a branch', () => {
 
       await panel.getByLabel('Code the customer shows').fill(shown(code).toLowerCase());
       await panel.getByRole('button', { name: 'Hand over', exact: true }).click();
-      await expect(panel.getByText('Handed over to the customer.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(panel, 'Handed over to the customer.')).toBeVisible({ timeout: 30_000 });
       await expect(panel).toContainText('Collected');
       await expect(panel.getByLabel('Code the customer shows')).toHaveCount(0);
       expect(deliveryTool('collection', orderNumber)).toMatchObject({ status: 'collected', how: 'code', orderStatus: 'delivered', code: '' });

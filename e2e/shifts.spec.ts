@@ -98,7 +98,7 @@ test.describe('till shifts', () => {
     await countCash(close, [[1000, 7], [200, 1], [50, 1]]);
     await expect(close.getByTestId('counted-total')).toContainText('KES 7,250.00');
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(close.getByTestId('shift-problem')).toContainText('There is a difference', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-problem')).toContainText('There is a difference', { timeout: 30_000 });
     await close.getByLabel('Reason for any difference').fill('gave a customer the wrong change');
     await close.getByRole('button', { name: 'Close shift' }).click();
     await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
@@ -168,7 +168,7 @@ test.describe('till shifts', () => {
     await countCash(close, [[1000, 1]]);
     await close.getByLabel('Reason for any difference').fill('counted in a hurry');
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(close.getByTestId('shift-problem')).toContainText('no approval workflow covers it', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-problem')).toContainText('no approval workflow covers it', { timeout: 30_000 });
     await expect(page.getByTestId('x-report')).toBeVisible();
 
     // A supervisor closing on the spot is the other choice: the same count now closes the shift.
