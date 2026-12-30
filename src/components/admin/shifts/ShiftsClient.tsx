@@ -163,7 +163,7 @@ function CloseForm({ shiftId, supervisor, approval, onClosed }: { shiftId: strin
       {approval ? <p className="text-sm text-fg-muted">If the till is out by more than the company allows, the close goes to approval and the shift is held until it is decided.</p> : null}
       <CashCounter label="Count the cash in the drawer" onChange={setDeclared} />
       <Field id={`close-why-${shiftId}`} label="Reason for any difference"><input id={`close-why-${shiftId}`} className={fieldClass} value={why} maxLength={200} onChange={(e) => setWhy(e.target.value)} /></Field>
-      {problem === null ? null : <Tell kind="error" title={problem} />}
+      {problem === null ? null : <Tell kind="error" title={problem} testId="shift-problem" />}
       <button type="submit" className={primaryClass} disabled={busy || declared === null}>{busy ? 'Closing…' : 'Close shift'}</button>
     </form>
   );

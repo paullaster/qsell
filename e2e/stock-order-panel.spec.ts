@@ -1,4 +1,4 @@
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -50,7 +50,7 @@ test.describe('where an order’s stock is held', () => {
     await expect(resultIn(panel, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await line.getByLabel('Why').fill('The customer collects from there');
     await line.getByRole('button', { name: 'Move the stock' }).click();
-    await expect(panel.getByText(new RegExp(`The stock for ${product.name} is now held at`))).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(panel, new RegExp(`The stock for ${product.name} is now held at`))).toBeVisible({ timeout: 30_000 });
 
     // The history of the line shows both holds.
     await expect(line.locator('li[data-state="released"]')).toContainText(/Given back 3\s*PCS at MAIN/, { timeout: 30_000 });
