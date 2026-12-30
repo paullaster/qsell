@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll } from './support/page';
 import { pick } from './support/quotes';
@@ -23,7 +24,7 @@ test.describe('an M-Pesa destination for a vendor', () => {
       await form.getByRole('radio', { name: /\.pdf$/ }).first().check();
       await noHorizontalScroll(v);
       await form.getByRole('button', { name: 'Send the request' }).click();
-      await expect(v.getByText(/Your request was sent/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /Your request was sent/)).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Waiting', { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('254712345678')).toHaveCount(0);
       await expect(v.getByText('0712 345 678')).toHaveCount(0);

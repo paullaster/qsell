@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 import { openOrder, placeDeliveredOrder, step } from './support/delivery-shop';
@@ -56,9 +56,9 @@ test.describe('what the customer is told and shown', () => {
         expect(await guest.locator('meta[name="robots"]').getAttribute('content')).toContain('noindex');
         // A link that is not ours is not found, and says nothing about orders.
         await guest.goto('/track/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
-        await expect(guest.getByText(/could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
+        await expect(saidIn(guest, /could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
         await guest.goto('/track/short');
-        await expect(guest.getByText(/could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
+        await expect(saidIn(guest, /could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
 
         // The customer can find the same thing from "Track my order" with the number and the contact they used.
         await guest.goto('/');
@@ -100,7 +100,7 @@ test.describe('what the customer is told and shown', () => {
       const third = await check.newPage();
       try {
         await third.goto(url);
-        await expect(third.getByText(/could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
+        await expect(saidIn(third, /could not be found|not found|404/i).first()).toBeVisible({ timeout: 30_000 });
         await third.goto(fresh);
         await expect(resultIn(third, 'status').filter({ hasText: 'Your order has been delivered' })).toBeVisible({ timeout: 60_000 });
       } finally {

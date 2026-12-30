@@ -46,7 +46,7 @@ test.describe('staff control a vendor’s standing', () => {
     await expect(saidIn(standing, 'The vendor is archived.')).toBeVisible({ timeout: 30_000 });
     await expect(standing.getByText('Archived', { exact: true })).toBeVisible({ timeout: 30_000 });
     await standing.getByRole('button', { name: 'Restore' }).click();
-    await expect(standing.getByText(/restored as suspended/)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(standing, /restored as suspended/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('history', { exact: false }).first()).toBeVisible();
     await expect(page.getByText('archived').first()).toBeVisible();
   });
@@ -231,9 +231,9 @@ test.describe('changing where a vendor is paid', () => {
       await form.getByRole('radio', { name: /\.pdf$/ }).first().check();
       await noHorizontalScroll(v);
       await form.getByRole('button', { name: 'Send the request' }).click();
-      await expect(v.getByText(/Your request was sent/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /Your request was sent/)).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Waiting', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(v.getByText(/We will phone you on the number we hold/)).toBeVisible();
+      await expect(saidIn(v, /We will phone you on the number we hold/)).toBeVisible();
       await expect(v.getByText('9988776655')).toHaveCount(0);
 
       // Staff: a call-back is recorded, and the same person cannot also approve.
@@ -248,7 +248,7 @@ test.describe('changing where a vendor is paid', () => {
       await card.getByLabel(/Who you spoke to/).fill('Phoned the finance manager on the number in our records; confirmed.');
       await card.getByRole('button', { name: 'Save the call-back' }).click();
       await expect(saidIn(card, 'The call-back is recorded.')).toBeVisible({ timeout: 30_000 });
-      await expect(card.getByText(/so another person approves it/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(card, /so another person approves it/)).toBeVisible({ timeout: 30_000 });
       await expect(card.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     } finally {
       await w.close();
@@ -261,7 +261,7 @@ test.describe('changing where a vendor is paid', () => {
     await open(page, '/admin/vendors/bank-changes', 'Vendor bank changes');
     const card = page.getByRole('article', { name: `Bank change for ${vendor.legalName}` });
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await expect(card.getByText(/needs a second person to approve/)).toBeVisible();
+    await expect(saidIn(card, /needs a second person to approve/)).toBeVisible();
     await expect(card.getByText(`•••• ${vendor.newLast4 ?? ''}`)).toBeVisible();
     await card.getByRole('link', { name: 'Open the bank letter' }).waitFor({ state: 'visible', timeout: 10_000 }).catch(() => undefined);
     await card.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -325,7 +325,7 @@ test.describe('vendor worklists and settings', () => {
     await open(page, '/admin/vendors/expiring', 'Expiring vendor documents');
     const row = page.getByRole('link', { name: new RegExp(vendor.legalName) });
     await expect(row).toBeVisible({ timeout: 60_000 });
-    await expect(row.getByText(/[3-5] days left/)).toBeVisible();
+    await expect(saidIn(row, /[3-5] days left/)).toBeVisible();
     await expect(row.getByText(/Tax compliance certificate/)).toBeVisible();
     await noHorizontalScroll(page);
     await noNativeSelect(page);

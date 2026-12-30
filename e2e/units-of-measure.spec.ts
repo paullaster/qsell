@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { openNewQuote, openQuoteOf, pick, saveQuote } from './support/quotes';
 import {
   clickUntilVisible,
@@ -29,7 +29,7 @@ test.describe('units of measure', () => {
     const piece = page.getByRole('listitem').filter({ hasText: 'PCS · Piece' });
     await expect(piece).toBeVisible({ timeout: 30_000 });
     await expect(piece.getByText('Default', { exact: true })).toBeVisible();
-    await expect(piece.getByText(/Used by \d+ products?/)).toBeVisible();
+    await expect(saidIn(piece, /Used by \d+ products?/)).toBeVisible();
     await expect(piece.getByRole('button', { name: 'Delete unit PCS' })).toHaveCount(0);
 
     // A base unit: made with the kind picker.
@@ -75,7 +75,7 @@ test.describe('units of measure', () => {
     });
 
     // The base is used by the multiple, so it cannot be deleted; it can still be switched off.
-    await expect(baseRow.getByText(/Used by 1 other unit/)).toBeVisible();
+    await expect(saidIn(baseRow, /Used by 1 other unit/)).toBeVisible();
     await expect(baseRow.getByRole('button', { name: `Delete unit ${base}` })).toHaveCount(0);
     await baseRow.getByRole('button', { name: `Switch off ${base}` }).click();
     await expect(page.getByText(`${base} is switched off.`)).toBeVisible({ timeout: 30_000 });
@@ -127,7 +127,7 @@ test.describe('units of measure', () => {
     await form.getByLabel('Code', { exact: true }).fill(crate);
     await form.getByLabel('Name', { exact: true }).fill(`E2E crate ${tag}`);
     await pick(page, form.getByRole('combobox', { name: 'Kind' }), 'Packaging', /Packaging/);
-    await expect(form.getByText(/set on the product/)).toBeVisible();
+    await expect(saidIn(form, /set on the product/)).toBeVisible();
     await form.getByRole('button', { name: 'Create unit' }).click();
     await expect(page.getByText(`${crate} created.`)).toBeVisible({ timeout: 30_000 });
 
@@ -323,7 +323,7 @@ test.describe('credit notes in the unit the goods were sold in', () => {
     await expect(resultIn(form, 'alert')).toHaveCount(0);
     await expect(form).toContainText('Credit total: KES 9,000.00');
     await form.getByRole('button', { name: 'Issue credit note' }).click();
-    await expect(panel.getByText(/Credit note .* issued/)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(panel, /Credit note .* issued/)).toBeVisible({ timeout: 30_000 });
     await expect(panel.getByText(/KES 9,000\.00/).first()).toBeVisible();
 
     // Half of it is left, and it is offered in crates.

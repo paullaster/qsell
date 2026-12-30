@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { clickUntilVisible, followLink, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { deliveryTool } from './support/delivery-fixtures';
@@ -440,7 +440,7 @@ test.describe('the rider app', () => {
       await expect(finish).toBeVisible({ timeout: 30_000 });
       await finish.getByRole('button', { name: 'Finish this run' }).click();
       await phone.getByRole('button', { name: 'Confirm: Finish this run' }).click();
-      await expect(phone.getByText(/Finishing this run is saved on this phone/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(phone, /Finishing this run is saved on this phone/)).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(phone);
 
       // The shop has heard nothing yet.
@@ -450,7 +450,7 @@ test.describe('the rider app', () => {
       // The signal returns: the stop is sent, then the finish, each once.
       await phone.context().setOffline(false);
       await expect(phone.getByText('Completed')).toBeVisible({ timeout: 90_000 });
-      await expect(phone.getByText(/saved on this phone/)).toHaveCount(0);
+      await expect(saidIn(phone, /saved on this phone/)).toHaveCount(0);
       await phone.context().close();
 
       await open(page, `/admin/delivery/deliveries/${deliveryId}`, new RegExp(`^Delivery ${delivery}`));
@@ -593,7 +593,7 @@ test.describe('the rider app', () => {
       const pending = second.getByRole('list', { name: 'Hand-in list' }).getByRole('listitem').first();
       await expect(pending).toContainText('Waiting for approval', { timeout: 60_000 });
       await pending.getByRole('button', { name: /^Approve HND-/ }).click();
-      await expect(second.getByText(/is approved and posted/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(second, /is approved and posted/)).toBeVisible({ timeout: 30_000 });
       await expect(second.getByRole('list', { name: 'Hand-in list' }).getByRole('listitem').first()).toContainText('Handed in');
       await second.context().close();
       expect(riderTool('door', delivery)).toMatchObject({ held: '0.00', handInStatus: 'posted' });
@@ -644,7 +644,7 @@ test.describe('the rider app', () => {
       riderTool('mpesa-sent', delivery);
       await phone.reload();
       await clickUntilVisible(stops.getByRole('button', { name: 'Delivered' }), phone.getByRole('form', { name: 'Mark delivered' }));
-      await expect(phone.getByText(/Waiting for the customer to enter their PIN on the phone ending 678/)).toBeVisible({ timeout: 60_000 });
+      await expect(saidIn(phone, /Waiting for the customer to enter their PIN on the phone ending 678/)).toBeVisible({ timeout: 60_000 });
       await expect(phone.getByRole('form', { name: 'Mark delivered' }).getByRole('button', { name: 'Confirm delivered' })).toBeDisabled();
 
       // The platform confirms it: the order is paid, the rider's screen finds out, and no cash is asked for.

@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -17,8 +18,8 @@ test.describe('CRM campaigns', () => {
     await dialog.getByLabel('Name').fill(name);
     await dialog.getByLabel('Message', { exact: true }).fill('Hello {name}, fresh stock is in this weekend.');
     await dialog.getByLabel('Town').fill(`Nowhere${tag}`);
-    await expect(dialog.getByText(/people would get it/)).toBeVisible({ timeout: 30_000 });
-    await expect(dialog.getByText(/0 people would get it/)).toBeVisible();
+    await expect(saidIn(dialog, /people would get it/)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(dialog, /0 people would get it/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Save as draft' }).click();
     await expect(page.getByRole('status').filter({ hasText: `${name} was saved as a draft` })).toBeVisible({ timeout: 30_000 });
 

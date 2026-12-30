@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
 import {
@@ -20,7 +21,7 @@ test.describe('cash counts', () => {
     await expect(card).toContainText(/Books today: KES [\d,]+\.\d\d/, { timeout: 30_000 });
     // (a retry meets the drawer as the first attempt left it, so the books' figure is read, not assumed)
     const books = Number(
-      ((await card.getByText(/Books today/).textContent()) ?? '').replace(/[^\d.]/g, ''),
+      ((await saidIn(card, /Books today/).textContent()) ?? '').replace(/[^\d.]/g, ''),
     );
     expect(books % 100).toBe(0);
     expect(books).toBeGreaterThanOrEqual(400);

@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { E2E_URL, E2E_VENDOR_PASSWORD, e2eVendorEmail } from './support/constants';
@@ -59,7 +60,7 @@ test.describe('vendors (admin)', () => {
     await open(page, '/admin/vendors/new', 'Add a vendor');
     await page.getByLabel('Legal name').fill('X');
     await page.getByRole('button', { name: 'Add vendor' }).click();
-    await expect(page.locator('form[aria-label="New vendor"] [role="alert"]')).toContainText('legal name');
+    await expect(resultIn(page.locator('form[aria-label="New vendor"]'), 'alert').filter({ hasText: 'legal name' })).toBeVisible();
   });
 
   test('an unknown vendor is not found', async ({ page }) => {
@@ -98,7 +99,7 @@ test.describe('vendor portal', () => {
     await expect(page.getByRole('heading', { name: 'Register your vendor business', level: 1 })).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => page.getByLabel('Business legal name').evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))), { timeout: 30_000 }).toBe(true);
     await page.getByRole('button', { name: 'Create vendor account' }).click();
-    await expect(page.locator('form[aria-label="Register as a vendor"] [role="alert"]')).toContainText('legal name');
+    await expect(resultIn(page.locator('form[aria-label="Register as a vendor"]'), 'alert').filter({ hasText: 'legal name' })).toBeVisible();
     await page.getByLabel('Business legal name').fill('Taken Address Ltd');
     await page.getByLabel('Your name').fill('Someone');
     await page.getByLabel('Email').fill(e2eVendorEmail(testInfo.project.name === 'phone' ? 'phone' : 'desktop'));
