@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, open } from './support/page';
 import { pick } from './support/quotes';
@@ -53,7 +54,7 @@ test.describe('every stage of an order is timestamped, failures included', () =>
     await open(page, '/admin/orders', /Web Shop Orders/);
     const flow = page.getByLabel('Web shop order flow');
     await expect(flow).toBeVisible({ timeout: 60_000 });
-    await flow.getByText(/order flow, last 7 days/i).click();
+    await saidIn(flow, /order flow, last 7 days/i).click();
     await expect(flow.getByText(/Not enough stock/).first()).toBeVisible();
     await noHorizontalScroll(page);
   });

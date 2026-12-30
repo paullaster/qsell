@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
@@ -28,7 +29,7 @@ test.describe('approvals', () => {
     await noHorizontalScroll(page);
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(/^Saved /)).toBeVisible({ timeout: 30_000 });
-    await expect(people.getByText(/Sales orders: up to KES 250,000/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(people, /Sales orders: up to KES 250,000/).first()).toBeVisible({ timeout: 30_000 });
 
     // A group, with a member chosen from the server's list.
     const code = `G${testInfo.project.name === 'phone' ? 'P' : 'D'}${String(Date.now()).slice(-6)}`;
@@ -87,7 +88,7 @@ test.describe('approvals', () => {
     await expect(trial.getByRole('button', { name: 'Test' })).toBeDisabled();
     await pick(page, trial.getByRole('combobox', { name: 'Requested by' }), '', /./);
     await trial.getByRole('button', { name: 'Test' }).click();
-    await expect(trial.getByText(/does not apply|applies/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(trial, /does not apply|applies/).first()).toBeVisible({ timeout: 30_000 });
 
     // Save as a draft, then publish with a reason, then retire.
     await page.getByRole('button', { name: 'Save draft' }).click();

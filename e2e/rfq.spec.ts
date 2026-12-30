@@ -71,7 +71,7 @@ test.describe('a vendor quotes', () => {
       // A question goes to the buyer, who answers every vendor without naming the asker.
       await v.getByLabel('Ask the buyer').fill('Is the cable single core?');
       await v.getByRole('button', { name: 'Send the question' }).click();
-      await expect(v.getByText(/Your question was sent/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /Your question was sent/)).toBeVisible({ timeout: 30_000 });
 
       // Sending an unfinished quote is refused in words against the line.
       await v.getByRole('button', { name: 'Send my quote' }).click();
@@ -96,13 +96,13 @@ test.describe('a vendor quotes', () => {
       await expect(saidIn(v, 'Your quote was sent.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Submitted').first()).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('button', { name: 'Send my quote' })).toHaveCount(0);
-      await expect(v.getByText(/You sent version 1/)).toBeVisible();
+      await expect(saidIn(v, /You sent version 1/)).toBeVisible();
       await noHorizontalScroll(v);
 
       // Withdrawing makes it editable again.
       await v.getByRole('button', { name: 'Withdraw your sent quote' }).click();
       await v.getByRole('button', { name: /Confirm: Withdraw your sent quote/ }).click();
-      await expect(v.getByText(/Your quote is withdrawn/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /Your quote is withdrawn/)).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('button', { name: 'Send my quote' })).toBeVisible({ timeout: 30_000 });
 
       // Staff see the question and answer it to everyone.

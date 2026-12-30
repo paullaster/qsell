@@ -1,4 +1,4 @@
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { makeLateOrder } from './support/storefront-fixtures';
@@ -58,7 +58,7 @@ test.describe('how long an order may wait in each stage', () => {
     await open(page, '/admin/orders', /Web Shop Orders/);
     const flow = page.getByLabel('Web shop order flow');
     await expect(flow).toBeVisible({ timeout: 60_000 });
-    await flow.getByText(/order flow, last 7 days/i).click();
+    await saidIn(flow, /order flow, last 7 days/i).click();
     const late = flow.getByRole('region', { name: 'Late orders' });
     await expect(late).toBeVisible({ timeout: 30_000 });
     const item = late.getByRole('listitem').filter({ hasText: orderNumber });

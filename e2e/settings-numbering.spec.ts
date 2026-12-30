@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { pick } from './support/quotes';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -67,7 +67,7 @@ test.describe('number series', () => {
     await expect(kind.getByRole('combobox', { name: 'Default series for Stock count' })).toHaveValue(new RegExp(code));
 
     // A branch override: the branch list leaves out branches that already have one.
-    await kind.getByText(/Branch overrides/).click();
+    await saidIn(kind, /Branch overrides/).click();
     await kind.getByRole('button', { name: 'Add a branch override' }).click();
     await kind.getByRole('combobox', { name: 'Branch' }).click();
     await expect(page.getByRole('option').first()).toBeVisible({ timeout: 30_000 });
