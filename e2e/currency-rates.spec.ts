@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { businessDay } from './support/dates';
 import { pick } from './support/quotes';
-import { open } from './support/page';
+import { open, clickUntilVisible } from './support/page';
 
 test.describe('the shop rate and the books rate', () => {
   test('a rate set in Finance is the one the currencies screen shows, and it cannot be typed over there', async ({ page }, testInfo) => {
@@ -31,8 +31,9 @@ test.describe('the shop rate and the books rate', () => {
     await expect(franc).not.toContainText('Typed here');
 
     // Its edit window offers no rate to type: it says to change it in Finance.
-    await franc.getByTitle('Edit currency').click();
     const note = page.getByRole('note', { name: 'Where this rate comes from' });
+    // A click made before the screen is wired up is lost, so it is repeated until the window is there.
+    await clickUntilVisible(franc.getByTitle('Edit currency'), note);
     await expect(note).toContainText(`1 CHF = ${rate} KES`);
     await expect(note.getByRole('link', { name: 'Finance, exchange rates' })).toBeVisible();
     await expect(page.getByPlaceholder('0.00')).toHaveCount(0);
