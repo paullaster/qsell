@@ -10,6 +10,7 @@ import type { CustomerMasterService } from '@/server/domains/customers/master-se
 import type * as mod_errors from './errors';
 import type { FinanceContext } from './errors';
 import type { PolicyInput } from './receivables/credit-policy-service';
+import { booksStart, daysAfter } from '@/server/testing/books-start';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -48,7 +49,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
     return c;
   }
   async function invoice(c: { id: string }, amount: number) {
-    const id = await fin.customerLedger.addEntry(db, { companyId, customerId: c.id, documentType: 'invoice', documentNo: `WI-${run}-${++seq}`, amountCents: amount * 100, currency: 'KES', postingDate: '2026-09-01', dueDate: new Date('2026-09-30T00:00:00Z') });
+    const id = await fin.customerLedger.addEntry(db, { companyId, customerId: c.id, documentType: 'invoice', documentNo: `WI-${run}-${++seq}`, amountCents: amount * 100, currency: 'KES', postingDate: booksStart(), dueDate: daysAfter(booksStart(), 29) });
     await db.update(schema.customers).set({ balance: sql`${schema.customers.balance} + ${amount}` }).where(eq(schema.customers.id, c.id));
     return id;
   }
@@ -82,7 +83,7 @@ describe.skipIf(!has(url))('customer wallet (database)', () => {
     companyId = company.id;
     await container.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart() });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
   });
