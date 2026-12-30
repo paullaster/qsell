@@ -30,7 +30,7 @@ test.describe('where a payment method can be used', () => {
 
     // None at all is refused before it is sent.
     for (const place of PLACES) await places.getByRole('checkbox', { name: place }).uncheck();
-    await expect(resultIn(places, 'alert')).toContainText('Choose at least one place');
+    await expect(resultIn(places, 'alert').filter({ hasText: 'Choose at least one place' })).toBeVisible();
     await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
 
     // One place taken off, saved, and found again when the form is opened afresh.

@@ -124,7 +124,7 @@ test.describe('a shopper’s account', () => {
     await expect(place).toContainText('Saved with this address');
     await fill('Street or building', '11 Haile Selassie');
     await expect(place).toContainText('None yet');
-    await expect(resultIn(place, 'alert')).toContainText('The place on the map was removed');
+    await expect(resultIn(place, 'alert').filter({ hasText: 'The place on the map was removed' })).toBeVisible();
     await noInnerHorizontalScroll(page);
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(office).not.toContainText('Place on the map saved', { timeout: 30_000 });

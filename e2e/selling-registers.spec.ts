@@ -119,7 +119,7 @@ test.describe('the sales invoice list', () => {
     const bar = page.getByTestId('bulk-bar');
     await expect(bar).toContainText('2 invoices chosen');
     await bar.getByRole('button', { name: 'Send again by email (2)' }).click();
-    await expect(resultIn(bar, 'status')).toContainText('2 of 2 invoices were sent again', { timeout: 90_000 });
+    await expect(resultIn(bar, 'status').filter({ hasText: '2 of 2 invoices were sent again' })).toBeVisible({ timeout: 90_000 });
     // Everything went, so nothing stays ticked; the answer can be closed.
     await bar.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByTestId('bulk-bar')).toHaveCount(0);

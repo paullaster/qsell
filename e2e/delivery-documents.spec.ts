@@ -30,7 +30,7 @@ test.describe('deliveries of an order', () => {
       // More than is left is refused in words.
       await panel.getByLabel(/Salt 500g \(up to 1\)/).fill('5');
       await panel.getByRole('button', { name: 'Make the delivery' }).click();
-      await expect(resultIn(panel, 'alert')).toContainText('Only 1 is left', { timeout: 30_000 });
+      await expect(resultIn(panel, 'alert').filter({ hasText: 'Only 1 is left' })).toBeVisible({ timeout: 30_000 });
 
       // The delivery's own screen: through every step to delivered.
       await made.click();

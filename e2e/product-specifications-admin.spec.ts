@@ -82,7 +82,7 @@ test.describe('editing product specifications', () => {
     await dialog.getByRole('button', { name: `Move ${third} up` }).click();
     expect(await mine()).toEqual([third, first, second]);
     await expect(dialog.getByRole('button', { name: `Move ${third} up` })).toBeDisabled();
-    await expect(resultIn(dialog, 'status')).toContainText(`${third} moved to position`);
+    await expect(resultIn(dialog, 'status').filter({ hasText: `${third} moved to position` })).toBeVisible();
 
     // Drag (mouse): the last of the three onto the first.
     if (testInfo.project.name === 'desktop') {

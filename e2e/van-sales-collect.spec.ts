@@ -118,7 +118,7 @@ test.describe('van sales: collecting money', () => {
     await noInnerHorizontalScroll(page);
     await form.getByLabel('Amount collected').fill('5000');
     await form.getByRole('button', { name: 'Collect', exact: true }).click();
-    await expect(resultIn(form, 'alert')).toContainText('cannot collect more', { timeout: 30_000 });
+    await expect(resultIn(form, 'alert').filter({ hasText: 'cannot collect more' })).toBeVisible({ timeout: 30_000 });
     await form.getByLabel('Amount collected').fill('800');
     await form.getByRole('button', { name: 'Collect', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'was collected from' })).toBeVisible({ timeout: 60_000 });

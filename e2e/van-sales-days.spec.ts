@@ -71,7 +71,7 @@ test.describe('van sales: days', () => {
     // The same route on the same date is refused in words.
     await gotoAdmin(page, '/admin/van-sales/days', 'Van days');
     const again = await planDay(page, routeName, date);
-    await expect(resultIn(again, 'alert')).toContainText('This route already has a day on that date', { timeout: 30_000 });
+    await expect(resultIn(again, 'alert').filter({ hasText: 'This route already has a day on that date' })).toBeVisible({ timeout: 30_000 });
     await again.getByRole('button', { name: 'Cancel' }).click();
 
     // Back to the day: add a customer by hand, move it up, take it off.

@@ -62,7 +62,7 @@ test.describe('new customer from a picker', () => {
       // A customer made here is on account, and a credit customer needs a limit before the email is looked at.
       await form.getByLabel('Credit limit').fill('1500');
       await form.getByRole('button', { name: 'Create customer' }).click();
-      await expect(resultIn(form, 'alert')).toContainText(/already exists/, { timeout: 5000 });
+      await expect(resultIn(form, 'alert').filter({ hasText: /already exists/ })).toBeVisible({ timeout: 5000 });
     }).toPass({ timeout: 60_000 });
   });
 });

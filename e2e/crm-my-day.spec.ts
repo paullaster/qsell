@@ -16,12 +16,12 @@ test.describe('CRM my day', () => {
     await clickUntilVisible(page.getByRole('button', { name: 'Add an activity' }), page.getByRole('dialog', { name: 'Add an activity' }));
     const dialog = page.getByRole('dialog', { name: 'Add an activity' });
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(dialog, 'alert')).toContainText(/Write what has to be done/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /Write what has to be done/ })).toBeVisible({ timeout: 30_000 });
     await pick(page, dialog.getByRole('combobox', { name: 'Kind' }), 'Call', 'Call');
     await dialog.getByLabel('What to do').fill(`Call the buyer ${tag}`);
     await dialog.getByLabel('Repeat after (days)').fill('30');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(dialog, 'alert')).toContainText(/needs a day to count from/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /needs a day to count from/ })).toBeVisible({ timeout: 30_000 });
     await dialog.getByLabel('Day', { exact: true }).fill('2099-03-10');
     if (testInfo.project.name === 'desktop') {
       const box = await dialog.getByRole('button', { name: 'Save' }).boundingBox();
