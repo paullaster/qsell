@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -47,7 +48,7 @@ test.describe('counting the stock', () => {
     // A count that is handed in before anything is saved is refused; so is a figure that is not a whole number of pieces.
     await page.getByLabel(`Counted: ${found.name}`).fill('7.5');
     await page.getByRole('button', { name: /^Save 1 counted figure/ }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/whole number/, { timeout: 30_000 });
+    await expect(resultIn(page, 'alert').filter({ hasText: /whole number/ })).toBeVisible({ timeout: 30_000 });
     await page.getByLabel(`Counted: ${found.name}`).fill('7');
     await page.getByLabel(`Counted: ${right.name}`).fill('5');
     await page.getByRole('button', { name: /^Save 2 counted figures/ }).click();
@@ -94,7 +95,7 @@ test.describe('counting the stock', () => {
     await expect(page.getByText(/Count CNT-/).first()).toBeVisible();
     const cancel = page.getByRole('region', { name: 'Cancel the count' });
     await cancel.getByRole('button', { name: 'Cancel the count' }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/Say why/, { timeout: 30_000 });
+    await expect(resultIn(page, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await cancel.getByLabel('Cancel this count').fill('Counted the wrong shelf');
     await cancel.getByRole('button', { name: 'Cancel the count' }).click();
     await expect(page.getByText('Cancelled.')).toBeVisible({ timeout: 30_000 });
