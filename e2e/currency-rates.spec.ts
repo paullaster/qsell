@@ -7,7 +7,7 @@ test.describe('the shop rate and the books rate', () => {
   test('a rate set in Finance is the one the currencies screen shows, and it cannot be typed over there', async ({ page }, testInfo) => {
     test.slow();
     const rate = testInfo.project.name === 'phone' ? '151.5' : '150';
-    const franc = page.getByRole('row').filter({ hasText: 'Swiss Franc' });
+    const franc = page.locator('[data-row]').filter({ hasText: 'Swiss Franc' });
 
     // The shop has the currency, and no books rate decides it yet.
     await page.goto('/admin/currencies');
