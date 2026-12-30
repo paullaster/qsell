@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useRouter } from 'next/navigation';
 import { useId, useMemo, useState } from 'react';
 import { callOffAction, contractLinesAction } from '@/server/domains/vendors/contract-actions';
@@ -88,7 +89,7 @@ export function ContractCallOff({ contractId, currency, ceiling }: { contractId:
         rowTestId="call-off-row"
         from="2xl"
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <Message notice={notice} />
       <div className="flex flex-wrap items-end gap-3">
         <Field id={`${uid}-ed`} label="Needed by (optional)"><input id={`${uid}-ed`} type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} className={fieldClass} /></Field>

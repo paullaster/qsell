@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -37,10 +38,10 @@ export function ApproverStanding({ standing, canRecall, recall, recalledWords = 
   return (
     <div className="space-y-2">
       {waiting ? (
-        <p role="status" className="text-sm text-fg">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg">
           {standing.waitingOn.length === 0 ? 'Waiting for the approvers.' : `Waiting for ${standing.waitingOn.join(', ')}.`}
           {standing.decidesInInbox ? <> <Link href="/admin/approvals" className="font-semibold underline">Decide it in your Approvals inbox</Link>.</> : null}
-        </p>
+        </LiveRegion>
       ) : null}
       <Message notice={notice} />
       {canRecall ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void go()}>{busy ? 'Recalling…' : 'Recall'}</button> : null}

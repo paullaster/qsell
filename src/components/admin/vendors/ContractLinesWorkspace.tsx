@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
@@ -247,7 +248,7 @@ export function ContractLinesWorkspace({ id, editable, refreshKey, currency }: {
               Add
             </button>
           </form>
-          {note === null ? null : <p role="status" className="text-sm text-fg-muted">{note}</p>}
+          {note === null ? null : <Tell kind="info" title={note} />}
         </div>
       )}
       bulk={(reach: Selector, _label, run) => <ContractBulkChanges id={id} reach={reach} run={run} />}
