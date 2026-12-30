@@ -13,8 +13,6 @@ test.describe('approvals inbox and my requests', () => {
     // The next page comes from the server, and the button goes when nothing is left.
     await clickUntilVisible(page.getByRole('button', { name: 'Show more requests' }), list.getByRole('listitem').nth(26));
     await expect(list.getByRole('listitem')).toHaveCount(27);
-    // Nobody has decided these yet, so the sender may take them back.
-    await expect(list.getByRole('button', { name: 'Recall' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show more requests' })).toHaveCount(0);
 
     // Text is searched in the database, not in the page.
@@ -51,6 +49,8 @@ test.describe('approvals inbox and my requests', () => {
     await expect(list.getByRole('listitem')).toHaveCount(25, { timeout: 30_000 });
     await clickUntilVisible(page.getByRole('button', { name: 'Show more requests' }), list.getByRole('listitem').nth(26));
     await expect(list.getByRole('listitem')).toHaveCount(27);
+    // Nobody has decided these yet, so the sender may take them back.
+    await expect(list.getByRole('button', { name: 'Recall' }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Approved', exact: true }).click();
     await expect(page.getByText('No requests here')).toBeVisible({ timeout: 30_000 });
