@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import {
   useCallback,
@@ -442,7 +443,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
         </ul>
       )}
 
-      <Tell kind="success" title={notice} />
+      <LiveRegion as="div" kind="status" className="sr-only">{notice}</LiveRegion>
 
       <MediaLibraryDialog
         open={libraryOpen}
