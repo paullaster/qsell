@@ -51,7 +51,7 @@ test.describe('reviews', () => {
       await form.locator('label', { hasText: '5 stars' }).click();
       await form.getByLabel('Your review').fill('Buy cheaper at www.example.com today');
       await form.getByRole('button', { name: 'Send review' }).click();
-      await expect(resultIn(form, 'alert')).toContainText('web links');
+      await expect(resultIn(form, 'alert').filter({ hasText: 'web links' })).toBeVisible();
       await form.getByLabel('Title (optional)').fill('Lovely rice');
       const words = `Cooks well and tastes great. Arrived in good time. ${tag}`;
       await form.getByLabel('Your review').fill(words);
@@ -194,10 +194,10 @@ test.describe('the newsletter', () => {
     await expect.poll(() => form.getByLabel('Get our news').evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))).catch(() => false), { timeout: 60_000 }).toBe(true);
     await form.getByLabel('Get our news').fill('not an address');
     await form.getByRole('button', { name: 'Subscribe' }).click();
-    await expect(resultIn(form, 'alert')).toContainText('valid email');
+    await expect(resultIn(form, 'alert').filter({ hasText: 'valid email' })).toBeVisible();
     await form.getByLabel('Get our news').fill(email);
     await form.getByRole('button', { name: 'Subscribe' }).click();
-    await expect(resultIn(form, 'status')).toContainText('If that address can receive mail', { timeout: 30_000 });
+    await expect(resultIn(form, 'status').filter({ hasText: 'If that address can receive mail' })).toBeVisible({ timeout: 30_000 });
 
     // Opening the link changes nothing; pressing the button does.
     const token = storefrontTool('newsletter-token', email).token ?? '';

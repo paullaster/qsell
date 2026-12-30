@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -58,11 +59,11 @@ export function WarehouseHome() {
 
   if (value === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading your lists…</p>;
   if (value.problem !== null) return <Tell kind="error" title={value.problem} />;
-  if (home === null) return <p role="status" className="text-sm text-fg-muted">{offline ? 'This phone has no copy of your lists yet. Open the app once with signal.' : 'Loading your lists…'}</p>;
+  if (home === null) return <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{offline ? 'This phone has no copy of your lists yet. Open the app once with signal.' : 'Loading your lists…'}</LiveRegion>;
   return (
     <div className="space-y-5">
       <Message notice={notice} />
-      {offline ? <p className="text-sm text-amber-700" role="status">No signal. These are the lists as they were when the phone last had it.</p> : null}
+      {offline ? <LiveRegion as="p" className="text-sm text-amber-700" kind="status">No signal. These are the lists as they were when the phone last had it.</LiveRegion> : null}
       <section aria-label="My lists" className="space-y-2">
         <h1 className="text-lg font-bold text-fg-strong">My lists</h1>
         {home.mine.length === 0 ? <p className="rounded-xl border border-dashed border-line p-5 text-center text-sm text-fg-muted">Nothing is given to you. Take one below, or ask your supervisor.</p> : (

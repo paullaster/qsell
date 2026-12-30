@@ -19,7 +19,7 @@ test.describe('CRM deals', () => {
     await clickUntilVisible(page.getByRole('button', { name: 'Open a deal' }), page.getByRole('dialog', { name: 'Open a deal' }));
     const dialog = page.getByRole('dialog', { name: 'Open a deal' });
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(dialog, 'alert')).toContainText(/Choose the customer/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /Choose the customer/ })).toBeVisible({ timeout: 30_000 });
     await pick(page, dialog.getByRole('combobox', { name: 'Customer' }), shop.name, shop.name);
     await dialog.getByLabel('Deal name').fill(`Supply ${tag}`);
     await dialog.getByLabel('Expected value').fill('25000');
@@ -49,7 +49,7 @@ test.describe('CRM deals', () => {
     await page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first().getByRole('button', { name: 'Mark lost' }).click();
     const lost = page.getByRole('dialog', { name: `Supply ${tag} was lost` });
     await lost.getByRole('button', { name: 'Mark lost' }).click();
-    await expect(resultIn(lost, 'alert')).toContainText(/Choose why|reason/, { timeout: 30_000 });
+    await expect(resultIn(lost, 'alert').filter({ hasText: /Choose why|reason/ })).toBeVisible({ timeout: 30_000 });
     await pick(page, lost.getByRole('combobox', { name: 'Why' }), 'Price', /Price too high/);
     await lost.getByRole('button', { name: 'Mark lost' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'is marked lost' })).toBeVisible({ timeout: 30_000 });

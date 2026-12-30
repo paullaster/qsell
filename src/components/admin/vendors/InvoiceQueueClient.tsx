@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
@@ -166,10 +167,10 @@ function Register({ first }: { first: First }) {
   ];
 
   const bulkResult = bulk.done === null ? undefined : (
-    <div role="status" className="text-sm">
+    <LiveRegion as="div" kind="status" className="text-sm">
       <p className="font-semibold text-fg-strong">{bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'invoice' : 'invoices'} {bulk.done.words}.</p>
       {bulk.done.results.some((x) => !x.ok) ? <ul className="mt-1 space-y-0.5 text-xs text-red-700">{bulk.done.results.filter((x) => !x.ok).map((x) => <li key={x.id}>{x.number}: {x.error}</li>)}</ul> : null}
-    </div>
+    </LiveRegion>
   );
 
   return (
@@ -199,7 +200,7 @@ function Register({ first }: { first: First }) {
           { key: 'past', title: 'Past due', ...(totals !== null && totals.pastDue > 0 ? { tone: 'attention' as const } : {}), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.pastDue)}</span> },
         ]}
       />
-      {totalsFailed ? <p role="alert" className="text-sm text-red-700">The figures above could not be worked out. The list below is not affected.</p> : null}
+      {totalsFailed ? <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." /> : null}
 
       <QuickViews views={views} active={activeView} onPick={(id) => { const v = views.find((x) => x.id === id); if (v !== undefined) reset(v.set); }} />
 

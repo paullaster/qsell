@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { vendorCardHref } from '@/lib/vendor-back';
 import { use, useId, useState } from 'react';
@@ -110,7 +111,7 @@ function Detail({ view }: { view: View }) {
         actions={<span className="flex items-center gap-3"><Link href={vendorCardHref(view.vendorId, 'prequalification')} className="text-sm font-semibold text-indigo-600 hover:underline">Vendor card</Link><Link href="/admin/vendors/prequalification" className={buttonClass}>All applications</Link></span>}
       />
       <Message notice={notice} />
-      {view.suspendedBecause === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Suspended: {view.suspendedBecause}</p>}
+      {view.suspendedBecause === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Suspended: {view.suspendedBecause}</LiveRegion>}
       {view.reasonCode === null && view.decisionComment === null ? null : <p className="text-sm text-fg">{view.reasonCode === null ? '' : `Reason: ${view.reasonCode.replace(/^PQ_/, '').replace(/_/g, ' ').toLowerCase()}. `}{view.decisionComment}</p>}
       {view.maxOrderValue === null && view.conditionsNote === null ? null : <p className="text-sm text-fg">Conditions: {view.maxOrderValue === null ? '' : `largest order ${view.maxOrderValue}. `}{view.conditionsNote}</p>}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useState } from 'react';
 import { deliveryReportAction } from '@/server/domains/delivery/cost-actions';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -124,9 +125,9 @@ function Table({ label, head, rows, empty, note }: { label: string; head: string
     <section aria-label={label} className={`${cardClass} space-y-2`}>
       <h3 className="text-sm font-bold text-fg-strong">{label}</h3>
       {rows.length === 0 ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           {empty}
-        </p>
+        </LiveRegion>
       ) : (
         <ul className="divide-y divide-line text-sm" aria-label={label}>
           <li className="hidden grid-cols-4 gap-2 py-1 text-xs font-semibold text-fg-muted sm:grid" aria-hidden="true">

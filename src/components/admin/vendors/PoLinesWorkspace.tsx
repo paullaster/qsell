@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
@@ -464,9 +465,7 @@ export function PoLinesWorkspace({
             </button>
           </form>
           {note === null ? null : (
-            <p role="status" className="text-sm text-fg-muted">
-              {note}
-            </p>
+            <Tell kind="info" title={note} />
           )}
         </div>
       )}

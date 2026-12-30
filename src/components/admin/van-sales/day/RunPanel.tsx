@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
@@ -31,7 +32,7 @@ export function RunPanel({ screen, run }: { screen: DayScreen; run: DayCall }) {
         <h2 className="min-w-0 flex-1 basis-48 text-base font-bold text-fg-strong">Send the day out</h2>
         {screen.outProblem === null ? <Chip tone="green">Ready to go</Chip> : <Chip tone="amber">Not ready</Chip>}
       </div>
-      {screen.outProblem === null ? null : <p role="status" className="text-sm text-fg-muted">{screen.outProblem}</p>}
+      {screen.outProblem === null ? null : <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{screen.outProblem}</LiveRegion>}
       {mayRun ? (
         <form aria-label="Send the day out" className="space-y-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           {sellsFromVan ? (

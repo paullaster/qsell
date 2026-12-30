@@ -58,7 +58,7 @@ export function PlacesClient({ kind, initial }: { kind: PlaceKind; initial: Retu
         </div>
         {filter === null ? null : <div className="min-w-48 flex-1"><ChoicePicker label={`In ${filter.label.toLowerCase()}`} source={filter.source} choice={parent} onChoice={setParent} placeholder={`Any ${filter.label.toLowerCase()}`} /></div>}
       </section>
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error}</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} /> : null}
       <ul className="space-y-2" aria-label={words.many}>
         {list.rows.map((r) => (
           <li key={r.id} className={`${cardClass} flex flex-wrap items-center justify-between gap-2`}>

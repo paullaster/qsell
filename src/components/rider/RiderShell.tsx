@@ -1,3 +1,4 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
@@ -27,8 +28,8 @@ export function RiderShell({ children, signedIn = true }: { children: ReactNode;
 /** Shown while a screen's data is on its way, so the frame is never empty. */
 export function RiderSkeleton({ label }: { label: string }) {
   return (
-    <p role="status" className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted">
+    <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted">
       Loading {label}…
-    </p>
+    </LiveRegion>
   );
 }

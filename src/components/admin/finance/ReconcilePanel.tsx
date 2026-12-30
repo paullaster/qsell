@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { postBankReconciliationAction, reconciliationPreviewAction, reverseBankReconciliationAction } from '@/server/domains/finance/bank-statement-actions';
 import { booksNotYetSeen, fromCents, isDate, plural, reconcile, twoPlaces } from '@/lib/bank-statement';
@@ -72,7 +73,7 @@ export function ReconcilePanel({ view, onDone }: { view: WorkbenchView; onDone: 
     <section className={`${cardClass} space-y-4`} aria-label="Reconcile with the statement">
       <h2 className="text-sm font-bold text-fg-strong">Reconcile with the bank</h2>
       <Message notice={notice} />
-      {preview.blockingCount > 0 ? <p className="text-xs font-semibold text-amber-700" role="status">{preview.blockingCount} {plural(preview.blockingCount, 'line', 'lines')} up to that date still need dealing with before this can be posted.</p> : null}
+      {preview.blockingCount > 0 ? <LiveRegion as="p" className="text-xs font-semibold text-amber-700" kind="status">{preview.blockingCount} {plural(preview.blockingCount, 'line', 'lines')} up to that date still need dealing with before this can be posted.</LiveRegion> : null}
       <form className="space-y-3" onSubmit={(e) => void post(e)}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field id={`${uid}-d`} label="Statement date" hint="The last day the bank balance below is for."><input id={`${uid}-d`} type="date" max={today()} value={date} onChange={(e) => void changeDate(e.target.value)} className={fieldClass} required /></Field>

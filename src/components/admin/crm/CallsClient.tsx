@@ -91,7 +91,7 @@ function Calls({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList label="Calls" rows={list.rows} rowKey={(r) => r.id} rowTestId="call-row" columns={columns} loading={list.phase === 'loading'} empty={query === '' && inUse === 0 ? 'No calls logged yet.' : 'No call matches that.'} onMore={list.cursor === null ? undefined : list.loadMore} moreBusy={list.phase === 'more'} />
       {logging ? <CallDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); setNotice({ kind: 'ok', text: 'The call is logged.' }); list.reload(); setStamp((n) => n + 1); }} /> : null}
     </div>

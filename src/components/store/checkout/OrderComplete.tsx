@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -57,9 +58,9 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
       </div>
 
       {payOnDelivery ? (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
           You pay when your order arrives. Have <strong>{money(order.totalAmount)}</strong> ready for the rider, in cash or by M-Pesa, and keep your phone on so they can reach you.
-        </p>
+        </LiveRegion>
       ) : null}
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -91,7 +92,7 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
         <OrderProgress orderNumber={order.orderNumber} contact={contact} />
       </section>
 
-      <p role="status" className="text-sm text-fg-muted">Keep the order number: you can follow this order any time from “Track my order”{sessionName === null ? '' : ' or My orders'}.</p>
+      <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Keep the order number: you can follow this order any time from “Track my order”{sessionName === null ? '' : ' or My orders'}.</LiveRegion>
       {notice === null ? null : <Tell kind="info" title={notice} />}
       <Tell kind="error" title={error} />
 

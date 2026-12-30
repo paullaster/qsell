@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
 import { orderLineParts } from '@/lib/shop-units';
@@ -86,9 +87,9 @@ function VisitsProgress({ orderId, visits }: { orderId: string; visits: Promise<
             <p className="break-words text-fg-muted">{v.address}</p>
             <p className="text-fg-strong">{v.words}</p>
             {v.asked === null ? null : (
-              <p role="status" className="mt-1 text-fg-muted">
+              <LiveRegion as="p" kind="status" className="mt-1 text-fg-muted">
                 You asked for another time: “{v.asked.note}”. We will be in touch.
-              </p>
+              </LiveRegion>
             )}
             {v.canAsk ? <AskForAnotherTime orderId={orderId} visit={v} onAnswered={setFresh} /> : null}
           </li>
@@ -143,12 +144,7 @@ export function OrderDetailClient({ result, tracking, visits, payPrompt = false 
     return answer.code === 'SIGN_IN' ? (
       <SignInPrompt what="this order" />
     ) : (
-      <p
-        role="alert"
-        className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700"
-      >
-        {answer.error}
-      </p>
+      <Tell kind="error" title={answer.error} />
     );
   }
   const order = answer.data;

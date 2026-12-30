@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use } from 'react';
 import { Chip, LoadFailed, cardClass } from '@/components/ui/screen-kit';
@@ -26,7 +27,7 @@ export function RepHome({ daysPromise }: { daysPromise: ReturnType<typeof myDays
     <>
       <h1 className="text-lg font-bold text-fg-strong">{repName}</h1>
       {days.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted">No day is planned for you this week.</p>
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted">No day is planned for you this week.</LiveRegion>
       ) : (
         <ul className="space-y-3" aria-label="Your days">
           {days.map((d) => (

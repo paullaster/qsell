@@ -16,7 +16,7 @@ export function ActionButtons({ item, onChoose }: { item: FeedbackItem; onChoose
   return (
     <div className="mt-3 flex flex-wrap gap-2">
       {actions.map((action) => {
-        const className = `inline-flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${TONE[action.tone ?? 'neutral']}`;
+        const className = `pointer-events-auto inline-flex min-h-10 items-center justify-center rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${TONE[action.tone ?? 'neutral']}`;
         return action.href === undefined ? (
           <button key={action.label} type="button" className={className} onClick={() => void onChoose(item, action)}>
             {action.label}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { supplierStatementAction, supplierStatementDownloadAction } from '@/server/domains/vendors/payment-actions';
 import { DataList } from '@/components/ui/data-list/DataList';
@@ -123,7 +124,7 @@ export function SupplierStatement({ vendorId, today, initialPromise, initialPeri
         )}
       </div>
 
-      {data.truncated ? <p role="alert" className="text-sm text-red-700">This period has {data.count} transactions, too many to list. The figures above are complete. Choose a shorter period to see and download the transactions.</p> : null}
+      {data.truncated ? <Tell kind="error" title={`This period has ${data.count} transactions, too many to list. The figures above are complete. Choose a shorter period to see and download the transactions.`} /> : null}
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-bold text-fg-strong">Transactions</h4>
         {s.lines.length < 2 ? null : <button type="button" className="min-h-10 cursor-pointer rounded-lg px-3 text-xs font-semibold text-indigo-600 hover:bg-hover" onClick={() => setNewestFirst((v) => !v)} aria-label={newestFirst ? 'Showing newest first. Show oldest first' : 'Showing oldest first. Show newest first'}>{newestFirst ? 'Newest first' : 'Oldest first'}</button>}

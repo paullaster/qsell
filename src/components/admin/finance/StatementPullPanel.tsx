@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import {
   pullStatementAction,
@@ -69,11 +70,11 @@ export function StatementPullPanel({
         kept are not added again, so overlapping days are fine.
       </p>
       {setup.ready ? null : (
-        <p role="alert" className="text-sm text-red-700">
+        <LiveRegion as="p" kind="alert" className="text-sm text-red-700">
           {setup.provider === null
             ? 'This account is not connected to a bank yet. Choose the bank connection when you edit it (Finance → Bank accounts).'
             : 'This account has no account number, which the bank needs to find it. Add it when you edit the account (Finance → Bank accounts).'}
-        </p>
+        </LiveRegion>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field id={`${uid}-f`} label="From (first day)">

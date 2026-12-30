@@ -108,7 +108,7 @@ test.describe('delivery charges', () => {
     await sim.getByLabel('Pin latitude (optional)').fill('');
     await sim.getByLabel('Pin longitude (optional)').fill('');
     await sim.getByRole('button', { name: 'Work out the charge' }).click();
-    await expect(resultIn(sim, 'alert')).toContainText('map pin or an address that can be found on the map', { timeout: 30_000 });
+    await expect(resultIn(sim, 'alert').filter({ hasText: 'map pin or an address that can be found on the map' })).toBeVisible({ timeout: 30_000 });
     await noInnerHorizontalScroll(page);
 
     // A policy in force cannot be changed; a new version can. It replaces the first only when it goes in force.

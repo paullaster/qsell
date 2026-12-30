@@ -10,7 +10,7 @@ test.describe('customer messages', () => {
     await noHorizontalScroll(page);
     const form = page.getByRole('form', { name: 'Customer texts' });
     const on = form.getByLabel('Also text customers');
-    await expect(resultIn(form, 'status')).toContainText(/No SMS provider is connected|Texts go through the connection called/);
+    await expect(resultIn(form, 'status').filter({ hasText: /No SMS provider is connected|Texts go through the connection called/ })).toBeVisible();
     // Whatever an earlier run left, start from off.
     if (await on.isChecked()) {
       await on.uncheck();

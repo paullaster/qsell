@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { importBinsAction, previewBinImportAction } from '@/server/domains/stock/bin-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -119,7 +120,7 @@ export function BinImport({
       </div>
 
       {preview?.ok === true ? (
-        <div className="rounded-xl border border-line bg-surface-sunken p-3 text-sm" role="status">
+        <LiveRegion as="div" className="rounded-xl border border-line bg-surface-sunken p-3 text-sm" kind="status">
           <p className="font-semibold text-fg-strong">
             {fileName}: {String(preview.bins)} bin{preview.bins === 1 ? '' : 's'}
             {preview.containers > 0
@@ -133,11 +134,11 @@ export function BinImport({
             {preview.sample.join('   ')}
             {preview.bins > preview.sample.length ? '   …' : ''}
           </p>
-        </div>
+        </LiveRegion>
       ) : null}
       {preview?.ok === false ? (
-        <div
-          role="alert"
+        <LiveRegion as="div"
+          kind="alert"
           className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-800"
         >
           <p className="font-semibold">
@@ -156,7 +157,7 @@ export function BinImport({
               And {String(preview.problemCount - preview.problems.length)} more.
             </p>
           ) : null}
-        </div>
+        </LiveRegion>
       ) : null}
 
       <div className="flex flex-wrap gap-2">

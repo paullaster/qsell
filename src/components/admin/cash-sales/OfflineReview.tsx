@@ -44,7 +44,7 @@ export function OfflineReview() {
   return (
     <section className="space-y-2 print:hidden" aria-label="Offline sales to look at" data-testid="offline-review">
       <h2 className="text-sm font-bold tracking-wider text-fg-subtle uppercase">Offline sales to look at</h2>
-      {notice === null ? null : <p role="status" className="text-sm text-fg-muted" data-testid="offline-review-notice">{notice}</p>}
+      {notice === null ? null : <Tell kind="info" title={notice} testId="offline-review-notice" />}
       <ul className="space-y-2">
         {data.rows.map((r) => (
           <li key={r.id} className={`${cardClass} space-y-2`} data-testid="offline-review-row">

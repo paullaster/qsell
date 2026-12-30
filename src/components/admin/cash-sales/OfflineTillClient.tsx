@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -211,7 +213,7 @@ export function OfflineTillClient() {
           {attention.map((e) => <li key={e.key}>{e.sale.deviceRef} ({money(e.sale.total)}): {e.reason ?? 'could not be sent'}</li>)}
         </ul>
       )}
-      {!ready ? <p role="status" className="text-sm text-fg-muted">Opening the till…</p> : null}
+      {!ready ? <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Opening the till…</LiveRegion> : null}
       {ready && snapshot === null ? (
         <div className={`${cardClass} space-y-2`} data-testid="till-not-ready">
           <p className="font-semibold text-fg-strong">This till is not ready for offline selling.</p>
@@ -260,7 +262,7 @@ export function OfflineTillClient() {
             <h2 className="text-base font-bold text-fg-strong">Total</h2>
             <p className="text-3xl font-bold text-fg-strong" data-testid="sale-total">{total > 0 ? money(total) : '—'}</p>
             <PlanLine plan={plan} />
-            {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="sale-problem">{problem}</p>}
+            {problem === null ? null : <Tell kind="error" title={problem} testId="sale-problem" />}
             <button type="button" className={`${primaryClass} w-full`} disabled={plan?.ok !== true || needsReference} onClick={() => void complete()}>Complete sale</button>
           </aside>
         </section>
@@ -272,7 +274,7 @@ export function OfflineTillClient() {
 function PlanLine({ plan }: { plan: ReturnType<typeof planTenders> | null }) {
   const money = useMoney();
   if (plan === null) return null;
-  if (!plan.ok) return <p role="alert" className="text-sm text-amber-700" data-testid="sale-plan-problem">{plan.error}</p>;
+  if (!plan.ok) return <Tell kind="warning" title={plan.error} testId="sale-plan-problem" />;
   return <p className="text-lg font-semibold text-emerald-700" data-testid="sale-change">Change to give: {money(plan.changeDue)}</p>;
 }
 

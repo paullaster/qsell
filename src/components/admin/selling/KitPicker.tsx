@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMoney } from '@/components/company-currency';
 import { useId, useMemo, useState } from 'react';
 import { Gift, Plus, X } from 'lucide-react';
@@ -142,13 +143,7 @@ export function KitPicker({
           ) : null}
         </ul>
         <footer className="flex items-center justify-between gap-3 border-t border-line p-3 sm:px-4">
-          <p
-            role="status"
-            aria-live="polite"
-            className="text-sm text-emerald-800 dark:text-emerald-300"
-          >
-            {added}
-          </p>
+          <Tell kind="success" title={added} />
           <button type="button" className={buttonClass} onClick={onClose}>
             Done
           </button>

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useEffect, useId, useState } from 'react';
 import { useOrigin } from './use-origin';
 import { renewWhatsappVerifyTokenAction, saveWhatsappAction, setWhatsappActiveAction, syncWhatsappTemplatesAction, testWhatsappAction, whatsappSetupAction } from '@/server/domains/crm/whatsapp-actions';
@@ -78,10 +79,10 @@ function Panel({ initial }: { initial: Loaded }) {
       <p className="text-sm text-fg-muted">Messages come from and go to your own WhatsApp Business number through Meta’s WhatsApp Cloud API. The access token and the app secret are kept sealed and are never shown again.</p>
       <Message notice={notice} />
       {verify === null ? null : (
-        <div role="status" className="space-y-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm">
+        <LiveRegion as="div" kind="status" className="space-y-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm">
           <p>Give Meta this token when it asks you to verify the address. It is not shown again.</p>
           <p className="break-all font-mono text-xs">{verify}</p>
-        </div>
+        </LiveRegion>
       )}
       {account === null ? null : (
         <div className="space-y-1 text-sm">

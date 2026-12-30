@@ -69,7 +69,7 @@ test.describe('van sales: vans and sales reps', () => {
     await add.getByLabel(/Name or plate/).fill(name.toUpperCase());
     await chooseFirst(page, add.getByRole('combobox', { name: /Branch/ }));
     await add.getByRole('button', { name: 'Add the van' }).click();
-    await expect(resultIn(add, 'alert')).toContainText('already exists', { timeout: 30_000 });
+    await expect(resultIn(add, 'alert').filter({ hasText: 'already exists' })).toBeVisible({ timeout: 30_000 });
     await add.getByRole('button', { name: 'Cancel' }).click();
 
     // Change it.
@@ -129,7 +129,7 @@ test.describe('van sales: vans and sales reps', () => {
     await add.getByLabel('Van sell').uncheck();
     await add.getByLabel('Pre-sell').uncheck();
     await add.getByRole('button', { name: 'Add the sales rep' }).click();
-    await expect(resultIn(add, 'alert')).toContainText('what the rep does', { timeout: 30_000 });
+    await expect(resultIn(add, 'alert').filter({ hasText: 'what the rep does' })).toBeVisible({ timeout: 30_000 });
     await add.getByLabel('Pre-sell').check();
     await add.getByRole('button', { name: 'Add the sales rep' }).click();
     await expect(page.getByRole('status').filter({ hasText: `${name} is now a sales rep` })).toBeVisible({ timeout: 30_000 });

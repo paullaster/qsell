@@ -31,7 +31,7 @@ test.describe('collecting an order, on the customer’s own page', () => {
       await section.getByRole('radio', { name: 'Collect from a branch' }).check();
       const picker = page.getByRole('group', { name: 'Where to collect your order' });
       await picker.getByRole('radio', { name: new RegExp(branchName) }).check();
-      await expect(resultIn(picker, 'status').filter({ hasText: `Collect from ${branchName}` })).toContainText('free', { timeout: 30_000 });
+      await expect(resultIn(picker, 'status').filter({ hasText: `Collect from ${branchName}` }).filter({ hasText: 'free' })).toBeVisible({ timeout: 30_000 });
       await page.getByLabel(/number to pay from$/).fill('0733 555 666');
       await page.getByRole('button', { name: /^Pay / }).click();
       const failed = page.getByRole('region', { name: 'Payment not completed' });

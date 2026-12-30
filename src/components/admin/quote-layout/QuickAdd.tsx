@@ -340,13 +340,7 @@ export function QuickAdd({
       {error && (
         <Tell kind="error" title={error} />
       )}
-      <p
-        role="status"
-        aria-live="polite"
-        className="text-xs text-emerald-800 dark:text-emerald-300"
-      >
-        {said}
-      </p>
+      <Tell kind="success" title={said} />
     </div>
   );
 }

@@ -20,7 +20,7 @@ test.describe('CRM surveys and assessments', () => {
     await set.getByLabel('Open a case at or below (%)').fill('50');
     await set.getByLabel('Words sent with the link').fill('No link here');
     await set.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(editor, 'alert')).toContainText(/write \{link\}/, { timeout: 30_000 });
+    await expect(resultIn(editor, 'alert').filter({ hasText: /write \{link\}/ })).toBeVisible({ timeout: 30_000 });
     await set.getByLabel('Words sent with the link').fill('How did we do? {link}');
     await set.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: `After a visit ${tag} was saved` })).toBeVisible({ timeout: 30_000 });
@@ -48,7 +48,7 @@ test.describe('CRM surveys and assessments', () => {
     await expect(answer.content()).resolves.not.toMatch(/"weight"|"score"/);
     await form.getByRole('radio', { name: '5', exact: true }).click();
     await form.getByRole('button', { name: 'Send my answers' }).click();
-    await expect(resultIn(answer, 'status')).toContainText('Thank you', { timeout: 30_000 });
+    await expect(resultIn(answer, 'status').filter({ hasText: 'Thank you' })).toBeVisible({ timeout: 30_000 });
     await answer.reload();
     await expect(resultIn(answer, 'alert').filter({ hasText: 'already been answered' })).toBeVisible({ timeout: 30_000 });
     await guest.close();

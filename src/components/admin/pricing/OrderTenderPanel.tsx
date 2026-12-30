@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useCallback, useEffect, useId, useState } from 'react';
 import {
   applyTenderAction,
@@ -83,11 +84,11 @@ export function OrderTenderPanel({
       className="space-y-3 rounded-xl border border-line p-4"
     >
       <h3 className="text-sm font-bold text-fg-strong">Gift cards and points</h3>
-      <p className="text-xs text-fg-muted" role="status">
+      <LiveRegion as="p" className="text-xs text-fg-muted" kind="status">
         Total {money(info.total)}
         {info.tendered > 0 ? ` · paid with cards or points ${money(info.tendered)}` : ''} · still to
         pay <strong>{money(info.due)}</strong>
-      </p>
+      </LiveRegion>
       {info.applied.length > 0 ? (
         <ul className="text-sm">
           {info.applied.map((a, i) => (

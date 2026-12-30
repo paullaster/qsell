@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useRef, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
@@ -80,9 +82,7 @@ function DateRangeFields({
         />
       </label>
       {invalid ? (
-        <p role="alert" className="text-sm text-red-700 sm:col-span-2 lg:col-span-4">
-          The start date must be on or before the end date.
-        </p>
+        <Tell kind="error" title="The start date must be on or before the end date." />
       ) : null}
     </>
   );
@@ -202,7 +202,7 @@ export function FilterBar({
           <span>
             Compared with <strong className="text-fg">{filters.compareRangeLabel}</strong>
           </span>
-          <span className="sm:ml-auto" role="status" aria-live="polite">
+          <LiveRegion as="span" className="sm:ml-auto" kind="status" aria-live="polite">
             {pending ? (
               <span className="inline-flex items-center gap-1.5 text-indigo-400">
                 <Loader2 className="size-3.5 animate-spin" aria-hidden /> {t('common.updating')}
@@ -210,7 +210,7 @@ export function FilterBar({
             ) : (
               t('common.updated', { time: filters.updatedLabel })
             )}
-          </span>
+          </LiveRegion>
         </div>
       </section>
 

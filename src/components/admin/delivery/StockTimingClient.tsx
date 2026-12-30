@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useEffect, useState } from 'react';
 import { setStockTimingAction, stockReissueApplyAction, stockReissuePreviewAction, type stockTimingAction } from '@/server/domains/delivery/document-actions';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -40,9 +41,9 @@ function Screen({ initial }: { initial: Extract<Loaded, { ok: true }>['data'] })
       <PageHeader title="Stock timing" intro="When the stock of an order that is delivered leaves the shelf. Collected orders always leave when they are paid." />
       <Message notice={notice} />
       {initial.byLocation ? null : (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Stock is not yet kept by location, so it leaves when the order is paid. The other two choices need stock to be kept by location first.
-        </p>
+        </LiveRegion>
       )}
       <section className={`${cardClass} space-y-3`} aria-label="When stock leaves">
         <ChoicePicker label="The stock of a delivered order leaves the shelf" source="stock-issue-moments" choice={choice} onChoice={(c) => setChosen(c === null ? saved : (c.id as IssueMoment))} disabled={!initial.canChange} />
@@ -121,21 +122,21 @@ function ReissuePanel({ saved }: { saved: IssueMoment }) {
       <h2 className="text-sm font-bold text-fg-strong">Orders already paid</h2>
       <Message notice={notice} />
       {preview === null ? (
-        <p role="status" className="text-xs text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
           Looking for orders paid before this choice…
-        </p>
+        </LiveRegion>
       ) : null}
       {preview?.orders === 0 ? (
-        <p role="status" className="text-xs text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
           No order paid before this choice has goods still to leave. Nothing to change.
-        </p>
+        </LiveRegion>
       ) : null}
       {preview !== null && preview.orders > 0 ? (
         <>
-          <p role="status" className="text-xs text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
             {preview.atLeast ? 'At least ' : ''}
             {preview.orders} {preview.orders === 1 ? 'order was' : 'orders were'} paid before this choice, with {preview.quantity} {preview.quantity === 1 ? 'item' : 'items'} that {preview.quantity === 1 ? 'has' : 'have'} not left yet. Their stock was taken off the shelf when they were paid. This counts it back and holds it for their deliveries, so they behave like an order paid today. Goods already sent stay as they are.
-          </p>
+          </LiveRegion>
           <InlineConfirm label="Apply the choice to orders already paid" action="Apply to these orders" confirm="Yes, change them" busy={busy} onConfirm={() => void apply()} />
         </>
       ) : null}

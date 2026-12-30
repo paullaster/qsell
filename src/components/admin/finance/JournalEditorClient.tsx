@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -193,9 +194,9 @@ function JournalEditorView({ view }: { view: BatchView }) {
                   ))}
                 </ul>
               ) : (
-                <ul className="list-disc space-y-1 pl-5 text-xs text-red-700" role="alert">
+                <LiveRegion as="ul" className="list-disc space-y-1 pl-5 text-xs text-red-700" kind="alert">
                   {withKeys(p.issues, 'issue').map(({ key, item }) => <li key={key}>{item.line === undefined ? '' : `Line ${String(item.line)}: `}{item.message}</li>)}
-                </ul>
+                </LiveRegion>
               )}
             </div>
           ))}

@@ -17,6 +17,7 @@ vi.mock('motion/react', async () => {
     AnimatePresence: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
     motion: { div: ({ children, ...props }: Record<string, unknown> & { children?: React.ReactNode }) => React.createElement('div', strip(props), children) },
     useReducedMotion: () => true,
+    usePresence: () => [true, undefined],
   };
 });
 
@@ -61,6 +62,12 @@ describe('toasts', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Error');
     expect(screen.getByRole('alert')).toHaveTextContent('The mail server did not answer.');
     expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('carries the name a browser test gives a message', () => {
+    mount();
+    act(() => void now().notify({ kind: 'error', title: 'Could not save', testId: 'save-problem' }));
+    expect(screen.getByTestId('save-problem')).toHaveTextContent('Could not save');
   });
 
   it('lets success go by itself after the company time, and keeps an error until it is closed', () => {

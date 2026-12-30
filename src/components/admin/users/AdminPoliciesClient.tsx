@@ -369,9 +369,7 @@ export function AdminPoliciesClient({ setupPromise }: { setupPromise: Promise<Po
               }
             />
             {form.conditionError !== null ? (
-              <p id="policy-condition-error" className="mt-1 text-xs text-red-700" role="alert">
-                {form.conditionError}
-              </p>
+              <Tell kind="error" title={form.conditionError} />
             ) : null}
             <p className="mt-1 text-[11px] break-all text-fg-subtle">
               Example:{' '}

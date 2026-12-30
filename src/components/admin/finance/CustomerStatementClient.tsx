@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { orderHref } from '@/lib/order-links';
 import Link from 'next/link';
 import { Suspense, use, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
@@ -610,7 +611,7 @@ export function CustomerStatementPanel({
               </tfoot>
             </table>
             {cursor === null ? null : (
-              <div ref={sentinel} className="flex justify-center py-3" role="status" aria-live="polite">
+              <LiveRegion as="div" ref={sentinel} className="flex justify-center py-3" kind="status" aria-live="polite">
                 {moreFailed ? (
                   <button type="button" className={buttonClass} onClick={() => void more()}>
                     Try loading more transactions again
@@ -618,7 +619,7 @@ export function CustomerStatementPanel({
                 ) : (
                   <span className="text-xs text-fg-muted">Loading more transactions…</span>
                 )}
-              </div>
+              </LiveRegion>
             )}
           </>
         )}

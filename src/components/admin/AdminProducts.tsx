@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import React, { use, useRef, useState } from 'react';
 import {
@@ -401,11 +402,11 @@ export function AdminProducts({
             aria-label="Selected products"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold" role="status">
+              <LiveRegion as="span" className="font-semibold" kind="status">
                 {allInCatalog && excluded.size === 0
                   ? `All ${selectionCount.toLocaleString('en')} products in the catalogue selected`
                   : `${selectionCount.toLocaleString('en')} product${selectionCount > 1 ? 's' : ''} selected`}
-              </span>
+              </LiveRegion>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button

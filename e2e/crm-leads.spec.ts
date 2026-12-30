@@ -25,7 +25,7 @@ test.describe('CRM leads', () => {
       expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
     }
     await save.click();
-    await expect(resultIn(dialog, 'alert')).toContainText(/phone number or an email/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /phone number or an email/ })).toBeVisible({ timeout: 30_000 });
     await dialog.getByLabel('Phone or WhatsApp number').fill(phone);
     await dialog.getByLabel('What they want').fill('Maize flour');
     await save.click();
@@ -40,7 +40,7 @@ test.describe('CRM leads', () => {
     await dialog.getByLabel('Name', { exact: true }).fill(`Second ${tag}`);
     await dialog.getByLabel('Phone or WhatsApp number').fill(phone);
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(dialog, 'alert')).toContainText(`Achieng ${tag}`, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: `Achieng ${tag}` })).toBeVisible({ timeout: 30_000 });
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     // Follow-up states.
@@ -52,7 +52,7 @@ test.describe('CRM leads', () => {
     await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Not a fit' }).click();
     const why = page.getByRole('dialog', { name: /is not a fit/ });
     await why.getByRole('button', { name: 'Set aside' }).click();
-    await expect(resultIn(why, 'alert')).toContainText(/Say why/, { timeout: 30_000 });
+    await expect(resultIn(why, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await why.getByLabel('Why not').fill('Too far away');
     await why.getByRole('button', { name: 'Set aside' }).click();
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('Disqualified', { timeout: 30_000 });
@@ -65,8 +65,8 @@ test.describe('CRM leads', () => {
     await paste.getByLabel('The list').fill(`Wafula ${tag},07${String(Number(digits) + 1).padStart(8, '0')}\nNobody ${tag}\nOmondi ${tag},07${String(Number(digits) + 2).padStart(8, '0')}`);
     await expect(paste.getByText(/2 lines look right, 1 to fix/)).toBeVisible();
     await paste.getByRole('button', { name: 'Add the leads' }).click();
-    await expect(resultIn(paste, 'status')).toContainText(/2 added, 1 not taken/, { timeout: 30_000 });
-    await expect(resultIn(paste, 'status')).toContainText('Line 2');
+    await expect(resultIn(paste, 'status').filter({ hasText: /2 added, 1 not taken/ })).toBeVisible({ timeout: 30_000 });
+    await expect(resultIn(paste, 'status').filter({ hasText: 'Line 2' })).toBeVisible();
     await paste.getByRole('button', { name: 'Close' }).first().click();
     await expect(page.getByTestId('lead-row').filter({ hasText: `Wafula ${tag}` }).first()).toBeVisible({ timeout: 30_000 });
 

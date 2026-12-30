@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -113,9 +114,7 @@ export function VendorSignIn() {
           />
         </div>
         {search.get('confirmed') === '1' && error === null ? (
-          <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-            Your email is confirmed. Sign in with the password you chose.
-          </p>
+          <Tell kind="success" title="Your email is confirmed. Sign in with the password you chose." />
         ) : null}
         {error === null ? null : (
           <Tell kind="error" title={error} />
@@ -160,9 +159,9 @@ function ResendVerification({ email }: { email: string }) {
   return (
     <div className="space-y-2 text-sm">
       {state === 'sent' ? (
-        <p role="status" className="text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-fg-muted">
           If an account exists for that address, a new link is on its way.
-        </p>
+        </LiveRegion>
       ) : (
         <button
           type="button"
@@ -174,9 +173,7 @@ function ResendVerification({ email }: { email: string }) {
         </button>
       )}
       {state === 'error' ? (
-        <p role="alert" className="text-red-700">
-          We couldn’t send it. Please try again.
-        </p>
+        <Tell kind="error" title="We couldn’t send it. Please try again." />
       ) : null}
     </div>
   );

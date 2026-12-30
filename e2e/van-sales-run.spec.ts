@@ -93,7 +93,7 @@ test.describe('van sales: running the day as the rep', () => {
     await noInnerHorizontalScroll(page);
     await send.getByLabel(/Cash counted into the van/).fill('lots');
     await send.getByRole('button', { name: 'Send the day out' }).click();
-    await expect(resultIn(send, 'alert')).toContainText('cash counted into the van', { timeout: 30_000 });
+    await expect(resultIn(send, 'alert').filter({ hasText: 'cash counted into the van' })).toBeVisible({ timeout: 30_000 });
     await send.getByLabel(/Cash counted into the van/).fill('1500');
     await send.getByRole('button', { name: 'Send the day out' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The day is out on the route' })).toBeVisible({ timeout: 30_000 });

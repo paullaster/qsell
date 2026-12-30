@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { Field, Message, attempt, buttonClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { GEO_CONFIG_FIELDS, GEO_PROVIDERS, type GeoProviderId } from '@/lib/geo-providers';
@@ -106,7 +107,7 @@ export function MapSetupPanel({ driver, current, version, onSaved, onCancel }: {
             ))}
           </ul>
         )}
-        {failed.length > 0 ? <p role="alert" className="text-sm text-amber-700">Something failed. You can still save it: delivery keeps working on the built-in estimate while it fails. Check the settings first.</p> : null}
+        {failed.length > 0 ? <Tell kind="warning" title="Something failed. You can still save it: delivery keeps working on the built-in estimate while it fails. Check the settings first." /> : null}
       </div>
 
       <Field id={`${uid}-reason`} label="Why? (kept with the change)">

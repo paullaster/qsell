@@ -116,11 +116,11 @@ test.describe('van sales: loading a van', () => {
     const sign = page.getByRole('form', { name: /^Sign for / });
     // The office signing for the rep must say why; then the count is checked against what was sent.
     await sign.getByRole('button', { name: 'Sign for it' }).click();
-    await expect(resultIn(sign, 'alert')).toContainText('needs a reason', { timeout: 30_000 });
+    await expect(resultIn(sign, 'alert').filter({ hasText: 'needs a reason' })).toBeVisible({ timeout: 30_000 });
     await sign.getByLabel('Why are you signing for the rep?').fill('The rep signed the paper copy at the depot');
     await sign.getByLabel(`Counted ${soda.name}`).fill('20');
     await sign.getByRole('button', { name: 'Sign for it' }).click();
-    await expect(resultIn(sign, 'alert')).toContainText('Only 15 of', { timeout: 30_000 });
+    await expect(resultIn(sign, 'alert').filter({ hasText: 'Only 15 of' })).toBeVisible({ timeout: 30_000 });
     await sign.getByLabel(`Counted ${soda.name}`).fill('15');
     await sign.getByRole('button', { name: 'Sign for it' }).click();
     await expect(live).toContainText('Signed for', { timeout: 30_000 });

@@ -184,12 +184,7 @@ export function OrderDetailsModal({
           <div aria-live="polite" className="space-y-2">
             <Tell kind="error" title={error} />
             {notice === null ? null : (
-              <p
-                role="status"
-                className="rounded-lg border border-emerald-800 bg-emerald-50 p-3.5 text-emerald-800"
-              >
-                {notice}
-              </p>
+              <Tell kind="success" title={notice} />
             )}
           </div>
         </nav>

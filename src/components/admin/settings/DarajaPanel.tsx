@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import Image from 'next/image';
@@ -37,7 +38,7 @@ export function DarajaPanel({ setup, provider: p, daraja: d, onChanged }: { setu
   return (
     <div className="space-y-5 border-t border-line pt-4">
       <h4 className="text-sm font-bold text-fg-strong">M-Pesa settings</h4>
-      {!d.hasInitiator ? <p className="text-xs text-amber-700" role="status" data-quiet>The API operator (name, password and Safaricom certificate) is not saved. Without it, payments made straight to a paybill or till can only be confirmed through Pull Transactions, and status checks, reversals, pay-outs, balance and tax remittance cannot run.</p> : null}
+      {!d.hasInitiator ? <LiveRegion as="p" className="text-xs text-amber-700" kind="status" data-quiet>The API operator (name, password and Safaricom certificate) is not saved. Without it, payments made straight to a paybill or till can only be confirmed through Pull Transactions, and status checks, reversals, pay-outs, balance and tax remittance cannot run.</LiveRegion> : null}
       <DarajaSettingsForm providerId={p.id} daraja={d} canEdit={setup.can.editProvider} onChanged={onChanged} />
       {setup.can.runOperations || setup.can.requestPayout ? <DarajaRunOperation providerId={p.id} daraja={d} onRan={refreshLog} /> : null}
       <DarajaOperationLog log={log} />
@@ -205,7 +206,7 @@ function DarajaRunOperation({ providerId, daraja: d, onRan }: { providerId: stri
       {selected?.async === true ? <p className="text-xs text-fg-muted">Safaricom answers a moment later on our result address; the answer appears below and under Payments → activity.</p> : null}
       <button type="submit" className={buttonClass} disabled={busy || selected === undefined}>{runButtonLabel(busy, selected?.moneyOut === true)}</button>
       {result !== null ? (
-        <div role="status" className="space-y-2 rounded-lg border border-line p-3 text-sm">
+        <LiveRegion as="div" kind="status" className="space-y-2 rounded-lg border border-line p-3 text-sm">
           <p><Chip tone={OP_STATUS[result.status] ?? 'gray'}>{words(result.status)}</Chip> {result.failureReason !== null && result.failureReason !== '' ? <span className="text-red-700">{result.failureReason}</span> : null}</p>
           {result.qr !== null ? (
             <div>
@@ -214,7 +215,7 @@ function DarajaRunOperation({ providerId, daraja: d, onRan }: { providerId: stri
             </div>
           ) : null}
           <details><summary className="min-h-10 cursor-pointer py-2 text-xs font-semibold text-indigo-600">What Safaricom answered</summary><pre className="max-h-64 overflow-auto text-xs">{result.detail}</pre></details>
-        </div>
+        </LiveRegion>
       ) : null}
     </form>
   );

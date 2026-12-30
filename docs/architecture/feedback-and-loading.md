@@ -23,6 +23,10 @@ if (await feedback.confirm({ title: 'Delete this invoice?', confirmLabel: 'Delet
 
 A message has a title, an optional sentence, optional buttons and an optional support reference. The same message arriving again is one message with a count. Gone messages are kept in the history under the bell in the header. Place, spacing, times, sound and vibration are company settings (`company_settings.ui_config.feedback`, screen: Company > Messages and loading).
 
+### Live regions that are not messages
+
+A count that changes as a list is searched, a chart's readout, the loading state of a panel and a problem told beside its own field are announced to screen readers, but they are not results of what a person did. They are drawn with `LiveRegion` (`kind="status"` or `kind="alert"`, `as` for the tag), which is the only place outside the feedback system that sets those roles. A result goes through `notify` or `Tell`.
+
 ### Which call to use
 
 - **A server action** (`{ ok, data } | { ok: false, error }`): `useRunAction()` (`src/components/loading/useRunAction.ts`). It tells the result, disables the button while it runs and, with `working`, shows the loader.

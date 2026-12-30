@@ -38,9 +38,9 @@ async function placeCollectedOrder(page: Page, branchName: string, email: string
 
   // Nothing can be placed until a branch is chosen; then it is free, and the summary says so.
   await page.getByRole('button', { name: /^Pay / }).click();
-  await expect(resultIn(page.locator('form'), 'alert').first()).toContainText('Choose the branch you will collect from');
+  await expect(resultIn(page.locator('form'), 'alert').first().filter({ hasText: 'Choose the branch you will collect from' })).toBeVisible();
   await branch.check();
-  await expect(resultIn(picker, 'status').filter({ hasText: `Collect from ${branchName}` })).toContainText('free', { timeout: 30_000 });
+  await expect(resultIn(picker, 'status').filter({ hasText: `Collect from ${branchName}` }).filter({ hasText: 'free' })).toBeVisible({ timeout: 30_000 });
   const summary = page.getByRole('complementary', { name: 'Order summary' });
   await expect(summary).toContainText(`Collect from ${branchName}`);
   await expect(summary).toContainText('Free');
@@ -130,8 +130,8 @@ test.describe('collecting an order from a branch', () => {
       const wrong = code === 'ZZZZZZ' ? 'YYYYYY' : 'ZZZZZZ';
       await panel.getByLabel('Code the customer shows').fill(wrong);
       await panel.getByRole('button', { name: 'Hand over', exact: true }).click();
-      await expect(resultIn(panel, 'alert')).toContainText('not the code for this order', { timeout: 30_000 });
-      await expect(resultIn(panel, 'alert')).toContainText('4 tries left');
+      await expect(resultIn(panel, 'alert').filter({ hasText: 'not the code for this order' })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(panel, 'alert').filter({ hasText: '4 tries left' })).toBeVisible();
       expect(deliveryTool('collection', orderNumber)).toMatchObject({ status: 'ready', attempts: '1' });
       await noHorizontalScroll(page);
       await noInnerHorizontalScroll(page);
@@ -175,7 +175,7 @@ test.describe('collecting an order from a branch', () => {
       await openOrder(page, orderNumber);
       const early = page.getByRole('region', { name: 'Collection' });
       await early.getByRole('button', { name: 'Remind the customer now' }).click();
-      await expect(resultIn(early, 'alert')).toContainText('less than a day', { timeout: 30_000 });
+      await expect(resultIn(early, 'alert').filter({ hasText: 'less than a day' })).toBeVisible({ timeout: 30_000 });
       // Three days later: the list says so, in words.
       deliveryTool('collection-ready', orderNumber, '3');
       const row = await find();
@@ -190,7 +190,7 @@ test.describe('collecting an order from a branch', () => {
       const listed = panel.getByRole('list', { name: 'Messages to the customer' }).getByText(/Still waiting to be collected \(email\)/);
       // The automatic reminder may land at any moment, so the refused press may not add more than that one.
       await panel.getByRole('button', { name: 'Remind the customer now' }).click();
-      await expect(resultIn(panel, 'alert')).toContainText('already reminded', { timeout: 30_000 });
+      await expect(resultIn(panel, 'alert').filter({ hasText: 'already reminded' })).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(2_000);
       expect(await listed.count()).toBeLessThanOrEqual(2);
       await noHorizontalScroll(page);
@@ -255,11 +255,11 @@ test.describe('collecting an order from a branch', () => {
       const confirm = panel.getByRole('button', { name: /^Confirm: Hand over after an ID check/ });
       await clickUntilVisible(panel.getByRole('button', { name: 'Hand over after an ID check', exact: true }), confirm);
       await confirm.click();
-      await expect(resultIn(panel, 'alert')).toContainText('Say what ID you saw', { timeout: 30_000 });
+      await expect(resultIn(panel, 'alert').filter({ hasText: 'Say what ID you saw' })).toBeVisible({ timeout: 30_000 });
       await panel.getByLabel('ID you saw').fill('National ID ending 4321');
       await clickUntilVisible(panel.getByRole('button', { name: 'Hand over after an ID check', exact: true }), confirm);
       await confirm.click();
-      await expect(resultIn(panel, 'alert')).toContainText('Say why the code was not used', { timeout: 30_000 });
+      await expect(resultIn(panel, 'alert').filter({ hasText: 'Say why the code was not used' })).toBeVisible({ timeout: 30_000 });
       await panel.getByLabel('Why (kept with the hand-over)').fill('The customer lost the phone with the code');
       await clickUntilVisible(panel.getByRole('button', { name: 'Hand over after an ID check', exact: true }), confirm);
       await confirm.click();

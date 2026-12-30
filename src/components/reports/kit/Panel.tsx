@@ -1,3 +1,4 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { OctagonAlert } from 'lucide-react';
 import { t } from '@/lib/reports/messages';
 
@@ -43,8 +44,8 @@ export function Panel({
 /** What shows while a panel's data is on its way: the same shape as the finished panel, so nothing jumps when it arrives. */
 export function PanelSkeleton({ label, rows = 3 }: { label: string; rows?: number }) {
   return (
-    <div
-      role="status"
+    <LiveRegion as="div"
+      kind="status"
       aria-busy="true"
       aria-live="polite"
       className="min-w-0 space-y-3 rounded-xl border border-line bg-surface-raised p-4 sm:p-5"
@@ -54,7 +55,7 @@ export function PanelSkeleton({ label, rows = 3 }: { label: string; rows?: numbe
       {Array.from({ length: rows }, (_, i) => `row-${String(i)}`).map((key) => (
         <div key={key} className="h-16 animate-pulse rounded-lg bg-pulse" />
       ))}
-    </div>
+    </LiveRegion>
   );
 }
 
@@ -73,8 +74,8 @@ export function EmptyPanel({ children }: { children: React.ReactNode }) {
 /** A panel that could not load, with the way to try again. */
 export function FailedPanel({ name, onRetry }: { name: string; onRetry?: () => void }) {
   return (
-    <div
-      role="alert"
+    <LiveRegion as="div"
+      kind="alert"
       className="flex flex-wrap items-center gap-3 rounded-lg border border-red-800 bg-red-50 px-3 py-3 text-sm text-red-800"
     >
       <OctagonAlert className="size-4 shrink-0" aria-hidden />
@@ -88,6 +89,6 @@ export function FailedPanel({ name, onRetry }: { name: string; onRetry?: () => v
           {t('common.try_again')}
         </button>
       )}
-    </div>
+    </LiveRegion>
   );
 }

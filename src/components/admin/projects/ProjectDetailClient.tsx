@@ -240,7 +240,7 @@ function ProjectScreen({ initial }: { initial: View }) {
             <input type="checkbox" checked={form.billable} onChange={(e) => setForm({ ...form, billable: e.target.checked })} className="h-4 w-4" />
             This work is sold to a customer
           </label>
-          {project.budgetNote !== null ? <p role="status" className="text-sm text-amber-700">{project.budgetNote}</p> : null}
+          {project.budgetNote !== null ? <Tell kind="warning" title={project.budgetNote} /> : null}
           <button type="submit" className={primaryClass} disabled={busy}>Save changes</button>
         </form>
       ) : (
@@ -252,7 +252,7 @@ function ProjectScreen({ initial }: { initial: View }) {
             <div><dt className="text-xs font-semibold text-fg-muted">Ends</dt><dd className="text-fg">{project.endOn ?? 'Not set'}</dd></div>
           </dl>
           {project.description !== null && project.description !== '' ? <p className="mt-3 text-sm text-fg">{project.description}</p> : null}
-          {project.budgetNote !== null ? <p role="status" className="mt-3 text-sm text-amber-700">{project.budgetNote}</p> : null}
+          {project.budgetNote !== null ? <Tell kind="warning" title={project.budgetNote} /> : null}
         </div>
       )}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { queueWords, waitingFor, type QueuedItem } from '@/lib/rider-queue';
@@ -88,14 +89,14 @@ export function OfflineBar({ riderId }: { riderId: string }) {
   return (
     <div className="space-y-2">
       {online ? null : (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           You have no signal. What you do is saved on this phone and sent when the signal is back.
-        </p>
+        </LiveRegion>
       )}
       {line === null ? null : (
-        <p role="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900">
           {line}
-        </p>
+        </LiveRegion>
       )}
       {rejected.length === 0 ? null : (
         <ul aria-label="Not saved by the shop" className="space-y-2">
@@ -110,7 +111,7 @@ export function OfflineBar({ riderId }: { riderId: string }) {
 
 function Rejected({ item }: { item: QueuedItem }) {
   return (
-    <li role="alert" className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+    <LiveRegion as="li" kind="alert" className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">
       <p>
         <span className="font-semibold">{item.label}:</span> {item.message ?? 'The shop could not save this.'}
       </p>
@@ -119,7 +120,7 @@ function Rejected({ item }: { item: QueuedItem }) {
           Dismiss
         </button>
       </div>
-    </li>
+    </LiveRegion>
   );
 }
 

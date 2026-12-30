@@ -79,9 +79,7 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
   if (error !== null && view === null) {
     return error.includes('permission') ? null : (
       <section aria-label="Order stock" className="space-y-2 rounded-xl border border-line bg-surface p-4">
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       </section>
     );
   }
@@ -93,9 +91,7 @@ export function OrderStockPanel({ orderId, canMove }: { orderId: string; canMove
       </h3>
       <Tell kind="error" title={error} />
       {done === null ? null : (
-        <p role="status" className="text-xs text-emerald-700">
-          {done}
-        </p>
+        <Tell kind="success" title={done} />
       )}
       {view === null && error === null ? <p className="text-xs text-fg-muted" aria-busy="true">Loading the stock…</p> : null}
       {view !== null && !view.ledgerOn ? <p className="text-xs text-fg-muted">Where the stock for each line is held is recorded once the new stock ledger is switched on.</p> : null}

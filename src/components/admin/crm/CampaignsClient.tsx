@@ -99,7 +99,7 @@ function Campaigns({ first }: { first: First }) {
         onClear={() => setFilter(EMPTY_CAMPAIGN_FILTER)}
         main={<ChoicePicker label="State" source="crm-campaign-statuses" choice={filter.status === '' ? null : { id: filter.status, label: CAMPAIGN_STATUSES[filter.status] }} onChoice={(c) => setFilter((f) => ({ ...f, status: (c?.id ?? '') as CampaignFilter['status'] }))} placeholder="Any state" clearable />}
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList label="Campaigns" rows={list.rows} rowKey={(r) => r.id} rowTestId="campaign-row" columns={columns} loading={list.phase === 'loading'} empty={query === '' && inUse === 0 ? 'No campaigns yet.' : 'No campaign matches that.'} onMore={list.cursor === null ? undefined : list.loadMore} moreBusy={list.phase === 'more'} />
       {problems === null ? null : (
         <Modal title={`Not reached: ${problems.name}`} onClose={() => setProblems(null)} extraWide>

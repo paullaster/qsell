@@ -108,7 +108,7 @@ test.describe('the item card', () => {
     await expect(async () => {
       await field.fill(`${good.slice(0, -1)}9`);
       await add.click();
-      await expect(resultIn(box, 'alert')).toContainText('last digit looks wrong', { timeout: 4000 });
+      await expect(resultIn(box, 'alert').filter({ hasText: 'last digit looks wrong' })).toBeVisible({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
     await expect(box).toContainText('This item has no barcode yet');
 
@@ -124,7 +124,7 @@ test.describe('the item card', () => {
     // The same code on the same item is refused, not added twice.
     await field.fill(good);
     await add.click();
-    await expect(resultIn(box, 'alert')).toContainText('already has that barcode');
+    await expect(resultIn(box, 'alert').filter({ hasText: 'already has that barcode' })).toBeVisible();
 
     // The product list finds the item by the barcode typed into its search box, though no name or SKU contains it.
     await open(page, '/admin/products', 'Product Catalog Master');
@@ -156,7 +156,7 @@ test.describe('the item card', () => {
     await item.getByLabel('Reorder point').fill('100');
     await item.getByLabel('Most to hold').fill('50');
     await item.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(item, 'alert')).toContainText('maximum cannot be below the reorder point');
+    await expect(resultIn(item, 'alert').filter({ hasText: 'maximum cannot be below the reorder point' })).toBeVisible();
 
     await item.getByLabel('Most to hold').fill('200');
     await item.getByLabel('Lead time (days)').fill('6');
@@ -283,7 +283,7 @@ test.describe('the item card', () => {
     await expect(row).toContainText('Price set: 2,500.00', { timeout: 30_000 });
     await row.getByRole('textbox', { name: 'Price of one BOX' }).fill('-5');
     await row.getByRole('button', { name: 'Save' }).click();
-    await expect(resultIn(row, 'alert')).toContainText('zero or more');
+    await expect(resultIn(row, 'alert').filter({ hasText: 'zero or more' })).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 

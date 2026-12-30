@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { Check, Minus, PauseCircle, Pencil, Plus, RotateCcw, ShoppingCart, Trash2, UserRound } from 'lucide-react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -173,7 +174,7 @@ export function CartPane({
       <div className="space-y-2 border-t border-line bg-surface px-4 py-3" aria-live="polite">
         {priced === null ? null : <p className="flex justify-between text-xs text-fg-muted"><span>of which tax</span><span className="font-mono">{kes(priced.tax)}</span></p>}
         <p className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-fg">Total</span><span className="font-mono text-3xl font-bold text-fg-strong" data-testid="sale-total">{totalShown(priced?.total ?? null, cart, kes)}</span></p>
-        {pricing === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="sale-pricing-problem">{pricing}</p>}
+        {pricing === null ? null : <Tell kind="error" title={pricing} testId="sale-pricing-problem" />}
         <div className="flex gap-2">
           <button type="button" className="inline-flex min-h-14 flex-1 cursor-pointer items-center justify-center rounded-xl bg-emerald-600 px-4 text-lg font-bold text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50" disabled={!canPay} onClick={onPay} data-testid="till-pay">Pay{priced === null ? '' : ` ${kes(priced.total)}`}<span className="ml-2 hidden text-xs font-medium opacity-80 sm:inline">F4</span></button>
           {empty ? null : <button type="button" className="inline-flex min-h-14 cursor-pointer items-center justify-center rounded-xl border border-line px-4 text-sm font-semibold text-fg hover:bg-hover disabled:opacity-50" disabled={busy} onClick={onClear} data-testid="till-clear">Clear</button>}

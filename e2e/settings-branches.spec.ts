@@ -82,7 +82,7 @@ test.describe('branches', () => {
     const find = pin.getByLabel('Look up a place');
     await find.fill('ab');
     await pin.getByRole('button', { name: 'Search', exact: true }).click();
-    await expect(resultIn(pin, 'alert')).toContainText('three letters', { timeout: 30_000 });
+    await expect(resultIn(pin, 'alert').filter({ hasText: 'three letters' })).toBeVisible({ timeout: 30_000 });
     await find.fill('Kisumu');
     await find.press('Enter');
     await expect(resultIn(pin, 'status').filter({ hasText: 'No place was found' })).toBeVisible({ timeout: 30_000 });

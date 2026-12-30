@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { addStaffRiderAction, changeRiderAction, createOwnRiderAction, resetRiderPasswordAction, updateRiderAction, ridersPageAction, riderSettingsAction, setRiderKindsAction, setRiderProofAction } from '@/server/domains/delivery/rider-actions';
@@ -69,9 +70,9 @@ function Screen({ initial }: { initial: Settings }) {
           </p>
         ) : null}
         {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             {kind === null && status === null ? 'No riders yet. Add one above.' : 'No rider matches.'}
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="List of riders">
           {list.rows.map((r) => (

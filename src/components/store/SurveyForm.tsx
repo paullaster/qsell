@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 
@@ -54,8 +55,8 @@ export function SurveyForm({ secret }: { secret: string }) {
   return (
     <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8">
       {state.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-live="polite">Loading…</p> : null}
-      {state.phase === 'closed' ? <p role="alert" className="text-base">{state.error}</p> : null}
-      {state.phase === 'done' ? <p role="status" className="text-base">Thank you. Your answers were received.</p> : null}
+      {state.phase === 'closed' ? <Tell kind="error" title={state.error} /> : null}
+      {state.phase === 'done' ? <LiveRegion as="p" kind="status" className="text-base">Thank you. Your answers were received.</LiveRegion> : null}
       {state.phase === 'ready' ? (
         <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void send(); }} aria-label="Survey">
           <h1 className="text-xl font-bold text-fg-strong">A few questions</h1>

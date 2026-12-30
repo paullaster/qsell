@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
@@ -65,9 +66,9 @@ export function RiderPinScreen({ first }: { first: boolean }) {
           <input id={`${uid}-conf`} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={PIN_LENGTH} autoComplete="new-password" className={box} value={confirm} onChange={(e) => setConfirm(digits(e.target.value))} required />
         </Field>
         {hint === null ? null : (
-          <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+          <LiveRegion as="p" kind="status" className="text-sm text-amber-800 dark:text-amber-300">
             {hint}
-          </p>
+          </LiveRegion>
         )}
         <Tell kind="error" title={error} />
         <button type="submit" className={`${primaryClass} min-h-12 w-full text-base`} disabled={busy || !ready}>

@@ -100,7 +100,7 @@ function Invitation({ productId, slug }: { productId: string; slug: string }) {
     };
   }, [productId]);
   if (state === 'loading') return null;
-  if (state === 'sent') return <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">Thank you. Your review will appear once it has been checked.</p>;
+  if (state === 'sent') return <Tell kind="success" title="Thank you. Your review will appear once it has been checked." />;
   if (state.state === 'sign_in') {
     return <p className="text-sm text-fg-muted"><Link href={`/login?callbackUrl=${encodeURIComponent(`/product/${slug}`)}`} className="font-semibold text-indigo-600 underline dark:text-indigo-400">Sign in</Link> to review this product if you have bought it.</p>;
   }
@@ -123,7 +123,7 @@ export function ProductReviews({ productId, slug, firstPage }: { productId: stri
   const [loadedCursor, setLoadedCursor] = useState<string | null | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!first.ok) return <p role="alert" className="text-sm text-fg-muted">{first.error}</p>;
+  if (!first.ok) return <Tell kind="error" title={first.error} />;
   const nextCursor = loadedCursor === undefined ? first.data.nextCursor : loadedCursor;
   const reviews = [...first.data.reviews, ...more];
   const showMore = async () => {
@@ -163,7 +163,7 @@ export function ProductReviews({ productId, slug, firstPage }: { productId: stri
           ))}
         </ul>
       )}
-      {failed ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">Could not load more reviews. Please try again.</p> : null}
+      {failed ? <Tell kind="error" title="Could not load more reviews. Please try again." /> : null}
       {nextCursor === null ? null : (
         <button type="button" onClick={() => void showMore()} disabled={loading} className="min-h-11 cursor-pointer rounded-lg border border-line-strong bg-surface-raised px-6 text-sm font-semibold text-fg-strong hover:bg-hover disabled:opacity-50">{loading ? 'Loading…' : 'Show more reviews'}</button>
       )}

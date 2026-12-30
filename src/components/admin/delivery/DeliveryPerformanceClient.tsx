@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useState } from 'react';
 import { deliveryPerformanceAction } from '@/server/domains/delivery/slot-actions';
 import { durationWords, rateTone, rateWords } from '@/lib/delivery-performance';
@@ -61,9 +62,9 @@ function Screen({ initial }: { initial: Report }) {
           {report.period.from} to {report.period.to}
         </h3>
         {empty ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             Nothing was delivered in these days.
-          </p>
+          </LiveRegion>
         ) : (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Delivered" value={String(t.delivered)} />
@@ -118,9 +119,9 @@ function Table({ label, head, rows, empty, note }: { label: string; head: string
     <section aria-label={label} className={`${cardClass} space-y-2`}>
       <h3 className="text-sm font-bold text-fg-strong">{label}</h3>
       {rows.length === 0 ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           {empty}
-        </p>
+        </LiveRegion>
       ) : (
         <ul className="divide-y divide-line text-sm" aria-label={label}>
           <li className={`hidden gap-2 py-1 text-xs font-semibold text-fg-muted sm:grid ${cols}`} aria-hidden="true">

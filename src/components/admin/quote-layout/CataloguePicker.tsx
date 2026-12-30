@@ -492,13 +492,7 @@ export function CataloguePicker({
                       </div>
                     </div>
                     {error && (
-                      <p
-                        id={errorId}
-                        role="alert"
-                        className="mt-2 text-xs font-semibold text-red-700"
-                      >
-                        {error}
-                      </p>
+                      <Tell kind="error" title={error} />
                     )}
                   </li>
                 );

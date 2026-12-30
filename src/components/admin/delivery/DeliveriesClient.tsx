@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useId, useState } from 'react';
@@ -65,9 +66,9 @@ export function DeliveriesClient() {
         </p>
       ) : null}
       {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
           {status !== null || query.trim() !== '' ? 'No delivery matches.' : 'No deliveries yet. Open an order that is to be delivered and make one.'}
-        </p>
+        </LiveRegion>
       ) : null}
 
       {list.rows.length === 0 ? null : (

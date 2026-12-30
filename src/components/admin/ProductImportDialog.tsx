@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import React, { useCallback, useEffect, useId, useRef, useState, useTransition } from 'react';
 import { AlertCircle, CheckCircle2, Download, FileUp, Loader2, RotateCw, X } from 'lucide-react';
@@ -461,13 +462,7 @@ function JobProgress({
         </p>
       ) : null}
       {job.status === 'failed' ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
-        >
-          The import stopped: {job.errorMessage ?? 'unknown error'}. Products already created are
-          kept; retrying continues from where it stopped.
-        </p>
+        <Tell kind="error" title={`The import stopped: ${job.errorMessage ?? 'unknown error'}. Products already created are kept; retrying continues from where it stopped.`} />
       ) : null}
       {isActive(job) ? (
         <p className="text-xs text-fg-muted">
@@ -522,8 +517,8 @@ function Problems({
 }) {
   const shown = problems.slice(0, 100);
   return (
-    <div
-      role="alert"
+    <LiveRegion as="div"
+      kind="alert"
       className="space-y-3 rounded-lg border border-red-300 bg-red-50 p-3 text-red-900"
     >
       <p className="text-sm font-semibold">
@@ -552,6 +547,6 @@ function Problems({
       >
         <Download className="h-4 w-4" aria-hidden="true" /> Download all problems (CSV)
       </button>
-    </div>
+    </LiveRegion>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
@@ -289,7 +290,7 @@ function Register({ first }: { first: First }) {
 
   const bulkResult =
     bulk.done === null ? undefined : (
-      <div role="status" className="text-sm">
+      <LiveRegion as="div" kind="status" className="text-sm">
         <p className="font-semibold text-fg-strong">
           {bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length}{' '}
           {bulk.done.results.length === 1 ? 'order' : 'orders'} {bulk.done.words}.
@@ -305,7 +306,7 @@ function Register({ first }: { first: First }) {
               ))}
           </ul>
         ) : null}
-      </div>
+      </LiveRegion>
     );
 
   return (
@@ -389,9 +390,7 @@ function Register({ first }: { first: First }) {
         ]}
       />
       {totalsFailed ? (
-        <p role="alert" className="text-sm text-red-700">
-          The figures above could not be worked out. The list below is not affected.
-        </p>
+        <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." />
       ) : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />

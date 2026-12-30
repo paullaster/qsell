@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import {
   createBinLayoutAction,
@@ -158,7 +159,7 @@ export function BinWizard({
       ) : null}
 
       {preview === null ? null : (
-        <div className="rounded-xl border border-line bg-surface-sunken p-3 text-sm" role="status">
+        <LiveRegion as="div" className="rounded-xl border border-line bg-surface-sunken p-3 text-sm" kind="status">
           <p className="font-semibold text-fg-strong">
             {String(preview.leaves)} bin{preview.leaves === 1 ? '' : 's'} in {String(preview.total)}{' '}
             place{preview.total === 1 ? '' : 's'}
@@ -170,7 +171,7 @@ export function BinWizard({
             {preview.sample.join('   ')}
             {preview.leaves > preview.sample.length ? '   …' : ''}
           </p>
-        </div>
+        </LiveRegion>
       )}
 
       <div className="flex flex-wrap gap-2">

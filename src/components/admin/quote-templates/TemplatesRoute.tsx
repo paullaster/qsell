@@ -83,12 +83,7 @@ export function TemplatesRoute({
         <Tell kind="error" title={error} />
       )}
       {notice !== null && (
-        <p
-          role="status"
-          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-        >
-          {notice}
-        </p>
+        <Tell kind="success" title={notice} />
       )}
       {kind === 'quote' ? (
         <AdminSalesQuoteTemplates {...shared} initialPage={firstQuotePage} />

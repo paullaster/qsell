@@ -19,6 +19,7 @@ import {
 import { type ReconciliationLog } from '@/types/index';
 import { runBatchReconciliationAction, resolveDiscrepancyAction } from '@/server/actions';
 import { useWhen } from '@/components/business-time';
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
 
 interface AdminReconciliationProps {
   reconciliationLogsPromise: Promise<ReconciliationLog[]>;
@@ -33,6 +34,7 @@ export function AdminReconciliation({
   const when = useWhen();
   const logs = use(reconciliationLogsPromise);
 
+  const feedback = useFeedback();
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const [batchResult, setBatchResult] = useState<any>(null);
   const [selectedLog, setSelectedLog] = useState<ReconciliationLog | null>(null);
@@ -53,7 +55,7 @@ export function AdminReconciliation({
       setBatchResult(res);
       onRefresh();
     } catch (err: any) {
-      alert(`Batch run failed: ${err.message}`);
+      feedback.notify({ kind: 'error', title: 'The batch could not be run', message: 'Nothing was changed. Try again.' });
     } finally {
       setIsRunningBatch(false);
     }
@@ -69,7 +71,7 @@ export function AdminReconciliation({
       setSelectedLog(null);
       onRefresh();
     } catch (err: any) {
-      alert(`Resolution error: ${err.message}`);
+      feedback.notify({ kind: 'error', title: 'The discrepancy could not be resolved', message: 'It is still open. Try again.' });
     } finally {
       setIsResolving(false);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use } from 'react';
 import type { vanSalesOverviewAction } from '@/server/domains/van-sales/actions';
@@ -23,11 +24,11 @@ export function VanSalesHomeClient({ firstPromise }: { firstPromise: ReturnType<
           {canSettings ? <Link href="/admin/settings/sales/van-sales" className="text-indigo-600 underline">Change these</Link> : null}
         </p>
       ) : (
-        <section role="status" className={`${cardClass} space-y-2`} data-testid="van-sales-off">
+        <LiveRegion as="section" kind="status" className={`${cardClass} space-y-2`} data-testid="van-sales-off">
           <h2 className="text-base font-bold text-fg-strong">Van sales is switched off</h2>
           <p className="text-sm text-fg-muted">Neither van selling nor pre-selling is on for this company, so reps cannot sell yet. You can still set up vans and reps now.</p>
           {canSettings ? <Link href="/admin/settings/sales/van-sales" className={primaryClass}>Switch it on in Settings</Link> : <p className="text-sm text-fg-muted">Ask an administrator to switch it on in Settings › Sales › Van sales.</p>}
-        </section>
+        </LiveRegion>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <section className={`${cardClass} space-y-3`} aria-label="Van days">

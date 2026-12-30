@@ -1,3 +1,4 @@
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import {
   COMPARE_LABELS,
@@ -108,12 +109,7 @@ export function BusinessOverviewView({
   return (
     <FilterBar filters={filtersFor(data, selectedBranchId)}>
       {meta.period.notice !== null && meta.period.notice !== '' ? (
-        <p
-          role="status"
-          className="rounded-lg border border-amber-700 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-        >
-          {meta.period.notice}
-        </p>
+        <Tell kind="warning" title={meta.period.notice} />
       ) : null}
 
       {meta.scope.kind === 'none' ? (

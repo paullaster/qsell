@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { QuoteContactsField } from './QuoteContactsField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -360,8 +361,8 @@ export function QuoteEditor({
           <Tell kind="error" title={error} />
         )}
         {notices.length > 0 && (
-          <div
-            role="status"
+          <LiveRegion as="div"
+            kind="status"
             aria-label="Changes made when this quote was opened"
             className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
           >
@@ -373,7 +374,7 @@ export function QuoteEditor({
                 </li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         )}
         {lineSwap.replaced !== null && (
           <ReplacedNotice
@@ -384,13 +385,13 @@ export function QuoteEditor({
           />
         )}
         {refreshNotes.length > 0 && (
-          <div role="status" aria-label="Products changed while this quote was open" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <LiveRegion as="div" kind="status" aria-label="Products changed while this quote was open" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <ul className="list-disc space-y-1 pl-5">
               {refreshNotes.map((n) => (
                 <li key={n.message}>{n.message}</li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         )}
         <LookupAutocomplete
           source="quote-templates"

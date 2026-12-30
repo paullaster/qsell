@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -282,9 +283,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
   } else {
     body = refused.length > 0 ? (
       <div className="space-y-4" data-testid="packages-refused">
-        <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
-          Something in your cart cannot be ordered as it is: {refused.join(' ')} Change or remove it below.
-        </p>
+        <Tell kind="warning" title={`Something in your cart cannot be ordered as it is: ${refused.join(' ')} Change or remove it below.`} />
         <PackageCartLines />
       </div>
     ) : (
@@ -308,12 +307,12 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
         </p>
       </header>
       {handoffMessage !== null ? (
-        <p
+        <LiveRegion as="p"
           className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg-muted"
-          role="status"
+          kind="status"
         >
           {handoffMessage}
-        </p>
+        </LiveRegion>
       ) : null}
       {body}
     </div>

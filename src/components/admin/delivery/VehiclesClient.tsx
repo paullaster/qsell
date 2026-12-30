@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import { createVehicleAction, setVehicleActiveAction, updateVehicleAction, vehiclesScreenAction } from '@/server/domains/delivery/vehicle-actions';
 import type { VehicleView } from '@/server/domains/delivery/vehicles';
@@ -45,9 +46,9 @@ function Body({ initial }: { initial: VehicleView[] }) {
       <section aria-label="Vehicles" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Your vehicles</h3>
         {list.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No vehicle yet. Add one above. A run can still be given a vehicle typed in, which limits nothing.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="Vehicle list">
           {list.map((v) => (

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
@@ -220,10 +221,7 @@ function Leads({ first }: { first: First }) {
         }
       />
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>Try again</button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       <BulkBar count={live.size} noun="lead" error={null} result={null} onClear={() => setTicked(new Set())}>
         {can.update ? (
@@ -385,12 +383,12 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (text:
         )}
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={takeThem} onChange={(e) => setTakeThem(e.target.checked)} /> I will follow these up</label>
         {report === null ? null : (
-          <section role="status" className="space-y-1 text-sm">
+          <LiveRegion as="section" kind="status" className="space-y-1 text-sm">
             <p>{String(report.added)} added{report.skipped.length === 0 ? '.' : `, ${String(report.skipped.length)} not taken:`}</p>
             <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5">
               {report.skipped.slice(0, 200).map((s) => <li key={s.line}>Line {s.line}: {s.error}</li>)}
             </ul>
-          </section>
+          </LiveRegion>
         )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primaryClass} disabled={busy || preview.rows.length + preview.problems.length === 0} onClick={() => void send()}>{busy ? 'Adding…' : 'Add the leads'}</button>

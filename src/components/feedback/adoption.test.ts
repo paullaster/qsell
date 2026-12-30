@@ -10,8 +10,10 @@ import pending from './adoption-pending.json';
  * file may not be added to it.
  */
 const ROOT = process.cwd();
-const FOUND = /role=(?:\{)?["'`](?:alert|status)["'`]|\bwindow\.(?:alert|confirm)\(|(?<![.\w])(?:alert|confirm)\(/;
-const EXEMPT = [`src${sep}components${sep}feedback${sep}`, `src${sep}components${sep}loading${sep}`, `src${sep}components${sep}ui${sep}FeedbackFocus`];
+// A bare alert( or confirm( is the browser's own only when it starts a statement or is the test of a condition; a screen's own
+// function called confirm (`void confirm()`, `async confirm(`) is not.
+const FOUND = /role=(?:\{)?["'`](?:alert|status)["'`]|\bwindow\.(?:alert|confirm)\(|^\s*alert\(|[!(=]\s*confirm\(/m;
+const EXEMPT = [`src${sep}components${sep}feedback${sep}`, `src${sep}components${sep}loading${sep}`, `src${sep}components${sep}ui${sep}FeedbackFocus`, `src${sep}lib${sep}feedback-focus`];
 
 function sources(dir: string): string[] {
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {

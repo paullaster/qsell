@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import {
@@ -116,9 +117,9 @@ export function QuantityStepper({
           <span className="pr-2 pl-1 text-xs text-fg-muted">{unitCode}</span>
         ) : null}
       </div>
-      <div role="status" aria-live="polite">
+      <LiveRegion as="div" kind="status" aria-live="polite">
         {note === null ? null : <p className="mt-1 text-xs text-amber-700">{note}</p>}
-      </div>
+      </LiveRegion>
     </div>
   );
 }

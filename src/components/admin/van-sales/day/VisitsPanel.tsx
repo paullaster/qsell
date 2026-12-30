@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { useWhen } from '@/components/business-time';
@@ -57,7 +58,7 @@ export function VisitsPanel({ screen, run, nextStopId }: { screen: DayScreen; ru
         </form>
       ) : null}
       {visits.length === 0 ? (
-        <p role="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No customer on this day.</p>
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No customer on this day.</LiveRegion>
       ) : (
         <ol className="space-y-2" aria-label="Visits in order">
           {visits.map((v, i) => <VisitRow key={v.id} visit={v} first={i === 0} last={i === visits.length - 1} screen={screen} may={may} mayRun={mayRun} run={run} showContact={v.id !== nextStopId} />)}

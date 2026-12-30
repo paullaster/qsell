@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -76,7 +77,7 @@ function Overview({ view }: { view: View }) {
     <div className="w-full space-y-4">
       <PageHeader title="Prequalification" actions={<Link href="/vendor" className={buttonClass}>Back</Link>} />
       <Message notice={notice} />
-      {view.notActive ? <p role="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">You can apply once your business profile is approved.</p> : null}
+      {view.notActive ? <LiveRegion as="p" kind="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">You can apply once your business profile is approved.</LiveRegion> : null}
       {!view.canApply && !view.notActive ? <p className="text-xs text-fg-muted">Only the owner or the sales person can apply.</p> : null}
       <BulkBar count={chosen.size} noun="category" onClear={() => setChosen(new Set())}>
         <button type="button" className={primaryClass} disabled={busy} onClick={() => void apply([...chosen])}>{applyLabel(busy, chosen.size)}</button>

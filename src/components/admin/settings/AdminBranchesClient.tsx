@@ -241,9 +241,7 @@ function BranchPin({ branch, may, busy, onSave, onClear }: { branch: BranchView;
             )}
           </div>
           {locating === null ? null : (
-            <p role="status" aria-live="polite" className="text-fg-muted sm:col-span-3">
-              {locating}
-            </p>
+            <Tell kind="info" title={locating} />
           )}
         </form>
       ) : null}

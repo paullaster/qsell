@@ -29,10 +29,10 @@ test.describe('CRM contacts and consent', () => {
       expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
     }
     await save.click();
-    await expect(resultIn(dialog, 'alert')).toContainText(/phone number or an email/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /phone number or an email/ })).toBeVisible({ timeout: 30_000 });
     await dialog.getByLabel('Phone or WhatsApp number').fill('12345');
     await save.click();
-    await expect(resultIn(dialog, 'alert')).toContainText(/phone number does not look right/);
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /phone number does not look right/ })).toBeVisible();
     await dialog.getByLabel('Phone or WhatsApp number').fill('0712 345 678');
     await save.click();
     await expect(page.getByRole('status').filter({ hasText: `Njeri ${tag} was added` })).toBeVisible({ timeout: 30_000 });
@@ -67,7 +67,7 @@ test.describe('CRM contacts and consent', () => {
     await pick(page, form.getByRole('combobox', { name: 'Channel' }), 'WhatsApp', 'WhatsApp');
     await pick(page, form.getByRole('combobox', { name: 'How they told us' }), 'in person', /in person/);
     await form.getByRole('button', { name: 'Record' }).click();
-    await expect(resultIn(form, 'alert')).toContainText(/Write down what the customer said/, { timeout: 30_000 });
+    await expect(resultIn(form, 'alert').filter({ hasText: /Write down what the customer said/ })).toBeVisible({ timeout: 30_000 });
     await form.getByLabel(/What they said/).fill('Said yes at the counter');
     await form.getByRole('button', { name: 'Record' }).click();
     await expect(consent.getByRole('list').first().getByRole('listitem').filter({ hasText: 'WhatsApp' })).toContainText('Agreed', { timeout: 30_000 });

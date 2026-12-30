@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
@@ -47,9 +48,9 @@ function Body({ first }: { first: RoutesPage }) {
       />
       <Message notice={notice} />
       {on ? null : (
-        <p role="status" className={`${cardClass} text-sm text-fg-muted`} data-testid="routes-off">
+        <LiveRegion as="p" kind="status" className={`${cardClass} text-sm text-fg-muted`} data-testid="routes-off">
           Neither van selling nor pre-selling is switched on, so routes cannot be added yet. Switch one on in Settings › Sales › Van sales.
-        </p>
+        </LiveRegion>
       )}
       {adding ? (
         <section className={`${cardClass} space-y-3`} aria-label="Add a route">
@@ -91,9 +92,9 @@ function Body({ first }: { first: RoutesPage }) {
         ))}
       </ul>
       {list.phase === 'idle' && list.rows.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
           {query === '' && status === 'active' ? 'No route yet. Add the first one, then put customers on it.' : 'No route matches that.'}
-        </p>
+        </LiveRegion>
       ) : null}
       {list.cursor !== null ? <button type="button" className={buttonClass} onClick={list.loadMore} disabled={list.phase === 'more'}>{list.phase === 'more' ? 'Loading…' : 'Show more'}</button> : null}
     </div>

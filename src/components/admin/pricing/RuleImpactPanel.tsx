@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useState } from 'react';
 import { impactOfRuleAction } from '@/server/domains/pricing/insights-actions';
 import type { RuleImpact } from '@/server/domains/pricing/insights-service';
@@ -38,7 +39,7 @@ export function RuleImpactPanel({ ruleId }: { ruleId: string }) {
       <Notice message={message} />
       {impact ? (
         impact.supported ? (
-          <div role="status" className="space-y-2">
+          <LiveRegion as="div" kind="status" className="space-y-2">
             <p className="text-sm text-fg-strong">
               It would have given away <strong>{money(impact.giveaway)}</strong>
               {impact.matched.net > 0
@@ -61,11 +62,11 @@ export function RuleImpactPanel({ ruleId }: { ruleId: string }) {
                 <li key={i}>{n}</li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         ) : (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             {impact.unsupportedReason}
-          </p>
+          </LiveRegion>
         )
       ) : null}
     </section>

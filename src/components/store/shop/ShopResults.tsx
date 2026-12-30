@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, PackageSearch } from 'lucide-react';
@@ -71,10 +73,10 @@ export function ShopResults({ pagePromise, query }: { pagePromise: Promise<Store
         ))}
       </ul>
       <div className="flex flex-col items-center gap-2">
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Showing {products.length} of {first.total}
-        </p>
-        {failed ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">Could not load more products. Please try again.</p> : null}
+        </LiveRegion>
+        {failed ? <Tell kind="error" title="Could not load more products. Please try again." /> : null}
         {nextCursor === null ? null : (
           <Link
             href={storefrontHref({ ...query, cursor: nextCursor })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useId, useMemo, useState } from 'react';
@@ -242,7 +243,7 @@ function Deliveries({ l, ctx, onClose, onSaved }: { l: ProcessingLine; ctx: Proc
           <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2" aria-label="Deliveries">
             {rows.map((d) => (
               <li key={d.rgnLineId} className={`grid grid-cols-[1fr_auto] items-end gap-3 rounded-lg border p-3 ${overFree(d) ? 'border-red-500/50' : 'border-line'}`}>
-                <span className="text-sm text-fg"><span className="font-semibold">{d.rgnNumber}</span> · delivery note {d.noteNo}<span className="block text-xs text-fg-muted">{d.receivedDate} · {figure(d.free)} {l.unit} free</span>{overFree(d) ? <span role="alert" className="block text-xs text-red-700">Only {figure(d.free)} of this delivery is free.</span> : null}</span>
+                <span className="text-sm text-fg"><span className="font-semibold">{d.rgnNumber}</span> · delivery note {d.noteNo}<span className="block text-xs text-fg-muted">{d.receivedDate} · {figure(d.free)} {l.unit} free</span>{overFree(d) ? <Tell kind="error" title={`Only ${figure(d.free)} of this delivery is free.`} /> : null}</span>
                 <div className="flex items-end gap-2">
                   <div className="w-32">
                     <label htmlFor={`${uid}-${d.rgnLineId}`} className="mb-1 block text-xs font-semibold text-fg">Quantity</label>
@@ -255,9 +256,9 @@ function Deliveries({ l, ctx, onClose, onSaved }: { l: ProcessingLine; ctx: Proc
           </ul>
         ) : null}
         {rows === null || rows.length === 0 ? null : (
-          <p className={`text-sm ${left < -1e-9 ? 'font-semibold text-red-700' : 'text-fg'}`} role="status">
+          <LiveRegion as="p" className={`text-sm ${left < -1e-9 ? 'font-semibold text-red-700' : 'text-fg'}`} kind="status">
             {left < -1e-9 ? `That is ${figure(String(-left))} more than the invoice charges for.` : `${figure(String(total))} of ${figure(l.quantity)} linked${left > 1e-9 ? `, ${figure(String(left))} still to link` : ', all of it'}.`}
-          </p>
+          </LiveRegion>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={primaryClass} disabled={busy || !ctx.linkable || rows === null || invalid} onClick={() => void save()}>{busy ? 'Saving…' : `Link ${figure(String(total))}`}</button>

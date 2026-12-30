@@ -20,6 +20,8 @@ async function main(): Promise<void> {
 
   const container = getContainer();
   const company = await container.companySettings.ensureSeeded();
+  // The taxpayer's number is called by the authority's own name on screen, and checked against its format.
+  await db.update(schema.companySettings).set({ taxAuthority: 'kra' }).where(eq(schema.companySettings.id, company.id));
   const quotes = new SalesQuoteService();
   if ((await quotes.listTemplates()).length > 0) {
     console.warn('e2e seed: already seeded');

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, Megaphone, Plus, Save, Trash2 } from 'lucide-react';
@@ -93,11 +94,11 @@ function ColourFields({ banner, number, onChange }: { banner: PromoBanner; numbe
               Use {readableTextOn(banner.background) === '#ffffff' ? 'white' : 'dark'} text
             </button>
           </div>
-          <p role="status" className={`text-xs ${readable ? 'text-emerald-700' : 'text-red-700'}`}>
+          <LiveRegion as="p" kind="status" className={`text-xs ${readable ? 'text-emerald-700' : 'text-red-700'}`}>
             {readable
               ? `The words can be read on this background (contrast ${ratio.toFixed(1)} to 1).`
               : `These words are too hard to read on this background (contrast ${ratio.toFixed(1)} to 1, at least ${String(MIN_BANNER_CONTRAST)} is needed). The shop will use ${text === '#ffffff' ? 'white' : 'dark'} text instead.`}
-          </p>
+          </LiveRegion>
         </>
       ) : null}
     </fieldset>
@@ -141,7 +142,7 @@ function PictureField({ banner, number, onChange }: { banner: PromoBanner; numbe
         )}
       </Field>
       <div aria-live="polite">
-        {busy ? <p role="status" className="text-xs text-indigo-600">Uploading the picture…</p> : null}
+        {busy ? <LiveRegion as="p" kind="status" className="text-xs text-indigo-600">Uploading the picture…</LiveRegion> : null}
         <Tell kind="error" title={problem} />
       </div>
       {banner.imageUrl === '' ? null : (

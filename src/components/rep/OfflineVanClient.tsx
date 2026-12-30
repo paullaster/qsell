@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -81,7 +82,7 @@ export function OfflineVanClient() {
     return () => window.removeEventListener('online', back);
   }, [send]);
 
-  if (kept === undefined) return <p role="status" className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted">Opening the day from the phone…</p>;
+  if (kept === undefined) return <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted">Opening the day from the phone…</LiveRegion>;
   if (kept === null) {
     return (
       <section className={cardClass} data-testid="van-not-ready" aria-label="Not ready">
@@ -155,9 +156,9 @@ export function OfflineVanClient() {
           {online && waiting > 0 ? <button type="button" className={`${primaryClass} min-h-11`} disabled={sending} onClick={() => void send()}>{sending ? 'Sending…' : 'Send now'}</button> : null}
           {online ? <Link href={`/rep/days/${dayId}`} className={`${buttonClass} min-h-11`}>Back to the app</Link> : null}
         </div>
-        {slip === null ? null : <p className="rounded-lg border border-line bg-surface p-3 text-sm text-fg-strong" data-testid="van-slip" role="status">{slip}</p>}
+        {slip === null ? null : <LiveRegion as="p" className="rounded-lg border border-line bg-surface p-3 text-sm text-fg-strong" data-testid="van-slip" kind="status">{slip}</LiveRegion>}
         {sentLines.length === 0 ? null : <ul className="space-y-1 text-sm text-fg-muted" data-testid="van-sent" aria-label="Sent">{sentLines.map((l) => <li key={l}>{l}</li>)}</ul>}
-        {attention.length === 0 ? null : <p className="text-sm text-amber-700" role="status">{attention.length} {attention.length === 1 ? 'thing needs' : 'things need'} a person at the office: {attention.map((e) => `${e.doc.deviceRef} (${e.reason ?? 'waiting'})`).join(', ')}</p>}
+        {attention.length === 0 ? null : <LiveRegion as="p" className="text-sm text-amber-700" kind="status">{attention.length} {attention.length === 1 ? 'thing needs' : 'things need'} a person at the office: {attention.map((e) => `${e.doc.deviceRef} (${e.reason ?? 'waiting'})`).join(', ')}</LiveRegion>}
         <Tell kind="error" title={problem} />
       </section>
       <ol className="space-y-3" aria-label="Visits in order">

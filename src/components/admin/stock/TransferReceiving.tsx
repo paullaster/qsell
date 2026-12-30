@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { arrivalSummaryAction, type TransferDetail } from '@/server/domains/stock/transfer-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -52,9 +53,9 @@ export function TransferReceiving({ t, busy, onRecord }: { t: TransferDetail; bu
             <span className="font-mono font-bold tabular-nums text-fg-strong">{units(summary.arriving)}</span> of {units(summary.units)} units counted as arriving
           </span>
           {summary.short > 0 ? (
-            <span role="status" className="font-medium text-amber-700">
+            <LiveRegion as="span" kind="status" className="font-medium text-amber-700">
               {summary.short.toLocaleString('en')} {summary.short === 1 ? 'product is' : 'products are'} short by {units(summary.shortUnits)} units
-            </span>
+            </LiveRegion>
           ) : (
             <span className="text-fg-muted">Everything on its way is counted as arriving</span>
           )}

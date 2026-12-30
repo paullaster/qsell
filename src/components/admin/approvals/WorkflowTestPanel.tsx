@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCurrencyNote } from '@/components/company-currency';
 import { useId, useMemo, useState } from 'react';
 import { simulateAction, type SimulationView } from '@/server/kernel/approvals/actions';
@@ -147,9 +148,7 @@ function StepOutcome({ step: s }: { step: SimulationView['workflows'][number]['s
   if (s.skipped) return <span className="text-fg-muted">skipped for this example</span>;
   if (has(s.problem)) {
     return (
-      <span role="alert" className="text-red-700">
-        would fail: {s.problem}
-      </span>
+      <Tell kind="error" title={`would fail: ${s.problem}`} />
     );
   }
   return <span>→ {orElse(s.approvers.join(' → '), 'nobody')}</span>;

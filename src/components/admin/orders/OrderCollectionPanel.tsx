@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useEffect, useId, useState } from 'react';
@@ -94,12 +95,12 @@ export function OrderCollectionPanel({ orderId, onChanged }: { orderId: string; 
       <div className="space-y-0.5 text-sm">
         <p className="font-semibold text-fg-strong">{view.branch.name}</p>
         {view.branch.address === '' ? null : <p className="text-xs text-fg-muted">{view.branch.address}</p>}
-        <p className="text-xs text-fg" role="status">
+        <LiveRegion as="p" className="text-xs text-fg" kind="status">
           {STATUS_WORDS[view.status]}
           {view.status === 'ready' && view.readyAt !== null ? ` since ${when(view.readyAt)}` : ''}
           {view.status === 'collected' && view.collectedAt !== null ? ` on ${when(view.collectedAt)}${view.collectedHow === 'id_check' ? ' after an ID check' : ' with the code'}` : ''}
           {open ? ` · ${String(view.attemptsLeft)} ${view.attemptsLeft === 1 ? 'try' : 'tries'} left on the code` : ''}
-        </p>
+        </LiveRegion>
       </div>
 
       {view.waitingDays !== null && view.waitingDays >= 1 ? (
@@ -126,9 +127,9 @@ export function OrderCollectionPanel({ orderId, onChanged }: { orderId: string; 
         <Tell kind="success" title={notice} />
       )}
       {fresh === null ? null : (
-        <p role="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
           New code for the customer: <span className="font-mono text-xl font-bold tracking-widest text-fg-strong">{fresh}</span>
-        </p>
+        </LiveRegion>
       )}
 
       {open ? (

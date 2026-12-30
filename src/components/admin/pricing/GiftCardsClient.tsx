@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { has } from '@/lib/values';
 import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -175,7 +176,7 @@ export function GiftCardsClient({
       <Notice message={message} />
 
       {made ? (
-        <section aria-label="Issued cards" role="status" className={`${cardClass} space-y-2`}>
+        <LiveRegion as="section" aria-label="Issued cards" kind="status" className={`${cardClass} space-y-2`}>
           <p className="text-sm font-semibold text-fg-strong">
             {made.length} card{made.length === 1 ? '' : 's'} issued. Keep these codes safe: anyone
             with a code can spend the card.
@@ -199,7 +200,7 @@ export function GiftCardsClient({
               Done
             </button>
           </div>
-        </section>
+        </LiveRegion>
       ) : null}
 
       {issuing ? (

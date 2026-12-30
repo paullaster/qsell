@@ -45,7 +45,7 @@ test.describe('the address follows the place chosen at checkout', () => {
       await expect(street).toBeVisible();
       await expect(street).not.toHaveValue(savedStreet);
       await expect(resultIn(section, 'status').filter({ hasText: 'Delivery from' })).toBeVisible({ timeout: 30_000 });
-      await expect(resultIn(section, 'status').filter({ hasText: 'within about 2.4 km' })).toContainText('Drag the pin to your door');
+      await expect(resultIn(section, 'status').filter({ hasText: 'within about 2.4 km' }).filter({ hasText: 'Drag the pin to your door' })).toBeVisible();
       // The built-in map cannot name a street: the shopper is told so and asked to write it, and no "use this address" is offered.
       await expect(resultIn(section, 'status').filter({ hasText: 'cannot look up street names' })).toBeVisible();
       await expect(section.getByRole('button', { name: 'Use this address' })).toHaveCount(0);
@@ -65,7 +65,7 @@ test.describe('the address follows the place chosen at checkout', () => {
       await street.fill('');
       await page.getByLabel(/number to pay from$/).fill('0733 555 666');
       await page.getByRole('button', { name: /^Pay / }).click();
-      await expect(resultIn(page.locator('form'), 'alert').first()).toContainText('Write the street or building next to your pin');
+      await expect(resultIn(page.locator('form'), 'alert').first().filter({ hasText: 'Write the street or building next to your pin' })).toBeVisible();
       await noInnerHorizontalScroll(page);
       await noHorizontalScroll(page);
 

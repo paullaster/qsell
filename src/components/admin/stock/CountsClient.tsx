@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
@@ -48,9 +49,9 @@ function CountsView({ first, may, schedule }: { first: FirstPage; may: boolean; 
       />
       {may && first.data.ledgerOn ? <CountSchedulesPanel manage={schedule} /> : null}
       {first.data.ledgerOn ? null : (
-        <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
           Counts work on the new stock ledger, which is not switched on for this company yet. Existing counts can still be read.
-        </p>
+        </LiveRegion>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,20rem)_minmax(0,18rem)] sm:items-end">
         <div>

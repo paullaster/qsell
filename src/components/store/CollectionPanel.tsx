@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { KeyRound, MapPin, Phone, RefreshCw } from 'lucide-react';
 import type { CollectionState } from '@/components/store/useCollection';
@@ -51,9 +52,9 @@ export function CollectionPanel({ state, onRefresh }: { state: CollectionState; 
           </p>
         </div>
       )}
-      <p role="status" className="text-sm text-fg">
+      <LiveRegion as="p" kind="status" className="text-sm text-fg">
         {STATUS_WORDS[view.status] ?? ''}
-      </p>
+      </LiveRegion>
       <button type="button" onClick={onRefresh} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-surface-raised px-4 text-sm font-semibold text-fg-strong hover:bg-hover">
         <RefreshCw className="h-4 w-4" aria-hidden="true" />
         Check again

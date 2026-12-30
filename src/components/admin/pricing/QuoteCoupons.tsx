@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState } from 'react';
 import { previewQuoteDiscountsAction } from '@/server/domains/pricing/discount-actions';
 import type { QuoteInput } from '@/server/domains/quotes/service';
@@ -86,9 +87,7 @@ export function QuoteCoupons({
       />
       <div aria-live="polite" className="text-xs">
         {preview?.couponProblems.map((p) => (
-          <p key={p.code} role="alert" className="text-red-700">
-            Coupon {p.code}: {p.reason} The quote cannot be saved with it.
-          </p>
+          <Tell kind="error" title={`Coupon ${p.code}: ${p.reason} The quote cannot be saved with it.`} key={p.code} />
         ))}
         {preview?.applied.map((a) => (
           <p key={a.code} className="text-emerald-700">

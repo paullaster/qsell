@@ -110,7 +110,7 @@ test.describe('a vendor completes its profile', () => {
     const first = page.locator('[data-row]').filter({ has: page.getByText('Not uploaded') }).first();
     await expect(first).toBeVisible({ timeout: 60_000 });
     const wrong = await upload(first, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
-    await expect(resultIn(wrong, 'alert')).toContainText(/PDF|JPEG/);
+    await expect(resultIn(wrong, 'alert').filter({ hasText: /PDF|JPEG/ })).toBeVisible();
     await expect(wrong.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
     await wrong.getByRole('button', { name: 'Cancel' }).click();
     // Every required document, one of them without an expiry date first.

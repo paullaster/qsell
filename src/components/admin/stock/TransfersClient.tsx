@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useWhen, useDate } from '@/components/business-time';
 import Link from 'next/link';
@@ -168,9 +169,9 @@ function TransfersView({ first, may }: { first: FirstPage; may: boolean }) {
         }
       />
       {first.data.ledgerOn ? null : (
-        <p role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
           Transfers work on the new stock ledger, which is not switched on for this company yet. Existing transfers can still be read.
-        </p>
+        </LiveRegion>
       )}
 
       <FigureTiles
@@ -197,9 +198,7 @@ function TransfersView({ first, may }: { first: FirstPage; may: boolean }) {
         ]}
       />
       {totalsFailed ? (
-        <p role="alert" className="text-sm text-red-700">
-          The figures above could not be worked out. The list below is not affected.
-        </p>
+        <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." />
       ) : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />

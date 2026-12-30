@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
@@ -70,7 +71,7 @@ function SectionView({ form }: { form: Form }) {
     <div className="w-full space-y-5">
       <PageHeader title={form.label} actions={<Link href="/vendor/profile" className={buttonClass}>Back to my profile</Link>} />
       {form.note === null ? null : <p role="note" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg"><span className="font-semibold">We asked you to fix:</span> {form.note}</p>}
-      {form.readOnlyBecause === null ? null : <p role="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">{form.readOnlyBecause}</p>}
+      {form.readOnlyBecause === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">{form.readOnlyBecause}</LiveRegion>}
       {section === 'profile' ? <ProfileSection form={form} /> : null}
       {section === 'business' ? <BusinessSection form={form} /> : null}
       {section === 'financial' ? <FinancialSection form={form} /> : null}
@@ -449,7 +450,7 @@ function ContactsSection({ form }: { form: Form }) {
             <header className="border-b border-line p-4"><h2 className="font-semibold text-fg-strong">{editing === null ? 'Add a contact' : 'Edit contact'}</h2></header>
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate className="space-y-4 p-4" aria-label="Contact person">
               <Message notice={notice} />
-              {err(problems, 'contacts') === undefined ? null : <p role="alert" className="text-sm text-red-600">{err(problems, 'contacts')}</p>}
+              {err(problems, 'contacts') === undefined ? null : <LiveRegion as="p" kind="alert" className="text-sm text-red-600">{err(problems, 'contacts')}</LiveRegion>}
               {(() => {
                 const at = String(editing ?? list.length);
                 return (

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { searchCustomersAction } from '@/server/domains/pricing/actions';
 import { simulateDiscountsAction } from '@/server/domains/pricing/discount-actions';
@@ -240,11 +242,9 @@ export function DiscountSimulator({
       <Notice message={message} />
 
       {result ? (
-        <div role="status" className="space-y-3 text-sm">
+        <LiveRegion as="div" kind="status" className="space-y-3 text-sm">
           {result.couponProblems.map((p) => (
-            <p key={p.code} role="alert" className="text-red-700">
-              Coupon {p.code}: {p.reason}
-            </p>
+            <Tell kind="error" title={`Coupon ${p.code}: ${p.reason}`} key={p.code} />
           ))}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-left text-xs">
@@ -328,7 +328,7 @@ export function DiscountSimulator({
             Total {money(result.totalBefore)} before, {money(result.totalAfter)} after:{' '}
             {result.totalDiscount > 0 ? `${money(result.totalDiscount)} off.` : 'no discount.'}
           </p>
-        </div>
+        </LiveRegion>
       ) : null}
     </section>
   );

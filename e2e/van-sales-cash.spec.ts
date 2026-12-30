@@ -115,7 +115,7 @@ test.describe('van sales: cash on the van', () => {
     const form = page.getByRole('form', { name: 'Take cash off the van' });
     await form.getByLabel('Cash taken off the van').fill('5000');
     await form.getByRole('button', { name: 'Take it off the van' }).click();
-    await expect(resultIn(form, 'alert')).toContainText('cannot take off more', { timeout: 30_000 });
+    await expect(resultIn(form, 'alert').filter({ hasText: 'cannot take off more' })).toBeVisible({ timeout: 30_000 });
     await form.getByLabel('Cash taken off the van').fill('600');
     await form.getByRole('button', { name: 'A bank run' }).click();
     await form.getByLabel('Note on the cash drop').fill('Banked at the branch');

@@ -11,7 +11,7 @@ test.describe('what is owed in other currencies', () => {
     await expect(section).toBeVisible({ timeout: 60_000 });
     await expect(section.getByText(/carried at the rate of the day they were booked/)).toBeVisible();
     await clickUntilVisible(section.getByRole('button', { name: 'Revalue at today’s rate' }), resultIn(section, 'alert'));
-    await expect(resultIn(section, 'alert')).toContainText(/Nothing is owed to vendors in another currency|already revalued|worth what the books carry/);
+    await expect(resultIn(section, 'alert').filter({ hasText: /Nothing is owed to vendors in another currency|already revalued|worth what the books carry/ })).toBeVisible();
     await noHorizontalScroll(page);
   });
 });

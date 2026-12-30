@@ -76,7 +76,7 @@ function FieldBody({ kind, entityId, loaded, reload }: { kind: PostingGroupKindN
           {planned.map((r) => <li key={r.id}>From {r.effectiveFrom}: {r.groupName}{r.waiting === null ? '' : `. Waiting: ${r.waiting}`}</li>)}
         </ul>
       )}
-      {saved === null ? null : <p className="text-sm text-fg-muted" role="status">{saved}</p>}
+      {saved === null ? null : <Tell kind="info" title={saved} />}
       {open ? (
         <form className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={`Change the ${words.one}'s posting group`}>
           <ChoicePicker label="New group" source={SOURCE[kind]} choice={group} onChoice={setGroup} placeholder="The default group" />

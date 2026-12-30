@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { velocityApplyAction, velocityPreviewAction } from '@/server/domains/stock/bin-actions';
 import { Field, Message, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -48,10 +49,10 @@ export function VelocityCard() {
         <button type="button" className={buttonClass} disabled={busy} onClick={() => void look()}>See what it would give</button>
       </div>
       {preview === null ? null : (
-        <div className="space-y-2" role="status">
+        <LiveRegion as="div" className="space-y-2" kind="status">
           <p className="text-sm text-fg">Since {preview.since}: {String(preview.a)} fast (A), {String(preview.b)} steady (B), {String(preview.c)} slow (C), of {String(preview.products)} products.</p>
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void apply()}>Set the sales speeds</button>
-        </div>
+        </LiveRegion>
       )}
     </section>
   );

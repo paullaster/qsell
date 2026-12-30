@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, type ReactNode } from 'react';
 import type { TrackedOrder } from '@/lib/tracking-view';
 import { TrackingView } from './TrackingView';
@@ -9,9 +10,7 @@ export function TrackingLoader({ order, heading, token }: { order: Promise<Track
   const found = use(order);
   if (found === null) {
     return (
-      <p role="alert" className="rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg">
-        This order could not be found.
-      </p>
+      <Tell kind="error" title="This order could not be found." />
     );
   }
   return <TrackingView order={found} heading={heading} token={token} />;

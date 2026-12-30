@@ -315,9 +315,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
           </button>
         </div>
         {linkError !== null ? (
-          <p id={`${uid}-link-error`} role="alert" className="mt-1 text-[11px] text-red-700">
-            {linkError}
-          </p>
+          <Tell kind="error" title={linkError} />
         ) : null}
       </div>
 
@@ -343,9 +341,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
                 )}
               </div>
               {entry.error !== null ? (
-                <p role="alert" className="mt-1 text-red-700">
-                  {entry.error}
-                </p>
+                <Tell kind="error" title={entry.error} />
               ) : (
                 <div
                   role="progressbar"

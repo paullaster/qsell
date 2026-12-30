@@ -38,7 +38,7 @@ test.describe('van sales settings', () => {
     const near = form.getByLabel(/How near counts as at the customer/);
     await expect(near).toBeVisible();
     await near.fill('5');
-    await expect(resultIn(form, 'alert')).toContainText('whole metres from 20 to 5000');
+    await expect(resultIn(form, 'alert').filter({ hasText: 'whole metres from 20 to 5000' })).toBeVisible();
     await expect(save).toBeDisabled();
     await near.fill('150');
     await expect(resultIn(form, 'alert')).toHaveCount(0);

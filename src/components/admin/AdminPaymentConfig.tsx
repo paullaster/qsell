@@ -16,6 +16,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { type PaymentGatewayConfig } from '@/types/index';
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
 import { updateGatewayConfigAction } from '@/server/actions';
 
 interface AdminPaymentConfigProps {
@@ -29,6 +30,7 @@ export function AdminPaymentConfig({ gatewaysPromise, onRefresh }: AdminPaymentC
   const [editingGateway, setEditingGateway] = useState<PaymentGatewayConfig | null>(null);
   const [showSecrets, setShowSecrets] = useState<Record<string, boolean>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const feedback = useFeedback();
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const toggleSecret = (field: string) => {
@@ -40,7 +42,7 @@ export function AdminPaymentConfig({ gatewaysPromise, onRefresh }: AdminPaymentC
       await updateGatewayConfigAction(gateway.id, { isEnabled: !gateway.isEnabled });
       onRefresh();
     } catch (err: any) {
-      alert(`Update error: ${err.message}`);
+      feedback.notify({ kind: 'error', title: 'The gateway could not be updated', message: 'Nothing was changed. Try again.' });
     }
   };
 
@@ -56,7 +58,7 @@ export function AdminPaymentConfig({ gatewaysPromise, onRefresh }: AdminPaymentC
       onRefresh();
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err: any) {
-      alert(`Save error: ${err.message}`);
+      feedback.notify({ kind: 'error', title: `${editingGateway.name} could not be saved`, message: 'Your changes are still here. Try again.' });
     } finally {
       setIsSaving(false);
     }

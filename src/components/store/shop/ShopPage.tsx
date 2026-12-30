@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense, use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -44,9 +45,9 @@ function Toolbar({ query, pagePromise }: { query: StorefrontQuery; pagePromise: 
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           {page.total} {page.total === 1 ? 'product' : 'products'}
-        </p>
+        </LiveRegion>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-fg">
             <input type="checkbox" checked={query.inStock} onChange={(event) => go({ inStock: event.target.checked })} className="h-5 w-5 rounded border-line accent-indigo-600" />

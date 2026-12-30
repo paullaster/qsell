@@ -193,9 +193,7 @@ export function OrderReturnPanel({ orderId, onDone }: { orderId: string; onDone?
             </div>
           </div>
           {over === undefined ? null : (
-            <p role="alert" className="text-sm text-red-700">
-              {over.line.description}: at most {over.line.remaining} can come back.
-            </p>
+            <Tell kind="error" title={`${over.line.description}: at most ${over.line.remaining} can come back.`} />
           )}
           <div className="flex flex-wrap gap-2">
             <button

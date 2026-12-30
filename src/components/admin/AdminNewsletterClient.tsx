@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { Download } from 'lucide-react';
@@ -108,7 +109,7 @@ export function AdminNewsletterClient() {
           )}
         </div>
       </section>
-      {totals === null ? null : <p role="status" className="text-sm text-fg-muted">{totals.subscribed} subscribed · {totals.pending} waiting to confirm · {totals.unsubscribed} unsubscribed</p>}
+      {totals === null ? null : <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{totals.subscribed} subscribed · {totals.pending} waiting to confirm · {totals.unsubscribed} unsubscribed</LiveRegion>}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <SegmentedChoice label="Show" value={status} options={OPTIONS} onChange={setStatus} />
         <div className="w-full sm:w-72">

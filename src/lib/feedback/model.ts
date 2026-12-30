@@ -27,6 +27,8 @@ export interface FeedbackInput {
   modal?: boolean;
   /** Runs when the message goes without one of its buttons being chosen (closed, expired or Escape). */
   onDismiss?: () => void;
+  /** Lets a browser test find this message by name. */
+  testId?: string;
 }
 
 export interface FeedbackItem extends FeedbackInput {

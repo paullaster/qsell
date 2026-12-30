@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -159,9 +160,9 @@ export function TransferLines({ id, editable, from, to, moved = false, receiving
             <span className="font-mono font-bold tabular-nums text-fg-strong">{Number(summary.units).toLocaleString('en')}</span> {Number(summary.units) === 1 ? 'unit' : 'units'} in all
           </span>
           {summary.short > 0 ? (
-            <span role="status" className="font-medium text-red-700">
+            <LiveRegion as="span" kind="status" className="font-medium text-red-700">
               {summary.short.toLocaleString('en')} {summary.short === 1 ? 'product asks' : 'products ask'} for more than {from.label} has free
-            </span>
+            </LiveRegion>
           ) : (
             <span className="text-fg-muted">Everything asked for is free at {from.label}</span>
           )}
