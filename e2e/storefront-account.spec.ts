@@ -85,7 +85,7 @@ test.describe('a shopper’s account', () => {
       await expect(page.getByLabel('Name this address')).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Save address' }).click();
-    await expect(page.locator('p[role="alert"]')).toContainText('Name this address');
+    await expect(resultIn(page, 'alert').filter({ hasText: 'Name this address' })).toBeVisible();
     const fill = async (label: string, value: string) =>
       await page.getByLabel(label, { exact: true }).fill(value);
     await fill('Name this address', 'Home');

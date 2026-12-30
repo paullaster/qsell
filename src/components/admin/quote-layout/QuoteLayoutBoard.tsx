@@ -1,7 +1,6 @@
 'use client';
 
 import { LiveRegion } from '@/components/feedback/LiveRegion';
-import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState } from 'react';
 import {
   ClipboardPaste,
@@ -782,7 +781,7 @@ export function QuoteLayoutBoard<L extends Placed, S extends BoardSection>({
         );
       })}
 
-      <Tell kind="info" title={said} />
+      <LiveRegion kind="status" className="sr-only">{said}</LiveRegion>
     </div>
   );
 }

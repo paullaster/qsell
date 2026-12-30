@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -39,6 +40,6 @@ test.describe('a payment found on the bank statement', () => {
     await page.getByRole('button', { name: /^Matched \(/ }).dispatchEvent('click');
     const done = page.getByRole('listitem').filter({ hasText: seeded.description ?? '' }).first();
     await expect(done).toBeVisible({ timeout: 60_000 });
-    await expect(done.getByText(/Matched to/)).toBeVisible();
+    await expect(saidIn(done, /Matched to/)).toBeVisible();
   });
 });

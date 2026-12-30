@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Plus, Search, ShoppingCart, X } from 'lucide-react';
@@ -560,7 +561,7 @@ export function CataloguePicker({
             </button>
           </div>
         </footer>
-        <Tell kind="success" title={said} />
+        <LiveRegion kind="status" className="sr-only">{said}</LiveRegion>
       </section>
     </div>
   );

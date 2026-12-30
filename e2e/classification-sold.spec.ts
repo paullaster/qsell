@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { attemptTag } from './support/vendors';
@@ -19,7 +20,7 @@ test.describe('whether a classification is sold to customers', () => {
     await form.getByPlaceholder('Optional').fill(String(100_000 + (Date.now() % 800_000)));
     // Named for what it does everywhere products are sold, not for the web shop alone.
     await expect(form.getByLabel('Sold to customers')).toBeChecked();
-    await expect(form.getByText(/the web shop, quotes, orders and the invoices made from them/)).toBeVisible();
+    await expect(saidIn(form, /the web shop, quotes, orders and the invoices made from them/)).toBeVisible();
     await expect(form.getByText(/raw material/i)).toHaveCount(0);
     await form.getByRole('button', { name: 'Create', exact: true }).click();
     const row = page.getByRole('row').filter({ hasText: name });

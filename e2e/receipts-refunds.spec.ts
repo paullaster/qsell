@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, open } from './support/page';
@@ -136,7 +137,7 @@ test.describe('receipts', () => {
     await expect(card.getByRole('combobox', { name: 'A cheque counts' })).toHaveValue(/clears/);
     await noHorizontalScroll(page);
     await card.getByRole('button', { name: 'Re-check all orders' }).click();
-    await expect(card.getByText(/^Checked \d+ invoices?; \d+ orders? (was|were) updated\./)).toBeVisible({ timeout: 60_000 });
+    await expect(saidIn(card, /^Checked \d+ invoices?; \d+ orders? (was|were) updated\./)).toBeVisible({ timeout: 60_000 });
   });
 
   test('a draft is cancelled with a reason picked from the list', async ({ page }) => {

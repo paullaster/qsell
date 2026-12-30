@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -22,7 +23,7 @@ test.describe('CRM WhatsApp', () => {
     await form.getByLabel('Phone number id').fill('110000000000001');
     await form.getByRole('button', { name: 'Save the connection' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The WhatsApp connection was saved' })).toBeVisible({ timeout: 30_000 });
-    await expect(panel.getByText(/Give Meta this token/)).toBeVisible();
+    await expect(saidIn(panel, /Give Meta this token/)).toBeVisible();
     // Neither secret is on the page once saved, and the form says they are kept.
     expect(await page.content()).not.toContain(TOKEN);
     await page.reload();

@@ -36,7 +36,9 @@ export async function openShiftOnNewTill(page: Page, testInfo: TestInfo, tag: st
   if (await left.isVisible()) await closeShiftRight(page);
   await expect(open).toBeVisible({ timeout: 60_000 });
   await pick(page, open.getByRole('combobox', { name: /Till/ }), tillName);
-  await open.getByLabel('How many 1000 shilling notes').fill('5');
+  // The notes and coins are whatever the company's currency has, so the float is typed as a kind and how many there are.
+  await open.getByLabel('Note or coin').fill('1000');
+  await open.getByLabel('How many').fill('5');
   await open.getByRole('button', { name: 'Open shift' }).click();
   await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
   return tillName;

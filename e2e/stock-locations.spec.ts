@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -32,7 +33,7 @@ test.describe('the places stock is held', () => {
     await expect(form).toBeVisible();
     await form.getByLabel('Name').fill('Nameless code');
     await form.getByRole('button', { name: 'Add location' }).click();
-    await expect(form.locator('p[role="alert"]')).toContainText(/code is 1 to 20/i, { timeout: 30_000 });
+    await expect(resultIn(form, 'alert').filter({ hasText: /code is 1 to 20/i })).toBeVisible({ timeout: 30_000 });
 
     // A good one is added and shows what was chosen.
     await form.getByLabel('Code').fill(code);
@@ -58,7 +59,7 @@ test.describe('the places stock is held', () => {
     await again.getByLabel('Code').fill(code.toLowerCase());
     await again.getByLabel('Name').fill('Copy');
     await again.getByRole('button', { name: 'Add location' }).click();
-    await expect(again.locator('p[role="alert"]')).toContainText(/already exists/, { timeout: 30_000 });
+    await expect(resultIn(again, 'alert').filter({ hasText: /already exists/ })).toBeVisible({ timeout: 30_000 });
     await again.getByRole('button', { name: 'Cancel' }).click();
 
     // Change it.

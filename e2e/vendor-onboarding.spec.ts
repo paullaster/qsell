@@ -182,7 +182,7 @@ test.describe('staff review a vendor', () => {
     // Approving before the documents are checked is not offered: the window lists what is outstanding.
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     const approving = page.getByRole('dialog', { name: 'Approve this vendor' });
-    await expect(approving.getByText(/Required documents: 0 of \d+ marked valid/)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(approving, /Required documents: 0 of \d+ marked valid/)).toBeVisible({ timeout: 30_000 });
     await expect(approving.getByRole('button', { name: 'Approve this vendor' })).toBeDisabled();
     await approving.getByRole('button', { name: 'Not yet' }).click();
 

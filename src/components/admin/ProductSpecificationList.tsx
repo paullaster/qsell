@@ -1,6 +1,6 @@
 'use client';
 
-import { Tell } from '@/components/feedback/Tell';
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import type { ProductSpecification } from '@/types/index';
@@ -66,7 +66,7 @@ export function ProductSpecificationList({
 
   return (
     <>
-      <Tell kind="info" title={announcement} />
+      <LiveRegion kind="status" className="sr-only">{announcement}</LiveRegion>
       <ul className="space-y-2" aria-label="Specifications, in the order shoppers see them">
         {specifications.map((spec, idx) => (
           <li

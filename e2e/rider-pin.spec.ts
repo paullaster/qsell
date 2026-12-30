@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { riderTool } from './support/rider-fixtures';
 
@@ -98,7 +98,7 @@ test.describe('rider sign-in with a phone number and PIN', () => {
     const again = page.getByRole('list').getByRole('listitem').filter({ hasText: name }).first().getByRole('region', { name: `PIN for ${name}` });
     await expect(again).toContainText('Shut out for', { timeout: 30_000 });
     await again.getByRole('button', { name: 'Let them try again' }).click();
-    await expect(again).toContainText(`${name} can try again now.`, { timeout: 30_000 });
+    await expect(saidIn(page, `${name} can try again now.`)).toBeVisible({ timeout: 30_000 });
     await signIn(phone, number, '907351');
     await expect(phone).toHaveURL(/\/rider$/, { timeout: 60_000 });
     await phone.context().close();

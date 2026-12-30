@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 const APP = join(process.cwd(), 'app');
 const EXEMPT: Record<string, string> = {
   'app/(store)/': 'the public shop answers 404 and redirects with the right status, which streaming a skeleton would turn into 200',
+  'app/quote/': 'an unknown quote link must answer 404, which streaming a skeleton would turn into 200',
   'app/@modal/': 'modals open over a page that already has its skeleton',
 };
 

@@ -12,7 +12,7 @@ test.describe('vendor reports', () => {
     await noHorizontalScroll(page);
 
     const panel = page.getByRole('tabpanel', { name: 'Commitments' });
-    await expect(panel.getByText(/Open orders: ordered/)).toBeVisible({ timeout: 60_000 });
+    await expect(saidIn(panel, /Open orders: ordered/)).toBeVisible({ timeout: 60_000 });
     await noInnerHorizontalScroll(page);
 
     await page.getByRole('tab', { name: 'Performance' }).dispatchEvent('click');
@@ -25,7 +25,7 @@ test.describe('vendor reports', () => {
 
     await page.getByRole('tab', { name: 'Purchases' }).dispatchEvent('click');
     const purchases = page.getByRole('tabpanel', { name: 'Purchases' });
-    await expect(purchases.getByText(/compared with/)).toBeVisible({ timeout: 60_000 });
+    await expect(saidIn(purchases, /compared with/)).toBeVisible({ timeout: 60_000 });
     await expect(purchases.getByTestId('purchase-figures')).toContainText('Net purchases');
     await expect(purchases.getByTestId('purchase-figures')).toContainText('Gross purchases');
 

@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -32,7 +33,7 @@ test.describe('posting groups', () => {
     await again.getByLabel('Code').fill(code);
     await again.getByLabel('Name').fill('Same code again');
     await again.getByRole('button', { name: 'Save' }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText('already a group');
+    await expect(resultIn(page, 'alert').filter({ hasText: 'already a group' })).toBeVisible();
     await noHorizontalScroll(page);
   });
 });
