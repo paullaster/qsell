@@ -58,13 +58,13 @@ test.describe('M-Pesa paid straight to the till', () => {
     await expect(page.getByTestId('received-item').filter({ hasText: payer })).toHaveCount(0);
     await page.getByTestId('mpesa-code').fill(` ${made.code.toLowerCase()} `);
     await page.getByTestId('mpesa-check').click();
-    await expect(page.getByTestId('mpesa-note')).toContainText('already used', { timeout: 30_000 });
+    await expect(page.getByTestId('mpesa-note').filter({ hasText: 'already used' })).toBeVisible({ timeout: 30_000 });
 
     // A code of a payment for another amount is refused too.
     const other = receivedTool('pay', (total + 7).toFixed(2), `Other ${tag}`);
     await page.getByTestId('mpesa-code').fill(other.code);
     await page.getByTestId('mpesa-check').click();
-    await expect(page.getByTestId('mpesa-note')).toContainText('different amount', { timeout: 30_000 });
+    await expect(page.getByTestId('mpesa-note').filter({ hasText: 'different amount' })).toBeVisible({ timeout: 30_000 });
     expect(receivedTool('state', other.code)).toMatchObject({ state: 'verified', consumedType: '' });
 
     await page.getByTestId('pay-method').filter({ hasText: 'E2E Cash' }).click();

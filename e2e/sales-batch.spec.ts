@@ -66,6 +66,6 @@ test.describe('a sales line that asks for a batch', () => {
       await page.getByRole('option', { name: new RegExp(item.early) }).click({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
     await second.getByRole('button', { name: 'Place order' }).click();
-    await expect(page.getByTestId('order-problem')).toContainText(`Batch ${item.early} has 5 that can be sold, and 9 was asked for`, { timeout: 60_000 });
+    await expect(page.getByTestId('order-problem').filter({ hasText: `Batch ${item.early} has 5 that can be sold, and 9 was asked for` })).toBeVisible({ timeout: 60_000 });
   });
 });

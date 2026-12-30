@@ -13,6 +13,8 @@ test.describe('approvals inbox and my requests', () => {
     // The next page comes from the server, and the button goes when nothing is left.
     await clickUntilVisible(page.getByRole('button', { name: 'Show more requests' }), list.getByRole('listitem').nth(26));
     await expect(list.getByRole('listitem')).toHaveCount(27);
+    // Nobody has decided these yet, so the sender may take them back.
+    await expect(list.getByRole('button', { name: 'Recall' }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show more requests' })).toHaveCount(0);
 
     // Text is searched in the database, not in the page.
@@ -36,13 +38,13 @@ test.describe('approvals inbox and my requests', () => {
     await expect(card).toContainText(/KES\s*8\b/, { timeout: 30_000 });
     // One click: a second would close the review again. (The screen is wired up by now: `open` waited for it.)
     await card.getByRole('button', { name: 'Review' }).click();
-    await expect(page.getByText('Why this needs approval')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('The document', { exact: true })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText('Approval steps')).toBeVisible();
     await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 
-  test('my requests show a page and narrow by status on the server', async ({ page }) => {
+  test('my requests show a page, narrow by status on the server and offer recalling', async ({ page }) => {
     await open(page, '/admin/approvals/requests', 'My requests');
     await noNativeSelect(page);
     const list = page.getByRole('list', { name: 'Your requests' });
