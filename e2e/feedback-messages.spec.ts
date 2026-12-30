@@ -21,7 +21,7 @@ test.describe('a result is told by the feedback system', () => {
     await page.waitForTimeout(5000);
     const message = resultIn(page.getByRole('region', { name: 'Notifications' }), 'alert').first();
     await expect(message).toBeVisible();
-    await message.getByRole('button', { name: /^Close:/ }).click();
+    await message.getByRole('button', { name: 'Hide this message' }).click();
     await expect(message).toBeHidden();
   });
 });
