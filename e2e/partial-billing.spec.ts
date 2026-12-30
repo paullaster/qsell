@@ -58,7 +58,7 @@ test.describe('invoicing part of an order', () => {
 
     // More than is left is refused in words, on the preview, before anything is raised.
     await panel.getByLabel(/Quantity of .* to invoice/).fill('5');
-    await expect(page.getByTestId('part-preview-problem')).toContainText('at most', { timeout: 30_000 });
+    await expect(page.getByTestId('part-preview-problem').filter({ hasText: 'at most' })).toBeVisible({ timeout: 30_000 });
     await expect(panel.getByRole('button', { name: 'Invoice these quantities' })).toBeDisabled();
 
     // Part two: what is left finishes the order.

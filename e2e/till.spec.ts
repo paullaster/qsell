@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { resultIn } from './support/messages';
+import { resultIn, saidIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { receivedTool } from './support/received-fixtures';
@@ -247,7 +247,7 @@ test.describe('the till screen', () => {
       await page.getByTestId('discount-edit').click();
       await page.getByTestId('discount-input').fill('150');
       await page.getByTestId('discount-apply').click();
-      await expect(page.getByTestId('discount-form')).toContainText('percentage above 0 and under 100');
+      await expect(saidIn(page.getByTestId('discount-form'), 'percentage above 0 and under 100')).toBeVisible();
       await page.getByTestId('discount-input').fill('10');
       await page.getByTestId('discount-apply').click();
       await expect(page.getByTestId('discount-edit')).toContainText('10% off');

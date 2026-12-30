@@ -20,9 +20,9 @@ async function main(): Promise<void> {
 
   const container = getContainer();
   const company = await container.companySettings.ensureSeeded();
-  // The taxpayer's number is called by the authority's own name on screen, and checked against its format. Messages that go by themselves
-  // stay long enough for a slow machine to see them, as a company may choose in its message settings.
-  await db.update(schema.companySettings).set({ taxAuthority: 'kra', uiConfig: { feedback: { durationMs: { success: 30_000, info: 30_000 } } } }).where(eq(schema.companySettings.id, company.id));
+  // The taxpayer's number is called by the authority's own name on screen, and checked against its format. Messages go by themselves,
+  // long enough for a slow machine to see them and soon enough not to sit over a button on the next step, as a company may choose in its message settings.
+  await db.update(schema.companySettings).set({ taxAuthority: 'kra', uiConfig: { feedback: { durationMs: { success: 30_000, info: 30_000, warning: 20_000, error: 20_000 } } } }).where(eq(schema.companySettings.id, company.id));
   const quotes = new SalesQuoteService();
   if ((await quotes.listTemplates()).length > 0) {
     console.warn('e2e seed: already seeded');

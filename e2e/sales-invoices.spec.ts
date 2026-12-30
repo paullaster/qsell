@@ -141,6 +141,6 @@ test.describe('sales invoices', () => {
     await quickAdd(second, productName);
     await second.getByLabel(`Quantity of ${productName}`).fill('3');
     await second.getByRole('button', { name: 'Issue invoice' }).click();
-    await expect(page.getByTestId('order-problem')).toContainText('would exceed the credit limit', { timeout: 60_000 });
+    await expect(page.getByTestId('order-problem').filter({ hasText: 'would exceed the credit limit' })).toBeVisible({ timeout: 60_000 });
   });
 });

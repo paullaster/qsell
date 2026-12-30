@@ -125,7 +125,7 @@ export function CommissionRules({ screen, onScreen }: { screen: CommissionScreen
           {COMMISSION_METHODS.map((m) => <button key={m} type="button" aria-pressed={method === m} className={`${method === m ? primaryClass : buttonClass} min-h-11`} onClick={() => setMethod(m)}>{METHOD_WORDS[m]}</button>)}
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field id={`${uid}-rate`} label={method === 'percent' ? 'Percent of sales' : 'Amount for each unit${currencyNote}'}><input id={`${uid}-rate`} type="number" inputMode="decimal" min={0} max={method === 'percent' ? 100 : undefined} step="any" className={fieldClass} value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
+          <Field id={`${uid}-rate`} label={method === 'percent' ? 'Percent of sales' : `Amount for each unit${currencyNote}`}><input id={`${uid}-rate`} type="number" inputMode="decimal" min={0} max={method === 'percent' ? 100 : undefined} step="any" className={fieldClass} value={rate} onChange={(e) => setRate(e.target.value)} /></Field>
           <Field id={`${uid}-strike`} label="Bonus at a strike rate of (%)" hint="Optional"><input id={`${uid}-strike`} type="number" inputMode="decimal" min={0} max={100} step="any" className={fieldClass} value={strike} onChange={(e) => setStrike(e.target.value)} /></Field>
           <Field id={`${uid}-bonus`} label={`Bonus for the day${currencyNote}`} hint="Optional"><input id={`${uid}-bonus`} type="number" inputMode="decimal" min={0} step="any" className={fieldClass} value={bonus} onChange={(e) => setBonus(e.target.value)} /></Field>
         </div>

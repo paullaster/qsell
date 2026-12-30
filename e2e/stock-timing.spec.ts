@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -59,7 +60,7 @@ test.describe('stock timing', () => {
       await noHorizontalScroll(page);
       await paid.getByRole('button', { name: 'Apply the choice to orders already paid' }).click();
       await paid.getByRole('button', { name: 'Confirm: Apply the choice to orders already paid' }).click();
-      await expect(paid.getByText(/^Done\./)).toBeVisible({ timeout: 60_000 });
+      await expect(saidIn(paid, /^Done\./)).toBeVisible({ timeout: 60_000 });
       expect(shelf()).toBe(before);
       expect(shop()).toBe(shopBefore - 2);
       await expect(paid).toContainText('Nothing to change', { timeout: 30_000 }).catch(() => undefined);
