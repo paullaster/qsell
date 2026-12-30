@@ -103,6 +103,16 @@ describe('toasts', () => {
     expect(screen.getByText('2 times')).toBeTruthy();
   });
 
+  it('withdraws a message that was sent twice in one moment, by the id the second call was given', () => {
+    mount();
+    act(() => {
+      now().error('Could not save');
+      const second = now().error('Could not save');
+      now().dismiss(second);
+    });
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
+
   it('runs a button and closes the message, and shows only as many as the company allows', async () => {
     const user = userEvent.setup();
     const undo = vi.fn();

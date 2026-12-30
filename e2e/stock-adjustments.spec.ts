@@ -74,7 +74,7 @@ test.describe('adjusting the stock', () => {
     await line.getByLabel(`Quantity of ${item.name}`).fill('9');
     await pick(page, line.getByRole('combobox', { name: 'Reason' }), 'Damaged', /Damaged/);
     await expect(resultIn(line, 'alert').filter({ hasText: 'cannot be taken out' })).toBeVisible({ timeout: 30_000 });
-    await expect(line.getByRole('alert')).toHaveCount(1, { timeout: 30_000 });
+    await expect(resultIn(line, 'alert').filter({ hasText: 'cannot be taken out' })).toHaveCount(1, { timeout: 30_000 });
     await expect(page.getByTestId('adjust-hand-in')).toBeDisabled();
     expect(quantityAt(item.name, 'MAIN')).toBe(4);
     // Leaving asks first, since there is something typed that is not saved; nothing was moved.

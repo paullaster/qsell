@@ -9,6 +9,7 @@ import {
   reduceFeedback,
   sameMessage,
   type FeedbackAction,
+  type FeedbackEvent,
   type FeedbackInput,
   type FeedbackItem,
   type FeedbackOutcome,
@@ -88,6 +89,13 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     stateRef.current = state;
   }, [state]);
 
+  // The reducer is pure, so the latest state is worked out here as well: a message sent and withdrawn in the same moment (a screen
+  // that mounts, unmounts and mounts again) must find itself, not the state of the last drawing.
+  const send = useCallback((event: FeedbackEvent) => {
+    stateRef.current = reduceFeedback(stateRef.current, event);
+    dispatch(event);
+  }, []);
+
   const notify = useCallback(
     (input: FeedbackInput): string => {
       // The same message that is already on screen keeps its id, so a screen that withdraws it withdraws the right one.
@@ -95,14 +103,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       const existing = [...current.toasts, ...current.dialogs].find((item) => sameMessage(item, input));
       counter.current += 1;
       const id = existing?.id ?? `feedback-${String(counter.current)}`;
-      dispatch({ type: 'add', id, input, now: Date.now(), settings });
+      send({ type: 'add', id, input, now: Date.now(), settings });
       if (isUrgent(input.kind)) {
         if (settings.vibrate && typeof navigator.vibrate === 'function') navigator.vibrate(120);
         if (settings.sound) beep();
       }
       return id;
     },
-    [settings],
+    [settings, send],
   );
 
   const remove = useCallback(
@@ -110,9 +118,9 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       const item = stateRef.current.toasts.find((i) => i.id === id) ?? stateRef.current.dialogs.find((i) => i.id === id);
       if (item === undefined) return;
       if (outcome === 'closed' || outcome === 'expired') item.onDismiss?.();
-      dispatch({ type: 'remove', id, outcome, now: Date.now(), settings });
+      send({ type: 'remove', id, outcome, now: Date.now(), settings });
     },
-    [settings],
+    [settings, send],
   );
 
   const choose = useCallback(
