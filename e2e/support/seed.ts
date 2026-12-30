@@ -40,12 +40,14 @@ async function main(): Promise<void> {
   await db
     .insert(schema.currencies)
     .values([
-      { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true },
+      { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' },
       { code: 'USD', name: 'US Dollar', symbol: '$' },
       // Nothing else in the tests is booked in francs, so a books rate for it can be set and changed freely.
       { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
     ])
     .onConflictDoNothing();
+  // The company's currency is chosen with the books' setup, and prices and quotes need it, so the books are set up before anything is priced.
+  await setUpBooks();
   const itemTypeId = `it_e2e_${randomUUID().slice(0, 8)}`;
   await db
     .insert(schema.itemTypes)
@@ -371,6 +373,19 @@ async function seedApprovals(): Promise<void> {
       container.approvals.submit({ companyId: company.id, trigger: 'sales_order.submitted', documentId: `E2E-INBOX-${String(i).padStart(2, '0')}`, requestedBy: admin.id, amount: 5 + i, snapshot: { customer: { id: customerId } } }, t),
     );
   }
+}
+
+async function setUpBooks(): Promise<void> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const schema = await import('@/server/db/drizzle/schema');
+  const { getContainer } = await import('@/server/di/container');
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const user = (await db.select().from(schema.users).limit(1)).at(0);
+  if (user === undefined) throw new Error('e2e seed: the admin was not created');
+  const ctx = { companyId: company.id, actor: { type: 'user' as const, id: user.id }, origin: { surface: 'e2e', action: 'seed' } };
+  await container.reasonCodes.ensureSystemReasons(company.id);
+  if ((await container.finance.setup.getSettings(company.id)) === null) await container.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
 }
 
 async function seedFinance(): Promise<void> {
