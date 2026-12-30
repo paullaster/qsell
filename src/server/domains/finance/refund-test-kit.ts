@@ -13,6 +13,7 @@ import type { FinanceServices } from './index';
 import type { FinanceContext } from './errors';
 import type { PolicyInput } from './receivables/credit-policy-service';
 import type { RefundInput } from './receivables/refund-service';
+import { booksStart } from '@/server/testing/books-start';
 
 /**
  * The scaffolding the refund-family integration tests share: a company with the Kenya chart, payment methods, a customer who
@@ -81,7 +82,7 @@ export function refundKit(label: string): RefundKit {
     k.reqCtx = { ...k.ctx, actor: { type: 'user', id: k.requester } };
     k.bossCtx = { ...k.ctx, actor: { type: 'user', id: k.boss } };
     k.today = businessDate();
-    await fin.setup.applyTemplate(k.ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(k.ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart() });
     await fin.paymentMethods.seedStandard(k.ctx);
     k.acct = {};
     k.methodId = {};
