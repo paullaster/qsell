@@ -231,4 +231,36 @@ describe.skipIf(url === '')('template lists (database)', () => {
       );
     });
   });
+  describe('a template that cannot be saved', () => {
+    const input = (lines: unknown[]) =>
+      ({
+        name: `${tag} refused`,
+        currency: 'KES',
+        paymentMethod: 'mpesa_daraja',
+        showBillingAddress: false,
+        validityDays: 30,
+        quoteDiscountPercent: 0,
+        shippingFee: 0,
+        tags: [],
+        isDefault: false,
+        sections: [],
+        lines,
+      }) as never;
+    const line = (id: string) => ({ sectionId: null, productId: id, quantity: 1, priceMode: 'catalog', discountPercent: 0 });
+
+    it('says which line is an item that no longer exists', async () => {
+      await expect(quotes.saveTemplate(userId, null, input([line(productId), line(`prod_${randomUUID()}`)]))).rejects.toThrow(
+        /^Line 2 is an item that no longer exists/,
+      );
+    });
+
+    it('names the item that is not sellable', async () => {
+      await db.update(schema.products).set({ isSellable: false }).where(eq(schema.products.id, productId));
+      try {
+        await expect(quotes.saveTemplate(userId, null, input([line(productId)]))).rejects.toThrow(/^Template item is not sellable/);
+      } finally {
+        await db.update(schema.products).set({ isSellable: true }).where(eq(schema.products.id, productId));
+      }
+    });
+  });
 });

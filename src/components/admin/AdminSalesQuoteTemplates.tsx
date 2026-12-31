@@ -459,7 +459,7 @@ export function AdminSalesQuoteTemplates({
             onEditorClose?.(false);
           }}
           onSave={async (input) => {
-            await saveSalesQuoteTemplateAction(editing?.id ?? null, input);
+            unwrapQuoteAction(await saveSalesQuoteTemplateAction(editing?.id ?? null, input));
             setEditorOpen(false);
             setBase(null);
             onMessage(`${input.name} template saved.`);

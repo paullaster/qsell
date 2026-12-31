@@ -543,8 +543,8 @@ export class SalesQuoteService {
     }
     const lines = input.lines.map((line, index) => {
       const product = products.get(line.productId);
-      if (!product || !product.isSellable)
-        throw new Error('A template item is missing or is not sellable.');
+      if (!product) throw new Error(`Line ${String(index + 1)} is an item that no longer exists. Remove it from the template.`);
+      if (!product.isSellable) throw new Error(`${product.name} is not sellable, so it cannot be on a template. Remove it or make it sellable.`);
       if (product.soldOnlyInPackages === true) throw new Error(packageOnlyRefusal(product.name));
       if (!isOfferedIn(product.offeredIn, 'quote')) throw new Error(notOfferedRefusal(product.name, 'quote'));
       if (!Number.isFinite(line.quantity) || line.quantity <= 0)
