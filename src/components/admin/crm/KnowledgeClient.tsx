@@ -2,13 +2,14 @@
 
 import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Archive, EyeOff, Pencil, Plus, RotateCcw, Send } from 'lucide-react';
 import { articleListAction, articleTotalsAction, articleVersionsAction, createArticleAction, restoreVersionAction, setArticleStatusAction, updateArticleAction } from '@/server/domains/crm/knowledge-actions';
 import type { ArticleRow, ArticleTotals, VersionRow } from '@/server/domains/crm/knowledge';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Modal } from '@/components/ui/Modal';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { FigureTiles, FilterPanel } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
@@ -77,16 +78,19 @@ function Knowledge({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[20%]',
+      width: 'w-[14%]',
       card: 'detail',
       cell: (r) => (
-        <span className="flex flex-wrap gap-1.5">
-          {can.write ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-          {can.publish && r.status !== 'published' && r.status !== 'archived' ? <button type="button" className={primaryClass} onClick={() => void step(setArticleStatusAction({ id: r.id, to: 'published' }), `${r.title} is published.`)}>Publish</button> : null}
-          {can.publish && r.status === 'published' ? <button type="button" className={buttonClass} onClick={() => void step(setArticleStatusAction({ id: r.id, to: 'draft' }), `${r.title} is taken down.`)}>Take down</button> : null}
-          {can.publish && r.status !== 'archived' ? <button type="button" className={buttonClass} onClick={() => void step(setArticleStatusAction({ id: r.id, to: 'archived' }), `${r.title} is archived.`)}>Archive</button> : null}
-          {can.publish && r.status === 'archived' ? <button type="button" className={buttonClass} onClick={() => void step(setArticleStatusAction({ id: r.id, to: 'draft' }), `${r.title} is a draft again.`)}>Bring back</button> : null}
-        </span>
+        <RowActions
+          subject={r.title}
+          actions={[
+            ...(can.write ? [{ id: 'edit', label: 'Edit', icon: Pencil, pinned: true, onSelect: () => setEditing(r) }] : []),
+            ...(can.publish && r.status !== 'published' && r.status !== 'archived' ? [{ id: 'publish', label: 'Publish', icon: Send, pinned: true, primary: true, onSelect: () => void step(setArticleStatusAction({ id: r.id, to: 'published' }), `${r.title} is published.`) }] : []),
+            ...(can.publish && r.status === 'published' ? [{ id: 'down', label: 'Take down', icon: EyeOff, onSelect: () => void step(setArticleStatusAction({ id: r.id, to: 'draft' }), `${r.title} is taken down.`) }] : []),
+            ...(can.publish && r.status === 'archived' ? [{ id: 'back', label: 'Bring back', icon: RotateCcw, pinned: true, onSelect: () => void step(setArticleStatusAction({ id: r.id, to: 'draft' }), `${r.title} is a draft again.`) }] : []),
+            ...(can.publish && r.status !== 'archived' ? [{ id: 'archive', label: 'Archive', icon: Archive, danger: true, onSelect: () => void step(setArticleStatusAction({ id: r.id, to: 'archived' }), `${r.title} is archived.`) }] : []),
+          ]}
+        />
       ),
     },
   ];

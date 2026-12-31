@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
+import { inMenu } from './support/row-actions';
 import { crmCustomer } from './support/crm-fixture';
 
 test.describe('CRM contacts and consent', () => {
@@ -55,7 +56,7 @@ test.describe('CRM contacts and consent', () => {
     await expect(otieno).not.toContainText('Main contact');
 
     // Making the second main moves the mark; it never sits on two.
-    await otieno.getByRole('button', { name: 'Make main' }).click();
+    await inMenu(page, otieno, 'Make main contact');
     await expect(page.getByTestId('contact-row').filter({ hasText: `Otieno ${tag}` }).first()).toContainText('Main contact', { timeout: 30_000 });
     await expect(page.getByTestId('contact-row').filter({ hasText: `Njeri ${tag}` }).first()).not.toContainText('Main contact');
 
