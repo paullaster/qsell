@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -172,7 +173,7 @@ describe.skipIf(!has(url))('vendor refunds (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(staff('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));

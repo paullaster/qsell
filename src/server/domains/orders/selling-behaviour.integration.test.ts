@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -219,7 +220,7 @@ describe.skipIf(url === undefined || url === '')('selling document behaviour in 
       // The customer pays: a receipt is posted against the invoice, which makes the order paid.
       const fin = c.finance;
       const ctx = { companyId, actor: { type: 'user' as const, id: 'selling-test' }, origin: { surface: 'test', action: 'run' } };
-      await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch(() => undefined);
+      await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) }).catch(() => undefined);
       await fin.paymentMethods.seedStandard(ctx).catch(() => undefined);
       const methods = Object.fromEntries((await fin.paymentMethods.list(companyId)).map((m) => [m.method.code, m.method.id]));
       const receipt = await fin.receipts.create(ctx, { customerId: buyer.id, paymentMethodId: methods.CASH ?? '', amount: String(o.totalAmount), paymentDate: '2026-10-10' });
