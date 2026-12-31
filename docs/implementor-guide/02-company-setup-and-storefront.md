@@ -120,6 +120,7 @@ Configures the storefront customer helpdesk:
 - **Contact Channels**: Interactive list of support options (WhatsApp Chat, Telephone, Email, Physical Office) with operational hours.
 - **Customer Guarantees**: Trust badges shown across the web shop (e.g. *"Same-Day Nairobi Delivery"*, *"30-Day Money Back Guarantee"*, *"Official Authorized Distributor"*).
 - **Frequently Asked Questions (FAQs)**: Accordion FAQ builder with drag-and-drop reordering, generating structured FAQ rich data for Google search.
+- **How long each text may be**: Every text and every list has a limit, and the screen shows it beside the field as a count ("142 of 600"). Shipped limits: section name 80, subtitle 200, headings 80, channel heading 80, channel value 300, channel note 200, link 500, each guarantee 600, each question 300, each answer 5,000; up to 20 channels, 30 guarantees and 200 questions. A text over its limit turns red, says by how much, and holds the Save button; nothing is ever cut quietly. Guarantees and answers are in boxes that grow with the text. Under **How long each text may be** at the foot of the screen the company can raise or lower any limit (within a fixed ceiling per limit) or go back to the shipped ones. A limit set lower than text already saved makes the next save name that text.
 
 ### Sub-Module 6: Banners (`/admin/company/banners`)
 Manages site-wide announcement banners displayed across the top of the storefront (e.g., *"Holiday Sale: 15% off all solar panels until Friday!"*). Supports start/end scheduling and call-to-action buttons.
