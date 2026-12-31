@@ -48,4 +48,20 @@ test.describe('where a payment method can be used', () => {
     await again.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('E2E Till cash saved.')).toBeVisible({ timeout: 30_000 });
   });
+
+  test('the form fits a 1280 by 720 window, and paying on approval follows whether vendors can be paid', async ({ page }, testInfo) => {
+    test.slow();
+    const form = await openEditor(page);
+    if (testInfo.project.name === 'desktop') {
+      const box = await form.boundingBox();
+      expect(box?.height ?? 9999).toBeLessThanOrEqual(700);
+    }
+    const vendors = form.getByRole('checkbox', { name: 'Vendors can be paid through this method' });
+    const onApproval = form.getByRole('checkbox', { name: 'Pay as soon as the payment is approved' });
+    if (await vendors.isChecked()) await vendors.uncheck();
+    await expect(onApproval).toBeDisabled();
+    await vendors.check();
+    await expect(onApproval).toBeEnabled();
+    await vendors.uncheck();
+  });
 });
