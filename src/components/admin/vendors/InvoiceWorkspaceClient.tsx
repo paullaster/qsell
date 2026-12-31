@@ -52,9 +52,17 @@ const EVENT_WORDS: Record<string, string> = {
   workflow_returned: 'Sent back by the approval workflow',
 };
 
+type Panel = 'override' | 'return' | 'reject' | null;
+/** What the person is in the middle of writing: it is kept here so that fresh data from the server, which draws the workspace again, does not close the panel or lose the words. */
+type Draft = { panel: Panel; setPanel: (p: Panel) => void; reason: Choice | null; setReason: (c: Choice | null) => void; text: string; setText: (t: string) => void };
+
 export function InvoiceWorkspaceClient({ viewPromise }: { viewPromise: ReturnType<typeof invoiceAction> }) {
   const res = use(viewPromise);
-  return res.ok ? <Workspace key={`${res.data.invoice.updatedAt}-${String(res.data.events.length)}`} view={res.data} /> : <LoadFailed error={res.error} />;
+  const [panel, setPanel] = useState<Panel>(null);
+  const [reason, setReason] = useState<Choice | null>(null);
+  const [text, setText] = useState('');
+  const draft: Draft = { panel, setPanel, reason, setReason, text, setText };
+  return res.ok ? <Workspace key={`${res.data.invoice.updatedAt}-${String(res.data.events.length)}`} view={res.data} draft={draft} /> : <LoadFailed error={res.error} />;
 }
 
 type Summary = Extract<Awaited<ReturnType<typeof processingSummaryAction>>, { ok: true }>['data'];
@@ -67,7 +75,7 @@ const eventTone = (event: string): TimelineItem['tone'] => {
   return GOOD_EVENTS.includes(event) ? 'good' : 'neutral';
 };
 
-function Workspace({ view }: { view: View }) {
+function Workspace({ view, draft }: { view: View; draft: Draft }) {
   const when = useWhen();
   const date = useDate();
   const uid = useId();
@@ -85,9 +93,7 @@ function Workspace({ view }: { view: View }) {
   const onChanged = useCallback(() => setChanged((n) => n + 1), []);
   const [noteRgn, setNoteRgn] = useState<Record<string, string | null>>(() => Object.fromEntries(view.deliveryNotes.map((n) => [n.id, n.matchedRgnId])));
   const [showFiles, setShowFiles] = useState(false);
-  const [panel, setPanel] = useState<'override' | 'return' | 'reject' | null>(null);
-  const [reason, setReason] = useState<Choice | null>(null);
-  const [text, setText] = useState('');
+  const { panel, setPanel, reason, setReason, text, setText } = draft;
 
   useEffect(() => {
     let current = true;
