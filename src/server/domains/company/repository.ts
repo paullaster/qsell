@@ -1,5 +1,8 @@
+import { seedCompany } from '@/server/seeders/company';
+import { syncCompanyValue } from '@/server/domains/dimensions/system-dimensions';
 import { primeLogo } from './logo-source';
 import { followBusinessTimeZone } from '@/server/kernel/numbering/business-date';
+import { has } from '@/lib/values';
 import { cache } from 'react';
 import { desc, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
@@ -10,40 +13,6 @@ import {
 } from '@/server/db/drizzle/schema';
 import type { CompanyProfile } from '@/server/ports/communications';
 import { resolveDocumentLayouts, type DocumentLayouts } from '@/lib/document-layouts';
-
-/** Minimal company row so the app can boot; replace via Company settings. Not demo brand data. */
-const DEFAULT_COMPANY: Omit<CompanySettingsInsert, 'id' | 'createdAt' | 'updatedAt'> = {
-  legalName: 'Company',
-  tradingName: 'Company',
-  email: 'admin@localhost',
-  phone: '',
-  tel: null,
-  website: null,
-  streetAddress: '',
-  city: '',
-  countyOrState: '',
-  postalCode: '',
-  country: '',
-  locationLabel: null,
-  tagline: null,
-  appName: null,
-  appShortName: null,
-  kraPin: '',
-  taxAuthority: null,
-  vatNumber: null,
-  registrationNumber: null,
-  bankName: null,
-  bankAccountName: null,
-  bankAccountNumber: null,
-  bankBranch: null,
-  invoiceFooterNote: null,
-  logoUrl: null,
-  primaryColor: '#111827',
-  accentColor: '#4F46E5',
-  publicBaseUrl: null,
-  uiConfig: {},
-  isActive: true,
-};
 
 export function toCompanyProfile(row: CompanySettingsRow): CompanyProfile {
   return {
@@ -120,18 +89,15 @@ export class CompanySettingsRepository {
   private async loadOrSeed(): Promise<CompanySettingsRow> {
     try {
       const existing = await this.getActive();
-      if (existing) return existing;
+      // A company that was made before it had a code is given one (and its value on the Company dimension) the first time it is read.
+      if (existing) return has(existing.code ?? '') ? existing : await seedCompany(this.db);
 
       // Two processes starting together on an empty database must not each make a company (each would number its orders from 1): one at a time, looking again once it is their turn.
       return await this.db.transaction(async (tx) => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('company_settings_seed'))`);
         const [again] = await tx.select().from(companySettings).where(eq(companySettings.isActive, true)).limit(1);
         if (again) return again;
-        const [created] = await tx.insert(companySettings).values(DEFAULT_COMPANY).returning();
-        if (!created) {
-          throw new Error('Failed to seed company settings');
-        }
-        return created;
+        return await seedCompany(tx);
       });
     } catch (err) {
       throw new Error(
@@ -162,17 +128,22 @@ export class CompanySettingsRepository {
     updates: Partial<Omit<CompanySettingsInsert, 'id' | 'createdAt'>>,
   ): Promise<CompanySettingsRow> {
     const current = await this.ensureSeeded();
-    const [updated] = await this.db
-      .update(companySettings)
-      .set({
-        ...updates,
-        updatedAt: new Date(),
-      })
-      .where(eq(companySettings.id, current.id))
-      .returning();
-    if (!updated) {
-      throw new Error('Failed to update company settings');
-    }
+    // The company's value on the Company dimension is saved in the same step, so the two are never apart.
+    const updated = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(companySettings)
+        .set({
+          ...updates,
+          updatedAt: new Date(),
+        })
+        .where(eq(companySettings.id, current.id))
+        .returning();
+      if (!row) {
+        throw new Error('Failed to update company settings');
+      }
+      await syncCompanyValue(tx, row);
+      return row;
+    });
     readThisRequest().row = null;
     return updated;
   }

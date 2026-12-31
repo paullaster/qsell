@@ -145,6 +145,12 @@ export class DimensionWriteService {
       patch.optionString !== undefined
         ? this.parseOptionString(patch.optionString)
         : current.optionString;
+    if (current.isSystem && optionString !== current.optionString) {
+      throw new DimensionError(`The ${current.name} dimension is part of the system; it cannot mean anything else.`);
+    }
+    if (current.isSystem && patch.isActive === false) {
+      throw new DimensionError(`The ${current.name} dimension is part of the system; it cannot be switched off.`);
+    }
 
     if (has(optionString)) {
       const taken = await this.repo.getByOptionString(current.companyId, optionString);
@@ -203,6 +209,9 @@ export class DimensionWriteService {
   async deleteDimension(id: string): Promise<void> {
     const current = await this.repo.getById(id);
     if (!current) throw new DimensionError('Dimension not found.');
+    if (current.isSystem) {
+      throw new DimensionError(`The ${current.name} dimension is part of the system and cannot be deleted.`);
+    }
 
     const childDims = await this.repo.countChildDimensions(id);
     if (childDims > 0) {
@@ -237,6 +246,10 @@ export class DimensionWriteService {
     const code = normalizeCode(input.code);
     if (!has(code)) throw new DimensionError('Value code is required.');
     if (!has(input.name.trim())) throw new DimensionError('Value name is required.');
+
+    if (dimension.optionString === 'company') {
+      throw new DimensionError('The Company dimension holds the company only. Its name and code are changed in Company setup.');
+    }
 
     const values = await this.repo.listValues(dimension.id);
     if (values.some((v) => v.code === code)) {
@@ -289,6 +302,9 @@ export class DimensionWriteService {
     const dimension = await this.repo.getById(current.dimensionId);
     if (!dimension) throw new DimensionError('Dimension not found.');
 
+    if (has(current.linkedCompanyId)) {
+      throw new DimensionError('The company value follows Company setup. Change the name or the code there.');
+    }
     const code =
       patch.code !== undefined ? normalizeCode(patch.code) : current.code;
     if (!has(code)) throw new DimensionError('Value code is required.');
@@ -343,6 +359,10 @@ export class DimensionWriteService {
     const current = await this.repo.getValueById(id);
     if (!current) throw new DimensionError('Dimension value not found.');
 
+    if (current.isSystem) {
+      throw new DimensionError('This value is part of the system and cannot be deleted. The company or branch it stands for is changed where it is kept.');
+    }
+
     const childValues = await this.repo.countChildValues(id);
     if (childValues > 0) {
       throw new DimensionError('Remove or re-parent child values before deleting.');
@@ -386,32 +406,36 @@ export class DimensionWriteService {
         if (codeClash && codeClash.id !== existing.id) {
           throw new DimensionError(`Branch code "${input.code}" already exists.`);
         }
-        await this.branches.update(existing.id, {
-          code: input.code,
-          name: input.name,
-          isActive: input.isActive,
-        });
+        await this.branches.update(
+          existing.id,
+          { code: input.code, name: input.name, isActive: input.isActive },
+          { skipValueSync: true },
+        );
         return existing.id;
       }
     }
 
     const byCode = await this.branches.getByCode(input.companyId, input.code);
     if (byCode) {
-      await this.branches.update(byCode.id, {
-        name: input.name,
-        isActive: input.isActive,
-      });
+      await this.branches.update(
+        byCode.id,
+        { name: input.name, isActive: input.isActive },
+        { skipValueSync: true },
+      );
       return byCode.id;
     }
 
-    const created = await this.branches.create({
-      companyId: input.companyId,
-      code: input.code,
-      name: input.name,
-      isDefault: false,
-      isActive: input.isActive,
-      actsIndependently: false,
-    });
+    const created = await this.branches.create(
+      {
+        companyId: input.companyId,
+        code: input.code,
+        name: input.name,
+        isDefault: false,
+        isActive: input.isActive,
+        actsIndependently: false,
+      },
+      { skipValueSync: true },
+    );
 
     return created.id;
   }
@@ -420,6 +444,11 @@ export class DimensionWriteService {
     if (!has(value.linkedBranchId)) return;
     const branch = await this.branches.getById(value.linkedBranchId);
     if (!branch) return;
+    if (branch.isHq) {
+      throw new DimensionError(
+        'Cannot delete this value: it is the head office. Make another branch the head office first.',
+      );
+    }
     if (branch.isDefault) {
       throw new DimensionError(
         'Cannot delete this value: it is linked to the default branch. Change the default branch first.',

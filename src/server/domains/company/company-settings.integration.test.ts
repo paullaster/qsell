@@ -47,6 +47,7 @@ describe.skipIf(url === '')('company setup (database)', () => {
       ...profileFormFrom(original),
       legalName: 'Setup Test Ltd',
       tradingName: 'Setup Test',
+      code: 'setup test',
       email: 'Hello@Setup.TEST',
       phone: '+254 711 000 111',
       kraPin: 'p012345678q',
@@ -72,7 +73,14 @@ describe.skipIf(url === '')('company setup (database)', () => {
       tagline: 'Hello',
       appName: 'Setup Shop',
       appShortName: 'Setup',
+      code: 'SETUP_TEST',
     });
+    // The company's value on the Company dimension is saved in the same step.
+    const { eq } = await import('drizzle-orm');
+    const db = (await import('@/server/db/drizzle/client')).drizzleDb;
+    const schema = await import('@/server/db/drizzle/schema');
+    const [value] = await db.select().from(schema.dimensionValues).where(eq(schema.dimensionValues.linkedCompanyId, saved.id));
+    expect(value).toMatchObject({ code: 'SETUP_TEST', name: 'Setup Test', description: 'Setup Test Ltd' });
 
     const cleared = profilePayload({ ...form, bankName: '', bankAccountNumber: '', tagline: '  ', appName: ' ', appShortName: '' });
     if (!cleared.ok) throw new Error(cleared.error);

@@ -77,3 +77,7 @@ Not a single place in this system defaults a currency: never KES, never USD, nev
 ## History and activity sit at the very bottom, closed, and load only when opened (permanent, mandatory, strict, nothing supersedes this)
 
 Every screen that shows a history, audit trail, timeline or activity feed shows it as the last section on the screen, closed by default as an expandable section or a single action, and fetches nothing for it until the person opens it (one page at a time, newest first). It is never loaded with the page and never placed above the parts a person works with. This binds every agent, human and tool that works here. See section 32 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## Default and initial data is created by a seeder, and never by a migration (permanent, mandatory, strict, nothing supersedes this)
+
+A migration changes the shape of the database and nothing else. Every default or initial row a fresh installation needs (the company, the first branch, default dimensions, units, roles, settings, templates, lists) is created by an idempotent seeder in `src/server/seeders/`, run by `pnpm db:seed`, which finds each record by its code, updates it in place when the shipped default changed, never makes a second copy and never overwrites what a person edited. A migration that inserts such rows fails the build. This binds every agent, human and tool that works here. See section 33 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

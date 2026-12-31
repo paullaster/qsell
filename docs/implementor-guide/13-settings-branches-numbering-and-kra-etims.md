@@ -86,9 +86,14 @@ graph TD
 ### 1. Dimensions (`/admin/settings/dimensions`)
 - Multi-dimensional reporting axes: Create custom tags (e.g. *Cost Center*, *Department*, *Project*, *Sales Territory*).
 - Allows slicing Trial Balance, Sales Reports, and Expense Ledgers by dimension values without cluttering the Chart of Accounts.
+- **Two dimensions exist from the first day**, made when the installation is seeded (`pnpm db:seed`, run after the migrations on every install and deployment; it is safe to run again and never overwrites what you changed):
+  - **Company** holds one value, the company itself. Its name is the trading name, its description is the legal name and its code is the **Company code** from Company setup. Change them in *Company setup > Profile*; the value follows at once. It cannot be edited, added to or deleted on the dimensions screen.
+  - **Branch** holds one value for every branch. A branch added on the Branches screen appears here, and a value added here creates the branch. Renaming, recoding or switching one off changes the other. The value of the head office cannot be deleted.
+  - Neither dimension can be deleted or given another meaning, but a person can still rename the Branch dimension itself.
 
 ### 2. Branches (`/admin/settings/branches`)
 - Physical business units:
+  - **Head office.** Exactly one branch is the head office, marked *Head office* in the list. A new installation starts with a branch coded `HQ`, named *Head Office*, already marked. To move it, press **Make head office** on another branch; the branch that had it loses it in the same step. This needs its own permission, **Choose which branch is the head office** (`branches:set_hq`, in *Company & Settings*), which only the super administrator has until it is given to a role. The head office cannot be switched off, and it cannot be unmarked except by naming another. This is separate from **Default**, the branch used when none is named.
   - Branch Code (e.g. `BR-NBI-01`), Branch Name (e.g. *"Nairobi Central Depot"*).
   - Physical Street Address, City, County, GPS Coordinates.
   - **Map pin** (the button *Set the map pin for* the branch, needs the permission to manage branches): latitude, longitude and an optional name for the place, from *Use my current location*, typed numbers, or **Look up a place** (type at least three letters, for example *Westlands, Nairobi*, and press *Search* or Enter; the search runs only when you ask, because the free map services do not allow search as you type, and each person may search about 60 times in ten minutes) lists the places the map service knows with a point on the map; choosing one fills the latitude and longitude, which you check before saving. If nothing is found it says so and you can type the numbers. A branch with no pin is left out when the nearest branch is chosen for a delivery.

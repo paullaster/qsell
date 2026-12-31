@@ -2,7 +2,7 @@
 
 import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
-import { branchesPageAction, clearBranchPinAction, createBranchAction, findBranchPlaceAction, setBranchPinAction, updateBranchAction, type BranchView } from '@/server/domains/branches/actions';
+import { branchesPageAction, clearBranchPinAction, createBranchAction, findBranchPlaceAction, setBranchHqAction, setBranchPinAction, updateBranchAction, type BranchView } from '@/server/domains/branches/actions';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { attempt, buttonClass, Chip, Field, fieldClass, LoadFailed, Message, PageHeader, primaryClass, cardClass, type Notice } from '@/components/ui/screen-kit';
 import { branchPayload, emptyBranchForm, pinFormFor, type BranchForm, type PinForm } from '@/lib/branch-forms';
@@ -15,17 +15,20 @@ type FirstPage = Awaited<ReturnType<typeof branchesPageAction>>;
 interface Props {
   firstPage: ReturnType<typeof branchesPageAction>;
   canManage: Promise<boolean>;
+  /** Whether this person may name the head office. */
+  canSetHq?: Promise<boolean>;
   /** Inside a dialog that already shows the title. */
   embedded?: boolean;
 }
 
-export function AdminBranchesClient({ firstPage, canManage, embedded = false }: Props) {
+export function AdminBranchesClient({ firstPage, canManage, canSetHq, embedded = false }: Props) {
   const first = use(firstPage);
   const may = use(canManage);
-  return first.ok ? <BranchesView first={first} may={may} embedded={embedded} /> : <LoadFailed error={first.error} />;
+  const mayHq = canSetHq === undefined ? false : use(canSetHq);
+  return first.ok ? <BranchesView first={first} may={may} mayHq={mayHq} embedded={embedded} /> : <LoadFailed error={first.error} />;
 }
 
-function BranchesView({ first, may, embedded }: { first: FirstPage; may: boolean; embedded: boolean }) {
+function BranchesView({ first, may, mayHq, embedded }: { first: FirstPage; may: boolean; mayHq: boolean; embedded: boolean }) {
   const uid = useId();
   const [query, setQuery] = useState('');
   const [form, setForm] = useState<BranchForm>(emptyBranchForm);
@@ -59,6 +62,12 @@ function BranchesView({ first, may, embedded }: { first: FirstPage; may: boolean
     setBusy(true);
     const res = await attempt(updateBranchAction(b.id, patch));
     finish(res.ok, res.ok ? done : res.error);
+  };
+
+  const makeHq = async (b: BranchView) => {
+    setBusy(true);
+    const res = await attempt(setBranchHqAction(b.id));
+    finish(res.ok, res.ok ? `${b.name} is now the head office.` : res.error);
   };
 
   const setPin = async (b: BranchView, form: PinForm) => {
@@ -106,7 +115,7 @@ function BranchesView({ first, may, embedded }: { first: FirstPage; may: boolean
         {list.rows.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-raised p-3 sm:p-4">
             <p className="min-w-0 text-sm font-semibold text-fg-strong">
-              <span className="font-mono font-normal text-fg">{b.code}</span> · {b.name} {b.isDefault ? <Chip tone="amber">Default</Chip> : null} {b.isActive ? null : <Chip tone="gray">Closed</Chip>}
+              <span className="font-mono font-normal text-fg">{b.code}</span> · {b.name} {b.isHq ? <Chip tone="sky">Head office</Chip> : null} {b.isDefault ? <Chip tone="amber">Default</Chip> : null} {b.isActive ? null : <Chip tone="gray">Closed</Chip>}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex min-h-10 items-center gap-2 text-xs text-fg">
@@ -120,6 +129,11 @@ function BranchesView({ first, may, embedded }: { first: FirstPage; may: boolean
                 />
                 Independent
               </label>
+              {mayHq && !b.isHq && b.isActive ? (
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => void makeHq(b)} aria-label={`Make ${b.name} the head office`}>
+                  Make head office
+                </button>
+              ) : null}
               {may && !b.isDefault ? (
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => void change(b, { isDefault: true }, `${b.name} is now the default.`)} aria-label={`Make ${b.name} the default`}>
                   Make default

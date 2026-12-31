@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as React from 'react';
+import type * as Sys from '@/server/domains/dimensions/system-dimensions';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 
 // Inside a request React's cache hands every caller the same value; here that is a memo of a function with no arguments.
@@ -16,15 +17,22 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
+// The company's value on the Company dimension is saved with the company; it has its own tests, and this one is about reading.
+vi.mock('@/server/domains/dimensions/system-dimensions', async (importOriginal) => ({
+  ...(await importOriginal<typeof Sys>()),
+  syncCompanyValue: () => Promise.resolve(),
+}));
+
 const { CompanySettingsRepository } = await import('./repository');
 
-const row = (name: string) => ({ id: 'c1', tradingName: name, uiConfig: {} });
+const row = (name: string) => ({ id: 'c1', tradingName: name, code: 'C1', uiConfig: {} });
 let reads = 0;
 let current = row('Before');
 
 const db = {
   select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit: () => { reads += 1; return Promise.resolve([current]); } }) }) }) }),
   update: () => ({ set: (values: { tradingName?: string }) => ({ where: () => ({ returning: () => { current = row(values.tradingName ?? current.tradingName); return Promise.resolve([current]); } }) }) }),
+  transaction: (work: (tx: unknown) => Promise<unknown>) => work(db),
 } as unknown as DrizzleDb;
 
 beforeEach(() => {

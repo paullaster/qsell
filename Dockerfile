@@ -104,5 +104,7 @@ COPY --from=dependencies --chown=nextjs:nextjs /app/node_modules ./node_modules
 COPY --chown=nextjs:nextjs package.json pnpm-workspace.yaml tsconfig.json drizzle.config.ts ./
 COPY --chown=nextjs:nextjs drizzle ./drizzle
 COPY --chown=nextjs:nextjs src ./src
+COPY --chown=nextjs:nextjs scripts/seed.ts ./scripts/seed.ts
 USER nextjs
-CMD ["pnpm", "db:migrate"]
+# Migrations change the shape of the database; the seeders then create or update what a new installation starts with (rule 33).
+CMD ["sh", "-c", "pnpm db:migrate && pnpm db:seed"]

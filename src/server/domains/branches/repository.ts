@@ -9,6 +9,7 @@ import {
   type BranchInsert,
   type OrganizationRow,
 } from '@/server/db/drizzle/schema';
+import { syncBranchValue, type Executor } from '@/server/domains/dimensions/system-dimensions';
 import { ensureManualProvider } from '@/server/domains/payments/manual-provider';
 
 export class BranchRepository {
@@ -72,44 +73,83 @@ export class BranchRepository {
     return any.at(0) ?? null;
   }
 
+  /**
+   * Makes a branch and its value on the Branch dimension in one step. `skipValueSync` is for the dimensions screen, which
+   * writes the value itself.
+   */
   async create(
     data: Omit<BranchInsert, 'id' | 'createdAt' | 'updatedAt'>,
+    opts: { skipValueSync?: boolean } = {},
   ): Promise<BranchRow> {
-    if (data.isDefault === true) {
-      await this.clearDefault(data.companyId);
-    }
-    const rows = await this.db.insert(branches).values(data).returning();
-    const row = rows.at(0) ?? null;
-    if (!row) throw new Error(`Failed to create branch ${data.code}`);
-    return row;
+    return await this.db.transaction(async (tx) => {
+      if (data.isDefault === true) await this.clearDefault(tx, data.companyId);
+      if (data.isHq === true) await this.clearHq(tx, data.companyId);
+      const rows = await tx.insert(branches).values(data).returning();
+      const row = rows.at(0) ?? null;
+      if (!row) throw new Error(`Failed to create branch ${data.code}`);
+      if (opts.skipValueSync !== true) await syncBranchValue(tx, row);
+      return row;
+    });
   }
 
   async update(
     id: string,
     patch: Partial<Omit<BranchInsert, 'id' | 'companyId' | 'createdAt'>>,
+    opts: { skipValueSync?: boolean } = {},
   ): Promise<BranchRow> {
-    const existing = await this.getById(id);
-    if (!existing) throw new Error(`Branch ${id} not found`);
-    if (patch.isDefault === true) {
-      await this.clearDefault(existing.companyId);
-    }
-    const rows = await this.db
-      .update(branches)
-      .set({ ...patch, updatedAt: new Date() })
-      .where(eq(branches.id, id))
-      .returning();
-    const row = rows.at(0) ?? null;
-    if (!row) throw new Error(`Failed to update branch ${id}`);
-    return row;
+    return await this.db.transaction(async (tx) => {
+      const found = await tx.select().from(branches).where(eq(branches.id, id)).limit(1);
+      const existing = found.at(0) ?? null;
+      if (!existing) throw new Error(`Branch ${id} not found`);
+      if (existing.isHq && patch.isActive === false) {
+        throw new BranchRuleError('The head office cannot be switched off. Make another branch the head office first.');
+      }
+      if (existing.isHq && patch.isHq === false) {
+        throw new BranchRuleError('There is always a head office. Make another branch the head office instead.');
+      }
+      if (patch.isDefault === true) await this.clearDefault(tx, existing.companyId);
+      if (patch.isHq === true) await this.clearHq(tx, existing.companyId);
+      const rows = await tx
+        .update(branches)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(eq(branches.id, id))
+        .returning();
+      const row = rows.at(0) ?? null;
+      if (!row) throw new Error(`Failed to update branch ${id}`);
+      if (opts.skipValueSync !== true) await syncBranchValue(tx, row);
+      return row;
+    });
   }
 
-  private async clearDefault(companyId: string) {
-    await this.db
+  /** The company's head office, if one has been named. */
+  async getHq(companyId: string): Promise<BranchRow | null> {
+    const rows = await this.db
+      .select()
+      .from(branches)
+      .where(and(eq(branches.companyId, companyId), eq(branches.isHq, true)))
+      .limit(1);
+    return rows.at(0) ?? null;
+  }
+
+  private async clearDefault(tx: Executor, companyId: string) {
+    await tx
       .update(branches)
       .set({ isDefault: false, updatedAt: new Date() })
       .where(and(eq(branches.companyId, companyId), eq(branches.isDefault, true)));
   }
+
+  /** Takes the head office flag from the branch that has it, and tells its value (which was protected) it no longer is. */
+  private async clearHq(tx: Executor, companyId: string) {
+    const lost = await tx
+      .update(branches)
+      .set({ isHq: false, updatedAt: new Date() })
+      .where(and(eq(branches.companyId, companyId), eq(branches.isHq, true)))
+      .returning();
+    for (const branch of lost) await syncBranchValue(tx, branch);
+  }
 }
+
+export class BranchRuleError extends Error {}
 
 export class OrganizationRepository {
   constructor(private readonly db: DrizzleDb) {}
@@ -180,6 +220,7 @@ export class OrganizationRepository {
         actsIndependently: false,
         publicBaseUrl: company.publicBaseUrl,
         isDefault: true,
+        isHq: (await branchRepo.getHq(companyId)) === null,
         isActive: true,
       });
 

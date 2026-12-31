@@ -5,7 +5,10 @@ import { runSetting, SettingsError } from '@/server/domains/settings/action-runn
 import { isUniqueViolation } from '@/server/domains/settings/errors';
 import type { PageInput } from '@/server/domains/settings/paging';
 import type { BranchRow } from '@/server/db/drizzle/schema';
-import { orElse, trimToNull } from '@/lib/values';
+import { trimToNull } from '@/lib/values';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { BranchRuleError } from '@/server/domains/branches/repository';
+import { seedHeadOffice } from '@/server/seeders/branches';
 import { readGeoPoint } from '@/lib/geo';
 import { findPlacesForStaff } from '@/server/domains/delivery/staff-places';
 
@@ -17,6 +20,8 @@ export interface BranchView {
   name: string;
   actsIndependently: boolean;
   isDefault: boolean;
+  /** The head office. Exactly one branch is. */
+  isHq: boolean;
   isActive: boolean;
   /** Where the branch is on the map, or null when nobody has set it: delivery cannot work out distances from it until then. */
   pin: { latitude: number; longitude: number; label: string | null; setAt: string | null } | null;
@@ -28,23 +33,27 @@ const toView = (b: BranchRow): BranchView => ({
   name: b.name,
   actsIndependently: b.actsIndependently,
   isDefault: b.isDefault,
+  isHq: b.isHq,
   isActive: b.isActive,
   pin: b.latitude === null || b.longitude === null ? null : { latitude: b.latitude, longitude: b.longitude, label: b.pinLabel, setAt: b.pinSetAt?.toISOString() ?? null },
 });
 
-const friendly = (error: unknown): string | null => (isUniqueViolation(error) ? 'A branch with that code already exists.' : null);
+const friendly = (error: unknown): string | null => {
+  if (error instanceof BranchRuleError) return error.message;
+  return isUniqueViolation(error) ? 'A branch with that code already exists.' : null;
+};
 
 /** The company always has a first branch; this makes sure of it before anything is listed. */
-async function ensureFirstBranch(companyId: string): Promise<void> {
-  const { companySettings, organizations } = getContainer();
+async function ensureFirstBranch(): Promise<void> {
+  const { companySettings } = getContainer();
   const company = await companySettings.ensureSeeded();
-  await organizations.ensureDefaultOrgAndBranch(companyId, orElse(company.tradingName, company.legalName));
+  await seedHeadOffice(drizzleDb, company);
 }
 
 /** One page of the branches in name order. */
 export async function branchesPageAction(input: PageInput) {
   return runSetting('branches:read', async ({ companyId }) => {
-    await ensureFirstBranch(companyId);
+    await ensureFirstBranch();
     const page = await getContainer().branches.pageByCompany(companyId, input);
     return { rows: page.rows.map(toView), nextCursor: page.nextCursor };
   });
@@ -66,6 +75,19 @@ export async function createBranchAction(input: { code: string; name: string; ac
       if (code === '' || name === '') throw new SettingsError('A branch needs a code and a name.');
       const created = await getContainer().branches.create({ companyId, code, name, actsIndependently: input.actsIndependently === true, isDefault: false, isActive: true });
       return toView(created);
+    },
+    { paths: PATHS, friendly },
+  );
+}
+
+/** Makes this branch the head office. The branch that was, stops being. Only a person with the head office permission can. */
+export async function setBranchHqAction(id: string) {
+  return runSetting(
+    'branches:set_hq',
+    async ({ companyId }) => {
+      const branch = await ownBranch(companyId, id);
+      if (!branch.isActive) throw new SettingsError('A branch that is switched off cannot be the head office.');
+      return toView(await getContainer().branches.update(id, { isHq: true }));
     },
     { paths: PATHS, friendly },
   );
