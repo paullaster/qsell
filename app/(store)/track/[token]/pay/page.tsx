@@ -28,7 +28,7 @@ export default async function CompleteTrackedOrderPage({ params }: { params: Pro
   const byLink = await c.rateLimits.hit('tracking_token', fingerprintSecret(token).slice(0, 24));
   if (!byAddress.allowed || !byLink.allowed) {
     return (
-      <main className="mx-auto max-w-2xl space-y-3 px-4 py-10">
+      <main className="space-y-3 py-10">
         <h1 className="text-xl font-bold text-fg-strong">Please wait a moment</h1>
         <Tell kind="error" title={waitMessage(Math.max(byAddress.retryAfterSeconds, byLink.retryAfterSeconds))} />
       </main>
@@ -38,7 +38,7 @@ export default async function CompleteTrackedOrderPage({ params }: { params: Pro
   if (link === null) notFound();
   const result: Promise<AccountResult<CustomerOrder>> = c.orders.getById(link.orderId).then((order) => (order ? { ok: true, data: toCustomerOrder(order) } : { ok: false, error: 'This order was not found.' }));
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-8">
+    <main className="space-y-6 py-8">
       <h1 className="text-sm font-semibold tracking-wider text-indigo-600 uppercase dark:text-indigo-400">Complete your order</h1>
       <Suspense fallback={<LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Looking up your order…</LiveRegion>}>
         <TrackedPayment result={result} token={token} />

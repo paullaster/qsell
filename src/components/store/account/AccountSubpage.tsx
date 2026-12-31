@@ -19,7 +19,7 @@ export function AccountSubpage({
 }) {
   return (
     <div className="text-fg">
-      <div className="mx-auto max-w-4xl space-y-6 py-2 sm:py-4">
+      <div className="space-y-6 py-2 sm:py-4">
         <nav
           aria-label="Account navigation"
           className="flex flex-wrap items-center justify-between gap-2"

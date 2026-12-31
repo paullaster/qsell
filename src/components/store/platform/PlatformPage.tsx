@@ -3,7 +3,7 @@ import type { PlatformView } from '@/lib/seo/platform';
 /** What the software can do, module by module, in everyday words. */
 export function PlatformPage({ view }: { view: PlatformView }) {
   return (
-    <article className="mx-auto max-w-4xl space-y-10 pb-16">
+    <article className="space-y-10 pt-8 pb-16">
       <header className="space-y-3">
         <h1 className="text-3xl font-bold text-fg-strong">{view.heading}</h1>
         <p className="text-lg leading-relaxed text-fg-muted">{view.intro}</p>

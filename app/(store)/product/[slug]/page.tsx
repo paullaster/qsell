@@ -134,15 +134,16 @@ export default async function ProductPage({ params, searchParams }: Props) {
         </div>
       </div>
 
+      <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
       {productDescriptionPlainText(product.description) === '' ? null : (
-        <section aria-labelledby="product-description" className="max-w-3xl space-y-3">
+        <section aria-labelledby="product-description" className="space-y-3">
           <h2 id="product-description" className="text-xl font-bold text-fg-strong">Description</h2>
           <ProductDescriptionView description={product.description} />
         </section>
       )}
 
       {specifications.length > 0 ? (
-        <section aria-labelledby="product-specifications" className="max-w-3xl space-y-3">
+        <section aria-labelledby="product-specifications" className="space-y-3">
           <h2 id="product-specifications" className="text-xl font-bold text-fg-strong">Specifications</h2>
           <dl className="divide-y divide-line rounded-xl border border-line bg-surface text-sm">
             {specifications.map((spec) => (
@@ -155,12 +156,14 @@ export default async function ProductPage({ params, searchParams }: Props) {
         </section>
       ) : null}
 
-      <section aria-labelledby="product-reviews" className="max-w-3xl space-y-3">
+      <section aria-labelledby="product-reviews" className="space-y-3 lg:col-span-2">
         <h2 id="product-reviews" className="text-xl font-bold text-fg-strong">Reviews</h2>
         <Suspense fallback={<p className="text-sm text-fg-muted" aria-busy="true">Loading reviews…</p>}>
           <ProductReviews productId={product.id} slug={productHref(product).slice('/product/'.length)} firstPage={productReviewsAction({ productId: product.id })} />
         </Suspense>
       </section>
+
+      </div>
 
       <Suspense fallback={null}>
         <RelatedProducts productsPromise={StorefrontCatalog.related(product)} />
