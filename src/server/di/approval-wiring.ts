@@ -27,6 +27,8 @@ const payouts = async () => {
   return getContainer().paymentEngine.disbursements;
 };
 
+import { purchaseOrderApprovalLines, requisitionLines } from '@/server/domains/vendors/approval-lines';
+
 export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedActions): void {
   engine.registerDocument('sales_order', orderApprovalHandler(drizzleDb));
   engine.registerDocument('shift_close', shiftApprovalHandler(drizzleDb));
@@ -45,6 +47,8 @@ export function registerApprovalHandlers(engine: ApprovalEngine, gate: ParkedAct
   });
 
   for (const [kind, handler] of Object.entries(vendorApprovalHandlers(drizzleDb))) engine.registerDocument(kind, handler);
+  engine.registerLines('purchase_requisition', requisitionLines);
+  engine.registerLines('vendor_po', purchaseOrderApprovalLines);
   // "Approve this document" is one decision: when the approvers agree, the step is carried out for them in the name of the last approver.
   const asApprover = async (input: { companyId: string; approverId: string }) => {
     const { getContainer } = await import('@/server/di/container');

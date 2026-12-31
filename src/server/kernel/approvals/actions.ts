@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { withAfterCommit } from '../after-commit';
-import { approvalEntries, approverGroups, roles, users } from '@/server/db/drizzle/schema';
+import { approvalEntries, approverGroups, roles } from '@/server/db/drizzle/schema';
 import { AccessDeniedError } from '@/server/domains/access-control/engine';
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import type { BuiltInPendingItem } from './built-in-pending';
@@ -23,6 +23,10 @@ import type { WorkflowDefinition } from './domain/types';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
 
 import { has, orElse, readText } from '@/lib/values';
+import { readMyFilter } from '@/lib/my-requests';
+import { namesOfUsers } from './user-names';
+import type { ApprovalLinesPage } from './document-lines';
+import { formatBusinessTime } from '@/server/kernel/numbering/business-date';
 
 export type ApprovalResult<T> =
   | { ok: true; data: T }
@@ -77,19 +81,9 @@ async function run<T>(
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Names for a set of user ids, so screens never show raw ids. */
-async function namesOf(ids: (string | null | undefined)[]): Promise<Map<string, string>> {
-  // Actor ids are free text (a job or script may not be a user), so only look up real user ids.
-  const unique = [...new Set(ids.filter((i): i is string => has(i) && UUID.test(i)))];
-  if (unique.length === 0) return new Map();
-  const rows = await drizzleDb
-    .select({ id: users.id, name: users.name, email: users.email })
-    .from(users)
-    .where(inArray(users.id, unique));
-  return new Map(rows.map((r) => [r.id, orElse(r.name, r.email)]));
-}
+const namesOf = namesOfUsers;
 
 /** The words for the people, groups, roles and branch a workflow names, keyed "user:id", "group:id", "role:key", "branch:id". */
 async function labelsFor(companyId: string, def: WorkflowDefinition, branchId: string | null): Promise<Record<string, string>> {
@@ -172,7 +166,6 @@ export interface RequestDetail {
   what: string | null;
   facts: Fact[];
   steps: StepProgress[];
-  timeline: { at: string; action: string; actorName: string; reason: string | null }[];
 }
 
 export interface MyRequest {
@@ -239,15 +232,24 @@ export interface Paged<Row> {
   nextCursor: string | null;
 }
 
-/** One page of what waits on the signed-in person, oldest first; text and `overdueOnly` narrow it in the database. */
-export async function inboxPageAction(input: PageInput & { overdueOnly?: boolean }): Promise<ApprovalResult<Paged<InboxItem>>> {
+export interface InboxPage {
+  rows: InboxItem[];
+  nextCursor: string | null;
+  /** The person may download the list (they may decide requests and export). */
+  canExport: boolean;
+}
+
+/** One page of what waits on the signed-in person, newest first unless told otherwise; text and `overdueOnly` narrow it in the database. */
+export async function inboxPageAction(input: PageInput & { overdueOnly?: boolean; sort?: string }): Promise<ApprovalResult<InboxPage>> {
   return run('approvals:act', async ({ userId }) => {
-    const page = await getContainer().approvals.inboxPage(userId, { query: input.query, cursor: input.cursor, overdueOnly: input.overdueOnly === true });
+    const page = await getContainer().approvals.inboxPage(userId, { query: input.query, cursor: input.cursor, overdueOnly: input.overdueOnly === true, sort: readMyFilter({ sort: input.sort }).sort });
     const names = await namesOf(page.rows.flatMap((r) => [r.requestedBy, r.onBehalfOfUserId]));
     const what = await getContainer().approvals.describeMany(page.rows);
     const now = Date.now();
+    const canExport = await canPermission('reports:export');
     return {
       nextCursor: page.nextCursor,
+      canExport,
       rows: page.rows.map((r) => ({
         documentTitle: what.get(`${r.documentKind}:${r.documentId}`)?.title ?? null,
         documentLines: what.get(`${r.documentKind}:${r.documentId}`)?.lines ?? [],
@@ -257,7 +259,7 @@ export async function inboxPageAction(input: PageInput & { overdueOnly?: boolean
         documentId: r.documentId,
         triggerLabel: triggerLabel(r.trigger),
         amount: Number(r.amount),
-        requestedByName: names.get(r.requestedBy) ?? 'Unknown',
+        requestedByName: names.get(r.requestedBy) ?? '',
         step: r.step,
         onBehalfOfName: has(r.onBehalfOfUserId) ? (names.get(r.onBehalfOfUserId) ?? null) : null,
         dueAt: r.dueAt?.toISOString() ?? null,
@@ -291,8 +293,6 @@ export async function getRequestDetailAction(
       .filter(([path, v]) => path !== 'requestedBy' && !(path === 'branchId' && v === null))
       .map(([path, v]) => describeFact(trigger, path, v))
       .filter((f): f is Fact => f !== null);
-    const actorIds = d.timeline.map((t) => t.actorId);
-    const actorNames = await namesOf(actorIds);
     return {
       requestId: d.request.id,
       documentKind: d.request.documentKind,
@@ -300,7 +300,7 @@ export async function getRequestDetailAction(
       triggerLabel: triggerLabel(d.request.trigger),
       status: d.request.status,
       amount: Number(d.request.amount),
-      requestedByName: names.get(d.request.requestedBy) ?? 'Unknown',
+      requestedByName: names.get(d.request.requestedBy) ?? '',
       workflowName: d.workflowName,
       workflowVersion: d.version,
       attempt: d.request.attempt,
@@ -315,21 +315,65 @@ export async function getRequestDetailAction(
           entries: d.entries
             .filter((e) => e.stepSequence === s.sequence)
             .map((e) => ({
-              approverName: names.get(e.approverUserId) ?? 'Unknown',
+              approverName: names.get(e.approverUserId) ?? '',
               onBehalfOfName: has(e.onBehalfOfUserId) ? (names.get(e.onBehalfOfUserId) ?? null) : null,
               status: e.status,
               comment: e.comment,
               actedAt: e.actedAt?.toISOString() ?? null,
             })),
         })),
-      timeline: d.timeline.map((t) => ({
+    };
+  });
+}
+
+export interface HistoryItem {
+  id: string;
+  at: string;
+  when: string;
+  action: string;
+  actorName: string;
+  reason: string | null;
+}
+
+const HISTORY_PAGE = 20;
+
+/** One page of what happened to a request, newest first, read only when the person opens the history. The cursor is how many have been shown. */
+export async function requestHistoryAction(requestId: string, cursor?: string | null): Promise<ApprovalResult<{ items: HistoryItem[]; nextCursor: string | null }>> {
+  return run(['approvals:act', 'approvals:request'], async ({ companyId, userId }) => {
+    const d = await getContainer().approvals.requestDetail(companyId, requestId);
+    // Only the person who sent it, or someone it was put to, reads what happened to it.
+    const theirs = d !== null && (d.request.requestedBy === userId || d.entries.some((e) => e.approverUserId === userId || e.onBehalfOfUserId === userId));
+    if (d === null || !theirs) throw new ApprovalError('ENTRY_NOT_FOUND', 'That request was not found.');
+    const parsed = Number.parseInt(typeof cursor === 'string' ? cursor : '0', 10);
+    const skip = Number.isNaN(parsed) ? 0 : Math.max(0, parsed);
+    const newest = [...d.timeline].sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+    const page = newest.slice(skip, skip + HISTORY_PAGE);
+    const actorNames = await namesOf(page.map((t) => t.actorId));
+    return {
+      items: page.map((t, i) => ({
+        id: `${skip + i}`,
         at: t.occurredAt.toISOString(),
+        when: formatBusinessTime(t.occurredAt),
         action: t.action,
-        actorName:
-          t.actorType === 'user' && has(t.actorId) ? (actorNames.get(t.actorId) ?? 'Someone') : 'System',
+        actorName: t.actorType === 'user' && has(t.actorId) ? (actorNames.get(t.actorId) ?? '') : 'System',
         reason: t.reasonText,
       })),
+      nextCursor: skip + HISTORY_PAGE < newest.length ? `${skip + HISTORY_PAGE}` : null,
     };
+  });
+}
+
+export type ApprovalLinesView = Pick<ApprovalLinesPage, 'count' | 'total' | 'currency' | 'rows' | 'nextCursor'>;
+
+const LINES_PAGE = 10;
+
+/** One page of the document's lines, largest value first, read when the approver asks for them. Only the sender, or someone it was put to, may read them. */
+export async function requestLinesAction(requestId: string, cursor?: string | null): Promise<ApprovalResult<ApprovalLinesView | null>> {
+  return run(['approvals:act', 'approvals:request'], async ({ companyId, userId }) => {
+    const d = await getContainer().approvals.requestDetail(companyId, requestId);
+    const theirs = d !== null && (d.request.requestedBy === userId || d.entries.some((e) => e.approverUserId === userId || e.onBehalfOfUserId === userId));
+    if (d === null || !theirs) throw new ApprovalError('ENTRY_NOT_FOUND', 'That request was not found.');
+    return await getContainer().approvals.requestLines(companyId, requestId, typeof cursor === 'string' && cursor !== '' ? cursor : null, LINES_PAGE);
   });
 }
 
@@ -395,26 +439,42 @@ function toMine(
     status: r.status,
     attempt: r.attempt,
     createdAt: r.createdAt.toISOString(),
-    waitingOn: r.openEntries.map(
-      (e) => names.get(e.onBehalfOfUserId ?? e.approverUserId) ?? 'Unknown',
-    ),
+    waitingOn: r.openEntries.flatMap((e) => names.get(e.onBehalfOfUserId ?? e.approverUserId) ?? []),
   };
 }
 
-const REQUEST_STATUSES = ['pending', 'rejected', 'approved'] as const;
+export interface MyRequestsPage {
+  rows: MyRequest[];
+  nextCursor: string | null;
+  /** The person may download the list (they may see requests and export). */
+  canExport: boolean;
+}
 
-/** One page of what the signed-in person has sent for approval, newest first; an unknown status shows all. */
-export async function myRequestsPageAction(input: PageInput & { status?: string }): Promise<ApprovalResult<Paged<MyRequest>>> {
+/** One page of what the signed-in person has sent for approval, one row per document, in the order asked for (newest first unless told otherwise). */
+export async function myRequestsPageAction(input: PageInput & { status?: string; sort?: string }): Promise<ApprovalResult<MyRequestsPage>> {
   return run('approvals:request', async ({ companyId, userId }) => {
-    const status = REQUEST_STATUSES.find((s) => s === input.status);
-    const page = await getContainer().approvals.requestsPage(companyId, userId, { cursor: input.cursor, status });
+    const filter = readMyFilter(input);
+    const page = await getContainer().approvals.requestsPage(companyId, userId, {
+      cursor: input.cursor,
+      query: filter.query,
+      status: filter.status === '' ? undefined : filter.status,
+      sort: filter.sort,
+    });
     const names = await namesOf(page.rows.flatMap((r) => r.openEntries.flatMap((e) => [e.approverUserId, e.onBehalfOfUserId])));
     const what = await getContainer().approvals.describeMany(page.rows);
     const pendingIds = page.rows.filter((r) => r.status === 'pending').map((r) => r.id);
     const startedRows = pendingIds.length === 0 ? [] : await drizzleDb.select({ id: approvalEntries.requestId }).from(approvalEntries).where(and(inArray(approvalEntries.requestId, pendingIds), eq(approvalEntries.status, 'approved')));
     const started = new Set(startedRows.map((x) => x.id));
-    return { nextCursor: page.nextCursor, rows: page.rows.map((r) => toMine(r, names, what, started)) };
+    const canExport = await canPermission('reports:export');
+    return { nextCursor: page.nextCursor, rows: page.rows.map((r) => toMine(r, names, what, started)), canExport };
   });
+}
+
+/** How many of the person's documents are in each state, over everything the search finds. */
+export async function myRequestsTotalsAction(input: { query?: string }): Promise<ApprovalResult<{ all: number; pending: number; rejected: number; approved: number }>> {
+  return run('approvals:request', async ({ companyId, userId }) =>
+    getContainer().approvals.requestsTotals(companyId, userId, { query: readMyFilter(input).query }),
+  );
 }
 
 export async function cancelRequestAction(

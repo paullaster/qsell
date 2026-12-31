@@ -12511,6 +12511,8 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     index('purchase_order_lines_po_idx').on(t.poId, t.position),
+    // An approver reads a document's lines largest first, a page at a time, however many there are.
+    index('purchase_order_lines_value_idx').on(t.poId, t.lineTotal.desc(), t.id),
     index('purchase_order_lines_product_idx').on(t.productId),
     check('purchase_order_lines_qty_chk', sql`${t.quantity} > 0 AND ${t.unitPrice} >= 0`),
     check('purchase_order_lines_discount_chk', sql`${t.discountPercent} BETWEEN 0 AND 100`),
@@ -14338,6 +14340,8 @@ export const purchaseRequisitionLines = pgTable(
   },
   (t) => [
     index('purchase_requisition_lines_idx').on(t.requisitionId, t.position),
+    // An approver reads a document's lines largest first, a page at a time, however many there are.
+    index('purchase_requisition_lines_value_idx').on(t.requisitionId, sql`(${t.quantity} * ${t.estimatedUnitPrice}) desc`, t.id),
     check(
       'purchase_requisition_lines_qty_chk',
       sql`${t.quantity} > 0 AND ${t.estimatedUnitPrice} >= 0`,

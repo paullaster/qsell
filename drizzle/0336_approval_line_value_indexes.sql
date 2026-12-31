@@ -1,0 +1,2 @@
+CREATE INDEX "purchase_order_lines_value_idx" ON "purchase_order_lines" USING btree ("po_id","line_total" DESC NULLS LAST,"id");--> statement-breakpoint
+CREATE INDEX "purchase_requisition_lines_value_idx" ON "purchase_requisition_lines" USING btree ("requisition_id",("quantity" * "estimated_unit_price") desc,"id");
