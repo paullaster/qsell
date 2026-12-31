@@ -1,7 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
-import { useCurrencyNote } from '@/components/company-currency';
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CreditCard, Delete, Loader2, Smartphone, Trash2 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -11,7 +12,6 @@ import type { TillStart } from '@/server/domains/selling/cash-sales/till-actions
 import type { TillPromptStatus, TillPromptView } from '@/server/domains/selling/cash-sales/till-prompts';
 import { ReceivedPayments, type PickedPayment, type ReceivedKit } from './ReceivedPayments';
 import { toKenyanMsisdn } from '@/lib/phone';
-import { useMoney } from '@/components/company-currency';
 import { orElse } from '@/lib/values';
 
 type Method = TillStart['methods'][number];
@@ -162,11 +162,11 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
                       <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-red-700" aria-label={`Remove ${r.method.name} ${kes(r.amount)}`} disabled={r.prompt?.state === 'paid'} onClick={() => setRows((c) => c.filter((x) => x.key !== r.key))}><Trash2 className="size-4" aria-hidden /></button></div>
                   </div>
                   {r.prompt === undefined ? null : (
-                    <p className={`flex items-center gap-2 text-sm ${PROMPT_TONE[r.prompt.state]}`} role={r.prompt.state === 'failed' ? 'alert' : 'status'} data-testid="prompt-state" data-state={r.prompt.state}>
+                    <LiveRegion as="p" kind={r.prompt.state === 'failed' ? 'alert' : 'status'} className={`flex items-center gap-2 text-sm ${PROMPT_TONE[r.prompt.state]}`} data-testid="prompt-state" data-state={r.prompt.state}>
                       {r.prompt.state === 'waiting' ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Waiting for the customer to enter their PIN (phone ending {r.prompt.phoneEnding})</> : null}
                       {r.prompt.state === 'paid' ? 'Paid' : null}
                       {r.prompt.state === 'failed' ? <>{orElse(r.prompt.message, 'The payment did not go through.')} <button type="button" className="min-h-10 cursor-pointer rounded-lg px-2 font-semibold underline" disabled={sending} onClick={() => void sendPrompt(r.method, r.amount, r)}>Send again</button></> : null}
-                    </p>
+                    </LiveRegion>
                   )}
                   {r.unverified === true ? <p className="text-sm text-amber-700" data-testid="payment-unverified">Code {r.reference} is not confirmed. The shift cannot close until the till&apos;s bank statement settles it.</p> : null}
                   {r.payment === undefined ? null : <p className="text-sm text-fg-muted" data-testid="payment-confirmed">Confirmed by Safaricom{r.payment.name === null ? '' : `, paid by ${r.payment.name}`}</p>}

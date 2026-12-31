@@ -75,9 +75,15 @@ function RefundsView({ initial, report }: { initial: Page; report: Report | null
             </LiveRegion>
           ) : null}
           {report.reconciliation.map((r) => (
-            <p key={r.accountNo} className={`text-xs ${Number(r.diff) === 0 ? 'text-fg-muted' : 'font-bold text-red-700'}`} role={Number(r.diff) === 0 ? undefined : 'alert'}>
-              Refunds payable {r.accountNo} {r.accountName}: books {money(r.gl)}, approved and unpaid {money(r.owed)}{Number(r.diff) === 0 ? ' — agree' : ` — DIFFERENCE ${money(r.diff)}`}
-            </p>
+            Number(r.diff) === 0 ? (
+              <p key={r.accountNo} className="text-xs text-fg-muted">
+                Refunds payable {r.accountNo} {r.accountName}: books {money(r.gl)}, approved and unpaid {money(r.owed)} — agree
+              </p>
+            ) : (
+              <LiveRegion key={r.accountNo} as="p" kind="alert" className="text-xs font-bold text-red-700">
+                Refunds payable {r.accountNo} {r.accountName}: books {money(r.gl)}, approved and unpaid {money(r.owed)} — DIFFERENCE {money(r.diff)}
+              </LiveRegion>
+            )
           ))}
         </section>
       ) : null}

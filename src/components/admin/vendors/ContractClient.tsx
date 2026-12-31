@@ -100,7 +100,7 @@ function View({ data }: { data: Data }) {
     <div className="w-full space-y-5">
       <PageHeader title={c === null ? 'New vendor contract' : `Contract ${c.number ?? '(draft)'}`} intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}{found === null ? null : <span>{found.vendor} · {c?.validFrom} to {c?.validTo}</span>}</span>} actions={<Link href="/admin/vendors/contracts" className={buttonClass}>All contracts</Link>} />
       <Message notice={notice} />
-      {c?.rejectReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {c.rejectReason}</p>}
+      {c?.rejectReason == null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {c.rejectReason}</p>}
       <form className={`${cardClass} space-y-4`} aria-label="Contract" onSubmit={(e) => e.preventDefault()}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field id={`${uid}-t`} label="Title"><input id={`${uid}-t`} value={title} maxLength={150} disabled={!editing} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoComplete="off" /></Field>

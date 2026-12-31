@@ -184,8 +184,8 @@ function Workspace({ view }: { view: View }) {
         actions={<Link href="/admin/vendors/invoices" className={buttonClass}>All invoices</Link>}
       />
       <Message notice={notice} />
-      {inv.advanceBasis ? <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">This invoice has no delivery note. It was accepted because the order is set up for an advance payment and one was approved. It is checked against the advance. It is not booked: the advance is paid with an advance payment voucher, and set against the final invoice when that is booked.</p> : null}
-      {inv.matchOverrideReason === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Differences were accepted{view.matchedName === null ? '' : ` by ${view.matchedName}`}: {inv.matchOverrideReason}</p>}
+      {inv.advanceBasis ? <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">This invoice has no delivery note. It was accepted because the order is set up for an advance payment and one was approved. It is checked against the advance. It is not booked: the advance is paid with an advance payment voucher, and set against the final invoice when that is booked.</p> : null}
+      {inv.matchOverrideReason === null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Differences were accepted{view.matchedName === null ? '' : ` by ${view.matchedName}`}: {inv.matchOverrideReason}</p>}
 
       {steps === null ? null : (
         <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Where the invoice stands">
@@ -207,7 +207,7 @@ function Workspace({ view }: { view: View }) {
           <div><dt className="text-xs text-fg-muted">Amount inclusive of VAT</dt><dd className="font-mono text-base font-bold tabular-nums text-fg-strong">{money(inv.total)} {inv.currency}</dd></div>
           {inv.etimsInvoiceNo === null ? null : <div><dt className="text-xs text-fg-muted">CU invoice number</dt><dd className="font-medium text-fg-strong">{inv.etimsInvoiceNo}{inv.etimsVerificationUrl === null ? null : <> · <a className="underline" href={inv.etimsVerificationUrl} target="_blank" rel="noreferrer noopener">Verify</a></>}</dd></div>}
         </dl>
-        {etimsOwed ? <p role="status" className="text-xs text-amber-700">The vendor gave no CU invoice number, and this invoice has VAT on it. KRA needs it for the input tax to be claimed.</p> : null}
+        {etimsOwed ? <p className="text-xs text-amber-700">The vendor gave no CU invoice number, and this invoice has VAT on it. KRA needs it for the input tax to be claimed.</p> : null}
         {view.invoiceFile === null && view.deliveryNotes.length === 0 ? null : <div><button type="button" className={buttonClass} onClick={() => setShowFiles(true)}>View attachments ({(view.invoiceFile === null ? 0 : 1) + view.deliveryNotes.length})</button></div>}
         {inv.notes === null ? null : <p className="whitespace-pre-line text-sm text-fg">{inv.notes}</p>}
       </section>

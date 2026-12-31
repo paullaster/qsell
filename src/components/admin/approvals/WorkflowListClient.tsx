@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useMemo, useState } from 'react';
@@ -172,12 +173,12 @@ function Workflows({ first }: { first: FirstPage }) {
   };
   const result =
     bulk.done === null ? undefined : (
-      <div role="status" className="text-sm">
+      <LiveRegion as="div" kind="status" className="text-sm">
         <p className="font-semibold text-fg-strong">{bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'workflow' : 'workflows'} {bulk.done.words}.</p>
         {bulk.done.results.some((x) => !x.ok) ? (
           <ul className="mt-1 space-y-0.5 text-xs text-red-700">{bulk.done.results.filter((x) => !x.ok).map((x) => (<li key={x.id}>{x.name}: {x.error}</li>))}</ul>
         ) : null}
-      </div>
+      </LiveRegion>
     );
 
   return (
@@ -205,7 +206,7 @@ function Workflows({ first }: { first: FirstPage }) {
           { key: 'nosteps', title: 'With no approver step', ...(totals !== null && totals.noSteps > 0 ? { tone: 'attention' as const } : {}), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.noSteps)}</span> },
         ]}
       />
-      {totalsFailed ? <p role="alert" className="text-sm text-red-700">The figures above could not be worked out. The list below is not affected.</p> : null}
+      {totalsFailed ? <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." /> : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
 

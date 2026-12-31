@@ -2,6 +2,8 @@
 
 /* eslint-disable react-hooks/refs -- the handlers given to the parts of the workspace read the request counter and the edits waiting to be saved only when they are clicked, never while drawing. */
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import {
@@ -358,14 +360,10 @@ export function LinesWorkspace<L extends LineBase>({
       </div>
 
       {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       )}
       {note === null ? null : (
-        <p role="status" className="text-sm text-fg-strong">
-          {note}
-        </p>
+        <Tell kind="info" title={note} />
       )}
 
       {editable && (ticked.size > 0 || reach !== 'page') ? (
@@ -521,7 +519,7 @@ export function LinesWorkspace<L extends LineBase>({
         ))}
       </ul>
       {Object.entries(problems).length === 0 ? null : (
-        <ul role="alert" className="space-y-0.5 text-sm text-red-700">
+        <LiveRegion as="ul" kind="alert" className="space-y-0.5 text-sm text-red-700">
           {rows
             .filter((r) => problems[r.id] !== undefined)
             .map((r) => (
@@ -529,13 +527,13 @@ export function LinesWorkspace<L extends LineBase>({
                 Line {r.no}: {problems[r.id]}
               </li>
             ))}
-        </ul>
+        </LiveRegion>
       )}
 
       {loading && data === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Loading the lines…
-        </p>
+        </LiveRegion>
       ) : null}
       {data !== null && matching === 0 && !loading ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-fg-muted">
@@ -712,14 +710,12 @@ function ImportDialog<L extends LineBase>({
               {parsed.cut ? ', the rest left out (too long)' : ''}
             </p>
             {report === null ? null : (
-              <div role="status">
+              <LiveRegion as="div" kind="status">
                 <p className="font-semibold text-fg-strong">
                   {report.added.toLocaleString('en')} {words?.done ?? 'added'}.
                 </p>
                 {report.failed === null ? null : (
-                  <p role="alert" className="text-red-700">
-                    {report.failed}
-                  </p>
+                  <Tell kind="error" title={report.failed} />
                 )}
                 {report.problems.length === 0 ? null : (
                   <ul className="mt-1 max-h-56 space-y-0.5 overflow-y-auto text-xs text-red-700">
@@ -733,7 +729,7 @@ function ImportDialog<L extends LineBase>({
                     ) : null}
                   </ul>
                 )}
-              </div>
+              </LiveRegion>
             )}
           </div>
         </div>

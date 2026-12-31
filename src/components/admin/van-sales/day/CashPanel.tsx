@@ -1,12 +1,12 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
-import { useCurrencyNote } from '@/components/company-currency';
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { useState } from 'react';
 import { cashDropAction, witnessCashDropAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import { useWhen } from '@/components/business-time';
 import { Chip, buttonClass, cardClass, primaryClass } from '@/components/ui/screen-kit';
-import { useMoney } from '@/components/company-currency';
 import { DROP_DESTINATIONS, DROP_DESTINATION_WORDS, type DropDestination } from '@/lib/van-sales/cash';
 import type { DayCall } from './call';
 
@@ -48,7 +48,7 @@ export function CashPanel({ screen, run }: { screen: DayScreen; run: DayCall }) 
         {view.state === 'no_limit' ? null : <Chip tone={TONE[view.state]}>{STATE_WORDS[view.state]}</Chip>}
       </div>
       {view.limit === null ? null : <p className="text-xs text-fg-muted">Limit {kes(view.limit)}</p>}
-      {view.words === null ? null : <p role={view.state === 'over' ? 'alert' : 'status'} className={view.state === 'over' ? 'text-sm font-semibold text-red-700' : 'text-sm text-amber-700'}>{view.words}</p>}
+      {view.words === null ? null : <LiveRegion as="p" kind={view.state === 'over' ? 'alert' : 'status'} className={view.state === 'over' ? 'text-sm font-semibold text-red-700' : 'text-sm text-amber-700'}>{view.words}</LiveRegion>}
       {mayDrop && !open ? <button type="button" className={view.state === 'ok' || view.state === 'no_limit' ? buttonClass : primaryClass} onClick={() => setOpen(true)}>Take cash off the van</button> : null}
       {open ? (
         <form aria-label="Take cash off the van" className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>

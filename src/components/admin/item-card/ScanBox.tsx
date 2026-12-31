@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { findItemByCodeAction } from '@/server/domains/item-card/actions';
 import type { BarcodeHit } from '@/lib/barcodes';
@@ -74,9 +75,7 @@ export function ScanBox({
         </button>
       </div>
       {said === null ? null : (
-        <p role={said.error ? 'alert' : 'status'} className={`text-xs ${said.error ? 'text-red-700' : 'text-fg-muted'}`}>
-          {said.text}
-        </p>
+        <Tell kind={said.error ? 'error' : 'info'} title={said.text} />
       )}
     </div>
   );

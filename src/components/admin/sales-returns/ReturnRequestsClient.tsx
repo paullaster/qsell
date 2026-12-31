@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { Suspense, use, useState } from 'react';
 import { approveReturnRequestAction, declineReturnRequestAction, returnRequestsAction } from '@/server/domains/returns/return-request-actions';
@@ -85,7 +86,7 @@ function Body({ first }: { first: ReturnRequestRow[] }) {
         <Link href="/admin/sales-returns/requests" aria-current="page" className={`${buttonClass} border-indigo-500 text-indigo-700`}>Return requests</Link>
       </nav>
       <SegmentedChoice label="Show" value={which} options={WHICH} onChange={setWhich} />
-      {notice === null ? null : <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm ${notice.kind === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-700' : 'border-emerald-500/30 bg-emerald-500/10 text-fg'}`}>{notice.text}</p>}
+      {notice === null ? null : <Tell kind={notice.kind === 'error' ? 'error' : 'success'} title={notice.text} />}
       {shown.length === 0 ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted" data-testid="requests-empty">{which === 'requested' ? 'No requests are waiting.' : 'No requests yet.'}</p> : null}
       <ul className="space-y-2" aria-label="Return requests" data-testid="return-requests">
         {shown.map((r) => (

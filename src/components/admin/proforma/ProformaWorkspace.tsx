@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { downloadPdfBase64 } from '@/lib/downloadPdf';
@@ -138,7 +139,7 @@ export function ProformaWorkspace({ capabilitiesPromise, startWithNew }: { capab
         {caps.canCreate ? <button type="button" className={primaryClass} onClick={() => void startNew()}><Plus className="mr-2 inline h-4 w-4" aria-hidden />New proforma invoice</button> : null}
       </header>
       {error === null && notice === null ? null : (
-        <p role={error === null ? 'status' : 'alert'} className={`rounded-lg border px-4 py-3 text-sm ${error === null ? 'border-emerald-500/30 bg-emerald-500/10 text-fg' : 'border-red-300 bg-red-50 text-red-800'}`}>{error ?? notice}</p>
+        <Tell kind={error === null ? 'success' : 'error'} title={error ?? notice} />
       )}
       <ProformaList onOpen={open} changed={changed} />
 

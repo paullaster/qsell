@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { subscribeNewsletterAction } from '@/server/domains/newsletter/actions';
 
@@ -31,7 +32,7 @@ export function NewsletterForm() {
         <button type="submit" disabled={busy} className="min-h-11 shrink-0 cursor-pointer rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">{busy ? 'Sending…' : 'Subscribe'}</button>
       </div>
       <p className="text-xs text-fg-muted">We email you a link to confirm. You can unsubscribe at any time.</p>
-      <div aria-live="polite">{notice === null ? null : <p role={notice.ok ? 'status' : 'alert'} className={`text-sm ${notice.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>{notice.text}</p>}</div>
+      {notice === null ? null : <Tell kind={notice.ok ? 'success' : 'error'} title={notice.text} />}
     </form>
   );
 }

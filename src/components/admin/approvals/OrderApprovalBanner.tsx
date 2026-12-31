@@ -32,10 +32,7 @@ export function OrderApprovalBanner({ order, onChanged }: { order: Order; onChan
       ? 'border-amber-500/40 bg-amber-500/10'
       : 'border-red-500/40 bg-red-500/10';
   return (
-    <div
-      role="status"
-      className={`space-y-2 rounded-lg border p-3.5 text-sm text-fg-strong ${tone}`}
-    >
+    <div className={`space-y-2 rounded-lg border p-3.5 text-sm text-fg-strong ${tone}`}>
       {status === 'pending' ? (
         <p>
           <strong>Waiting for approval.</strong> This order cannot be shipped or invoiced until it

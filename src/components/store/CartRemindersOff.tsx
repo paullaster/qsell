@@ -25,7 +25,7 @@ export function CartRemindersOff({ token }: { token: string }) {
       <h1 className="text-2xl font-bold text-fg-strong">Stop cart reminders</h1>
       {state?.done === true ? (
         <>
-          <p role={state.ok ? 'status' : 'alert'} className="text-base text-fg">{state.text}</p>
+          <p className="text-base text-fg">{state.text}</p>
           <Link href="/" className="inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500">Back to the shop</Link>
         </>
       ) : (

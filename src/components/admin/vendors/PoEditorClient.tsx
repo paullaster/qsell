@@ -264,10 +264,10 @@ function Editor({ view, today }: { view: View | null; today: string }) {
         actions={<><Link href="/admin/vendors/orders" className={buttonClass}>All orders</Link>{view?.number != null ? <a href={`/api/admin/vendors/order-xml/${view.id}`} className={buttonClass}>Download as UBL XML</a> : null}</>}
       />
       <Message notice={notice} />
-      {view?.cancelReason == null ? null : <p role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Cancelled: {view.cancelReason}</p>}
+      {view?.cancelReason == null ? null : <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Cancelled: {view.cancelReason}</p>}
       {view?.rfqNumber == null ? null : <p className="text-sm text-fg">Made from request {view.rfqNumber}.</p>}
       {view !== null && view.noRfq && !draft ? <p className="text-xs text-fg-muted">Not from a request for quotation. {view.form.noRfqReason}</p> : null}
-      {view?.qualificationOverrideReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Ordered from a vendor not qualified in this category. Reason: {view.qualificationOverrideReason}</p>}
+      {view?.qualificationOverrideReason == null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Ordered from a vendor not qualified in this category. Reason: {view.qualificationOverrideReason}</p>}
       {view !== null && view.status === 'draft' && !view.qualified ? <p role="note" className="text-xs text-amber-700 dark:text-amber-400">This vendor is not qualified in the category now. {view.can.overrideQualification ? 'You can send it with a reason.' : 'It cannot be sent for approval until it is.'}</p> : null}
 
       {viewing && view !== null ? (

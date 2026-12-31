@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test, type Browser, type TestInfo } from '@playwright/test';
 import { attemptTag, makeShopper, signInAsShopper, signedOutPage } from './support/vendors';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
@@ -73,7 +74,7 @@ test.describe('a group order', () => {
     await expect(page.getByTestId('group-entry')).toHaveCount(3, { timeout: 60_000 });
     await expect(page.getByTestId('group-entry').filter({ hasText: 'Amina' })).toContainText('Note: no pepper');
     await page.getByRole('button', { name: /Put everyone.s lunch in my cart/ }).click();
-    await expect(organiser).toContainText('Everyone\'s lunch is in your cart', { timeout: 60_000 });
+    await expect(saidIn(page, 'Everyone\'s lunch is in your cart')).toBeVisible({ timeout: 60_000 });
     await expect(async () => {
       await page.getByRole('button', { name: 'Shopping Cart' }).click();
       await expect(page.getByTestId('package-line').first()).toBeVisible({ timeout: 3000 });

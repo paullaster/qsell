@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useRef, useState } from 'react';
 import { uploadCompanyLogoAction } from '@/server/domains/company/actions';
@@ -52,9 +53,7 @@ export function LogoUpload({ onUploaded }: { onUploaded: (logoUrl: string) => vo
       <div aria-live="polite">
         {busy ? <LiveRegion as="p" kind="status" className="mt-1 text-xs text-indigo-600">Uploading logo…</LiveRegion> : null}
         {message === null ? null : (
-          <p role={message.kind === 'error' ? 'alert' : 'status'} className={`mt-1 text-xs ${message.kind === 'error' ? 'text-red-700' : 'text-emerald-700'}`}>
-            {message.text}
-          </p>
+          <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} />
         )}
       </div>
     </div>

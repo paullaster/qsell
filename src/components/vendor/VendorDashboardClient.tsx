@@ -151,7 +151,7 @@ function ClosedApplication({ v }: { v: Overview }) {
       {reason === null ? null : <p className="text-sm text-fg">{reason}</p>}
       {comment === null ? null : <blockquote className="border-l-2 border-red-500/40 pl-3 text-sm text-fg-muted">{comment}</blockquote>}
       {asked === null ? null : (
-        <div className="rounded-lg border border-line bg-surface-raised p-3 text-sm" role={waiting ? undefined : 'status'}>
+        <div className="rounded-lg border border-line bg-surface-raised p-3 text-sm">
           <p className="font-semibold text-fg-strong">
             {answerFor(asked.status, when(asked.requestedAt))}
           </p>

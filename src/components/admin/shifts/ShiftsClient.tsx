@@ -50,7 +50,7 @@ function Body({ initial }: { initial: ShiftsScreen }) {
   return (
     <>
       <PageHeader title="Shifts" intro="A shift is one person's time on one till: opened with the float counted, closed with the cash counted. A difference needs its reason, and a till that is out by more than the company allows is closed by a supervisor or goes to approval, as the company chose." />
-      {notice === null ? null : <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm ${notice.kind === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-700' : 'border-emerald-500/30 bg-emerald-500/10 text-fg'}`} data-testid="shift-notice">{notice.text}</p>}
+      {notice === null ? null : <Tell kind={notice.kind === 'error' ? 'error' : 'success'} title={notice.text} testId="shift-notice" />}
       {data.mine === null && data.can.open ? <OpenForm onOpened={async () => { setNotice({ kind: 'ok', text: 'Shift opened.' }); setShown(null); await reload(); }} /> : null}
       {data.mine === null && !data.can.open ? <p className="text-sm text-fg-muted">You have no shift open.</p> : null}
       {data.mine === null ? null : (

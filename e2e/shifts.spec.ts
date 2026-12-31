@@ -68,7 +68,7 @@ test.describe('till shifts', () => {
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
     await open.getByRole('button', { name: 'Open shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift opened.' }).first()).toBeVisible({ timeout: 30_000 });
 
     // The X report shows what the till should hold; cash in and out change it, each with its reason.
     const x = page.getByTestId('x-report');
@@ -101,7 +101,7 @@ test.describe('till shifts', () => {
     await expect(page.getByTestId('shift-problem').filter({ hasText: 'There is a difference' })).toBeVisible({ timeout: 30_000 });
     await close.getByLabel('Reason for any difference').fill('gave a customer the wrong change');
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift closed. Z report' }).first()).toBeVisible({ timeout: 30_000 });
     const z = page.getByTestId('z-report');
     await expect(z).toBeVisible();
     await expect(z).toContainText('Counted at the close');
@@ -162,7 +162,7 @@ test.describe('till shifts', () => {
     }).toPass({ timeout: 60_000 });
     await countCash(open, [[1000, 5]]);
     await open.getByRole('button', { name: 'Open shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift opened.' }).first()).toBeVisible({ timeout: 30_000 });
     const close = page.getByRole('form', { name: 'Close the shift' });
     await expect(close).toContainText('goes to approval');
     await countCash(close, [[1000, 1]]);
@@ -179,7 +179,7 @@ test.describe('till shifts', () => {
     await countCash(again, [[1000, 1]]);
     await again.getByLabel('Reason for any difference').fill('counted in a hurry');
     await again.getByRole('button', { name: 'Close shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift closed. Z report' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('z-report')).toContainText('counted in a hurry');
   });
 });

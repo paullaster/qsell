@@ -12,7 +12,21 @@ import pending from './adoption-pending.json';
 const ROOT = process.cwd();
 // A bare alert( or confirm( is the browser's own only when it starts a statement or is the test of a condition; a screen's own
 // function called confirm (`void confirm()`, `async confirm(`) is not.
-const FOUND = /role=(?:\{)?["'`](?:alert|status)["'`]|\bwindow\.(?:alert|confirm)\(|^\s*alert\(|[!(=]\s*confirm\(/m;
+// A role chosen by a condition (role={failed ? 'alert' : 'status'}) or set in an object is a result of the screen's own as well, and
+// so is an assertive announcement or a toast library: the feedback system is the only way.
+const FOUND = new RegExp(
+  [
+    String.raw`role=(?:\{)?["'\`](?:alert|status)["'\`]`,
+    String.raw`role=\{[^}]*["'\`](?:alert|status)["'\`]`,
+    String.raw`\brole:\s*["'\`](?:alert|status)["'\`]`,
+    String.raw`aria-live=["']assertive["']`,
+    String.raw`\bwindow\.(?:alert|confirm|prompt)\(`,
+    String.raw`^\s*alert\(`,
+    String.raw`[!(=]\s*confirm\(`,
+    String.raw`from ["'](?:sonner|react-hot-toast|react-toastify|notistack|@radix-ui/react-toast)["']`,
+  ].join('|'),
+  'm',
+);
 const EXEMPT = [`src${sep}components${sep}feedback${sep}`, `src${sep}components${sep}loading${sep}`, `src${sep}components${sep}ui${sep}FeedbackFocus`, `src${sep}lib${sep}feedback-focus`];
 
 function sources(dir: string): string[] {
@@ -32,11 +46,11 @@ const found = ['src', 'app']
 
 describe('every result goes through the feedback system', () => {
   it('has no screen outside the pending list that builds its own alert or status', () => {
-    const listed = new Set(pending);
+    const listed = new Set<string>(pending);
     expect(found.filter((file) => !listed.has(file)), 'Tell this through useFeedback() instead of an alert or status element of its own').toEqual([]);
   });
   it('has nothing on the pending list that has already been moved', () => {
-    const present = new Set(found);
+    const present = new Set<string>(found);
     expect(pending.filter((file) => !present.has(file)), 'These files are clean now: take them off adoption-pending.json').toEqual([]);
   });
 });
