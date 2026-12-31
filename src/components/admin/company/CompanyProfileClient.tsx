@@ -157,6 +157,15 @@ function ProfileScreen({ initial }: { initial: ProfileView }) {
             required
             maxLength={120}
           />
+          <TextField
+            label="Company code"
+            value={form.code}
+            onChange={set('code')}
+            required
+            mono
+            maxLength={20}
+            hint="The company's short code on the Company dimension. Up to 20 letters or digits."
+          />
           <ChoicePicker
             label="Tax authority"
             source="tax-authorities"

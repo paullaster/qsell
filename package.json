@@ -9,6 +9,7 @@
     "docs:build": "tsx scripts/build-docs.ts",
     "start": "next start",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx scripts/seed.ts",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix --max-warnings 0",
     "format": "prettier --write .",

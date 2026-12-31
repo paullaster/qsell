@@ -80,7 +80,7 @@ graph LR
 ### Sub-Module 1: Profile (`/admin/company/profile`)
 Configures the core identity of the business. Divided into five sections:
 1. **Brand & Logo**: Live visual brand card preview and high-resolution logo upload.
-2. **Identity & Tax**: Legal entity name, public trading name, KRA PIN, VAT number, and business registration certificate number.
+2. **Identity & Tax**: Legal entity name, public trading name, **company code** (up to 20 letters or digits; it is the company's code on the Company dimension, and a start is made for you from the trading name), KRA PIN, VAT number, and business registration certificate number.
 3. **Address & Location**: Physical street address, city, county/state, postal code, country, and landmark location label.
 4. **Contact**: Primary corporate email, mobile phone (M-Pesa enabled), landline telephone, and official website URL.
 5. **Banking**: Primary bank name, branch name, account name, and bank account number for wire transfers.
@@ -178,7 +178,7 @@ Dedicated rich-text editors for mandatory legal and operational pages:
 1. Navigate to `/admin/company/profile`.
 2. In the **Brand & logo** section, click **Upload logo** (or drag and drop an image file into the drop zone).
 3. The uploaded logo previews immediately inside the **Brand preview** card.
-4. Fill in the **Legal name** and **Trading name**. The **KRA PIN**, **VAT number** and **Registration number** can be left empty and added later; documents leave them out until they are entered.
+4. Fill in the **Legal name**, **Trading name** and **Company code**. The name, legal name and code are copied to the company's value on the Company dimension every time you save. The **KRA PIN**, **VAT number** and **Registration number** can be left empty and added later; documents leave them out until they are entered.
 5. In the **Installed app** section, set the **App name** and, if the app name is long, the **Name under the icon**. The preview beside the boxes shows the icon with its short name and the full name as the install box shows it. A company with a long trading name should choose a short name of its own, because phones that cut a name do so at the end. Customers who already installed the app see the new name after the phone next refreshes the app's details (iPhones keep the name given when it was added until the icon is added again).
 6. In the **Address & location** section, enter the physical street address, city, and county.
 7. In the **Banking** section, enter the bank name and account number where customer wire transfers should be directed.

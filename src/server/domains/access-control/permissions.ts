@@ -2678,6 +2678,12 @@ export const PERMISSIONS = {
     category: 'Company & Settings',
     description: 'Create and update branches',
   },
+  'branches:set_hq': {
+    resource: 'branches',
+    action: 'set_hq',
+    category: 'Company & Settings',
+    description: 'Choose which branch is the head office',
+  },
   'units:read': {
     resource: 'units',
     action: 'read',

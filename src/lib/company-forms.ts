@@ -12,6 +12,8 @@ import { APP_NAME_MAX, APP_SHORT_NAME_MAX } from '@/lib/pwa-name';
 export interface ProfileForm {
   legalName: string;
   tradingName: string;
+  /** The company's short code: its code on the Company dimension. */
+  code: string;
   tagline: string;
   appName: string;
   appShortName: string;
@@ -43,6 +45,7 @@ export type ProfileView = ProfileForm & { logoUrl: string | null; accentColor: s
 export const profileFormFrom = (row: CompanySettingsRow): ProfileView => ({
   legalName: row.legalName,
   tradingName: row.tradingName,
+  code: row.code ?? '',
   tagline: row.tagline ?? '',
   appName: row.appName ?? '',
   appShortName: row.appShortName ?? '',
@@ -99,6 +102,9 @@ export type ProfileUpdate = Omit<
   taxAuthority: string | null;
 };
 
+/** Letters and digits, with single dashes or underscores between them, up to 20: the same shape a dimension value's code has. */
+const COMPANY_CODE = /^[A-Z0-9]+(?:[-_][A-Z0-9]+)*$/;
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[0-9][0-9\s()-]{5,22}$/;
 
@@ -152,6 +158,10 @@ export function profilePayload(
     if (form[key].trim().length > max)
       return { ok: false, error: `${label} is up to ${String(max)} characters.` };
   }
+  const code = form.code.trim().toUpperCase().replace(/\s+/g, '_');
+  if (!has(code)) return { ok: false, error: 'Company code is required.' };
+  if (code.length > 20 || !COMPANY_CODE.test(code))
+    return { ok: false, error: 'The company code is up to 20 letters or digits, with dashes or underscores between them.' };
   const email = form.email.trim().toLowerCase();
   if (!EMAIL.test(email) || email.length > 160)
     return {
@@ -187,6 +197,7 @@ export function profilePayload(
     payload: {
       legalName: form.legalName.trim(),
       tradingName: form.tradingName.trim(),
+      code,
       tagline: orNull(form.tagline),
       appName: orNull(form.appName),
       appShortName: orNull(form.appShortName),
