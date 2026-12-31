@@ -2353,6 +2353,13 @@
       "when": 1798727148063,
       "tag": "0335_company_branch_dimension_links",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1798738830175,
+      "tag": "0336_approval_line_value_indexes",
+      "breakpoints": true
     }
   ]
 }

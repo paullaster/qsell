@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, asc, eq, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   approvalEntries,
@@ -30,6 +30,8 @@ import { triggerByCode, TRIGGERS } from './domain/triggers';
 import type { StepDefinition, WorkflowDefinition } from './domain/types';
 
 import { has, required, trimToNull } from '@/lib/values';
+import type { ApprovalLineProvider, ApprovalLinesPage } from './document-lines';
+import { MY_STATUSES, type MySort, type MyStatus } from '@/lib/my-requests';
 import { decodeCursor, escapeLike } from '@/server/domains/lookups/request';
 import { pageOf, PAGE_SIZE, searchText, type PageInput } from '@/server/domains/settings/paging';
 
@@ -177,6 +179,23 @@ type Reader = Pick<DrizzleDb, 'select'>;
  * `cancel` and `reopen`. All of it runs in the caller's transaction, so a failure anywhere leaves
  * the document and its approvals exactly as they were.
  */
+/** What a sort asks of a keyset page: whether it follows the amount (else the time) and whether it runs upward. */
+const sortParts = (sort: MySort | undefined) => {
+  const s = sort ?? 'newest';
+  return { byAmount: s === 'largest' || s === 'smallest', ascending: s === 'oldest' || s === 'smallest' };
+};
+
+/** The rows after the one a cursor names, in the direction the list runs. */
+function rowsAfter(parts: { byAmount: boolean; ascending: boolean }, column: SQL, idColumn: SQL, cursor: { k: string; id: string } | null): SQL | undefined {
+  if (cursor === null) return undefined;
+  const typed = parts.byAmount ? sql`${cursor.k}::numeric` : sql`${cursor.k}::timestamptz`;
+  return parts.ascending
+    ? sql`(${column}, ${idColumn}) > (${typed}, ${cursor.id}::uuid)`
+    : sql`(${column}, ${idColumn}) < (${typed}, ${cursor.id}::uuid)`;
+}
+
+const direction = (ascending: boolean, column: SQL): SQL => (ascending ? sql`${column} asc` : sql`${column} desc`);
+
 export class ApprovalEngine {
   private readonly handlers = new Map<string, DocumentHandler>();
 
@@ -189,6 +208,24 @@ export class ApprovalEngine {
   /** A module registers how its documents are locked, released and reopened. */
   registerDocument(documentKind: string, handler: DocumentHandler) {
     this.handlers.set(documentKind, handler);
+  }
+
+  private readonly lineProviders = new Map<string, ApprovalLineProvider>();
+
+  /** A module that has lines registers how an approver reads them. */
+  registerLines(documentKind: string, provider: ApprovalLineProvider) {
+    this.lineProviders.set(documentKind, provider);
+  }
+
+  /** One page of a request's document lines, largest value first. Nothing when the kind has no lines to show or the request is not the company's. */
+  async requestLines(companyId: string, requestId: string, cursor: string | null, size: number): Promise<ApprovalLinesPage | null> {
+    const [request] = await this.db
+      .select({ kind: approvalRequests.documentKind, documentId: approvalRequests.documentId })
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.id, requestId), eq(approvalRequests.companyId, companyId)));
+    const provider = request === undefined ? undefined : this.lineProviders.get(request.kind);
+    if (request === undefined || provider === undefined) return null;
+    return await provider.read(this.db, companyId, request.documentId, cursor, size);
   }
 
   private handler(kind: string): DocumentHandler {
@@ -809,7 +846,7 @@ export class ApprovalEngine {
    * One page of what waits on this person, oldest first. The text matches the document or the situation's
    * name; `overdueOnly` keeps entries past their due time. The cursor keeps the time to the microsecond.
    */
-  async inboxPage(userId: string, input: PageInput & { overdueOnly?: boolean }) {
+  async inboxPage(userId: string, input: PageInput & { overdueOnly?: boolean; sort?: MySort }) {
     const decoded = typeof input.cursor === 'string' && input.cursor !== '' ? decodeCursor(input.cursor) : null;
     const text = searchText(input);
     const pattern = `%${escapeLike(text)}%`;
@@ -817,7 +854,13 @@ export class ApprovalEngine {
     const matches = text === ''
       ? undefined
       : or(ilike(approvalRequests.documentId, pattern), triggers.length > 0 ? inArray(approvalRequests.trigger, triggers) : undefined);
-    const stamp = sql<string>`to_char(${approvalEntries.createdAt} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+    const parts = sortParts(input.sort);
+    const { byAmount, ascending } = parts;
+    const stamp = byAmount
+      ? sql<string>`${approvalRequests.amount}::text`
+      : sql<string>`to_char(${approvalEntries.createdAt} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+    const column = byAmount ? sql`${approvalRequests.amount}` : sql`${approvalEntries.createdAt}`;
+    const after = rowsAfter(parts, column, sql`${approvalEntries.id}`, decoded);
     const found = await this.db
       .select({
         entryId: approvalEntries.id,
@@ -842,12 +885,25 @@ export class ApprovalEngine {
           eq(approvalEntries.status, 'open'),
           input.overdueOnly === true ? sql`${approvalEntries.dueAt} is not null and ${approvalEntries.dueAt} < now()` : undefined,
           matches,
-          decoded === null ? undefined : sql`(${approvalEntries.createdAt}, ${approvalEntries.id}) > (${decoded.k}::timestamptz, ${decoded.id}::uuid)`,
+          after,
         ),
       )
-      .orderBy(asc(approvalEntries.createdAt), asc(approvalEntries.id))
+      .orderBy(direction(ascending, column), direction(ascending, sql`${approvalEntries.id}`))
       .limit(PAGE_SIZE + 1);
     return pageOf(found, PAGE_SIZE, (r) => ({ k: r.stamp, id: r.entryId }));
+  }
+
+  /** Everything waiting on this person that a filter matches, for a download; null when there is more than `max`. */
+  async inboxAll(userId: string, input: { query?: string; overdueOnly?: boolean; sort?: MySort }, max: number) {
+    const rows: Awaited<ReturnType<ApprovalEngine['inboxPage']>>['rows'] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<ApprovalEngine['inboxPage']>> = await this.inboxPage(userId, { ...input, cursor });
+      rows.push(...page.rows);
+      if (rows.length > max) return null;
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return rows;
   }
 
   /** How many approvals wait on this person, and how many of them are overdue. */
@@ -862,25 +918,63 @@ export class ApprovalEngine {
     return { waiting: row?.waiting ?? 0, overdue: row?.overdue ?? 0 };
   }
 
-  /** One page of what this person has sent for approval, newest first, narrowed by status. */
-  async requestsPage(companyId: string, userId: string, input: PageInput & { status?: 'pending' | 'rejected' | 'approved' }) {
+  /**
+   * What one person has sent for approval, as a list of documents: each document once, by its latest request, and only while that request is
+   * waiting, approved or rejected (a withdrawn or reopened one has put the document back with its writer, so it is not a request any more).
+   * The text finds a document by its id or by what kind of document it is.
+   */
+  private mine(companyId: string, userId: string, input: { status?: MyStatus; query?: string }) {
+    const text = typeof input.query === 'string' ? input.query.trim().slice(0, 100) : '';
+    const pattern = `%${escapeLike(text)}%`;
+    const triggers = text === '' ? [] : TRIGGERS.filter((t) => t.label.toLowerCase().includes(text.toLowerCase())).map((t) => t.code);
+    return and(
+      eq(approvalRequests.companyId, companyId),
+      eq(approvalRequests.requestedBy, userId),
+      inArray(approvalRequests.status, input.status === undefined ? [...MY_STATUSES] : [input.status]),
+      sql`not exists (select 1 from approval_requests newer where newer.company_id = ${approvalRequests.companyId} and newer.document_kind = ${approvalRequests.documentKind} and newer.document_id = ${approvalRequests.documentId} and (newer.created_at, newer.id) > (${approvalRequests.createdAt}, ${approvalRequests.id}))`,
+      text === '' ? undefined : or(ilike(approvalRequests.documentId, pattern), triggers.length > 0 ? inArray(approvalRequests.trigger, triggers) : undefined),
+    );
+  }
+
+  /** One page of a person's requests in the order asked for (newest first unless told otherwise), found by keyset so page 50,000 costs what page 1 does. */
+  async requestsPage(companyId: string, userId: string, input: PageInput & { status?: MyStatus; sort?: MySort }) {
     const decoded = typeof input.cursor === 'string' && input.cursor !== '' ? decodeCursor(input.cursor) : null;
-    const stamp = sql<string>`to_char(${approvalRequests.createdAt} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+    const parts = sortParts(input.sort);
+    const { byAmount, ascending } = parts;
+    const key = byAmount
+      ? sql<string>`${approvalRequests.amount}::text`
+      : sql<string>`to_char(${approvalRequests.createdAt} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+    const column = byAmount ? sql`${approvalRequests.amount}` : sql`${approvalRequests.createdAt}`;
+    const after = rowsAfter(parts, column, sql`${approvalRequests.id}`, decoded);
     const found = await this.db
-      .select({ request: approvalRequests, stamp })
+      .select({ request: approvalRequests, stamp: key })
       .from(approvalRequests)
-      .where(
-        and(
-          eq(approvalRequests.companyId, companyId),
-          eq(approvalRequests.requestedBy, userId),
-          input.status === undefined ? undefined : eq(approvalRequests.status, input.status),
-          decoded === null ? undefined : sql`(${approvalRequests.createdAt}, ${approvalRequests.id}) < (${decoded.k}::timestamptz, ${decoded.id}::uuid)`,
-        ),
-      )
-      .orderBy(sql`${approvalRequests.createdAt} desc`, sql`${approvalRequests.id} desc`)
+      .where(and(this.mine(companyId, userId, input), after))
+      .orderBy(direction(ascending, column), direction(ascending, sql`${approvalRequests.id}`))
       .limit(PAGE_SIZE + 1);
     const page = pageOf(found, PAGE_SIZE, (r) => ({ k: r.stamp, id: r.request.id }));
     return { rows: await this.withOpenEntries(page.rows.map((r) => r.request)), nextCursor: page.nextCursor };
+  }
+
+  /** How many documents there are in each state over everything the text finds, not only the page on screen. */
+  async requestsTotals(companyId: string, userId: string, input: { query?: string }) {
+    const rows = await this.db
+      .select({ status: approvalRequests.status, n: sql<number>`count(*)::int` })
+      .from(approvalRequests)
+      .where(this.mine(companyId, userId, { query: input.query }))
+      .groupBy(approvalRequests.status);
+    const of = (s: MyStatus) => rows.find((r) => r.status === s)?.n ?? 0;
+    const [pending, rejected, approved] = [of('pending'), of('rejected'), of('approved')];
+    return { all: pending + rejected + approved, pending, rejected, approved };
+  }
+
+  /** Every request a filter matches, for a download; null when there are more than `max`, so the person narrows the list instead of getting half of it. */
+  async requestsAll(companyId: string, userId: string, input: { status?: MyStatus; query?: string; sort?: MySort }, max: number) {
+    const { byAmount, ascending } = sortParts(input.sort);
+    const column = byAmount ? sql`${approvalRequests.amount}` : sql`${approvalRequests.createdAt}`;
+    const order = [direction(ascending, column), direction(ascending, sql`${approvalRequests.id}`)];
+    const found = await this.db.select().from(approvalRequests).where(this.mine(companyId, userId, input)).orderBy(...order).limit(max + 1);
+    return found.length > max ? null : found;
   }
 
   /** What is going on with one document: its requests, entries and the reasons behind them. */
