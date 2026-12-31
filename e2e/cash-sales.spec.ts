@@ -72,7 +72,7 @@ test.describe('cash sales at the counter', () => {
     await page.getByTestId('pay-method').filter({ hasText: 'E2E Cash' }).click();
     await page.getByTestId('pay-amount').fill('1');
     await page.getByTestId('pay-add').click();
-    await expect(page.getByTestId('sale-plan-problem')).toContainText('The cash is short', { timeout: 30_000 });
+    await expect(page.getByTestId('sale-plan-problem').filter({ hasText: 'The cash is short' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('pay-complete')).toBeDisabled();
     await page.getByTestId('pay-row').getByRole('button', { name: /Remove/ }).click();
     await page.getByTestId('pay-amount').fill('1000000');

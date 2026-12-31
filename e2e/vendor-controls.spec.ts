@@ -68,12 +68,12 @@ test.describe('invitations', () => {
     await expect(resultIn(invite, 'alert').filter({ hasText: 'Enter the invitee’s real name' })).toBeVisible();
     await invite.getByLabel('Owner’s full name').fill('Olive Owner');
     await invite.getByRole('button', { name: 'Send the invitation' }).click();
-    await expect(people.getByText(/invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(people, /invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
     await expect(people.getByText('Invited, not joined')).toBeVisible({ timeout: 30_000 });
     await expect(people.getByText('The email did not arrive')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await people.getByRole('button', { name: `Resend the invitation to owner-${tag}@example.test` }).click();
-    await expect(people.getByText(/invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(people, /invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
     await people.getByRole('button', { name: /Cancel the invitation to/ }).click();
     await people.getByRole('button', { name: /Confirm: Cancel the invitation/ }).click();
     await expect(saidIn(people, 'The invitation is cancelled.')).toBeVisible({ timeout: 30_000 });
@@ -100,7 +100,7 @@ test.describe('invitations', () => {
       await expect(v.getByText('Enter a valid email address.').first()).toBeVisible({ timeout: 30_000 });
       await form.getByLabel('Email').fill(`colleague-${tag}@example.test`);
       await form.getByRole('button', { name: 'Send invitation' }).click();
-      await expect(v.getByText(/invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /invitation is saved, but its email was not delivered/i)).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Invited, not joined')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Email not delivered')).toBeVisible();
       await noHorizontalScroll(v);

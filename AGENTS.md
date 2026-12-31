@@ -73,3 +73,7 @@ Every record that belongs to a customer (or vendor, product, branch, user) store
 ## The company's currency has one source and is never defaulted in code (permanent, mandatory)
 
 Not a single place in this system defaults a currency: never KES, never USD, never any code written as a fallback, a column default, a type, a label or a sample. There is one source of truth, the company's base currency (`finance_settings.base_currency`, read only through `baseCurrencyOf` / `requireBaseCurrency`), chosen by the company once; everything given no currency uses it; every other currency is on the company's own list; a country's currency is a company setting. A test fails the build on a violation. This binds every agent, human and tool that works here. See section 29 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## History and activity sit at the very bottom, closed, and load only when opened (permanent, mandatory, strict, nothing supersedes this)
+
+Every screen that shows a history, audit trail, timeline or activity feed shows it as the last section on the screen, closed by default as an expandable section or a single action, and fetches nothing for it until the person opens it (one page at a time, newest first). It is never loaded with the page and never placed above the parts a person works with. This binds every agent, human and tool that works here. See section 32 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

@@ -164,7 +164,12 @@ describe.skipIf(!has(url))('foreign-currency vendor payments (database)', () => 
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    // The books must be open on the days this test books and reverses on (today and two days on), whatever day it runs: a year that began
+    // a few months ago always covers them, where a fixed year stops covering them at its own end.
+    const started = new Date();
+    started.setUTCMonth(started.getUTCMonth() - 3, 1);
+    const fiscalYearStart = `${String(started.getUTCFullYear())}-${String(started.getUTCMonth() + 1).padStart(2, '0')}-01`;
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart });
     await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(staff('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));

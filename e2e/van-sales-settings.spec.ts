@@ -41,7 +41,8 @@ test.describe('van sales settings', () => {
     await expect(resultIn(form, 'alert').filter({ hasText: 'whole metres from 20 to 5000' })).toBeVisible();
     await expect(save).toBeDisabled();
     await near.fill('150');
-    await expect(resultIn(form, 'alert')).toHaveCount(0);
+    // An earlier error stays until it is closed, so what is checked is that this problem is gone.
+    await expect(resultIn(form, 'alert').filter({ hasText: 'whole metres from 20 to 5000' })).toHaveCount(0);
 
     // A reason is needed.
     await expect(save).toBeDisabled();

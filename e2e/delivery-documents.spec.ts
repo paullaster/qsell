@@ -107,7 +107,8 @@ test.describe('deliveries of an order', () => {
       await pick(page, page.getByRole('combobox', { name: 'Why it did not happen' }), 'Nobody', /Nobody was there/);
       await step(page, 'Record a failed attempt', 'The failed attempt is recorded.');
       await page.getByLabel('Why it is being returned').fill('Customer is away for a week');
-      await page.getByRole('button', { name: 'Return this delivery' }).click();
+      // A click made while the screen redraws after the last step is lost, so it is repeated until the question is asked.
+      await clickUntilVisible(page.getByRole('button', { name: 'Return this delivery' }), page.getByRole('button', { name: 'Confirm: Return this delivery' }));
       await page.getByRole('button', { name: 'Confirm: Return this delivery' }).click();
       await expect(page.getByText(/^Returned\./).first()).toBeVisible({ timeout: 30_000 });
 

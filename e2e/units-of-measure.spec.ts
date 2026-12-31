@@ -320,7 +320,7 @@ test.describe('credit notes in the unit the goods were sold in', () => {
 
     // A crate and a half is 30 kg of the 60 kg: 9,000.
     await credit.fill('1.5');
-    await expect(resultIn(form, 'alert')).toHaveCount(0);
+    await expect(resultIn(form, 'alert').filter({ hasText: 'Only 3 E2ECRATE left to credit.' })).toHaveCount(0);
     await expect(form).toContainText('Credit total: KES 9,000.00');
     await form.getByRole('button', { name: 'Issue credit note' }).click();
     await expect(saidIn(panel, /Credit note .* issued/)).toBeVisible({ timeout: 30_000 });

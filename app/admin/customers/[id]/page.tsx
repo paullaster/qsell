@@ -1,7 +1,7 @@
 import { canPermission } from '@/server/domains/access-control/guard';
 import { CustomerCenterClient } from '@/components/admin/CustomerCenterClient';
+import { CustomerActivity } from '@/components/admin/crm/CustomerActivity';
 import { CustomerRelationship } from '@/components/admin/crm/CustomerRelationship';
-import { customerTimelineAction } from '@/server/domains/crm/actions';
 import { customer360Action } from '@/server/domains/crm/report-actions';
 import { customerCardAction } from '@/server/domains/customers/manage-actions';
 import { customerStatementAction } from '@/server/domains/finance/receivables/actions';
@@ -30,7 +30,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           canReadReceiptsPromise={canPermission('receipts:read')}
           canReadOrdersPromise={canPermission('orders:read')}
           canReadRefundsPromise={canPermission('refunds:read')}
-          relationship={canSeeCrm ? <CustomerRelationship customerId={id} summaryPromise={customer360Action(id)} firstPage={customerTimelineAction({ customerId: id })} /> : null}
+          relationship={canSeeCrm ? <CustomerRelationship summaryPromise={customer360Action(id)} /> : null}
+          activity={canSeeCrm ? <CustomerActivity customerId={id} /> : null}
         />
       </MissingAs404>
     </SettingsFrame>

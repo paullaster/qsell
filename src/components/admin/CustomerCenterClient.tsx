@@ -33,6 +33,8 @@ interface Props {
   canReadRefundsPromise: Promise<boolean>;
   /** The relationship section (open work, health, history), for people who may see the CRM. */
   relationship?: ReactNode;
+  /** The customer's history: the last section of the screen, closed until opened. */
+  activity?: ReactNode;
 }
 
 const shown = (value: string | null | undefined): string =>
@@ -50,6 +52,7 @@ export function CustomerCenterClient({
   canReadOrdersPromise,
   canReadRefundsPromise,
   relationship = null,
+  activity = null,
 }: Props) {
   const kra = useKraEnabled();
   const router = useRouter();
@@ -181,6 +184,8 @@ export function CustomerCenterClient({
           </Suspense>
         </section>
       )}
+
+      {activity}
     </div>
   );
 }

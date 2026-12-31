@@ -1,8 +1,6 @@
 [
   "src/components/admin/approvals/ApprovalInboxClient.tsx",
-  "src/components/admin/approvals/ApproversGroups.tsx",
   "src/components/admin/approvals/ApproversPeople.tsx",
-  "src/components/admin/approvals/MonitorClient.tsx",
   "src/components/admin/approvals/MyRequestsClient.tsx",
   "src/components/admin/approvals/OrderApprovalBanner.tsx",
   "src/components/admin/approvals/WorkflowListClient.tsx",
@@ -12,7 +10,6 @@
   "src/components/admin/vendors/PaymentRunClient.tsx",
   "src/components/admin/vendors/PaymentVoucherReader.tsx",
   "src/components/admin/vendors/PoEditorClient.tsx",
-  "src/components/admin/vendors/PoEntry.tsx",
   "src/components/admin/vendors/ReceiveStartClient.tsx",
   "src/components/admin/vendors/RequisitionClient.tsx",
   "src/components/admin/vendors/VendorsClient.tsx",
