@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('delivery zones', () => {
@@ -64,7 +65,7 @@ test.describe('delivery zones', () => {
     await southPlaces.getByLabel('Places, one on each line').fill(`Nairobi ${tag}, westlands\nNairobi ${tag}, Karen\n,,\nNairobi ${tag}, KAREN`);
     await southPlaces.getByRole('button', { name: 'Add these places' }).click();
     await expect(page.getByText(`Added 1 place to ${south}.`)).toBeVisible({ timeout: 30_000 });
-    const notAdded = southPlaces.getByRole('status').filter({ hasText: 'Not added' });
+    const notAdded = resultIn(southPlaces, 'status').filter({ hasText: 'Not added' });
     await expect(notAdded).toContainText(`It is already in zone ${west}.`);
     await expect(notAdded).toContainText('Line 3');
     await expect(notAdded).toContainText('The same area is on an earlier line.');

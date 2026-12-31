@@ -1,14 +1,16 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { CalendarClock, Check, Pencil, Plus, XCircle } from 'lucide-react';
 import { activityListAction, activityTotalsAction, cancelActivityAction, completeActivityAction, rescheduleActivityAction } from '@/server/domains/crm/activity-actions';
 import type { ActivityRow, ActivityTotals } from '@/server/domains/crm/activities';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Modal } from '@/components/ui/Modal';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
@@ -34,7 +36,7 @@ const VIEWS: { id: string; label: string; set: Partial<ActivityFilter> }[] = [
 ];
 const TONE = { overdue: 'red', today: 'amber', soon: 'sky', later: 'gray', undated: 'gray', closed: 'green' } as const;
 const WORDS = { overdue: 'Overdue', today: 'Today', soon: 'This week', later: 'Later', undated: 'No day', closed: 'Finished' } as const;
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Day({ first }: { first: First }) {
   const date = useDate();
@@ -96,16 +98,19 @@ function Day({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[22%]',
+      width: 'w-[14%]',
       card: 'detail',
       cell: (r) =>
         r.status !== 'open' || !can.update ? null : (
-          <span className="flex flex-wrap gap-1.5">
-            <button type="button" className={primaryClass} onClick={() => setFinishing(r)}>Done</button>
-            <button type="button" className={buttonClass} onClick={() => setMoving(r)}>Move</button>
-            <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Change</button>
-            <button type="button" className={buttonClass} onClick={() => void attempt(cancelActivityAction({ id: r.id })).then((x) => (x.ok ? changed('The activity was cancelled.') : setNotice({ kind: 'error', text: x.error })))}>Cancel</button>
-          </span>
+          <RowActions
+            subject={r.subject}
+            actions={[
+              { id: 'done', label: 'Done', icon: Check, pinned: true, primary: true, onSelect: () => setFinishing(r) },
+              { id: 'move', label: 'Move to another day', icon: CalendarClock, pinned: true, onSelect: () => setMoving(r) },
+              { id: 'change', label: 'Change', icon: Pencil, onSelect: () => setEditing(r) },
+              { id: 'cancel', label: 'Cancel', icon: XCircle, danger: true, onSelect: () => void attempt(cancelActivityAction({ id: r.id })).then((x) => (x.ok ? changed('The activity was cancelled.') : setNotice({ kind: 'error', text: x.error }))) },
+            ]}
+          />
         ),
     },
   ];
@@ -144,7 +149,7 @@ function Day({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList
         label="Activities"
         rows={list.rows}
@@ -174,7 +179,7 @@ function FinishDialog({ activity, onClose, onDone }: { activity: ActivityRow; on
   return (
     <Modal title={`Done: ${activity.subject}`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(completeActivityAction({ id: activity.id, outcome })); setBusy(false); if (r.ok) onDone(r.data.nextId === null ? 'It is done.' : 'It is done, and the next one is made.'); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <Field id={`${uid}-out`} label="What came of it" hint="Optional."><input id={`${uid}-out`} className={fieldClass} value={outcome} onChange={(e) => setOutcome(e.target.value)} maxLength={1000} autoComplete="off" /></Field>
         <div className="flex flex-wrap gap-2"><button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Done'}</button><button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button></div>
       </form>
@@ -191,7 +196,7 @@ function MoveDialog({ activity, onClose, onDone }: { activity: ActivityRow; onCl
   return (
     <Modal title={`Move: ${activity.subject}`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(rescheduleActivityAction({ id: activity.id, dueOn: day, dueTime: time })); setBusy(false); if (r.ok) onDone('The activity was moved.'); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field id={`${uid}-d`} label="New day"><input id={`${uid}-d`} className={fieldClass} type="date" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
           <Field id={`${uid}-t`} label="Time" hint="Optional."><input id={`${uid}-t`} className={fieldClass} type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>

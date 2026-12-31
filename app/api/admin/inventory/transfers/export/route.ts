@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     const timeZone = businessTimeZone();
     const now = new Date();
     const rows = await exportTransfers(drizzleDb, company.id, filter, userId, timeZone, now);
-    if (rows === null) return fail(`That is more than ${TRANSFER_EXPORT_MAX.toLocaleString('en-KE')} transfers. Narrow the list and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${TRANSFER_EXPORT_MAX.toLocaleString('en')} transfers. Narrow the list and download again.`, 413);
     const file = await buildTransferFile(rows, format, { company: company.tradingName, filter, now, timeZone, printedAt: formatBusinessTime(now) });
     return new NextResponse(new Uint8Array(file.content), {
       status: 200,

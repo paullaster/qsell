@@ -1,13 +1,14 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useMoney } from '@/components/company-currency';
 import { use, useEffect, useId, useState } from 'react';
 import { crmReportAction } from '@/server/domains/crm/report-actions';
 import type { CrmReport } from '@/server/domains/crm/reports';
 import { Field, LoadFailed, PageHeader, attempt, buttonClass, cardClass, fieldClass } from '@/components/ui/screen-kit';
 import { percentOf } from '@/lib/crm-reports';
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
-const kes = (n: number): string => `KES ${whole(n)}`;
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 export function CrmReportsClient({ firstPage }: { firstPage: ReturnType<typeof crmReportAction> }) {
   const first = use(firstPage);
@@ -46,6 +47,7 @@ function Breakdown({ label, rows }: { label: string; rows: { name: string; cells
 }
 
 function Report({ first }: { first: CrmReport }) {
+  const kes = useMoney();
   const uid = useId();
   const [report, setReport] = useState(first);
   const [from, setFrom] = useState(first.period.from);
@@ -77,7 +79,7 @@ function Report({ first }: { first: CrmReport }) {
         <Field id={`${uid}-t`} label="To"><input id={`${uid}-t`} type="date" className={fieldClass} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
         <div><button type="submit" className={buttonClass}>Show</button></div>
       </form>
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       <Section title="Leads">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Figure label="New leads" value={whole(r.leads.created)} />

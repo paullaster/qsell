@@ -1,5 +1,7 @@
 'use client';
 
+import { taxAuthority, taxNumberLabel } from '@/lib/tax-authorities';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { use, useState } from 'react';
 import { Building2, FileText, ImagePlus, Landmark, MapPin, Phone, Save, Smartphone } from 'lucide-react';
 import {
@@ -32,6 +34,7 @@ export function CompanyProfileClient({
 
 function ProfileScreen({ initial }: { initial: ProfileView }) {
   const [form, setForm] = useState<ProfileForm>(initial);
+  const authority = taxAuthority(form.taxAuthority);
   const [logoUrl, setLogoUrl] = useState(initial.logoUrl);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -154,14 +157,21 @@ function ProfileScreen({ initial }: { initial: ProfileView }) {
             required
             maxLength={120}
           />
+          <ChoicePicker
+            label="Tax authority"
+            source="tax-authorities"
+            choice={authority === null ? null : { id: authority.code, label: authority.name }}
+            onChoice={(c) => setForm((prev) => ({ ...prev, taxAuthority: c?.id ?? '' }))}
+            placeholder="None chosen"
+          />
           <TextField
-            label="KRA PIN"
+            label={taxNumberLabel(form.taxAuthority)}
             value={form.kraPin}
             onChange={set('kraPin')}
             mono
-            placeholder="P051234567Z"
-            maxLength={11}
-            hint="Optional for now: you can add it later. A letter (A or P), nine digits and a letter."
+            placeholder={authority?.taxNumberExample ?? ''}
+            maxLength={40}
+            hint={authority === null ? 'Optional: you can add it later. Name the tax authority above and it is checked against how that authority writes it.' : `Optional for now: you can add it later. Written like ${authority.taxNumberExample}.`}
           />
           <TextField
             label="VAT number"

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { rescheduleByLinkAction } from '@/server/domains/delivery/tracking-actions';
@@ -41,11 +42,7 @@ export function RescheduleForm({ token, deliveryNumber }: { token: string; deliv
           {busy ? 'Saving…' : 'Try again on this day'}
         </button>
       </div>
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
     </form>
   );
 }

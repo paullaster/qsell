@@ -101,7 +101,7 @@ describe.skipIf(!has(url))('prequalification (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
   });
 
   describe('designing categories', () => {

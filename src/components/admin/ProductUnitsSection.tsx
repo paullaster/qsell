@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { productUnitsAction } from '@/server/domains/units/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -117,15 +118,11 @@ export function ProductUnitsSection({
           </button>
         </div>
         {loading ? (
-          <p role="status" className="text-xs text-fg-muted">
+          <p className="text-xs text-fg-muted" aria-busy="true">
             Loading units…
           </p>
         ) : null}
-        {loadError === null ? null : (
-          <p role="alert" className="text-xs text-red-700">
-            {loadError}
-          </p>
-        )}
+        <Tell kind="error" title={loadError} />
         {!loading && rows.length === 0 ? (
           <p className="text-xs text-fg-muted">
             None. For example a crate that holds 20 kg of fish.

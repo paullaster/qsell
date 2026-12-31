@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState, type ReactNode } from 'react';
 import { saveVanSalesSettingsAction, type vanSalesSettingsScreenAction } from '@/server/domains/van-sales/settings-actions';
 import type { VanSalesScreen } from '@/server/domains/van-sales/settings-service';
@@ -42,6 +44,7 @@ function Switch({ label, help, checked, onChange }: { label: string; help: React
 }
 
 function Body({ initial }: { initial: VanSalesScreen }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [data, setData] = useState(initial);
   const [draft, setDraft] = useState<VanSalesSettings>(initial.settings);
@@ -96,7 +99,7 @@ function Body({ initial }: { initial: VanSalesScreen }) {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field id={`${uid}-limit`} label="A second person must decide a shortage worth more than (KES, at cost)">
+          <Field id={`${uid}-limit`} label={`A second person must decide a shortage worth more than${currencyNote}, at cost`}>
             <input id={`${uid}-limit`} type="number" min={0} step="1" inputMode="decimal" className={fieldClass} value={limit} onChange={(e) => setLimit(e.target.value)} />
           </Field>
           <div className="self-end text-sm text-fg-muted">Put 0 to have every shortage decided by a second person.</div>
@@ -117,7 +120,7 @@ function Body({ initial }: { initial: VanSalesScreen }) {
           ) : null}
         </div>
 
-        {changed && !problem.ok ? <p role="alert" className="text-sm text-red-700">{problem.error}</p> : null}
+        {changed && !problem.ok ? <Tell kind="error" title={problem.error} /> : null}
         <ReasonField value={reason} onChange={setReason} source="van-sales-reasons" />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy || !changed || !problem.ok || reason.code === ''}>{busy ? 'Saving…' : 'Save'}</button>

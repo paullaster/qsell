@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { FAKE_BANK_PORT } from './support/constants';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -91,7 +92,7 @@ test.describe('pulling a statement from the bank', () => {
     await form.getByLabel('From (first day)').fill(day(0));
     await form.getByLabel('To (last day)').fill(day(3));
     await form.getByRole('button', { name: 'Pull the statement' }).click();
-    await expect(form.getByRole('alert')).toContainText(/must not be after/, { timeout: 30_000 });
+    await expect(resultIn(form, 'alert').filter({ hasText: /must not be after/ })).toBeVisible({ timeout: 30_000 });
     await form.getByLabel('From (first day)').fill(day(7));
     await form.getByLabel('To (last day)').fill(day(0));
 
@@ -135,7 +136,7 @@ test.describe('pulling a statement from the bank', () => {
       ).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 60_000 });
     const form = page.getByRole('form', { name: 'Pull the statement from the bank' });
-    await expect(form.getByRole('alert')).toContainText('not connected to a bank yet');
+    await expect(resultIn(form, 'alert').filter({ hasText: 'not connected to a bank yet' })).toBeVisible();
     await expect(form.getByRole('button', { name: 'Pull the statement' })).toBeDisabled();
     await noHorizontalScroll(page);
   });

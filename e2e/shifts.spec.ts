@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { countCash } from './support/cash-count';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 
@@ -61,14 +62,13 @@ test.describe('till shifts', () => {
       await till.fill(tillName);
       await page.getByRole('option', { name: new RegExp(tillName) }).first().click({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
-    await open.getByLabel('How many 1000 shilling notes').fill('5');
-    await open.getByLabel('How many 500 shilling notes').fill('4');
+    await countCash(open, [[1000, 5], [500, 4]]);
     await expect(open.getByTestId('counted-total')).toContainText('KES 7,000.00');
     await noNativeSelect(page);
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
     await open.getByRole('button', { name: 'Open shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift opened.' }).first()).toBeVisible({ timeout: 30_000 });
 
     // The X report shows what the till should hold; cash in and out change it, each with its reason.
     const x = page.getByTestId('x-report');
@@ -95,15 +95,13 @@ test.describe('till shifts', () => {
 
     // Close it counting 7,250 (50 short, within the limit): it needs a reason, then it is numbered.
     const close = page.getByRole('form', { name: 'Close the shift' });
-    await close.getByLabel('How many 1000 shilling notes').fill('7');
-    await close.getByLabel('How many 200 shilling notes').fill('1');
-    await close.getByLabel('How many 50 shilling notes').fill('1');
+    await countCash(close, [[1000, 7], [200, 1], [50, 1]]);
     await expect(close.getByTestId('counted-total')).toContainText('KES 7,250.00');
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(close.getByTestId('shift-problem')).toContainText('There is a difference', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-problem').filter({ hasText: 'There is a difference' })).toBeVisible({ timeout: 30_000 });
     await close.getByLabel('Reason for any difference').fill('gave a customer the wrong change');
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift closed. Z report' }).first()).toBeVisible({ timeout: 30_000 });
     const z = page.getByTestId('z-report');
     await expect(z).toBeVisible();
     await expect(z).toContainText('Counted at the close');
@@ -162,15 +160,15 @@ test.describe('till shifts', () => {
       await till.fill(tillName);
       await page.getByRole('option', { name: new RegExp(tillName) }).first().click({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
-    await open.getByLabel('How many 1000 shilling notes').fill('5');
+    await countCash(open, [[1000, 5]]);
     await open.getByRole('button', { name: 'Open shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift opened.' }).first()).toBeVisible({ timeout: 30_000 });
     const close = page.getByRole('form', { name: 'Close the shift' });
     await expect(close).toContainText('goes to approval');
-    await close.getByLabel('How many 1000 shilling notes').fill('1');
+    await countCash(close, [[1000, 1]]);
     await close.getByLabel('Reason for any difference').fill('counted in a hurry');
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(close.getByTestId('shift-problem')).toContainText('no approval workflow covers it', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-problem').filter({ hasText: 'no approval workflow covers it' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('x-report')).toBeVisible();
 
     // A supervisor closing on the spot is the other choice: the same count now closes the shift.
@@ -178,10 +176,10 @@ test.describe('till shifts', () => {
     await gotoAdmin(page, '/admin/shifts', 'Shifts');
     const again = page.getByRole('form', { name: 'Close the shift' });
     await expect(again).toBeVisible({ timeout: 60_000 });
-    await again.getByLabel('How many 1000 shilling notes').fill('1');
+    await countCash(again, [[1000, 1]]);
     await again.getByLabel('Reason for any difference').fill('counted in a hurry');
     await again.getByRole('button', { name: 'Close shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift closed. Z report' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('z-report')).toContainText('counted in a hurry');
   });
 });

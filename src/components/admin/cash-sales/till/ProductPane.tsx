@@ -1,12 +1,14 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState } from 'react';
 import { Package, ScanLine, Search, X } from 'lucide-react';
 import { AppImage } from '@/components/ui/AppImage';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { tillCodeAction, tillTilesAction, type TillStart } from '@/server/domains/selling/cash-sales/till-actions';
 import type { CounterTile } from '@/server/domains/selling/cash-sales/counter-catalogue-service';
-import { hueOf, initials, kes } from '@/lib/till/tile-style';
+import { hueOf, initials } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { unitListPrice, unitWords, type TileUnit } from '@/lib/till/units';
 
 type Cursor = TillStart['next'];
@@ -110,7 +112,7 @@ export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillS
           )}
         </div>
       </div>
-      {note === null ? null : <p role="status" className="text-sm text-fg-muted" data-testid="till-note">{note}</p>}
+      {note === null ? null : <Tell kind="info" title={note} testId="till-note" />}
 
       <div className="flex max-h-24 flex-wrap gap-2 overflow-y-auto" role="group" aria-label="Categories">
         <Chip active={category === null} onClick={() => setCategory(null)}>All</Chip>
@@ -129,7 +131,7 @@ export function ProductPane({ start, inCart, onPick, searchRef }: { start: TillS
         <section aria-label="Products" className="space-y-2">
           {showRecent ? <h2 className="text-xs font-bold tracking-wider text-fg-subtle uppercase">All products</h2> : null}
           {tiles.length === 0 && !loading ? <p className="py-8 text-center text-sm text-fg-muted" data-testid="till-no-products">{wanted === '' ? 'Nothing to sell here yet.' : `Nothing found for “${wanted}”.`}</p> : <TileGrid tiles={tiles} inCart={inCart} onPick={onPick} />}
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           {next === null ? null : <button type="button" className="min-h-11 w-full rounded-xl border border-line text-sm font-semibold text-fg hover:bg-hover disabled:opacity-60" disabled={loading} onClick={() => void more()}>{loading ? 'Loading…' : 'Show more'}</button>}
         </section>
       </div>
@@ -158,6 +160,7 @@ function TileGrid({ tiles, inCart, onPick, compact = false }: { tiles: CounterTi
 }
 
 function Tile({ tile, count, onPick }: { tile: CounterTile; count: number; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void }) {
+  const kes = useMoney();
   const out = tile.inStock !== null && tile.inStock <= 0;
   const hue = hueOf(tile.name);
   return (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useRef, useState } from 'react';
 import { createLoadAction, loadSuggestAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import type { Suggestion } from '@/server/domains/van-sales/loads';
@@ -69,7 +70,7 @@ export function LoadPlanner({ screen, suggestion, run }: { screen: DayScreen; su
         <p className="text-sm text-fg-muted">What the route&apos;s usual stock suggests, less what is on the van, as far as the warehouse has it. Change the quantities or add a product before you ask for it.</p>
       </div>
       <ChoicePicker label="Load from" source="van-load-sources" choice={source} onChoice={(c) => void changeSource(c)} placeholder="Choose a warehouse or store…" required />
-      {note === null ? null : <p role="status" className="text-sm text-fg-muted">{note}</p>}
+      {note === null ? null : <Tell kind="info" title={note} />}
       {rows.length === 0 ? null : (
         <ul className="space-y-2" aria-label="To load">
           {rows.map((r) => (
@@ -96,7 +97,7 @@ export function LoadPlanner({ screen, suggestion, run }: { screen: DayScreen; su
         <Field id={`${uid}-qty`} label="Quantity"><input id={`${uid}-qty`} className={fieldClass} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoComplete="off" /></Field>
         <button type="button" className={buttonClass} onClick={add}>Add to the load</button>
       </div>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <button type="button" className={primaryClass} disabled={busy || rows.length === 0 || source === null} onClick={() => void create()}>{busy ? 'Making it up…' : `Ask for the ${kind === 'load' ? 'load' : 'top-up'}`}</button>
     </section>
   );

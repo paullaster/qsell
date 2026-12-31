@@ -237,7 +237,7 @@ export interface TaxCategory {
 }
 
 export interface CurrencyConfig {
-  code: string; // e.g. "KES", "USD", "EUR", "GBP", "UGX", "TZS", "ZAR", "AED"
+  code: string; // the three-letter code from the standard list
   name: string;
   symbol: string;
   exchangeRate: number; // multiplier against store base currency
@@ -365,7 +365,7 @@ export interface Order {
   tax: number;
   shippingFee: number;
   totalAmount: number;
-  currency: 'KES' | 'USD';
+  currency: string;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentProvider;

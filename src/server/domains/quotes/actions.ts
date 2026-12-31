@@ -185,10 +185,12 @@ export async function getSectionTemplateAction(id: string) {
 }
 
 export async function saveSalesQuoteTemplateAction(id: string | null, input: QuoteTemplateInput) {
-  const userId = await requirePermission(has(id) ? 'quotes:update' : 'quotes:create');
-  const template = await service().saveTemplate(userId, id, input);
-  revalidatePath('/admin/quotes');
-  return template;
+  return run(async () => {
+    const userId = await requirePermission(has(id) ? 'quotes:update' : 'quotes:create');
+    const template = await service().saveTemplate(userId, id, input);
+    revalidatePath('/admin/quotes');
+    return template;
+  });
 }
 
 export async function saveSectionTemplateAction(id: string | null, input: unknown) {

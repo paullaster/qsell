@@ -92,7 +92,7 @@ function BankAccountsView({ view }: { view: View }) {
         intro="The real accounts money sits in: bank accounts, cash drawers, mobile-money accounts and clearing accounts. Statements are reconciled per account. Which branch and which G/L account a payment posts to is set on each payment method (Settings → Payments)."
         actions={
           view.can.create ? (
-              <button type="button" className={primaryClass} aria-expanded={form !== null} onClick={() => setForm(form === null ? blankAccountForm(view.baseCurrency ?? 'KES') : null)}>
+              <button type="button" className={primaryClass} aria-expanded={form !== null} onClick={() => setForm(form === null ? blankAccountForm(view.baseCurrency ?? '') : null)}>
                 Add account
               </button>
             ) : null

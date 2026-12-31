@@ -12,7 +12,7 @@ export function SlaReportClient({ firstPromise }: { firstPromise: ReturnType<typ
   return res.ok ? <Body initial={res.data} /> : <LoadFailed error={res.error} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const share = (part: number, whole_: number): string => (whole_ === 0 ? '' : `${String(Math.round((part * 100) / whole_))}%`);
 
 function Body({ initial }: { initial: Loaded }) {

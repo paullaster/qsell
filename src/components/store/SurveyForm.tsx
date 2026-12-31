@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 
 interface Question {
@@ -53,8 +55,8 @@ export function SurveyForm({ secret }: { secret: string }) {
   return (
     <main className="mx-auto min-h-dvh w-full max-w-2xl px-4 py-8">
       {state.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-live="polite">Loading…</p> : null}
-      {state.phase === 'closed' ? <p role="alert" className="text-base">{state.error}</p> : null}
-      {state.phase === 'done' ? <p role="status" className="text-base">Thank you. Your answers were received.</p> : null}
+      {state.phase === 'closed' ? <Tell kind="error" title={state.error} /> : null}
+      {state.phase === 'done' ? <LiveRegion as="p" kind="status" className="text-base">Thank you. Your answers were received.</LiveRegion> : null}
       {state.phase === 'ready' ? (
         <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void send(); }} aria-label="Survey">
           <h1 className="text-xl font-bold text-fg-strong">A few questions</h1>
@@ -91,7 +93,7 @@ export function SurveyForm({ secret }: { secret: string }) {
               ) : null}
             </fieldset>
           ))}
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <button type="submit" className="min-h-11 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white disabled:opacity-60" disabled={busy}>{busy ? 'Sending…' : 'Send my answers'}</button>
         </form>
       ) : null}

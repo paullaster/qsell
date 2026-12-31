@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useWhen } from '@/components/business-time';
 import { use, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
@@ -248,15 +249,15 @@ function DeliveryScreen({ initial, canFulfil, initialExtras }: { initial: Delive
           </p>
           {extra.shipment.lastNote === null ? null : <p className="text-xs text-fg-muted">{extra.shipment.lastNote}</p>}
           {extra.shipment.syncWords === null ? null : (
-            <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+            <LiveRegion as="p" kind="status" className="flex flex-wrap items-center gap-2 text-sm">
               <Chip tone={extra.shipment.canRetry ? 'red' : 'amber'}>{extra.shipment.syncWords}</Chip>
               {extra.shipment.syncError === null ? null : <span className="text-fg-muted">{extra.shipment.syncError}</span>}
-            </p>
+            </LiveRegion>
           )}
           {extra.shipment.syncWords === null && extra.shipment.syncError !== null ? (
-            <p role="status" className="text-xs text-amber-700">
+            <LiveRegion as="p" kind="status" className="text-xs text-amber-700">
               The courier could not be asked just now ({extra.shipment.syncError}). It is tried again later.
-            </p>
+            </LiveRegion>
           ) : null}
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {extra.shipment.labelUrl === null ? null : (
@@ -737,7 +738,7 @@ function CostsPanel({ view, onError }: { view: DeliveryView; onError: (text: str
     <section aria-label="What it cost" className={`${cardClass} space-y-3`}>
       <h2 className="text-sm font-bold text-fg-strong">What it cost</h2>
       {costs === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : (

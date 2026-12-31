@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -25,11 +26,13 @@ test.describe('new customer from a picker', () => {
     await dialog.getByLabel('Customer name').fill(name);
     await dialog.getByLabel('Email').fill('not-an-email');
     await dialog.getByRole('button', { name: 'Create customer' }).click();
-    await expect(dialog.getByRole('alert')).toContainText(/email/i);
+    // An earlier error stays until it is closed, so the one asked about is picked out by its words.
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /email/i })).toBeVisible();
     await dialog.getByLabel('Email').fill(`walkin-${stamp.toLowerCase()}@example.test`);
     await dialog.getByLabel('Buyer KRA PIN').fill('12345');
     await dialog.getByRole('button', { name: 'Create customer' }).click();
-    await expect(dialog.getByRole('alert')).toContainText(/KRA PIN/);
+    // An earlier error stays until it is closed, so the one asked about is picked out by its words.
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /KRA PIN/ })).toBeVisible();
     await dialog.getByLabel('Buyer KRA PIN').fill('a123456789z');
 
     // A customer made here is on account unless someone picks cash; the credit terms show only for credit.
@@ -59,7 +62,7 @@ test.describe('new customer from a picker', () => {
       // A customer made here is on account, and a credit customer needs a limit before the email is looked at.
       await form.getByLabel('Credit limit').fill('1500');
       await form.getByRole('button', { name: 'Create customer' }).click();
-      await expect(form.getByRole('alert')).toContainText(/already exists/, { timeout: 5000 });
+      await expect(resultIn(form, 'alert').filter({ hasText: /already exists/ })).toBeVisible({ timeout: 5000 });
     }).toPass({ timeout: 60_000 });
   });
 });

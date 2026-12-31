@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import {
   activateChargePolicyAction,
@@ -70,6 +72,7 @@ function ReasonAction({ label, action, confirm, busy, onConfirm }: { label: stri
 }
 
 function ChargesView({ first, may }: { first: FirstPage; may: boolean }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('live');
@@ -130,7 +133,7 @@ function ChargesView({ first, may }: { first: FirstPage; may: boolean }) {
           <ChargePolicyEditor
             key={editing === 'new' ? 'new' : `${editing.id}-${String(editing.revision)}`}
             policy={editing === 'new' ? null : editing}
-            currency="KES"
+            currency={companyCurrency}
             onCancel={() => setEditing(null)}
             onSaved={(saved) => {
               setEditing(null);
@@ -161,15 +164,10 @@ function ChargesView({ first, may }: { first: FirstPage; may: boolean }) {
       </div>
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}

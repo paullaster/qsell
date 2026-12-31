@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -158,23 +159,23 @@ export function PriceListDetailClient({
           />
         </dl>
         {waiting ? (
-          <p role="status" className="text-sm text-amber-700">
+          <LiveRegion as="p" kind="status" className="text-sm text-amber-700">
             Waiting for approval before it can go live. Settings and prices are locked until it is
             decided. You can withdraw the request under{' '}
             <Link href="/admin/approvals/inbox" className="underline">
               Approvals
             </Link>
             .
-          </p>
+          </LiveRegion>
         ) : null}
         {list.status === 'draft' && list.approvalStatus === 'rejected' ? (
-          <p role="status" className="text-sm text-red-700">
+          <LiveRegion as="p" kind="status" className="text-sm text-red-700">
             The approvers refused this list. Change it and put it in force again to ask once more.
-          </p>
+          </LiveRegion>
         ) : null}
         {list.status === 'draft' && issues.length > 0 ? (
-          <div
-            role="status"
+          <LiveRegion as="div"
+            kind="status"
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800"
           >
             <p className="font-semibold">Before this can go live:</p>
@@ -183,7 +184,7 @@ export function PriceListDetailClient({
                 <li key={n}>{i.message}</li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         ) : null}
       </section>
 

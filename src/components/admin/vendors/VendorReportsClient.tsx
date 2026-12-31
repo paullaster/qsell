@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { type commitmentsAction, performanceAction, pettyCashReportAction, purchasesAction, qualificationAction, sourcingAction, watchListAction, withholdingReportAction } from '@/server/domains/vendors/insights-actions';
@@ -78,7 +80,7 @@ function Ranged<T>({ load, render }: { load: (from?: string, to?: string) => Pro
 
 function Shown<T>({ pending, render }: { pending: Promise<{ ok: true; data: T } | { ok: false; error: string }>; render: (data: T) => ReactNode }) {
   const res = use(pending);
-  return res.ok ? <>{render(res.data)}</> : <p role="alert" className="text-sm text-red-700">{res.error}</p>;
+  return res.ok ? <>{render(res.data)}</> : <Tell kind="error" title={res.error} />;
 }
 
 interface Col<R> { head: string; cell: (r: R) => ReactNode; right?: boolean }
@@ -202,7 +204,7 @@ function WatchView({ data }: { data: Watch }) {
   return (
     <div className="space-y-5">
       <p className="text-xs text-fg-muted">These are things to look at, not mistakes. Nothing here blocks or changes a document. The limits are set under <Link href="/admin/vendors/settings" className="font-semibold underline">Ordering rules</Link>; a flagged payment also needs three people to approve and pay it, when that rule is on.</p>
-      {none ? <p className="text-sm text-fg-muted" role="status">Nothing needs a second look in this period.</p> : null}
+      {none ? <LiveRegion as="p" className="text-sm text-fg-muted" kind="status">Nothing needs a second look in this period.</LiveRegion> : null}
       {data.duplicateInvoices.length === 0 ? null : (
         <section aria-label="Invoices that look alike" className="space-y-2">
           <h2 className="text-sm font-bold text-fg-strong">Invoices that look alike</h2>

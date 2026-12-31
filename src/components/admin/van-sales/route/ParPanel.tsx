@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { setParAction, type RouteScreen } from '@/server/domains/van-sales/actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -73,7 +75,7 @@ function ParEditor({ screen, run }: { screen: RouteScreen; run: RouteCall }) {
         </div>
       ) : null}
       {lines.length === 0 ? (
-        <p role="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No usual stock set. Add the products this van sells most.</p>
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-line p-6 text-center text-sm text-fg-muted">No usual stock set. Add the products this van sells most.</LiveRegion>
       ) : (
         <ul className="space-y-2" aria-label="Usual stock">
           {lines.map((l) => (
@@ -89,7 +91,7 @@ function ParEditor({ screen, run }: { screen: RouteScreen; run: RouteCall }) {
           ))}
         </ul>
       )}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       {may ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primaryClass} disabled={busy || !changed} onClick={() => void save()}>{busy ? 'Saving…' : 'Save the usual stock'}</button>

@@ -1,0 +1,1 @@
+ALTER TABLE "vendor_contract_lines" ALTER COLUMN "unit" DROP DEFAULT;

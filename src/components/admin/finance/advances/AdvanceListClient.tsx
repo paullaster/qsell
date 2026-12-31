@@ -100,7 +100,7 @@ function ListView({ first, today }: { first: Data; today: string }) {
       <FigureTiles
         label="Figures for this list"
         tiles={[
-          { key: 'count', title: 'Advances', body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : totals.count.toLocaleString('en-KE')}</span> },
+          { key: 'count', title: 'Advances', body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : totals.count.toLocaleString('en')}</span> },
           { key: 'amount', title: 'Amount', body: <span className="block space-y-0.5">{totals?.byCurrency.map((c) => <span key={c.currency} className="block text-sm tabular-nums"><span className="text-lg font-bold">{money(c.amount)}</span> <span className="text-fg-muted">{c.currency}</span></span>)}</span> },
           { key: 'left', title: 'Paid and not yet cleared', body: <span className="block space-y-0.5">{totals?.byCurrency.map((c) => <span key={c.currency} className="block text-sm tabular-nums"><span className="text-lg font-bold">{money(c.left)}</span> <span className="text-fg-muted">{c.currency}</span></span>)}</span> },
         ]}

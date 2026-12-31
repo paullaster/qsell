@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn, saidIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { receivedTool } from './support/received-fixtures';
@@ -95,7 +96,7 @@ test.describe('the till screen', () => {
     await openCart(page);
     await openHeld();
     await page.getByRole('button', { name: /Bring back/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Sales on hold' }).getByRole('alert')).toContainText('Finish or put aside');
+    await expect(resultIn(page.getByRole('dialog', { name: 'Sales on hold' }), 'alert').filter({ hasText: 'Finish or put aside' })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByTestId('till-clear').click();
     await openCart(page);
@@ -219,7 +220,7 @@ test.describe('the till screen', () => {
       await choose(page, form.getByRole('combobox', { name: 'Discount typed by staff' }), /Only at the branches chosen/);
       await expect(form.getByTestId('discount-branches')).toBeVisible();
       await saveWithReason(page, form);
-      await expect(form.getByRole('alert')).toContainText('Choose at least one branch');
+      await expect(resultIn(form, 'alert').filter({ hasText: 'Choose at least one branch' })).toBeVisible();
       await choose(page, form.getByRole('combobox', { name: 'Add a branch where a discount may be offered' }), /./);
       await expect(form.getByRole('list', { name: 'Branches where a discount may be offered' }).getByRole('listitem')).toHaveCount(1);
       await noNativeSelect(page);
@@ -246,7 +247,7 @@ test.describe('the till screen', () => {
       await page.getByTestId('discount-edit').click();
       await page.getByTestId('discount-input').fill('150');
       await page.getByTestId('discount-apply').click();
-      await expect(page.getByTestId('discount-form')).toContainText('percentage above 0 and under 100');
+      await expect(saidIn(page.getByTestId('discount-form'), 'percentage above 0 and under 100')).toBeVisible();
       await page.getByTestId('discount-input').fill('10');
       await page.getByTestId('discount-apply').click();
       await expect(page.getByTestId('discount-edit')).toContainText('10% off');

@@ -13,7 +13,7 @@ import { addPackageLine, packageBadgeCount, PACKAGE_CART_KEY, parsePackageCart, 
 import { checkPackageBasketAction } from '@/server/domains/pricing/package-shop-actions';
 import type { BasketLineView } from '@/server/domains/pricing/domain/package-shop';
 import { useStore } from '@/components/store/StoreContext';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 
 interface CartValue {
   lines: CartLine[];

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { binMapAction } from '@/server/domains/stock/bin-actions';
 import type { MapBin } from '@/server/domains/stock/bins';
@@ -138,13 +140,9 @@ export function BinMap({
             ))}
       </ul>
 
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {state === null && error === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}
@@ -191,7 +189,7 @@ export function BinMap({
       </div>
 
       {chosen === null ? null : (
-        <div className="rounded-xl border border-line bg-surface-sunken p-3 text-sm" role="status">
+        <LiveRegion as="div" className="rounded-xl border border-line bg-surface-sunken p-3 text-sm" kind="status">
           <p className="font-semibold text-fg-strong">
             <span className="font-mono">{chosen.fullCode}</span>:{' '}
             {MAP_STATE_WORDS[mapState(chosen)]}
@@ -202,7 +200,7 @@ export function BinMap({
             {limitWords(chosen)}.
             {chosen.blockReason === null ? '' : ` Blocked: ${chosen.blockReason}.`}
           </p>
-        </div>
+        </LiveRegion>
       )}
 
       <button type="button" className={buttonClass} onClick={onClose}>

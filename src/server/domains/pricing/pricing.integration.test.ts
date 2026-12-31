@@ -101,7 +101,7 @@ describe.skipIf(!url)('pricing (database)', () => {
     // Make sure there is a base currency to price in.
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     await db
       .insert(schema.currencies)

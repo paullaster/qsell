@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useState } from 'react';
 import { orderInvoiceStateAction, raiseSalesInvoiceAction } from '@/server/domains/selling/sales-invoice-actions';
 import type { OrderInvoiceState } from '@/server/domains/selling/domain/order-invoice-state';
@@ -19,7 +20,7 @@ interface Read {
  * made in parts, or the reason it cannot be made yet. The server gives the same answer when the button is pressed, so what is said
  * here is what will happen. A person who may not see invoices is shown the plain reason the order screen already had.
  */
-export function OrderInvoicePanel({ orderId, currency = 'KES', fallbackReason, onChanged }: { orderId: string; currency?: string; fallbackReason: string | null; onChanged: () => void }) {
+export function OrderInvoicePanel({ orderId, currency, fallbackReason, onChanged }: { orderId: string; currency: string; fallbackReason: string | null; onChanged: () => void }) {
   const [read, setRead] = useState<Read | 'unseen' | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -109,9 +110,7 @@ export function OrderInvoicePanel({ orderId, currency = 'KES', fallbackReason, o
         />
       ) : null}
       {result === null ? null : (
-        <p role={result.kind === 'error' ? 'alert' : 'status'} className={`text-sm ${result.kind === 'error' ? 'text-red-700' : 'text-fg'}`}>
-          {result.text}
-        </p>
+        <Tell kind={result.kind === 'error' ? 'error' : 'success'} title={result.text} />
       )}
     </div>
   );

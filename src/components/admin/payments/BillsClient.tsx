@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import { has } from '@/lib/values';
 import { billsOverviewAction, cancelInvoicesAction, listBillInvoicesAction, sendInvoicesAction } from '@/server/domains/payments/bill-actions';
@@ -63,7 +64,7 @@ function BillsView({ initial }: { initial: Data }) {
     <div className="space-y-5">
       <PageHeader title="Bill Manager invoices" intro="Send customers invoices and payment reminders from your paybill, and cancel invoices that are no longer due. Sign the paybill up first under Settings → Payments → Run an operation → Bill Manager: sign up." />
       <Message notice={notice} />
-      {data.methods.length === 0 ? <p className={`${cardClass} text-sm`} role="status">No M-Pesa paybill is set up. Add a payment method with a paybill number under an M-Pesa provider (Settings → Payments).</p> : (
+      {data.methods.length === 0 ? <LiveRegion as="p" className={`${cardClass} text-sm`} kind="status">No M-Pesa paybill is set up. Add a payment method with a paybill number under an M-Pesa provider (Settings → Payments).</LiveRegion> : (
         <>
           <div className={`${cardClass} max-w-md`}>
             <ChoicePicker label="Paybill" source="bill-paybills" choice={paybill} onChoice={setPaybill} clearable={false} required />

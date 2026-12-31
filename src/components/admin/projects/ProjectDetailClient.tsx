@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -239,7 +240,7 @@ function ProjectScreen({ initial }: { initial: View }) {
             <input type="checkbox" checked={form.billable} onChange={(e) => setForm({ ...form, billable: e.target.checked })} className="h-4 w-4" />
             This work is sold to a customer
           </label>
-          {project.budgetNote !== null ? <p role="status" className="text-sm text-amber-700">{project.budgetNote}</p> : null}
+          {project.budgetNote !== null ? <Tell kind="warning" title={project.budgetNote} /> : null}
           <button type="submit" className={primaryClass} disabled={busy}>Save changes</button>
         </form>
       ) : (
@@ -251,7 +252,7 @@ function ProjectScreen({ initial }: { initial: View }) {
             <div><dt className="text-xs font-semibold text-fg-muted">Ends</dt><dd className="text-fg">{project.endOn ?? 'Not set'}</dd></div>
           </dl>
           {project.description !== null && project.description !== '' ? <p className="mt-3 text-sm text-fg">{project.description}</p> : null}
-          {project.budgetNote !== null ? <p role="status" className="mt-3 text-sm text-amber-700">{project.budgetNote}</p> : null}
+          {project.budgetNote !== null ? <Tell kind="warning" title={project.budgetNote} /> : null}
         </div>
       )}
 
@@ -366,7 +367,7 @@ function TaskRow({
       </div>
       {open ? (
         <form className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label={`Change task ${task.code}`} onSubmit={(e) => void save(e)}>
-          {problem !== null ? <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p> : null}
+          <Tell kind="error" title={problem} />
           <Field id={`${uid}-code`} label="Code"><input id={`${uid}-code`} value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value.toUpperCase() })} className={fieldClass} required maxLength={20} autoComplete="off" /></Field>
           <Field id={`${uid}-name`} label="Task name"><input id={`${uid}-name`} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className={fieldClass} required maxLength={120} autoComplete="off" /></Field>
           <Field id={`${uid}-budget`} label="Task budget"><input id={`${uid}-budget`} inputMode="decimal" value={draft.budgetAmount} onChange={(e) => setDraft({ ...draft, budgetAmount: e.target.value })} className={fieldClass} autoComplete="off" /></Field>

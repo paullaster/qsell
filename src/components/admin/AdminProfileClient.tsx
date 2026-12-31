@@ -23,6 +23,7 @@ import {
 import { format } from 'date-fns';
 import { logoutAction } from '@/server/domains/auth/actions';
 import { updateUserProfileAction } from '@/server/domains/users/actions';
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
 
 interface UserProfile {
   id: string;
@@ -73,6 +74,7 @@ export function AdminProfileClient({
   };
   const customer = customerData;
 
+  const feedback = useFeedback();
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(session?.name || '');
   const [editPhone, setEditPhone] = useState(customer?.phone || '');
@@ -84,7 +86,7 @@ export function AdminProfileClient({
       router.refresh();
       setIsEditing(false);
     } catch (err) {
-      alert('Failed to update profile');
+      feedback.notify({ kind: 'error', title: 'Your profile could not be updated', message: 'Try again.' });
     }
   };
 

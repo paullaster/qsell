@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { routeDueAction, type RouteScreen } from '@/server/domains/van-sales/actions';
 import type { StopView } from '@/server/domains/van-sales/routes';
@@ -34,7 +35,7 @@ export function DuePanel({ screen }: { screen: RouteScreen }) {
       <div className="max-w-xs">
         <Field id={`${uid}-date`} label="Date"><input id={`${uid}-date`} type="date" className={fieldClass} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
       </div>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       {due === null ? null : (
         <div aria-live="polite" className="space-y-2">
           <p className="text-sm font-semibold text-fg-strong" data-testid="due-count">{dayName === null || dayName === undefined ? '' : `${dayName}: `}{due.length === 0 ? 'nobody is due' : `${String(due.length)} ${due.length === 1 ? 'customer' : 'customers'} due`}</p>

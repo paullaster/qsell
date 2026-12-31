@@ -59,7 +59,7 @@ describe('counts and percentages', () => {
   });
 
   it('formats with the locale given, not the browser', () => {
-    expect(DEFAULT_LOCALE).toBe('en-KE');
+    expect(DEFAULT_LOCALE).toBe('en-GB');
     expect(formatCount(1234567, 'de-DE')).toBe('1.234.567');
   });
 });
@@ -106,5 +106,17 @@ describe('dates', () => {
     expect(formatInstant(iso, 'Africa/Nairobi')).toMatch(/16 Oct.*00:05/);
     expect(formatInstant(iso, 'Asia/Tokyo')).toMatch(/16 Oct.*06:05/);
     expect(formatInstant(iso, 'UTC')).toMatch(/15 Oct.*21:05/);
+  });
+});
+
+describe('formatCompact does not depend on the machine', () => {
+  it('writes K, M, B and T the same everywhere and rolls a rounded thousand up', () => {
+    expect(formatCompact(1200)).toBe('1.2K');
+    expect(formatCompact(15_300)).toBe('15.3K');
+    expect(formatCompact(1_200_000)).toBe('1.2M');
+    expect(formatCompact(2_500_000_000)).toBe('2.5B');
+    expect(formatCompact(999_999)).toBe('1M');
+    expect(formatCompact(-1200)).toBe('-1.2K');
+    expect(formatCompact(0)).toBe('0');
   });
 });

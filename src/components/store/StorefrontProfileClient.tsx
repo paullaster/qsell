@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -67,6 +68,7 @@ interface StorefrontProfileClientProps {
 }
 
 export function StorefrontProfileClient({ sessionPromise }: StorefrontProfileClientProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const router = useRouter();
   const { session, customer: customerData } = use(sessionPromise) ?? {
     session: null,
@@ -86,7 +88,7 @@ export function StorefrontProfileClient({ sessionPromise }: StorefrontProfileCli
 
   return (
     <div className="text-fg">
-      <div className="mx-auto max-w-4xl space-y-6 py-4 sm:py-8">
+      <div className="space-y-6 py-4 sm:py-8">
         {/* Header */}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -339,7 +341,7 @@ export function StorefrontProfileClient({ sessionPromise }: StorefrontProfileCli
                       {order.status}
                     </span>
                     <span className="font-semibold text-fg-strong">
-                      KES {order.totalAmount.toLocaleString()}
+                      {companyCurrency} {order.totalAmount.toLocaleString()}
                     </span>
                   </div>
                 </Link>

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -38,8 +40,8 @@ export function CustomerRegisterClient({ firstPage, fieldsPromise }: { firstPage
   return <Register first={first} fields={fields} />;
 }
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 /** The views people ask for most, each one tap away. */
 const VIEWS: { id: string; label: string; set: Partial<CustomerFilter> }[] = [
@@ -211,7 +213,7 @@ function Register({ first, fields }: { first: First; fields: Fields }) {
 
   const bulkResult =
     bulk.done === null ? undefined : (
-      <div role="status" className="text-sm">
+      <LiveRegion as="div" kind="status" className="text-sm">
         <p className="font-semibold text-fg-strong">
           {bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'customer was' : 'customers were'} {bulk.done.words}.
         </p>
@@ -224,7 +226,7 @@ function Register({ first, fields }: { first: First; fields: Fields }) {
             ))}
           </ul>
         ) : null}
-      </div>
+      </LiveRegion>
     );
 
   const can = first.data.can;
@@ -324,9 +326,7 @@ function Register({ first, fields }: { first: First; fields: Fields }) {
             ]}
           />
           {totalsFailed ? (
-            <p role="alert" className="text-sm text-red-700">
-              The figures above could not be worked out. The list below is not affected.
-            </p>
+            <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." />
           ) : null}
 
           <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
@@ -368,12 +368,7 @@ function Register({ first, fields }: { first: First; fields: Fields }) {
           />
 
           {list.phase === 'error' ? (
-            <p role="alert" className="text-sm text-red-700">
-              {list.error}{' '}
-              <button type="button" className={buttonClass} onClick={list.retry}>
-                Try again
-              </button>
-            </p>
+            <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
           ) : null}
 
           <BulkBar

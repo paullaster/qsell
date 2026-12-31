@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { and, eq, inArray } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { withAfterCommit } from '../after-commit';
-import { approverGroups, roles, users } from '@/server/db/drizzle/schema';
+import { approvalEntries, approverGroups, roles, users } from '@/server/db/drizzle/schema';
 import { AccessDeniedError } from '@/server/domains/access-control/engine';
 import { canPermission, requirePermission } from '@/server/domains/access-control/guard';
 import type { BuiltInPendingItem } from './built-in-pending';
@@ -12,6 +12,8 @@ import { getContainer } from '@/server/di/container';
 import { ReasonError } from '../reason-codes/service';
 import { isMalformedId, NO_SUCH_RECORD } from '@/server/domains/settings/errors';
 import { ApprovalConfigError } from './config-service';
+import { readWorkflowFilter, str } from './workflow-filter';
+import { COMPLETABLE_STEPS, listCompletion, setCompletion, type StepCompletionRow } from '@/server/domains/controls/completion-settings';
 import { ApprovalError, type Simulation } from './engine';
 import type { DefinitionIssue } from './domain/definition';
 import { triggerByCode, type TriggerDefinition } from './domain/triggers';
@@ -133,6 +135,8 @@ export interface InboxItem {
   /** It reached you because the earlier approver did not answer in time, or an administrator sent it. */
   handedOver: boolean;
   waitingSince: string;
+  documentTitle: string | null;
+  documentLines: string[];
 }
 
 export interface Fact {
@@ -182,6 +186,11 @@ export interface MyRequest {
   attempt: number;
   createdAt: string;
   waitingOn: string[];
+  /** The document in plain words: its number series number and kind ("Requisition PRQ-2026-00001"), and what it is for and its amount. */
+  documentTitle: string | null;
+  documentLines: string[];
+  /** The sender may take it back: it is still waiting and no approver has approved it yet. */
+  canRecall: boolean;
 }
 
 export interface PendingRequest extends MyRequest {
@@ -209,7 +218,7 @@ function describeFact(
   if (value === null || value === undefined) text = '—';
   else if (typeof value === 'boolean') text = value ? 'Yes' : 'No';
   else if (typeof value === 'number')
-    text = value.toLocaleString('en-KE', { maximumFractionDigits: 2 });
+    text = value.toLocaleString('en', { maximumFractionDigits: 2 });
   else text = readText(value);
   return { label: field.label, value: text };
 }
@@ -235,10 +244,13 @@ export async function inboxPageAction(input: PageInput & { overdueOnly?: boolean
   return run('approvals:act', async ({ userId }) => {
     const page = await getContainer().approvals.inboxPage(userId, { query: input.query, cursor: input.cursor, overdueOnly: input.overdueOnly === true });
     const names = await namesOf(page.rows.flatMap((r) => [r.requestedBy, r.onBehalfOfUserId]));
+    const what = await getContainer().approvals.describeMany(page.rows);
     const now = Date.now();
     return {
       nextCursor: page.nextCursor,
       rows: page.rows.map((r) => ({
+        documentTitle: what.get(`${r.documentKind}:${r.documentId}`)?.title ?? null,
+        documentLines: what.get(`${r.documentKind}:${r.documentId}`)?.lines ?? [],
         entryId: r.entryId,
         requestId: r.requestId,
         documentKind: r.documentKind,
@@ -293,7 +305,7 @@ export async function getRequestDetailAction(
       workflowVersion: d.version,
       attempt: d.request.attempt,
       createdAt: d.request.createdAt.toISOString(),
-      what: d.what?.title ?? null,
+      what: d.what === null ? null : [d.what.title, ...(d.what.lines ?? [])].join(' · '),
       facts,
       steps: [...def.steps]
         .sort((a, b) => a.sequence - b.sequence)
@@ -366,8 +378,14 @@ export async function rejectEntryAction(
 function toMine(
   r: Awaited<ReturnType<ReturnType<typeof getContainer>['approvals']['requestsPage']>>['rows'][number],
   names: Map<string, string>,
+  what: Map<string, { title: string; lines: string[] }>,
+  started: ReadonlySet<string>,
 ): MyRequest {
+  const about = what.get(`${r.documentKind}:${r.documentId}`);
   return {
+    documentTitle: about?.title ?? null,
+    documentLines: about?.lines ?? [],
+    canRecall: r.status === 'pending' && !started.has(r.id),
     requestId: r.id,
     submissionId: r.submissionId,
     documentKind: r.documentKind,
@@ -391,7 +409,11 @@ export async function myRequestsPageAction(input: PageInput & { status?: string 
     const status = REQUEST_STATUSES.find((s) => s === input.status);
     const page = await getContainer().approvals.requestsPage(companyId, userId, { cursor: input.cursor, status });
     const names = await namesOf(page.rows.flatMap((r) => r.openEntries.flatMap((e) => [e.approverUserId, e.onBehalfOfUserId])));
-    return { nextCursor: page.nextCursor, rows: page.rows.map((r) => toMine(r, names)) };
+    const what = await getContainer().approvals.describeMany(page.rows);
+    const pendingIds = page.rows.filter((r) => r.status === 'pending').map((r) => r.id);
+    const startedRows = pendingIds.length === 0 ? [] : await drizzleDb.select({ id: approvalEntries.requestId }).from(approvalEntries).where(and(inArray(approvalEntries.requestId, pendingIds), eq(approvalEntries.status, 'approved')));
+    const started = new Set(startedRows.map((x) => x.id));
+    return { nextCursor: page.nextCursor, rows: page.rows.map((r) => toMine(r, names, what, started)) };
   });
 }
 
@@ -404,6 +426,30 @@ export async function cancelRequestAction(
       getContainer().approvals.cancel(submissionId, { userId }, { text: reason }, tx),
     ),
   );
+  if (!result.ok) return result;
+  revalidate();
+  return { ok: true, data: null };
+}
+
+/**
+ * The person who sent a document takes it back, with nothing to explain, while no approver has approved it. A document that has a service of its own
+ * for it (a requisition, a contract) is recalled through that service, so its own state and history change with the request; every other kind is
+ * recalled by the engine, whose handler makes the document editable again.
+ */
+export async function recallRequestAction(submissionId: string): Promise<ApprovalResult<null>> {
+  const result = await run('approvals:request', async ({ companyId, userId }) => {
+    const request = await getContainer().approvals.requestBySubmission(companyId, submissionId);
+    if (request === null) throw new ApprovalError('NOT_PENDING', 'Nothing in this submission is waiting for approval.');
+    const container = getContainer();
+    const ctx = { companyId, actor: { type: 'user' as const, id: userId }, origin: { surface: 'approvals/my-requests', action: 'recall' } };
+    if (request.documentKind === 'purchase_requisition') await container.requisitions.recall(ctx, request.documentId);
+    else if (request.documentKind === 'vendor_contract') await container.contracts.recall(ctx, request.documentId);
+    else {
+      const closed = await withAfterCommit(drizzleDb, (tx) => container.approvals.recall(companyId, request.documentKind, request.documentId, { userId }, tx));
+      if (closed === 0) throw new ApprovalError('NOT_PENDING', 'Nothing in this submission is waiting for approval.');
+    }
+    return null;
+  });
   if (!result.ok) return result;
   revalidate();
   return { ok: true, data: null };
@@ -447,13 +493,14 @@ export interface WorkflowSummary {
   version: number | null;
   stepCount: number;
   hasUnpublishedChanges: boolean;
+  updatedAt: string;
 }
 
 /** One page of workflows in code order, each with its branch and published version named. */
-export async function workflowsPageAction(input: PageInput): Promise<ApprovalResult<{ rows: WorkflowSummary[]; nextCursor: string | null }>> {
+export async function workflowsPageAction(input: unknown): Promise<ApprovalResult<{ rows: WorkflowSummary[]; nextCursor: string | null }>> {
   return run('approvals:manage', async ({ companyId }) => {
     const { approvalConfig, numbering } = getContainer();
-    const page = await approvalConfig.pageWorkflows(companyId, input);
+    const page = await approvalConfig.pageWorkflows(companyId, readWorkflowFilter(input));
     const versions = await approvalConfig.versionsByIds(page.rows.flatMap((w) => (w.currentVersionId === null ? [] : [w.currentVersionId])));
     const branchLabels = await numbering.branchLabels(page.rows.flatMap((w) => (w.branchId === null ? [] : [w.branchId])));
     const rows = page.rows.map((w): WorkflowSummary => {
@@ -472,11 +519,69 @@ export async function workflowsPageAction(input: PageInput): Promise<ApprovalRes
         branchLabel: w.branchId === null ? null : (branchLabels.get(w.branchId) ?? null),
         version: current?.version ?? null,
         stepCount: draft?.steps.length ?? 0,
-        hasUnpublishedChanges: current === undefined ? true : JSON.stringify(current.definition) !== JSON.stringify(w.draft),
+        hasUnpublishedChanges: w.unpublished,
+        updatedAt: w.updatedAt.toISOString(),
       };
     });
     return { rows, nextCursor: page.nextCursor };
   });
+}
+
+/** Figures over the whole list a filter matches, not only the page on screen. */
+export async function workflowTotalsAction(input: unknown) {
+  return run('approvals:manage', async ({ companyId }) => await getContainer().approvalConfig.workflowCounts(companyId, readWorkflowFilter(input)));
+}
+
+const BULK_MAX = 500;
+const BULK_STEPS = ['publish', 'enable', 'disable', 'retire'] as const;
+const STATUS_OF = { enable: 'enabled', disable: 'disabled', retire: 'retired' } as const;
+
+/** One step on several workflows: each is tried alone, and the answer names those that could not be done and why. */
+export async function workflowBulkAction(input: unknown): Promise<ApprovalResult<{ words: string; results: { id: string; name: string; ok: boolean; error?: string }[] }>> {
+  const raw = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const step = BULK_STEPS.find((x) => x === raw.action);
+  if (step === undefined) return { ok: false, error: 'That step is not one this list can take for several workflows at once.' };
+  const r = await run('approvals:manage', async ({ companyId, actor }) => {
+    const ids = [...new Set((Array.isArray(raw.ids) ? raw.ids : []).filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)))];
+    if (ids.length === 0) throw new ApprovalConfigError('INVALID_DEFINITION', 'Choose at least one workflow.');
+    if (ids.length > BULK_MAX) throw new ApprovalConfigError('INVALID_DEFINITION', `Take at most ${String(BULK_MAX)} workflows at a time.`);
+    const reasonRaw = typeof raw.reason === 'object' && raw.reason !== null ? (raw.reason as Record<string, unknown>) : {};
+    const reason = { code: str(reasonRaw.code, 60), text: str(reasonRaw.text, 500) };
+    const config = getContainer().approvalConfig;
+    const names = await config.namesByIds(companyId, ids);
+    const results: { id: string; name: string; ok: boolean; error?: string }[] = [];
+    for (const id of ids) {
+      const name = names.get(id) ?? '';
+      try {
+        if (step === 'publish') await config.publish(companyId, id, actor, reason);
+        else await config.setWorkflowStatus(companyId, id, STATUS_OF[step], actor, reason);
+        results.push({ id, name, ok: true });
+      } catch (error) {
+        if (!(error instanceof ApprovalConfigError)) throw error;
+        results.push({ id, name, ok: false, error: error.message });
+      }
+    }
+    return { words: { publish: 'published', enable: 'enabled', disable: 'switched off', retire: 'retired' }[step], results };
+  });
+  if (r.ok) revalidateSettings();
+  return r;
+}
+
+/** The steps a company may have carried out for the approvers when they agree, each on or off. */
+export async function stepCompletionAction(): Promise<ApprovalResult<StepCompletionRow[]>> {
+  return run('approvals:manage', async ({ companyId }) => await listCompletion(drizzleDb, companyId));
+}
+
+/** Turns one step's carrying-out on or off for the company, recording who and when. */
+export async function setStepCompletionAction(step: string, on: boolean): Promise<ApprovalResult<StepCompletionRow[]>> {
+  const r = await run('approvals:manage', async ({ companyId, userId }) => {
+    if (!COMPLETABLE_STEPS.includes(step) || typeof on !== 'boolean') throw new ApprovalConfigError('INVALID_DEFINITION', 'That step is not one that can be carried out on approval.');
+    await setCompletion(drizzleDb, companyId, step, on, userId);
+    await getContainer().decisionLog.record({ companyId, subject: { type: 'approval_step', id: step }, action: 'approvals.completion_changed', actor: { type: 'user', id: userId }, from: on ? 'off' : 'on', to: on ? 'on' : 'off', reason: { text: `Carrying out ${step} when it is approved was turned ${on ? 'on' : 'off'}.` } });
+    return await listCompletion(drizzleDb, companyId);
+  });
+  if (r.ok) revalidateSettings();
+  return r;
 }
 
 export interface WorkflowDetail {
@@ -813,11 +918,12 @@ export async function pendingPageAction(input: PageInput & { overdueOnly?: boole
       ...rows.map((r) => r.requestedBy),
       ...rows.flatMap((r) => r.openEntries.flatMap((e) => [e.approverUserId, e.onBehalfOfUserId])),
     ]);
+    const what = await getContainer().approvals.describeMany(rows);
     const now = Date.now();
     return {
       nextCursor: page.nextCursor,
       rows: rows.map((r) => ({
-        ...toMine(r, names),
+        ...toMine(r, names, what, new Set()),
         requestedByName: names.get(r.requestedBy) ?? 'Unknown',
         oldestWaitingSince: r.openEntries.map((e) => e.createdAt.toISOString()).sort()[0] ?? null,
         overdue: r.openEntries.some((e) => e.dueAt !== null && e.dueAt.getTime() < now),

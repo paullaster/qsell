@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { orderBillingViewAction } from '@/server/domains/selling/partial-billing-actions';
@@ -203,18 +205,9 @@ export function OrderCreditNotesPanel({ orderId }: { orderId: string }) {
       </div>
 
       <div aria-live="polite" className="space-y-1">
-        {error !== null ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-red-700"
-          >
-            {error}
-          </p>
-        ) : null}
+        <Tell kind="error" title={error} />
         {notice !== null ? (
-          <p role="status" className="text-emerald-700">
-            {notice}
-          </p>
+          <Tell kind="info" title={notice} />
         ) : null}
       </div>
 
@@ -321,7 +314,7 @@ export function OrderCreditNotesPanel({ orderId }: { orderId: string }) {
                 <div key={l.productId} role="row" className="grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem_4rem_6.5rem_7rem]">
                   <div role="cell" className="col-span-2 min-w-0 lg:col-span-1">
                     <p className="font-semibold break-words text-fg-strong">{l.description}</p>
-                    {problems.has(l.productId) ? <p role="alert" className="text-red-700">{problems.get(l.productId)}</p> : null}
+                    {problems.has(l.productId) ? <LiveRegion as="p" kind="alert" className="text-red-700">{problems.get(l.productId)}</LiveRegion> : null}
                   </div>
                   <span role="cell" className="tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Sold </span>{inCreditUnit(l, l.soldQuantity)}</span>
                   <span role="cell" className="tabular-nums text-fg-muted lg:text-right"><span className="text-xs lg:hidden">Credited </span>{inCreditUnit(l, l.creditedQuantity)}</span>

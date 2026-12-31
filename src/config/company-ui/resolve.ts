@@ -1,4 +1,6 @@
 import { DEFAULT_COMPANY_UI_CONFIG } from './defaults';
+import { resolveFeedbackSettings } from './feedback';
+import { resolveLoadingSettings } from './loading';
 import { resolveBanners } from './banners';
 import { resolvePolicies } from './policies';
 import { resolveSupportConfig } from './support';
@@ -56,6 +58,8 @@ export function resolveCompanyUiConfig(raw: unknown): CompanyUiConfig {
     support: resolveSupportConfig(source.support),
     policies: resolvePolicies(source.policies),
     banners: resolveBanners(source.banners),
+    feedback: resolveFeedbackSettings(source.feedback),
+    loading: resolveLoadingSettings(source.loading),
   };
 }
 
@@ -69,5 +73,7 @@ export function toCompanyUiConfigRaw(config: CompanyUiConfig): CompanyUiConfigRa
     support: config.support,
     policies: config.policies,
     banners: config.banners,
+    feedback: config.feedback,
+    loading: config.loading,
   };
 }

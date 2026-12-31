@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { use, useEffect, useMemo, useState } from 'react';
@@ -27,9 +29,9 @@ type AnyRow = OrderRegisterRow | SalesInvoiceRow;
 
 const ORDER_TONE: Record<string, 'green' | 'amber' | 'red' | 'sky' | 'gray'> = { pending: 'amber', processing: 'sky', shipped: 'sky', delivered: 'green', cancelled: 'red' };
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const words = (s: string): string => s.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
-const dayWords = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayWords = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 /** Which documents the list is showing, in words after the count: today, a day, or everything a search found. */
 function whenWords(searching: boolean, day: string, today: string): string {
   if (searching) return ' found, on any day';
@@ -252,7 +254,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
   return (
     <div className="w-full space-y-4">
       <PageHeader title={word.title} actions={initial.can.create ? <Link href={word.newPath} className={primaryClass}>{word.newLabel}</Link> : null} />
-      {placed === null ? null : <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-fg" data-testid="order-placed">{placedWords(kind, placed)}</p>}
+      {placed === null ? null : <Tell kind="success" title={placedWords(kind, placed)} testId="order-placed" />}
 
       <section aria-label="Find and narrow" className="space-y-3 rounded-xl border border-line bg-surface-raised p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
@@ -281,7 +283,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
       {summary === '' ? null : <p className="text-sm text-fg-muted" data-testid="list-summary" data-quiet>{summary}</p>}
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       {inv && initial.can.send ? (
@@ -291,7 +293,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
           error={bulk.error}
           result={
             bulk.done === null ? undefined : (
-              <div role="status" className="text-sm">
+              <LiveRegion as="div" kind="status" className="text-sm">
                 <p className="font-semibold text-fg-strong">
                   {bulk.done.filter((x) => x.ok).length} of {bulk.done.length} {bulk.done.length === 1 ? 'invoice was' : 'invoices were'} sent again.
                 </p>
@@ -302,7 +304,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
                     ))}
                   </ul>
                 ) : null}
-              </div>
+              </LiveRegion>
             )
           }
           onClear={() => {
@@ -314,7 +316,7 @@ function Worklist({ kind, today, initial }: { kind: SellingRegisterKind; today: 
             {bulk.busy ? 'Sending…' : `Send again by email${sendable.length === 0 ? '' : ` (${String(sendable.length)})`}`}
           </button>
           {sendable.length < chosen.length ? <p className="text-xs text-fg-muted">A part invoice is sent from its order, so it is left out.</p> : null}
-          {sendable.length > BULK_SEND_MAX ? <p role="alert" className="text-xs text-red-700">Choose at most {BULK_SEND_MAX} at a time.</p> : null}
+          {sendable.length > BULK_SEND_MAX ? <Tell kind="error" title={`Choose at most ${BULK_SEND_MAX} at a time.`} /> : null}
         </BulkBar>
       ) : null}
 

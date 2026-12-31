@@ -16,7 +16,16 @@ test.describe('CRM reports and the customer relationship section', () => {
     await open(page, '/admin/customers/list', 'Customers');
     await page.getByTestId('customer-row').first().getByRole('link').first().click();
     await expect(page.getByRole('region', { name: 'Relationship' })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
+    // The history is the last section, closed until a person opens it.
+    const activity = page.getByRole('button', { name: /^Activity/ });
+    await expect(activity).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('list', { name: 'Customer history' })).toHaveCount(0);
+    const statement = await page.getByRole('heading', { name: 'Statement and transactions' }).boundingBox();
+    const history = await activity.boundingBox();
+    if (statement !== null && history !== null) expect(history.y).toBeGreaterThan(statement.y);
+    await activity.click();
+    await expect(activity).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('list', { name: 'Customer history' }).or(page.getByText('Nothing has been recorded for this customer yet.'))).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 });

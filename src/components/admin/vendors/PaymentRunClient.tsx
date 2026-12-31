@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import {
@@ -88,8 +89,8 @@ function Run({ view }: { view: View }) {
       />
       <Message notice={notice} />
       {b.note === null ? null : <p className="text-sm text-fg">{b.note}</p>}
-      {b.status === 'cancelled' ? <p role="status" className="text-sm text-fg">Cancelled: {b.cancelReason}</p> : null}
-      {b.status === 'confirmed' ? <p role="status" className="text-sm text-fg">Paid. Bank reference <span className="font-semibold">{b.bankReference}</span>, confirmed by {view.confirmedName ?? 'someone'}.</p> : null}
+      {b.status === 'cancelled' ? <p className="text-sm text-fg">Cancelled: {b.cancelReason}</p> : null}
+      {b.status === 'confirmed' ? <p className="text-sm text-fg">Paid. Bank reference <span className="font-semibold">{b.bankReference}</span>, confirmed by {view.confirmedName ?? 'someone'}.</p> : null}
 
       <section className={`${cardClass} space-y-2`} aria-label="Vouchers in the run">
         <h2 className="text-sm font-bold text-fg-strong">Vouchers</h2>
@@ -147,6 +148,8 @@ function Run({ view }: { view: View }) {
           </form>}
         </section>
       ) : null}
+
+      {b.status === 'pending_approval' ? <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval"><RecallPanel kind="payment_run" documentId={b.id} /></section> : null}
 
       {(b.status === 'draft' || b.status === 'pending_approval' || b.status === 'approved' || b.status === 'released') && view.can.create ? (
         <section className={`${cardClass} space-y-2`} aria-label="Cancel the run">

@@ -89,7 +89,7 @@ export function checkVendorCreation(form: VendorCreation): FieldProblems {
   if (has(form.phone) && !/^\+?[0-9 ()-]{7,20}$/.test(form.phone.trim())) problems.phone = 'Enter a phone number with 7 to 20 digits.';
   const days = Number(form.paymentTermDays);
   if (!/^\d{1,3}$/.test(form.paymentTermDays.trim()) || days > 365) problems.paymentTermDays = 'Payment terms are a whole number of days, 0 to 365.';
-  if (has(form.currency) && !/^[A-Za-z]{3}$/.test(form.currency.trim())) problems.currency = 'A currency is a three-letter code such as KES.';
+  if (has(form.currency) && !/^[A-Za-z]{3}$/.test(form.currency.trim())) problems.currency = 'A currency is a three-letter code.';
   if (form.notes.length > 2000) problems.notes = 'Notes are too long (2000 characters at most).';
   return problems;
 }

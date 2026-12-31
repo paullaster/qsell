@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useMoney } from '@/components/company-currency';
 import { useEffect, useState } from 'react';
 import { finishReturnAction, returnableSaleAction, returnSaleAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import type { ReturnSummary } from '@/server/domains/selling/cash-sales/counter-return-service';
@@ -9,9 +11,9 @@ import type { Choice } from '@/lib/payment-options';
 
 type Loaded = NonNullable<Extract<Awaited<ReturnType<typeof returnableSaleAction>>, { ok: true }>['data']>;
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function StatusLine({ ret }: { ret: ReturnSummary }) {
+  const money = useMoney();
   if (ret.status === 'completed') return <Chip tone="green">{ret.cashPaid > 0 ? `${money(ret.cashPaid)} handed back` : 'Refunded'}</Chip>;
   if (ret.status === 'refund_pending') return <Chip tone="amber">Refund waiting for approval</Chip>;
   if (ret.status === 'refund_approved') return <Chip tone="amber">Refund approved, to be paid</Chip>;
@@ -20,6 +22,7 @@ function StatusLine({ ret }: { ret: ReturnSummary }) {
 
 /** Taking goods back from a counter sale: what is returned, why, whether it goes back into stock, and how the customer is paid back. */
 export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; onClose: () => void; onChanged: () => Promise<void> }) {
+  const money = useMoney();
   const [sale, setSale] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -83,7 +86,7 @@ export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; 
   if (loadError !== null) {
     return (
       <section className={`${cardClass} space-y-2`} aria-label="Return goods" data-testid="return-panel">
-        <p role="alert" className="text-sm text-fg-muted" data-testid="return-load-error">{loadError}</p>
+        <Tell kind="error" title={loadError} testId="return-load-error" />
         <button type="button" className={buttonClass} onClick={onClose}>Close</button>
       </section>
     );
@@ -127,7 +130,7 @@ export function ReturnPanel({ orderId, onClose, onChanged }: { orderId: string; 
       {kind === 'mobile_money' ? <Field id="return-phone" label="M-Pesa number the refund goes to"><input id="return-phone" type="tel" className={fieldClass} value={phone} maxLength={20} onChange={(e) => setPhone(e.target.value)} /></Field> : null}
       {kind === 'cash' ? <Field id="return-recipient" label="Who takes the cash" hint={`Left empty it is ${sale.customerName}.`}><input id="return-recipient" className={fieldClass} value={recipient} maxLength={80} onChange={(e) => setRecipient(e.target.value)} /></Field> : null}
       <p className="text-lg font-semibold text-fg-strong" data-testid="return-total">To refund: {money(total)}</p>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="return-problem">{problem}</p>}
+      {problem === null ? null : <Tell kind="error" title={problem} testId="return-problem" />}
       <div className="flex flex-wrap gap-2">
         {unfinished === null ? <button type="submit" className={primaryClass} disabled={busy || lines.length === 0 || reason === null || method === null}>{busy ? 'Working…' : 'Return and refund'}</button> : <button type="button" className={primaryClass} disabled={busy} onClick={() => void retry()}>{busy ? 'Working…' : 'Finish return'}</button>}
         <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button>

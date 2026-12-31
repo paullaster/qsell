@@ -1,3 +1,4 @@
+import type { PermissionKey } from '@/server/domains/access-control/permissions';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { RETURN_REASONS } from '@/lib/purchase-return';
@@ -54,6 +55,52 @@ function withOther(source: LookupSource): LookupSource {
       return wanted ? { ...page, options: [{ id: OTHER_PLACE, label: 'Other', description: 'Not in the list', badge: null }, ...page.options] } : page;
     },
   };
+}
+
+/** The pickers a document with lines needs: stock items, units, and the units of one item. One set for each kind of document, each behind its own permission. */
+function lineSources(prefix: 'rfq' | 'contract', permission: PermissionKey): LookupSource[] {
+  return [
+  tableSource({
+    key: `${prefix}-products`,
+    permission,
+    table: products,
+    id: products.id,
+    label: products.name,
+    searchColumns: [products.name, products.sku, products.stockCode],
+    select: { sku: products.sku },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [isNull(products.deletedAt), eq(products.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
+  }),
+  tableSource({
+    key: `${prefix}-units`,
+    permission,
+    table: unitsOfMeasure,
+    id: unitsOfMeasure.code,
+    label: unitsOfMeasure.code,
+    searchColumns: [unitsOfMeasure.code, unitsOfMeasure.name, unitsOfMeasure.symbol],
+    select: { name: unitsOfMeasure.name },
+    scope: ({ filters }) => {
+      acceptFilters(filters, {});
+      return [eq(unitsOfMeasure.isActive, true)];
+    },
+    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
+  }),
+  staticSource({
+    key: `${prefix}-item-units`,
+    permission,
+    items: async ({ filters }) => {
+      const { product, ...rest } = filters;
+      if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the item first.');
+      const list = await unitsOfItem(drizzleDb, product);
+      if (list === null) throw new LookupFilterError('That item does not exist.');
+      const own = list[0];
+      return list.map((u) => ({ id: u.code, label: u.code, description: u.perBase === 1 ? `${u.name} · the item's own unit` : `${u.name} · 1 ${u.code} = ${String(u.perBase)} ${own?.code ?? ''}`.trim(), badge: u.usual ? 'Usual' : null, meta: { perBase: String(u.perBase) } }));
+    },
+  })
+  ];
 }
 
 export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
@@ -502,46 +549,8 @@ export const VENDOR_LOOKUP_SOURCES: LookupSource[] = [
     toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.code]), badge: null }),
   }),
   /** The pickers a request for quotation's lines use, behind the right to write one. */
-  tableSource({
-    key: 'rfq-products',
-    permission: 'rfq:create',
-    table: products,
-    id: products.id,
-    label: products.name,
-    searchColumns: [products.name, products.sku, products.stockCode],
-    select: { sku: products.sku },
-    scope: ({ filters }) => {
-      acceptFilters(filters, {});
-      return [isNull(products.deletedAt), eq(products.isActive, true)];
-    },
-    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.sku]), badge: null }),
-  }),
-  tableSource({
-    key: 'rfq-units',
-    permission: 'rfq:create',
-    table: unitsOfMeasure,
-    id: unitsOfMeasure.code,
-    label: unitsOfMeasure.code,
-    searchColumns: [unitsOfMeasure.code, unitsOfMeasure.name, unitsOfMeasure.symbol],
-    select: { name: unitsOfMeasure.name },
-    scope: ({ filters }) => {
-      acceptFilters(filters, {});
-      return [eq(unitsOfMeasure.isActive, true)];
-    },
-    toOption: (row) => ({ id: text(row.id), label: text(row.label), description: joinText([row.name]), badge: null }),
-  }),
-  staticSource({
-    key: 'rfq-item-units',
-    permission: 'rfq:create',
-    items: async ({ filters }) => {
-      const { product, ...rest } = filters;
-      if (Object.keys(rest).length > 0 || product === undefined || product === '' || product.length > 100) throw new LookupFilterError('Choose the item first.');
-      const list = await unitsOfItem(drizzleDb, product);
-      if (list === null) throw new LookupFilterError('That item does not exist.');
-      const own = list[0];
-      return list.map((u) => ({ id: u.code, label: u.code, description: u.perBase === 1 ? `${u.name} · the item's own unit` : `${u.name} · 1 ${u.code} = ${String(u.perBase)} ${own?.code ?? ''}`.trim(), badge: u.usual ? 'Usual' : null, meta: { perBase: String(u.perBase) } }));
-    },
-  }),
+  ...lineSources('rfq', 'rfq:create'),
+  ...lineSources('contract', 'contracts:create'),
   staticSource({
     key: 'po-statuses',
     permission: 'purchase_orders:read',

@@ -56,7 +56,7 @@ describe('what a rep may do on their own', () => {
     expect(repSaleProblem(NO_LIMITS, { kind: 'credit', lines: [{ productId: 'a', quantity: 1 }] })).toBe('You are not allowed to sell on credit.');
     expect(repSaleProblem(limits, { kind: 'credit', lines: [{ productId: 'a', quantity: 1 }] })).toBeNull();
     expect(creditAmountProblem(limits, 4000, 5000)).toBeNull();
-    expect(creditAmountProblem(limits, 6000, 5000)).toBe('You may give KES 5,000.00 more credit today.');
+    expect(creditAmountProblem(limits, 6000, 5000)).toBe('You may give 5,000.00 more credit today.');
   });
 });
 

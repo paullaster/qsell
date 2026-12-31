@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { DARAJA_CURRENCY } from '@/server/domains/payments/provider-currencies';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { branches, paymentMethods, providerOperations, type ProviderOperationRow } from '@/server/db/drizzle/schema';
 import type { DocumentHandler } from '@/server/kernel/approvals/engine';
@@ -79,7 +80,7 @@ export class DarajaDisbursements {
         subjectType: input.subject?.type ?? 'payout',
         subjectId: input.subject?.id ?? null,
         amount,
-        currency: 'KES',
+        currency: DARAJA_CURRENCY,
         input: checked.input,
         requestedBy: input.requestedBy,
         origin: input.origin ?? {},
@@ -144,7 +145,7 @@ export class DarajaDisbursements {
         const i = op.input;
         const info = DARAJA_OPERATIONS[op.operation as DarajaOperationCode];
         const to = [i.phone, i.partyB, i.prn, i.transactionId].find((v) => typeof v === 'string');
-        return { title: `${info.label}: KES ${Number(op.amount ?? 0).toLocaleString('en-KE', { minimumFractionDigits: 2 })}${has(to) ? ` to ${to}` : ''}`, lines: [typeof i.remarks === 'string' ? `Remarks: ${i.remarks}` : '', typeof i.accountReference === 'string' ? `Account: ${i.accountReference}` : ''].filter(Boolean) };
+        return { title: `${info.label}: ${DARAJA_CURRENCY} ${Number(op.amount ?? 0).toLocaleString('en', { minimumFractionDigits: 2 })}${has(to) ? ` to ${to}` : ''}`, lines: [typeof i.remarks === 'string' ? `Remarks: ${i.remarks}` : '', typeof i.accountReference === 'string' ? `Account: ${i.accountReference}` : ''].filter(Boolean) };
       },
     };
   }

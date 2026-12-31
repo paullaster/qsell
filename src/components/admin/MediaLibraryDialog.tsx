@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Loader2, Search, Trash2, X } from 'lucide-react';
 import { deleteMediaAction, listMediaAction } from '@/server/domains/media/actions';
@@ -43,7 +46,7 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
   const [selected, setSelected] = useState<Map<string, MediaAssetView>>(new Map());
   const [deletingId, setDeletingId] = useState<string | null>(null);
   /** The tile showing its "delete permanently?" prompt. */
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const feedback = useFeedback();
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   const loading = loadedFor !== debounced || loadingMore;
@@ -98,7 +101,8 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
 
   /** Permanently removes an image (and its file) from the library, if no product uses it. */
   const removeFromLibrary = async (asset: MediaAssetView, name: string) => {
-    setConfirmingId(null);
+    const sure = await feedback.confirm({ title: 'Delete permanently?', message: `${name} is removed from the library and from storage.`, confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true });
+    if (!sure) return;
     setDeletingId(asset.id);
     setMessage(null);
     try {
@@ -139,9 +143,7 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
-      // Escape backs out of the delete prompt first, and only then closes the dialog.
-      if (confirmingId !== null) setConfirmingId(null);
-      else onClose();
+      onClose();
       return;
     }
     if (event.key !== 'Tab' || !panel.current) return;
@@ -212,23 +214,10 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {message !== null ? (
-            <p
-              role={message.kind === 'error' ? 'alert' : 'status'}
-              className={`mb-3 rounded-lg border p-3 text-xs ${
-                message.kind === 'error'
-                  ? 'border-red-800 bg-red-50/80 text-red-800'
-                  : 'border-emerald-800 bg-emerald-50/80 text-emerald-800'
-              }`}
-            >
-              {message.text}
-            </p>
+            <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} />
           ) : null}
 
-          {error !== null ? (
-            <p role="alert" className="rounded-lg border border-red-800 bg-red-50/80 p-3 text-xs text-red-800">
-              {error}
-            </p>
-          ) : null}
+          <Tell kind="error" title={error} />
 
           {error === null && !loading && items.length === 0 ? (
             <p className="py-10 text-center text-xs text-fg-muted">
@@ -276,7 +265,7 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
                     aria-label={`Delete ${name} from the library`}
                     title={already ? 'Remove it from this product first' : 'Delete from library'}
                     disabled={already || deletingId === asset.id}
-                    onClick={() => setConfirmingId(asset.id)}
+                    onClick={() => void removeFromLibrary(asset, name)}
                     className="absolute top-2.5 left-2.5 z-10 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg bg-surface/90 text-fg shadow transition-colors hover:bg-red-100 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {deletingId === asset.id ? (
@@ -285,43 +274,16 @@ function LibraryPanel({ onClose, excludeIds, remaining, onAdd }: MediaLibraryDia
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     )}
                   </button>
-                  {confirmingId === asset.id ? (
-                    <div
-                      role="alertdialog"
-                      aria-label={`Delete ${name}?`}
-                      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-xl bg-surface p-2 text-center"
-                    >
-                      <p className="text-[11px] font-semibold text-fg-strong">Delete permanently?</p>
-                      <p className="text-[10px] text-fg-muted">The file is removed from storage.</p>
-                      <div className="flex w-full flex-col gap-1.5">
-                        <button
-                          type="button"
-                          ref={(element) => element?.focus()}
-                          onClick={() => setConfirmingId(null)}
-                          className="min-h-10 cursor-pointer rounded-lg border border-line bg-surface-sunken px-2 text-xs font-semibold text-fg hover:bg-hover focus-visible:outline-2 focus-visible:outline-indigo-500"
-                        >
-                          Keep
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void removeFromLibrary(asset, name)}
-                          className="min-h-10 cursor-pointer rounded-lg bg-red-600 px-2 text-xs font-semibold text-white hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
                 </li>
               );
             })}
           </ul>
 
           {loading ? (
-            <p role="status" className="flex items-center justify-center gap-2 py-4 text-xs text-fg-muted">
+            <LiveRegion as="p" kind="status" className="flex items-center justify-center gap-2 py-4 text-xs text-fg-muted">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               Loading…
-            </p>
+            </LiveRegion>
           ) : null}
 
           {!loading && nextBefore !== null ? (

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { QuoteContactsField } from './QuoteContactsField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCustomerCreated } from '@/components/admin/customer-created';
@@ -356,16 +358,11 @@ export function QuoteEditor({
     >
       <form onSubmit={(event) => void submit(event)} className="space-y-5">
         {error !== null && (
-          <p
-            className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-            role="alert"
-          >
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
         {notices.length > 0 && (
-          <div
-            role="status"
+          <LiveRegion as="div"
+            kind="status"
             aria-label="Changes made when this quote was opened"
             className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
           >
@@ -377,7 +374,7 @@ export function QuoteEditor({
                 </li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         )}
         {lineSwap.replaced !== null && (
           <ReplacedNotice
@@ -388,13 +385,13 @@ export function QuoteEditor({
           />
         )}
         {refreshNotes.length > 0 && (
-          <div role="status" aria-label="Products changed while this quote was open" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <LiveRegion as="div" kind="status" aria-label="Products changed while this quote was open" className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             <ul className="list-disc space-y-1 pl-5">
               {refreshNotes.map((n) => (
                 <li key={n.message}>{n.message}</li>
               ))}
             </ul>
-          </div>
+          </LiveRegion>
         )}
         <LookupAutocomplete
           source="quote-templates"

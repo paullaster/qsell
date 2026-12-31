@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { makeProduct, makeTradeCustomer, setManualDiscount } from './support/storefront-fixtures';
 import { openNewDocument, quickAdd } from './support/selling-kit';
@@ -86,7 +87,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       await expect(line).not.toContainText('price changed');
       await unitBox.fill('0');
       await unitBox.press('Enter');
-      await expect(line.getByRole('alert')).toContainText('above nothing');
+      await expect(resultIn(line, 'alert').filter({ hasText: 'above nothing' })).toBeVisible();
 
       // Where the company allows a discount, it is given on the line, shown beside the price it came from, and the document is placed with it.
       setManualDiscount(doc.type, 'all_branches');
@@ -101,7 +102,7 @@ test.describe('the lines of a sales order, credit sale and sales invoice', () =>
       await expect(next.getByTestId('line-unit').locator('span').first()).toHaveClass(/line-through/);
       await noHorizontalScroll(page);
       await form.getByRole('button', { name: doc.place }).click();
-      await expect(page.getByTestId('order-placed')).toContainText(/was placed|was issued/, { timeout: 60_000 });
+      await expect(resultIn(page, 'status').filter({ hasText: /was placed|was issued/ }).filter({ hasText: /was placed|was issued/ })).toBeVisible({ timeout: 60_000 });
       setManualDiscount(doc.type, 'off');
     });
   }

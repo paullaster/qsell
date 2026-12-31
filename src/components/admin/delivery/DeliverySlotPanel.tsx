@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useBusinessTimeZone, useWhen } from '@/components/business-time';
 import { useEffect, useId, useState } from 'react';
 import { bookSlotAction, deliverySlotAction, releaseSlotAction } from '@/server/domains/delivery/slot-actions';
@@ -57,18 +58,18 @@ export function DeliverySlotPanel({ deliveryId, onError, onDone }: { deliveryId:
     <section aria-label="Delivery slot" className={`${cardClass} space-y-3`}>
       <h3 className="text-sm font-bold text-fg-strong">Delivery slot</h3>
       {phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}
       {data?.asked == null ? null : (
-        <p className="flex flex-wrap items-center gap-2 text-sm" role="status">
+        <LiveRegion as="p" className="flex flex-wrap items-center gap-2 text-sm" kind="status">
           <Chip tone={data.asked.outcome === 'unavailable' ? 'amber' : 'sky'}>{data.asked.outcome === 'unavailable' ? 'Customer\'s time not kept' : 'Customer chose'}</Chip>
           <span>
             {dayWords(data.asked.day)}, {data.asked.slotName} {data.asked.startsAt} to {data.asked.endsAt}
             {data.asked.note === null ? '' : `. ${data.asked.note} Please let the customer know.`}
           </span>
-        </p>
+        </LiveRegion>
       )}
       {data?.held == null ? (
         <p className="text-sm text-fg-muted">No slot is promised for this delivery yet.</p>
@@ -99,9 +100,9 @@ export function DeliverySlotPanel({ deliveryId, onError, onDone }: { deliveryId:
             </button>
           </div>
           {data.offer.every((d) => d.slots.length === 0) ? (
-            <p role="status" className="text-sm text-fg-muted">
+            <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
               This branch offers no slot in these days. Slots are set under Delivery slots.
-            </p>
+            </LiveRegion>
           ) : null}
           <ul className="space-y-2" aria-label="Days and slots">
             {data.offer

@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useMemo, useState } from 'react';
 import { Gift, LayoutGrid, Package } from 'lucide-react';
 import { sellingCatalogueAction } from '@/server/domains/selling/catalogue-actions';
@@ -43,6 +45,7 @@ export function SellingEntry({
   onEntries: (batch: EntryBatch) => void;
   onPackage: () => void;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const [catalogue, setCatalogue] = useState<SellingCatalogue | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -85,7 +88,7 @@ export function SellingEntry({
       {failed === null ? (
         <QuickAdd
           index={index}
-          currency="KES"
+          currency={companyCurrency}
           destination={`this ${noun}`}
           countHere={() => 0}
           quantityHere={held}
@@ -96,9 +99,7 @@ export function SellingEntry({
           onAdd={(entry) => take([entry])}
         />
       ) : (
-        <p role="alert" className="p-3 text-sm text-red-700">
-          {failed}
-        </p>
+        <Tell kind="error" title={failed} />
       )}
       <div className="flex flex-wrap gap-2 border-t border-line bg-surface-sunken p-3">
         <button
@@ -125,7 +126,7 @@ export function SellingEntry({
           </button>
         )}
         {catalogue === null && failed === null ? (
-          <p role="status" className="self-center text-xs text-fg-muted">
+          <p className="self-center text-xs text-fg-muted" aria-busy="true">
             Loading the catalogue…
           </p>
         ) : null}
@@ -137,7 +138,7 @@ export function SellingEntry({
           allowPrice={canPrice}
           allowDiscount={canDiscount}
           index={index}
-          currency="KES"
+          currency={companyCurrency}
           destination={`this ${noun}`}
           priceHint="Leave the price empty to use the customer's price. A price you type is kept on the line."
           quantityHere={held}

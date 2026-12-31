@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense, use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useProductUpdated } from '@/components/admin/product-updated';
@@ -57,15 +59,15 @@ interface EditorData {
 /** Stands in for the quotes list while its first page is on its way. */
 function TableSkeleton() {
   return (
-    <div
-      role="status"
+    <LiveRegion as="div"
+      kind="status"
       aria-label="Loading quotes"
       className="space-y-2 rounded-xl border border-line bg-surface-raised p-4"
     >
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="h-10 animate-pulse rounded-lg bg-surface-sunken" />
       ))}
-    </div>
+    </LiveRegion>
   );
 }
 
@@ -312,12 +314,12 @@ export function AdminSalesQuotes({
     }
     if (editorData === null) {
       return (
-        <p
-          role="status"
+        <LiveRegion as="p"
+          kind="status"
           className="rounded-xl border border-line bg-surface-raised p-6 text-sm text-fg-muted"
         >
           {loadingEditorData ? 'Loading…' : 'Could not load this screen. Try again.'}
-        </p>
+        </LiveRegion>
       );
     }
     if (activeTab === 'sections') {
@@ -404,14 +406,7 @@ export function AdminSalesQuotes({
         </div>
       </header>
 
-      {message !== null && (
-        <div
-          className={`rounded-lg border px-4 py-3 text-sm ${error === null ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-800'}`}
-          role={error === null ? 'status' : 'alert'}
-        >
-          {message}
-        </div>
-      )}
+      {message !== null && <Tell kind={error === null ? 'success' : 'error'} title={message} />}
 
       <div
         className="flex gap-1 border-b border-line"

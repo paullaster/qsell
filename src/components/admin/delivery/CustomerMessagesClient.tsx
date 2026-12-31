@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
 import { setCollectionRemindersAction, setCustomerTextsAction, type customerMessagesAction } from '@/server/domains/delivery/message-actions';
@@ -153,7 +154,7 @@ function TextsForm({ data, onSaved, onError }: { data: Data; onSaved: (settings:
           </label>
         </div>
       </fieldset>
-      <p role="status" className="text-xs text-fg-muted">
+      <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
         {data.textsGoThrough === null ? (
           <>
             No SMS provider is connected, so no text can be sent yet. A text is tried again for a little over an hour, so one connected soon still sends it.{' '}
@@ -166,7 +167,7 @@ function TextsForm({ data, onSaved, onError }: { data: Data; onSaved: (settings:
           `Texts go through the connection called “${data.textsGoThrough}”.`
         )}{' '}
         Each text costs what your provider charges. A customer whose order has no valid mobile number is simply not texted; the email still goes.
-      </p>
+      </LiveRegion>
       <button type="submit" className={primaryClass} disabled={busy || (enabled === data.settings.enabled && quietFrom === savedFrom && quietUntil === savedUntil && kinds.length === data.settings.kinds.length && kinds.every((k) => data.settings.kinds.includes(k)))}>
         {busy ? 'Saving…' : 'Save'}
       </button>

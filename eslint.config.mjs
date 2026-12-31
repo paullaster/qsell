@@ -160,6 +160,50 @@ const eslintConfig = defineConfig([
       'no-param-reassign': ['error', { props: false }],
     },
   },
+  {
+    // Section 31: every result is told through the feedback system. A screen never prints an alert or status of its own, never
+    // uses the browser's alert or confirm, and never brings a toast library. A live region that is not a message is a LiveRegion.
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    ignores: ['src/components/feedback/**', 'src/components/loading/**', '**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='role'] Literal[value=/^(alert|status)$/]",
+          message: 'Tell this through the feedback system (Tell, notify), or draw a live region that is not a message with LiveRegion. Section 31 of docs/PROJECT_RULES.md.',
+        },
+        {
+          selector: "Property[key.name='role'] > Literal[value=/^(alert|status)$/]",
+          message: 'Tell this through the feedback system (Tell, notify), or draw a live region that is not a message with LiveRegion. Section 31 of docs/PROJECT_RULES.md.',
+        },
+        {
+          selector: "JSXAttribute[name.name='aria-live'] Literal[value='assertive']",
+          message: 'An assertive announcement is an error or a warning: tell it through the feedback system. Section 31 of docs/PROJECT_RULES.md.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='window'][callee.property.name=/^(alert|confirm|prompt)$/]",
+          message: 'Never the browser\'s own dialogs: use notify or useFeedback().confirm. Section 31 of docs/PROJECT_RULES.md.',
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'alert', message: 'Use notify or the feedback system. Section 31 of docs/PROJECT_RULES.md.' },
+        { name: 'confirm', message: 'Use useFeedback().confirm. Section 31 of docs/PROJECT_RULES.md.' },
+        { name: 'prompt', message: 'Ask in the screen, not in the browser\'s dialog.' },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['sonner', 'react-hot-toast', 'react-toastify', 'notistack', '@radix-ui/react-toast', 'react-simple-toasts', 'cogo-toast'],
+              message: 'One feedback system only: use notify. Section 31 of docs/PROJECT_RULES.md.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   eslintConfigPrettier,
   globalIgnores([
     '.next/**',

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import {
   clickUntilVisible,
   noHorizontalScroll,
@@ -317,7 +318,7 @@ test.describe('the cart and checkout', () => {
     const pay = page.getByRole('button', { name: /^Pay / });
     await expect(pay).toBeEnabled({ timeout: 30_000 });
     await pay.click();
-    await expect(page.locator('form').getByRole('alert')).toContainText('Please add the suggested quantity of packaging');
+    await expect(resultIn(page.locator('form'), 'alert').filter({ hasText: 'Please add the suggested quantity of packaging' })).toBeVisible();
     expect(latestAttempt()).toMatchObject({ outcome: 'refused', reason: 'invalid_quantity' });
   });
 
@@ -380,9 +381,7 @@ test.describe('the cart and checkout', () => {
     const pay = page.getByRole('button', { name: /^Pay / });
     await expect(pay).toBeEnabled({ timeout: 30_000 });
     await pay.click();
-    await expect(page.locator('form').getByRole('alert')).toContainText(
-      'Please fill in your name, phone number and delivery address.',
-    );
+    await expect(resultIn(page.locator('form'), 'alert').filter({ hasText: 'Please fill in your name, phone number and delivery address.' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Checkout', level: 1 })).toBeVisible();
   });
 

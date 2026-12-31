@@ -1,37 +1,45 @@
 import { type CurrencyConfig } from '@/types/index';
+import { isoCurrency } from '@/lib/iso-currencies';
 
-/** Display-only fallback when no currency catalog is configured. Not a data seeder. */
-const FORMAT_FALLBACK_CURRENCY: CurrencyConfig = {
-  code: 'KES',
-  name: 'Kenyan Shilling',
-  symbol: 'KSh',
-  exchangeRate: 1.0,
-  isBaseCurrency: true,
-  decimalDigits: 0,
-  symbolPosition: 'prefix',
-  isEnabled: true,
-  flagEmoji: '',
-  updatedAt: new Date(0).toISOString(),
-};
-
-/** No built-in currency catalog — configure currencies in admin. */
+/** No built-in currency catalog: the company's own list is configured in admin (rule 29). */
 export const DEFAULT_CURRENCIES: CurrencyConfig[] = [];
 
+/** A currency the company has not put on its list yet, written the way the standard list writes it (its own symbol and digits, at a rate of 1). */
+function fromStandardList(code: string): CurrencyConfig | null {
+  const known = isoCurrency(code);
+  if (known === undefined) return null;
+  return {
+    code: known.code,
+    name: known.name,
+    symbol: known.symbol,
+    exchangeRate: 1,
+    isBaseCurrency: false,
+    decimalDigits: known.decimals,
+    symbolPosition: 'prefix',
+    isEnabled: true,
+    updatedAt: '',
+  };
+}
+
+/** An amount in the currency given, converted by that currency's rate. The currency is always the caller's: there is no default one. */
 export function formatPriceWithCurrency(
-  baseAmountKes: number,
-  currency: CurrencyConfig | string = 'KES',
+  baseAmount: number,
+  currency: CurrencyConfig | string,
   customCurrencies: CurrencyConfig[] = DEFAULT_CURRENCIES,
 ): string {
-  if (Number.isNaN(baseAmountKes)) {
+  if (Number.isNaN(baseAmount)) {
     return '0';
   }
 
-  const currConfig: CurrencyConfig =
+  const currConfig: CurrencyConfig | null =
     typeof currency === 'string'
-      ? customCurrencies.find((c) => c.code.toUpperCase() === currency.toUpperCase()) ?? FORMAT_FALLBACK_CURRENCY
+      ? (customCurrencies.find((c) => c.code.toUpperCase() === currency.toUpperCase()) ?? fromStandardList(currency))
       : currency;
+  if (currConfig === null) {
+    return `${String(currency)} ${baseAmount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
 
-  const converted = baseAmountKes * currConfig.exchangeRate;
+  const converted = baseAmount * currConfig.exchangeRate;
 
   const formattedNumber = converted.toLocaleString('en', {
     minimumFractionDigits: currConfig.decimalDigits,

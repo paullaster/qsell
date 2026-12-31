@@ -3,7 +3,7 @@ import type { HelpView } from '@/lib/seo/help';
 /** The company's contacts, guarantees and questions as plain, readable text that search engines can read. */
 export function HelpPage({ view }: { view: HelpView }) {
   return (
-    <article className="mx-auto max-w-3xl space-y-10 pb-16">
+    <article className="space-y-10 pt-8 pb-16">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold text-fg-strong">{view.title}</h1>
         <p className="text-fg-muted">{view.intro}</p>
@@ -11,7 +11,7 @@ export function HelpPage({ view }: { view: HelpView }) {
 
       <section aria-labelledby="contact-heading" className="space-y-3">
         <h2 id="contact-heading" className="text-xl font-bold text-fg-strong">Contact us</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {view.contacts.map((contact) => (
             <li key={contact.key} className="rounded-xl border border-line bg-surface p-4">
               <p className="text-xs font-bold tracking-wide text-fg-muted uppercase">{contact.label}</p>

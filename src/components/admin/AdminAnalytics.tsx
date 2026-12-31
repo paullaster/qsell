@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useState } from 'react';
 import {
   Users,
@@ -22,6 +23,7 @@ interface AdminAnalyticsProps {
 }
 
 export function AdminAnalytics({ analyticsPromise, userProfilesPromise }: AdminAnalyticsProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const date = useDate();
   const analytics = use(analyticsPromise);
   const users = use(userProfilesPromise);
@@ -80,7 +82,7 @@ export function AdminAnalytics({ analyticsPromise, userProfilesPromise }: AdminA
             Average Customer LTV
           </span>
           <div className="font-mono text-2xl font-bold text-fg-strong">
-            KES {analytics.averageOrderValue.toLocaleString()}
+            {companyCurrency} {analytics.averageOrderValue.toLocaleString()}
           </div>
           <div className="text-[11px] text-fg-muted">High repeat rate on tech accessories</div>
         </div>
@@ -138,7 +140,7 @@ export function AdminAnalytics({ analyticsPromise, userProfilesPromise }: AdminA
                 </td>
                 <td className="px-3 py-3.5 font-mono font-bold text-fg-strong">{u.totalOrders}</td>
                 <td className="px-3 py-3.5 font-mono font-bold text-fg-strong">
-                  KES {u.totalSpend.toLocaleString()}
+                  {companyCurrency} {u.totalSpend.toLocaleString()}
                 </td>
                 <td className="px-3 py-3.5">
                   <span className="flex items-center gap-1 text-[11px] font-medium text-fg">

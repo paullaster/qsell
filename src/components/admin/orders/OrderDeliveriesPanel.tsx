@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { dayOf } from '@/lib/business-time-format';
 import { useEffect, useId, useState } from 'react';
@@ -96,14 +98,14 @@ export function OrderDeliveriesPanel({ orderId, onChanged }: { orderId: string; 
       </h3>
 
       {data.chosen == null ? null : (
-        <p role="status" className="flex flex-wrap items-center gap-2 text-xs">
+        <LiveRegion as="p" kind="status" className="flex flex-wrap items-center gap-2 text-xs">
           <Chip tone={data.chosen.outcome === 'unavailable' ? 'amber' : 'sky'}>{data.chosen.outcome === 'unavailable' ? 'Chosen time not kept' : 'Customer chose a time'}</Chip>
           <span className="text-fg">
             {dayOf(data.chosen.day)}, {data.chosen.slotName} {data.chosen.startsAt} to {data.chosen.endsAt}
             {data.chosen.outcome === 'pending' ? '. It is booked when the delivery is made.' : ''}
             {data.chosen.note === null ? '' : `. ${data.chosen.note} The customer has been told.`}
           </span>
-        </p>
+        </LiveRegion>
       )}
 
       <ul className="divide-y divide-line text-xs" aria-label="What is left to deliver">
@@ -131,15 +133,11 @@ export function OrderDeliveriesPanel({ orderId, onChanged }: { orderId: string; 
         </ul>
       )}
 
-      {error === null ? null : (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {notice === null ? null : (
-        <p role="status" className="text-xs text-emerald-700">
+        <LiveRegion as="p" kind="status" className="text-xs text-emerald-700">
           Delivery <Link href={`/admin/delivery/deliveries/${notice.id}`} className="font-mono font-semibold underline">{notice.number}</Link> is made.
-        </p>
+        </LiveRegion>
       )}
 
       {link === null ? null : (

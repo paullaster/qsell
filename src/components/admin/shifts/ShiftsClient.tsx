@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { Suspense, use, useState } from 'react';
 import { closeShiftAction, openShiftAction, shiftHistoryAction, shiftMovementAction, shiftReportAction, shiftsScreenAction, withdrawShiftCloseAction, type ShiftsScreen } from '@/server/domains/selling/shifts/shift-actions';
 import type { ShiftReport, ShiftRow } from '@/server/domains/selling/shifts/shift-service';
@@ -31,9 +33,9 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
   return <Body initial={first.data} />;
 }
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function Body({ initial }: { initial: ShiftsScreen }) {
+  const money = useMoney();
   const [data, setData] = useState(initial);
   const [notice, setNotice] = useState<Notice>(null);
   const [shown, setShown] = useState<ShiftReport | null>(null);
@@ -48,7 +50,7 @@ function Body({ initial }: { initial: ShiftsScreen }) {
   return (
     <>
       <PageHeader title="Shifts" intro="A shift is one person's time on one till: opened with the float counted, closed with the cash counted. A difference needs its reason, and a till that is out by more than the company allows is closed by a supervisor or goes to approval, as the company chose." />
-      {notice === null ? null : <p role={notice.kind === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm ${notice.kind === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-700' : 'border-emerald-500/30 bg-emerald-500/10 text-fg'}`} data-testid="shift-notice">{notice.text}</p>}
+      {notice === null ? null : <Tell kind={notice.kind === 'error' ? 'error' : 'success'} title={notice.text} testId="shift-notice" />}
       {data.mine === null && data.can.open ? <OpenForm onOpened={async () => { setNotice({ kind: 'ok', text: 'Shift opened.' }); setShown(null); await reload(); }} /> : null}
       {data.mine === null && !data.can.open ? <p className="text-sm text-fg-muted">You have no shift open.</p> : null}
       {data.mine === null ? null : (
@@ -99,13 +101,14 @@ function OpenForm({ onOpened }: { onOpened: () => Promise<void> }) {
       <h2 className="text-base font-bold text-fg-strong">Open a shift</h2>
       <ChoicePicker label="Till" source="shift-registers" choice={register} onChoice={setRegister} placeholder="Choose a till…" required />
       <CashCounter label="Count the float in the drawer" onChange={setFloat} />
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="shift-problem">{problem}</p>}
+      {problem === null ? null : <Tell kind="error" title={problem} testId="shift-problem" />}
       <button type="submit" className={primaryClass} disabled={busy || register === null || float === null}>{busy ? 'Opening…' : 'Open shift'}</button>
     </form>
   );
 }
 
 function MovementForm({ shiftId, onDone, onError }: { shiftId: string; onDone: (text: string) => Promise<void>; onError: (text: string) => void }) {
+  const currencyNote = useCurrencyNote();
   const [kind, setKind] = useState<'paid_in' | 'paid_out'>('paid_in');
   const [amount, setAmount] = useState('');
   const [why, setWhy] = useState('');
@@ -125,7 +128,7 @@ function MovementForm({ shiftId, onDone, onError }: { shiftId: string; onDone: (
       <h2 className="text-base font-bold text-fg-strong">Cash in or out</h2>
       <SegmentedChoice label="Kind" value={kind} options={[{ value: 'paid_in', label: 'Put in' }, { value: 'paid_out', label: 'Take out' }]} onChange={setKind} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field id="movement-amount" label="Amount (KES)"><input id="movement-amount" type="number" min={0} step="0.01" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field id="movement-amount" label={`Amount${currencyNote}`}><input id="movement-amount" type="number" min={0} step="0.01" className={fieldClass} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
         <Field id="movement-why" label="Why"><input id="movement-why" className={fieldClass} value={why} maxLength={200} onChange={(e) => setWhy(e.target.value)} /></Field>
       </div>
       <button type="submit" className={buttonClass} disabled={busy || amount === '' || why.trim().length < 3}>{busy ? 'Recording…' : 'Record'}</button>
@@ -160,13 +163,14 @@ function CloseForm({ shiftId, supervisor, approval, onClosed }: { shiftId: strin
       {approval ? <p className="text-sm text-fg-muted">If the till is out by more than the company allows, the close goes to approval and the shift is held until it is decided.</p> : null}
       <CashCounter label="Count the cash in the drawer" onChange={setDeclared} />
       <Field id={`close-why-${shiftId}`} label="Reason for any difference"><input id={`close-why-${shiftId}`} className={fieldClass} value={why} maxLength={200} onChange={(e) => setWhy(e.target.value)} /></Field>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="shift-problem">{problem}</p>}
+      {problem === null ? null : <Tell kind="error" title={problem} testId="shift-problem" />}
       <button type="submit" className={primaryClass} disabled={busy || declared === null}>{busy ? 'Closing…' : 'Close shift'}</button>
     </form>
   );
 }
 
 function StatusChip({ row }: { row: ShiftRow }) {
+  const money = useMoney();
   if (row.status === 'open') return <Chip tone="amber">Open</Chip>;
   if (row.status === 'closing') return <Chip tone="amber">Waiting for approval</Chip>;
   if (row.variance === 0) return <Chip tone="green">Till right</Chip>;
@@ -174,6 +178,7 @@ function StatusChip({ row }: { row: ShiftRow }) {
 }
 
 function Waiting({ report, canWithdraw, onWithdrawn, onError }: { report: ShiftReport; canWithdraw: boolean; onWithdrawn: () => Promise<void>; onError: (text: string) => void }) {
+  const money = useMoney();
   const [busy, setBusy] = useState(false);
   const ask = report.closeRequest;
   const withdraw = async () => {
@@ -234,7 +239,7 @@ function History({ data, onOpen }: { data: ShiftsScreen; onOpen: (report: ShiftR
           ))}
         </ul>
       )}
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {cursor === null ? null : <button type="button" className={buttonClass} disabled={more} onClick={() => void showMore()}>{more ? 'Loading…' : 'Show more'}</button>}
     </section>
   );

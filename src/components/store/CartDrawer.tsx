@@ -81,7 +81,7 @@ function OpenCart({ onClose }: { onClose: () => void }) {
 
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {!ready ? (
-              <p role="status" className="py-16 text-center text-sm text-fg-muted">
+              <p className="py-16 text-center text-sm text-fg-muted" aria-busy="true">
                 Checking your cart…
               </p>
             ) : null}

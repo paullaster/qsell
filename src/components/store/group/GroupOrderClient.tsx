@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { addGroupEntryAction, groupToCartAction, groupViewAction, removeGroupEntryAction, setGroupStatusAction, updateGroupEntryAction } from '@/server/domains/pricing/package-group-actions';
@@ -44,7 +46,7 @@ const keepMine = (token: string, entry: MyEntry | null): void => {
 
 export function GroupOrderClient({ token, viewPromise }: { token: string; viewPromise: ReturnType<typeof groupViewAction> }) {
   return (
-    <Suspense fallback={<p role="status" className="text-sm text-fg-muted">Opening the group order…</p>}>
+    <Suspense fallback={<LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Opening the group order…</LiveRegion>}>
       <Loaded token={token} viewPromise={viewPromise} />
     </Suspense>
   );
@@ -52,7 +54,7 @@ export function GroupOrderClient({ token, viewPromise }: { token: string; viewPr
 
 function Loaded({ token, viewPromise }: { token: string; viewPromise: ReturnType<typeof groupViewAction> }) {
   const res = use(viewPromise);
-  if (!res.ok) return <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{res.error}</p>;
+  if (!res.ok) return <Tell kind="error" title={res.error} />;
   if (res.data === null) {
     return (
       <div className="space-y-2">
@@ -84,7 +86,7 @@ function Body({ token, initial }: { token: string; initial: GroupView }) {
           {when === null ? '' : ` Choose before ${when}.`}
         </p>
       </header>
-      {view.closedReason === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">{view.closedReason}</p>}
+      {view.closedReason === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">{view.closedReason}</LiveRegion>}
       {view.isOrganiser ? <Organiser token={token} view={view} onChanged={reload} /> : null}
       {view.accepts && view.builder !== null ? <Choose token={token} view={view} onChanged={reload} /> : null}
     </div>
@@ -114,7 +116,7 @@ function Choose({ token, view, onChanged }: { token: string; view: GroupView; on
   }, [token]);
 
   if (view.builder === null) return null;
-  if (!ready) return <p role="status" className="text-sm text-fg-muted">Opening your choice…</p>;
+  if (!ready) return <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Opening your choice…</LiveRegion>;
   const builder = view.builder;
   return (
     <section aria-labelledby={`${uid}-choose`} className="space-y-4 rounded-xl border border-line bg-surface p-4 sm:p-5">
@@ -154,8 +156,8 @@ function Choose({ token, view, onChanged }: { token: string; view: GroupView; on
           return null;
         }}
       />
-      {done === null ? null : <p role="status" className="text-sm font-medium text-emerald-600 dark:text-emerald-400">{done}</p>}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-400">{problem}</p>}
+      {done === null ? null : <Tell kind="success" title={done} />}
+      <Tell kind="error" title={problem} />
       {mine === null ? null : (
         <InlineConfirm
           label="Withdraw my choice"
@@ -246,9 +248,9 @@ function Organiser({ token, view, onChanged }: { token: string; view: GroupView;
       </div>
 
       {view.order === null ? null : (
-        <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300" data-testid="group-ordered">
+        <LiveRegion as="p" kind="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300" data-testid="group-ordered">
           You ordered this group{view.order.number === '' ? '' : ` as order ${view.order.number}`}. <Link href="/profile/orders" className="font-semibold underline">See my orders</Link>
-        </p>
+        </LiveRegion>
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || view.entryCount === 0 || view.status === 'cancelled' || view.order !== null} onClick={() => void toCart()} className="min-h-11 cursor-pointer rounded-lg bg-indigo-600 px-4 text-sm font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">Put everyone&apos;s lunch in my cart</button>
@@ -258,10 +260,7 @@ function Organiser({ token, view, onChanged }: { token: string; view: GroupView;
         {cart.packages.length === 0 ? null : <Link href="/checkout" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-semibold text-fg-strong hover:bg-hover">Go to checkout</Link>}
       </div>
       {notice === null ? null : (
-        <div role={notice.tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm ${notice.tone === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>
-          <p>{notice.text}</p>
-          {(notice.problems ?? []).length === 0 ? null : <ul className="mt-1 list-disc pl-5">{(notice.problems ?? []).map((p) => <li key={p}>{p}</li>)}</ul>}
-        </div>
+        <Tell kind={notice.tone === 'error' ? 'error' : 'success'} title={notice.text} {...((notice.problems ?? []).length === 0 ? {} : { message: (notice.problems ?? []).join(' ') })} />
       )}
     </section>
   );

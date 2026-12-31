@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import {
   importPriceLinesAction,
@@ -22,8 +23,8 @@ import { EMPTY_PRICE_LINE_FILTER, PRICE_LINE_SORTS, isPriceLineSort, priceLineFi
 import type { Choice } from '@/lib/payment-options';
 import { PriceEditor, type EditorStart } from './PriceEditor';
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 const VIEWS: { id: string; label: string; set: Partial<PriceLineFilter> }[] = [
   { id: 'all', label: 'All', set: {} },
@@ -426,9 +427,7 @@ export function PriceLinesPanel({
         ]}
       />
       {totalsFailed ? (
-        <p role="alert" className="text-sm text-red-700">
-          The figures above could not be worked out. The list below is not affected.
-        </p>
+        <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." />
       ) : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
@@ -485,12 +484,7 @@ export function PriceLinesPanel({
       )}
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       {editable ? (

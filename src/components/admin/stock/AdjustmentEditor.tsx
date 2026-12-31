@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -369,7 +371,7 @@ export function AdjustmentEditor({ form, initial, startWith = null }: { form: Ad
         ) : null}
       </div>
 
-      {loadingLines ? <p role="status" className="text-sm text-fg-muted">Loading the lines…</p> : null}
+      {loadingLines ? <p className="text-sm text-fg-muted" aria-busy="true">Loading the lines…</p> : null}
       <ul className="space-y-3" aria-label="Lines of the adjustment">
         {lines.map((l, index) => (
           <LineCard key={l.key} line={l} index={index} form={form} binMode={shown?.binMode ?? 'off'} place={place} result={resultOf(index)} current={current} onChange={(over) => change(l.key, over)} onRemove={() => setLines((all) => all.filter((x) => x.key !== l.key))} documentReason={reason} />
@@ -384,14 +386,14 @@ export function AdjustmentEditor({ form, initial, startWith = null }: { form: Ad
             <span>Stock lost: <span className="font-mono font-semibold">{money(String(shown.verdict.lossValue))}</span></span>
           </p>
           {shown.verdict.needed ? (
-            <div className="text-sm text-fg" role="status">
+            <LiveRegion as="div" className="text-sm text-fg" kind="status">
               <p className="font-semibold">A second person will be asked to agree:</p>
               <ul className="list-disc pl-5 text-fg-muted">
                 {shown.verdict.why.map((w) => (
                   <li key={w}>{w}</li>
                 ))}
               </ul>
-            </div>
+            </LiveRegion>
           ) : null}
         </div>
       )}
@@ -404,7 +406,7 @@ export function AdjustmentEditor({ form, initial, startWith = null }: { form: Ad
           Save as a draft
         </button>
         {leave}
-        {problems > 0 ? <span className="text-sm text-red-700" role="status">{problems === 1 ? 'One line needs a change.' : `${String(problems)} lines need a change.`}</span> : null}
+        {problems > 0 ? <LiveRegion as="span" className="text-sm text-red-700" kind="status">{problems === 1 ? 'One line needs a change.' : `${String(problems)} lines need a change.`}</LiveRegion> : null}
       </div>
     </div>
   );
@@ -503,9 +505,7 @@ function LineCard({ line: l, index, form, binMode, place, result, current, onCha
             {result.value === 0 ? null : <span className="font-mono text-fg-muted">{money(String(result.value))}</span>}
           </p>
           {(current ? result.problems : []).map((p) => (
-            <p key={p} role="alert" className="mt-1 text-red-700">
-              {p}
-            </p>
+            <Tell kind="error" title={p} key={p} />
           ))}
         </div>
       )}

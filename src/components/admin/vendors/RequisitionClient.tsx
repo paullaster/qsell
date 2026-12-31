@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import {
   approveRequisitionAction,
+  recallRequisitionAction,
   cancelRequisitionAction,
   convertToOrderAction,
   convertToRfqAction,
@@ -19,6 +20,7 @@ import type { Choice } from '@/lib/payment-options';
 import { RequisitionLines } from '@/components/admin/vendors/RequisitionLines';
 import { SeparationNote } from '@/components/ui/SeparationNote';
 import { separationState } from '@/lib/separation';
+import { ApproverStanding } from '@/components/ui/ApproverStanding';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 
@@ -94,7 +96,7 @@ function View({ data }: { data: Data }) {
     <div className="w-full space-y-5">
       <PageHeader title={r === null ? 'New purchase requisition' : `Requisition ${r.number ?? '(draft)'}`} intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}{found === null ? null : <span>Asked by {found.requesterName ?? 'someone'}</span>}</span>} actions={<Link href="/admin/vendors/requisitions" className={buttonClass}>All requisitions</Link>} />
       <Message notice={notice} />
-      {r?.rejectReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">{r.status === 'rejected' ? 'Refused' : 'Sent back'}: {r.rejectReason}</p>}
+      {r?.rejectReason == null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">{r.status === 'rejected' ? 'Refused' : 'Sent back'}: {r.rejectReason}</p>}
       <section className={`${cardClass} space-y-4`} aria-label="Requisition">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Field id={`${uid}-t`} label="What is it for (a short title)"><input id={`${uid}-t`} value={title} maxLength={150} disabled={!editing} onChange={(e) => setTitle(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
@@ -117,7 +119,7 @@ function View({ data }: { data: Data }) {
         </section>
 
         <div className="sticky bottom-0 z-20 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5" data-testid="requisition-footer">
-          <p className="text-sm text-fg" aria-live="polite">Estimated total <span className="ml-1 font-mono text-xl font-bold tabular-nums text-fg-strong">{Number(total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> <span className="text-fg-muted">{currency?.id ?? ''}</span></p>
+          <p className="text-sm text-fg" aria-live="polite">Estimated total <span className="ml-1 font-mono text-xl font-bold tabular-nums text-fg-strong">{Number(total).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span> <span className="text-fg-muted">{currency?.id ?? ''}</span></p>
           {editing ? (
             <div className="flex flex-wrap items-center gap-3">
               <p className="max-w-sm text-xs text-fg-muted">Someone other than you approves it before it can become a request for quotation or an order.</p>
@@ -132,7 +134,13 @@ function View({ data }: { data: Data }) {
         </div>
       </section>
 
-      {r?.status === 'submitted' && data.can.approve ? (
+      {r?.status === 'submitted' && data.standing !== null ? (
+        <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval">
+          <ApproverStanding standing={data.standing} canRecall={data.can.create && iWrote} recall={() => recallRequisitionAction(r.id)} />
+        </section>
+      ) : null}
+
+      {r?.status === 'submitted' && data.can.approve && data.standing?.state !== 'waiting' ? (
         <section className={`${cardClass} space-y-2`} aria-label="Decide">
           {data.separation === null ? null : <SeparationNote sep={data.separation} did="wrote this requisition" verb="decide" />}
           {data.separation === null || separationState(data.separation) !== 'button' ? null : <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveRequisitionAction(r.id), 'Approved.')}>Approve</button>}

@@ -98,7 +98,7 @@ describe.skipIf(!has(url))('order stock and the stock matrix (database)', () => 
     createOrder = (input) => writer.createOrder(input);
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Order Stock Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     itemTypeId = `it_os_${randomUUID().slice(0, 8)}`;

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { getInsightsAction, type InsightsData } from '@/server/domains/pricing/insights-actions';
@@ -183,9 +184,9 @@ export function InsightsClient({
           </select>
         </div>
         {busy ? (
-          <p role="status" className="self-end pb-2 text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="self-end pb-2 text-sm text-fg-muted">
             Updating…
-          </p>
+          </LiveRegion>
         ) : null}
       </div>
       <Notice message={message} />

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
 import { use, useState } from 'react';
@@ -168,9 +169,7 @@ function ReadBody({ detail }: { detail: AdjustmentDetail }) {
               </div>
             </div>
             {posted ? null : l.problems.map((p) => (
-              <p key={p} role="alert" className="mt-1 text-sm text-red-700">
-                {p}
-              </p>
+              <Tell kind="error" title={p} key={p} />
             ))}
           </li>
         ))}

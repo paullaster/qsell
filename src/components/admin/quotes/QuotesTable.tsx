@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -166,12 +168,7 @@ export function QuotesTable({
       </div>
 
       {!result.ok && (
-        <p
-          role="alert"
-          className="m-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-        >
-          {result.error}
-        </p>
+        <Tell kind="error" title={result.error} />
       )}
 
       {/* A phone shows each quote as a card (the table's rows are stacked), so nothing needs sideways scrolling; the roles keep it a table for screen readers. */}
@@ -214,14 +211,12 @@ export function QuotesTable({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-3 text-xs text-fg-muted">
-        <p role="status" aria-live="polite">
+        <LiveRegion as="p" kind="status" aria-live="polite">
           {String(rows.length)} {rows.length === 1 ? 'quote' : 'quotes'} shown
           {cursor === null ? '' : ', more available'}
-        </p>
+        </LiveRegion>
         {moreError !== null && (
-          <p role="alert" className="text-red-700">
-            {moreError}
-          </p>
+          <Tell kind="error" title={moreError} />
         )}
         {cursor !== null && (
           <button

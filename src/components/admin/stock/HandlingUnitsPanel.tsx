@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -65,8 +66,8 @@ export function HandlingUnitsPanel({ location, canMove }: { location: BinLocatio
               }}
             />
           ) : null}
-          {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-          {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+          {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
+          {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
           {list.phase === 'idle' && list.rows.length === 0 ? <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-fg-muted">{query.trim() === '' ? 'No pallets yet.' : 'No pallet or bin matches that.'}</p> : null}
           <ul className="space-y-2" aria-label="Pallets in this place">
             {list.rows.map((r) => (
@@ -118,7 +119,7 @@ function NewUnit({ location, onCancel, onMade }: { location: BinLocationView; on
         <ChoicePicker label="Which bin is it in" source="stock-bins" filters={{ location: location.id }} choice={bin} onChoice={setBin} placeholder="Choose a bin" required />
         <Field id={`${uid}-note`} label="Note (optional)"><input id={`${uid}-note`} value={note} onChange={(e) => setNote(e.target.value)} className={fieldClass} maxLength={200} autoComplete="off" /></Field>
       </div>
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || bin === null}>{busy ? 'Making…' : `Make the ${HANDLING_KIND_WORDS[kind].toLowerCase()}`}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>
@@ -137,8 +138,8 @@ function UnitDetail({ id, location, canMove, onChanged }: { id: string; location
   const [quantity, setQuantity] = useState('');
   const uid = useId();
   const res = read.value;
-  if (res === null) return <p role="status" className="text-sm text-fg-muted">Loading…</p>;
-  if (!res.ok) return <p role="alert" className="text-sm text-red-700">{res.error}</p>;
+  if (res === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p>;
+  if (!res.ok) return <Tell kind="error" title={res.error} />;
   const u: UnitView = res.data;
   const looseRows = loose.value?.ok === true ? loose.value.data.rows : [];
   const refresh = () => {

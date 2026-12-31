@@ -1,5 +1,6 @@
 'use client';
 
+import { useCurrencyNote } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { saveVanOfflineAction, type vanOfflineScreenAction, type VanOfflineScreen } from '@/server/domains/van-sales/actions';
 import { Chip, Field, Message, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
@@ -15,6 +16,7 @@ export function VanOfflineSettingsClient({ firstPromise }: { firstPromise: Retur
 }
 
 function Body({ initial }: { initial: VanOfflineScreen }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [data, setData] = useState(initial);
   const [enabled, setEnabled] = useState(initial.enabled);
@@ -40,7 +42,7 @@ function Body({ initial }: { initial: VanOfflineScreen }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-fg-strong">Working with no signal</h2>
-          <p className="text-sm text-fg-muted">{data.updatedBy === null ? 'Never changed: off by default.' : `Last changed by ${data.updatedBy}${data.updatedAt === null ? '' : ` on ${new Date(data.updatedAt).toLocaleDateString('en-KE')}`}.`}</p>
+          <p className="text-sm text-fg-muted">{data.updatedBy === null ? 'Never changed: off by default.' : `Last changed by ${data.updatedBy}${data.updatedAt === null ? '' : ` on ${new Date(data.updatedAt).toLocaleDateString('en-GB')}`}.`}</p>
         </div>
         <Chip tone={data.enabled ? 'green' : 'gray'}>{data.enabled ? 'On' : 'Off'}</Chip>
       </div>
@@ -59,7 +61,7 @@ function Body({ initial }: { initial: VanOfflineScreen }) {
         Allow reps to work with no signal
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field id={`${uid}-credit`} label="Most to put on accounts with no signal in a day (KES)"><input id={`${uid}-credit`} type="number" min={0} step="1" className={fieldClass} value={maxCredit} onChange={(e) => setMaxCredit(e.target.value)} /></Field>
+        <Field id={`${uid}-credit`} label={`Most to put on accounts with no signal in a day${currencyNote}`}><input id={`${uid}-credit`} type="number" min={0} step="1" className={fieldClass} value={maxCredit} onChange={(e) => setMaxCredit(e.target.value)} /></Field>
         <Field id={`${uid}-hours`} label="Longest a document may wait on the phone to be sent (hours)"><input id={`${uid}-hours`} type="number" min={1} max={168} step="1" className={fieldClass} value={maxHours} onChange={(e) => setMaxHours(e.target.value)} /></Field>
       </div>
       <ReasonField value={reason} onChange={setReason} source="van-sales-reasons" />

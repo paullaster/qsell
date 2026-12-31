@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { backfillStock, dropStockHolds, forgetStockFixtures, setLedger, stockDifferences } from './support/stock-fixtures';
@@ -61,7 +62,7 @@ test.describe('moving the company to the new stock ledger', () => {
     const back = page.getByRole('region', { name: 'Going back' });
     await back.getByRole('button', { name: 'Go back to the old way' }).click();
     await back.getByRole('button', { name: /^Confirm: Go back to the old way/ }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/Say why/, { timeout: 30_000 });
+    await expect(resultIn(page, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await back.getByLabel('Why go back').fill('Looking at a report before we carry on');
     // The confirmation closes after each answer, so it is opened again now that there is a reason.
     await back.getByRole('button', { name: 'Go back to the old way' }).click();

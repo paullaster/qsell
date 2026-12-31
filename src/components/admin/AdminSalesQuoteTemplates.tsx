@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { useCustomerCreated } from '@/components/admin/customer-created';
 import { Copy, Plus, Star, X } from 'lucide-react';
@@ -61,12 +64,12 @@ const PRICE_SOURCES = [
 const amount = (n: number, currency: string) =>
   `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function emptyTemplate(): QuoteTemplateInput {
+function emptyTemplate(currency: string): QuoteTemplateInput {
   return {
     name: '',
     category: '',
     description: '',
-    currency: 'KES',
+    currency,
     paymentMethod: 'mpesa_daraja',
     paymentTerms: '',
     paymentDetails: '',
@@ -160,6 +163,7 @@ export function AdminSalesQuoteTemplates({
   /** The first page, when the server sent it with the screen. */
   initialPage?: PageResult<TemplateListRow>;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const [filters, setFilters] = useState<{ query: string; status: TemplateStatusFilter }>({
     query: '',
     status: 'all',
@@ -444,7 +448,7 @@ export function AdminSalesQuoteTemplates({
 
       {editorOpen && (
         <TemplateEditor
-          initial={editing ? templateInput(editing) : (base?.draft.input ?? emptyTemplate())}
+          initial={editing ? templateInput(editing) : (base?.draft.input ?? emptyTemplate(companyCurrency))}
           base={editing ? null : base}
           canBase={!editing}
           products={products}
@@ -455,7 +459,7 @@ export function AdminSalesQuoteTemplates({
             onEditorClose?.(false);
           }}
           onSave={async (input) => {
-            await saveSalesQuoteTemplateAction(editing?.id ?? null, input);
+            unwrapQuoteAction(await saveSalesQuoteTemplateAction(editing?.id ?? null, input));
             setEditorOpen(false);
             setBase(null);
             onMessage(`${input.name} template saved.`);
@@ -693,12 +697,7 @@ function TemplateEditor({
         </header>
         <form onSubmit={(event) => void submit(event)} className="space-y-5">
           {error !== null && (
-            <p
-              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-              role="alert"
-            >
-              {error}
-            </p>
+            <Tell kind="error" title={error} />
           )}
           {canBase && (
             <fieldset className="space-y-3 rounded-xl border border-line p-3 sm:p-4">
@@ -737,18 +736,16 @@ function TemplateEditor({
                     label="Quote to make a template from"
                   />
                   {baseBusy && (
-                    <p role="status" className="text-sm text-fg-muted">
+                    <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
                       Reading the quote…
-                    </p>
+                    </LiveRegion>
                   )}
                   {baseError !== null && (
-                    <p role="alert" className="text-sm text-red-700">
-                      {baseError}
-                    </p>
+                    <Tell kind="error" title={baseError} />
                   )}
                   {pending && (
-                    <div
-                      role="alert"
+                    <LiveRegion as="div"
+                      kind="alert"
                       className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
                     >
                       <p>
@@ -771,10 +768,10 @@ function TemplateEditor({
                           Keep what I have
                         </button>
                       </div>
-                    </div>
+                    </LiveRegion>
                   )}
                   {base && !pending && (
-                    <div className="space-y-2" role="status">
+                    <LiveRegion as="div" className="space-y-2" kind="status">
                       <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
                         <input
                           type="checkbox"
@@ -812,7 +809,7 @@ function TemplateEditor({
                           </ul>
                         </div>
                       )}
-                    </div>
+                    </LiveRegion>
                   )}
                 </div>
               )}

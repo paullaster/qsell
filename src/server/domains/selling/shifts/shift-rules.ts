@@ -3,9 +3,6 @@
  * needs a supervisor. Pure (docs/architecture/selling-documents.md section 4.5).
  */
 
-/** The notes and coins of the Kenyan shilling a drawer is counted in, largest first. */
-export const KES_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 1] as const;
-
 export interface Counted {
   value: number;
   count: number;
@@ -22,9 +19,13 @@ export const totalOf = (counted: readonly Counted[]): number => round2(counted.r
 
 export type ParsedCount = { ok: true; counted: Counted[]; total: number } | { ok: false; error: string };
 
+/** The value of a note or a coin as typed: more than nothing, at most two decimals. The notes and coins a drawer holds are the person's to enter (rule 29), not a list in code. */
+export const isDenomination = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= MAX_CASH && Math.abs(round2(value) - value) < 1e-9;
+
 /**
- * Reads the cash a person counted: either the notes and coins (`counted`: value and how many of each, only real denominations, each
- * once) or, for a quick count, just a `total`. A count is never negative and never more than a billion.
+ * Reads the cash a person counted: either the notes and coins (`counted`: the value of each kind and how many, each kind once) or,
+ * for a quick count, just a `total`. A count is never negative and never more than a billion.
  */
 export function parseCount(raw: unknown, what: string): ParsedCount {
   if (!isRecord(raw)) return { ok: false, error: `Count the ${what}.` };
@@ -34,7 +35,7 @@ export function parseCount(raw: unknown, what: string): ParsedCount {
     for (const entry of raw.counted) {
       if (!isRecord(entry)) return { ok: false, error: `The count of the ${what} could not be read.` };
       const { value, count } = entry;
-      if (typeof value !== 'number' || !(KES_DENOMINATIONS as readonly number[]).includes(value) || seen.has(value)) return { ok: false, error: `The count of the ${what} has a note or coin that is not one.` };
+      if (!isDenomination(value) || seen.has(value)) return { ok: false, error: `The count of the ${what} has a note or coin that is not one.` };
       if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > MAX_COUNT) return { ok: false, error: `Each count of the ${what} must be a whole number from 0 to ${String(MAX_COUNT)}.` };
       seen.add(value);
       if (count > 0) counted.push({ value, count });

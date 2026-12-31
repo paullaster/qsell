@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -38,7 +39,7 @@ test.describe('moving stock between locations', () => {
 
     // A transfer with nothing on it cannot be asked for.
     await page.getByRole('button', { name: 'Ask for this transfer' }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/at least one product/i, { timeout: 30_000 });
+    await expect(resultIn(page, 'alert').filter({ hasText: /at least one product/i })).toBeVisible({ timeout: 30_000 });
 
     // Add the product by search; the row shows how it stands at both places.
     await pick(page, page.getByRole('combobox', { name: 'Add a product' }), product.name, new RegExp(product.name));
@@ -107,7 +108,7 @@ test.describe('moving stock between locations', () => {
     await expect(page.getByText(/1 product is short by 4 units/)).toBeVisible({ timeout: 30_000 });
     await pick(page, page.getByRole('combobox', { name: 'What became of what is short' }), 'lost', /lost: write it off/i);
     await page.getByRole('button', { name: /^Record 0 units arriving$/ }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/Say why/, { timeout: 30_000 });
+    await expect(resultIn(page, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await page.getByLabel('Why').fill('The van was stopped on the highway');
     await page.getByRole('button', { name: /^Record 0 units arriving$/ }).click();
     await expect(page.getByText('Recorded and settled.')).toBeVisible({ timeout: 30_000 });
@@ -176,7 +177,7 @@ test.describe('moving stock between locations', () => {
     await expect(page.getByText('All changes saved')).toBeVisible({ timeout: 30_000 });
     const cancel = page.getByRole('region', { name: 'Cancel the transfer' });
     await cancel.getByRole('button', { name: 'Cancel the transfer' }).click();
-    await expect(page.locator('p[role="alert"]').first()).toContainText(/Say why/, { timeout: 30_000 });
+    await expect(resultIn(page, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await cancel.getByLabel('Cancel this transfer').fill('Plans changed');
     await cancel.getByRole('button', { name: 'Cancel the transfer' }).click();
     await expect(page.getByText('Cancelled.')).toBeVisible({ timeout: 30_000 });

@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { categories, rgnAttachments, vendorFiles, currencies, exciseStampRanges, landedCostEvents, landedCosts, rgnCharges, productUnits, products, purchaseOrderEvents, purchaseOrderLines, purchaseOrders, receivingReasons, receivingRules, receivingSettings, rgnLines, rgns, stockBins, stockLocations, unitsOfMeasure, vendorSettings, vendors, type PurchaseOrderStatus, type RgnRow } from '@/server/db/drizzle/schema';
 import { has, trimToNull } from '@/lib/values';
@@ -653,7 +654,7 @@ export class RgnService {
     const ids = input.items.map((i) => i.productId);
     if (new Set(ids).size !== ids.length) throw new FinanceError('INVALID', 'An item can be listed once.');
     const found = await this.db.select({ id: products.id, name: products.name, kind: products.inventoryKind, unit: unitsOfMeasure.code }).from(products).innerJoin(unitsOfMeasure, eq(unitsOfMeasure.id, products.baseUnitId)).where(and(inArray(products.id, ids), isNull(products.deletedAt)));
-    const [{ base } = { base: 'KES' }] = await this.db.select({ base: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
+    const base = await requireBaseCurrency(this.db, ctx.companyId);
     const lines = input.items.map((i) => {
       const p = found.find((x) => x.id === i.productId);
       if (p?.kind !== 'inventory') throw new FinanceError('INVALID', 'Only items kept in stock can be received without an order.');
@@ -780,7 +781,7 @@ export class RgnService {
       const poLines = await tx.select().from(purchaseOrderLines).where(eq(purchaseOrderLines.poId, r.poId)).for('update');
       const { of: figuresOf, settings } = await this.figuresFor(tx, ctx.companyId, r.vendorId, [...new Set(poLines.flatMap((x) => (x.productId === null ? [] : [x.productId])))]);
       if (approving && settings.approverMustDiffer && r.submittedBy !== null && r.submittedBy === ctx.actor.id) throw new FinanceError('SAME_PERSON', 'A second person has to agree to this note, not the one who handed it in.');
-      const [{ base } = { base: 'KES' }] = await tx.select({ base: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
+      const base = await requireBaseCurrency(tx, ctx.companyId);
       const place = await this.placeOf(tx, ctx.companyId, r.locationId);
       const rate = po.currency === base ? '1' : await this.fx.requireRate(tx, ctx.companyId, po.currency, r.receivedDate);
       const today = businessDate(now);

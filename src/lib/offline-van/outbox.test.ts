@@ -162,7 +162,7 @@ describe('what the payment and return forms accept', () => {
 
 describe('what the rep tells the customer', () => {
   it('says what follows for each kind of document', () => {
-    expect(slipWords('VAN-AB12-0003', 'sale', 1250)).toBe('Slip VAN-AB12-0003, KES 1,250.00. Give the customer this reference: the tax receipt follows.');
+    expect(slipWords('VAN-AB12-0003', 'sale', 1250)).toBe('Slip VAN-AB12-0003, 1,250.00. Give the customer this reference: the tax receipt follows.');
     expect(slipWords('VAN-AB12-0004', 'collect', 500)).toContain('the receipt follows');
     expect(slipWords('VAN-AB12-0005', 'return', 200)).toContain('the credit note follows');
   });

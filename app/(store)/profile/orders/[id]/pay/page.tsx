@@ -16,7 +16,7 @@ export default function CompleteOrderPage({ params }: { params: Promise<{ id: st
   const result = params.then(({ id }) => myOrderAction(id));
   return (
     <AccountSubpage title="Complete your order" back={{ href: '/profile/orders', label: 'My orders' }}>
-      <Suspense fallback={<p role="status" className="text-sm text-fg-muted">Loading your order…</p>}>
+      <Suspense fallback={<p className="text-sm text-fg-muted" aria-busy="true">Loading your order…</p>}>
         <MissingAs404 result={result}>
           <div className="space-y-6">
             <PaymentOnOrder result={result} params={params} />

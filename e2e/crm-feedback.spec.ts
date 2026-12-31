@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { crmCustomer } from './support/crm-fixture';
@@ -19,7 +20,7 @@ test.describe('CRM surveys and assessments', () => {
     await set.getByLabel('Open a case at or below (%)').fill('50');
     await set.getByLabel('Words sent with the link').fill('No link here');
     await set.getByRole('button', { name: 'Save' }).click();
-    await expect(editor.getByRole('alert')).toContainText(/write \{link\}/, { timeout: 30_000 });
+    await expect(resultIn(editor, 'alert').filter({ hasText: /write \{link\}/ })).toBeVisible({ timeout: 30_000 });
     await set.getByLabel('Words sent with the link').fill('How did we do? {link}');
     await set.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('status').filter({ hasText: `After a visit ${tag} was saved` })).toBeVisible({ timeout: 30_000 });
@@ -32,7 +33,7 @@ test.describe('CRM surveys and assessments', () => {
     await pick(page, dialog.getByRole('combobox', { name: 'Customer' }), shop.name, shop.name);
     await pick(page, dialog.getByRole('combobox', { name: 'How' }), 'Give the link', /Give the link/);
     await dialog.getByRole('button', { name: 'Send' }).click();
-    const link = dialog.getByRole('status').locator('p.font-mono');
+    const link = resultIn(dialog, 'status').locator('p.font-mono');
     await expect(link).toContainText('/survey/', { timeout: 30_000 });
     const url = (await link.innerText()).trim();
     await dialog.getByRole('button', { name: 'Done' }).click();
@@ -47,9 +48,9 @@ test.describe('CRM surveys and assessments', () => {
     await expect(answer.content()).resolves.not.toMatch(/"weight"|"score"/);
     await form.getByRole('radio', { name: '5', exact: true }).click();
     await form.getByRole('button', { name: 'Send my answers' }).click();
-    await expect(answer.getByRole('status')).toContainText('Thank you', { timeout: 30_000 });
+    await expect(resultIn(answer, 'status').filter({ hasText: 'Thank you' })).toBeVisible({ timeout: 30_000 });
     await answer.reload();
-    await expect(answer.getByRole('alert').filter({ hasText: 'already been answered' })).toBeVisible({ timeout: 30_000 });
+    await expect(resultIn(answer, 'alert').filter({ hasText: 'already been answered' })).toBeVisible({ timeout: 30_000 });
     await guest.close();
 
     await page.getByRole('searchbox', { name: 'Search', exact: true }).fill(shop.name);

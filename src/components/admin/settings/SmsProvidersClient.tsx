@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useWhen } from '@/components/business-time';
 import { use, useId, useState } from 'react';
 import { createSmsAccountAction, makeSmsAccountDefaultAction, sendTestSmsAction, setSmsAccountActiveAction, smsScreenAction, updateSmsAccountAction } from '@/server/domains/sms/actions';
@@ -51,9 +52,9 @@ function Body({ initial }: { initial: SmsAccountView[] }) {
       />
       <Message notice={notice} />
       {list.length > 0 && !hasDefault ? (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           No connection is the default, so no text message can be sent. Choose one below.
-        </p>
+        </LiveRegion>
       ) : null}
       <AccountForm
         key={`new-${String(fresh)}`}
@@ -66,9 +67,9 @@ function Body({ initial }: { initial: SmsAccountView[] }) {
       <section aria-label="SMS connections" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Your connections</h3>
         {list.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No SMS provider is connected yet. Add one above. Nothing is sent until you do.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="SMS connection list">
           {list.map((a) => (

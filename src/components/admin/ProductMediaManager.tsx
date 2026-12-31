@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import {
   useCallback,
   useEffect,
@@ -314,17 +316,11 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
           </button>
         </div>
         {linkError !== null ? (
-          <p id={`${uid}-link-error`} role="alert" className="mt-1 text-[11px] text-red-700">
-            {linkError}
-          </p>
+          <Tell kind="error" title={linkError} />
         ) : null}
       </div>
 
-      {limitError !== null ? (
-        <p role="alert" className="text-[11px] text-red-700">
-          {limitError}
-        </p>
-      ) : null}
+      <Tell kind="error" title={limitError} />
 
       {uploads.length > 0 ? (
         <ul className="space-y-2" aria-label="Uploads">
@@ -346,9 +342,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
                 )}
               </div>
               {entry.error !== null ? (
-                <p role="alert" className="mt-1 text-red-700">
-                  {entry.error}
-                </p>
+                <Tell kind="error" title={entry.error} />
               ) : (
                 <div
                   role="progressbar"
@@ -449,9 +443,7 @@ export function ProductMediaManager({ value, onChange, onBusyChange }: ProductMe
         </ul>
       )}
 
-      <div className="sr-only" role="status" aria-live="polite">
-        {notice}
-      </div>
+      <LiveRegion as="div" kind="status" className="sr-only">{notice}</LiveRegion>
 
       <MediaLibraryDialog
         open={libraryOpen}

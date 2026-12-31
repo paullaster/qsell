@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
 import { runStepAction, type runAction } from '@/server/domains/delivery/run-actions';
@@ -20,7 +21,7 @@ const stopTone = (status: string): 'green' | 'red' | 'sky' => {
   if (status === 'delivered') return 'green';
   return status === 'failed_attempt' ? 'red' : 'sky';
 };
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function RunDetailClient({ viewPromise }: { viewPromise: ReturnType<typeof runAction> }) {
   const res: Loaded = use(viewPromise);
@@ -148,9 +149,9 @@ function Screen({ initial }: { initial: RunView }) {
           </p>
         )}
         {view.stops.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             No delivery is on this run yet. Put ready deliveries on it from the dispatch board.
-          </p>
+          </LiveRegion>
         ) : (
           <ol className="divide-y divide-line">
             {view.stops.map((s, i) => (

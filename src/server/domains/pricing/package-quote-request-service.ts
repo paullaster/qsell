@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { customers, orders, salesQuoteLines, salesQuotes } from '@/server/db/drizzle/schema';
 import { SalesQuoteService } from '@/server/domains/quotes/service';
@@ -78,7 +79,7 @@ export class PackageQuoteRequestService {
       customerName: contact.name,
       customerEmail: contact.email === '' ? null : contact.email,
       customerPhone: contact.phone === '' ? null : contact.phone,
-      currency: 'KES',
+      currency: await requireBaseCurrency(this.db, companyId),
       paymentMethod: 'mpesa_daraja',
       discountPercent: 0,
       shippingFee: 0,

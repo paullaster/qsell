@@ -1,13 +1,15 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { CircleStop, Pencil, Plus, Send } from 'lucide-react';
 import { campaignListAction, campaignProblemsAction, cancelCampaignAction, createCampaignAction, launchCampaignAction, previewAudienceAction, updateCampaignAction } from '@/server/domains/crm/campaign-actions';
 import type { AudiencePreview, CampaignRow, Problem } from '@/server/domains/crm/campaigns';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Modal } from '@/components/ui/Modal';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { FilterPanel } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
@@ -23,7 +25,7 @@ export function CampaignsClient({ firstPage }: { firstPage: ReturnType<typeof ca
 }
 
 const TONE = { draft: 'gray', awaiting_approval: 'amber', scheduled: 'sky', sending: 'sky', sent: 'green', cancelled: 'gray' } as const;
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Campaigns({ first }: { first: First }) {
   const [filter, setFilter] = useState<CampaignFilter>(EMPTY_CAMPAIGN_FILTER);
@@ -67,22 +69,25 @@ function Campaigns({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[18%]',
+      width: 'w-[14%]',
       card: 'detail',
-      cell: (r) => (
-        <span className="flex flex-wrap gap-1.5">
-          {can.write && r.status === 'draft' ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-          {can.launch && r.status === 'draft' ? <button type="button" className={primaryClass} onClick={() => void step(launchCampaignAction({ id: r.id }), (d) => ((d as { status?: string } | undefined)?.status === 'awaiting_approval' ? `${r.name} is waiting for approval.` : `${r.name} is on its way.`))}>Send</button> : null}
-          {can.launch && (r.status === 'sending' || r.status === 'scheduled') && confirming !== r.id ? <button type="button" className={buttonClass} onClick={() => setConfirming(r.id)}>Stop</button> : null}
-          {confirming === r.id ? (
-            <span role="group" aria-label={`Stop ${r.name}`} className="flex flex-wrap items-center gap-1.5 text-sm">
-              <span>Stop it? What has gone stays sent.</span>
-              <button type="button" className={primaryClass} onClick={() => void step(cancelCampaignAction({ id: r.id }), () => `${r.name} is stopped.`)}>Yes, stop</button>
-              <button type="button" className={buttonClass} onClick={() => setConfirming(null)}>Keep sending</button>
-            </span>
-          ) : null}
-        </span>
-      ),
+      cell: (r) =>
+        confirming === r.id ? (
+          <span role="group" aria-label={`Stop ${r.name}`} className="flex flex-wrap items-center gap-1.5 text-sm">
+            <span>Stop it? What has gone stays sent.</span>
+            <button type="button" className={primaryClass} onClick={() => void step(cancelCampaignAction({ id: r.id }), () => `${r.name} is stopped.`)}>Yes, stop</button>
+            <button type="button" className={buttonClass} onClick={() => setConfirming(null)}>Keep sending</button>
+          </span>
+        ) : (
+          <RowActions
+            subject={r.name}
+            actions={[
+              ...(can.write && r.status === 'draft' ? [{ id: 'edit', label: 'Edit', icon: Pencil, pinned: true, onSelect: () => setEditing(r) }] : []),
+              ...(can.launch && r.status === 'draft' ? [{ id: 'send', label: 'Send', icon: Send, pinned: true, primary: true, onSelect: () => void step(launchCampaignAction({ id: r.id }), (d) => ((d as { status?: string } | undefined)?.status === 'awaiting_approval' ? `${r.name} is waiting for approval.` : `${r.name} is on its way.`)) }] : []),
+              ...(can.launch && (r.status === 'sending' || r.status === 'scheduled') ? [{ id: 'stop', label: 'Stop', icon: CircleStop, danger: true, onSelect: () => setConfirming(r.id) }] : []),
+            ]}
+          />
+        ),
     },
   ];
   const inUse = (filter.status === '' ? 0 : 1) + (query === '' ? 0 : 1);
@@ -98,7 +103,7 @@ function Campaigns({ first }: { first: First }) {
         onClear={() => setFilter(EMPTY_CAMPAIGN_FILTER)}
         main={<ChoicePicker label="State" source="crm-campaign-statuses" choice={filter.status === '' ? null : { id: filter.status, label: CAMPAIGN_STATUSES[filter.status] }} onChoice={(c) => setFilter((f) => ({ ...f, status: (c?.id ?? '') as CampaignFilter['status'] }))} placeholder="Any state" clearable />}
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList label="Campaigns" rows={list.rows} rowKey={(r) => r.id} rowTestId="campaign-row" columns={columns} loading={list.phase === 'loading'} empty={query === '' && inUse === 0 ? 'No campaigns yet.' : 'No campaign matches that.'} onMore={list.cursor === null ? undefined : list.loadMore} moreBusy={list.phase === 'more'} />
       {problems === null ? null : (
         <Modal title={`Not reached: ${problems.name}`} onClose={() => setProblems(null)} extraWide>
@@ -163,7 +168,7 @@ function CampaignDialog({ campaign, onClose, onSaved }: { campaign: CampaignRow 
   return (
     <Modal title={campaign === null ? 'New campaign' : campaign.name} onClose={onClose} extraWide>
       <form className="space-y-4" aria-label="Campaign" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field id={`${uid}-n`} label="Name"><input id={`${uid}-n`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" /></Field>
           <ChoicePicker label="Send by" source="crm-campaign-channels" choice={channel} onChoice={(c) => c !== null && setChannel(c)} clearable={false} />

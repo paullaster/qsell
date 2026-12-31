@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { printOnce } from '@/lib/till/print-once';
@@ -10,7 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import { has, orElse } from '@/lib/values';
 import type { BrandBlock } from '@/lib/print-branding';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { cashReceiptPrintAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
 import type { ReceiptDiscount } from '@/server/domains/selling/cash-sales/till-rules';
 
@@ -19,6 +20,7 @@ const WALK_IN_NAME = 'Walk-in customer';
 
 /** After the sale: the receipt, the change to give in large figures, print, and the next sale one press away. */
 export function SaleDone({ sale, brand, receiptDiscount, printAfterSale = false, onClose }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; printAfterSale?: boolean; onClose: () => void }) {
+  const kes = useMoney();
   const { job, problem, print } = useReceiptPrinting(sale.orderId);
   const asked = useRef(false);
   useEffect(() => {
@@ -49,9 +51,9 @@ export function SaleDone({ sale, brand, receiptDiscount, printAfterSale = false,
             <div key={t.label + t.kind + String(t.applied)} className="flex justify-between gap-3"><dt>{t.label}{t.reference === null ? '' : ` (${t.reference})`}</dt><dd className="font-mono">{kes(t.applied)}</dd></div>
           ))}
         </dl>
-        {sale.warning === undefined ? null : <p role="alert" className="text-sm text-amber-700">{sale.warning}</p>}
+        <Tell kind="error" title={sale.warning} />
         <PrintedReceipt sale={sale} brand={brand} receiptDiscount={receiptDiscount} job={job} />
-        {problem === null ? null : <p role="alert" className="text-sm text-red-700 print:hidden">{problem}</p>}
+        <Tell kind="error" title={problem} />
         <div className="flex flex-wrap gap-2 print:hidden">
           <button type="button" className="inline-flex min-h-12 cursor-pointer items-center rounded-xl border border-line px-5 text-sm font-semibold text-fg hover:bg-hover" onClick={() => void print()}>Print receipt</button>
           <button type="button" autoFocus className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-5 text-base font-bold text-white hover:bg-indigo-500" onClick={onClose} data-testid="new-sale">New sale</button>
@@ -166,6 +168,7 @@ export function ReceiptPrinter({ sale, brand, receiptDiscount, onDone }: { sale:
 }
 
 function PrintedReceipt({ sale, brand, receiptDiscount, job = null }: { sale: SaleSummary; brand: BrandBlock; receiptDiscount: ReceiptDiscount; job?: ReceiptJob | null }) {
+  const kes = useMoney();
   const when = useWhen();
   if (typeof document === 'undefined') return null;
   const marks = job === null ? [''] : job.marks;

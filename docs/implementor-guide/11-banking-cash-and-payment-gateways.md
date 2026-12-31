@@ -172,6 +172,10 @@ graph TD
 
 On the method's form, **Bank posting group** names the group that decides the G/L account the method posts to. Empty means the method follows the group of the bank account it pays into. When the group has a cash or bank account (or, for a clearing account, a cheques in clearing account), that account replaces the method's own G/L account, and the G/L account cannot be changed by hand while the group decides it. Entries already posted keep the account they were posted to. See Guide 10, Action 4, point 10.
 
+### Payment Method: Pay When Approved (`Settings > Payments`, a method's form, under **Paying out**)
+- *Pay a vendor as soon as the payment is approved, where this method can pay by itself* is a choice for each payment method, on by default. When a vendor payment voucher (or a payment run's voucher) paid through this method is approved, and the method goes through a provider that can pay on its own (an M-Pesa connection), the payment is sent in the name of the last approver and nobody presses Pay. Turn it off for a method whose payments should always be released by a person.
+- A method that cannot pay by itself (a bank transfer, cash, a cheque) needs the reference only the person who pays has, so its Pay step stays with that person whatever this choice says. A voucher the three-people rule bars the approver from releasing, or one waiting for a release workflow, also stays for the releaser.
+
 ### Payment Method: Where It Can Be Used (`Settings > Payments`, a provider's card, *Add a payment method* or *Edit*)
 
 Each payment method is marked for the places it may be offered. The list is on the method's form under **Where it can be used**:

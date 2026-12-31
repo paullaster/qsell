@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('customer messages', () => {
@@ -9,7 +10,7 @@ test.describe('customer messages', () => {
     await noHorizontalScroll(page);
     const form = page.getByRole('form', { name: 'Customer texts' });
     const on = form.getByLabel('Also text customers');
-    await expect(form.getByRole('status')).toContainText(/No SMS provider is connected|Texts go through the connection called/);
+    await expect(resultIn(form, 'status').filter({ hasText: /No SMS provider is connected|Texts go through the connection called/ })).toBeVisible();
     // Whatever an earlier run left, start from off.
     if (await on.isChecked()) {
       await on.uncheck();
@@ -41,7 +42,8 @@ test.describe('customer messages', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Give both quiet hours' })).toBeVisible({ timeout: 30_000 });
     await form.getByLabel('Texts resume at').fill('07:00');
     await form.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Customers are now texted for the messages ticked' })).toBeVisible({ timeout: 30_000 });
+    // The same words were said by the save before, so they prove nothing; the form having nothing left to save does.
+    await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled({ timeout: 30_000 });
 
     // Kept after a reload, then put back to off.
     await open(page, '/admin/delivery/messages', 'Customer messages');

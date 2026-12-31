@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { moneyWords } from '@/lib/money-words';
 import { useSyncExternalStore } from 'react';
 import { orElse } from '@/lib/values';
 import { useWhen } from '@/components/business-time';
@@ -20,16 +22,7 @@ export type Message = { kind: 'ok' | 'error'; text: string } | null;
 /** One place for results, announced to screen readers. */
 export function Notice({ message }: { message: Message }) {
   return (
-    <div aria-live="polite">
-      {message ? (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`text-sm ${message.kind === 'error' ? 'text-red-700' : 'text-emerald-700'}`}
-        >
-          {message.text}
-        </p>
-      ) : null}
-    </div>
+    message ? <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} /> : null
   );
 }
 
@@ -76,8 +69,8 @@ export function StatusChip({ status }: { status: string }) {
   return <Chip tone={s.tone}>{s.label}</Chip>;
 }
 
-export const money = (n: number) =>
-  `KES ${n.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+/** An amount in the currency given (the company's, from `useCompanyCurrency`). */
+export const money = (n: number, currency: string | null) => moneyWords(n, currency, 0).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 
 /** "3 h ago" for people, with the exact time available as a tooltip. */
 export function ago(iso: string, now = Date.now()): string {

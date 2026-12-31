@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { vanTool } from './support/van-fixtures';
@@ -93,7 +94,7 @@ test.describe('van sales: routes', () => {
       // A day is needed first.
       if (i === 0) {
         await form.getByRole('button', { name: 'Put on the route' }).click();
-        await expect(form.getByRole('alert')).toContainText('at least one day', { timeout: 30_000 });
+        await expect(resultIn(form, 'alert').filter({ hasText: 'at least one day' })).toBeVisible({ timeout: 30_000 });
       }
       await form.getByLabel(i === 2 ? 'Wednesday' : 'Monday').check();
       if (i === 1) await form.getByRole('radio', { name: 'Every 2 weeks' }).check();
@@ -148,7 +149,7 @@ test.describe('van sales: routes', () => {
     await par.getByLabel('Quantity', { exact: true }).fill('24.5');
     await par.getByRole('button', { name: 'Add to the list' }).click();
     await par.getByRole('button', { name: 'Save the usual stock' }).click();
-    await expect(par.getByRole('alert')).toContainText('must be a whole number', { timeout: 30_000 });
+    await expect(resultIn(par, 'alert').filter({ hasText: 'must be a whole number' })).toBeVisible({ timeout: 30_000 });
     await par.getByLabel(`Quantity of ${soda}`).fill('24');
     await par.getByRole('button', { name: 'Save the usual stock' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'The usual stock is saved' })).toBeVisible({ timeout: 30_000 });

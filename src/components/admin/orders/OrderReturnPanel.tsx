@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import type { Choice } from '@/lib/payment-options';
@@ -107,21 +108,9 @@ export function OrderReturnPanel({ orderId, onDone }: { orderId: string; onDone?
           </button>
         ) : null}
       </div>
-      {error === null ? null : (
-        <p
-          role="alert"
-          className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-700"
-        >
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {notice === null ? null : (
-        <p
-          role="status"
-          className="rounded-lg border border-line bg-surface-sunken px-3 py-2 text-sm text-fg"
-        >
-          {notice}
-        </p>
+        <Tell kind="success" title={notice} />
       )}
       {!form.eligible && form.why !== null ? (
         <p className="text-sm text-fg-muted">{form.why}</p>
@@ -204,9 +193,7 @@ export function OrderReturnPanel({ orderId, onDone }: { orderId: string; onDone?
             </div>
           </div>
           {over === undefined ? null : (
-            <p role="alert" className="text-sm text-red-700">
-              {over.line.description}: at most {over.line.remaining} can come back.
-            </p>
+            <Tell kind="error" title={`${over.line.description}: at most ${over.line.remaining} can come back.`} />
           )}
           <div className="flex flex-wrap gap-2">
             <button

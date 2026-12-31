@@ -79,7 +79,7 @@ describe.skipIf(!has(url))('order targets and late orders (database)', () => {
     c = mod.getContainer();
     sla = c.orderSla;
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'SLA Test Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const itemTypeId = `it_sla_${randomUUID().slice(0, 8)}`;

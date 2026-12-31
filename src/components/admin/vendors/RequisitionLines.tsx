@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
@@ -41,7 +42,7 @@ const amountOf = (l: Pick<ReqLine, 'quantity' | 'estimatedUnitPrice'>): string =
   const q = Number(l.quantity);
   const p = Number(l.estimatedUnitPrice);
   return Number.isFinite(q) && Number.isFinite(p) && l.estimatedUnitPrice.trim() !== ''
-    ? (Math.round(q * p * 100) / 100).toLocaleString('en-KE', {
+    ? (Math.round(q * p * 100) / 100).toLocaleString('en', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })
@@ -347,9 +348,7 @@ export function RequisitionLines({
             </button>
           </form>
           {addNote === null ? null : (
-            <p role="status" className="text-sm text-fg-muted">
-              {addNote}
-            </p>
+            <Tell kind="info" title={addNote} />
           )}
         </div>
       )}

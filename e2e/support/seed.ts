@@ -20,6 +20,9 @@ async function main(): Promise<void> {
 
   const container = getContainer();
   const company = await container.companySettings.ensureSeeded();
+  // The taxpayer's number is called by the authority's own name on screen, and checked against its format. Messages go by themselves,
+  // long enough for a slow machine to see them and soon enough not to sit over a button on the next step, as a company may choose in its message settings.
+  await db.update(schema.companySettings).set({ taxAuthority: 'kra', uiConfig: { feedback: { durationMs: { success: 30_000, info: 30_000, warning: 20_000, error: 20_000 } } } }).where(eq(schema.companySettings.id, company.id));
   const quotes = new SalesQuoteService();
   if ((await quotes.listTemplates()).length > 0) {
     console.warn('e2e seed: already seeded');
@@ -38,12 +41,14 @@ async function main(): Promise<void> {
   await db
     .insert(schema.currencies)
     .values([
-      { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true },
+      { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' },
       { code: 'USD', name: 'US Dollar', symbol: '$' },
       // Nothing else in the tests is booked in francs, so a books rate for it can be set and changed freely.
       { code: 'CHF', name: 'Swiss Franc', symbol: 'CHF' },
     ])
     .onConflictDoNothing();
+  // The company's currency is chosen with the books' setup, and prices and quotes need it, so the books are set up before anything is priced.
+  await setUpBooks();
   const itemTypeId = `it_e2e_${randomUUID().slice(0, 8)}`;
   await db
     .insert(schema.itemTypes)
@@ -371,6 +376,19 @@ async function seedApprovals(): Promise<void> {
   }
 }
 
+async function setUpBooks(): Promise<void> {
+  const { drizzleDb: db } = await import('@/server/db/drizzle/client');
+  const schema = await import('@/server/db/drizzle/schema');
+  const { getContainer } = await import('@/server/di/container');
+  const container = getContainer();
+  const company = await container.companySettings.ensureSeeded();
+  const user = (await db.select().from(schema.users).limit(1)).at(0);
+  if (user === undefined) throw new Error('e2e seed: the admin was not created');
+  const ctx = { companyId: company.id, actor: { type: 'user' as const, id: user.id }, origin: { surface: 'e2e', action: 'seed' } };
+  await container.reasonCodes.ensureSystemReasons(company.id);
+  if ((await container.finance.setup.getSettings(company.id)) === null) await container.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+}
+
 async function seedFinance(): Promise<void> {
   const { drizzleDb: db } = await import('@/server/db/drizzle/client');
   const schema = await import('@/server/db/drizzle/schema');
@@ -383,7 +401,7 @@ async function seedFinance(): Promise<void> {
   const ctx = { companyId: company.id, actor: { type: 'user' as const, id: user.id }, origin: { surface: 'e2e', action: 'seed' } };
   await container.reasonCodes.ensureSystemReasons(company.id);
   if ((await fin.setup.getSettings(company.id)) === null) {
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
   }
   const methods = await fin.paymentMethods.list(company.id);
   if (!methods.some((m) => m.method.code === 'E2ETILL')) {
@@ -549,8 +567,8 @@ async function seedUnitDocuments(): Promise<void> {
   for (const label of ['Desktop', 'Phone']) {
     const id = `e2e_crate_${label.toLowerCase()}`;
     const number = `E2E-CR-${label.toUpperCase()}`;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
-      VALUES (${id}, ${number}, 'u', ${branch.id}::uuid, ${`Crate buyer ${label}`}, 'crate@e2e.test', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 18000, 0, 0, 18000, 'mpesa_daraja', 'paid', ${await testCustomerId(db)}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, payment_status, trade_customer_id)
+      VALUES ('KES', ${id}, ${number}, 'u', ${branch.id}::uuid, ${`Crate buyer ${label}`}, 'crate@e2e.test', '0700000000', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 18000, 0, 0, 18000, 'mpesa_daraja', 'paid', ${await testCustomerId(db)}::uuid)`);
     await db.insert(schema.orderItems).values({
       orderId: id,
       productId: fish,
@@ -665,7 +683,7 @@ async function seedReversal(): Promise<void> {
     // Ten letters and numbers, as an M-Pesa code is: a typed code is only taken once the payment it names has come in.
     const code = `E2ERV${label.toUpperCase().slice(0, 1)}${String(Date.now()).slice(-4)}`;
     const [customer] = await db.insert(schema.customers).values({ companyId: company.id, number: `E2E-RV-${label.toUpperCase()}`, name: `Reversal ${label}`, phone: label === 'Desktop' ? '0733100001' : '0733100002', accountType: 'cash', creditLimit: '0' }).returning();
-    await db.insert(schema.providerTransactions).values({ companyId: company.id, providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: '250.0000', shortcode: '174379', state: 'verified', payerName: customer.name, occurredAt: new Date(), verifiedBy: 'e2e' });
+    await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId: company.id, providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: '250.0000', shortcode: '174379', state: 'verified', payerName: customer.name, occurredAt: new Date(), verifiedBy: 'e2e' });
     const receipt = await fin.receipts.create(ctx, { customerId: customer.id, paymentMethodId: method.id, amount: '250.00', paymentDate: today, externalReference: code });
     await fin.receipts.post(ctx, receipt.id, { allocate: 'none' });
     const refund = await fin.refunds.create(ctx, { customerId: customer.id, sourceKind: 'receipt_unapplied', sourceId: receipt.id, amount: '250.00', paymentMethodId: method.id, payoutDetails: { phone: customer.phone ?? '' }, reasonCode: 'CUSTOMER_REQUEST' });

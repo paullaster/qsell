@@ -10,11 +10,11 @@ const MUTED = '#6B7280';
 const LINE = '#E5E7EB';
 
 const money = (amount: string, currency: string): string =>
-  `${currency} ${Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `${currency} ${Number(amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** An amount in a table cell: the currency is in the column heading. */
 const num = (amount: string): string =>
-  Number(amount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  Number(amount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const nonEmpty = (parts: (string | null | undefined)[]): string[] =>
   parts.filter(usable);

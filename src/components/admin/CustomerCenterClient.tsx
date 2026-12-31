@@ -1,5 +1,6 @@
 'use client';
 
+import { useKraEnabled } from '@/components/tax-authority';
 import { PostingGroupField } from '@/components/admin/finance/PostingGroupField';
 import { CustomerShelfLifeField } from '@/components/admin/CustomerShelfLifeField';
 import { CustomerGroupsField } from '@/components/admin/pricing/CustomerGroupsField';
@@ -32,6 +33,8 @@ interface Props {
   canReadRefundsPromise: Promise<boolean>;
   /** The relationship section (open work, health, history), for people who may see the CRM. */
   relationship?: ReactNode;
+  /** The customer's history: the last section of the screen, closed until opened. */
+  activity?: ReactNode;
 }
 
 const shown = (value: string | null | undefined): string =>
@@ -49,7 +52,9 @@ export function CustomerCenterClient({
   canReadOrdersPromise,
   canReadRefundsPromise,
   relationship = null,
+  activity = null,
 }: Props) {
+  const kra = useKraEnabled();
   const router = useRouter();
   const card = use(cardPromise);
   const canEdit = use(canEditPromise);
@@ -129,7 +134,7 @@ export function CustomerCenterClient({
             label="Credit limit"
             value={customer.accountType === 'credit' ? money(customer.creditLimit) : '—'}
           />
-          <Info label="KRA invoices" value={customer.transmitInvoicesToKra ? 'Transmit' : 'Skip'} />
+          {kra ? <Info label="KRA invoices" value={customer.transmitInvoicesToKra ? 'Transmit' : 'Skip'} /> : null}
           <Info label="Notes" value={customer.notes} />
         </dl>
       </section>
@@ -151,7 +156,7 @@ export function CustomerCenterClient({
         <Balance title="Status" value={status} />
       </section>
 
-      {relationship === null ? null : <Suspense fallback={<p className="text-sm text-fg-muted" role="status">Loading the relationship…</p>}>{relationship}</Suspense>}
+      {relationship === null ? null : <Suspense fallback={<p className="text-sm text-fg-muted" aria-busy="true">Loading the relationship…</p>}>{relationship}</Suspense>}
 
       {statementPromise === null ? (
         <p className="rounded-xl border border-line bg-surface-raised p-4 text-sm text-fg-muted">
@@ -164,7 +169,7 @@ export function CustomerCenterClient({
           </h3>
           <Suspense
             fallback={
-              <p className="text-sm text-fg-muted" role="status">
+              <p className="text-sm text-fg-muted" aria-busy="true">
                 Loading the statement…
               </p>
             }
@@ -179,6 +184,8 @@ export function CustomerCenterClient({
           </Suspense>
         </section>
       )}
+
+      {activity}
     </div>
   );
 }

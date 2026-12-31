@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, FileText, Plus, Save, Trash2 } from 'lucide-react';
 import { type companyPoliciesAction, saveCompanyPoliciesAction } from '@/server/domains/company/actions';
@@ -77,8 +78,8 @@ function PoliciesForm({ initial }: { initial: PolicyPage[] }) {
         </button>
       </div>
 
-      <div aria-live="polite">{message === null ? null : <div role="status" className="rounded-lg border border-emerald-800 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}</div>
-      {error === null ? null : <div role="alert" className="rounded-lg border border-red-800 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      <div aria-live="polite">{message === null ? null : <Tell kind="success" title={message} />}</div>
+      <Tell kind="error" title={error} />
 
       <ul className="space-y-4">
         {pages.map((page, index) => (

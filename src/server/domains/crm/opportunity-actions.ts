@@ -1,5 +1,6 @@
 'use server';
 
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { runSetting, type SettingsContext } from '@/server/domains/settings/action-runner';
@@ -45,9 +46,12 @@ export async function opportunityListAction(input: unknown) {
   return await runSetting('crm_opportunities:read', async (ctx) => {
     const raw = obj(input);
     const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
-    const [page, sources, create, update, close, quotes] = await Promise.all([
+    const [page, sources, , create, update, close, quotes] = await Promise.all([
       viewer(ctx).then((v) => listOpportunities(drizzleDb, ctx.companyId, readOppFilter(raw), v, cursor)),
       listSources(drizzleDb, ctx.companyId),
+      // The reasons offered when a deal is marked lost are read from the table by the lookup, which does not make the starting
+      // ones: a company that has never opened the settings would be offered none.
+      listLossReasons(drizzleDb, ctx.companyId),
       canPermission('crm_opportunities:create'),
       canPermission('crm_opportunities:update'),
       canPermission('crm_opportunities:close'),
@@ -105,7 +109,7 @@ export async function raiseQuoteAction(input: unknown) {
     const { blankQuoteForm } = await import('@/server/domains/quotes/quote-forms');
     const make = async (d: Parameters<Parameters<typeof raiseQuote>[1]>[0]) => {
       const made = await new SalesQuoteService().create(userId, {
-        ...blankQuoteForm(new Date()),
+        ...blankQuoteForm(new Date(), await requireBaseCurrency(drizzleDb, companyId)),
         customerId: d.customerId,
         customerName: d.customerName,
         customerEmail: d.customerEmail ?? '',

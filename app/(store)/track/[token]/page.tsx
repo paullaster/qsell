@@ -1,3 +1,5 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -26,11 +28,9 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const byLink = await c.rateLimits.hit('tracking_token', fingerprintSecret(token).slice(0, 24));
   if (!byAddress.allowed || !byLink.allowed) {
     return (
-      <main className="mx-auto max-w-2xl space-y-3 px-4 py-10">
+      <main className="space-y-3 py-10">
         <h1 className="text-xl font-bold text-fg-strong">Please wait a moment</h1>
-        <p role="alert" className="text-sm text-fg">
-          {waitMessage(Math.max(byAddress.retryAfterSeconds, byLink.retryAfterSeconds))}
-        </p>
+        <Tell kind="error" title={waitMessage(Math.max(byAddress.retryAfterSeconds, byLink.retryAfterSeconds))} />
       </main>
     );
   }
@@ -39,13 +39,13 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   // The order's data is not awaited here: it streams in behind the heading.
   const order = c.trackedOrders.forOrder(link.companyId, link.orderId);
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
+    <main className="py-8">
       <h1 className="mb-2 text-sm font-semibold tracking-wider text-indigo-600 uppercase dark:text-indigo-400">Track your order</h1>
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             Looking up your order…
-          </p>
+          </LiveRegion>
         }
       >
         <TrackingLoader order={order} token={token} />

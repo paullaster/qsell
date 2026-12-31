@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { BadgeCheck, Ban, Check, FilePlus2, Mail, Receipt, ShoppingCart, Files, X } from 'lucide-react';
 
@@ -69,12 +71,7 @@ export function QuoteDetails({
     <Modal title={`${quote.quoteNumber} · ${statusText(quote.status)}`} onClose={onClose} extraWide>
       <div className="space-y-5">
         {error !== null && (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
-          >
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Summary
@@ -327,6 +324,7 @@ export function QuoteDetails({
               Send for approval again
             </ActionButton>
           )}
+          {quote.status === 'pending_approval' ? <RecallPanel kind="sales_quote" documentId={quote.id} /> : null}
           {quote.status === 'pending_approval' &&
             canApprove &&
             quote.approvalManagedBy !== 'workflow' && (

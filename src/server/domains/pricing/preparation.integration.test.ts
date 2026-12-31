@@ -103,7 +103,7 @@ describe.skipIf(url === undefined || url === '')('the preparation sheet (databas
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_pp_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Preparation Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
   });

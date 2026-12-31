@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { taskListAction } from '@/server/domains/stock/task-actions';
@@ -45,8 +47,8 @@ export function WarehouseListScreen({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sentCount]);
 
-  if (value === null) return <p role="status" className="text-sm text-fg-muted">Loading the list…</p>;
-  if (value.problem !== null) return <p role="alert" className="text-sm text-red-700">{value.problem}</p>;
+  if (value === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading the list…</p>;
+  if (value.problem !== null) return <Tell kind="error" title={value.problem} />;
   const list = value.list;
   if (list === null) return <p className="text-sm text-fg-muted">This list is not on the phone yet. Open it once with signal.</p>;
 
@@ -65,8 +67,8 @@ export function WarehouseListScreen({ id }: { id: string }) {
         </div>
         <p className="text-xs text-fg-muted">{String(done)} of {String(list.total)} jobs done</p>
       </div>
-      {value.offline ? <p className="text-sm text-amber-700" role="status">No signal. You can carry on: what you confirm is kept on this phone and sent when there is signal.</p> : null}
-      {list.state === 'cancelled' ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">This list was cancelled{list.cancelledReason === null ? '' : `: ${list.cancelledReason}`}. Leave the goods where they are.</p> : null}
+      {value.offline ? <LiveRegion as="p" className="text-sm text-amber-700" kind="status">No signal. You can carry on: what you confirm is kept on this phone and sent when there is signal.</LiveRegion> : null}
+      {list.state === 'cancelled' ? <Tell kind="error" title={`This list was cancelled${list.cancelledReason === null ? '' : `: ${list.cancelledReason}`}. Leave the goods where they are.`} /> : null}
       {closed || next === null ? (
         <section className={`${cardClass} space-y-2 text-center`} aria-label="Finished">
           <p className="text-base font-bold text-fg-strong">{list.state === 'cancelled' ? 'Nothing more to do here.' : 'Every job on this list is done.'}</p>
@@ -188,8 +190,8 @@ function JobCard({ list, job, index, onDone }: { list: ListView; job: TaskView; 
         </Field>
         {canScan ? <button type="button" className={buttonClass} onClick={() => setScanning((s) => !s)}>{scanning ? 'Stop the camera' : 'Scan with the camera'}</button> : null}
         {scanning ? <video ref={video} className="aspect-video w-full rounded-lg bg-black" playsInline muted aria-label="Camera" /> : null}
-        {checked ? <p role="status" className="text-sm font-semibold text-emerald-700">Right bin.</p> : null}
-        {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+        {checked ? <Tell kind="success" title="Right bin." /> : null}
+        <Tell kind="error" title={problem} />
         {putting && !checked ? (
           <details className="text-sm">
             <summary className="min-h-10 cursor-pointer py-2 text-indigo-700">Put it in a different bin</summary>
@@ -211,7 +213,7 @@ function JobCard({ list, job, index, onDone }: { list: ListView; job: TaskView; 
         <Field id={`${uid}-qty`} label={`How many ${job.unit === '' ? '' : job.unit}`.trim()}>
           <input id={`${uid}-qty`} value={quantity} onChange={(e) => { setQuantity(e.target.value); setLess(Number(e.target.value) < job.quantity); }} inputMode="decimal" className={`${fieldClass} text-lg font-semibold tabular-nums`} autoComplete="off" />
         </Field>
-        {!qtyOk ? <p className="text-xs text-red-700" role="alert">Enter more than 0 and no more than {String(job.quantity)}.</p> : null}
+        {!qtyOk ? <Tell kind="error" title={`Enter more than 0 and no more than ${String(job.quantity)}.`} /> : null}
         {isLess || less ? (
           <div className="space-y-1" role="group" aria-label="Why less was found">
             <p className="text-sm text-fg">Why less than {String(job.quantity)}?</p>

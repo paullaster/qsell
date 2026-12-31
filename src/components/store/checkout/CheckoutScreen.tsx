@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -206,9 +208,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
         className="mx-auto max-w-lg space-y-4 rounded-2xl border border-line bg-surface-raised p-6 text-center shadow-lg"
       >
         <h1 className="text-xl font-bold text-fg-strong">The payment did not go through</h1>
-        <p role="alert" className="text-sm text-fg">
-          {stage.message}
-        </p>
+        <Tell kind="error" title={stage.message} />
         <p className="text-sm text-fg-muted">
           Your order <span className="font-mono text-fg-strong">{stage.order.orderNumber}</span> is
           saved and nothing has been charged twice. You can try again.
@@ -256,7 +256,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
   let body: ReactNode;
   if (!ready) {
     body = (
-      <p role="status" className="py-10 text-center text-sm text-fg-muted">
+      <p className="py-10 text-center text-sm text-fg-muted" aria-busy="true">
         Checking your cart…
       </p>
     );
@@ -269,9 +269,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
         <h2 className="text-lg font-semibold text-fg-strong">Your cart is empty</h2>
         {/* A refusal can empty the cart (the item sold out); the reason must outlive the form it was shown in. */}
         {error !== null && (
-          <p role="alert" className="text-sm text-fg">
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
         <p className="text-sm text-fg-muted">Add something from the shop to check out.</p>
         <Link
@@ -285,9 +283,7 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
   } else {
     body = refused.length > 0 ? (
       <div className="space-y-4" data-testid="packages-refused">
-        <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">
-          Something in your cart cannot be ordered as it is: {refused.join(' ')} Change or remove it below.
-        </p>
+        <Tell kind="warning" title={`Something in your cart cannot be ordered as it is: ${refused.join(' ')} Change or remove it below.`} />
         <PackageCartLines />
       </div>
     ) : (
@@ -311,12 +307,12 @@ export function CheckoutScreen({ cartHandoff }: { cartHandoff?: string }) {
         </p>
       </header>
       {handoffMessage !== null ? (
-        <p
+        <LiveRegion as="p"
           className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg-muted"
-          role="status"
+          kind="status"
         >
           {handoffMessage}
-        </p>
+        </LiveRegion>
       ) : null}
       {body}
     </div>

@@ -17,7 +17,7 @@ async function pay(amount: string, name: string): Promise<Record<string, string>
   const [method] = await db.select().from(paymentMethods).where(eq(paymentMethods.code, 'E2EMPESAM')).limit(1);
   if (method === undefined) throw new Error('e2e fixture: the M-Pesa paybill method is not seeded');
   const code = `E${randomUUID().replace(/-/g, '').slice(0, 9).toUpperCase()}`;
-  await db.insert(providerTransactions).values({ companyId, providerId: method.providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: Number(amount).toFixed(4), shortcode: method.channelNumber, state: 'verified', payerName: name, occurredAt: new Date(), verifiedBy: 'e2e' });
+  await db.insert(providerTransactions).values({ currency: 'KES', companyId, providerId: method.providerId, methodId: method.id, kind: 'c2b', platformReference: code, amount: Number(amount).toFixed(4), shortcode: method.channelNumber, state: 'verified', payerName: name, occurredAt: new Date(), verifiedBy: 'e2e' });
   return { code };
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useMemo, useState } from 'react';
 import { changeRgnLinesAction, importRgnRowsAction, rgnLinesAction, saveRgnLinesAction, scanRgnAction } from '@/server/domains/vendors/rgn-actions';
 import type { RgnLineRow } from '@/server/domains/vendors/rgn-lines-service';
@@ -34,7 +35,7 @@ export interface LinesContext {
 const num = `${fieldClass} h-11 text-right font-mono tabular-nums`;
 const headCell = 'border-b border-line bg-surface-sunken px-2 py-2.5 text-xs font-bold tracking-wider text-fg-subtle uppercase';
 const cell = 'border-b border-line px-2 py-2 align-top';
-const figure = (v: string): string => (v === '' ? v : Number(v).toLocaleString('en-KE'));
+const figure = (v: string): string => (v === '' ? v : Number(v).toLocaleString('en'));
 const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
 const FINDING_TONE = { blocked: 'text-red-600 dark:text-red-400', approval: 'text-amber-700 dark:text-amber-400', note: 'text-fg' } as const;
 
@@ -86,7 +87,7 @@ export function RgnLinesClient({ ctx }: { ctx: LinesContext }) {
       removable={false}
       tableFrom="2xl"
       noun="line"
-      money={(t) => `${Number(t).toLocaleString('en-KE')} counted`}
+      money={(t) => `${Number(t).toLocaleString('en')} counted`}
       onTotal={ctx.onCounted}
       onFlush={ctx.onFlush}
       refreshKey={ctx.refreshKey + reload}
@@ -95,7 +96,7 @@ export function RgnLinesClient({ ctx }: { ctx: LinesContext }) {
       adders={() => (ctx.editable ? (
         <div className="space-y-1">
           <ScanBox label="Scan what arrived" onHit={(hit) => { void scanned(hit.productId, hit.qtyPerBase, hit.name); return null; }} />
-          {scanNote === null ? null : <p role="status" className="text-sm text-fg">{scanNote}</p>}
+          {scanNote === null ? null : <Tell kind="info" title={scanNote} />}
         </div>
       ) : null)}
       bulk={(reach: Selector, label, run) => (

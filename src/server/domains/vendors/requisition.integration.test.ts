@@ -12,6 +12,7 @@ import type { AppContainer } from '@/server/di/container';
 import type { FinanceContext } from '@/server/domains/finance/errors';
 import type { PortalActor } from './profile-service';
 import { RequisitionLinesService } from './requisition-lines-service';
+import { withAfterCommit } from '@/server/kernel/after-commit';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -94,8 +95,8 @@ describe.skipIf(!has(url))('purchase requisitions (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh' }).onConflictDoNothing();
     const probe = await product(0, '1');
     const [p] = await db.select({ unitId: schema.products.baseUnitId }).from(schema.products).where(eq(schema.products.id, probe));
     const [u] = await db.select({ code: schema.unitsOfMeasure.code, name: schema.unitsOfMeasure.name }).from(schema.unitsOfMeasure).where(eq(schema.unitsOfMeasure.id, required(p).unitId));
@@ -209,5 +210,71 @@ describe.skipIf(!has(url))('purchase requisitions (database)', () => {
     const three = await approved();
     expect(await codeOf(c.requisitions.convertToOrder(staff('buyer'), three.id, { vendorId: randomUUID() }))).not.toBe('OK');
     expect((await row(three.id)).status).toBe('approved');
+  });
+
+  describe('sent to the approvers at once, and taken back before any of them has approved', () => {
+    const mk = async (label: string) => required((await db.insert(schema.users).values({ email: `${label}-${randomUUID()}@example.test`, passwordHash: 'x', name: label, role: 'manager' }).returning())[0]).id;
+    const actor = { type: 'user' as const, id: 'wf-test' };
+    const reason = { code: 'POLICY_CHANGE' };
+    async function workflowFor(writer: string, approvers: string[]) {
+      for (const a of approvers) await c.approvalConfig.saveProfile(companyId, { userId: a, limits: [] }, actor, reason);
+      const wf = await c.approvalConfig.createWorkflow(companyId, { code: `W-${randomUUID().slice(0, 8)}`, name: 'Requisitions', trigger: 'requisition.approve' }, actor);
+      await c.approvalConfig.saveDraft(companyId, wf.id, { conditions: { op: 'eq', field: 'requestedBy', value: writer }, steps: approvers.map((a, i) => ({ sequence: i + 1, name: `Step ${String(i + 1)}`, approver: { type: 'user', userId: a } })) } as never, actor);
+      await c.approvalConfig.publish(companyId, wf.id, actor, reason);
+    }
+    const requests = async (id: string) => await c.approvals.forDocument(companyId, 'purchase_requisition', id);
+    const sent = async (writer: string) => {
+      const cat = await category();
+      const { id } = await c.requisitions.saveDraft(staff(writer), null, reqHeader(cat), [lineOf()]);
+      await c.requisitions.submit(staff(writer), id);
+      return id;
+    };
+
+    it('puts the request in the approver’s queue the moment it is sent, with the real amount, and approves it for them when they decide', async () => {
+      const [boss, writer] = await Promise.all([mk('rq-boss'), mk('rq-writer')]);
+      await workflowFor(writer, [boss]);
+      const id = await sent(writer);
+      const mine = await c.approvals.inboxPage(boss, {});
+      expect(mine.rows.some((r) => r.documentId === id)).toBe(true);
+      const request = required((await requests(id))[0]);
+      expect(Number(request.amount)).toBe(36000);
+      expect(await codeOf(c.requisitions.approve(staff(writer), id))).toBe('WAITING_APPROVAL');
+      const open = required((await requests(id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+      await withAfterCommit(db, async (tx) => await c.approvals.approve(open.id, boss, null, tx));
+      expect(await row(id)).toMatchObject({ status: 'approved', decidedBy: boss });
+    });
+
+    it('describes the document by its number, what it is for and its amount, for the inbox and My requests', async () => {
+      const [boss, writer] = await Promise.all([mk('rd-boss'), mk('rd-writer')]);
+      await workflowFor(writer, [boss]);
+      const id = await sent(writer);
+      const about = (await c.approvals.describeMany([{ documentKind: 'purchase_requisition', documentId: id }])).get(`purchase_requisition:${id}`);
+      expect(about?.title).toMatch(/^Purchase requisition PRQ-\d{4}-\d{5}$/);
+      expect(about?.lines).toEqual(['Office chairs', 'Amount 36,000.00.']);
+    });
+
+    it('lets the sender recall it, with no reason, while no approver has approved, and refuses once the first has', async () => {
+      const [one, two, writer] = await Promise.all([mk('rr-one'), mk('rr-two'), mk('rr-writer')]);
+      await workflowFor(writer, [one, two]);
+      const id = await sent(writer);
+      expect(await codeOf(c.requisitions.recall(staff(one), id))).toBe('NOT_YOURS');
+      await c.requisitions.recall(staff(writer), id);
+      expect(await row(id)).toMatchObject({ status: 'draft', submittedAt: null });
+      expect((await requests(id)).filter((r) => r.status === 'pending')).toHaveLength(0);
+      expect((await c.approvals.inboxPage(one, {})).rows.some((r) => r.documentId === id)).toBe(false);
+      await c.requisitions.submit(staff(writer), id);
+      const entry = async () => required((await requests(id)).flatMap((r) => r.entries).find((e) => e.status === 'open'));
+      await withAfterCommit(db, async (tx) => await c.approvals.approve((await entry()).id, one, null, tx));
+      expect(await codeOf(c.requisitions.recall(staff(writer), id))).toBe('ALREADY_STARTED');
+      expect((await row(id)).status).toBe('submitted');
+    });
+
+    it('lets the sender recall one that no workflow covers', async () => {
+      const writer = await mk('rn-writer');
+      const id = await sent(writer);
+      await c.requisitions.recall(staff(writer), id);
+      expect((await row(id)).status).toBe('draft');
+      expect(await codeOf(c.requisitions.recall(staff(writer), id))).toBe('WRONG_STATE');
+    });
   });
 });

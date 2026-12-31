@@ -43,6 +43,7 @@ export type AdminNavIconName =
   | 'UserCog'
   | 'Fingerprint'
   | 'LifeBuoy'
+  | 'Bell'
   | 'Activity'
   | 'FolderKanban'
   | 'ClipboardCheck'

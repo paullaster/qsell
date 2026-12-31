@@ -1,13 +1,15 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import {
-  cancelRequestAction,
   myRequestsPageAction,
+  recallRequestAction,
   reopenRequestAction,
   type MyRequest,
 } from '@/server/kernel/approvals/actions';
-import { DOCUMENT_KIND_LABELS } from '@/server/kernel/approvals/domain/triggers';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { attempt, LoadFailed } from '@/components/ui/screen-kit';
 import {
@@ -74,17 +76,12 @@ function MyRequests({ first }: { first: FirstPage }) {
       <Notice message={message} />
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Loading…
-        </p>
+        </LiveRegion>
       ) : null}
       {list.phase === 'idle' && list.rows.length === 0 ? (
         <EmptyState title="No requests here">Documents that need approval appear here after you submit them.</EmptyState>
@@ -120,8 +117,9 @@ function RequestCard({
   request: MyRequest;
   onDone: (text: string) => void;
 }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
-  const [action, setAction] = useState<'withdraw' | 'reopen' | null>(null);
+  const [action, setAction] = useState<'reopen' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Message>(null);
@@ -130,31 +128,29 @@ function RequestCard({
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const res = await attempt(
-      action === 'withdraw'
-        ? cancelRequestAction(r.submissionId, reason)
-        : reopenRequestAction(r.documentKind, r.documentId, reason),
-    );
+    const res = await attempt(reopenRequestAction(r.documentKind, r.documentId, reason));
     setBusy(false);
     if (!res.ok) { setError({ kind: 'error', text: res.error }); return; }
     setAction(null);
-    onDone(
-      action === 'withdraw'
-        ? 'The request was withdrawn.'
-        : 'Reopened. You can change the document and send it again.',
-    );
+    onDone('Reopened. You can change the document and send it again.');
+  };
+  const recall = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await attempt(recallRequestAction(r.submissionId));
+    setBusy(false);
+    if (!res.ok) { setError({ kind: 'error', text: res.error }); return; }
+    onDone('Recalled. The document is a draft again.');
   };
 
   return (
     <article className={cardClass}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-fg-strong">{r.triggerLabel}</h3>
-          <p className="mt-0.5 font-mono text-xs break-all text-fg-muted">
-            {DOCUMENT_KIND_LABELS[r.documentKind] ?? r.documentKind} · {r.documentId}
-          </p>
-          <p className="mt-2 text-sm text-fg">
-            {money(r.amount)} · sent <When iso={r.createdAt} />
+          <h3 className="text-sm font-bold text-fg-strong">{r.documentTitle ?? r.triggerLabel}</h3>
+          {r.documentLines.length === 0 ? null : <p className="mt-0.5 text-sm text-fg">{r.documentLines.join(' · ')}</p>}
+          <p className="mt-2 text-sm text-fg-muted">
+            {r.amount === 0 || r.documentLines.some((l) => l.startsWith('Amount')) ? '' : `${money(r.amount, companyCurrency)} · `}sent <When iso={r.createdAt} />
             {r.attempt > 1 ? ` · attempt ${r.attempt}` : ''}
           </p>
           {r.status === 'pending' && r.waitingOn.length > 0 ? (
@@ -163,9 +159,9 @@ function RequestCard({
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusChip status={r.status} />
-          {r.status === 'pending' ? (
-            <button type="button" className={buttonClass} onClick={() => setAction('withdraw')}>
-              Withdraw…
+          {r.canRecall ? (
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void recall()}>
+              {busy ? 'Recalling…' : 'Recall'}
             </button>
           ) : null}
           {r.status === 'rejected' ? (
@@ -179,13 +175,12 @@ function RequestCard({
           ) : null}
         </div>
       </div>
+      {action === null ? <Notice message={error} /> : null}
       {action === null ? null : (
         <form onSubmit={submit} className="mt-4 space-y-3 border-t border-line pt-4">
           <div>
             <label htmlFor={`${uid}-r`} className={labelClass}>
-              {action === 'withdraw'
-                ? 'Why are you withdrawing this request?'
-                : 'What will you change?'}
+              What will you change?
             </label>
             <textarea
               id={`${uid}-r`}
@@ -203,7 +198,7 @@ function RequestCard({
               className={primaryButtonClass}
               disabled={busy || reason.trim() === ''}
             >
-              {action === 'withdraw' ? 'Withdraw request' : 'Reopen document'}
+              Reopen document
             </button>
             <button
               type="button"

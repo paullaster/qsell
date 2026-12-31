@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Modal } from '@/components/ui/Modal';
 import type { HeldSaleRow } from '@/server/domains/selling/cash-sales/held-sale-service';
 
@@ -23,7 +24,7 @@ export function HeldDialog({ rows, busy, problem, onRecall, onDiscard, onClose }
           ))}
         </ul>
       )}
-      {problem === null ? null : <p role="alert" className="mt-3 text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </Modal>
   );
 }

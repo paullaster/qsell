@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { deliverStopAction, failStopAction, mpesaStatusAction, promptMpesaAction } from '@/server/domains/delivery/rider-app-actions';
@@ -183,9 +185,7 @@ export function StopDoor({ runId, riderId, stop, waiting }: { runId: string; rid
             <input id={`${id}-by`} className={fieldClass} value={receivedBy} onChange={(e) => setReceivedBy(e.target.value)} maxLength={120} required autoComplete="off" />
           </Field>
           {stop.collect !== null && paidNow ? (
-            <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
-              KSh {stop.collect} is paid. Hand over the goods; no cash is to be taken.
-            </p>
+            <Tell kind="success" title={`KSh ${stop.collect} is paid. Hand over the goods; no cash is to be taken.`} />
           ) : null}
           {stop.collect !== null && !paidNow ? (
             <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
@@ -210,20 +210,14 @@ export function StopDoor({ runId, riderId, stop, waiting }: { runId: string; rid
                   </Field>
                   {online ? null : <p className="text-sm">There is no signal, so a prompt cannot be sent. Take cash, or wait for the signal.</p>}
                   {prompt?.state === 'waiting' ? (
-                    <p role="status" className="text-sm font-semibold">
+                    <LiveRegion as="p" kind="status" className="text-sm font-semibold">
                       Waiting for the customer to enter their PIN on the phone ending {prompt.phoneEnding ?? ''}…
-                    </p>
+                    </LiveRegion>
                   ) : null}
                   {prompt?.state === 'failed' && prompt.message !== null ? (
-                    <p role="alert" className="text-sm font-semibold text-red-800">
-                      {prompt.message}
-                    </p>
+                    <Tell kind="error" title={prompt.message} />
                   ) : null}
-                  {promptNote === null ? null : (
-                    <p role="alert" className="text-sm font-semibold text-red-800">
-                      {promptNote}
-                    </p>
-                  )}
+                  <Tell kind="error" title={promptNote} />
                   <button
                     type="button"
                     className={`${buttonClass} min-h-11`}

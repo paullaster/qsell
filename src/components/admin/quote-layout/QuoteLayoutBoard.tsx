@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useRef, useState } from 'react';
 import {
   ClipboardPaste,
@@ -425,9 +426,9 @@ export function QuoteLayoutBoard<L extends Placed, S extends BoardSection>({
         </table>
         {more > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface-raised p-3">
-            <p className="text-xs text-fg-muted" role="status">
+            <LiveRegion as="p" className="text-xs text-fg-muted" kind="status">
               Showing {rows.length.toLocaleString()} of {all.length.toLocaleString()} items here.
-            </p>
+            </LiveRegion>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -601,13 +602,13 @@ export function QuoteLayoutBoard<L extends Placed, S extends BoardSection>({
           >
             Collapse all
           </button>
-          <p role="status" aria-live="polite" className="w-full text-xs text-fg-muted">
+          <LiveRegion as="p" kind="status" aria-live="polite" className="w-full text-xs text-fg-muted">
             {filtering
               ? matchCount === 0
                 ? 'No item matches. Clear the search to see them all.'
                 : `Showing ${matchCount.toLocaleString()} of ${lines.length.toLocaleString()} items. Moving items is off while you search.`
               : `${lines.length.toLocaleString()} items in all.`}
-          </p>
+          </LiveRegion>
         </div>
       )}
 
@@ -780,9 +781,7 @@ export function QuoteLayoutBoard<L extends Placed, S extends BoardSection>({
         );
       })}
 
-      <p role="status" aria-live="polite" className="sr-only">
-        {said}
-      </p>
+      <LiveRegion kind="status" className="sr-only">{said}</LiveRegion>
     </div>
   );
 }

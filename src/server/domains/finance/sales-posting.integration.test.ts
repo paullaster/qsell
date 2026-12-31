@@ -7,6 +7,7 @@ import type * as mod_server_db_drizzle_schema from '@/server/db/drizzle/schema';
 import type { FinanceServices } from './index';
 import type { CustomerMasterService } from '@/server/domains/customers/master-service';
 import type { FinanceContext } from './errors';
+import { booksStart } from '@/server/testing/books-start';
 
 /** Needs a Postgres built from the migrations:  TEST_DATABASE_URL=postgres://... pnpm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -70,7 +71,7 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
     companyId = company.id;
     await container.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart() });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
   });
@@ -111,7 +112,7 @@ describe.skipIf(!has(url))('sales posting (database)', () => {
   it('go-live brings in what customers owe, once, and the books agree with the accounts', async () => {
     // customers who owe money today (from before the books started)
     const owing = await customer('credit');
-    await fin.customerLedger.addEntry(db, { companyId, customerId: owing.id, documentType: 'invoice', documentNo: `OLD-${run}`, amountCents: 250000, currency: 'KES', postingDate: '2026-09-01' });
+    await fin.customerLedger.addEntry(db, { companyId, customerId: owing.id, documentType: 'invoice', documentNo: `OLD-${run}`, amountCents: 250000, currency: 'KES', postingDate: booksStart() });
     await db.update(schema.customers).set({ balance: '2500.00' }).where(eq(schema.customers.id, owing.id));
     expect(await fin.salesPosting.goLive(ctx, { offsetAccountId: acct['6200'] }).catch((e: unknown) => (e instanceof Error ? e.message : ''))).toMatch(/not an equity/);
     const out = await fin.salesPosting.goLive(ctx, { offsetAccountId: acct['3100'] });

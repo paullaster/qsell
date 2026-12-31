@@ -1,7 +1,7 @@
 import type { TransactionLedgerLine } from '@/server/domains/transactions/ledger-service';
 import { has } from '@/lib/values';
 
-const amountFormat = new Intl.NumberFormat('en-KE', {
+const amountFormat = new Intl.NumberFormat('en', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });

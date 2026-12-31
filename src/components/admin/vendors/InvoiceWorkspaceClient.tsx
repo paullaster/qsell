@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
@@ -51,9 +52,17 @@ const EVENT_WORDS: Record<string, string> = {
   workflow_returned: 'Sent back by the approval workflow',
 };
 
+type Panel = 'override' | 'return' | 'reject' | null;
+/** What the person is in the middle of writing: it is kept here so that fresh data from the server, which draws the workspace again, does not close the panel or lose the words. */
+type Draft = { panel: Panel; setPanel: (p: Panel) => void; reason: Choice | null; setReason: (c: Choice | null) => void; text: string; setText: (t: string) => void };
+
 export function InvoiceWorkspaceClient({ viewPromise }: { viewPromise: ReturnType<typeof invoiceAction> }) {
   const res = use(viewPromise);
-  return res.ok ? <Workspace key={`${res.data.invoice.updatedAt}-${String(res.data.events.length)}`} view={res.data} /> : <LoadFailed error={res.error} />;
+  const [panel, setPanel] = useState<Panel>(null);
+  const [reason, setReason] = useState<Choice | null>(null);
+  const [text, setText] = useState('');
+  const draft: Draft = { panel, setPanel, reason, setReason, text, setText };
+  return res.ok ? <Workspace key={`${res.data.invoice.updatedAt}-${String(res.data.events.length)}`} view={res.data} draft={draft} /> : <LoadFailed error={res.error} />;
 }
 
 type Summary = Extract<Awaited<ReturnType<typeof processingSummaryAction>>, { ok: true }>['data'];
@@ -66,14 +75,14 @@ const eventTone = (event: string): TimelineItem['tone'] => {
   return GOOD_EVENTS.includes(event) ? 'good' : 'neutral';
 };
 
-function Workspace({ view }: { view: View }) {
+function Workspace({ view, draft }: { view: View; draft: Draft }) {
   const when = useWhen();
   const date = useDate();
   const uid = useId();
   const router = useRouter();
   const inv = view.invoice;
   const etimsOwed = inv.etimsInvoiceNo === null && Number(inv.taxTotal) > 0;
-  const money = (v: string): string => Number(v).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (v: string): string => Number(v).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -84,9 +93,7 @@ function Workspace({ view }: { view: View }) {
   const onChanged = useCallback(() => setChanged((n) => n + 1), []);
   const [noteRgn, setNoteRgn] = useState<Record<string, string | null>>(() => Object.fromEntries(view.deliveryNotes.map((n) => [n.id, n.matchedRgnId])));
   const [showFiles, setShowFiles] = useState(false);
-  const [panel, setPanel] = useState<'override' | 'return' | 'reject' | null>(null);
-  const [reason, setReason] = useState<Choice | null>(null);
-  const [text, setText] = useState('');
+  const { panel, setPanel, reason, setReason, text, setText } = draft;
 
   useEffect(() => {
     let current = true;
@@ -157,13 +164,13 @@ function Workspace({ view }: { view: View }) {
   const next = ((): { words: React.ReactNode; action: React.ReactNode } | null => {
     if (stage === 'submitted') return { words: 'This invoice is waiting in the queue. Picking it up makes it yours and stops the vendor taking it back.', action: view.can.process ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(pickUpInvoiceAction(inv.id), 'Picked up. Link the received goods next.')}>Pick up this invoice</button> : <span className="text-xs text-fg-muted">You are not allowed to process invoices.</span> };
     if (stage === 'received' && !inv.advanceBasis) {
-      const parts = [summary !== null && summary.unlinked > 0 ? `${summary.unlinked.toLocaleString('en-KE')} of ${summary.lines.toLocaleString('en-KE')} lines have no goods linked.` : null, summary !== null && summary.notesUnmatched > 0 ? `${summary.notesUnmatched.toLocaleString('en-KE')} delivery ${summary.notesUnmatched === 1 ? 'note is' : 'notes are'} not matched to a received goods note.` : null].filter((x): x is string => x !== null);
+      const parts = [summary !== null && summary.unlinked > 0 ? `${summary.unlinked.toLocaleString('en')} of ${summary.lines.toLocaleString('en')} lines have no goods linked.` : null, summary !== null && summary.notesUnmatched > 0 ? `${summary.notesUnmatched.toLocaleString('en')} delivery ${summary.notesUnmatched === 1 ? 'note is' : 'notes are'} not matched to a received goods note.` : null].filter((x): x is string => x !== null);
       return { words: parts.length === 0 ? 'Link the received goods to the lines.' : parts.join(' '), action: linkable && summary !== null && summary.unlinked > 0 ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void linkAll()}>Link the goods that arrived</button> : null };
     }
     if (stage === 'rgn_linked' && view.can.process) {
       const unchecked = summary?.unchecked ?? 0;
-      if (exceptions > 0 && unchecked === 0) return { words: `${exceptions.toLocaleString('en-KE')} ${exceptions === 1 ? 'line has' : 'lines have'} a difference from the order or the goods.`, action: view.can.override ? <button type="button" className={buttonClass} onClick={() => setPanel('override')}>Accept the differences…</button> : <span className="text-xs text-fg-muted">The differences can be accepted only by someone allowed to, or the invoice can be returned to the vendor.</span> };
-      return { words: unchecked === 0 ? 'Every line has been checked.' : `${unchecked.toLocaleString('en-KE')} ${unchecked === 1 ? 'line is' : 'lines are'} waiting to be checked against the order and the goods linked.`, action: <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id), (d) => ((d as { ok?: boolean }).ok === true ? 'Checked. No differences.' : 'Checked. There are differences to look at.'))}>Run the check</button> };
+      if (exceptions > 0 && unchecked === 0) return { words: `${exceptions.toLocaleString('en')} ${exceptions === 1 ? 'line has' : 'lines have'} a difference from the order or the goods.`, action: view.can.override ? <button type="button" className={buttonClass} onClick={() => setPanel('override')}>Accept the differences…</button> : <span className="text-xs text-fg-muted">The differences can be accepted only by someone allowed to, or the invoice can be returned to the vendor.</span> };
+      return { words: unchecked === 0 ? 'Every line has been checked.' : `${unchecked.toLocaleString('en')} ${unchecked === 1 ? 'line is' : 'lines are'} waiting to be checked against the order and the goods linked.`, action: <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id), (d) => ((d as { ok?: boolean }).ok === true ? 'Checked. No differences.' : 'Checked. There are differences to look at.'))}>Run the check</button> };
     }
     if (stage === 'matched' && view.can.process) return { words: 'Checked with no differences.', action: <><button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendInvoiceForApprovalAction(inv.id), 'Sent for approval.')}>Send for approval</button><button type="button" className={buttonClass} disabled={busy} onClick={() => void act(matchInvoiceAction(inv.id, true), 'Checked again, every line.')}>Check every line again</button></> };
     if (stage === 'pending_approval') {
@@ -183,8 +190,8 @@ function Workspace({ view }: { view: View }) {
         actions={<Link href="/admin/vendors/invoices" className={buttonClass}>All invoices</Link>}
       />
       <Message notice={notice} />
-      {inv.advanceBasis ? <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">This invoice has no delivery note. It was accepted because the order is set up for an advance payment and one was approved. It is checked against the advance. It is not booked: the advance is paid with an advance payment voucher, and set against the final invoice when that is booked.</p> : null}
-      {inv.matchOverrideReason === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Differences were accepted{view.matchedName === null ? '' : ` by ${view.matchedName}`}: {inv.matchOverrideReason}</p>}
+      {inv.advanceBasis ? <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">This invoice has no delivery note. It was accepted because the order is set up for an advance payment and one was approved. It is checked against the advance. It is not booked: the advance is paid with an advance payment voucher, and set against the final invoice when that is booked.</p> : null}
+      {inv.matchOverrideReason === null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Differences were accepted{view.matchedName === null ? '' : ` by ${view.matchedName}`}: {inv.matchOverrideReason}</p>}
 
       {steps === null ? null : (
         <ol className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Where the invoice stands">
@@ -206,7 +213,7 @@ function Workspace({ view }: { view: View }) {
           <div><dt className="text-xs text-fg-muted">Amount inclusive of VAT</dt><dd className="font-mono text-base font-bold tabular-nums text-fg-strong">{money(inv.total)} {inv.currency}</dd></div>
           {inv.etimsInvoiceNo === null ? null : <div><dt className="text-xs text-fg-muted">CU invoice number</dt><dd className="font-medium text-fg-strong">{inv.etimsInvoiceNo}{inv.etimsVerificationUrl === null ? null : <> · <a className="underline" href={inv.etimsVerificationUrl} target="_blank" rel="noreferrer noopener">Verify</a></>}</dd></div>}
         </dl>
-        {etimsOwed ? <p role="status" className="text-xs text-amber-700">The vendor gave no CU invoice number, and this invoice has VAT on it. KRA needs it for the input tax to be claimed.</p> : null}
+        {etimsOwed ? <p className="text-xs text-amber-700">The vendor gave no CU invoice number, and this invoice has VAT on it. KRA needs it for the input tax to be claimed.</p> : null}
         {view.invoiceFile === null && view.deliveryNotes.length === 0 ? null : <div><button type="button" className={buttonClass} onClick={() => setShowFiles(true)}>View attachments ({(view.invoiceFile === null ? 0 : 1) + view.deliveryNotes.length})</button></div>}
         {inv.notes === null ? null : <p className="whitespace-pre-line text-sm text-fg">{inv.notes}</p>}
       </section>
@@ -218,11 +225,11 @@ function Workspace({ view }: { view: View }) {
             <p className="text-sm text-fg">{next.words}</p>
             {summary === null || summary.lines === 0 ? null : (
               <p className="text-xs text-fg-muted">
-                {summary.lines.toLocaleString('en-KE')} lines · {summary.linked.toLocaleString('en-KE')} linked · {summary.checked.toLocaleString('en-KE')} checked{summary.exceptions > 0 ? ` · ${summary.exceptions.toLocaleString('en-KE')} with differences` : ''}
+                {summary.lines.toLocaleString('en')} lines · {summary.linked.toLocaleString('en')} linked · {summary.checked.toLocaleString('en')} checked{summary.exceptions > 0 ? ` · ${summary.exceptions.toLocaleString('en')} with differences` : ''}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">{next.action}</div>
+          <div className="flex flex-wrap items-center gap-2">{next.action}{stage === 'pending_approval' ? <RecallPanel kind="supplier_invoice" documentId={inv.id} /> : null}</div>
         </section>
       )}
 

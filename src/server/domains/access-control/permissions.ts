@@ -1639,6 +1639,12 @@ export const PERMISSIONS = {
     category: 'Vendor Management',
     description: 'Archive a vendor that has nothing open, and restore it',
   },
+  'vendors:delete': {
+    resource: 'vendors',
+    action: 'delete',
+    category: 'Vendor Management',
+    description: 'Delete a vendor that has no records at all (one that has any is archived instead)',
+  },
   'vendors:invite': {
     resource: 'vendors',
     action: 'invite',

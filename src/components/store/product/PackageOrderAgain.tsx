@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { Repeat } from 'lucide-react';
 import { packageOrderAgainAction } from '@/server/domains/pricing/package-shop-actions';
@@ -7,7 +8,7 @@ import type { OrderAgainOption } from '@/server/domains/pricing/package-shop-ser
 import { packageLine } from '@/lib/package-cart';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { useStore } from '@/components/store/StoreContext';
-import { useToast } from '@/components/store/ToastProvider';
+import { useToast } from '@/components/store/useToast';
 
 /**
  * For a signed-in shopper: what they ordered of this package before, one tap to put it in the cart again. The server found each earlier
@@ -62,7 +63,7 @@ export function PackageOrderAgain({ productId }: { productId: string }) {
           </li>
         ))}
       </ul>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-400">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </section>
   );
 }

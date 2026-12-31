@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -170,11 +171,7 @@ function AccountCard({
           </button>
         </div>
       </div>
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       {counting !== null ? (
         <CountForm
           account={account}
@@ -531,11 +528,7 @@ function CountForm({
       ) : null}
 
       {problem === null ? null : <p className="text-xs text-fg-muted">{problem}</p>}
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       <div className="flex gap-2">
         <button
           type="submit"

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { callListAction, callTotalsAction, logCallAction } from '@/server/domains/crm/call-actions';
@@ -23,7 +24,7 @@ export function CallsClient({ firstPage }: { firstPage: ReturnType<typeof callLi
   return <Calls first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Calls({ first }: { first: First }) {
   const when = useWhen();
@@ -90,7 +91,7 @@ function Calls({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList label="Calls" rows={list.rows} rowKey={(r) => r.id} rowTestId="call-row" columns={columns} loading={list.phase === 'loading'} empty={query === '' && inUse === 0 ? 'No calls logged yet.' : 'No call matches that.'} onMore={list.cursor === null ? undefined : list.loadMore} moreBusy={list.phase === 'more'} />
       {logging ? <CallDialog onClose={() => setLogging(false)} onSaved={() => { setLogging(false); setNotice({ kind: 'ok', text: 'The call is logged.' }); list.reload(); setStamp((n) => n + 1); }} /> : null}
     </div>
@@ -128,7 +129,7 @@ function CallDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
   return (
     <Modal title="Log a call" onClose={onClose} extraWide>
       <form className="space-y-4" aria-label="Call" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <SegmentedChoice label="With" value={about} options={[{ value: 'customer', label: 'A customer' }, { value: 'lead', label: 'A lead' }]} onChange={(v) => { setAbout(v); setSubject(null); setContact(null); }} />
           {about === 'customer' ? <ChoicePicker label="Customer" source="trade-customers" choice={subject} onChoice={(c) => { setSubject(c); setContact(null); }} placeholder="Find the customer" clearable={false} /> : <ChoicePicker label="Lead" source="crm-lead-pick" choice={subject} onChoice={setSubject} placeholder="Find the lead" clearable={false} />}

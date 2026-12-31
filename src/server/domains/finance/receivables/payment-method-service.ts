@@ -44,6 +44,7 @@ export interface PaymentMethodInput {
   channelNumber?: string | null;
   requiresReference?: boolean;
   requiresEvidence?: boolean;
+  payWhenApproved?: boolean;
   requiresCounterparty?: boolean;
   usableFor?: string[];
   /** Where it may be offered (src/lib/payment-channels.ts). Every channel when left out. */
@@ -167,6 +168,7 @@ export class PaymentMethodService {
           balancingBankAccountId: input.balancingBankAccountId,
           requiresReference: input.requiresReference ?? false,
           requiresEvidence: input.requiresEvidence ?? false,
+          payWhenApproved: input.payWhenApproved ?? true,
           requiresCounterparty: input.requiresCounterparty ?? false,
           providerId: input.providerId,
           branchId: input.branchId ?? null,
@@ -219,6 +221,7 @@ export class PaymentMethodService {
         balancingBankAccountId: patch.balancingBankAccountId ?? current.balancingBankAccountId,
         requiresReference: patch.requiresReference ?? current.requiresReference,
         requiresEvidence: patch.requiresEvidence ?? current.requiresEvidence,
+        payWhenApproved: patch.payWhenApproved ?? current.payWhenApproved,
         requiresCounterparty: patch.requiresCounterparty ?? current.requiresCounterparty,
         providerId: patch.providerId ?? current.providerId,
         branchId: patch.branchId === undefined ? current.branchId : patch.branchId,
@@ -251,6 +254,7 @@ export class PaymentMethodService {
           balancingBankAccountId: merged.balancingBankAccountId,
           requiresReference: merged.requiresReference,
           requiresEvidence: merged.requiresEvidence,
+          payWhenApproved: merged.payWhenApproved,
           requiresCounterparty: merged.requiresCounterparty,
           providerId: merged.providerId,
           branchId: merged.branchId ?? null,

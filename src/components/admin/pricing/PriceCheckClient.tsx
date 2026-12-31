@@ -85,7 +85,7 @@ export function PriceCheckClient({ lookups }: { lookups: PricingLookups }) {
   const money = (n: number | null) =>
     n == null
       ? '—'
-      : n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      : n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
   return (
     <div className="space-y-5">

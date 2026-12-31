@@ -1,3 +1,4 @@
+import { taxNumberProblem } from '@/lib/tax-authorities';
 import { has } from '@/lib/values';
 
 export type CustomerAccountType = 'cash' | 'credit';
@@ -68,18 +69,18 @@ export interface NewCustomer {
   notes: string | null;
 }
 
-const KRA_PIN = /^[AP]\d{9}[A-Z]$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const orNull = (text: string): string | null => (has(text.trim()) ? text.trim() : null);
 
 /** The new-customer form as it is sent, or what is wrong with it. Cash customers never carry a credit limit or terms. */
-export function newCustomerPayload(form: CustomerForm): { ok: true; payload: NewCustomer } | { ok: false; error: string } {
+export function newCustomerPayload(form: CustomerForm, authority: string | null): { ok: true; payload: NewCustomer } | { ok: false; error: string } {
   const name = form.name.trim();
   if (!has(name)) return { ok: false, error: 'Customer name is required.' };
   const email = orNull(form.email)?.toLowerCase() ?? null;
   if (email !== null && !EMAIL.test(email)) return { ok: false, error: 'That email address does not look right.' };
   const pin = orNull(form.buyerKraPin)?.toUpperCase() ?? null;
-  if (pin !== null && !KRA_PIN.test(pin)) return { ok: false, error: 'A KRA PIN is a letter (A or P), nine digits and a letter, like A123456789Z.' };
+  const pinProblem = pin === null ? null : taxNumberProblem(pin, authority);
+  if (pinProblem !== null) return { ok: false, error: pinProblem };
   let creditLimit = 0;
   let paymentTermDays = 0;
   if (form.accountType === 'credit') {

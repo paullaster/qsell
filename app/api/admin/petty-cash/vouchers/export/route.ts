@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   try {
     const company = await getContainer().companySettings.ensureSeeded();
     const rows = await exportVouchers(drizzleDb, company.id, filter, userId);
-    if (rows === null) return fail(`That is more than ${VOUCHER_EXPORT_MAX.toLocaleString('en-KE')} cash-outs. Narrow the list (a float or a date range) and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${VOUCHER_EXPORT_MAX.toLocaleString('en')} cash-outs. Narrow the list (a float or a date range) and download again.`, 413);
     const [float] = filter.floatId === '' ? [] : await drizzleDb.select({ name: pettyCashFloats.name }).from(pettyCashFloats).where(eq(pettyCashFloats.id, filter.floatId)).limit(1);
     const now = new Date();
     const file = await buildVoucherFile(rows, format, {

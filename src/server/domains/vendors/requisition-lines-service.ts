@@ -244,7 +244,7 @@ export class RequisitionLinesService {
       if (n + keyed.filter((k) => k.line.id === undefined).length > REQ_LINES_MAX)
         throw new FinanceError(
           'TOO_MANY',
-          `A requisition can have at most ${REQ_LINES_MAX.toLocaleString('en-KE')} lines.`,
+          `A requisition can have at most ${REQ_LINES_MAX.toLocaleString('en')} lines.`,
         );
       const [{ top } = { top: -1 }] = await tx.execute<{ top: number }>(
         sql`SELECT coalesce(max(position), -1)::int AS top FROM purchase_requisition_lines WHERE requisition_id = ${id}::uuid`,
@@ -351,7 +351,7 @@ export class RequisitionLinesService {
       if (n + rows.length > REQ_LINES_MAX)
         throw new FinanceError(
           'TOO_MANY',
-          `A requisition can have at most ${REQ_LINES_MAX.toLocaleString('en-KE')} lines.`,
+          `A requisition can have at most ${REQ_LINES_MAX.toLocaleString('en')} lines.`,
         );
       const [{ top } = { top: -1 }] = await tx.execute<{ top: number }>(
         sql`SELECT coalesce(max(position), -1)::int AS top FROM purchase_requisition_lines WHERE requisition_id = ${id}::uuid`,
@@ -390,7 +390,7 @@ export class RequisitionLinesService {
     if (rows.length === 0 || rows.length > REQ_IMPORT_MAX)
       throw new FinanceError(
         'INVALID',
-        `Send between 1 and ${REQ_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`,
+        `Send between 1 and ${REQ_IMPORT_MAX.toLocaleString('en')} rows at a time.`,
       );
     return await this.db.transaction(async (tx) => {
       await this.draftOf(tx, ctx, id);
@@ -466,7 +466,7 @@ export class RequisitionLinesService {
         if (n + lines.length > REQ_LINES_MAX)
           throw new FinanceError(
             'TOO_MANY',
-            `A requisition can have at most ${REQ_LINES_MAX.toLocaleString('en-KE')} lines.`,
+            `A requisition can have at most ${REQ_LINES_MAX.toLocaleString('en')} lines.`,
           );
         const [{ top } = { top: -1 }] = await tx.execute<{ top: number }>(
           sql`SELECT coalesce(max(position), -1)::int AS top FROM purchase_requisition_lines WHERE requisition_id = ${id}::uuid`,

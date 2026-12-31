@@ -1,14 +1,16 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useMoney } from '@/components/company-currency';
 import type { ShiftReport } from '@/server/domains/selling/shifts/shift-service';
 import { Chip, buttonClass } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 import { useShiftReportPdf } from './useShiftReportPdf';
 
-const money = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A shift's report: the X report while it is open (figures so far), the Z report once it is closed (kept as it closed, with its number). */
 export function ShiftReportView({ report }: { report: ShiftReport }) {
+  const money = useMoney();
   const when = useWhen();
   const pdf = useShiftReportPdf(report.id);
   const open = report.status === 'open';
@@ -25,7 +27,7 @@ export function ShiftReportView({ report }: { report: ShiftReport }) {
           <button type="button" className={buttonClass} disabled={pdf.busy} onClick={pdf.print} data-testid="report-print">Print</button>
         </div>
       </div>
-      {pdf.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="report-pdf-problem">{pdf.problem}</p>}
+      {pdf.problem === null ? null : <Tell kind="error" title={pdf.problem} testId="report-pdf-problem" />}
       <p className="text-fg-muted">{report.registerName}, {report.branchName}. Opened by {report.openedBy} on {when(report.openedAt)}{report.closedAt === null ? '' : `; closed by ${report.closedBy ?? ''} on ${when(report.closedAt)}`}.</p>
       <dl className="space-y-1">
         {row('Opening float', money(report.openingFloat))}

@@ -1,4 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
+import { moneyWords } from '@/lib/money-words';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { customerLedgerEntries, customers, products, reasonCodes, salesReps, unitsOfMeasure, users, vanDayKeys, vanDays, vanOfflineDocs, vanOfflineSettings, vanVisits } from '@/server/db/drizzle/schema';
@@ -306,7 +308,7 @@ export class VanOfflineService {
         case 'return': {
           const made = await this.returns.take(companyId, actor, dayId, { visitId: doc.visitId, orderId: b.orderId, lines: b.lines, reason: { code: b.reasonCode, text: b.reasonText }, restock: b.restock, refund: { methodId: b.refundMethodId, phone: '' }, key: doc.key }, maySell);
           if (Math.abs(made.amount - b.total) > 0.005) flags.push('amount_differs');
-          result = `KES ${made.amount.toFixed(2)} paid back`;
+          result = `${moneyWords(made.amount, await baseCurrencyOf(this.db, companyId))} paid back`;
           break;
         }
       }

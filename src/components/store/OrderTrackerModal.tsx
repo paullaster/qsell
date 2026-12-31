@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useModalKeys } from '@/components/ui/useModalKeys';
 import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
 import { orderLineParts } from '@/lib/shop-units';
@@ -59,9 +61,9 @@ function TrackedDeliveries({ orderNumber, contact }: { orderNumber: string; cont
   const state = useTrackedDelivery(orderNumber, contact);
   if (state.phase === 'loading') {
     return (
-      <p role="status" className="text-xs text-fg-muted">
+      <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
         Looking for the deliveries of this order…
-      </p>
+      </LiveRegion>
     );
   }
   if (state.phase !== 'ok' || state.tracking.order.kind === 'collection') return null;
@@ -82,6 +84,7 @@ function TrackedDeliveries({ orderNumber, contact }: { orderNumber: string; cont
 }
 
 function OpenTracker({ onClose }: { onClose: () => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const dialogRef = useModalKeys<HTMLDivElement>(onClose);
   const [searchTerm, setSearchTerm] = useState('');
   const [contact, setContact] = useState('');
@@ -208,13 +211,13 @@ function OpenTracker({ onClose }: { onClose: () => void }) {
         {/* Results Area */}
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:space-y-6 sm:p-6">
           {searchError && (
-            <div
-              role="alert"
+            <LiveRegion as="div"
+              kind="alert"
               className="flex items-center gap-3 rounded-xl border border-red-800/60 bg-red-50 p-4 text-xs text-red-700"
             >
               <AlertCircle className="h-5 w-5 shrink-0 text-red-600" />
               <span>{searchError}</span>
-            </div>
+            </LiveRegion>
           )}
 
           {!hasSearched && !matchedOrder && (
@@ -264,7 +267,7 @@ function OpenTracker({ onClose }: { onClose: () => void }) {
                     Order Total
                   </span>
                   <span className="font-mono text-sm font-bold text-fg-strong">
-                    KES {matchedOrder.totalAmount.toLocaleString()}
+                    {companyCurrency} {matchedOrder.totalAmount.toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -333,7 +336,7 @@ function OpenTracker({ onClose }: { onClose: () => void }) {
                 <DocumentLines
                   label="Items in this shipment"
                   numbered={false}
-                  money={(n) => `KES ${n.toLocaleString()}`}
+                  money={(n) => `${companyCurrency} ${n.toLocaleString()}`}
                   lines={matchedOrder.items.map((item) => ({
                     name: item.productName,
                     sku: item.sku,

@@ -12,7 +12,7 @@ import { resolveDocumentLayouts } from '@/lib/document-layouts';
 import { businessTimeZone } from '@/server/kernel/numbering/business-date';
 
 function money(amount: number, currency: string): string {
-  return `${currency} ${amount.toLocaleString('en-KE', {
+  return `${currency} ${amount.toLocaleString('en', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

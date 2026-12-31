@@ -6,7 +6,7 @@
  * browser: the same report must read the same on every machine. The functions are pure.
  */
 
-export const DEFAULT_LOCALE = 'en-KE';
+export const DEFAULT_LOCALE = 'en-GB';
 
 export function formatMoney(
   amount: number,
@@ -33,10 +33,27 @@ export function formatMoneyShort(
   return formatMoney(amount, currency, locale);
 }
 
+// The suffixes are written here, not taken from the machine's locale data: newer locale data writes a lower-case k for thousands
+// in some English locales, and a chart axis must read the same on every server.
+const COMPACT_STEPS: ReadonlyArray<readonly [number, string]> = [
+  [1e12, 'T'],
+  [1e9, 'B'],
+  [1e6, 'M'],
+  [1e3, 'K'],
+];
+
 export function formatCompact(amount: number, locale: string = DEFAULT_LOCALE): string {
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
-    amount,
-  );
+  const digits = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const abs = Math.abs(amount);
+  for (const [index, [size, suffix]] of COMPACT_STEPS.entries()) {
+    if (abs < size) continue;
+    const scaled = Math.round((abs / size) * 10) / 10;
+    // 999,999 rounds up to a thousand thousands, which is a million.
+    const larger = COMPACT_STEPS[index - 1];
+    if (scaled >= 1000 && larger !== undefined) return formatCompact(Math.sign(amount) * larger[0], locale);
+    return `${digits.format(Math.sign(amount) * scaled)}${suffix}`;
+  }
+  return digits.format(amount);
 }
 
 export function formatCount(n: number, locale: string = DEFAULT_LOCALE): string {

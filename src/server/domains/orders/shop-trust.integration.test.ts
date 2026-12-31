@@ -34,7 +34,7 @@ describe.skipIf(!has(url))('the shop does not trust a typed email (database)', (
     schema = await import('@/server/db/drizzle/schema');
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Trust Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const itemTypeId = `it_${randomUUID().slice(0, 8)}`;

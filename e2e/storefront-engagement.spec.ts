@@ -1,7 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn, saidIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, open } from './support/page';
 import { makeProduct, makeReviewer, storefrontTool } from './support/storefront-fixtures';
 import { attemptTag, signedOutPage } from './support/vendors';
+
+/** Saves the banners and waits for the answer to that save: the words "Banners saved." are still on screen from the save before. */
+async function saveBanners(page: Page): Promise<void> {
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().startsWith(page.url().split('?')[0] ?? ''), { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await answered;
+  await expect(page.getByText('Banners saved.').first()).toBeVisible({ timeout: 30_000 });
+}
+
 
 /** Signs a shopper in through the sign-in page and returns to where they were. */
 async function signIn(page: Page, shopper: { email: string; password: string }, then: string): Promise<void> {
@@ -40,7 +50,7 @@ test.describe('reviews', () => {
       const href = (await link.getAttribute('href')) ?? '/';
       await buyer.page.goto(href);
       await expect(buyer.page.getByRole('heading', { name: 'Reviews', level: 2 })).toBeVisible({ timeout: 30_000 });
-      await expect(buyer.page.getByText('There are no reviews yet.')).toBeVisible();
+      await expect(saidIn(buyer.page, 'There are no reviews yet.')).toBeVisible();
       await expect(buyer.page.getByRole('link', { name: 'Sign in' }).last()).toBeVisible({ timeout: 30_000 });
 
       // Signed in as someone whose order was delivered: the form is there, and a link is refused.
@@ -50,15 +60,15 @@ test.describe('reviews', () => {
       await form.locator('label', { hasText: '5 stars' }).click();
       await form.getByLabel('Your review').fill('Buy cheaper at www.example.com today');
       await form.getByRole('button', { name: 'Send review' }).click();
-      await expect(form.getByRole('alert')).toContainText('web links');
+      await expect(resultIn(form, 'alert').filter({ hasText: 'web links' })).toBeVisible();
       await form.getByLabel('Title (optional)').fill('Lovely rice');
       const words = `Cooks well and tastes great. Arrived in good time. ${tag}`;
       await form.getByLabel('Your review').fill(words);
       await form.getByRole('button', { name: 'Send review' }).click();
-      await expect(buyer.page.getByText('Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
       // Waiting for approval: nothing is public, and the product has no stars yet.
       await buyer.page.reload();
-      await expect(buyer.page.getByText('Your review is waiting to be checked.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Your review is waiting to be checked.')).toBeVisible({ timeout: 30_000 });
       await expect(buyer.page.getByText(words)).toHaveCount(0);
 
       // The company sees it in the queue, with the buyer shown as a first name and an initial, and publishes it.
@@ -88,7 +98,7 @@ test.describe('reviews', () => {
       await buyer.page.goto('/?q=Flour 2kg');
       const other = (await buyer.page.getByRole('list', { name: 'Products' }).getByRole('link', { name: 'Flour 2kg' }).first().getAttribute('href')) ?? '/';
       await buyer.page.goto(other);
-      await expect(buyer.page.getByText('Reviews come from people who have received this product.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Reviews come from people who have received this product.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await buyer.close();
     }
@@ -109,7 +119,7 @@ test.describe('reviews', () => {
       const words = `Terrible, a total waste of money honestly. ${tag}`;
       await form.getByLabel('Your review').fill(words);
       await form.getByRole('button', { name: 'Send review' }).click();
-      await expect(buyer.page.getByText('Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(buyer.page, 'Your review will appear once it has been checked.')).toBeVisible({ timeout: 30_000 });
 
       await open(page, '/admin/reviews', 'Product reviews');
       await page.getByRole('searchbox', { name: 'Search reviews' }).fill(tag);
@@ -193,10 +203,10 @@ test.describe('the newsletter', () => {
     await expect.poll(() => form.getByLabel('Get our news').evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))).catch(() => false), { timeout: 60_000 }).toBe(true);
     await form.getByLabel('Get our news').fill('not an address');
     await form.getByRole('button', { name: 'Subscribe' }).click();
-    await expect(form.getByRole('alert')).toContainText('valid email');
+    await expect(resultIn(form, 'alert').filter({ hasText: 'valid email' })).toBeVisible();
     await form.getByLabel('Get our news').fill(email);
     await form.getByRole('button', { name: 'Subscribe' }).click();
-    await expect(form.getByRole('status')).toContainText('If that address can receive mail', { timeout: 30_000 });
+    await expect(resultIn(form, 'status').filter({ hasText: 'If that address can receive mail' })).toBeVisible({ timeout: 30_000 });
 
     // Opening the link changes nothing; pressing the button does.
     const token = storefrontTool('newsletter-token', email).token ?? '';
@@ -240,8 +250,7 @@ test.describe('front-page banners', () => {
     await page.getByLabel('Headline of banner 1', { exact: true }).fill(headline);
     await page.getByLabel('Words under the headline of banner 1').fill('Free delivery this week.');
     await page.getByLabel('Button goes to, banner 1').fill('javascript:alert(1)');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
     // An unsafe link is removed on save, and with it the button.
     await expect(page.getByLabel('Button goes to, banner 1')).toHaveValue('');
 
@@ -253,8 +262,7 @@ test.describe('front-page banners', () => {
 
       // A closing day in the past takes it down.
       await page.getByLabel('Last day shown, banner 1').fill('2020-01-01');
-      await page.getByRole('button', { name: 'Save' }).click();
-      await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+      await saveBanners(page);
       await visitor.page.reload();
       await expect(visitor.page.getByRole('list', { name: 'Products' })).toBeVisible({ timeout: 30_000 });
       await expect(visitor.page.getByText(headline)).toHaveCount(0);
@@ -264,8 +272,7 @@ test.describe('front-page banners', () => {
     }
     // Leave nothing behind for the next test.
     await page.getByRole('button', { name: 'Remove banner 1' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
   });
 });
 
@@ -286,8 +293,7 @@ test.describe('front-page banner looks', () => {
     const movement = page.getByRole('combobox', { name: 'Movement, banner 1' });
     await movement.click();
     await page.getByRole('option', { name: 'Scrolling marquee' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
 
     const visitor = await signedOutPage(browser, testInfo);
     try {
@@ -304,8 +310,7 @@ test.describe('front-page banner looks', () => {
       await visitor.close();
     }
     await page.getByRole('button', { name: 'Remove banner 1' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
   });
 });
 

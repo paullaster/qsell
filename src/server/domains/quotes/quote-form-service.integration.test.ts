@@ -36,7 +36,7 @@ describe.skipIf(url === '')('quote form choices (database)', () => {
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Form Co');
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     await db
       .insert(schema.currencies)

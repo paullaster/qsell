@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
 import { recordAssessmentAction, responseListAction, responseTotalsAction, sendSurveyAction } from '@/server/domains/crm/survey-actions';
@@ -40,7 +42,7 @@ const assessmentWords = (passed: boolean | null): string => {
   return passed ? 'The assessment was recorded: passed.' : 'The assessment was recorded: not passed.';
 };
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 function Feedback({ first }: { first: First }) {
   const date = useDate();
@@ -124,7 +126,7 @@ function Feedback({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <DataList label="Answers" rows={list.rows} rowKey={(r) => r.id} rowTestId="response-row" columns={columns} loading={list.phase === 'loading'} empty={inUse === 0 ? 'No answers yet. Send a survey or fill in an assessment.' : 'No answer matches that.'} onMore={list.cursor === null ? undefined : list.loadMore} moreBusy={list.phase === 'more'} rowTone={(r) => (r.passed === false ? 'attention' : undefined)} />
       {sending ? <SendDialog onClose={() => setSending(false)} onDone={(t) => { setSending(false); changed(t); }} /> : null}
       {assessing ? <AssessDialog assessments={first.data.assessments} onClose={() => setAssessing(false)} onDone={(t) => { setAssessing(false); changed(t); }} /> : null}
@@ -153,7 +155,7 @@ function SendDialog({ onClose, onDone }: { onClose: () => void; onDone: (text: s
   return (
     <Modal title="Send a survey" onClose={onClose} wide>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         {url === null ? (
           <form className="space-y-3" aria-label="Send a survey" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -165,11 +167,11 @@ function SendDialog({ onClose, onDone }: { onClose: () => void; onDone: (text: s
             <div className="flex flex-wrap gap-2"><button type="submit" className={primaryClass} disabled={busy || template === null || customer === null}>{busy ? 'Working…' : 'Send'}</button><button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button></div>
           </form>
         ) : (
-          <div role="status" className="space-y-2 text-sm">
+          <LiveRegion as="div" kind="status" className="space-y-2 text-sm">
             <p>Give the customer this link. It is not shown again.</p>
             <p className="break-all rounded-lg bg-surface-sunken p-2 font-mono text-xs">{url}</p>
             <button type="button" className={primaryClass} onClick={() => onDone('The link was made.')}>Done</button>
-          </div>
+          </LiveRegion>
         )}
       </div>
     </Modal>
@@ -196,7 +198,7 @@ function AssessDialog({ assessments, onClose, onDone }: { assessments: First['da
   return (
     <Modal title="Fill in an assessment" onClose={onClose} wide>
       <form className="space-y-4" aria-label="Assessment" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2">
           <ChoicePicker label="Assessment" source="crm-survey-templates" filters={{ kind: 'assessment' }} choice={template} onChoice={(c) => { setTemplate(c); setAnswers({}); }} placeholder="Choose" clearable={false} />
           <SegmentedChoice label="About" value={about} options={[{ value: 'customer', label: 'A customer' }, { value: 'lead', label: 'A lead' }]} onChange={(v) => { setAbout(v); setCustomer(null); }} />

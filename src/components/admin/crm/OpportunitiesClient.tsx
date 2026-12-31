@@ -1,8 +1,9 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, FilePlus2, Pencil, Plus, RotateCcw, Trash2, Trophy, XCircle } from 'lucide-react';
 import { assignOpportunitiesAction, createOpportunityAction, forecastAction, markLostAction, markWonAction, moveOpportunityAction, opportunityLinesAction, opportunityListAction, opportunityTotalsAction, raiseQuoteAction, reopenOpportunityAction, updateOpportunityAction } from '@/server/domains/crm/opportunity-actions';
 import type { ForecastRow, OppRow, OppTotals } from '@/server/domains/crm/opportunities';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -11,6 +12,7 @@ import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { useDate } from '@/components/business-time';
 import { EMPTY_OPP_FILTER, OPP_SORTS, OPP_STATUSES, oppFiltersInUse, type OppFilter, type OppSort } from '@/lib/crm-opportunities';
 import { ActivityDialog } from './ActivityDialog';
@@ -24,8 +26,8 @@ export function OpportunitiesClient({ firstPage }: { firstPage: ReturnType<typeo
   return <Deals first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const VIEWS: { id: string; label: string; set: Partial<OppFilter> }[] = [
   { id: 'open', label: 'Open', set: {} },
   { id: 'mine', label: 'Mine', set: { owner: 'me' } },
@@ -112,21 +114,33 @@ function Deals({ first }: { first: First }) {
     if (r.status === 'won') return null;
     if (r.status === 'lost') {
       return (
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-normal text-fg-muted">{r.lossReason}</span>
-          {can.close ? <button type="button" className={buttonClass} onClick={() => void step(reopenOpportunityAction({ id: r.id }), `${r.name} is open again.`)}>Reopen</button> : null}
+          {can.close ? (
+            <RowActions
+              subject={r.name}
+              actions={[{ id: 'reopen', label: 'Reopen', icon: RotateCcw, pinned: true, onSelect: () => void step(reopenOpportunityAction({ id: r.id }), `${r.name} is open again.`) }]}
+            />
+          ) : null}
         </span>
       );
     }
     return (
-      <span className="flex flex-wrap gap-1.5">
-        {can.update ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-        {can.update ? <button type="button" className={buttonClass} onClick={() => setMoving(r)}>Move</button> : null}
-        <button type="button" className={buttonClass} onClick={() => setFollowing(r)}>Follow up</button>
-        {can.update && can.quote && r.quoteNumber === null && r.lines > 0 ? <button type="button" className={buttonClass} onClick={() => void step(raiseQuoteAction({ id: r.id }), 'The quote was raised.')}>Raise a quote</button> : null}
-        {can.close && r.quoteConverted ? <button type="button" className={primaryClass} onClick={() => void step(markWonAction({ id: r.id }), `${r.name} is won.`)}>Mark won</button> : null}
-        {can.close ? <button type="button" className={buttonClass} onClick={() => setLosing(r)}>Mark lost</button> : null}
-      </span>
+      <RowActions
+        subject={r.name}
+        actions={[
+          ...(can.update ? [{ id: 'move', label: 'Move', icon: ArrowRightLeft, pinned: true, onSelect: () => setMoving(r) }] : []),
+          { id: 'follow', label: 'Follow up', icon: CalendarClock, pinned: true, onSelect: () => setFollowing(r) },
+          ...(can.close && r.quoteConverted
+            ? [{ id: 'won', label: 'Mark won', icon: Trophy, pinned: true, primary: true, onSelect: () => void step(markWonAction({ id: r.id }), `${r.name} is won.`) }]
+            : []),
+          ...(can.update ? [{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditing(r) }] : []),
+          ...(can.update && can.quote && r.quoteNumber === null && r.lines > 0
+            ? [{ id: 'quote', label: 'Raise a quote', icon: FilePlus2, onSelect: () => void step(raiseQuoteAction({ id: r.id }), 'The quote was raised.') }]
+            : []),
+          ...(can.close ? [{ id: 'lost', label: 'Mark lost', icon: XCircle, danger: true, onSelect: () => setLosing(r) }] : []),
+        ]}
+      />
     );
   };
 
@@ -174,7 +188,7 @@ function Deals({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[22%]',
+      width: 'w-[16%]',
       card: 'detail',
       cell: (r) => <DealActions r={r} />,
     },
@@ -247,7 +261,7 @@ function Deals({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <BulkBar count={live.size} noun="deal" error={null} result={null} onClear={() => setTicked(new Set())}>
         {can.update ? (
           <>
@@ -294,7 +308,7 @@ function DealForm({ deal, sources, onClose, onSaved }: { deal: OppRow | null; so
   const [pipeline, setPipeline] = useState<Choice | null>(null);
   const [value, setValue] = useState(deal?.expectedValue == null ? '' : String(deal.expectedValue));
   const [close, setClose] = useState(deal?.expectedClose ?? '');
-  const [source, setSource] = useState<Choice | null>(null);
+  const [source, setSource] = useState<Choice | null>(deal?.sourceId == null ? null : { id: deal.sourceId, label: deal.sourceName ?? '' });
   const [competitor, setCompetitor] = useState(deal?.competitor ?? '');
   const [notes, setNotes] = useState(deal?.notes ?? '');
   const [take, setTake] = useState(false);
@@ -329,7 +343,7 @@ function DealForm({ deal, sources, onClose, onSaved }: { deal: OppRow | null; so
   return (
     <Modal title={deal === null ? 'Open a deal' : `Edit ${deal.name}`} onClose={onClose} extraWide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {deal === null ? <ChoicePicker label="Customer" source="trade-customers" choice={customer} onChoice={setCustomer} placeholder="Find the customer" clearable={false} /> : <Field id={`${uid}-cust`} label="Customer"><p id={`${uid}-cust`} className="min-h-10 py-2 text-sm">{deal.customerName}</p></Field>}
           <Field id={`${uid}-name`} label="Deal name"><input id={`${uid}-name`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={160} autoComplete="off" /></Field>
@@ -374,7 +388,7 @@ function MoveDialog({ deal, onClose, onDone }: { deal: OppRow; onClose: () => vo
   return (
     <Modal title={`Move ${deal.name}`} onClose={onClose}>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <p className="text-sm text-fg-muted">Now in {deal.stageName}.</p>
         <ChoicePicker label="Move to" source="crm-stages" filters={{ pipeline: deal.pipelineId }} choice={stage} onChoice={setStage} placeholder="Choose a step" clearable={false} />
         <div className="flex flex-wrap gap-2">
@@ -395,7 +409,7 @@ function LostDialog({ deal, onClose, onDone }: { deal: OppRow; onClose: () => vo
   return (
     <Modal title={`${deal.name} was lost`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(markLostAction({ id: deal.id, reasonId: reason?.id ?? '', note })); setBusy(false); if (r.ok) onDone(`${deal.name} is marked lost.`); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <ChoicePicker label="Why" source="crm-loss-reasons" choice={reason} onChoice={setReason} placeholder="Choose the reason" clearable={false} />
         <Field id={`${uid}-note`} label="Anything to add"><input id={`${uid}-note`} className={fieldClass} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} autoComplete="off" /></Field>
         <div className="flex flex-wrap gap-2">

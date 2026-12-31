@@ -1,6 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import type { ReactNode } from 'react';
+import { Tell } from '@/components/feedback/Tell';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 
 export const fieldClass =
@@ -40,39 +42,26 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: R
 
 export type Notice = { kind: 'ok' | 'error'; text: string } | null;
 
-/** One live region for results, so screen readers hear every change. */
+/** A screen's result, told through the feedback system (section 31 of the project rules). A problem is withdrawn when the screen clears it. */
 export function Message({ notice }: { notice: Notice }) {
-  return (
-    <div aria-live="polite" className="min-h-5">
-      {notice ? (
-        <p
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          className={`text-sm ${notice.kind === 'error' ? 'text-red-700' : 'text-emerald-700'}`}
-        >
-          {notice.text}
-        </p>
-      ) : null}
-    </div>
-  );
+  return notice === null ? null : <Tell kind={notice.kind === 'error' ? 'error' : 'success'} title={notice.text} />;
 }
 
 /** What shows while a screen's data is on its way, so the page is never blank. */
 export function PageSkeleton({ label }: { label: string }) {
   return (
-    <div role="status" aria-live="polite" aria-busy="true" className="space-y-3">
+    <LiveRegion as="div" kind="status" aria-live="polite" aria-busy="true" className="space-y-3">
       <span className="sr-only">Loading {label}…</span>
       <div className="h-7 w-48 animate-pulse rounded bg-surface-sunken" />
       <div className="h-24 animate-pulse rounded-xl bg-surface-sunken" />
       <div className="h-24 animate-pulse rounded-xl bg-surface-sunken" />
-    </div>
+    </LiveRegion>
   );
 }
 
 export function LoadFailed({ error }: { error: string }) {
   return (
-    <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">
-      {error}
-    </p>
+    <Tell kind="error" title={error} />
   );
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { BackButton } from '../kit/BackButton';
 import { DEMO_METHODS, DEMO_PRODUCTS, demoBranchMonths, demoDays } from '@/lib/reports/demo-data';
 import { formatLocalDate } from '@/lib/reports/format';
@@ -14,13 +15,13 @@ import { DataTable } from '../kit/DataTable';
 import { Delta, HeroStrip, Kpi } from '../kit/Hero';
 import { EmptyPanel, FailedPanel, Panel, PanelSkeleton } from '../kit/Panel';
 
-const KES = { kind: 'money', currency: 'KES' } as const;
-
 /**
  * Every part of the report kit with a believable year of data, in one place: the page designers and reviewers use to judge a
  * change, and the one the screenshot tests photograph. Nothing here reads the database; the data is fixed.
  */
 export function StyleGuide() {
+  const companyCurrency = useCompanyCurrency() ?? '';
+  const unit = { kind: 'money', currency: companyCurrency } as const;
   const days = demoDays('2026-02-10', 30);
   const previous = demoDays('2025-02-10', 30, 3);
   const { months, byBranch } = demoBranchMonths();
@@ -43,8 +44,8 @@ export function StyleGuide() {
       <HeroStrip label="Headline figures">
         <Kpi
           label="Sales"
-          value="KES 3.4M"
-          fullValue={`KES ${total.toLocaleString('en-KE')}`}
+          value={`${companyCurrency} 3.4M`}
+          fullValue={`${companyCurrency} ${total.toLocaleString('en')}`}
           hero
           trend={sales}
         >
@@ -52,12 +53,12 @@ export function StyleGuide() {
         </Kpi>
         <Kpi
           label="Orders"
-          value={days.reduce((a, d) => a + d.orders, 0).toLocaleString('en-KE')}
+          value={days.reduce((a, d) => a + d.orders, 0).toLocaleString('en')}
           trend={days.map((d) => d.orders)}
         >
           <Delta current={1840} previous={1990} basis="last month" />
         </Kpi>
-        <Kpi label="Overdue to us" value="KES 412,300" note="From 38 customers">
+        <Kpi label="Overdue to us" value={`${companyCurrency} 412,300`} note="From 38 customers">
           <Delta current={412300} previous={350100} basis="last month" upIsGood={false} />
         </Kpi>
         <Kpi label="Margin" value="27.4%" note="On 92% of sales with a known cost">
@@ -81,7 +82,7 @@ export function StyleGuide() {
               dashed: true,
             },
           ]}
-          unit={KES}
+          unit={unit}
           ariaLabel="Sales per day"
         />
       </Panel>
@@ -99,7 +100,7 @@ export function StyleGuide() {
               label: b.label,
               values: b.values.slice(0, 6),
             }))}
-            unit={KES}
+            unit={unit}
             ariaLabel="Sales by branch and month"
             categoryLabel="Month"
           />
@@ -117,7 +118,7 @@ export function StyleGuide() {
               label: b.label,
               values: b.values.slice(0, 6),
             }))}
-            unit={KES}
+            unit={unit}
             ariaLabel="Stacked sales by branch"
             categoryLabel="Month"
           />
@@ -130,7 +131,7 @@ export function StyleGuide() {
           title="Best selling products"
           definition="Ranked by sales value, with the change against the comparison period."
         >
-          <RankedBars items={DEMO_PRODUCTS} unit={KES} ariaLabel="Best selling products" />
+          <RankedBars items={DEMO_PRODUCTS} unit={unit} ariaLabel="Best selling products" />
         </Panel>
         <Panel
           id="sg-donut"
@@ -139,7 +140,7 @@ export function StyleGuide() {
         >
           <Donut
             items={DEMO_METHODS}
-            unit={KES}
+            unit={unit}
             centerLabel="collected"
             ariaLabel="Money collected by method"
           />
@@ -153,10 +154,10 @@ export function StyleGuide() {
           definition="Actual against target on one bar. The state is also written in words."
         >
           <div className="space-y-4">
-            <Bullet label="Nairobi CBD" actual={1_820_000} target={1_900_000} unit={KES} />
-            <Bullet label="Westlands" actual={1_210_000} target={1_400_000} unit={KES} />
-            <Bullet label="Mombasa" actual={640_000} target={1_100_000} unit={KES} />
-            <Bullet label="Kisumu" actual={310_000} target={null} unit={KES} />
+            <Bullet label="Nairobi CBD" actual={1_820_000} target={1_900_000} unit={unit} />
+            <Bullet label="Westlands" actual={1_210_000} target={1_400_000} unit={unit} />
+            <Bullet label="Mombasa" actual={640_000} target={1_100_000} unit={unit} />
+            <Bullet label="Kisumu" actual={310_000} target={null} unit={unit} />
           </div>
         </Panel>
         <Panel

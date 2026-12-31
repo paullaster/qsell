@@ -34,7 +34,7 @@ const cells = (line: string): string[] => {
   return parts.map((c) => c.trim().replace(/^"(.*)"$/, '$1').trim());
 };
 
-export function parseLineRows(text: string): { rows: ImportRow[]; problems: ImportProblem[]; cut: boolean } {
+export function parseLineRows(text: string, options: { blankQuantity?: string } = {}): { rows: ImportRow[]; problems: ImportProblem[]; cut: boolean } {
   const rows: ImportRow[] = [];
   const problems: ImportProblem[] = [];
   const lines = text.split(/\r?\n/);
@@ -49,9 +49,9 @@ export function parseLineRows(text: string): { rows: ImportRow[]; problems: Impo
       cut = true;
       break;
     }
-    const q = quantity === '' ? '1' : quantity.replace(/,/g, '');
+    const q = quantity === '' ? (options.blankQuantity ?? '1') : quantity.replace(/,/g, '');
     if (code === '') problems.push({ row: i + 1, text: line, message: 'There is no item code on this row.' });
-    else if (!QTY.test(q) || Number(q) <= 0) problems.push({ row: i + 1, text: line, message: 'The quantity must be a number above zero, like 12 or 2.5.' });
+    else if (q !== '' && (!QTY.test(q) || Number(q) <= 0)) problems.push({ row: i + 1, text: line, message: 'The quantity must be a number above zero, like 12 or 2.5.' });
     else if (price !== '' && !MONEY.test(price.replace(/,/g, ''))) problems.push({ row: i + 1, text: line, message: 'The price must be an amount, like 250 or 99.50, or left empty.' });
     else rows.push({ row: i + 1, code, quantity: q, price: price.replace(/,/g, ''), unit });
   }

@@ -108,7 +108,7 @@ describe.skipIf(!has(url))('sales lines that name a batch (database)', () => {
     await c.stockLocations.ensureDefault(companyId);
     itemType = `it_sb_${randomUUID().slice(0, 6)}`;
     await db.insert(schema.itemTypes).values({ id: itemType, code: Math.floor(Math.random() * 1e9), name: itemType });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const [user] = await db.insert(schema.users).values({ email: `staff-${randomUUID().slice(0, 8)}@sb.test`, passwordHash: 'x', name: 'Order Taker', role: 'manager' }).returning();
     staffId = user?.id ?? '';
     await c.stockSettings.setLedgerMode(companyId, true, { requireCleanShadow: false });

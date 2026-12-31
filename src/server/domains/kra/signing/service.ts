@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { ETIMS_CURRENCY } from '@/server/domains/kra/etims-currency';
 import { OrderStages } from '@/server/domains/orders/stages';
 import { stageForDeliveryInvoice, stageForKra } from '@/lib/order-stages';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
@@ -529,7 +530,7 @@ export class DocumentSigningService {
           mode: last.mode,
           traderInvoiceNo: p.traderInvoiceNo,
           transmissionId: last.transmissionId,
-          currency: p.currency ?? 'KES',
+          currency: p.currency ?? ETIMS_CURRENCY,
           lines: p.lines,
         };
       }
@@ -672,9 +673,9 @@ export class DocumentSigningService {
     }
     try {
       const invoice = await doc.buildInvoice();
-      if (invoice.currency !== 'KES') {
+      if (invoice.currency !== ETIMS_CURRENCY) {
         throw new Error(
-          `Invoices in ${invoice.currency} cannot be signed yet: eTIMS needs an exchange rate to KES.`,
+          `Invoices in ${invoice.currency} cannot be signed yet: eTIMS needs an exchange rate to ${ETIMS_CURRENCY}.`,
         );
       }
       const itemCodes = await this.items.requireItemCodesForInvoice({

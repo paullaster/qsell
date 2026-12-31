@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { myReturnFormAction, requestReturnAction, withdrawReturnRequestAction, type AccountResult } from '@/server/domains/customers/actions';
 import { CUSTOMER_RETURN_REASONS, REQUEST_STATUS_WORDS } from '@/lib/returns/return-request';
@@ -59,7 +60,7 @@ export function ReturnRequestPanel({ orderId }: { orderId: string }) {
   return (
     <section aria-label="Sending goods back" className="space-y-3 rounded-xl border border-line bg-surface-raised p-4 sm:p-5">
       <h2 className="text-lg font-semibold text-fg-strong">Sending goods back</h2>
-      {message === null ? null : <p role={message.kind === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm ${message.kind === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-700' : 'border-emerald-500/30 bg-emerald-500/10 text-fg'}`}>{message.text}</p>}
+      {message === null ? null : <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} />}
       {form.requests.length === 0 ? null : (
         <ul className="space-y-2" aria-label="Your requests">
           {form.requests.map((r) => (

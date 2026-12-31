@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useState } from 'react';
 import { issuePartInvoiceAction, orderBillingViewAction, partInvoicePdfAction, previewPartInvoiceAction } from '@/server/domains/selling/partial-billing-actions';
 import type { OrderBillingView } from '@/server/domains/selling/partial-billing-service';
@@ -7,7 +8,7 @@ import type { PlannedBilling } from '@/server/domains/selling/domain/partial-bil
 import { Chip, buttonClass, cardClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 
-const money = (currency: string, amount: number): string => `${currency} ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (currency: string, amount: number): string => `${currency} ${amount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Invoicing part of an order: what is ordered, invoiced and left on each line, the part invoices already made, and (when the company
@@ -15,7 +16,7 @@ const money = (currency: string, amount: number): string => `${currency} ${amoun
  */
 function PreviewLine({ shown, currency }: { shown: { plan: PlannedBilling | null; error: string | null } | null; currency: string }) {
   if (shown === null) return null;
-  if (shown.plan === null) return <p role="alert" className="text-sm text-amber-700" data-testid="part-preview-problem">{shown.error}</p>;
+  if (shown.plan === null) return <Tell kind="warning" title={shown.error} testId="part-preview-problem" />;
   const extra = shown.plan.remainderCents > 0 ? ` (including ${money(currency, shown.plan.remainderCents / 100)} for delivery and the rest of the order)` : '';
   return <p className="text-sm font-semibold text-fg-strong" data-testid="part-preview">This invoice: {money(currency, shown.plan.totalCents / 100)}{extra}{shown.plan.finishesOrder ? ' · finishes the order' : ''}</p>;
 }
@@ -84,8 +85,8 @@ export function PartInvoicePanel({ orderId, currency, onIssued, initialView = nu
     URL.revokeObjectURL(url);
   };
 
-  if (loadError !== null) return <p role="alert" className="text-sm text-red-700">{loadError}</p>;
-  if (view === null) return <p role="status" className="text-sm text-fg-muted">Loading the order…</p>;
+  if (loadError !== null) return <Tell kind="error" title={loadError} />;
+  if (view === null) return <p className="text-sm text-fg-muted" aria-busy="true">Loading the order…</p>;
   // Where the company has not switched invoicing in parts on, the order screen says nothing about it.
   if (!view.enabled && view.invoices.length === 0) return null;
   if (!view.canPart && !view.canRest && view.invoices.length === 0) {
@@ -134,7 +135,7 @@ export function PartInvoicePanel({ orderId, currency, onIssued, initialView = nu
             </div>
           </div>
           <PreviewLine shown={shown} currency={currency} />
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="part-problem">{problem}</p>}
+          {problem === null ? null : <Tell kind="error" title={problem} testId="part-problem" />}
           <div className="flex flex-wrap gap-2">
             {view.canPart ? <button type="button" className={primaryClass} disabled={busy || asks.length === 0 || shown?.plan === null || shown === null} onClick={() => void issue(false)}>{busy ? 'Working…' : 'Invoice these quantities'}</button> : null}
             {view.canRest ? <button type="button" className={buttonClass} disabled={busy} onClick={() => void issue(true)}>Invoice what is left</button> : null}

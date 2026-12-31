@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import Link from 'next/link';
 import { quantityStep } from '@/lib/unit-rules';
 import { isInventoryManaged } from '@/lib/inventory-kind';
@@ -34,6 +35,8 @@ interface AdminInventoryProps {
 }
 
 export function AdminInventory({ productsPromise, onRefresh }: AdminInventoryProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
+  const currencyNote = useCurrencyNote();
   const products = use(productsPromise).filter(isInventoryManaged);
 
   const [activeTab, setActiveTab] = useState<
@@ -372,7 +375,7 @@ export function AdminInventory({ productsPromise, onRefresh }: AdminInventoryPro
                     <th className="px-4 py-3 text-center">Available Stock</th>
                     <th className="px-4 py-3 text-center">Safety Threshold</th>
                     <th className="px-4 py-3 text-center">Suggested PO Qty</th>
-                    <th className="px-4 py-3 text-right">Est. Cost (KES)</th>
+                    <th className="px-4 py-3 text-right">Est. Cost{currencyNote}</th>
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -407,7 +410,7 @@ export function AdminInventory({ productsPromise, onRefresh }: AdminInventoryPro
                             +{suggestedQty} units
                           </td>
                           <td className="px-4 py-3.5 text-right font-mono text-fg-strong">
-                            KES {totalCostEst.toLocaleString()}
+                            {companyCurrency} {totalCostEst.toLocaleString()}
                           </td>
                           <td className="px-4 py-3.5 text-right">
                             <Link

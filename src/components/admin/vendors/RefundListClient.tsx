@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
@@ -76,7 +77,7 @@ function NewRefund({ onDone }: { onDone: (id: string) => void }) {
     <form className={`${cardClass} space-y-3`} aria-label="New refund" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <Message notice={notice} />
       <ChoicePicker label="Vendor" source="vendors" createHref="/admin/vendors/new" createdKind="vendor" createLabel="Add a vendor" listHref="/admin/vendors/browse" listLabel="View all vendors" choice={vendor} onChoice={(c) => void chooseVendor(c)} placeholder="Search by name or number" />
-      {credits !== null && credits.length === 0 ? <p className="text-sm text-fg-muted" role="status">This vendor has nothing that can be refunded.</p> : null}
+      {credits !== null && credits.length === 0 ? <LiveRegion as="p" className="text-sm text-fg-muted" kind="status">This vendor has nothing that can be refunded.</LiveRegion> : null}
       {credits !== null && credits.length > 0 ? (
         <fieldset className="space-y-2">
           <legend className="text-xs font-semibold text-fg">What is being paid back</legend>

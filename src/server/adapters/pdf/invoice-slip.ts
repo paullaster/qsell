@@ -2,7 +2,7 @@ import { labelled, orElse, usable } from '@/lib/values';
 import type { InvoicePayload } from '@/server/ports/communications';
 import type { SlipModel } from './pdfkit-slip.adapter';
 
-const figure = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const figure = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (n: number, currency: string): string => `${currency} ${figure(n)}`;
 
 const TITLES: Record<InvoicePayload['documentType'], string> = {

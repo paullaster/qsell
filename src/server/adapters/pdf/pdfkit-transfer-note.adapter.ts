@@ -136,7 +136,7 @@ export function renderTransferNotePdf(note: TransferNoteDocument, options: Print
         y += rowH;
       }
       doc.moveTo(M, y).lineTo(M + CW, y).strokeColor(LINE).lineWidth(0.5).stroke();
-      doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(`${note.lines.length.toLocaleString('en-KE')} ${note.lines.length === 1 ? 'product' : 'products'}`, M, y + 6, { width: CW - 8, align: 'right', lineBreak: false });
+      doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(`${note.lines.length.toLocaleString('en')} ${note.lines.length === 1 ? 'product' : 'products'}`, M, y + 6, { width: CW - 8, align: 'right', lineBreak: false });
       y += 34;
 
       if (y + 100 > H - 40) {

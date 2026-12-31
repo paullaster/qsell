@@ -11,7 +11,7 @@ export interface RepLimits {
 
 export const NO_LIMITS: RepLimits = { maxDiscountPercent: 0, maxCreditPerDay: 0, mayOverridePrice: false, maySellOnCredit: false };
 
-const kes = (n: number): string => `KES ${(Math.round(n * 100) / 100).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const kes = (n: number): string => (Math.round(n * 100) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function discountProblem(limits: Pick<RepLimits, 'maxDiscountPercent'>, percent: number): string | null {
   if (!Number.isFinite(percent) || percent < 0) return 'A discount cannot be less than nothing.';

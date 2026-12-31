@@ -28,7 +28,7 @@ describe('deciding a van count', () => {
     expect(small).toMatchObject({ shortValue: 100, needsApproval: false, bearer: 'charge_rep' });
     const big = decide([{ productId: 'a', expected: 10, counted: 0, unitCost: 150 }], rule);
     expect(big).toMatchObject({ shortValue: 1500, needsApproval: true });
-    expect(decisionWords(big)).toBe('The van is short by KES 1500.00 at cost. A second person must decide this.');
+    expect(decisionWords(big)).toBe('The van is short by 1500.00 at cost. A second person must decide this.');
   });
   it('asks about every shortage when the limit is 0, and never about an overage alone', () => {
     expect(decide([{ productId: 'a', expected: 10, counted: 9, unitCost: 1 }], { ...rule, shortageApprovalAbove: 0 }).needsApproval).toBe(true);
@@ -38,6 +38,6 @@ describe('deciding a van count', () => {
   it('follows the company rule for who bears a shortage, and nets nothing off between products', () => {
     const d = decide([{ productId: 'a', expected: 10, counted: 9, unitCost: 100 }, { productId: 'b', expected: 1, counted: 3, unitCost: 100 }], { shortage: 'write_off', shortageApprovalAbove: 50 });
     expect(d).toMatchObject({ shortValue: 100, overValue: 200, needsApproval: true, bearer: 'write_off' });
-    expect(decisionWords(d)).toBe('The van is short by KES 100.00 and over by KES 200.00 at cost. A second person must decide this.');
+    expect(decisionWords(d)).toBe('The van is short by 100.00 and over by 200.00 at cost. A second person must decide this.');
   });
 });

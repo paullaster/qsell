@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -84,12 +85,7 @@ export function ForgotPasswordForm() {
         className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg-strong"
       />
       {error !== null ? (
-        <p
-          className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
-          role="alert"
-        >
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
       <button
         type="submit"

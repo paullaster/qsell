@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { invoiceRegisterAction, invoiceRegisterTotalsAction, pickUpInvoicesAction } from '@/server/domains/vendors/invoice-actions';
@@ -21,9 +23,9 @@ export function InvoiceQueueClient({ firstPage }: { firstPage: ReturnType<typeof
   return first.ok ? <Register first={first} /> : <LoadFailed error={first.error} />;
 }
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
-const day = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
+const day = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** The views people ask for most, each one tap away. */
 const VIEWS: { id: string; label: string; set: Partial<InvoiceFilter>; needs?: 'create' }[] = [
@@ -165,10 +167,10 @@ function Register({ first }: { first: First }) {
   ];
 
   const bulkResult = bulk.done === null ? undefined : (
-    <div role="status" className="text-sm">
+    <LiveRegion as="div" kind="status" className="text-sm">
       <p className="font-semibold text-fg-strong">{bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'invoice' : 'invoices'} {bulk.done.words}.</p>
       {bulk.done.results.some((x) => !x.ok) ? <ul className="mt-1 space-y-0.5 text-xs text-red-700">{bulk.done.results.filter((x) => !x.ok).map((x) => <li key={x.id}>{x.number}: {x.error}</li>)}</ul> : null}
-    </div>
+    </LiveRegion>
   );
 
   return (
@@ -198,7 +200,7 @@ function Register({ first }: { first: First }) {
           { key: 'past', title: 'Past due', ...(totals !== null && totals.pastDue > 0 ? { tone: 'attention' as const } : {}), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.pastDue)}</span> },
         ]}
       />
-      {totalsFailed ? <p role="alert" className="text-sm text-red-700">The figures above could not be worked out. The list below is not affected.</p> : null}
+      {totalsFailed ? <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." /> : null}
 
       <QuickViews views={views} active={activeView} onPick={(id) => { const v = views.find((x) => x.id === id); if (v !== undefined) reset(v.set); }} />
 
@@ -234,7 +236,7 @@ function Register({ first }: { first: First }) {
         }
       />
 
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
 
       {first.data.can.process ? (
         <BulkBar count={live.size} noun="invoice" error={bulk.error} result={bulkResult} onClear={() => setTicked(new Set())}>

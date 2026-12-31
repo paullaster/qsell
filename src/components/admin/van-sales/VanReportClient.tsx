@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { vanReportAction, vanReportCsvAction } from '@/server/domains/van-sales/actions';
 import type { VanReport } from '@/server/domains/van-sales/report';
@@ -8,7 +10,7 @@ import { GROUP_WORDS, REPORT_GROUPS, type ReportGroup, type ReportRow } from '@/
 
 type Loaded = Awaited<ReturnType<typeof vanReportAction>>;
 
-const kes = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kes = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (n: number | null): string => (n === null ? 'none' : `${String(n)}%`);
 const money = (n: number | null): string => (n === null ? 'none' : kes(n));
 
@@ -59,7 +61,7 @@ function Body({ first }: { first: VanReport }) {
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy}>{busy ? 'Working…' : 'Show'}</button>
       </form>
       <Message notice={notice} />
-      {report.truncated ? <p role="status" className="text-sm text-amber-700">The period has more days than one report holds, so the latest are left out. Choose a shorter period.</p> : null}
+      {report.truncated ? <LiveRegion as="p" kind="status" className="text-sm text-amber-700">The period has more days than one report holds, so the latest are left out. Choose a shorter period.</LiveRegion> : null}
       {report.rows.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface-raised p-6 text-center text-sm text-fg-muted" data-testid="report-empty">No van went out in this period.</p>
       ) : (
@@ -77,13 +79,14 @@ function Body({ first }: { first: VanReport }) {
 }
 
 function Cards({ report }: { report: VanReport }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const all = report.totals === null ? report.rows : [...report.rows, { ...report.totals, label: 'Total' }];
   return (
     <ul className="space-y-3 md:hidden" aria-label="Report rows">
       {all.map((r) => (
         <li key={r.key + r.label} className={`${cardClass} space-y-2`} data-testid="report-card">
           <p className="text-base font-bold text-fg-strong">{r.label}</p>
-          <p className="text-2xl font-bold text-fg-strong">KES {kes(r.totalValue)}</p>
+          <p className="text-2xl font-bold text-fg-strong">{companyCurrency} {kes(r.totalValue)}</p>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
             <Stat label="Days" value={String(r.days)} />
             <Stat label="Strike rate" value={pct(r.strikeRate)} />

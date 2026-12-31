@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
+import { inMenu } from './support/row-actions';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { crmCustomer } from './support/crm-fixture';
@@ -18,7 +20,7 @@ test.describe('CRM deals', () => {
     await clickUntilVisible(page.getByRole('button', { name: 'Open a deal' }), page.getByRole('dialog', { name: 'Open a deal' }));
     const dialog = page.getByRole('dialog', { name: 'Open a deal' });
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByRole('alert')).toContainText(/Choose the customer/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /Choose the customer/ })).toBeVisible({ timeout: 30_000 });
     await pick(page, dialog.getByRole('combobox', { name: 'Customer' }), shop.name, shop.name);
     await dialog.getByLabel('Deal name').fill(`Supply ${tag}`);
     await dialog.getByLabel('Expected value').fill('25000');
@@ -36,19 +38,19 @@ test.describe('CRM deals', () => {
     await expect(row).toContainText('New');
     await expect(page.getByRole('region', { name: 'Forecast by month' })).toContainText('2099-06');
 
-    await row.getByRole('button', { name: 'Move' }).click();
+    await row.getByRole('button', { name: /^Move:/ }).click();
     const move = page.getByRole('dialog', { name: `Move Supply ${tag}` });
     await pick(page, move.getByRole('combobox', { name: 'Move to' }), 'Quoted', 'Quoted');
     await move.getByRole('button', { name: 'Move' }).click();
     await expect(page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first()).toContainText('Quoted', { timeout: 30_000 });
 
     // Without an order a deal cannot be marked won: the button is not offered.
-    await expect(page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first().getByRole('button', { name: 'Mark won' })).toHaveCount(0);
+    await expect(page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first().getByRole('button', { name: /^Mark won/ })).toHaveCount(0);
 
-    await page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first().getByRole('button', { name: 'Mark lost' }).click();
+    await inMenu(page, page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first(), 'Mark lost');
     const lost = page.getByRole('dialog', { name: `Supply ${tag} was lost` });
     await lost.getByRole('button', { name: 'Mark lost' }).click();
-    await expect(lost.getByRole('alert')).toContainText(/Choose why|reason/, { timeout: 30_000 });
+    await expect(resultIn(lost, 'alert').filter({ hasText: /Choose why|reason/ })).toBeVisible({ timeout: 30_000 });
     await pick(page, lost.getByRole('combobox', { name: 'Why' }), 'Price', /Price too high/);
     await lost.getByRole('button', { name: 'Mark lost' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'is marked lost' })).toBeVisible({ timeout: 30_000 });
@@ -56,7 +58,7 @@ test.describe('CRM deals', () => {
     await page.getByRole('button', { name: 'Lost', exact: true }).click();
     const gone = page.getByTestId('deal-row').filter({ hasText: `Supply ${tag}` }).first();
     await expect(gone).toContainText('Price too high', { timeout: 30_000 });
-    await gone.getByRole('button', { name: 'Reopen' }).click();
+    await gone.getByRole('button', { name: /^Reopen/ }).click();
     await expect(page.getByRole('status').filter({ hasText: 'is open again' })).toBeVisible({ timeout: 30_000 });
     await noInnerHorizontalScroll(page);
   });

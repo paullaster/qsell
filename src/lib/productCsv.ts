@@ -88,7 +88,7 @@ export const PRODUCT_CSV_COLUMNS = [
   },
   {
     header: 'Price',
-    aliases: ['Price_KES', 'Selling_Price'],
+    aliases: ['Selling_Price'],
     kind: 'money',
     required: false,
     help: 'Selling price in the base currency. Required (above 0) for sellable item types.',
@@ -103,7 +103,7 @@ export const PRODUCT_CSV_COLUMNS = [
   },
   {
     header: 'Cost_Price',
-    aliases: ['Cost_KES', 'Cost', 'Cost_Of_Goods'],
+    aliases: ['Cost', 'Cost_Of_Goods'],
     kind: 'money',
     required: true,
     help: 'Unit cost of goods, 0 or more.',

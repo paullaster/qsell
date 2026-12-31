@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import React, { use, useState } from 'react';
 import { Tags, Plus, Search, Edit2, Check, X, Package, Star } from 'lucide-react';
 import { type ItemType, type Product } from '@/types/index';
@@ -194,11 +196,7 @@ export function AdminItemTypes({
         </button>
       </div>
 
-      {pageError === null ? null : (
-        <p role="alert" className="rounded-lg border border-red-800 bg-red-50/50 px-3 py-2 text-xs text-red-800">
-          {pageError}
-        </p>
-      )}
+      <Tell kind="error" title={pageError} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -398,7 +396,7 @@ export function AdminItemTypes({
             </div>
 
             {pendingChange === null ? null : (
-              <div role="status" className="space-y-2 rounded-lg border border-amber-700/50 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <LiveRegion as="div" kind="status" className="space-y-2 rounded-lg border border-amber-700/50 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <p className="font-semibold">
                   {pendingChange.effect === 'stop' ? 'Stop selling this classification?' : 'Start selling this classification?'}
                 </p>
@@ -420,7 +418,7 @@ export function AdminItemTypes({
                     Go back
                   </button>
                 </div>
-              </div>
+              </LiveRegion>
             )}
 
             <div className="flex justify-end gap-2 pt-2">

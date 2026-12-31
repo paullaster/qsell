@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
@@ -178,39 +180,37 @@ export function PaymentRecovery({ mode, orderNumber }: { mode: RecoveryMode; ord
   if (paid) {
     return (
       <section aria-label="Payment received" className="rounded-xl border border-green-500/40 bg-green-500/10 p-4 sm:p-5">
-        <p role="status" className="flex items-start gap-2 text-sm font-semibold text-fg-strong">
+        <LiveRegion as="p" kind="status" className="flex items-start gap-2 text-sm font-semibold text-fg-strong">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-600" aria-hidden="true" />
           <span>Thank you. We have your payment for order {orderNumber}.</span>
-        </p>
+        </LiveRegion>
       </section>
     );
   }
   if (loadError !== null) {
     return (
-      <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">
-        {loadError}
-      </p>
+      <Tell kind="error" title={loadError} />
     );
   }
   if (options === null) {
     return (
-      <p role="status" className="text-sm text-fg-muted">
+      <p className="text-sm text-fg-muted" aria-busy="true">
         Checking your payment…
       </p>
     );
   }
   if (!options.payable.ok) {
     return (
-      <p role="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg">
+      <LiveRegion as="p" kind="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg">
         {options.payable.reason}
-      </p>
+      </LiveRegion>
     );
   }
   if (options.methods.length === 0) {
     return (
-      <p role="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg">
+      <LiveRegion as="p" kind="status" className="rounded-lg border border-line bg-surface-raised p-3 text-sm text-fg">
         Online payment is not available right now. Please contact the shop with your order number, {orderNumber}.
-      </p>
+      </LiveRegion>
     );
   }
 
@@ -280,18 +280,12 @@ export function PaymentRecovery({ mode, orderNumber }: { mode: RecoveryMode; ord
       ) : null}
 
       <div aria-live="polite" className="space-y-2">
-        {problem === null ? null : (
-          <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">
-            {problem}
-          </p>
-        )}
+        <Tell kind="error" title={problem} />
         {answer === null ? null : (
-          <p role="status" className={`rounded-lg border p-3 text-sm text-fg-strong ${toneOf(answer.stage)}`}>
-            {answer.message}
-          </p>
+          <Tell kind="info" title={answer.message} />
         )}
         {notice === null ? null : (
-          <div role="status" className="space-y-2 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-fg-strong">
+          <LiveRegion as="div" kind="status" className="space-y-2 rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-fg-strong">
             <p>{notice.words}</p>
             {notice.redirectUrl === null ? null : (
               <Link href={notice.redirectUrl} className={primaryClass}>
@@ -299,7 +293,7 @@ export function PaymentRecovery({ mode, orderNumber }: { mode: RecoveryMode; ord
               </Link>
             )}
             <p className="text-xs text-fg-muted">We will show your payment here as soon as the provider tells us it is done.</p>
-          </div>
+          </LiveRegion>
         )}
       </div>
     </section>

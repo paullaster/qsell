@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { resultIn, saidIn } from './support/messages';
 import { clickUntilVisible, followLink, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { deliveryTool } from './support/delivery-fixtures';
@@ -249,13 +250,13 @@ test.describe('the rider app', () => {
 
       // No code: refused. A wrong code: refused, with the tries left. The customer's code: delivered.
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
-      await expect(phone.getByRole('alert').filter({ hasText: /six-digit code/ })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(phone, 'alert').filter({ hasText: /six-digit code/ })).toBeVisible({ timeout: 30_000 });
       await form.getByLabel("The customer's code").fill('000000');
       const real = riderTool('code', delivery).code ?? '';
       expect(real).toMatch(/^\d{6}$/);
       if (real === '000000') await form.getByLabel("The customer's code").fill('000001');
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
-      await expect(phone.getByRole('alert').filter({ hasText: /not the customer's code/ })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(phone, 'alert').filter({ hasText: /not the customer's code/ })).toBeVisible({ timeout: 30_000 });
       await form.getByLabel("The customer's code").fill(real);
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
       await expect(stops).toContainText('Delivered', { timeout: 30_000 });
@@ -331,7 +332,7 @@ test.describe('the rider app', () => {
       await expect.poll(() => reschedule.getByLabel('Choose a day for us to try again').evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))).catch(() => false), { timeout: 60_000 }).toBe(true);
       await reschedule.getByLabel('Choose a day for us to try again').fill(today());
       await reschedule.getByRole('button', { name: 'Try again on this day' }).click();
-      await expect(reschedule.getByRole('alert')).toContainText(/after today/, { timeout: 30_000 });
+      await expect(resultIn(reschedule, 'alert')).toContainText(/after today/, { timeout: 30_000 });
       const later = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
       await reschedule.getByLabel('Choose a day for us to try again').fill(later);
       await reschedule.getByRole('button', { name: 'Try again on this day' }).click();
@@ -371,7 +372,7 @@ test.describe('the rider app', () => {
       await took.fill('1');
       // The reason is needed for what was not taken.
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
-      await expect(phone.getByRole('alert').filter({ hasText: /Say why some of it was not taken/ })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(phone, 'alert').filter({ hasText: /Say why some of it was not taken/ })).toBeVisible({ timeout: 30_000 });
       await form.getByRole('radio', { name: 'It was damaged' }).check();
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
       await expect(stops).toContainText('Delivered', { timeout: 30_000 });
@@ -439,7 +440,7 @@ test.describe('the rider app', () => {
       await expect(finish).toBeVisible({ timeout: 30_000 });
       await finish.getByRole('button', { name: 'Finish this run' }).click();
       await phone.getByRole('button', { name: 'Confirm: Finish this run' }).click();
-      await expect(phone.getByText(/Finishing this run is saved on this phone/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(phone, /Finishing this run is saved on this phone/)).toBeVisible({ timeout: 30_000 });
       await noHorizontalScroll(phone);
 
       // The shop has heard nothing yet.
@@ -449,7 +450,7 @@ test.describe('the rider app', () => {
       // The signal returns: the stop is sent, then the finish, each once.
       await phone.context().setOffline(false);
       await expect(phone.getByText('Completed')).toBeVisible({ timeout: 90_000 });
-      await expect(phone.getByText(/saved on this phone/)).toHaveCount(0);
+      await expect(saidIn(phone, /saved on this phone/)).toHaveCount(0);
       await phone.context().close();
 
       await open(page, `/admin/delivery/deliveries/${deliveryId}`, new RegExp(`^Delivery ${delivery}`));
@@ -528,7 +529,7 @@ test.describe('the rider app', () => {
       await noHorizontalScroll(phone);
       await form.getByLabel('Cash collected (KSh)').fill('1');
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
-      await expect(phone.getByRole('alert').filter({ hasText: new RegExp(`amount due is KSh ${amount}`) })).toBeVisible({ timeout: 30_000 });
+      await expect(resultIn(phone, 'alert').filter({ hasText: new RegExp(`amount due is KSh ${amount}`) })).toBeVisible({ timeout: 30_000 });
       await form.getByLabel('Cash collected (KSh)').fill(amount);
       await form.getByRole('button', { name: 'Confirm delivered' }).click();
       await expect(stops).toContainText('Delivered', { timeout: 30_000 });
@@ -592,7 +593,7 @@ test.describe('the rider app', () => {
       const pending = second.getByRole('list', { name: 'Hand-in list' }).getByRole('listitem').first();
       await expect(pending).toContainText('Waiting for approval', { timeout: 60_000 });
       await pending.getByRole('button', { name: /^Approve HND-/ }).click();
-      await expect(second.getByText(/is approved and posted/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(second, /is approved and posted/)).toBeVisible({ timeout: 30_000 });
       await expect(second.getByRole('list', { name: 'Hand-in list' }).getByRole('listitem').first()).toContainText('Handed in');
       await second.context().close();
       expect(riderTool('door', delivery)).toMatchObject({ held: '0.00', handInStatus: 'posted' });
@@ -637,13 +638,13 @@ test.describe('the rider app', () => {
 
       // The test shop has no M-Pesa connection, so a prompt cannot be sent: the rider is told, and can take cash instead.
       await form.getByRole('button', { name: 'Send the M-Pesa prompt' }).click();
-      await expect(phone.getByRole('alert').filter({ hasText: /prompt could not be sent|could not be started|Take the cash instead/ })).toBeVisible({ timeout: 60_000 });
+      await expect(resultIn(phone, 'alert').filter({ hasText: /prompt could not be sent|could not be started|Take the cash instead/ })).toBeVisible({ timeout: 60_000 });
 
       // A prompt is out (as if it had gone): the form picks it up when it is opened again, and says it is waiting.
       riderTool('mpesa-sent', delivery);
       await phone.reload();
       await clickUntilVisible(stops.getByRole('button', { name: 'Delivered' }), phone.getByRole('form', { name: 'Mark delivered' }));
-      await expect(phone.getByText(/Waiting for the customer to enter their PIN on the phone ending 678/)).toBeVisible({ timeout: 60_000 });
+      await expect(saidIn(phone, /Waiting for the customer to enter their PIN on the phone ending 678/)).toBeVisible({ timeout: 60_000 });
       await expect(phone.getByRole('form', { name: 'Mark delivered' }).getByRole('button', { name: 'Confirm delivered' })).toBeDisabled();
 
       // The platform confirms it: the order is paid, the rider's screen finds out, and no cash is asked for.

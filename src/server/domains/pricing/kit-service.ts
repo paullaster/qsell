@@ -81,7 +81,7 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export function expandKits(
   lines: Array<SaleLine & LineTax>,
   kits: Map<string, Kit>,
-  currency = 'KES',
+  currency?: string,
 ): Expansion {
   const out: Array<SaleLine & LineTax> = [];
   const expanded: Expansion['kits'] = [];

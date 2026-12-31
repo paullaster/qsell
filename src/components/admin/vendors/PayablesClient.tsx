@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import type { Choice } from '@/lib/payment-options';
@@ -136,10 +138,10 @@ function BooksCheck({ first }: { first: Check | null }) {
         <h2 className="text-sm font-bold text-fg-strong">Check against the books</h2>
         <button type="button" className={buttonClass} disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check now'}</button>
       </div>
-      {problem === '' ? null : <p role="alert" className="text-sm text-red-600">{problem}</p>}
+      {problem === '' ? null : <Tell kind="error" title={problem} />}
       {check === null ? <p className="text-sm text-fg-muted">It has not been checked yet. It is checked every night.</p> : (
         <>
-          <p className="text-sm text-fg" role="status">{check.ok ? 'The vendor ledger agrees with the books.' : `${String(check.differences)} ${check.differences === 1 ? 'difference' : 'differences'} found. Each one is a defect to look into.`} <span className="text-xs text-fg-muted">Checked {when(check.ranAt)}{check.ranBy === 'system' ? ' (nightly)' : ''}.</span></p>
+          <LiveRegion as="p" className="text-sm text-fg" kind="status">{check.ok ? 'The vendor ledger agrees with the books.' : `${String(check.differences)} ${check.differences === 1 ? 'difference' : 'differences'} found. Each one is a defect to look into.`} <span className="text-xs text-fg-muted">Checked {when(check.ranAt)}{check.ranBy === 'system' ? ' (nightly)' : ''}.</span></LiveRegion>
           {check.rows.length === 0 ? null : (
             <ul className="divide-y divide-line text-sm" aria-label="Accounts checked">
               {check.rows.map((r) => (

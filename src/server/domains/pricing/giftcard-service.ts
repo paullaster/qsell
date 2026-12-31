@@ -1,4 +1,5 @@
 import { has, trimToNull } from '@/lib/values';
+import { COMPANY_CURRENCY_MISSING } from '@/server/domains/currencies/base';
 import { randomInt } from 'node:crypto';
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
@@ -174,7 +175,8 @@ export class GiftCardService {
     const value = money(input.value);
     const [books] = await this.db.select({ live: financeSettings.salesGlGoLive, base: financeSettings.baseCurrency }).from(financeSettings).where(eq(financeSettings.companyId, companyId));
     // A card in another currency is carried at what that currency is worth the day it is issued.
-    const currency = (has(input.currency) ? input.currency : (books?.base ?? 'KES')).toUpperCase();
+    const currency = (has(input.currency) ? input.currency : (books?.base ?? '')).toUpperCase();
+    if (currency === '') throw new PricingConfigError('INVALID', COMPANY_CURRENCY_MISSING);
     let rate = '1';
     if (books !== undefined && currency !== books.base.toUpperCase()) {
       const found = await this.fx.rateOn(this.db, companyId, currency, businessDate());

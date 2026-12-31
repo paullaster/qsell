@@ -10,7 +10,7 @@ export function sortRows<T>(
   rows: readonly T[],
   cellOf: (row: T) => SortableCell,
   direction: SortDirection,
-  locale = 'en-KE',
+  locale = 'en',
 ): T[] {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
   const sign = direction === 'asc' ? 1 : -1;

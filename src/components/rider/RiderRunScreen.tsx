@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -27,9 +29,7 @@ export function RiderRunScreen({ runPromise }: { runPromise: ReturnType<typeof m
   const res = use(runPromise);
   if (!res.ok) {
     return (
-      <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        {res.error}
-      </p>
+      <Tell kind="error" title={res.error} />
     );
   }
   return <Run run={res.data} />;
@@ -58,14 +58,14 @@ function Run({ run }: { run: Extract<Awaited<ReturnType<typeof myRunAction>>, { 
       </div>
       {run.notes === null ? null : <p className="rounded-xl border border-line bg-surface-raised p-3 text-sm">{run.notes}</p>}
       {run.status === 'planned' ? (
-        <p role="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900">
           This run has not gone out yet. The stops may still change.
-        </p>
+        </LiveRegion>
       ) : null}
       {run.items.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-5 text-center text-sm text-fg-muted">
           No delivery is on this run yet.
-        </p>
+        </LiveRegion>
       ) : (
         <ol className="space-y-3" aria-label="Stops">
           {run.items.map((s) => (
@@ -75,9 +75,9 @@ function Run({ run }: { run: Extract<Awaited<ReturnType<typeof myRunAction>>, { 
       )}
       {canFinish ? <Finish runId={run.id} riderId={run.riderId} label={run.number} /> : null}
       {finishWaiting ? (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Finishing this run is saved on this phone and will be sent when you have signal.
-        </p>
+        </LiveRegion>
       ) : null}
     </div>
   );

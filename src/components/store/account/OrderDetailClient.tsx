@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { lineDisplay, lineFromRow } from '@/lib/unit-rules';
 import { orderLineParts } from '@/lib/shop-units';
 import { DocumentLines } from '@/components/ui/DocumentLines';
@@ -85,9 +87,9 @@ function VisitsProgress({ orderId, visits }: { orderId: string; visits: Promise<
             <p className="break-words text-fg-muted">{v.address}</p>
             <p className="text-fg-strong">{v.words}</p>
             {v.asked === null ? null : (
-              <p role="status" className="mt-1 text-fg-muted">
+              <LiveRegion as="p" kind="status" className="mt-1 text-fg-muted">
                 You asked for another time: “{v.asked.note}”. We will be in touch.
-              </p>
+              </LiveRegion>
             )}
             {v.canAsk ? <AskForAnotherTime orderId={orderId} visit={v} onAnswered={setFresh} /> : null}
           </li>
@@ -126,7 +128,7 @@ function AskForAnotherTime({ orderId, visit, onAnswered }: { orderId: string; vi
       <label htmlFor={`${uid}-n`} className="block text-xs font-semibold text-fg">When would suit you better?</label>
       <textarea id={`${uid}-n`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={3} required className="block w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg-strong" />
       <p className="text-[11px] text-fg-muted">For example “Thursday morning, or any day after the 20th”. We will get back to you; the visit stays as it is until we do.</p>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className="min-h-10 cursor-pointer rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-60">{busy ? 'Sending…' : 'Send'}</button>
         <button type="button" disabled={busy} onClick={() => setOpen(false)} className="min-h-10 cursor-pointer rounded-lg border border-line px-3 text-sm font-semibold text-fg-strong">Not now</button>
@@ -142,12 +144,7 @@ export function OrderDetailClient({ result, tracking, visits, payPrompt = false 
     return answer.code === 'SIGN_IN' ? (
       <SignInPrompt what="this order" />
     ) : (
-      <p
-        role="alert"
-        className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700"
-      >
-        {answer.error}
-      </p>
+      <Tell kind="error" title={answer.error} />
     );
   }
   const order = answer.data;

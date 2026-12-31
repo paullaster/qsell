@@ -65,6 +65,7 @@ export const PLATFORM_MODULES: readonly PlatformModuleSeo[] = [
       'Profile',
       'Document layouts',
       'Appearance',
+      'Messages and loading',
       'Modules',
       'Support',
       'Banners',

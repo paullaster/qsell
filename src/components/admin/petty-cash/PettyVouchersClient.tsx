@@ -1,12 +1,14 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { pettyVoucherBulkAction, pettyVoucherRegisterAction, pettyVoucherTotalsAction } from '@/server/domains/petty-cash/actions';
 import type { VoucherRow, VoucherTotals } from '@/server/domains/petty-cash/voucher-register';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
-import { Chip, LoadFailed, PageHeader, buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
+import { Chip, LoadFailed, PageHeader, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, ExportLinks, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { PETTY_STATUS } from '@/lib/petty-cash';
@@ -21,8 +23,8 @@ export function PettyVouchersClient({ firstPage }: { firstPage: ReturnType<typeo
   return first.ok ? <Register first={first} /> : <LoadFailed error={first.error} />;
 }
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 /** The views people work from, each one tap away. */
 const VIEWS: { id: string; label: string; set: Partial<VoucherFilter> }[] = [
@@ -185,7 +187,7 @@ function Register({ first }: { first: First }) {
 
   const bulkResult =
     bulk.done === null ? undefined : (
-      <div role="status" className="text-sm">
+      <LiveRegion as="div" kind="status" className="text-sm">
         <p className="font-semibold text-fg-strong">
           {bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'cash-out' : 'cash-outs'} approved.
         </p>
@@ -196,7 +198,7 @@ function Register({ first }: { first: First }) {
             ))}
           </ul>
         ) : null}
-      </div>
+      </LiveRegion>
     );
 
   return (
@@ -247,7 +249,7 @@ function Register({ first }: { first: First }) {
           },
         ]}
       />
-      {totalsFailed ? <p role="alert" className="text-sm text-red-700">The figures above could not be worked out. The list below is not affected.</p> : null}
+      {totalsFailed ? <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." /> : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
 
@@ -307,9 +309,7 @@ function Register({ first }: { first: First }) {
       />
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       {first.data.can.approve ? (

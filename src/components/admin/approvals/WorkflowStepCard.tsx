@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId } from 'react';
 import type { DefinitionIssue } from '@/server/kernel/approvals/domain/definition';
 import type { TriggerField } from '@/server/kernel/approvals/domain/triggers';
@@ -12,14 +13,14 @@ import { buttonClass, cardClass, fieldClass, labelClass } from './shared';
 
 export function IssueList({ title, issues }: { title: string; issues: DefinitionIssue[] }) {
   return (
-    <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3">
+    <LiveRegion as="div" kind="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3">
       <p className="text-sm font-semibold text-red-700">{title}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-red-700">
         {issues.map((x) => (
           <li key={`${x.path}-${x.message}`}>{x.message}</li>
         ))}
       </ul>
-    </div>
+    </LiveRegion>
   );
 }
 

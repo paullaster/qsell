@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Ban, FilePlus2, Mail, Receipt, ShoppingCart } from 'lucide-react';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { Modal } from '@/components/ui/Modal';
@@ -54,7 +55,7 @@ export function ProformaDetails({
   return (
     <Modal title={`${row.proformaNumber} · ${words.label}`} onClose={onClose} extraWide>
       <div className="space-y-5" data-testid="proforma-details">
-        {error === null ? null : <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+        <Tell kind="error" title={error} />
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {row.customerName === '' && (quote?.customerEmail ?? '') === '' ? null : <Tile label="Customer" value={row.customerName} detail={quote?.customerEmail ?? undefined} />}
           <Tile label="Amount to pay" value={money(row.total, row.currency)} detail={row.validUntil === null ? undefined : `Stands until ${date(row.validUntil)}`} />
@@ -72,7 +73,7 @@ export function ProformaDetails({
           </div>
         </section>
         {quote === null ? (
-          <p role="status" className="text-sm text-fg-muted">Loading the lines…</p>
+          <p className="text-sm text-fg-muted" aria-busy="true">Loading the lines…</p>
         ) : (
           <div className="space-y-3">
             <DocumentLines

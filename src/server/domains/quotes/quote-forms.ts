@@ -3,15 +3,15 @@ import type { StoredPick } from '@/server/domains/pricing/domain/package-shop';
 import type { QuoteInput, SalesQuote } from './service';
 import type { TotalsLine } from './totals';
 
-/** The form for a quote that has nothing in it yet. */
-export function blankQuoteForm(now: Date): QuoteInput {
+/** The form for a quote that has nothing in it yet, in the currency given (the company's, unless the person chooses another). */
+export function blankQuoteForm(now: Date, currency: string): QuoteInput {
   return {
     customerName: '',
     customerEmail: '',
     customerPhone: '',
     billingAddress: {},
     deliveryAddress: {},
-    currency: 'KES',
+    currency,
     paymentMethod: 'mpesa_daraja',
     paymentTerms: '',
     templateId: null,

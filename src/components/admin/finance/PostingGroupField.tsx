@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { assignPostingGroupAction, postingGroupOfAction } from '@/server/domains/finance/posting-group-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -75,7 +76,7 @@ function FieldBody({ kind, entityId, loaded, reload }: { kind: PostingGroupKindN
           {planned.map((r) => <li key={r.id}>From {r.effectiveFrom}: {r.groupName}{r.waiting === null ? '' : `. Waiting: ${r.waiting}`}</li>)}
         </ul>
       )}
-      {saved === null ? null : <p className="text-sm text-fg-muted" role="status">{saved}</p>}
+      {saved === null ? null : <Tell kind="info" title={saved} />}
       {open ? (
         <form className="space-y-3 rounded-lg border border-line bg-surface-sunken p-3" onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={`Change the ${words.one}'s posting group`}>
           <ChoicePicker label="New group" source={SOURCE[kind]} choice={group} onChoice={setGroup} placeholder="The default group" />
@@ -83,7 +84,7 @@ function FieldBody({ kind, entityId, loaded, reload }: { kind: PostingGroupKindN
             <input id={`${uid}-from`} type="date" min={today()} className={`${fieldClass} mt-1`} value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
           <p className="text-xs text-fg-muted">What was posted before keeps the accounts it was posted to. The change starts on this date.</p>
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy || from === ''}>{busy ? 'Saving…' : 'Save'}</button>
             <button type="button" className={buttonClass} onClick={() => { setOpen(false); setProblem(null); }} disabled={busy}>Cancel</button>

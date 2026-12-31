@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -109,7 +110,7 @@ function SalesPostingView({ view }: { view: View }) {
             <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-1 h-4 w-4" />
             I understand this starts the books for sales from today and cannot be undone.
           </label>
-          {blocking.length > 0 ? <p role="alert" className="text-sm text-red-700">Fix the items marked ✗ above first.</p> : null}
+          {blocking.length > 0 ? <Tell kind="error" title="Fix the items marked ✗ above first." /> : null}
           <button type="submit" className={primaryClass} disabled={busy || offset === null || !confirm || blocking.length > 0}>Switch on</button>
         </form>
       ) : null}
@@ -171,7 +172,7 @@ function SalesPostingView({ view }: { view: View }) {
             {view.liabilities.map((l) => (
               <li key={l.label} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-raised p-3 text-sm">
                 <span className="min-w-0 break-words"><span className="font-semibold text-fg-strong">{l.label}</span> <span className="text-fg-muted">· {l.accountNo} {l.accountName}</span></span>
-                <span className="flex flex-wrap items-center gap-3 tabular-nums"><span>Ledger {money(l.gl)}</span><span>Owed {money(l.owed)}</span>{Number(l.diff) === 0 ? <Chip tone="green">Agrees</Chip> : <span className="font-semibold text-red-700" role="alert">Difference {money(l.diff)}</span>}</span>
+                <span className="flex flex-wrap items-center gap-3 tabular-nums"><span>Ledger {money(l.gl)}</span><span>Owed {money(l.owed)}</span>{Number(l.diff) === 0 ? <Chip tone="green">Agrees</Chip> : <Tell kind="error" title={`Difference ${money(l.diff)}`} />}</span>
               </li>
             ))}
           </ul>

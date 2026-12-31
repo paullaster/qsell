@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useMoney } from '@/components/company-currency';
 import { useEffect, useId, useState } from 'react';
 import { placeSalesOrderAction, priceSalesOrderAction, salesOrderBehaviourAction, salesOrderCreditAction, salesOrderPackageBuilderAction } from '@/server/domains/selling/sales-order-actions';
 import { creditSaleBehaviourAction, creditSaleCreditAction, creditSalePackageBuilderAction, placeCreditSaleAction, priceCreditSaleAction } from '@/server/domains/selling/credit-sale-actions';
@@ -65,6 +67,7 @@ function whyNoPrice(hasCustomer: boolean, busy: boolean): string {
 
 /** The figures at the foot of the document: the server's price for this customer when it has one, else the list-price guide and why. */
 function OrderTotals({ empty, priced, guide, reason }: { empty: boolean; priced: Priced | null; guide: number | null; reason: string }) {
+  const money = useMoney();
   const row = 'flex items-baseline gap-2';
   let figures: React.ReactNode;
   if (empty) {
@@ -86,6 +89,7 @@ function OrderTotals({ empty, priced, guide, reason }: { empty: boolean; priced:
 
 /** What the goods cost and what is left of the net price, for a person who may see margins. */
 function MarginFigures({ subtotal, cost }: { subtotal: number; cost: number }) {
+  const money = useMoney();
   const profit = subtotal - cost;
   const percent = subtotal > 0 ? (profit / subtotal) * 100 : 0;
   const low = profit < 0;
@@ -98,11 +102,11 @@ function MarginFigures({ subtotal, cost }: { subtotal: number; cost: number }) {
   );
 }
 
-const money = (amount: number): string => new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', currencyDisplay: 'code' }).format(amount);
 let counter = 0;
 const nextKey = (): string => `line-${String((counter += 1))}`;
 
 function CreditCard({ credit }: { credit: CreditPosition }) {
+  const money = useMoney();
   if (!credit.hasCreditAccount) {
     return <p className="text-sm text-fg-muted" data-testid="credit-position">{credit.name} is a cash customer: no credit account.</p>;
   }
@@ -110,8 +114,8 @@ function CreditCard({ credit }: { credit: CreditPosition }) {
     <div className="space-y-1 text-sm" data-testid="credit-position">
       <p className="font-medium text-fg-strong">{credit.name}: credit account on {credit.termDays} days</p>
       <p className="text-fg-muted">{credit.creditLimitDisplay === 'static' ? `Set credit limit ${money(credit.creditLimit)} · owed ${money(credit.balance)}` : `Limit ${money(credit.creditLimit)} · owed ${money(credit.balance)} · available ${money(credit.available)}`}</p>
-      {credit.blocked ? <p role="alert" className="text-red-700">This customer is blocked from buying.</p> : null}
-      {credit.overdue ? <p role="alert" className="text-amber-700">This customer has an invoice that is overdue.</p> : null}
+      {credit.blocked ? <Tell kind="error" title="This customer is blocked from buying." /> : null}
+      {credit.overdue ? <Tell kind="warning" title="This customer has an invoice that is overdue." /> : null}
     </div>
   );
 }
@@ -135,6 +139,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 }
 
 export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order', layout = 'card' }: { onCancel: () => void; onPlaced: (note: PlacedNote) => void; variant?: EditorVariant; /** `page` is the screen of its own: two numbered cards and a floating foot. `card` is one card with a title, for where it sits among other things. */ layout?: 'card' | 'page' }) {
+  const money = useMoney();
   const page = layout === 'page';
   const id = useId();
   const v = VARIANTS[variant];
@@ -284,12 +289,12 @@ export function SalesOrderEditor({ onCancel, onPlaced, variant = 'sales_order', 
         {lines.length === 0 ? <p className="rounded-xl border border-dashed border-line p-4 text-sm text-fg-muted">Nothing here yet. Type a name or code above, or browse the catalogue.</p> : (
           <SellingLines lines={lines} priced={shownPrices} canPrice={rights.canPrice} canDiscount={rights.canDiscount} onQuantity={setQuantity} onUnit={setUnit} onLot={setLot} onPrice={setPrice} onDiscount={giveDiscount} onRemove={(key) => setLines((current) => current.filter((x) => x.key !== key))} />
         )}
-        {pricing.problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="pricing-problem">{pricing.problem}</p>}
+        {pricing.problem === null ? null : <Tell kind="error" title={pricing.problem} testId="pricing-problem" />}
       </section>
 
       {/* The totals and the buttons stay at the foot of the screen however long the lines are. */}
       <div className={page ? 'sticky bottom-3 z-20 space-y-2 rounded-xl border border-line bg-surface-raised/95 px-4 py-3 shadow-lg backdrop-blur sm:px-5' : 'sticky bottom-0 z-20 -mx-4 -mb-4 space-y-2 rounded-b-xl border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5'} data-testid="order-footer">
-        <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700" data-testid="order-problem">{problem}</p>}</div>
+        <div aria-live="polite">{problem === null ? null : <Tell kind="error" title={problem} testId="order-problem" />}</div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <OrderTotals empty={lines.length === 0} priced={shownPrices} guide={guide} reason={whyNoPrice(customer !== null, pricing.busy)} />
           <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Star } from 'lucide-react';
@@ -78,7 +79,7 @@ function ReviewForm({ productId, again, onDone }: { productId: string; again: bo
         <textarea id={`${id}-body`} value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={REVIEW_LIMITS.bodyMax} className={inputClass} />
         <p className="mt-1 text-xs text-fg-muted">{body.length} / {REVIEW_LIMITS.bodyMax}. Reviews are checked before they appear. Please keep web links out of them.</p>
       </div>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
+      <Tell kind="error" title={error} />
       <button type="submit" disabled={busy} className="min-h-11 cursor-pointer rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">{busy ? 'Sending…' : 'Send review'}</button>
     </form>
   );
@@ -99,7 +100,7 @@ function Invitation({ productId, slug }: { productId: string; slug: string }) {
     };
   }, [productId]);
   if (state === 'loading') return null;
-  if (state === 'sent') return <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">Thank you. Your review will appear once it has been checked.</p>;
+  if (state === 'sent') return <Tell kind="success" title="Thank you. Your review will appear once it has been checked." />;
   if (state.state === 'sign_in') {
     return <p className="text-sm text-fg-muted"><Link href={`/login?callbackUrl=${encodeURIComponent(`/product/${slug}`)}`} className="font-semibold text-indigo-600 underline dark:text-indigo-400">Sign in</Link> to review this product if you have bought it.</p>;
   }
@@ -109,7 +110,7 @@ function Invitation({ productId, slug }: { productId: string; slug: string }) {
   const words = { pending: 'Your review is waiting to be checked.', approved: 'Your review is published. Thank you.', rejected: `Your review was not published.${note}` }[state.status];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-fg">
-      <p role="status">{words}</p>
+      <Tell kind="success" title={words} />
       <button type="button" onClick={() => setRewrite(true)} className="min-h-11 cursor-pointer rounded-lg border border-line-strong px-4 text-sm font-semibold text-fg-strong hover:bg-hover">Write it again</button>
     </div>
   );
@@ -122,7 +123,7 @@ export function ProductReviews({ productId, slug, firstPage }: { productId: stri
   const [loadedCursor, setLoadedCursor] = useState<string | null | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!first.ok) return <p role="alert" className="text-sm text-fg-muted">{first.error}</p>;
+  if (!first.ok) return <Tell kind="error" title={first.error} />;
   const nextCursor = loadedCursor === undefined ? first.data.nextCursor : loadedCursor;
   const reviews = [...first.data.reviews, ...more];
   const showMore = async () => {
@@ -162,7 +163,7 @@ export function ProductReviews({ productId, slug, firstPage }: { productId: stri
           ))}
         </ul>
       )}
-      {failed ? <p role="alert" className="text-sm text-red-700 dark:text-red-400">Could not load more reviews. Please try again.</p> : null}
+      {failed ? <Tell kind="error" title="Could not load more reviews. Please try again." /> : null}
       {nextCursor === null ? null : (
         <button type="button" onClick={() => void showMore()} disabled={loading} className="min-h-11 cursor-pointer rounded-lg border border-line-strong bg-surface-raised px-6 text-sm font-semibold text-fg-strong hover:bg-hover disabled:opacity-50">{loading ? 'Loading…' : 'Show more reviews'}</button>
       )}

@@ -137,7 +137,7 @@ describe.skipIf(!has(url))('approvals in modules (database)', () => {
     // A quote is saved in an enabled currency.
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     // Rules left over from earlier runs of this file would also match today's documents.
     await db

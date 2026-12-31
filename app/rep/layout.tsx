@@ -1,3 +1,4 @@
+import { CompanyScope } from '@/components/company-scope';
 import { BusinessTimeZoneProvider } from '@/components/business-time';
 import { getContainer } from '@/server/di/container';
 import type { Metadata, Viewport } from 'next';
@@ -17,7 +18,9 @@ export default async function RepLayout({ children }: { children: React.ReactNod
   const company = await getContainer().companySettings.ensureSeeded();
   return (
     <BusinessTimeZoneProvider timeZone={company.timezone}>
-      <RepShell>{children}</RepShell>
+      <CompanyScope>
+        <RepShell>{children}</RepShell>
+      </CompanyScope>
     </BusinessTimeZoneProvider>
   );
 }

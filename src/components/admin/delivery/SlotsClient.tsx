@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
 import { closeDayAction, createSlotAction, removeLeadTimeAction, reopenDayAction, setLeadTimeAction, setShopperChoiceAction, setSlaSettingsAction, setSlotActiveAction, slotsScreenAction, updateSlotAction } from '@/server/domains/delivery/slot-actions';
@@ -38,9 +39,9 @@ function Body({ initial }: { initial: Screen }) {
       <section aria-label="Slots" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Slots</h3>
         {data.slots.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No slot yet. Add one above, for example a morning window on weekdays.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="Slot list">
           {data.slots.map((s) => (
@@ -205,9 +206,9 @@ function ClosedDays({ closed, onChanged, onError }: { closed: Screen['closed']; 
         </button>
       </form>
       {closed.length === 0 ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           No day is closed.
-        </p>
+        </LiveRegion>
       ) : (
         <ul className="divide-y divide-line text-sm" aria-label="Closed day list">
           {closed.map((c) => (
@@ -244,9 +245,9 @@ function LeadTimes({ leads, onChanged, onError }: { leads: Screen['leads']; onCh
       <LeadForm kind="zone" onChanged={onChanged} onError={onError} />
       <LeadForm kind="item" onChanged={onChanged} onError={onError} />
       {leads.length === 0 ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           No lead time is set.
-        </p>
+        </LiveRegion>
       ) : (
         <ul className="divide-y divide-line text-sm" aria-label="Lead time list">
           {leads.map((l) => (
@@ -418,7 +419,7 @@ function SlaPanel({ sla, textsGoThrough, onChanged, onError }: { sla: Screen['sl
         </button>
       </div>
       <p className="text-xs text-fg-muted">Addresses and numbers are separated by commas, up to ten for each. Each level is mailed and texted once for a delivery and a window. Leave a list empty to send nothing to it; the Late deliveries screen shows everything either way. The rider is texted on the number saved on their rider record, for at risk and late (not for the supervisor level).</p>
-      <p role="status" className="text-xs text-fg-muted">
+      <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
         {textsGoThrough === null ? (
           <>
             No SMS provider is connected, so no text can be sent yet. <Link className="font-semibold underline" href="/admin/settings/sms">
@@ -428,7 +429,7 @@ function SlaPanel({ sla, textsGoThrough, onChanged, onError }: { sla: Screen['sl
         ) : (
           `Texts go through the connection called “${textsGoThrough}”. A text that cannot be sent for three hours is dropped, because by then it is no use.`
         )}
-      </p>
+      </LiveRegion>
     </form>
   );
 }

@@ -4,6 +4,8 @@ import { reasonCodes, vendorBankAccounts, vendorEvents, vendors, type VendorBloc
 import type { ReasonCodes } from '@/server/kernel/reason-codes/service';
 import { FinanceError, type FinanceContext } from '@/server/domains/finance/errors';
 import type { VendorLedgerService } from '@/server/domains/finance/payables/vendor-ledger-service';
+import { isForeignKeyViolation } from '@/server/domains/settings/errors';
+import { DecisionLog } from '@/server/kernel/decision-log/service';
 import type { VendorNotifier } from './notifier';
 
 export const VENDOR_STANDING = 'vendor_standing';
@@ -41,6 +43,7 @@ export class VendorLifecycleService {
     private readonly ledger: Pick<VendorLedgerService, 'balances'>,
     private readonly reasons: ReasonCodes,
     private readonly notify?: VendorNotifier,
+    private readonly decisions: Pick<DecisionLog, 'record'> = new DecisionLog(db),
   ) {}
 
   async ensureReasons(companyId: string): Promise<void> {
@@ -135,6 +138,29 @@ export class VendorLifecycleService {
   /** An archived vendor comes back as suspended, so nothing is bought from it until someone checks and reinstates it. */
   async restore(ctx: FinanceContext, vendorId: string): Promise<void> {
     await this.change(ctx, vendorId, 'restored', (v) => (v.status === 'archived' ? null : 'Only an archived vendor can be restored.'), () => ({ status: 'suspended' }), null);
+  }
+
+  /**
+   * Removes a vendor that has never done business: no vendor number, nothing bought from it, nothing owed, no document in any module
+   * that names it. The database refuses the delete when any record still points at the vendor, so a vendor with history can never be
+   * deleted by this path whatever a screen sends; those are archived instead. Its portal sign-ins go with it (the people keep their
+   * accounts and can register again).
+   */
+  async remove(ctx: FinanceContext, vendorId: string): Promise<void> {
+    const kept = 'This vendor has records, so it stays on file. Archive it instead.';
+    try {
+      await this.db.transaction(async (tx) => {
+        const [v] = await tx.select({ number: vendors.number, status: vendors.status, name: vendors.legalName, email: vendors.email }).from(vendors).where(and(eq(vendors.companyId, ctx.companyId), eq(vendors.id, vendorId))).for('update');
+        if (v === undefined) throw new FinanceError('NOT_FOUND', 'That vendor does not exist.');
+        if (v.number !== null || v.status === 'active' || v.status === 'suspended') throw new FinanceError('NOT_ALLOWED', 'This vendor has been approved and given a vendor number, so it stays on file. Archive it instead.');
+        await tx.delete(vendors).where(and(eq(vendors.companyId, ctx.companyId), eq(vendors.id, vendorId)));
+        // The vendor's own history goes with it, so who deleted what is kept in the decision log, which is never changed.
+        await this.decisions.record({ companyId: ctx.companyId, subject: { type: 'vendor', id: vendorId }, action: 'vendor.deleted', actor: { type: ctx.actor.type, id: ctx.actor.id }, from: v.status, to: '', inputs: { legalName: v.name, email: v.email }, reason: { text: `Vendor ${v.name} was deleted. It had no number and no records.` } }, tx);
+      });
+    } catch (error) {
+      if (isForeignKeyViolation(error)) throw new FinanceError('NOT_ALLOWED', kept);
+      throw error;
+    }
   }
 
   /** The current standing and the reason behind it, for the vendor card. */

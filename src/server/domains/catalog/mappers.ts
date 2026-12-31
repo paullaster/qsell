@@ -104,13 +104,14 @@ export function toTaxCategory(row: TaxCategoryRow, productCount?: number): TaxCa
   };
 }
 
-export function toCurrency(row: CurrencyRow): CurrencyConfig {
+/** `base` is the company's base currency (`baseCurrencyOf`); the row itself does not say which it is. */
+export function toCurrency(row: CurrencyRow, base: string | null): CurrencyConfig {
   return {
     code: row.code,
     name: row.name,
     symbol: row.symbol,
     exchangeRate: num(row.exchangeRate, 1),
-    isBaseCurrency: row.isBaseCurrency,
+    isBaseCurrency: row.code === base,
     decimalDigits: row.decimalDigits,
     symbolPosition: row.symbolPosition as CurrencyConfig['symbolPosition'],
     isEnabled: row.isEnabled,

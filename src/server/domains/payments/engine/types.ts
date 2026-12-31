@@ -26,7 +26,8 @@ export interface InboundClaim {
   /** Our own request ids echoed back (CheckoutRequestID, MerchantRequestID...). */
   requestIds: Record<string, string>;
   amountCents: number | null;
-  currency: string;
+  /** What the provider's notice says the currency is; null when the notice does not say (the payment's own record knows). */
+  currency: string | null;
   /** The payer's number is never kept: only a one-way fingerprint (to compare) and a masked form (to show). */
   payerFingerprint: string | null;
   payerMasked: string | null;
@@ -56,6 +57,7 @@ export interface VerifyAttemptInput {
   attemptId: string;
   orderNumber: string;
   amountCents: number;
+  /** The currency of our own order. */
   currency: string;
   customerPhone: string | null;
   providerReference: string | null;
@@ -75,6 +77,7 @@ export interface VerifyClaimInput {
   /** The platform's own transaction code the shopper gave, as the platform writes it. */
   receipt: string;
   amountCents: number;
+  /** The currency of our own order. */
   currency: string;
   /** When the order was placed: a payment from before it cannot be for it. */
   orderCreatedAt: Date;

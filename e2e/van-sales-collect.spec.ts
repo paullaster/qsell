@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makePlace, setLedger, stockedProduct } from './support/stock-fixtures';
@@ -117,7 +118,7 @@ test.describe('van sales: collecting money', () => {
     await noInnerHorizontalScroll(page);
     await form.getByLabel('Amount collected').fill('5000');
     await form.getByRole('button', { name: 'Collect', exact: true }).click();
-    await expect(form.getByRole('alert')).toContainText('cannot collect more', { timeout: 30_000 });
+    await expect(resultIn(form, 'alert').filter({ hasText: 'cannot collect more' })).toBeVisible({ timeout: 30_000 });
     await form.getByLabel('Amount collected').fill('800');
     await form.getByRole('button', { name: 'Collect', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'was collected from' })).toBeVisible({ timeout: 60_000 });

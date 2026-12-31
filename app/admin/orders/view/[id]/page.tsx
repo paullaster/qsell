@@ -1,3 +1,4 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { OrderRouteClient } from '@/components/admin/orders/OrderRouteClient';
@@ -15,7 +16,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const target = parseOrderTarget({ order: id, ...query });
   const order = target.orderId === null ? Promise.resolve(null) : getOrderAction(target.orderId).catch(() => null);
   return (
-    <Suspense fallback={<p role="status" className="p-6 text-sm text-fg-muted">Opening the order…</p>}>
+    <Suspense fallback={<LiveRegion as="p" kind="status" className="p-6 text-sm text-fg-muted">Opening the order…</LiveRegion>}>
       <MissingAs404 result={order.then((o) => ({ ok: o !== null, code: 'ORDER_NOT_FOUND' }))}>
         <OrderRouteClient orderPromise={order} companyPromise={getCompanySettingsAction()} canEditProductsPromise={canEditProductsAction()} presentation="page" />
       </MissingAs404>

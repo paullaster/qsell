@@ -365,7 +365,7 @@ export class ProformaService {
         proformaNumber: made.proformaNumber,
         quoteNumber: quote.documentKind === 'proforma' ? '' : quote.quoteNumber,
         currency: quote.currency,
-        total: Number(quote.totalAmount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        total: Number(quote.totalAmount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         validUntil: quote.validUntil === null ? '' : quote.validUntil.toLocaleDateString('en-GB', { timeZone: businessTimeZone() }),
         contacts: contacts.join(', '),
       },

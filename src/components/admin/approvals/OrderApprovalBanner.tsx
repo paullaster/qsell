@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import Link from 'next/link';
 import { useState } from 'react';
 import { resubmitOrderApprovalAction } from '@/server/domains/orders/actions';
@@ -30,16 +32,14 @@ export function OrderApprovalBanner({ order, onChanged }: { order: Order; onChan
       ? 'border-amber-500/40 bg-amber-500/10'
       : 'border-red-500/40 bg-red-500/10';
   return (
-    <div
-      role="status"
-      className={`space-y-2 rounded-lg border p-3.5 text-sm text-fg-strong ${tone}`}
-    >
+    <div className={`space-y-2 rounded-lg border p-3.5 text-sm text-fg-strong ${tone}`}>
       {status === 'pending' ? (
         <p>
           <strong>Waiting for approval.</strong> This order cannot be shipped or invoiced until it
           is approved. You can still cancel it.
         </p>
       ) : null}
+      {status === 'pending' ? <RecallPanel kind="sales_order" documentId={order.id} /> : null}
       {status === 'rejected' ? (
         <p>
           <strong>Approval was refused.</strong> The person who sent it can reopen it from{' '}
@@ -66,9 +66,7 @@ export function OrderApprovalBanner({ order, onChanged }: { order: Order; onChan
         </Link>
       ) : null}
       {has(error) ? (
-        <p role="alert" className="text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
     </div>
   );

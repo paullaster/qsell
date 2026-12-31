@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { shrinkImage } from '@/components/ui/shrinkImage';
 import Link from 'next/link';
 import { use, useEffect, useId, useImperativeHandle, useRef, useState, type Dispatch, type Ref, type SetStateAction } from 'react';
@@ -205,7 +207,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
           <p className="text-xs text-fg-muted">A notice is what the vendor says, not what arrived. Count the goods and correct anything that differs.</p>
         </section>
       ) : null}
-      {view.sentBack === null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {view.sentBack}</p>}
+      {view.sentBack === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {view.sentBack}</LiveRegion>}
       {view.waiting === null ? null : (
         <section className={`${cardClass} space-y-3`} aria-label="Waiting for a second person">
           <h3 className="text-sm font-bold text-fg-strong">Waiting for a second person</h3>
@@ -213,7 +215,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
           {view.waiting.mayApprove ? approvalControls : <p className="text-xs text-fg-muted">Someone who may agree to received goods notes has to open it and post it.</p>}
         </section>
       )}
-      {view.reverseReason === null ? null : <p role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Reversed: {view.reverseReason}</p>}
+      {view.reverseReason === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Reversed: {view.reverseReason}</LiveRegion>}
       {group !== undefined && !group.showHeader ? null : <form onSubmit={(e) => { e.preventDefault(); void save(true); }} className={`${cardClass} space-y-3`} aria-label="Delivery details">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field id={`${uid}-dn`} label="Vendor’s delivery note number" hint="The number printed on the paper the driver brought."><input id={`${uid}-dn`} value={f.deliveryNoteNo} onChange={(e) => setF((p) => ({ ...p, deliveryNoteNo: e.target.value }))} className={fieldClass} disabled={!draft} required maxLength={60} autoComplete="off" /></Field>
@@ -237,7 +239,7 @@ function Editor({ view, group }: { view: View; group?: EditorGroup }) {
       <section className={`${cardClass} space-y-3`} aria-label="What arrived">
         <h3 className="text-sm font-bold text-fg-strong">What arrived</h3>
         {noteId === null ? (
-          <p className="text-sm text-fg-muted">{group === undefined ? 'Write the delivery note number above and start counting. The lines of the order come next, and every count is kept as it is typed.' : `${view.openLines.toLocaleString('en-KE')} lines of this order expect goods. They are listed once the delivery is started.`}</p>
+          <p className="text-sm text-fg-muted">{group === undefined ? 'Write the delivery note number above and start counting. The lines of the order come next, and every count is kept as it is typed.' : `${view.openLines.toLocaleString('en')} lines of this order expect goods. They are listed once the delivery is started.`}</p>
         ) : (
           <>
             {draft ? <p className="text-xs text-fg-muted">Count only the lines that arrived. What you refuse does not go into stock; say why.</p> : null}
@@ -363,7 +365,7 @@ function FilesSection({ view, draft, act }: { view: View; draft: boolean; act: (
           <SegmentedChoice label="What it shows" value={kind} options={FILE_KINDS} onChange={setKind} />
           <label htmlFor={`${uid}-f`} className="block text-sm font-medium text-fg">Attach a photograph or PDF</label>
           <input id={`${uid}-f`} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" disabled={busy} onChange={(e) => { const input = e.target; void upload(input.files?.[0]).then(() => { input.value = ''; }); }} className="block w-full text-sm" />
-          {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+          <Tell kind="error" title={problem} />
         </div>
       ) : null}
     </section>

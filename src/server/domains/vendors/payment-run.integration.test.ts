@@ -165,8 +165,8 @@ describe.skipIf(!has(url))('payment runs (database)', () => {
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { fiscalYearStart: '2026-01-01' });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.finance.paymentMethods.seedStandard(staff('reviewer'));
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
     for (const m of methods) await db.update(schema.paymentMethods).set({ usableFor: ['customer_receipt', 'vendor_payment'] }).where(eq(schema.paymentMethods.id, m.id));
@@ -215,6 +215,78 @@ describe.skipIf(!has(url))('payment runs (database)', () => {
     await c.paymentRuns.approve(staff('boss'), run.id, { approveIds: vouchers.map((v) => v.id), sendBackReason: '' });
     return { ...run, vouchers };
   }
+
+  describe('taking a run back before an approver has approved it', () => {
+    it('lets the person who sent it recall it with its vouchers, and refuses everyone else', async () => {
+      const a = await booked();
+      const run = await pending(transfer, [pick(a)]);
+      const { recallDocument, recallStanding } = await import('@/server/domains/controls/recall');
+      expect((await recallStanding(db, companyId, 'payment_run', run.id, 'clerk')).canRecall).toBe(true);
+      expect((await recallStanding(db, companyId, 'payment_run', run.id, 'boss')).canRecall).toBe(false);
+      expect(await codeOf(recallDocument(db, staff('boss'), 'payment_run', run.id))).toBe('NOT_YOURS');
+      await recallDocument(db, staff('clerk'), 'payment_run', run.id);
+      expect((await batchOf(run.id)).status).toBe('draft');
+      const vouchers = await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.batchId, run.id));
+      expect(vouchers.every((v) => v.status === 'draft')).toBe(true);
+      expect(await codeOf(recallDocument(db, staff('clerk'), 'payment_run', run.id))).toBe('WRONG_STATE');
+      // A draft again: it can be sent again.
+      await c.paymentRuns.submit(staff('clerk'), run.id);
+      expect((await batchOf(run.id)).status).toBe('pending_approval');
+    });
+
+    it('lets the person who sent a supplier invoice for approval take it back to checked, and refuses everyone else', async () => {
+      const s = await setup();
+      const inv = await submitted(s);
+      await c.supplierInvoices.pickUp(staff('clerk'), inv.id);
+      expect((await c.supplierInvoices.autoLink(staff('clerk'), inv.id)).complete).toBe(true);
+      expect(await c.supplierInvoices.runMatch(staff('checker'), inv.id)).toMatchObject({ ok: true });
+      await c.supplierInvoices.sendForApproval(staff('checker'), inv.id);
+      const { recallDocument, recallStanding } = await import('@/server/domains/controls/recall');
+      expect((await recallStanding(db, companyId, 'supplier_invoice', inv.id, 'checker')).canRecall).toBe(true);
+      expect(await codeOf(recallDocument(db, staff('boss'), 'supplier_invoice', inv.id))).toBe('NOT_YOURS');
+      await recallDocument(db, staff('checker'), 'supplier_invoice', inv.id);
+      const [row] = await db.select({ state: schema.supplierInvoices.state }).from(schema.supplierInvoices).where(eq(schema.supplierInvoices.id, inv.id));
+      expect(row?.state).toBe('matched');
+      expect(await codeOf(recallDocument(db, staff('checker'), 'supplier_invoice', inv.id))).toBe('WRONG_STATE');
+      await c.supplierInvoices.sendForApproval(staff('checker'), inv.id);
+    });
+
+    it('pays an approved voucher in the approver’s name only where its way of paying says to, and the choice changes the behaviour', async () => {
+      const { vi } = await import('vitest');
+      const spy = vi.spyOn(c.vendorPayments, 'prepareMpesaPayout').mockRejectedValue(Object.assign(new Error('not mpesa'), { name: 'FinanceError' }));
+      const { FinanceError } = await import('@/server/domains/finance/errors');
+      spy.mockRejectedValue(new FinanceError('NOT_MPESA', 'This voucher’s way of paying does not go through an M-Pesa connection.'));
+      try {
+        const approveOne = async (on: boolean) => {
+          await db.update(schema.paymentMethods).set({ payWhenApproved: on }).where(eq(schema.paymentMethods.id, transfer));
+          const a = await booked();
+          const run = await pending(transfer, [pick(a)]);
+          const vouchers = await db.select().from(schema.vendorPaymentVouchers).where(eq(schema.vendorPaymentVouchers.batchId, run.id));
+          spy.mockClear();
+          await c.paymentRuns.approve(staff('boss'), run.id, { approveIds: vouchers.map((v) => v.id), sendBackReason: '' });
+          return vouchers.map((v) => v.id);
+        };
+        const off = await approveOne(false);
+        expect(spy).not.toHaveBeenCalled();
+        expect(off.length).toBeGreaterThan(0);
+        const on = await approveOne(true);
+        expect(spy).toHaveBeenCalledTimes(on.length);
+        expect(spy.mock.calls[0]?.[0]).toMatchObject({ actor: { id: 'boss' } });
+        // A refusal (not an M-Pesa method here) never undoes the approval: the voucher is approved and keeps its Pay step.
+        expect((await statusOf(required(on[0]))).status).toBe('approved');
+      } finally {
+        spy.mockRestore();
+        await db.update(schema.paymentMethods).set({ payWhenApproved: true }).where(eq(schema.paymentMethods.id, transfer));
+      }
+    });
+
+    it('cannot be recalled once it is approved', async () => {
+      const a = await booked();
+      const run = await approvedRun(transfer, [pick(a)]);
+      const { recallDocument } = await import('@/server/domains/controls/recall');
+      expect(await codeOf(recallDocument(db, staff('clerk'), 'payment_run', run.id))).toBe('WRONG_STATE');
+    });
+  });
 
   describe('the proposal', () => {
     it('lists what is due by vendor, leaves out blocked vendors and ones with no bank account, and respects the limits and the holds', async () => {

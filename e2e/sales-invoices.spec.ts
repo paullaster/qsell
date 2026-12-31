@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resultIn, saidIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { gotoAdmin } from './support/quotes';
 import { makeProduct, makeSalesOrder, makeTradeCustomer } from './support/storefront-fixtures';
@@ -39,7 +40,7 @@ test.describe('sales invoices', () => {
     await panel.getByRole('button', { name: 'Raise the invoice' }).click();
     await expect(panel).toContainText('The invoice takes its number now');
     await panel.getByRole('button', { name: 'Raise invoice' }).click();
-    const notice = panel.getByRole('status').filter({ hasText: 'raised for order' });
+    const notice = resultIn(panel, 'status').filter({ hasText: 'raised for order' });
     await expect(notice).toContainText(`raised for order ${orderNumber}`, { timeout: 60_000 });
     const invoiceNumber = /Invoice (\S+) raised/.exec((await notice.textContent()) ?? '')?.[1] ?? '';
     expect(invoiceNumber).not.toBe('');
@@ -90,7 +91,7 @@ test.describe('sales invoices', () => {
     await detail.getByRole('button', { name: 'Download PDF' }).click();
     expect((await download).suggestedFilename()).toContain(invoiceNumber);
     await detail.getByRole('button', { name: 'Send again by email' }).click();
-    await expect(detail.getByText(/Sent .* to|could not be emailed|could not be sent/)).toBeVisible({ timeout: 60_000 });
+    await expect(saidIn(detail, /Sent .* to|could not be emailed|could not be sent/)).toBeVisible({ timeout: 60_000 });
     // Closing it returns to the list, as it was.
     await page.keyboard.press('Escape');
     await expect(detail).toHaveCount(0);
@@ -140,6 +141,6 @@ test.describe('sales invoices', () => {
     await quickAdd(second, productName);
     await second.getByLabel(`Quantity of ${productName}`).fill('3');
     await second.getByRole('button', { name: 'Issue invoice' }).click();
-    await expect(second.getByTestId('order-problem')).toContainText('would exceed the credit limit', { timeout: 60_000 });
+    await expect(page.getByTestId('order-problem').filter({ hasText: 'would exceed the credit limit' })).toBeVisible({ timeout: 60_000 });
   });
 });

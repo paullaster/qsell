@@ -1,4 +1,6 @@
 import { eq } from 'drizzle-orm';
+import { getContainer } from '@/server/di/container';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { branches, currencies } from '@/server/db/drizzle/schema';
 import type { AccessControlService } from '@/server/domains/access-control/engine';
@@ -26,7 +28,6 @@ import {
   type SalesSummary,
 } from './types';
 
-const DEFAULT_BASE_CURRENCY = 'KES';
 const MAX_BRANCH_ROWS = 10;
 /** Dashboards are opened by many people at once; identical requests within this window share one read. */
 const CACHE_TTL_MS = 15_000;
@@ -134,12 +135,8 @@ export class ReportsService {
   // ---------- assembly ----------
 
   private async baseCurrency(): Promise<string> {
-    const [row] = await this.db
-      .select({ code: currencies.code })
-      .from(currencies)
-      .where(eq(currencies.isBaseCurrency, true))
-      .limit(1);
-    return row?.code ?? DEFAULT_BASE_CURRENCY;
+    const company = await getContainer().companySettings.ensureSeeded();
+    return await requireBaseCurrency(this.db, company.id);
   }
 
   private async build(

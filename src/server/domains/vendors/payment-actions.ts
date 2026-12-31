@@ -4,6 +4,7 @@ import { vendorApprovals } from './approval-gate';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { canPermission } from '@/server/domains/access-control/guard';
 import { getContainer } from '@/server/di/container';
+import { payThroughMpesa } from './auto-pay';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
 import { businessDate } from '@/server/kernel/numbering/business-date';
@@ -139,29 +140,7 @@ export async function payVoucherAction(voucherId: string, reference: string, pai
 
 /** Sends an approved voucher to the vendor's M-Pesa destination through the platform. The voucher's own approval is the approval for the money. */
 export async function payVoucherThroughMpesaAction(voucherId: string) {
-  return await run('payment_vouchers:release', { surface: 'vendor_payments/edit', action: 'pay_through_mpesa' }, async (ctx) => {
-    const c = getContainer();
-    const plan = await c.vendorPayments.prepareMpesaPayout(ctx, id(voucherId));
-    const { OperationRefused } = await import('@/server/domains/payments/daraja/operations');
-    try {
-      const r = await c.paymentEngine.disbursements.request({
-        companyId: ctx.companyId,
-        providerId: plan.providerId,
-        methodId: plan.methodId,
-        operation: plan.operation,
-        preApproved: true,
-        input: plan.input,
-        requestedBy: ctx.actor.id ?? 'system',
-        subject: { type: 'vendor_payment', id: id(voucherId) },
-        idempotencyKey: `vendor-payment:${id(voucherId)}:payout:${String(plan.attempt)}`,
-        origin: ctx.origin,
-      });
-      return { operationId: r.op.id, status: r.status };
-    } catch (error) {
-      if (error instanceof OperationRefused) throw new FinanceError(error.code, error.message);
-      throw error;
-    }
-  }, PATHS);
+  return await run('payment_vouchers:release', { surface: 'vendor_payments/edit', action: 'pay_through_mpesa' }, async (ctx) => await payThroughMpesa(ctx, id(voucherId)), PATHS);
 }
 
 export async function reverseVoucherAction(voucherId: string, reason: string) {

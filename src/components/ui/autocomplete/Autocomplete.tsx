@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Loader2, X } from 'lucide-react';
@@ -280,9 +282,9 @@ export function Autocomplete({
               {hasMore && <li ref={sentinelRef} role="presentation" className="h-px" aria-hidden />}
             </ul>
             <div className="border-t border-line px-3 py-2 text-xs text-fg-muted">
-              <p id={statusId} role="status" aria-live="polite" data-quiet>
+              <LiveRegion as="p" id={statusId} kind="status" aria-live="polite" data-quiet>
                 {status}
-              </p>
+              </LiveRegion>
               {state.phase === 'error' && (
                 <button
                   type="button"
@@ -332,9 +334,7 @@ export function Autocomplete({
         )}
         {!showList && <p id={statusId} className="sr-only" />}
         {error !== null && (
-          <p id={errorId} role="alert" className="mt-1 text-xs text-red-700">
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         )}
       </div>
       {name !== undefined && <input type="hidden" name={name} value={value ?? ''} />}

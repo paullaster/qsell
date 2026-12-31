@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import { Check, Clock } from 'lucide-react';
@@ -116,6 +117,7 @@ function Reader({ view, first, today }: { view: View; first: Panel; today: strin
         </ol>
         {waiting === null ? null : <p className="text-sm text-fg-muted">{waiting}</p>}
         <div className="flex flex-wrap items-center gap-2">
+          {a.status === 'pending_approval' ? <RecallPanel kind="vendor_advance" documentId={a.id} /> : null}
           <AdvanceSteps id={a.id} facts={a} can={view.can} me={view.me} busy={busy} onStep={take} onPage />
           {staff && a.status === 'approved' && view.can.pay && view.onVoucher === null ? <button type="button" className={primaryClass} onClick={() => setPanel('pay')}>Pay</button> : null}
           {staff && a.status === 'paid' && Number(left) > 0 && view.can.recover ? <button type="button" className={primaryClass} onClick={() => setPanel('recover')}>Record recovery</button> : null}

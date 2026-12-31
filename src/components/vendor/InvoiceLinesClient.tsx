@@ -32,8 +32,8 @@ const cell = 'border-b border-line px-2 py-2 align-top';
 const small = 'text-xs font-semibold text-fg-subtle xl:sr-only';
 const TONE = { blocked: 'text-red-600 dark:text-red-400', note: 'text-fg-muted' } as const;
 
-export const figure = (v: string): string => (v === '' ? v : Number(v).toLocaleString('en-KE'));
-export const money = (v: string): string => Number(v).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const figure = (v: string): string => (v === '' ? v : Number(v).toLocaleString('en'));
+export const money = (v: string): string => Number(v).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The lines of a vendor's invoice: read a page at a time, saved as they are typed, found by a search, filled by a pasted list or one step on many lines. */
 export function InvoiceLinesClient({ ctx }: { ctx: InvoiceLinesContext }) {
@@ -95,7 +95,7 @@ function AddOpen({ ctx }: { ctx: InvoiceLinesContext }) {
   };
   return (
     <button type="button" className={buttonClass} onClick={() => void add()}>
-      Add the {ctx.notOnIt.toLocaleString('en-KE')} {ctx.notOnIt === 1 ? 'line' : 'lines'} not on this invoice yet
+      Add the {ctx.notOnIt.toLocaleString('en')} {ctx.notOnIt === 1 ? 'line' : 'lines'} not on this invoice yet
     </button>
   );
 }

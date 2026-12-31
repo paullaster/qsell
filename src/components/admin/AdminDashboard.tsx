@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompanyCurrency } from '@/components/company-currency';
 import { use } from 'react';
 import {
   DollarSign,
@@ -19,6 +20,7 @@ interface AdminDashboardProps {
 }
 
 export function AdminDashboard({ analyticsPromise, onNavigateTab }: AdminDashboardProps) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const analytics = use(analyticsPromise);
 
   return (
@@ -37,7 +39,7 @@ export function AdminDashboard({ analyticsPromise, onNavigateTab }: AdminDashboa
           </div>
           <div>
             <div className="font-mono text-2xl font-bold text-fg-strong">
-              KES {analytics.totalRevenue.toLocaleString()}
+              {companyCurrency} {analytics.totalRevenue.toLocaleString()}
             </div>
             <div className="mt-1 text-[11px] text-fg-muted">Collected from paid orders</div>
           </div>
@@ -61,7 +63,7 @@ export function AdminDashboard({ analyticsPromise, onNavigateTab }: AdminDashboa
             <div className="mt-1 text-[11px] text-fg-muted">
               Avg Order:{' '}
               <span className="font-mono text-fg-strong">
-                KES {analytics.averageOrderValue.toLocaleString()}
+                {companyCurrency} {analytics.averageOrderValue.toLocaleString()}
               </span>
             </div>
           </div>
@@ -153,7 +155,7 @@ export function AdminDashboard({ analyticsPromise, onNavigateTab }: AdminDashboa
                       </span>
                     </div>
                     <div className="font-mono text-fg-strong">
-                      KES {method.amount.toLocaleString()} ({method.percentage}%)
+                      {companyCurrency} {method.amount.toLocaleString()} ({method.percentage}%)
                     </div>
                   </div>
                   {/* Progress Bar */}

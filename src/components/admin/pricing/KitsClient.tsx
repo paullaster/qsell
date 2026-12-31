@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -26,7 +27,7 @@ import {
 import { ProductPick } from './PriceLinesPanel';
 
 const money = (n: number) =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 interface Draft {
   productId: string;
@@ -294,8 +295,8 @@ export function KitsClient({ kits, canManage }: { kits: KitView[]; canManage: bo
               }
             />
             {split.length > 0 ? (
-              <ul
-                role="status"
+              <LiveRegion as="ul"
+                kind="status"
                 className="mt-2 divide-y divide-line rounded-lg border border-line text-sm sm:max-w-md"
               >
                 {split.map((p) => (
@@ -309,7 +310,7 @@ export function KitsClient({ kits, canManage }: { kits: KitView[]; canManage: bo
                     <span className="font-mono">{money(p.amount)}</span>
                   </li>
                 ))}
-              </ul>
+              </LiveRegion>
             ) : null}
           </div>
 

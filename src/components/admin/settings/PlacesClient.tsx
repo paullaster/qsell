@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -57,7 +58,7 @@ export function PlacesClient({ kind, initial }: { kind: PlaceKind; initial: Retu
         </div>
         {filter === null ? null : <div className="min-w-48 flex-1"><ChoicePicker label={`In ${filter.label.toLowerCase()}`} source={filter.source} choice={parent} onChoice={setParent} placeholder={`Any ${filter.label.toLowerCase()}`} /></div>}
       </section>
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error}</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} /> : null}
       <ul className="space-y-2" aria-label={words.many}>
         {list.rows.map((r) => (
           <li key={r.id} className={`${cardClass} flex flex-wrap items-center justify-between gap-2`}>
@@ -153,7 +154,7 @@ function PlaceForm({ kind, row, detail, onDone, onCancel }: { kind: PlaceKind; r
   const filter = PARENT[kind];
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className={`${cardClass} space-y-3`} aria-label={editing ? `Change ${row.name}` : `New ${PLACE_WORDS[kind].one}`}>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
+      <Tell kind="error" title={error} />
       {filter === null ? null : <ChoicePicker label={filter.label} source={filter.source} choice={parent} onChoice={(c) => { setParent(c); setRegion(null); }} required clearable={false} placeholder={`Choose the ${filter.label.toLowerCase()}…`} />}
       {kind === 'city' && parent !== null ? <ChoicePicker label="County, state or province (optional)" source="regions" filters={{ country: parent.id }} choice={region} onChoice={setRegion} placeholder="Choose, or leave empty" /> : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -164,7 +165,7 @@ function PlaceForm({ kind, row, detail, onDone, onCancel }: { kind: PlaceKind; r
             <Field id={`${uid}-a3`} label="Long code" hint="Three letters, such as KEN."><input id={`${uid}-a3`} value={v.alpha3} onChange={(e) => set('alpha3', e.target.value)} maxLength={3} className={`${fieldClass} uppercase`} autoComplete="off" /></Field>
             <Field id={`${uid}-nat`} label="Nationality" hint="What a person of this country is called, such as Kenyan."><input id={`${uid}-nat`} value={v.nationality} onChange={(e) => set('nationality', e.target.value)} className={fieldClass} autoComplete="off" /></Field>
             <Field id={`${uid}-ph`} label="Dialling code" hint="Digits only, without the plus."><input id={`${uid}-ph`} inputMode="numeric" value={v.phoneCode} onChange={(e) => set('phoneCode', e.target.value)} maxLength={4} className={fieldClass} autoComplete="off" /></Field>
-            <Field id={`${uid}-cur`} label="Usual currency" hint="Three letters, such as KES."><input id={`${uid}-cur`} value={v.currencyCode} onChange={(e) => set('currencyCode', e.target.value)} maxLength={3} className={`${fieldClass} uppercase`} autoComplete="off" /></Field>
+            <Field id={`${uid}-cur`} label="Usual currency" hint="Three letters, such as the ones on the Currencies screen."><input id={`${uid}-cur`} value={v.currencyCode} onChange={(e) => set('currencyCode', e.target.value)} maxLength={3} className={`${fieldClass} uppercase`} autoComplete="off" /></Field>
           </>
         ) : null}
         {kind === 'region' ? <Field id={`${uid}-rc`} label="Code" hint="Where the government numbers them."><input id={`${uid}-rc`} value={v.regionCode} onChange={(e) => set('regionCode', e.target.value)} maxLength={10} className={fieldClass} autoComplete="off" /></Field> : null}

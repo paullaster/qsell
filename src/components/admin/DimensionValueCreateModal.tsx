@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createDimensionValueAction } from '@/server/domains/dimensions/actions';
@@ -58,11 +59,7 @@ export function DimensionValueCreateModal({
   const body = (
     <form onSubmit={(e) => void submit(e)} className="space-y-4" aria-label={`New ${dimensionCode} value`}>
       <p className="text-xs text-fg-muted">Add a value, then return to the customer form.</p>
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <Tell kind="error" title={error} />
       <Field id={`${uid}-code`} label="Code">
         <input id={`${uid}-code`} className={fieldClass} value={form.code} onChange={(e) => set('code', e.target.value)} required autoFocus />
       </Field>

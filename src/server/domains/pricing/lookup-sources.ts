@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { isBaseCurrencySql } from '@/server/domains/currencies/base';
 import { baseUnitCodeColumn, unitMeta } from '@/server/domains/units/product-units';
 import { categories, currencies, customerGroups, products } from '@/server/db/drizzle/schema';
 import { PACKAGE_AUDIENCE_CHOICES, PACKAGE_ORDER_MODE_CHOICES, PACKAGE_PRICING_CHOICES, PACKAGE_SLOT_SOURCE_CHOICES, PACKAGE_SHORT_STOCK_CHOICES, PACKAGE_SPLIT_CHOICES, type PackageChoice } from '@/lib/package-choices';
@@ -25,7 +26,7 @@ const priceListCurrencies = tableSource({
   id: currencies.code,
   label: currencies.code,
   searchColumns: [currencies.code, currencies.name],
-  select: { name: currencies.name, isBase: currencies.isBaseCurrency },
+  select: ({ companyId }) => ({ name: currencies.name, isBase: isBaseCurrencySql(companyId) }),
   scope: ({ filters }) => {
     acceptFilters(filters, {});
     return [eq(currencies.isEnabled, true)];

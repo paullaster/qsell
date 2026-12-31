@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { BrandBlock } from '@/lib/print-branding';
 import type { SaleSummary } from '@/server/domains/selling/cash-sales/cash-sale-service';
 import { cashReceiptPrintAction } from '@/server/domains/selling/cash-sales/cash-sale-actions';
+import { CompanyCurrencyProvider } from '@/components/company-currency';
 import { ReceiptPrinter, SaleDone } from './SaleDone';
 
 vi.mock('@/server/domains/selling/cash-sales/cash-sale-actions', () => ({ cashReceiptPrintAction: vi.fn() }));
@@ -73,7 +74,7 @@ describe('the printed till receipt', () => {
 
   it('shows each item, and under it the quantity, the unit it was sold in, the price per unit and the line total, with no cross between them', () => {
     const boxed: SaleSummary = { ...sale, lines: [{ name: 'Cable', quantity: 24, unitPrice: 20.83, total: 500, discount: 0, sold: { quantity: 2, unit: 'BOX', unitPrice: 250 } }, { name: 'Tape', quantity: 1, unitPrice: 100, total: 100, discount: 0, sold: { quantity: 1, unit: '', unitPrice: 100 } }] };
-    render(<SaleDone sale={boxed} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} />);
+    render(<CompanyCurrencyProvider currency="KES"><SaleDone sale={boxed} brand={brand()} receiptDiscount="hidden" onClose={vi.fn()} /></CompanyCurrencyProvider>);
     const rows = Array.from(printed().querySelectorAll('.row')).map((r) => r.textContent);
     expect(rows[0]).toMatch(/^2 BOX KES\s?250(\.00)?KES\s?500(\.00)?$/);
     expect(rows[1]).toMatch(/^1 KES\s?100(\.00)?KES\s?100(\.00)?$/);

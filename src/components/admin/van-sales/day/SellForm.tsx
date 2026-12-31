@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import {
   checkVanMpesaCodeAction,
@@ -16,7 +17,7 @@ import { PayDialog } from '@/components/admin/cash-sales/till/PayDialog';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import type { Choice } from '@/lib/payment-options';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import { saleLinesOf, type SaleTender, type TypedLine } from '@/lib/van-sales/sell';
 import type { DayCall } from './call';
 
@@ -61,6 +62,7 @@ export function SellForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const kes = useMoney();
   const limits = screen.repLimits;
   const ordering = mode === 'order';
   const [kind, setKind] = useState<'cash' | 'credit'>('cash');
@@ -296,11 +298,7 @@ export function SellForm({
             />
           </label>
         ) : null}
-        {problem === null ? null : (
-          <p role="alert" className="text-sm text-red-700">
-            {problem}
-          </p>
-        )}
+        <Tell kind="error" title={problem} />
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy || !ready}>
             {sellWords(busy, kind, ordering, payByCash)}

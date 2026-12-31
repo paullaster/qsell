@@ -10,10 +10,15 @@ import {
   flattenModuleLabelOptions,
   resolveCompanyUiConfig,
   resolveBanners,
+  resolveFeedbackSettings,
+  resolveLoadingSettings,
   resolvePolicies,
   resolveSupportConfig,
+  supportOverLimits,
   type CompanySupportConfig,
   type CompanyUiConfig,
+  type FeedbackSettings,
+  type LoadingSettings,
   type PolicyPage,
   type PromoBanner,
 } from '@/config/company-ui';
@@ -41,6 +46,7 @@ const PAGES = [
   '/admin/company/profile',
   '/admin/company/documents',
   '/admin/company/appearance',
+  '/admin/company/messages',
   '/admin/company/modules',
   '/admin/company/support',
   '/admin/orders',
@@ -148,6 +154,36 @@ export async function saveCompanyAppearanceAction(form: AppearanceForm) {
   );
 }
 
+/** How messages and waiting are shown to everyone who uses the shop and the console. */
+export interface MessagesForm {
+  feedback: FeedbackSettings;
+  loading: LoadingSettings;
+}
+
+export async function companyMessagesAction() {
+  return runSetting('company:manage', async ({ company }): Promise<MessagesForm> => {
+    const ui = resolveCompanyUiConfig(company.uiConfig);
+    return { feedback: ui.feedback, loading: ui.loading };
+  });
+}
+
+/** Saves where messages appear, how long each stays, and when the loaders show. Numbers are brought into their range; nothing else of the stored look changes. */
+export async function saveCompanyMessagesAction(form: unknown) {
+  return runSetting(
+    'company:manage',
+    async (): Promise<MessagesForm> => {
+      const source = typeof form === 'object' && form !== null ? (form as Record<string, unknown>) : {};
+      const feedback = resolveFeedbackSettings(source.feedback);
+      const loading = resolveLoadingSettings(source.loading);
+      const { companySettings } = getContainer();
+      await companySettings.setUiConfigSection('feedback', feedback);
+      await companySettings.setUiConfigSection('loading', loading);
+      return { feedback, loading };
+    },
+    { paths: PAGES },
+  );
+}
+
 /** Saves the module names: only the modules that exist, only the one part of the stored look. */
 export async function saveCompanyModulesAction(labels: Record<string, string>) {
   return runSetting(
@@ -167,6 +203,8 @@ export async function saveCompanySupportAction(support: Partial<CompanySupportCo
   return runSetting(
     'company:manage',
     async (): Promise<CompanySupportConfig> => {
+      const over = supportOverLimits(support);
+      if (over.length > 0) throw new SettingsError(`${over.slice(0, 3).join(' ')}${over.length > 3 ? ` And ${String(over.length - 3)} more.` : ''}`);
       const clean = resolveSupportConfig(support);
       const updated = await getContainer().companySettings.setUiConfigSection('support', clean);
       return resolveCompanyUiConfig(updated.uiConfig).support;

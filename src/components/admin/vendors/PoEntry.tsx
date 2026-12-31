@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, Plus } from 'lucide-react';
 import { poCatalogueAction } from '@/server/domains/vendors/po-actions';
@@ -68,9 +69,7 @@ export function PoEntry({
           onAdd={(entry) => take([entry])}
         />
       ) : (
-        <p role="alert" className="p-3 text-sm text-red-700">
-          {failed}
-        </p>
+        <Tell kind="error" title={failed} />
       )}
       <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface-sunken p-3">
         <button
@@ -87,7 +86,7 @@ export function PoEntry({
           Add a line that is not a stock item
         </button>
         {products === null && failed === null ? (
-          <p role="status" className="text-xs text-fg-muted">
+          <p className="text-xs text-fg-muted" aria-busy="true">
             Loading the catalogue…
           </p>
         ) : null}

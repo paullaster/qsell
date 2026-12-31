@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency } from '@/components/company-currency';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { AlertTriangle, Banknote, Check, CheckCircle2, FileText, HandCoins, Lock, Receipt } from 'lucide-react';
@@ -29,6 +32,7 @@ type Load = { phase: 'loading' } | { phase: 'error'; error: string } | { phase: 
  * stand in every case. The server decides again when it is confirmed; nothing here is trusted.
  */
 export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { quoteId: string; quoteNumber: string; onClose: () => void; onDone: () => void }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const uid = useId();
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [target, setTarget] = useState<QuoteTarget | null>(null);
@@ -78,7 +82,7 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
     onDone();
   };
 
-  if (step === 'done' && result !== null) return <Done result={result} quoteNumber={quoteNumber} onClose={onClose} currency={load.phase === 'ready' ? load.view.currency : 'KES'} />;
+  if (step === 'done' && result !== null) return <Done result={result} quoteNumber={quoteNumber} onClose={onClose} currency={load.phase === 'ready' ? load.view.currency : companyCurrency} />;
 
   if (step === 'pay' && load.phase === 'ready' && target === 'cash_sale') {
     return <PayDialog total={load.view.total} methods={load.view.cashMethods} busy={busy} problem={problem} unfinished={unfinished} onPay={(t) => void confirm(t)} onClose={() => { if (!busy) { setStep('choose'); setProblem(null); } }} />;
@@ -98,17 +102,17 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
   return (
     <Modal title={`Convert ${quoteNumber}`} onClose={() => { if (!busy) onClose(); }} wide>
       {load.phase === 'loading' ? (
-        <div role="status" aria-live="polite" className="space-y-3" data-testid="convert-loading">
+        <LiveRegion as="div" kind="status" aria-live="polite" className="space-y-3" data-testid="convert-loading">
           <p className="text-sm text-fg-muted">Checking what {quoteNumber} can become…</p>
           <div className="grid gap-3 md:grid-cols-2" aria-hidden>
             {[0, 1, 2, 3].map((n) => <div key={n} className="h-32 animate-pulse rounded-2xl border border-line bg-hover" />)}
           </div>
-        </div>
+        </LiveRegion>
       ) : null}
 
       {load.phase === 'error' ? (
         <div className="space-y-3">
-          <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-700">{load.error}</p>
+          <Tell kind="error" title={load.error} />
           <div className="flex gap-2">
             <button type="button" className={buttonClass} onClick={reload}>Try again</button>
             <button type="button" className={buttonClass} onClick={onClose}>Close</button>
@@ -184,7 +188,7 @@ export function ConvertQuoteDialog({ quoteId, quoteNumber, onClose, onDone }: { 
             </section>
           )}
 
-          {problem === null ? null : <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-700" data-testid="convert-problem">{problem}</p>}
+          {problem === null ? null : <Tell kind="error" title={problem} testId="convert-problem" />}
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Cancel</button>
@@ -238,10 +242,10 @@ function Done({ result, quoteNumber, currency, onClose }: { result: QuoteConvers
               <p className="text-lg font-bold text-fg-strong" data-testid="convert-change">Give the customer {formatMoney(result.receipt.changeDue, currency)} change</p>
             ) : <p className="text-lg font-bold text-fg-strong">Paid in full: {formatMoney(result.receipt.total, currency)}</p>}
             <ul className="text-sm text-fg-muted">{result.receipt.tenders.map((t) => <li key={t.label}>{t.label}: {formatMoney(t.applied, currency)}</li>)}</ul>
-            {result.receipt.warning === undefined ? null : <p role="alert" className="text-sm text-amber-800">{result.receipt.warning}</p>}
+            <Tell kind="error" title={result.receipt.warning} />
           </div>
         )}
-        {result.waitingForApproval ? <p role="status" className="flex gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />It is waiting for approval. It goes through, with its stock and invoice, once it is approved.</p> : null}
+        {result.waitingForApproval ? <LiveRegion as="p" kind="status" className="flex gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />It is waiting for approval. It goes through, with its stock and invoice, once it is approved.</LiveRegion> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Link href={where.href} className={buttonClass}>{where.words}</Link>
           <button type="button" className={`${primaryClass} min-h-11`} onClick={onClose} data-testid="convert-close">Done</button>

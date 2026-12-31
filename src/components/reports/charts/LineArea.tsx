@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useMemo, useState } from 'react';
 import { areaPath, linePath } from '@/lib/reports/chart/paths';
 import { categoricalVar } from '@/lib/reports/chart/palette';
@@ -177,9 +178,9 @@ export function LineArea({
           )}
         </svg>
         {active === null ? null : (
-          <div
+          <LiveRegion as="div"
             id={tipId}
-            role="status"
+            kind="status"
             className="pointer-events-none absolute top-1 z-10 w-52 rounded-lg border border-line bg-surface-raised p-2.5 text-xs shadow-lg"
             style={{
               left: Math.min(
@@ -210,7 +211,7 @@ export function LineArea({
                 );
               })}
             </ul>
-          </div>
+          </LiveRegion>
         )}
       </div>
       <ChartTable

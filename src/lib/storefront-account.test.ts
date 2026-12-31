@@ -112,6 +112,7 @@ describe('readAddress', () => {
     street: '1 Rd',
     city: 'Nairobi',
     countyOrState: 'Nairobi',
+    country: 'Kenya',
   };
   it('trims a good address', () => {
     const result = readAddress(good);

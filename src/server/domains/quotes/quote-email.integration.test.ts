@@ -70,7 +70,7 @@ describe.skipIf(!has(url))('sending a quote by email (database)', () => {
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_t_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Mail Co');
     userId = nth(await db.insert(schema.users).values({ email: `t-${randomUUID()}@t.test`, passwordHash: 'x', name: 'Sender', role: 'manager' }).returning(), 0).id;
     const { SalesQuoteService } = await import('./service');

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { openOrdersForReceivingAction } from '@/server/domains/vendors/rgn-actions';
@@ -71,21 +73,16 @@ function StartView({ first, itemId, group }: { first: FirstPage; itemId: string;
       </div>
 
       {picked.length >= 2 ? (
-        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-raised p-3 shadow-lg" role="status">
+        <LiveRegion as="div" className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-raised p-3 shadow-lg" kind="status">
           <span className="text-sm text-fg">{picked.length} orders of one vendor chosen</span>
           <Link href={`/admin/vendors/receipts/new?pos=${picked.map((x) => x.id).join(',')}`} className={primaryClass}>Receive them together</Link>
-        </div>
+        </LiveRegion>
       ) : null}
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}

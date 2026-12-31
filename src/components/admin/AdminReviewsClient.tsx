@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { BadgeCheck, Star } from 'lucide-react';
@@ -109,11 +111,11 @@ export function AdminReviewsClient() {
           <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by product, person or words" className={fieldClass} autoComplete="off" />
         </div>
       </div>
-      {waiting === null ? null : <p role="status" className="text-sm text-fg-muted">{waiting} waiting to be checked.</p>}
+      {waiting === null ? null : <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{waiting} waiting to be checked.</LiveRegion>}
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading reviews…</p> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading reviews…</p> : null}
       {list.phase !== 'loading' && list.rows.length === 0 && list.phase !== 'error' ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">{status === 'pending' ? 'Nothing is waiting. New reviews will appear here.' : 'No reviews here.'}</p> : null}
       <ul className="space-y-3" aria-label="Reviews">
         {list.rows.map((row) => <ReviewCard key={row.id} row={row} busy={busy} onDecide={(decision, note) => void decide(row, decision, note)} />)}

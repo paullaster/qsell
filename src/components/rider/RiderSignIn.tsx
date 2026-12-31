@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -56,11 +57,7 @@ export function RiderSignIn() {
         <Field id={`${uid}-pin`} label="PIN">
           <input id={`${uid}-pin`} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} autoComplete="current-password" className={`${fieldClass} min-h-12 text-center text-2xl tracking-[0.5em]`} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required />
         </Field>
-        {error === null ? null : (
-          <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
-            {error}
-          </p>
-        )}
+        <Tell kind="error" title={error} />
         <button type="submit" className={`${primaryClass} min-h-12 w-full text-base`} disabled={busy || !ready}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>

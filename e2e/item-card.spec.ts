@@ -1,4 +1,6 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { pick } from './support/quotes';
 import { attemptTag, makePriceList, makeRfq, makeVendor } from './support/vendors';
 import { openShiftOnNewTill, openCart, sellOtherUnits } from './support/till-kit';
@@ -107,7 +109,7 @@ test.describe('the item card', () => {
     await expect(async () => {
       await field.fill(`${good.slice(0, -1)}9`);
       await add.click();
-      await expect(box.getByRole('alert')).toContainText('last digit looks wrong', { timeout: 4000 });
+      await expect(resultIn(box, 'alert').filter({ hasText: 'last digit looks wrong' })).toBeVisible({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
     await expect(box).toContainText('This item has no barcode yet');
 
@@ -123,7 +125,7 @@ test.describe('the item card', () => {
     // The same code on the same item is refused, not added twice.
     await field.fill(good);
     await add.click();
-    await expect(box.getByRole('alert')).toContainText('already has that barcode');
+    await expect(resultIn(box, 'alert').filter({ hasText: 'already has that barcode' })).toBeVisible();
 
     // The product list finds the item by the barcode typed into its search box, though no name or SKU contains it.
     await open(page, '/admin/products', 'Product Catalog Master');
@@ -155,12 +157,12 @@ test.describe('the item card', () => {
     await item.getByLabel('Reorder point').fill('100');
     await item.getByLabel('Most to hold').fill('50');
     await item.getByRole('button', { name: 'Save' }).click();
-    await expect(item.getByRole('alert')).toContainText('maximum cannot be below the reorder point');
+    await expect(resultIn(item, 'alert').filter({ hasText: 'maximum cannot be below the reorder point' })).toBeVisible();
 
     await item.getByLabel('Most to hold').fill('200');
     await item.getByLabel('Lead time (days)').fill('6');
     await item.getByRole('button', { name: 'Save' }).click();
-    await expect(item.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(item, 'Saved.')).toBeVisible({ timeout: 30_000 });
 
     const add = box.getByRole('form', { name: 'Add a vendor' });
     await pick(page, add.getByRole('combobox', { name: 'Vendor' }), vendor.slice(-5), new RegExp(vendor));
@@ -282,7 +284,7 @@ test.describe('the item card', () => {
     await expect(row).toContainText('Price set: 2,500.00', { timeout: 30_000 });
     await row.getByRole('textbox', { name: 'Price of one BOX' }).fill('-5');
     await row.getByRole('button', { name: 'Save' }).click();
-    await expect(row.getByRole('alert')).toContainText('zero or more');
+    await expect(resultIn(row, 'alert').filter({ hasText: 'zero or more' })).toBeVisible();
     await noHorizontalScroll(page);
     await noInnerHorizontalScroll(page);
 
@@ -505,13 +507,13 @@ test.describe('the item card', () => {
     await expect(own).toBeChecked();
     await pieces.check();
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(page, 'Saved.')).toBeVisible({ timeout: 30_000 });
     await page.reload();
     await expect(page.getByRole('radio', { name: /The pieces inside/ })).toBeChecked({ timeout: 60_000 });
     // Back to the usual way.
     await page.getByRole('radio', { name: /The carton.s own weight/ }).check();
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(page, 'Saved.')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
 });

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { Download } from 'lucide-react';
 import { exportNewsletterAction, newsletterPageAction, sendNewsletterAction } from '@/server/domains/newsletter/actions';
@@ -107,7 +109,7 @@ export function AdminNewsletterClient() {
           )}
         </div>
       </section>
-      {totals === null ? null : <p role="status" className="text-sm text-fg-muted">{totals.subscribed} subscribed · {totals.pending} waiting to confirm · {totals.unsubscribed} unsubscribed</p>}
+      {totals === null ? null : <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">{totals.subscribed} subscribed · {totals.pending} waiting to confirm · {totals.unsubscribed} unsubscribed</LiveRegion>}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <SegmentedChoice label="Show" value={status} options={OPTIONS} onChange={setStatus} />
         <div className="w-full sm:w-72">
@@ -115,8 +117,8 @@ export function AdminNewsletterClient() {
           <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by email" className={fieldClass} autoComplete="off" />
         </div>
       </div>
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? <p className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">Nobody here yet.</p> : null}
       <ul className="space-y-2" aria-label="Subscribers">
         {list.rows.map((row) => (

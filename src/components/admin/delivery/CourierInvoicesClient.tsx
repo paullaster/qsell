@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency } from '@/components/company-currency';
 import { useWhen } from '@/components/business-time';
 import { use, useEffect, useId, useMemo, useState } from 'react';
 import { addCourierInvoiceAction, courierInvoiceChargesAction, courierInvoicesPageAction, courierInvoicesScreenAction, matchCourierChargesAction, unmatchCourierChargeAction, voidCourierInvoiceAction } from '@/server/domains/delivery/courier-invoice-actions';
@@ -51,22 +54,17 @@ function Screen({ initial }: { initial: Data }) {
       <section aria-label="Invoices" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">Invoices</h3>
         {list.phase === 'error' ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {list.error}{' '}
-            <button type="button" className={buttonClass} onClick={list.retry}>
-              Try again
-            </button>
-          </p>
+          <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
         ) : null}
         {list.phase === 'loading' ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : null}
         {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No courier invoice has been typed in yet.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="Invoice list">
           {list.rows.map((inv) => (
@@ -92,20 +90,21 @@ function Screen({ initial }: { initial: Data }) {
 }
 
 function Unbilled({ rows }: { rows: Data['unbilled'] }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   return (
     <section aria-label="Not on an invoice" className={`${cardClass} space-y-2`}>
       <h3 className="text-sm font-bold text-fg-strong">Charged to us, on no invoice yet</h3>
       {rows.length === 0 ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Every courier charge we have kept is on an invoice, or there are none.
-        </p>
+        </LiveRegion>
       ) : (
         <ul className="divide-y divide-line text-sm" aria-label="Unbilled list">
           {rows.map((r) => (
             <li key={r.courier} className="flex items-center justify-between gap-3 py-2">
               <span className="font-semibold text-fg-strong">{r.courier === '' ? 'Courier not named' : r.courier}</span>
               <span className="text-fg">
-                {r.count} {r.count === 1 ? 'charge' : 'charges'} · KES {r.total}
+                {r.count} {r.count === 1 ? 'charge' : 'charges'} · {companyCurrency} {r.total}
               </span>
             </li>
           ))}
@@ -276,16 +275,14 @@ function ChargesLoaded({ invoiceId, currency, busy, onMatch, onUnmatch }: { invo
   const total = useMemo(() => (state.phase === 'ready' ? state.candidates.filter((c) => picked.includes(c.costId)).reduce((n, c) => n + Math.round(Number(c.amount) * 100), 0) / 100 : 0), [state, picked]);
   if (state.phase === 'loading') {
     return (
-      <p role="status" className="text-sm text-fg-muted">
+      <p className="text-sm text-fg-muted" aria-busy="true">
         Loading the charges…
       </p>
     );
   }
   if (state.phase === 'error') {
     return (
-      <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-        {state.error}
-      </p>
+      <Tell kind="error" title={state.error} />
     );
   }
   return (
@@ -293,9 +290,9 @@ function ChargesLoaded({ invoiceId, currency, busy, onMatch, onUnmatch }: { invo
       <section aria-label="Charges on this invoice" className="space-y-1">
         <h4 className="text-xs font-bold text-fg-strong">On this invoice</h4>
         {state.matched.length === 0 ? (
-          <p role="status" className="text-xs text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
             No charge is matched yet.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="divide-y divide-line">
             {state.matched.map((c) => (
@@ -313,9 +310,9 @@ function ChargesLoaded({ invoiceId, currency, busy, onMatch, onUnmatch }: { invo
       <section aria-label="Charges that could go on this invoice" className="space-y-1">
         <h4 className="text-xs font-bold text-fg-strong">Charges not on any invoice</h4>
         {state.candidates.length === 0 ? (
-          <p role="status" className="text-xs text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-xs text-fg-muted">
             This courier has no charge left to match.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="divide-y divide-line">
             {state.candidates.map((c) => (

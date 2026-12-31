@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { Suspense, use, useEffect, useRef, useState } from 'react';
 import { type emailTemplateAction, previewEmailTemplateAction, restoreEmailTemplateAction, saveEmailTemplateAction } from '@/server/domains/email-templates/actions';
@@ -170,13 +171,13 @@ function Editor({ start }: { start: Loaded }) {
             {edited && !busy ? <button type="button" className={buttonClass} onClick={() => setDraft(detail.content)}>Undo my typing</button> : null}
           </div>
           {message === null ? null : (
-            <p role={message.tone === 'error' ? 'alert' : 'status'} className={message.tone === 'error' ? 'rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700' : 'text-sm text-fg-muted'}>{message.text}</p>
+            <Tell kind={message.tone === 'error' ? 'error' : 'success'} title={message.text} />
           )}
         </div>
         <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">
           <div className={`${cardClass} space-y-3`}>
             <p className="text-sm font-semibold text-fg-strong">How it will look</p>
-            {previewError === null ? null : <p role="alert" className="text-sm text-red-700">{previewError}</p>}
+            <Tell kind="error" title={previewError} />
             {previewError === null && preview === null ? <p className="text-sm text-fg-muted">Preparing the preview…</p> : null}
             {previewError === null && preview !== null ? (
               <>

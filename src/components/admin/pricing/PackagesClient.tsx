@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { UnitReadout } from '@/components/ui/UnitReadout';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
@@ -14,7 +16,7 @@ import type { Choice } from '@/lib/payment-options';
 
 type Loaded = Awaited<ReturnType<typeof packagesScreenAction>>;
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 interface OptionDraft {
   key: string;
@@ -192,9 +194,9 @@ function Body({ initial, canManage }: { initial: PackageView[]; canManage: boole
       )}
       <section aria-label="Packages" className="space-y-3">
         {list.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No package yet. {canManage ? 'Choose New package to make the first one.' : 'Someone who may change pricing can make one.'}
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="space-y-3">
             {list.map((pkg) => (
@@ -401,7 +403,7 @@ function Editor({ initial, onCancel, onSaved }: { initial: Draft; onCancel: () =
       </div>
 
       <ReasonField value={reason} onChange={setReason} source="pricing-reasons" />
-      <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}</div>
+      <div aria-live="polite"><Tell kind="error" title={problem} /></div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={primaryClass} disabled={busy || reason.code === '' || draft.product === null}>{busy ? 'Saving…' : 'Save package'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

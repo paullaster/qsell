@@ -1,6 +1,7 @@
 'use client';
 
 import { SeparationNote } from '@/components/ui/SeparationNote';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { separationState } from '@/lib/separation';
 import { useWhen } from '@/components/business-time';
 import Link from 'next/link';
@@ -145,6 +146,7 @@ function Detail({ t }: { t: TransferDetail }) {
         </section>
       ) : null}
 
+      {needsApprovalFirst ? <RecallPanel kind="stock_transfer" documentId={t.id} /> : null}
       {needsApprovalFirst && t.may.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approval">
           <SeparationNote sep={t.separation} did="asked for this transfer" verb="approve" className="text-sm text-fg-muted" />
@@ -162,7 +164,7 @@ function Detail({ t }: { t: TransferDetail }) {
           <h3 className="text-sm font-bold text-fg-strong">Send the stock</h3>
           <p className="text-xs text-fg-muted">The stock leaves {t.fromLocation.code} now and is on its way until it is received. Send less than was asked for if that is all you have.</p>
           {many ? (
-            <p className="text-sm text-fg">All {t.lineCount.toLocaleString('en-KE')} products are sent as asked for. To send less of some, change their quantities on the draft first.</p>
+            <p className="text-sm text-fg">All {t.lineCount.toLocaleString('en')} products are sent as asked for. To send less of some, change their quantities on the draft first.</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {t.lines.map((l) => (

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
 import { attemptTag, makeShopper, signInAsShopper } from './support/vendors';
 
@@ -84,7 +85,7 @@ test.describe('a shopper’s account', () => {
       await expect(page.getByLabel('Name this address')).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Save address' }).click();
-    await expect(page.locator('p[role="alert"]')).toContainText('Name this address');
+    await expect(resultIn(page, 'alert').filter({ hasText: 'Name this address' })).toBeVisible();
     const fill = async (label: string, value: string) =>
       await page.getByLabel(label, { exact: true }).fill(value);
     await fill('Name this address', 'Home');
@@ -93,6 +94,7 @@ test.describe('a shopper’s account', () => {
     await fill('Street or building', '5 Kenyatta Avenue');
     await fill('Town or city', 'Nairobi');
     await fill('County or state', 'Nairobi');
+    await fill('Country', 'Kenya');
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(page.getByText('Address saved.')).toBeVisible({ timeout: 30_000 });
     const second = page.getByRole('button', { name: 'Add an address' });
@@ -103,6 +105,7 @@ test.describe('a shopper’s account', () => {
     await fill('Street or building', '9 Haile Selassie');
     await fill('Town or city', 'Nairobi');
     await fill('County or state', 'Nairobi');
+    await fill('Country', 'Kenya');
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(page.getByText('Office')).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
@@ -123,7 +126,7 @@ test.describe('a shopper’s account', () => {
     await expect(place).toContainText('Saved with this address');
     await fill('Street or building', '11 Haile Selassie');
     await expect(place).toContainText('None yet');
-    await expect(place.getByRole('alert')).toContainText('The place on the map was removed');
+    await expect(resultIn(place, 'alert').filter({ hasText: 'The place on the map was removed' })).toBeVisible();
     await noInnerHorizontalScroll(page);
     await page.getByRole('button', { name: 'Save address' }).click();
     await expect(office).not.toContainText('Place on the map saved', { timeout: 30_000 });

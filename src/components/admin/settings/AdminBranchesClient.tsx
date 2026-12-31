@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { branchesPageAction, clearBranchPinAction, createBranchAction, findBranchPlaceAction, setBranchPinAction, updateBranchAction, type BranchView } from '@/server/domains/branches/actions';
 import { usePagedList } from '@/components/ui/usePagedList';
@@ -93,15 +94,10 @@ function BranchesView({ first, may, embedded }: { first: FirstPage; may: boolean
         <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by code or name" className={fieldClass} autoComplete="off" />
       </div>
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading…
         </p>
       ) : null}
@@ -245,9 +241,7 @@ function BranchPin({ branch, may, busy, onSave, onClear }: { branch: BranchView;
             )}
           </div>
           {locating === null ? null : (
-            <p role="status" aria-live="polite" className="text-fg-muted sm:col-span-3">
-              {locating}
-            </p>
+            <Tell kind="info" title={locating} />
           )}
         </form>
       ) : null}

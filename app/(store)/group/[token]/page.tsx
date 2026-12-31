@@ -15,7 +15,7 @@ export default async function GroupOrderPage({ params }: { params: Promise<{ tok
   const { token } = await params;
   if (!isWellFormedGroupToken(token)) notFound();
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-4 py-8">
+    <main className="space-y-5 py-8">
       <GroupOrderClient token={token} viewPromise={groupViewAction(token)} />
     </main>
   );

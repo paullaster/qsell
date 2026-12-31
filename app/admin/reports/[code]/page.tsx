@@ -1,3 +1,4 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
@@ -138,12 +139,12 @@ async function Body({
           ) : (
             <>
               {run.meta.truncated ? (
-                <p
-                  role="status"
+                <LiveRegion as="p"
+                  kind="status"
                   className="rounded-lg border border-amber-700 bg-amber-50 px-3 py-2 text-sm text-amber-900"
                 >
                   Only the first rows are shown. Narrow the report to see the rest.
-                </p>
+                </LiveRegion>
               ) : null}
               <DataTable
                 caption={table.title}

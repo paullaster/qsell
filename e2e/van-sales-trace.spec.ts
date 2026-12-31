@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { payCashAtTheVan } from './support/van-pay';
 import { noHorizontalScroll, noInnerHorizontalScroll } from './support/page';
@@ -199,7 +200,7 @@ test.describe('van sales: one day from plan to close', () => {
       await work.getByLabel('To').fill(date);
       await expect(work.getByLabel('From')).toHaveValue(date, { timeout: 2000 });
       await work.getByRole('button', { name: 'Work it out' }).click({ timeout: 3000 });
-      await expect(work).toContainText('Worked out 1 day', { timeout: 8000 });
+      await expect(saidIn(work, 'Worked out 1 day')).toBeVisible({ timeout: 8000 });
     }).toPass({ timeout: 120_000 });
     const earnedLine = page.getByTestId('commission-line').filter({ hasText: date });
     await expect(earnedLine).toContainText(`KES ${kes(sold / 10)}`);

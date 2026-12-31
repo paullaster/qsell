@@ -87,7 +87,7 @@ describe.skipIf(!has(url))('core finance (database)', () => {
       .returning();
     companyId = company.id;
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     for (const a of await setup.listAccounts(companyId)) acct[a.no] = a.id;
   });
 
@@ -108,7 +108,7 @@ describe.skipIf(!has(url))('core finance (database)', () => {
     });
 
     it('refuses a second template over an existing chart', async () => {
-      expect(await codeOf(setup.applyTemplate(ctx, 'international'))).toBe('CHART_EXISTS');
+      expect(await codeOf(setup.applyTemplate(ctx, 'international', { baseCurrency: 'KES' }))).toBe('CHART_EXISTS');
     });
 
     it('refuses an overlapping fiscal year', async () => {

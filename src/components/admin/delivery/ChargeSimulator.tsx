@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { findChargePlaceAction, quoteDeliveryAction } from '@/server/domains/delivery/policy-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -14,7 +15,7 @@ type Answer = Extract<Awaited<ReturnType<typeof quoteDeliveryAction>>, { ok: tru
 type Charge = Extract<Answer, { ok: true }>;
 type Refusal = Extract<Answer, { ok: false }>;
 
-const money = (currency: string, n: number): string => `${currency} ${n.toLocaleString('en-KE', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+const money = (currency: string, n: number): string => `${currency} ${n.toLocaleString('en', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /** Asks the server what a delivery would cost, with the same rules an order uses, and shows how it was worked out. Nothing is saved. */
 export function ChargeSimulator() {
@@ -128,7 +129,7 @@ function Considered({ rows }: { rows: Answer['considered'] }) {
 
 function Charged({ answer }: { answer: Charge }) {
   return (
-    <div className="space-y-3" role="status" aria-label="The charge">
+    <LiveRegion as="div" className="space-y-3" kind="status" aria-label="The charge">
       <p className="text-2xl font-bold text-fg-strong">{money(answer.currency, answer.amount)}</p>
       <p className="flex flex-wrap gap-1.5 text-xs">
         {answer.policy === null ? null : (
@@ -157,16 +158,16 @@ function Charged({ answer }: { answer: Charge }) {
         ))}
       </ol>
       <Considered rows={answer.considered} />
-    </div>
+    </LiveRegion>
   );
 }
 
 function Refused({ answer }: { answer: Refusal }) {
   return (
-    <div className="space-y-3" role="alert">
+    <LiveRegion as="div" className="space-y-3" kind="alert">
       <p className="text-sm text-red-700">{answer.message}</p>
       <p className="text-[11px] text-fg-muted">Reason: {answer.reason.replaceAll('_', ' ')}</p>
       <Considered rows={answer.considered} />
-    </div>
+    </LiveRegion>
   );
 }

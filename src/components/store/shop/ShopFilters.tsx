@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import Form from 'next/form';
 import Link from 'next/link';
@@ -82,7 +83,7 @@ function PriceForm({ query, range }: { query: StorefrontQuery; range: { min: num
           <input id={`${id}-max`} name="max" inputMode="decimal" defaultValue={query.maxPrice ?? ''} placeholder={range === null ? '' : String(Math.ceil(range.max))} className={inputClass} />
         </div>
       </div>
-      {error === null ? null : <p role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</p>}
+      <Tell kind="error" title={error} />
       <div className="flex gap-2">
         <button type="submit" className="min-h-11 flex-1 cursor-pointer rounded-lg border border-line-strong bg-surface-sunken px-3 text-sm font-semibold text-fg-strong hover:bg-hover">
           Apply{currency === null ? '' : ` (${currency.code})`}

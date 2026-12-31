@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId, useState } from 'react';
 import { binReportAction, binReportCsvAction } from '@/server/domains/stock/bin-actions';
 import type { BinReport } from '@/server/domains/stock/bin-reports';
@@ -29,7 +30,7 @@ const USES: Record<BinReportCode, { period?: boolean; groups?: [string, string][
 const cellText = (v: string | number | null, kind: string): string => {
   if (v === null) return '';
   if (typeof v === 'string') return v;
-  return kind === 'money' ? v.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString('en-KE', { maximumFractionDigits: 3 });
+  return kind === 'money' ? v.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toLocaleString('en', { maximumFractionDigits: 3 });
 };
 
 /** The warehouse reports: pick one, narrow it, read it here or take it as a spreadsheet. Each answers one question and adds up to the ledgers it reads. */
@@ -164,7 +165,7 @@ function ReportTable({ report }: { report: BinReport }) {
           </div>
         )}
       </div>
-      {report.truncated ? <p role="status" className="text-sm text-amber-700">Only the first rows are shown. Narrow the report, or download the spreadsheet for more.</p> : null}
+      {report.truncated ? <LiveRegion as="p" kind="status" className="text-sm text-amber-700">Only the first rows are shown. Narrow the report, or download the spreadsheet for more.</LiveRegion> : null}
       {report.notes.map((n) => <p key={n} className="text-xs text-fg-muted">{n}</p>)}
     </section>
   );

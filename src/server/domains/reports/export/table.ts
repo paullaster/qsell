@@ -88,9 +88,9 @@ export function tableProblems(table: ExportTable): string[] {
   return out;
 }
 
-const GROUPED = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const WHOLE = new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 });
-const ONE_DECIMAL = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const GROUPED = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const WHOLE = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
+const ONE_DECIMAL = new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** A number as a person reads it on paper: thousands separated, money to the cent, a percentage with its sign. */
 export function displayText(cell: ExportCell, kind: ColumnKind): string {

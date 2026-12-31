@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { orderItems, salesReps, vanCommissionRules, vanCommissionSettings, vanCommissions, vanDayOrders } from '@/server/db/drizzle/schema';
 import type { Actor } from '@/server/kernel/context';
@@ -94,9 +95,10 @@ export class VanCommissionService {
       .leftJoin(salesReps, eq(salesReps.id, vanCommissionRules.repId))
       .where(eq(vanCommissionRules.companyId, companyId))
       .orderBy(sql`${vanCommissionRules.repId} IS NOT NULL`, salesReps.name);
+    const currency = await baseCurrencyOf(this.db, companyId);
     return rows.map(({ r, repName }) => {
       const rule: CommissionRule = { repId: r.repId, method: r.method as CommissionMethod, rate: n(r.rate), bonusStrikeRate: r.bonusStrikeRate === null ? null : n(r.bonusStrikeRate), bonusAmount: r.bonusAmount === null ? null : n(r.bonusAmount) };
-      return { ...rule, id: r.id, repName, words: ruleWords(rule) };
+      return { ...rule, id: r.id, repName, words: ruleWords(rule, currency) };
     });
   }
 
@@ -175,6 +177,7 @@ export class VanCommissionService {
     const done = new Set(have.map((h) => h.dayId));
     const units = new Map(unitRows.map((u) => [u.dayId, n(u.units)]));
     let withoutRule = 0;
+    const currency = await baseCurrencyOf(this.db, companyId);
     const values: (typeof vanCommissions.$inferInsert)[] = [];
     for (const d of closed) {
       if (done.has(d.dayId)) continue;
@@ -195,7 +198,7 @@ export class VanCommissionService {
         visitsMade: d.visitsMade,
         visitsWithSale: d.visitsWithSale,
         strikeRate: got.strikeRate === null ? null : got.strikeRate.toFixed(2),
-        ruleWords: ruleWords(rule),
+        ruleWords: ruleWords(rule, currency),
         baseAmount: got.base.toFixed(2),
         bonusAmount: got.bonus.toFixed(2),
         amount: got.amount.toFixed(2),

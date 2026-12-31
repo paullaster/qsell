@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useId } from 'react';
 import type { ShopDelivery } from '@/components/store/checkout/useShopDelivery';
 
@@ -13,8 +14,8 @@ export function DeliveryTimes({ slots }: { slots: ShopDelivery['slots'] }) {
   const uid = useId();
   const { phase, chosen, choose } = slots;
   if (phase.phase === 'idle') return null;
-  if (phase.phase === 'loading') return <p role="status" className="text-sm text-fg-muted">Looking for delivery times…</p>;
-  if (phase.phase === 'error') return <p role="status" className="text-sm text-fg-muted">We could not load delivery times just now. You can still place your order and we will plan its delivery.</p>;
+  if (phase.phase === 'loading') return <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Looking for delivery times…</LiveRegion>;
+  if (phase.phase === 'error') return <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">We could not load delivery times just now. You can still place your order and we will plan its delivery.</LiveRegion>;
   const { days, earliest } = phase.offer;
   if (days.length === 0) return null;
   return (

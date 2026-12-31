@@ -226,9 +226,9 @@ export function volumeFit(id: GeoProviderId, usage: UsageProfile): Fit {
   const v = monthlyVolumes(usage);
   if (id === 'osm') {
     const perDay = (v.lookups + v.routeRequests) / 30;
-    if (perDay > 5_000) return { level: 'poor', text: `About ${Math.round(perDay).toLocaleString('en-KE')} map requests a day is more than the free servers can fairly be asked to carry. Use a paid host or your own server.` };
-    if (perDay > 1_000) return { level: 'watch', text: `About ${Math.round(perDay).toLocaleString('en-KE')} map requests a day is heavy for the free servers. Plan to move to a paid host.` };
-    return { level: 'good', text: `About ${Math.round(perDay).toLocaleString('en-KE')} map requests a day is light enough for the free servers.` };
+    if (perDay > 5_000) return { level: 'poor', text: `About ${Math.round(perDay).toLocaleString('en')} map requests a day is more than the free servers can fairly be asked to carry. Use a paid host or your own server.` };
+    if (perDay > 1_000) return { level: 'watch', text: `About ${Math.round(perDay).toLocaleString('en')} map requests a day is heavy for the free servers. Plan to move to a paid host.` };
+    return { level: 'good', text: `About ${Math.round(perDay).toLocaleString('en')} map requests a day is light enough for the free servers.` };
   }
   if (id === 'builtin') return { level: 'good', text: 'Any volume: it runs inside the system.' };
   return { level: 'good', text: 'Any volume, at the price shown.' };

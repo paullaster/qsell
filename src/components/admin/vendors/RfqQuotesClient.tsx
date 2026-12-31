@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -277,7 +278,7 @@ function Quotes({ rfqId, view }: { rfqId: string; view: Open }) {
           <MakeOrders rfqId={rfqId} />
         </section>
       ) : null}
-      {!awarded && view.awardWaiting ? <p role="status" className="rounded-lg border border-line p-3 text-sm text-fg-muted">An award is waiting in the Approvals inbox. The quotes cannot be decided and the deadline cannot move until it is decided.</p> : null}
+      {!awarded && view.awardWaiting ? <LiveRegion as="p" kind="status" className="rounded-lg border border-line p-3 text-sm text-fg-muted">An award is waiting in the Approvals inbox. The quotes cannot be decided and the deadline cannot move until it is decided.</LiveRegion> : null}
       {!awarded && view.canAward ? (
         <section className={`${cardClass} space-y-3`} aria-label="Award">
           <h3 className="text-sm font-bold text-fg-strong">Award</h3>

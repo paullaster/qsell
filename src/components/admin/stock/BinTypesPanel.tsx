@@ -80,7 +80,7 @@ export function BinTypesPanel({ may }: { may: boolean }) {
       ) : null}
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         }

@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { deliveryTool } from './support/delivery-fixtures';
@@ -68,7 +69,7 @@ test.describe('couriers', () => {
     await expect(row.getByLabel(`Last test parcel for Swift ${tag}`)).toHaveCount(0);
     await row.getByRole('button', { name: `Send a test parcel to Swift ${tag}` }).click();
     await row.getByRole('button', { name: `Confirm: Send a test parcel to Swift ${tag}` }).click();
-    const outcome = row.getByRole('status', { name: `Test parcel for Swift ${tag}` });
+    const outcome = resultIn(row, 'status', { name: `Test parcel for Swift ${tag}` });
     await expect(outcome).toContainText('The test parcel was not booked.', { timeout: 60_000 });
     await expect(outcome).not.toContainText(KEY);
     await noHorizontalScroll(page);

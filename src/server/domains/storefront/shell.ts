@@ -20,6 +20,15 @@ export async function signedInName(): Promise<string | null> {
   }
 }
 
+/** True when the signed-in person is staff and may go back to the admin console; the console checks it again on entry. */
+export async function signedInIsStaff(): Promise<boolean> {
+  try {
+    return (await auth())?.user.isStaff === true;
+  } catch {
+    return false;
+  }
+}
+
 /** The currency prices are shown in, or null when none is set up (amounts then show as plain numbers). */
 export async function shopCurrency(): Promise<CurrencyConfig | null> {
   try {

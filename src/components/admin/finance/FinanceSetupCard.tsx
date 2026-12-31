@@ -1,6 +1,8 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
+import type { Choice } from '@/lib/payment-options';
 import { useRouter } from 'next/navigation';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { applyTemplateAction } from '@/server/domains/finance/actions';
@@ -10,15 +12,15 @@ export interface TemplateOption {
   code: string;
   name: string;
   description: string;
-  baseCurrency: string;
   accounts: number;
 }
 
 /** Shown on every finance screen until a chart of accounts has been imported. */
-export function FinanceSetupCard({ templates, canApply }: { templates: TemplateOption[]; canApply: boolean }) {
+export function FinanceSetupCard({ templates, canApply, suggestedCurrency }: { templates: TemplateOption[]; canApply: boolean; suggestedCurrency: string | null }) {
   const uid = useId();
   const router = useRouter();
   const [code, setCode] = useState(templates.find((t) => t.code === 'kenya')?.code ?? templates[0]?.code ?? '');
+  const [currency, setCurrency] = useState<Choice | null>(suggestedCurrency === null ? null : { id: suggestedCurrency, label: suggestedCurrency });
   const [start, setStart] = useState(`${businessDate().slice(0, 4)}-01-01`);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -27,7 +29,7 @@ export function FinanceSetupCard({ templates, canApply }: { templates: TemplateO
     e.preventDefault();
     setBusy(true);
     setNotice(null);
-    const res = await attempt(applyTemplateAction(code, start));
+    const res = await attempt(applyTemplateAction(code, currency?.id ?? '', start));
     setBusy(false);
     if (!res.ok) { setNotice({ kind: 'error', text: res.error }); return; }
     setNotice({ kind: 'ok', text: `Imported ${res.data.accounts} accounts. Base currency: ${res.data.baseCurrency}.` });
@@ -56,21 +58,22 @@ export function FinanceSetupCard({ templates, canApply }: { templates: TemplateO
             <input type="radio" name={`${uid}-tpl`} checked={code === t.code} onChange={() => setCode(t.code)} className="mt-1" />
             <span>
               <span className="block text-sm font-semibold text-fg-strong">
-                {t.name} <span className="font-normal text-fg-muted">· {t.accounts} accounts · {t.baseCurrency}</span>
+                {t.name} <span className="font-normal text-fg-muted">· {t.accounts} accounts</span>
               </span>
               <span className="block text-xs text-fg-muted">{t.description}</span>
             </span>
           </label>
         ))}
       </fieldset>
-      <div className="max-w-xs">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ChoicePicker label="The company’s currency" source="setup-currencies" choice={currency} onChoice={setCurrency} placeholder="Choose the currency…" clearable={false} />
         <Field id={`${uid}-start`} label="First fiscal year starts on" hint="Twelve monthly periods are created; other shapes can be added later.">
           <input id={`${uid}-start`} type="date" value={start} onChange={(e) => setStart(e.target.value)} className={fieldClass} required />
         </Field>
       </div>
       <Message notice={notice} />
       {canApply ? (
-        <button type="submit" disabled={busy || code === ''} className={primaryClass}>
+        <button type="submit" disabled={busy || code === '' || currency === null} className={primaryClass}>
           {busy ? 'Importing…' : 'Import this chart'}
         </button>
       ) : (

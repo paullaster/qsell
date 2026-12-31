@@ -1,8 +1,9 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
-import { Bell, CheckCircle2, Mail, MessageSquareText } from 'lucide-react';
+import { Bell, Mail, MessageSquareText } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import { getQuoteAcceptanceAction, updateQuoteAcceptanceAction } from '@/server/domains/quotes/actions';
@@ -52,10 +53,10 @@ export function QuoteAcceptanceSettings({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="When a customer accepts a quote" onClose={() => { if (!busy) onClose(); }} wide>
-      {load.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {load.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       {load.phase === 'error' ? (
         <div className="space-y-3">
-          <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-700">{load.error}</p>
+          <Tell kind="error" title={load.error} />
           <button type="button" className={buttonClass} onClick={onClose}>Close</button>
         </div>
       ) : null}
@@ -87,9 +88,7 @@ export function QuoteAcceptanceSettings({ onClose }: { onClose: () => void }) {
           </fieldset>
 
           {message === null ? null : (
-            <p role={message.kind === 'error' ? 'alert' : 'status'} className={`flex items-center gap-2 rounded-xl p-3 text-sm ${message.kind === 'error' ? 'border border-red-500/20 bg-red-500/10 text-red-700' : 'bg-emerald-600/10 text-emerald-800'}`} data-testid="acceptance-message">
-              {message.kind === 'ok' ? <CheckCircle2 className="size-4 shrink-0" aria-hidden /> : null}{message.text}
-            </p>
+            <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} testId="acceptance-message" />
           )}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass} onClick={onClose} disabled={busy}>Close</button>

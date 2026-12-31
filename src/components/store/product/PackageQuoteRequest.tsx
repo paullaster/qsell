@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import type { PackagePick } from '@/lib/package-cart';
@@ -44,13 +46,13 @@ export function PackageQuoteRequest({ productId, choice, onCancel }: { productId
 
   if (sent !== null) {
     return (
-      <div role="status" data-testid="quote-requested" className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-fg">
+      <LiveRegion as="div" kind="status" data-testid="quote-requested" className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-fg">
         <p className="flex items-center gap-2 font-semibold text-fg-strong">
           <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
           We have your request: quote {sent}
         </p>
         <p className="text-fg-muted">We will check it and send you the price. You can then accept the quote and we will prepare the order.</p>
-      </div>
+      </LiveRegion>
     );
   }
 
@@ -99,7 +101,7 @@ export function PackageQuoteRequest({ productId, choice, onCancel }: { productId
         <textarea id={`${id}-message`} className={`${field} min-h-20`} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1000} />
       </div>
       <p className="text-xs text-fg-subtle">Give an email address or a phone number, so we can reach you.</p>
-      {problem === null ? null : <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={busy} className="min-h-11 cursor-pointer rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? 'Sending…' : 'Send request'}

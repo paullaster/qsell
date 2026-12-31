@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { orderHref } from '@/lib/order-links';
 import Link from 'next/link';
 import { Suspense, use, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
@@ -386,7 +387,7 @@ export function CustomerStatementPanel({
       {walletPromise === null ? null : (
         <Suspense
           fallback={
-            <p className="text-xs text-fg-muted" role="status">
+            <p className="text-xs text-fg-muted" aria-busy="true">
               Loading the wallet…
             </p>
           }
@@ -610,7 +611,7 @@ export function CustomerStatementPanel({
               </tfoot>
             </table>
             {cursor === null ? null : (
-              <div ref={sentinel} className="flex justify-center py-3" role="status" aria-live="polite">
+              <LiveRegion as="div" ref={sentinel} className="flex justify-center py-3" kind="status" aria-live="polite">
                 {moreFailed ? (
                   <button type="button" className={buttonClass} onClick={() => void more()}>
                     Try loading more transactions again
@@ -618,7 +619,7 @@ export function CustomerStatementPanel({
                 ) : (
                   <span className="text-xs text-fg-muted">Loading more transactions…</span>
                 )}
-              </div>
+              </LiveRegion>
             )}
           </>
         )}
@@ -631,7 +632,7 @@ export function CustomerStatementPanel({
       {selected === null ? null : (
         <Modal title={`Transaction detail: ${selected.label}`} onClose={closeDetail} wide>
           {detail === null || detail.phase === 'loading' ? (
-            <p role="status" className="text-sm text-fg-muted">
+            <p className="text-sm text-fg-muted" aria-busy="true">
               Loading the transaction…
             </p>
           ) : null}

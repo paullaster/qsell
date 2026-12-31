@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useEffect, useId, useMemo, useState } from 'react';
 import {
   checkDiscountRuleAction,
@@ -321,27 +322,27 @@ export function DiscountForm({
 
   return (
     <form onSubmit={save} className={`${cardClass} space-y-5`} aria-label="Discount rule">
-      <div
-        role="status"
+      <LiveRegion as="div"
+        kind="status"
         className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-3 text-sm text-fg-strong"
       >
         <span className="block text-xs font-semibold text-indigo-700">This rule, in words</span>
         {summary || 'Fill in the rule and it is described here.'}
-      </div>
+      </LiveRegion>
 
       {checks.errors.length > 0 ? (
-        <ul role="alert" className="list-disc space-y-0.5 pl-5 text-sm text-red-700">
+        <LiveRegion as="ul" kind="alert" className="list-disc space-y-0.5 pl-5 text-sm text-red-700">
           {checks.errors.map((i, n) => (
             <li key={n}>{i.message}</li>
           ))}
-        </ul>
+        </LiveRegion>
       ) : null}
       {checks.warnings.length > 0 ? (
-        <ul role="status" className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
+        <LiveRegion as="ul" kind="status" className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">
           {checks.warnings.map((i, n) => (
             <li key={n}>{i.message}</li>
           ))}
-        </ul>
+        </LiveRegion>
       ) : null}
 
       <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">

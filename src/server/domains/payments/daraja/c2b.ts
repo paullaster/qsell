@@ -1,4 +1,5 @@
 import { and, eq, inArray, lt } from 'drizzle-orm';
+import { DARAJA_CURRENCY } from '@/server/domains/payments/provider-currencies';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { paymentMethods, paymentProviderConfigs, providerTransactions, type PaymentMethodRow, type ProviderEventRow, type ProviderTransactionRow } from '@/server/db/drizzle/schema';
 import type { PlatformContexts } from '../engine/context';
@@ -167,6 +168,7 @@ export class DarajaC2b {
     }
     const { row, created, amountDiffers } = await this.txs.claim({
       companyId: ctx.companyId,
+      currency: DARAJA_CURRENCY,
       providerId,
       methodId: method?.id ?? null,
       kind: 'c2b',
@@ -220,6 +222,7 @@ export class DarajaC2b {
     }
     const { row, created, amountDiffers } = await this.txs.claim({
       companyId: ctx.companyId,
+      currency: DARAJA_CURRENCY,
       providerId,
       methodId: method?.id ?? null,
       kind,
@@ -255,7 +258,7 @@ export class DarajaC2b {
    */
   async claimByCode(input: { companyId: string; providerId: string; methodId: string; code: string; amountCents: number; shortcode: string }): Promise<ProviderTransactionRow | null> {
     if (!(await this.canVerify(input.providerId))) return null;
-    const { row, created } = await this.txs.claim({ companyId: input.companyId, providerId: input.providerId, methodId: input.methodId, kind: 'c2b', platformReference: input.code, amount: (input.amountCents / 100).toFixed(2), shortcode: input.shortcode });
+    const { row, created } = await this.txs.claim({ currency: DARAJA_CURRENCY, companyId: input.companyId, providerId: input.providerId, methodId: input.methodId, kind: 'c2b', platformReference: input.code, amount: (input.amountCents / 100).toFixed(2), shortcode: input.shortcode });
     if (created) await this.txs.addEvidence(row.id, { origin: 'till', amountCents: input.amountCents, shortcode: input.shortcode }, 'till');
     return row;
   }
@@ -382,6 +385,7 @@ export class DarajaC2b {
           missing += 1;
           const { row } = await this.txs.claim({
             companyId: ctx.companyId,
+            currency: DARAJA_CURRENCY,
             providerId,
             methodId: methods.find((m) => m.channelNumber === shortcode)?.id ?? null,
             kind: 'c2b',

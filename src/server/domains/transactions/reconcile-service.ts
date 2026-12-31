@@ -1,4 +1,6 @@
 import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { has } from '@/lib/values';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import {
   branches,
@@ -145,6 +147,8 @@ export class TransactionReconcileService {
     branchIds: string[],
     limit: number,
   ): Promise<MissingPaymentCredit[]> {
+    // A payment with no order of its own has no currency to read; it was received in the company's.
+    const base = await requireBaseCurrency(this.db, companyId);
     const fromLedger = await this.db
       .select({
         id: customerLedgerEntries.id,
@@ -231,7 +235,7 @@ export class TransactionReconcileService {
       customerName: row.customerName,
       documentNo: row.documentNo,
       amount: Math.abs(num(row.amount)).toFixed(2),
-      currency: row.orderCurrency || 'KES',
+      currency: row.orderCurrency ?? base,
       paidAt: iso(row.createdAt),
     }));
 
@@ -250,7 +254,7 @@ export class TransactionReconcileService {
           mpesaReceiptNumber: row.mpesaReceiptNumber,
         }) || '',
       amount: num(row.amount).toFixed(2),
-      currency: row.currency || row.orderCurrency || 'KES',
+      currency: has(row.currency) ? row.currency : (row.orderCurrency ?? base),
       paidAt: iso(row.paidAt),
     }));
 

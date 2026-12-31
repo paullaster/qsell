@@ -13,4 +13,3 @@ export function hueOf(name: string): number {
   return h;
 }
 
-export const kes = (amount: number): string => `KES ${amount.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

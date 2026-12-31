@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import type { GuardTrace, PriceTrace } from '@/server/domains/pricing/domain/types';
 import { PriceTraceView } from './PriceTraceView';
 
@@ -20,9 +22,7 @@ export function QuoteLinePriceNote({
 }) {
   if (problem)
     return (
-      <p role="alert" className="mt-1 max-w-48 text-xs text-red-700">
-        {problem}
-      </p>
+      <Tell kind="error" title={problem} />
     );
   const source =
     mode === 'manual'
@@ -71,8 +71,8 @@ export function QuoteLinePriceNote({
 function GuardNotes({ guard }: { guard?: GuardTrace | null }) {
   if (!guard || (!guard.belowFloor && !guard.overOverrideLimit)) return null;
   return (
-    <div
-      role="status"
+    <LiveRegion as="div"
+      kind="status"
       className="mb-1 space-y-0.5 rounded border border-amber-500/40 bg-amber-500/10 p-1.5 text-amber-800 dark:text-amber-200"
     >
       {guard.belowFloor ? (
@@ -88,6 +88,6 @@ function GuardNotes({ guard }: { guard?: GuardTrace | null }) {
           The quote will need approval.
         </p>
       ) : null}
-    </div>
+    </LiveRegion>
   );
 }

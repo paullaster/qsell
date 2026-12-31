@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { use, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check as TickIcon, Trash2 } from 'lucide-react';
@@ -208,6 +209,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void submit()}>Save and send for approval</button>
                     </>
                   ) : null}
+                  {view.status === 'pending_approval' ? <RecallPanel kind="purchase_order" documentId={view.id} /> : null}
                   {view.status === 'pending_approval' && (view.inWorkflow || view.can.approve) ? <SeparationNote sep={view.separation} did="wrote this order" verb="approve" className="text-sm text-fg-muted" /> : null}
                   {view.status === 'pending_approval' && view.can.approve && separationState(view.separation) === 'button' ? (
                     <>
@@ -219,7 +221,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
                   {view.status === 'approved' && view.can.release ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(sendPoAction(view.id), 'Sent to the vendor.')}>Send to the vendor</button> : null}
                   {view.status === 'sent' && view.can.release ? <button type="button" className={buttonClass} onClick={() => setPanel('confirm')}>Record the vendor’s confirmation…</button> : null}
                   {released && view.can.amend && view.amendable ? <button type="button" className={buttonClass} onClick={() => { setPanel('amend'); setText(''); }}>Change this order…</button> : null}
-                  {released && view.can.amend && !view.amendable ? <p className="max-w-md text-xs text-fg-muted">This order has {view.lineCount.toLocaleString('en-KE')} lines. Changing a released order of more than 500 lines is not done on screen yet: take it back to draft, change it there, and send it for approval again.</p> : null}
+                  {released && view.can.amend && !view.amendable ? <p className="max-w-md text-xs text-fg-muted">This order has {view.lineCount.toLocaleString('en')} lines. Changing a released order of more than 500 lines is not done on screen yet: take it back to draft, change it there, and send it for approval again.</p> : null}
                   {(view.status === 'pending_approval' || view.status === 'approved') && view.can.cancel ? <button type="button" className={buttonClass} onClick={() => setPanel('reopen')}>Take back to draft…</button> : null}
                   {view.can.cancel && !['cancelled', 'closed', 'draft'].includes(view.status) ? <button type="button" className={dangerClass} onClick={() => setPanel('cancel')}>Cancel the order…</button> : null}
                   {view.can.cancel && ['confirmed', 'sent'].includes(view.status) ? <button type="button" className={buttonClass} onClick={() => setPanel('close')}>Close the order…</button> : null}
@@ -242,6 +244,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
               {pendingAmendment === undefined ? null : (
                 <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3" role="group" aria-label="A change is waiting">
                   <p className="text-sm text-fg">A change is waiting for approval: {pendingAmendment.reason}</p>
+                  <RecallPanel kind="po_amendment" documentId={pendingAmendment.id} />
                   {view.can.approve && separationState(pendingAmendment.separation) === 'button' ? (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(decideAmendmentAction(pendingAmendment.id, true, ''), 'The change is applied. The vendor was asked to confirm again.')}>Approve the change</button>
@@ -261,10 +264,10 @@ function Editor({ view, today }: { view: View | null; today: string }) {
         actions={<><Link href="/admin/vendors/orders" className={buttonClass}>All orders</Link>{view?.number != null ? <a href={`/api/admin/vendors/order-xml/${view.id}`} className={buttonClass}>Download as UBL XML</a> : null}</>}
       />
       <Message notice={notice} />
-      {view?.cancelReason == null ? null : <p role="status" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Cancelled: {view.cancelReason}</p>}
+      {view?.cancelReason == null ? null : <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg">Cancelled: {view.cancelReason}</p>}
       {view?.rfqNumber == null ? null : <p className="text-sm text-fg">Made from request {view.rfqNumber}.</p>}
       {view !== null && view.noRfq && !draft ? <p className="text-xs text-fg-muted">Not from a request for quotation. {view.form.noRfqReason}</p> : null}
-      {view?.qualificationOverrideReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Ordered from a vendor not qualified in this category. Reason: {view.qualificationOverrideReason}</p>}
+      {view?.qualificationOverrideReason == null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Ordered from a vendor not qualified in this category. Reason: {view.qualificationOverrideReason}</p>}
       {view !== null && view.status === 'draft' && !view.qualified ? <p role="note" className="text-xs text-amber-700 dark:text-amber-400">This vendor is not qualified in the category now. {view.can.overrideQualification ? 'You can send it with a reason.' : 'It cannot be sent for approval until it is.'}</p> : null}
 
       {viewing && view !== null ? (
@@ -310,7 +313,7 @@ function Editor({ view, today }: { view: View | null; today: string }) {
           ) : (
             <PoLinesWorkspace id={view.id} editable={draft} onTotal={(t) => setServerTotal(t)} />
           )}
-          <p className="text-sm text-fg" aria-live="polite">Total: <span className="font-semibold">{view === null ? '0.00' : amending ? toMoney(totals.total) : Number(serverTotal ?? view.totals.total).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency?.id ?? ''}</span></p>
+          <p className="text-sm text-fg" aria-live="polite">Total: <span className="font-semibold">{view === null ? '0.00' : amending ? toMoney(totals.total) : Number(serverTotal ?? view.totals.total).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency?.id ?? ''}</span></p>
           {draft ? <div className="flex flex-wrap items-center gap-2"><button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : view === null ? 'Save and add lines' : 'Save the details'}</button></div> : null}
         </section>
         {actionsSection}
@@ -471,7 +474,7 @@ function PoLine({ row: l, index: i, uid, currency, editable, removable, onPatch,
   );
 }
 
-const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** The facts of an order as a document: who, what kind, when, on what terms, and how far it has got. A fact that was not given is left out. */
 function PoSummary({ view, currency, today }: { view: View; currency: string; today: string }) {

@@ -39,7 +39,8 @@ export class OrdersService {
     paymentMethod: PaymentProvider;
     couponCodes?: string[];
     delivery?: DeliveryInput;
-    currency?: 'KES' | 'USD';
+    /** Left out, the order is in the company's currency. */
+    currency?: string;
     userId?: string;
     dimensionFields?:
       | Record<string, string | null | undefined>
@@ -82,7 +83,7 @@ export class OrdersService {
       buyerKraPin: params.buyerKraPin,
       shippingAddress: params.shippingAddress,
       items: resolved.items,
-      currency: params.currency ?? 'KES',
+      ...(params.currency === undefined ? {} : { currency: params.currency }),
       paymentMethod: params.paymentMethod,
       ...(params.couponCodes === undefined ? {} : { couponCodes: params.couponCodes }),
       ...(params.delivery === undefined ? {} : { delivery: { method: params.delivery.method, ...(params.delivery.pickupBranchId === null ? {} : { pickupBranchId: params.delivery.pickupBranchId }), pin: params.delivery.pin, ...(params.delivery.address === null ? {} : { address: params.delivery.address }), recipient: params.delivery.recipient, notes: params.delivery.notes, expectedCharge: params.delivery.expectedCharge, slot: params.delivery.slot } }),

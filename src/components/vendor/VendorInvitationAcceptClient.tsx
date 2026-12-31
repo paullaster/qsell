@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { vendorInvitationPreviewAction, acceptVendorInvitationAction, type InvitationPreview } from '@/server/domains/vendors/invitation-actions';
@@ -61,11 +62,11 @@ export function VendorInvitationAcceptClient({ token }: { token: string }) {
     setView('accepted');
   };
 
-  if (view === 'loading') return <p role="status" className="mx-auto max-w-md rounded-xl border border-line bg-surface-raised p-5 text-sm text-fg-muted">Checking your invitation…</p>;
+  if (view === 'loading') return <p className="mx-auto max-w-md rounded-xl border border-line bg-surface-raised p-5 text-sm text-fg-muted" aria-busy="true">Checking your invitation…</p>;
   if (view === 'invalid') return (
     <section className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface-raised p-6">
       <h1 className="text-xl font-bold text-fg-strong">Invitation unavailable</h1>
-      <p role="alert" className="text-sm text-fg-muted">{error ?? 'This invitation is invalid or expired. Ask the buyer to send a fresh invitation.'}</p>
+      <Tell kind="error" title={error ?? 'This invitation is invalid or expired. Ask the buyer to send a fresh invitation.'} />
       <Link href="/vendor/login" className={buttonClass}>Go to vendor sign in</Link>
     </section>
   );
@@ -117,7 +118,7 @@ export function VendorInvitationAcceptClient({ token }: { token: string }) {
         <h1 className="text-xl font-bold text-fg-strong">Join {invitation.businessName}</h1>
         <p className="mt-1 text-sm text-fg-muted">Hello {invitation.name}. You were invited as a {roleWord(invitation.role).toLowerCase()} using {invitation.email}. This link expires {date(invitation.expiresAt)}.</p>
       </div>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {needsSignOut ? <form action={logoutAction}><input type="hidden" name="returnTo" value={`/vendor/invitations/accept?token=${token}`} /><button type="submit" className={buttonClass}>Sign out and return to invitation</button></form> : null}
       {invitationAction}
     </section>

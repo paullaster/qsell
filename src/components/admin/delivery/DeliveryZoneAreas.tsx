@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { addDeliveryZoneAreasAction, deliveryZoneAreasPageAction, removeDeliveryZoneAreaAction, type AreaView } from '@/server/domains/delivery/actions';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
@@ -102,7 +104,7 @@ export function DeliveryZoneAreas({ zoneId, zoneCode, isActive, may, onChanged }
       {may && !isActive ? <p className="text-xs text-fg-muted">This zone is stopped. Restart it to add places.</p> : null}
 
       {report !== null && (report.skipped.length > 0 || report.problems.length > 0) ? (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-fg" role="status">
+        <LiveRegion as="div" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-fg" kind="status">
           <p className="font-semibold">Not added:</p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {report.skipped.map((s) => (
@@ -116,21 +118,16 @@ export function DeliveryZoneAreas({ zoneId, zoneCode, isActive, may, onChanged }
               </li>
             ))}
           </ul>
-        </div>
+        </LiveRegion>
       ) : null}
 
       {list.phase === 'loading' ? (
-        <p role="status" className="text-xs text-fg-muted">
+        <p className="text-xs text-fg-muted" aria-busy="true">
           Loading places…
         </p>
       ) : null}
       {list.phase === 'error' ? (
-        <p role="alert" className="text-xs text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       <ul className="grid gap-1.5 sm:grid-cols-2" aria-label={`Places in ${zoneCode}`}>
         {list.rows.map((a) => (

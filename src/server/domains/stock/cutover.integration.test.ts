@@ -123,7 +123,7 @@ describe.skipIf(!has(url))('moving to the new stock ledger (database)', () => {
     c = mod.getContainer();
     cutover = c.stockCutover;
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Cut-over Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     itemTypeId = `it_co_${randomUUID().slice(0, 8)}`;

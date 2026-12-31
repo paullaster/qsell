@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import {
@@ -13,7 +14,6 @@ import {
   Chip,
   LoadFailed,
   PageHeader,
-  buttonClass,
   fieldClass,
   primaryClass,
 } from '@/components/ui/screen-kit';
@@ -46,10 +46,10 @@ export function RequisitionRegisterClient({
 }
 
 const money = (n: number): string =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const day = (iso: string): string =>
-  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-KE', {
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -277,9 +277,7 @@ function Register({ first }: { first: First }) {
         ]}
       />
       {totalsFailed ? (
-        <p role="alert" className="text-sm text-red-700">
-          The figures above could not be worked out. The list below is not affected.
-        </p>
+        <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." />
       ) : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
@@ -378,12 +376,7 @@ function Register({ first }: { first: First }) {
       />
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
 
       <DataList

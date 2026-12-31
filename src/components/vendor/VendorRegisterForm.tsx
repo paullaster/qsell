@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { useId, useState, useTransition } from 'react';
 import { MailCheck } from 'lucide-react';
@@ -80,7 +81,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
           <h1 className="text-xl font-bold text-fg-strong">Register a vendor business</h1>
           <p className="mt-1 text-sm text-fg-muted">You are signed in as {currentCustomer.name} ({currentCustomer.email}). This adds a supplier business to your existing login; it does not change your customer role or password.</p>
         </div>
-        {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
+        <Tell kind="error" title={error} />
         <Field id={`${uid}-existing-business`} label="Business legal name">
           <input id={`${uid}-existing-business`} value={form.legalName} onChange={(event) => set('legalName', event.target.value)} className={fieldClass} required autoComplete="organization" />
         </Field>
@@ -101,7 +102,7 @@ export function VendorRegisterForm({ currentCustomer }: { currentCustomer: { nam
         <h1 className="text-xl font-bold text-fg-strong">Register your vendor business</h1>
         <p className="mt-1 text-sm text-fg-muted">This creates a vendor account for supplier onboarding, not a customer shopping account. You will complete a business profile and we will review it before you can quote or invoice. If a buyer sent you an invitation, accept that link instead.</p>
       </div>
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
+      <Tell kind="error" title={error} />
       <Field id={`${uid}-biz`} label="Business legal name">
         <input id={`${uid}-biz`} value={form.legalName} onChange={(e) => set('legalName', e.target.value)} className={fieldClass} required autoFocus autoComplete="organization" />
       </Field>

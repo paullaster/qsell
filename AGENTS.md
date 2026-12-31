@@ -21,9 +21,9 @@ The permanent, non-negotiable rules for this project (pinned versions, architect
 
 Every screen that is not a modal takes 95% of the available dynamic viewport width; every modal is wide enough for its content; there is never scrolling and never squeezed content; it must be easy on the eye. This binds every agent, human and tool that works here. See section 20 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
-## Every message is brought into view and focused (permanent, mandatory)
+## One feedback system and one way to show progress (permanent, mandatory, strict, nothing supersedes this)
 
-Every error, refusal or saved note is shown in the page as an alert or a status, and when it appears the screen scrolls to it and focus moves to it (`FeedbackFocus`, mounted at the root). It binds every agent, human and tool that works here. See section 21 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+Every success, piece of information, warning, error and fatal failure is told through the one shared feedback system (a toaster, and a dialog for fatal failures and decisions), with clear kinds, actions, a history and company settings; nothing prints its own alert or status. Every wait is shown by the shared loading system: a `loading.tsx` skeleton in every route segment, `Suspense` fallbacks, a top progress bar, spinners on the control that started an action and a screen loader for slow ones. This replaces the old rule that printed messages in the page and focused them. It binds every agent, human and tool that works here. See section 31 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
 
 ## One list component for every list, and every document built for 10,000 lines (permanent, mandatory)
 
@@ -69,3 +69,11 @@ Do what was asked and stop; ask before building anything larger; say what you ar
 ## A record tied to an entity is found by that entity's id, and by nothing else (permanent, mandatory)
 
 Every record that belongs to a customer (or vendor, product, branch, user) stores that entity's id and is found through it, never through an email, phone, name or PIN typed on it. The entity is created, with its id, before the record that names it. Email and phone are looked at in one place only: when a customer is being created or a guest checks out, to avoid making a second customer for the same email or phone (a guest is then that customer, re-used). This binds every agent, human and tool that works here. See section 30 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## The company's currency has one source and is never defaulted in code (permanent, mandatory)
+
+Not a single place in this system defaults a currency: never KES, never USD, never any code written as a fallback, a column default, a type, a label or a sample. There is one source of truth, the company's base currency (`finance_settings.base_currency`, read only through `baseCurrencyOf` / `requireBaseCurrency`), chosen by the company once; everything given no currency uses it; every other currency is on the company's own list; a country's currency is a company setting. A test fails the build on a violation. This binds every agent, human and tool that works here. See section 29 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+
+## History and activity sit at the very bottom, closed, and load only when opened (permanent, mandatory, strict, nothing supersedes this)
+
+Every screen that shows a history, audit trail, timeline or activity feed shows it as the last section on the screen, closed by default as an expandable section or a single action, and fetches nothing for it until the person opens it (one page at a time, newest first). It is never loaded with the page and never placed above the parts a person works with. This binds every agent, human and tool that works here. See section 32 of [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).

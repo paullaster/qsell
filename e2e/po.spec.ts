@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -100,7 +101,7 @@ test.describe('approving, sending and confirming', () => {
       await expect(v.getByText('Inverter 5kW').filter({ visible: true }).first()).toBeVisible();
       await expect(v.getByText(/^Total: 4,?890\.00 KES/)).toBeVisible();
       await v.getByRole('button', { name: 'Confirm this order' }).click();
-      await expect(v.getByText('Thank you. The order is confirmed.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Thank you. The order is confirmed.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('button', { name: 'Confirm this order' })).toHaveCount(0);
     } finally {
       await w.close();
@@ -126,10 +127,10 @@ test.describe('approving, sending and confirming', () => {
       const v = w.page;
       await signInAsVendor(v, vendor);
       await v.goto(`/vendor/orders/${po.poId ?? ''}`);
-      await expect(v.getByText(/What changed in version 2/)).toBeVisible({ timeout: 60_000 });
+      await expect(saidIn(v, /What changed in version 2/)).toBeVisible({ timeout: 60_000 });
       await expect(v.getByText(/Inverter 5kW: price 1000.00 to 950/)).toBeVisible();
       await v.getByRole('button', { name: 'Confirm the changed order' }).click();
-      await expect(v.getByText('Thank you. The order is confirmed.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Thank you. The order is confirmed.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await w.close();
     }
@@ -224,7 +225,8 @@ test.describe('an approval workflow', () => {
     await open(page, '/admin/approvals/inbox', 'Approvals waiting on you');
     await page.getByLabel('Search').fill(po.poId ?? '');
     const card = page.getByRole('list', { name: 'Requests waiting on you' }).getByRole('listitem').first();
-    await expect(card).toContainText('Purchase orders', { timeout: 60_000 });
+    // The card names the document ("Purchase order to <vendor> for ..."), no longer only the kind of request.
+    await expect(card).toContainText('Purchase order to', { timeout: 60_000 });
     await card.getByRole('button', { name: 'Review' }).click();
     await clickUntilVisible(card.getByRole('button', { name: 'Approve', exact: true }), card.getByRole('button', { name: 'Confirm approval' }));
     await card.getByRole('button', { name: 'Confirm approval' }).click();

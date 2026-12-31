@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import { quotePackageBuilderAction } from '@/server/domains/quotes/actions';
 import { resolveStoredPicksLenient, storedPicks, wordsList, type ShopPackage, type StoredPick } from '@/server/domains/pricing/domain/package-shop';
@@ -70,10 +72,10 @@ export function QuotePackageDialog({ money, editing, onClose, onChosen, from = Q
           <button type="button" onClick={onClose} className="min-h-10 cursor-pointer rounded-lg px-3 text-sm font-medium text-fg-muted hover:bg-hover">Close</button>
         </div>
         {editing === undefined ? <ChoicePicker label="Package" source={from.source} choice={product} onChoice={setProduct} placeholder="Search packages…" /> : null}
-        {productId !== null && ready === null ? <p role="status" className="text-sm text-fg-muted">Opening the package…</p> : null}
-        {ready === 'missing' ? <p role="alert" className="text-sm text-red-400">That product is not a package any more.</p> : null}
-        {ready === 'failed' ? <p role="alert" className="text-sm text-red-400">The package could not be opened. Please try again.</p> : null}
-        {kept !== null && kept.missing.length > 0 ? <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">The package no longer offers: {kept.missing.join(', ')}. Choose a replacement.</p> : null}
+        {productId !== null && ready === null ? <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Opening the package…</LiveRegion> : null}
+        {ready === 'missing' ? <Tell kind="error" title="That product is not a package any more." /> : null}
+        {ready === 'failed' ? <Tell kind="error" title="The package could not be opened. Please try again." /> : null}
+        {kept !== null && kept.missing.length > 0 ? <Tell kind="warning" title={`The package no longer offers: ${kept.missing.join(', ')}. Choose a replacement.`} /> : null}
         {pkg !== null ? (
           <PackageBuilder
             key={pkg.package.productId}

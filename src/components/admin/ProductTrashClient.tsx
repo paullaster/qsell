@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { RotateCcw, Search, Trash2 } from 'lucide-react';
@@ -22,7 +24,7 @@ import {
   primaryButtonClass,
 } from '@/components/admin/approvals/shared';
 
-const n = (v: number) => v.toLocaleString('en-KE');
+const n = (v: number) => v.toLocaleString('en');
 
 /**
  * Deleted products. Restoring brings them back as drafts (they were hidden when deleted);
@@ -224,11 +226,11 @@ export function ProductTrashClient({ canPurge }: { canPurge: boolean }) {
           className="space-y-2 rounded-lg border border-indigo-600 bg-indigo-50 p-2.5 text-sm text-indigo-600 dark:text-indigo-400"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold" role="status">
+            <LiveRegion as="span" className="font-semibold" kind="status">
               {everything && excluded.size === 0
                 ? `All ${n(count)} products in the trash selected`
                 : `${n(count)} product${count === 1 ? '' : 's'} selected`}
-            </span>
+            </LiveRegion>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -279,11 +281,9 @@ export function ProductTrashClient({ canPurge }: { canPurge: boolean }) {
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : data === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted" aria-busy="true">
           Loading the trash…
         </p>
       ) : rows.length === 0 ? (

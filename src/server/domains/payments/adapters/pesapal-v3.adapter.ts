@@ -129,7 +129,7 @@ export class PesapalV3Adapter implements PaymentPort {
       originatorId: null,
       requestIds: { orderTrackingId: tracking, merchantReference: readText(b.OrderMerchantReference, b.order_merchant_reference, '') },
       amountCents: null,
-      currency: 'KES',
+      currency: null,
       payerFingerprint: null,
       payerMasked: null,
       shortcode: null,

@@ -128,14 +128,13 @@ export class SalesOrderService {
         customerName: customer.name,
         customerEmail: customer.email ?? '',
         customerPhone: text(customer.phone, '—'),
-        shippingAddress: { street: text(customer.street, ''), city: text(customer.city, ''), countyOrState: text(customer.countyOrState, ''), ...(customer.postalCode === null ? {} : { postalCode: customer.postalCode }), country: text(customer.country, 'Kenya') },
+        shippingAddress: { street: text(customer.street, ''), city: text(customer.city, ''), countyOrState: text(customer.countyOrState, ''), ...(customer.postalCode === null ? {} : { postalCode: customer.postalCode }), country: text(customer.country, '') },
         items: input.lines.map((line, index) => {
           const at = packageLines.findIndex((p) => p.index === index);
           const picks = at < 0 ? undefined : resolved.picks[at];
           const unit = unitOf.get(index);
           return { productId: line.productId, quantity: unit?.base ?? line.quantity, ...(line.lotId === undefined || picks !== undefined ? {} : { lotId: line.lotId }), ...(unit === undefined ? {} : { unit: { id: unit.id, count: unit.count } }), ...(line.unitPrice !== undefined && picks === undefined ? { priceOverride: line.unitPrice } : {}), ...(line.discount !== undefined && picks === undefined ? { manualDiscount: line.discount } : {}), ...(picks === undefined ? {} : { package: { picks, ...(line.package?.note === undefined || line.package.note === '' ? {} : { note: line.package.note }) } }) };
         }),
-        currency: 'KES',
         // How they are expected to pay is a label: money is received by receipt, and a customer's credit comes from their account, not from this.
         paymentMethod: kind === 'credit_sale' ? 'on_account' : input.paymentMethod,
         // A credit sale is an order on account, which the writer turns into a credit sale; the staff channel is still named so staff rules apply.

@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { makeTradeCustomer } from './support/storefront-fixtures';
@@ -47,7 +48,7 @@ test.describe('a sales line that asks for a batch', () => {
 
     await form.getByRole('button', { name: 'Place order' }).click();
     await expect(page).toHaveURL(/\/admin\/sales-orders\?placed=/, { timeout: 60_000 });
-    const placed = page.getByTestId('order-placed');
+    const placed = resultIn(page, 'status').filter({ hasText: /was placed/ });
     await expect(placed).toContainText('was placed', { timeout: 60_000 });
     const number = /Sales order (\S+) was placed/.exec((await placed.textContent()) ?? '')?.[1] ?? '';
     expect(number).not.toBe('');
@@ -65,6 +66,6 @@ test.describe('a sales line that asks for a batch', () => {
       await page.getByRole('option', { name: new RegExp(item.early) }).click({ timeout: 4000 });
     }).toPass({ timeout: 60_000 });
     await second.getByRole('button', { name: 'Place order' }).click();
-    await expect(second.getByTestId('order-problem')).toContainText(`Batch ${item.early} has 5 that can be sold, and 9 was asked for`, { timeout: 60_000 });
+    await expect(page.getByTestId('order-problem').filter({ hasText: `Batch ${item.early} has 5 that can be sold, and 9 was asked for` })).toBeVisible({ timeout: 60_000 });
   });
 });

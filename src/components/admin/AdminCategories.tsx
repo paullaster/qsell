@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
 import React, { use, useState } from 'react';
 import {
   FolderTree,
@@ -40,6 +41,7 @@ export function AdminCategories({
 }: AdminCategoriesProps) {
   const categories = use(categoriesPromise);
   const products = use(productsPromise);
+  const feedback = useFeedback();
 
   const [search, setSearch] = useState('');
   const [filterActiveOnly, setFilterActiveOnly] = useState(false);
@@ -160,13 +162,14 @@ export function AdminCategories({
         : `Delete "${cat.name}"? Its ${attached.length} product${attached.length === 1 ? '' : 's'} will have no category until you assign one.`;
     }
 
-    if (!window.confirm(confirmMessage)) return;
+    const sure = await feedback.confirm({ title: `Delete ${cat.name}?`, message: confirmMessage.replace(/^Delete [^?]*\?\s*/, '') || undefined, confirmLabel: 'Delete', danger: true });
+    if (!sure) return;
 
     try {
       await deleteCategoryAction(cat.id);
       onRefresh();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Delete failed');
+      feedback.error('Could not delete the category', err instanceof Error ? err.message : undefined);
     }
   };
 
@@ -175,7 +178,7 @@ export function AdminCategories({
       await updateCategoryAction(cat.id, { isActive: !cat.isActive });
       onRefresh();
     } catch (err: any) {
-      alert(`Status update failed: ${err.message}`);
+      feedback.error('Could not update the status', err instanceof Error ? err.message : undefined);
     }
   };
 

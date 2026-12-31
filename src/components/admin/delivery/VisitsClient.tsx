@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useBusinessTimeZone, useWhen } from '@/components/business-time';
 import { use, useId, useState } from 'react';
 import { assignCrewAction, bookVisitAction, cancelVisitAction, completeVisitAction, giveBackMaterialAction, moveVisitAction, recordMaterialAction, setVisitRequestAsideAction, signOffVisitAction, startVisitAction, tickVisitItemAction, visitsPageAction } from '@/server/domains/delivery/visit-actions';
@@ -59,22 +61,17 @@ function Screen() {
           ))}
         </div>
         {list.phase === 'error' ? (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-            {list.error}{' '}
-            <button type="button" className={buttonClass} onClick={list.retry}>
-              Try again
-            </button>
-          </p>
+          <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
         ) : null}
         {list.phase === 'loading' ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         ) : null}
         {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             No visit here yet. Book one above for an order that has been paid.
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="Visit list">
           {list.rows.map((v) => (

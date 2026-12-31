@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { savePrintSettingsAction, type printSettingsScreenAction } from '@/server/domains/printing/actions';
@@ -249,9 +250,15 @@ function NumberField({ id, label, hint, value, min, max, disabled = false, onNum
           }
         }}
       />
-      <p id={`${id}-note`} className={`mt-1 text-[11px] ${bad ? 'text-red-700' : 'text-fg-muted'}`} role={bad ? 'alert' : undefined}>
-        {bad ? `Enter a number from ${String(min)} to ${String(max)}.` : (hint ?? '')}
-      </p>
+      {bad ? (
+        <LiveRegion as="p" kind="alert" id={`${id}-note`} className="mt-1 text-[11px] text-red-700">
+          Enter a number from {String(min)} to {String(max)}.
+        </LiveRegion>
+      ) : (
+        <p id={`${id}-note`} className="mt-1 text-[11px] text-fg-muted">
+          {hint ?? ''}
+        </p>
+      )}
     </div>
   );
 }

@@ -184,7 +184,7 @@ export class InvoiceLinesPortalService {
 
   /** Saves the lines of a page. A line that cannot be saved comes back named by its order line; the others are kept. */
   async save(actor: PortalActor, id: string, forms: { poLineId: string; quantity: string; unitPrice: string }[]) {
-    if (forms.length === 0 || forms.length > INVOICE_CALL_MAX) throw new ProfileError('INVALID', `Send between 1 and ${INVOICE_CALL_MAX.toLocaleString('en-KE')} lines at a time.`);
+    if (forms.length === 0 || forms.length > INVOICE_CALL_MAX) throw new ProfileError('INVALID', `Send between 1 and ${INVOICE_CALL_MAX.toLocaleString('en')} lines at a time.`);
     return await this.db.transaction(async (tx) => {
       const inv = await this.draft(tx, actor, id);
       const problems: { key: string; message: string }[] = [];
@@ -207,7 +207,7 @@ export class InvoiceLinesPortalService {
 
   /** A pasted list or a spreadsheet: item code, quantity and, if it differs from the order, price. The quantity and price are set on the line, which is added if it is not on the invoice. */
   async importRows(actor: PortalActor, id: string, rows: ImportRow[]) {
-    if (rows.length === 0 || rows.length > INVOICE_IMPORT_MAX) throw new ProfileError('INVALID', `Send between 1 and ${INVOICE_IMPORT_MAX.toLocaleString('en-KE')} rows at a time.`);
+    if (rows.length === 0 || rows.length > INVOICE_IMPORT_MAX) throw new ProfileError('INVALID', `Send between 1 and ${INVOICE_IMPORT_MAX.toLocaleString('en')} rows at a time.`);
     return await this.db.transaction(async (tx) => {
       const inv = await this.draft(tx, actor, id);
       const codes = [...new Set(rows.map((r) => r.code.trim().toLowerCase()).filter((c) => c !== '' && c.length <= 80))];

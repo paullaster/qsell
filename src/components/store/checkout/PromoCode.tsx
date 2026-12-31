@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { Tag, X } from 'lucide-react';
 import type { ShopBasketView } from '@/server/domains/orders/shop-basket-actions';
@@ -49,7 +50,7 @@ export function PromoCode({ codes, onCodes, basket }: { codes: string[]; onCodes
         </ul>
       )}
       {problems.map((p) => (
-        <p key={p.code} role="alert" className="text-sm text-red-700">{p.code}: {p.reason}</p>
+        <Tell kind="error" title={`${p.code}: ${p.reason}`} key={p.code} />
       ))}
     </div>
   );

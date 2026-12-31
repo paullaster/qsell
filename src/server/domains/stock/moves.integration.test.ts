@@ -68,7 +68,7 @@ describe.skipIf(!has(url))('stock moves (database)', () => {
     companyId = (await c.companySettings.ensureSeeded()).id;
     await db
       .insert(schema.currencies)
-      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true })
+      .values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' })
       .onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Moves Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;

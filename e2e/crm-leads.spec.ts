@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
+import { inMenu } from './support/row-actions';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
 test.describe('CRM leads', () => {
@@ -24,7 +26,7 @@ test.describe('CRM leads', () => {
       expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThanOrEqual(720);
     }
     await save.click();
-    await expect(dialog.getByRole('alert')).toContainText(/phone number or an email/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /phone number or an email/ })).toBeVisible({ timeout: 30_000 });
     await dialog.getByLabel('Phone or WhatsApp number').fill(phone);
     await dialog.getByLabel('What they want').fill('Maize flour');
     await save.click();
@@ -39,23 +41,23 @@ test.describe('CRM leads', () => {
     await dialog.getByLabel('Name', { exact: true }).fill(`Second ${tag}`);
     await dialog.getByLabel('Phone or WhatsApp number').fill(phone);
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByRole('alert')).toContainText(`Achieng ${tag}`, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: `Achieng ${tag}` })).toBeVisible({ timeout: 30_000 });
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     // Follow-up states.
-    await row.getByRole('button', { name: 'Contacted' }).click();
+    await inMenu(page, row, 'Mark contacted');
     await expect(page.getByRole('status').filter({ hasText: 'is marked contacted' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('Contacted');
 
     // Setting aside needs the words.
-    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Not a fit' }).click();
+    await inMenu(page, page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first(), 'Not a fit');
     const why = page.getByRole('dialog', { name: /is not a fit/ });
     await why.getByRole('button', { name: 'Set aside' }).click();
-    await expect(why.getByRole('alert')).toContainText(/Say why/, { timeout: 30_000 });
+    await expect(resultIn(why, 'alert').filter({ hasText: /Say why/ })).toBeVisible({ timeout: 30_000 });
     await why.getByLabel('Why not').fill('Too far away');
     await why.getByRole('button', { name: 'Set aside' }).click();
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('Disqualified', { timeout: 30_000 });
-    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Reopen' }).click();
+    await inMenu(page, page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first(), 'Reopen');
     await expect(page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first()).toContainText('New', { timeout: 30_000 });
 
     // A pasted list: the good lines go in, the bad one is reported by its line number.
@@ -64,13 +66,13 @@ test.describe('CRM leads', () => {
     await paste.getByLabel('The list').fill(`Wafula ${tag},07${String(Number(digits) + 1).padStart(8, '0')}\nNobody ${tag}\nOmondi ${tag},07${String(Number(digits) + 2).padStart(8, '0')}`);
     await expect(paste.getByText(/2 lines look right, 1 to fix/)).toBeVisible();
     await paste.getByRole('button', { name: 'Add the leads' }).click();
-    await expect(paste.getByRole('status')).toContainText(/2 added, 1 not taken/, { timeout: 30_000 });
-    await expect(paste.getByRole('status')).toContainText('Line 2');
+    await expect(resultIn(paste, 'status').filter({ hasText: /2 added, 1 not taken/ })).toBeVisible({ timeout: 30_000 });
+    await expect(resultIn(paste, 'status').filter({ hasText: 'Line 2' })).toBeVisible();
     await paste.getByRole('button', { name: 'Close' }).first().click();
     await expect(page.getByTestId('lead-row').filter({ hasText: `Wafula ${tag}` }).first()).toBeVisible({ timeout: 30_000 });
 
     // Making a customer: the lead now links to its card.
-    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: 'Make a customer' }).click();
+    await page.getByTestId('lead-row').filter({ hasText: `Achieng ${tag}` }).first().getByRole('button', { name: /^Make a customer/ }).click();
     const convert = page.getByRole('dialog', { name: `Make Achieng ${tag} a customer` });
     await convert.getByRole('button', { name: 'Make a new customer' }).click();
     await expect(page.getByRole('status').filter({ hasText: /is now the customer/ })).toBeVisible({ timeout: 30_000 });

@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CreditCard, Delete, Loader2, Smartphone, Trash2 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
@@ -9,7 +12,6 @@ import type { TillStart } from '@/server/domains/selling/cash-sales/till-actions
 import type { TillPromptStatus, TillPromptView } from '@/server/domains/selling/cash-sales/till-prompts';
 import { ReceivedPayments, type PickedPayment, type ReceivedKit } from './ReceivedPayments';
 import { toKenyanMsisdn } from '@/lib/phone';
-import { kes } from '@/lib/till/tile-style';
 import { orElse } from '@/lib/values';
 
 type Method = TillStart['methods'][number];
@@ -54,6 +56,8 @@ const cents = (n: number): number => Math.round(n * 100) / 100;
 
 /** Taking the payment: the ways of paying as big buttons, a number pad, the cash buttons, a split across ways, and the change as it will be. */
 export function PayDialog({ total, methods, busy, problem, unfinished, onPay, onClose, prompts, received, canCloseUnverified }: { total: number; methods: Method[]; busy: boolean; problem: string | null; unfinished: boolean; onPay: (tenders: Tender[]) => void; onClose: () => void; prompts?: PromptKit; received?: ReceivedKit; canCloseUnverified?: boolean }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const [rows, setRows] = useState<Row[]>([]);
   const [phone, setPhone] = useState(prompts?.customerPhone ?? '');
   const [sending, setSending] = useState(false);
@@ -158,11 +162,11 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
                       <button type="button" className="inline-flex size-10 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-red-700" aria-label={`Remove ${r.method.name} ${kes(r.amount)}`} disabled={r.prompt?.state === 'paid'} onClick={() => setRows((c) => c.filter((x) => x.key !== r.key))}><Trash2 className="size-4" aria-hidden /></button></div>
                   </div>
                   {r.prompt === undefined ? null : (
-                    <p className={`flex items-center gap-2 text-sm ${PROMPT_TONE[r.prompt.state]}`} role={r.prompt.state === 'failed' ? 'alert' : 'status'} data-testid="prompt-state" data-state={r.prompt.state}>
+                    <LiveRegion as="p" kind={r.prompt.state === 'failed' ? 'alert' : 'status'} className={`flex items-center gap-2 text-sm ${PROMPT_TONE[r.prompt.state]}`} data-testid="prompt-state" data-state={r.prompt.state}>
                       {r.prompt.state === 'waiting' ? <><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />Waiting for the customer to enter their PIN (phone ending {r.prompt.phoneEnding})</> : null}
                       {r.prompt.state === 'paid' ? 'Paid' : null}
                       {r.prompt.state === 'failed' ? <>{orElse(r.prompt.message, 'The payment did not go through.')} <button type="button" className="min-h-10 cursor-pointer rounded-lg px-2 font-semibold underline" disabled={sending} onClick={() => void sendPrompt(r.method, r.amount, r)}>Send again</button></> : null}
-                    </p>
+                    </LiveRegion>
                   )}
                   {r.unverified === true ? <p className="text-sm text-amber-700" data-testid="payment-unverified">Code {r.reference} is not confirmed. The shift cannot close until the till&apos;s bank statement settles it.</p> : null}
                   {r.payment === undefined ? null : <p className="text-sm text-fg-muted" data-testid="payment-confirmed">Confirmed by Safaricom{r.payment.name === null ? '' : `, paid by ${r.payment.name}`}</p>}
@@ -175,8 +179,8 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
               ))}
             </ul>
           )}
-          {problem === null ? null : <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-700" data-testid="sale-problem">{problem}</p>}
-          {plan?.ok === false ? <p role="alert" className="text-sm text-amber-700" data-testid="sale-plan-problem">{plan.error}</p> : null}
+          {problem === null ? null : <Tell kind="error" title={problem} testId="sale-problem" />}
+          {plan?.ok === false ? <Tell kind="warning" title={plan.error} testId="sale-plan-problem" /> : null}
 
         </div>
 
@@ -192,7 +196,7 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
               );
             })}
           </div>
-          {methods.length === 0 ? <p role="alert" className="text-sm text-amber-700">No way of paying is set up for this till. Ask an administrator to set up cash, M-Pesa or card payment methods.</p> : null}
+          {methods.length === 0 ? <Tell kind="warning" title="No way of paying is set up for this till. Ask an administrator to set up cash, M-Pesa or card payment methods." /> : null}
 
           {left > 0 && method !== null ? (
             <>
@@ -215,11 +219,11 @@ export function PayDialog({ total, methods, busy, problem, unfinished, onPay, on
                   <button type="button" className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-base font-bold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50" disabled={sending || toKenyanMsisdn(phone) === null || rows.length >= MAX_TENDERS} onClick={() => void sendPrompt(method, entered > 0 ? Math.min(entered, left) : left)} data-testid="prompt-send">
                     {sending ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Smartphone className="size-5" aria-hidden />}Send prompt for {kes(entered > 0 ? Math.min(entered, left) : left)}
                   </button>
-                  {promptNote === null ? null : <p className="text-sm text-fg-muted" role="status" data-testid="prompt-note">{promptNote}</p>}
+                  {promptNote === null ? null : <Tell kind="info" title={promptNote} testId="prompt-note" />}
                 </div>
               ) : null}
               <div className="space-y-2">
-                <label className="block text-xs font-medium text-fg-muted" htmlFor="pay-amount">{method.kind === 'cash' ? 'Cash handed over (KES)' : 'Amount (KES)'}</label>
+                <label className="block text-xs font-medium text-fg-muted" htmlFor="pay-amount">{method.kind === 'cash' ? `Cash handed over${currencyNote}` : `Amount${currencyNote}`}</label>
                 <input id="pay-amount" inputMode="decimal" autoComplete="off" className="min-h-14 w-full rounded-xl border border-line bg-surface px-4 text-right font-mono text-3xl font-bold text-fg-strong focus:border-indigo-500 focus:outline-none" value={entry} placeholder="0" onChange={(e) => setEntry(/^\d*\.?\d{0,2}$/.test(e.target.value) ? e.target.value : entry)} onKeyDown={(e) => { if (e.key === 'Enter' && canAdd) { e.preventDefault(); add(method, entered); } }} data-testid="pay-amount" />
                 <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number pad">
                   {KEYPAD_KEYS.map((k) => (

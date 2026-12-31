@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useState } from 'react';
 import { LocateFixed, MapPin } from 'lucide-react';
 import {
@@ -140,9 +142,7 @@ function AddressBook({ start }: { start: CustomerAddress[] }) {
 
   return (
     <div className="space-y-4">
-      <div aria-live="polite" role="status" className="text-sm text-emerald-700">
-        {saved}
-      </div>
+      <Tell kind="success" title={saved} />
       {error === null ? null : <LoadFailed error={error} />}
 
       {editing === null ? (
@@ -197,11 +197,11 @@ function AddressBook({ start }: { start: CustomerAddress[] }) {
           </div>
           <div role="group" aria-label="Place on the map" className="space-y-2 rounded-lg border border-line bg-surface p-3">
             <p className="text-sm font-medium text-fg-strong">Place on the map</p>
-            <p className="text-xs text-fg-muted" role="status">
+            <LiveRegion as="p" className="text-xs text-fg-muted" kind="status">
               {editing.fields.latitude === null
                 ? 'None yet. With a place saved, checkout works out the delivery charge exactly and the rider is sent to the spot; without it the charge is a guess from the area written.'
                 : `Saved with this address: ${editing.fields.latitude.toFixed(5)}, ${(editing.fields.longitude ?? 0).toFixed(5)}.`}
-            </p>
+            </LiveRegion>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={buttonClass} disabled={busy || locating} onClick={useMyLocation}>
                 <LocateFixed className="h-4 w-4" aria-hidden="true" />
@@ -213,7 +213,7 @@ function AddressBook({ start }: { start: CustomerAddress[] }) {
                 </button>
               )}
             </div>
-            {locationNote === null ? null : <p role="alert" className="text-xs text-fg-muted">{locationNote}</p>}
+            <Tell kind="error" title={locationNote} />
           </div>
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-fg">
             <input

@@ -22,6 +22,7 @@ const good: ProfileForm = {
   postalCode: '00100',
   country: 'Kenya',
   locationLabel: '',
+  taxAuthority: 'kra',
   kraPin: 'p051234567z',
   vatNumber: '',
   registrationNumber: '',
@@ -44,6 +45,7 @@ describe('company profile', () => {
         legalName: 'Acme Ltd',
         email: 'sales@acme.co.ke',
         kraPin: 'P051234567Z',
+        taxAuthority: 'kra',
         tagline: null,
         appName: null,
         appShortName: null,
@@ -58,6 +60,11 @@ describe('company profile', () => {
     expect(profilePayload({ ...good, appName: ' Acme Shop ', appShortName: 'Acme' })).toMatchObject({ ok: true, payload: { appName: 'Acme Shop', appShortName: 'Acme' } });
     expect(errorOf({ appShortName: 'Acme Hardware Shop' })).toMatch(/under the icon is up to 12/);
     expect(errorOf({ appName: 'A'.repeat(46) })).toMatch(/app name is up to 45/);
+  });
+
+  it('takes the taxpayer number as written when no authority is named, and keeps none', () => {
+    const r = profilePayload({ ...good, taxAuthority: '', kraPin: '123456789' });
+    expect(r).toMatchObject({ ok: true, payload: { taxAuthority: null, kraPin: '123456789' } });
   });
 
   it('does not need a KRA PIN, VAT number or registration number to save', () => {
@@ -76,6 +83,7 @@ describe('company profile', () => {
     expect(errorOf({ phone: 'call me' })).toMatch(/mobile/i);
     expect(errorOf({ tel: 'abc' })).toMatch(/landline/i);
     expect(errorOf({ kraPin: 'X051234567Z' })).toMatch(/KRA PIN/);
+    expect(errorOf({ taxAuthority: 'nowhere' })).toMatch(/Choose the tax authority/);
     expect(errorOf({ website: 'javascript:alert(1)' })).toMatch(/http/);
     expect(errorOf({ website: 'example' })).toMatch(/http/);
   });

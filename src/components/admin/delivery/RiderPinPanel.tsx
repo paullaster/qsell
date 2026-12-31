@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useWhen } from '@/components/business-time';
 import { useState } from 'react';
 import { issueRiderPinAction, removeRiderPinAction, unlockRiderPinAction } from '@/server/domains/delivery/rider-actions';
@@ -72,19 +74,17 @@ export function RiderPinPanel({ riderId, riderName, initial, onError }: { riderI
         </p>
       )}
       {shown === null ? null : (
-        <div role="status" aria-label={`New PIN for ${riderName}`} className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+        <LiveRegion as="div" kind="status" aria-label={`New PIN for ${riderName}`} className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
           <p className="text-sm font-semibold">Give {riderName} this PIN. It is shown only now.</p>
           <p className="font-mono text-2xl font-bold tracking-widest">{shown.pin}</p>
           <p className="text-xs">They sign in with {shown.phoneWords} and this PIN, and choose their own PIN straight away.</p>
           <button type="button" className={buttonClass} onClick={() => setShown(null)}>
             I have given it to them
           </button>
-        </div>
+        </LiveRegion>
       )}
       {note === null ? null : (
-        <p role="status" className="text-xs text-fg">
-          {note}
-        </p>
+        <Tell kind="info" title={note} />
       )}
       <div className="flex flex-wrap items-center gap-2">
         {status === null ? (

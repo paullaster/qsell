@@ -1,8 +1,11 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
-import { approvalRequests, approvalStepUses, approvalWorkflows } from '@/server/db/drizzle/schema';
-import type { DocumentHandler } from '@/server/kernel/approvals/engine';
-import { STEP_TRIGGERS, type StepTrigger } from '@/server/kernel/approvals/domain/step-triggers';
+import { approvalEntries, approvalRequests, approvalStepUses, approvalWorkflows } from '@/server/db/drizzle/schema';
+import { ApprovalError, type DocumentHandler } from '@/server/kernel/approvals/engine';
+import { STEP_TITLE_COLUMN, STEP_TRIGGERS, STEPS_DONE_ON_APPROVAL, type StepTrigger } from '@/server/kernel/approvals/domain/step-triggers';
+import { DOCUMENT_KINDS } from '@/server/kernel/numbering/document-kinds';
+import { afterCommit } from '@/server/kernel/after-commit';
+import { completionOn } from './completion-settings';
 
 type Tx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
 
@@ -88,26 +91,55 @@ export const isWaiting = (via: StepVia): via is { state: 'waiting' } => via.stat
  * How the engine holds and describes each step's document. The approval is a permission to carry the step out, kept until it is used, so a
  * release changes nothing on the document: the person takes the step again and the approval lets it through.
  */
-export function stepApprovalHandlers(db: DrizzleDb): Record<string, DocumentHandler> {
+/** Carries out an "approve this document" step in the name of the person who approved it last; given by the wiring, which knows the services. */
+export type StepCompleter = (input: { companyId: string; documentId: string; approverId: string }) => Promise<void>;
+
+export function stepApprovalHandlers(db: DrizzleDb, complete: Readonly<Record<string, StepCompleter>> = {}): Record<string, DocumentHandler> {
   const none = () => Promise.resolve();
   const out: Record<string, DocumentHandler> = {};
   for (const def of STEP_TRIGGERS) {
+    const done = STEPS_DONE_ON_APPROVAL.includes(def.code) ? complete[def.code] : undefined;
     out[def.documentKind] = {
-      onReleased: none,
+      onReleased: done === undefined ? none : (documentId, tx) => {
+        afterCommit(tx, async () => {
+          const [last] = await db
+            .select({ companyId: approvalRequests.companyId, approverId: approvalEntries.approverUserId })
+            .from(approvalEntries)
+            .innerJoin(approvalRequests, eq(approvalRequests.id, approvalEntries.requestId))
+            .where(and(eq(approvalRequests.documentKind, def.documentKind), eq(approvalRequests.documentId, documentId), eq(approvalEntries.status, 'approved')))
+            .orderBy(desc(approvalEntries.actedAt))
+            .limit(1);
+          if (last === undefined) return;
+          // Carried out only where the company has it on for this step: a company that wants a person to press it turns it off.
+          if (await completionOn(db, last.companyId, def.code)) await done({ companyId: last.companyId, documentId, approverId: last.approverId });
+        });
+        return Promise.resolve();
+      },
       onRejected: none,
       onReopened: none,
       onCanceled: none,
       describe: async (id) => {
-        const cols = [def.numberColumn, def.amountColumn].filter((c): c is string => c !== null);
-        const select = cols.length === 0 ? sql`NULL::text AS a, NULL::text AS b` : sql`${def.numberColumn === null ? sql`NULL::text` : sql`${sql.identifier(def.numberColumn)}::text`} AS a, ${def.amountColumn === null ? sql`NULL::text` : sql`${sql.identifier(def.amountColumn)}::text`} AS b`;
-        const [row] = await db.execute<{ a: string | null; b: string | null }>(sql`SELECT ${select} FROM ${sql.identifier(def.table)} WHERE id::text = ${id}`);
+        const titleColumn = STEP_TITLE_COLUMN[def.code] ?? null;
+        const pick = (column: string | null, name: string) => (column === null ? sql.raw(`NULL::text AS ${name}`) : sql`${sql.identifier(column)}::text AS ${sql.raw(name)}`);
+        const [row] = await db.execute<{ a: string | null; b: string | null; t: string | null }>(sql`SELECT ${pick(def.numberColumn, 'a')}, ${pick(def.amountColumn, 'b')}, ${pick(titleColumn, 't')} FROM ${sql.identifier(def.table)} WHERE id::text = ${id}`);
         if (row === undefined) return null;
-        const title = row.a === null || row.a === '' ? `${def.label}.` : `${def.label}: ${row.a}.`;
-        return { title, lines: row.b === null || Number(row.b) === 0 ? [] : [`Amount ${Number(row.b).toLocaleString('en-KE', { minimumFractionDigits: 2 })}.`] };
+        const name = (DOCUMENT_KINDS as Record<string, { label: string } | undefined>)[def.documentKind]?.label ?? def.label;
+        const lines: string[] = [];
+        if (row.t !== null && row.t !== '') lines.push(row.t);
+        if (row.b !== null && Number(row.b) !== 0) lines.push(`Amount ${Number(row.b).toLocaleString('en', { minimumFractionDigits: 2 })}.`);
+        return { title: row.a === null || row.a === '' ? name : `${name} ${row.a}`, lines };
       },
     };
   }
   return out;
+}
+
+/**
+ * Sends a document to the approvers at the moment it is sent for approval, so it is in their queue at once. With no workflow covering the step nothing
+ * is asked and the company's own rule applies as before. Call it after the document's own change has been saved.
+ */
+export async function requestStep(db: DrizzleDb, input: StepInput): Promise<StepVia> {
+  return await beginStep(db, input);
 }
 
 /** Begins a step and stops it, with the caller's own kind of error, when it was sent to the approvers instead. */
@@ -133,4 +165,56 @@ export async function stepOutlook(db: DrizzleDb, companyId: string, step: string
   if (rows.some((r) => r.status === 'approved' && r.used === null)) return 'approved';
   const [any] = await db.select({ id: approvalWorkflows.id }).from(approvalWorkflows).where(and(eq(approvalWorkflows.companyId, companyId), eq(approvalWorkflows.trigger, def.code), eq(approvalWorkflows.status, 'enabled'))).limit(1);
   return any === undefined ? 'none' : 'covered';
+}
+
+/**
+ * The person who sent a document for approval takes it back, for as long as no approver has approved it. Closes the request waiting for it, inside the
+ * caller's own transaction so the document changes state with it, and refuses in the approvers' words once the first approver has approved. Returns how
+ * many requests were closed (0 when no workflow covered the document).
+ */
+export async function recallStep(tx: Tx, input: { companyId: string; step: string; documentId: string; actorId: string | null }): Promise<number> {
+  if (input.actorId === null) throw new RecallRefused('Only the person who sent it can recall it.');
+  const def = stepOf(input.step);
+  const { getContainer } = await import('@/server/di/container');
+  try {
+    return await getContainer().approvals.recall(input.companyId, def.documentKind, input.documentId, { userId: input.actorId }, tx);
+  } catch (error) {
+    if (error instanceof ApprovalError) throw new RecallRefused(error.message);
+    throw error;
+  }
+}
+
+/** A recall the approval engine refused (not the sender's, or an approver has already approved): its words are for the person. */
+export class RecallRefused extends Error {}
+
+export interface StepStanding {
+  /** What the screen should offer: `fixed` (no workflow covers it: the company's own rule and the Approve button), `waiting` (the approvers decide in their inbox) or `approved` (decided; the step is being carried out). */
+  state: 'fixed' | 'waiting' | 'approved';
+  /** The people whose answer is awaited, in the words of their names. */
+  waitingOn: string[];
+  /** The signed-in person has an entry to decide in the Approvals inbox. */
+  decidesInInbox: boolean;
+}
+
+/** Where a document stands with the approvers, for its own screen, so the screen shows who is deciding instead of a button that cannot decide. */
+export async function stepStanding(db: DrizzleDb, companyId: string, step: string, documentId: string, userId: string | null): Promise<StepStanding> {
+  const outlook = await stepOutlook(db, companyId, step, documentId);
+  if (outlook === 'none') return { state: 'fixed', waitingOn: [], decidesInInbox: false };
+  // A workflow is set up for the step but nothing has been asked yet (the document was sent before it was set up): the Approve button asks it.
+  if (outlook === 'covered') return { state: 'fixed', waitingOn: [], decidesInInbox: false };
+  if (outlook === 'approved') return { state: 'approved', waitingOn: [], decidesInInbox: false };
+  return await standingByKind(db, companyId, stepOf(step).documentKind, documentId, userId);
+}
+
+/** Who a document of an approval kind is waiting for, read from its pending request. */
+export async function standingByKind(db: DrizzleDb, companyId: string, documentKind: string, documentId: string, userId: string | null): Promise<StepStanding> {
+  const rows = await db.execute<{ approver: string; name: string; mine: boolean }>(sql`
+    SELECT e.approver_user_id::text AS approver, coalesce(u.name, 'Someone') AS name, (${userId}::text IS NOT NULL AND (e.approver_user_id::text = ${userId} OR e.on_behalf_of_user_id::text = ${userId})) AS mine
+    FROM approval_entries e
+    JOIN approval_requests r ON r.id = e.request_id
+    JOIN users u ON u.id = coalesce(e.on_behalf_of_user_id, e.approver_user_id)
+    WHERE r.company_id = ${companyId}::uuid AND r.document_kind = ${documentKind} AND r.document_id = ${documentId} AND r.status = 'pending' AND e.status = 'open'`);
+  // No request waiting means no workflow is deciding it (the company's own rule applies): nothing to say about approvers.
+  if (rows.length === 0) return { state: 'fixed', waitingOn: [], decidesInInbox: false };
+  return { state: 'waiting', waitingOn: [...new Set(rows.map((r) => r.name))], decidesInInbox: rows.some((r) => r.mine) };
 }

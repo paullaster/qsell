@@ -1,5 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useTaxNumberLabel } from '@/components/tax-authority';
 import { useId, useState } from 'react';
 import { createVendorAction } from '@/server/domains/vendors/actions';
 import { countryDefaultsAction } from '@/server/domains/places/actions';
@@ -20,6 +22,7 @@ interface Props {
 
 /** The form to add a vendor on the company's behalf; the vendor completes its own profile in the portal. */
 export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
+  const taxLabel = useTaxNumberLabel();
   const uid = useId();
   const [form, setForm] = useState<VendorCreation>(emptyVendorCreation);
   const [activate, setActivate] = useState(false);
@@ -78,7 +81,7 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="space-y-4" aria-label="New vendor">
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-600">{error}</p>}
+      <Tell kind="error" title={error} />
       <Field id={`${uid}-name`} label="Legal name">
         <input id={`${uid}-name`} value={form.legalName} onChange={(e) => set('legalName', e.target.value)} className={fieldClass} required autoFocus autoComplete="off" />
       </Field>
@@ -97,7 +100,7 @@ export function VendorCreateForm({ canActivate, onSaved, onCancel }: Props) {
         </Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field id={`${uid}-tax`} label="Tax ID (KRA PIN)" hint="Two vendors cannot share one.">
+        <Field id={`${uid}-tax`} label={taxLabel === 'Tax ID' ? 'Tax ID' : `Tax ID (${taxLabel})`} hint="Two vendors cannot share one.">
           <input id={`${uid}-tax`} value={form.taxId} onChange={(e) => set('taxId', e.target.value)} className={`${fieldClass} font-mono uppercase`} autoComplete="off" />
         </Field>
 <ChoicePicker label="Country" source="countries" choice={country} onChoice={chooseCountry} placeholder="Choose the country…" />

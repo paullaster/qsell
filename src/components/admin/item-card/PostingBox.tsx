@@ -19,7 +19,7 @@ export function PostingBox({ productId, answer, canEdit }: { productId: string; 
     <div className="space-y-3" data-posting>
       {view.lockedBecause === null ? null : <p className="text-xs text-fg-muted">{view.lockedBecause}</p>}
       {view.stockValueCents === 0 ? null : (
-        <p className="text-xs text-fg-muted">Changing the group moves this item&rsquo;s stock, worth {(view.stockValueCents / 100).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at cost, from one stock account to the other.</p>
+        <p className="text-xs text-fg-muted">Changing the group moves this item&rsquo;s stock, worth {(view.stockValueCents / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} at cost, from one stock account to the other.</p>
       )}
       {canEdit ? null : (
         <p className="text-sm text-fg">

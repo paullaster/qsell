@@ -1,3 +1,4 @@
+import { resultIn } from './support/messages';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect } from './support/page';
 import { makeLunchPackage, makeProduct, makeTradeCustomer } from './support/storefront-fixtures';
@@ -50,7 +51,7 @@ test.describe('sales orders taken by staff', () => {
     await form.getByRole('button', { name: 'Place order' }).click();
     // Placing it goes to the list, newest first, and says what was placed.
     await expect(page).toHaveURL(/\/admin\/sales-orders\?placed=/, { timeout: 60_000 });
-    const placed = page.getByTestId('order-placed');
+    const placed = resultIn(page, 'status').filter({ hasText: /was placed/ });
     await expect(placed).toContainText('was placed', { timeout: 60_000 });
     const number = /Sales order (\S+) was placed/.exec((await placed.textContent()) ?? '')?.[1] ?? '';
     expect(number).not.toBe('');
@@ -66,7 +67,7 @@ test.describe('sales orders taken by staff', () => {
     await quickAdd(second, productName);
     await second.getByLabel(`Quantity of ${productName}`).fill('3');
     await second.getByRole('button', { name: 'Place order' }).click();
-    await expect(second.getByTestId('order-problem')).toContainText('would exceed the credit limit', { timeout: 60_000 });
+    await expect(page.getByTestId('order-problem').filter({ hasText: 'would exceed the credit limit' })).toBeVisible({ timeout: 60_000 });
     await expect(second).toBeVisible();
   });
 });

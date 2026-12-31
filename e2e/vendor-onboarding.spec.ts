@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn, saidIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll } from './support/page';
 import { pick } from './support/quotes';
 import { attemptTag, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
@@ -109,7 +110,7 @@ test.describe('a vendor completes its profile', () => {
     const first = page.locator('[data-row]').filter({ has: page.getByText('Not uploaded') }).first();
     await expect(first).toBeVisible({ timeout: 60_000 });
     const wrong = await upload(first, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a document') });
-    await expect(wrong.getByRole('alert')).toContainText(/PDF|JPEG/);
+    await expect(resultIn(wrong, 'alert').filter({ hasText: /PDF|JPEG/ })).toBeVisible();
     await expect(wrong.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
     await wrong.getByRole('button', { name: 'Cancel' }).click();
     // Every required document, one of them without an expiry date first.
@@ -181,7 +182,7 @@ test.describe('staff review a vendor', () => {
     // Approving before the documents are checked is not offered: the window lists what is outstanding.
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     const approving = page.getByRole('dialog', { name: 'Approve this vendor' });
-    await expect(approving.getByText(/Required documents: 0 of \d+ marked valid/)).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(approving, /Required documents: 0 of \d+ marked valid/)).toBeVisible({ timeout: 30_000 });
     await expect(approving.getByRole('button', { name: 'Approve this vendor' })).toBeDisabled();
     await approving.getByRole('button', { name: 'Not yet' }).click();
 
@@ -238,10 +239,10 @@ test.describe('staff review a vendor', () => {
       await expect(v.getByText('We asked you to fix:')).toBeVisible({ timeout: 60_000 });
       await v.getByLabel('Payment terms you offer (days)').fill('45');
       await v.getByRole('button', { name: 'Save', exact: true }).last().click();
-      await expect(v.getByText('Saved.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Saved.')).toBeVisible({ timeout: 30_000 });
       await v.goto('/vendor/profile');
       await v.getByRole('button', { name: 'Send my profile for review' }).click();
-      await expect(v.getByText('Your profile has been sent for review.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Your profile has been sent for review.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await vendorWindow.close();
     }

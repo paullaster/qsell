@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import type { DayScreen } from '@/server/domains/van-sales/actions';
 import { cardClass } from '@/components/ui/screen-kit';
 import type { DayCall } from './call';
@@ -25,7 +26,7 @@ export function LoadPanel({ screen, run }: { screen: DayScreen; run: DayCall }) 
       <section className={`${cardClass} space-y-2`} aria-label="On the van now">
         <h2 className="text-base font-bold text-fg-strong">On the van now</h2>
         {onVan.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">Nothing is on the van yet. Stock arrives when the rep signs for a load.</p>
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Nothing is on the van yet. Stock arrives when the rep signs for a load.</LiveRegion>
         ) : (
           <ul className="space-y-1 text-sm" aria-label="Stock on the van">
             {onVan.map((r) => (

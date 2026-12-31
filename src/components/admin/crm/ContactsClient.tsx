@@ -1,7 +1,8 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { MessageSquare, Pencil, Plus, RotateCcw, Star, UserX } from 'lucide-react';
 import { consentHistoryAction, contactListAction, contactTotalsAction, createContactAction, makeMainContactAction, recordConsentAction, setContactActiveAction, updateContactAction } from '@/server/domains/crm/actions';
 import type { ContactRow, ContactTotals } from '@/server/domains/crm/contacts';
 import type { ConsentRow } from '@/server/domains/crm/consents';
@@ -10,6 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SegmentedChoice } from '@/components/ui/SegmentedChoice';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { FigureTiles, FilterPanel } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
@@ -24,7 +26,7 @@ export function ContactsClient({ firstPage }: { firstPage: ReturnType<typeof con
   return <Contacts first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const channelWords = (id: string | null): string => (id !== null && isCrmChannel(id) ? CRM_CHANNELS[id] : '');
 
 function Contacts({ first }: { first: First }) {
@@ -132,31 +134,20 @@ function Contacts({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[22%]',
+      width: 'w-[14%]',
       card: 'detail',
       cell: (r) => (
-        <span className="flex flex-wrap gap-1.5">
-          {can.update ? (
-            <button type="button" className={buttonClass} onClick={() => setEditing(r)}>
-              Edit
-            </button>
-          ) : null}
-          {can.consent ? (
-            <button type="button" className={buttonClass} onClick={() => setConsentFor(r)}>
-              Messages
-            </button>
-          ) : null}
-          {can.update && r.isActive && !r.isMain ? (
-            <button type="button" className={buttonClass} onClick={() => void step(makeMainContactAction({ id: r.id }), `${r.name} is now the main contact.`)}>
-              Make main
-            </button>
-          ) : null}
-          {can.update ? (
-            <button type="button" className={buttonClass} onClick={() => void step(setContactActiveAction({ id: r.id, active: !r.isActive }), r.isActive ? `${r.name} is no longer used.` : `${r.name} is used again.`)}>
-              {r.isActive ? 'Stop using' : 'Use again'}
-            </button>
-          ) : null}
-        </span>
+        <RowActions
+          subject={r.name}
+          actions={[
+            ...(can.update ? [{ id: 'edit', label: 'Edit', icon: Pencil, pinned: true, onSelect: () => setEditing(r) }] : []),
+            ...(can.consent ? [{ id: 'messages', label: 'Messages', icon: MessageSquare, pinned: true, onSelect: () => setConsentFor(r) }] : []),
+            ...(can.update && r.isActive && !r.isMain ? [{ id: 'main', label: 'Make main contact', icon: Star, onSelect: () => void step(makeMainContactAction({ id: r.id }), `${r.name} is now the main contact.`) }] : []),
+            ...(can.update
+              ? [{ id: 'active', label: r.isActive ? 'Stop using' : 'Use again', icon: r.isActive ? UserX : RotateCcw, danger: r.isActive, onSelect: () => void step(setContactActiveAction({ id: r.id, active: !r.isActive }), r.isActive ? `${r.name} is no longer used.` : `${r.name} is used again.`) }]
+              : []),
+          ]}
+        />
       ),
     },
   ];
@@ -199,12 +190,7 @@ function Contacts({ first }: { first: First }) {
         }
       />
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       <DataList
         label="Contacts"
@@ -263,11 +249,7 @@ function ContactForm({ contact, onClose, onSaved }: { contact: ContactRow | null
           void save();
         }}
       >
-        {error === null ? null : (
-          <p role="alert" className="text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             {contact === null ? (
@@ -353,7 +335,7 @@ function ConsentDialog({ contact, onClose, onSaved }: { contact: ContactRow; onC
       <div className="grid gap-5 lg:grid-cols-2">
         <section aria-label="What is allowed now" className="space-y-2">
           <h3 className="text-sm font-bold text-fg-strong">Allowed now</h3>
-          {loadError === null ? null : <p role="alert" className="text-sm text-red-700">{loadError}</p>}
+          <Tell kind="error" title={loadError} />
           <ul className="space-y-1.5">
             {(Object.keys(CRM_CHANNELS) as CrmChannel[]).map((c) => {
               const row = latest.get(c);
@@ -382,7 +364,7 @@ function ConsentDialog({ contact, onClose, onSaved }: { contact: ContactRow; onC
           }}
         >
           <h3 className="text-sm font-bold text-fg-strong">Record what they said</h3>
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <div className="grid gap-3 sm:grid-cols-2">
             <ChoicePicker label="Channel" source="crm-channels" choice={channel} onChoice={setChannel} placeholder="Choose a channel" clearable={false} />
             <ChoicePicker label="How they told us" source="crm-consent-sources" choice={source} onChoice={setSource} placeholder="Choose" clearable={false} />

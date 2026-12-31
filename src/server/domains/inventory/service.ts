@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { baseCurrencyOf } from '@/server/domains/currencies/base';
+import { moneyWords } from '@/lib/money-words';
 import { OrderStages, type OrderFields } from '@/server/domains/orders/stages';
 import { moveProblem, stageForStatus } from '@/lib/order-stages';
 import { eq, sql } from 'drizzle-orm';
@@ -552,7 +554,7 @@ export class InventoryDomainService {
       count: 'Record a stock count',
       batch: 'Adjust stock in bulk',
     }[op.kind];
-    const summary = `${verb}: ${described.slice(0, 4).join(', ')}${described.length > 4 ? `, and ${described.length - 4} more` : ''}. Worth KES ${Math.round(amount).toLocaleString('en-KE')} at cost.`;
+    const summary = `${verb}: ${described.slice(0, 4).join(', ')}${described.length > 4 ? `, and ${described.length - 4} more` : ''}. Worth ${moneyWords(Math.round(amount), await baseCurrencyOf(drizzleDb, await stockCompanyId()), 0)} at cost.`;
 
     return getContainer().approvalGate.gate(
       {

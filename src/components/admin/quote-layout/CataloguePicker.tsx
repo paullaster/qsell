@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Plus, Search, ShoppingCart, X } from 'lucide-react';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -491,13 +493,7 @@ export function CataloguePicker({
                       </div>
                     </div>
                     {error && (
-                      <p
-                        id={errorId}
-                        role="alert"
-                        className="mt-2 text-xs font-semibold text-red-700"
-                      >
-                        {error}
-                      </p>
+                      <Tell kind="error" title={error} />
                     )}
                   </li>
                 );
@@ -565,9 +561,7 @@ export function CataloguePicker({
             </button>
           </div>
         </footer>
-        <p role="status" aria-live="polite" className="sr-only">
-          {said}
-        </p>
+        <LiveRegion kind="status" className="sr-only">{said}</LiveRegion>
       </section>
     </div>
   );

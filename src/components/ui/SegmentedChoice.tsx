@@ -28,11 +28,11 @@ export function SegmentedChoice<V extends string>({
       <legend className={hideLabel ? 'sr-only' : 'mb-1 text-sm font-medium text-fg'}>
         {label}
       </legend>
-      <div className="inline-flex overflow-hidden rounded-lg border border-line">
+      <div className="inline-flex max-w-full flex-wrap overflow-hidden rounded-lg border border-line">
         {options.map((option) => (
           <label
             key={option.value}
-            className={`flex min-h-9 cursor-pointer items-center px-3 text-sm font-medium focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-indigo-500 ${option.value === value ? 'bg-indigo-600 text-white' : 'bg-surface text-fg hover:bg-hover'}`}
+            className={`flex min-h-9 cursor-pointer items-center whitespace-nowrap px-3 text-sm font-medium focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-indigo-500 ${option.value === value ? 'bg-indigo-600 text-white' : 'bg-surface text-fg hover:bg-hover'}`}
           >
             <input
               type="radio"

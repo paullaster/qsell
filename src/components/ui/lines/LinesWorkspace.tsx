@@ -2,6 +2,8 @@
 
 /* eslint-disable react-hooks/refs -- the handlers given to the parts of the workspace read the request counter and the edits waiting to be saved only when they are clicked, never while drawing. */
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import {
@@ -61,6 +63,8 @@ export interface ImportWords {
   /** The button: "Count 12 items" is `${verb} 12 items`. */
   verb: string;
   busy: string;
+  /** What a row with no quantity means: the default is 1; an empty string keeps it empty (for a limit that may be absent). */
+  blankQuantity?: string;
 }
 
 export const PAGE_SIZE = 50;
@@ -78,8 +82,8 @@ const countWords = (
 ): string => {
   if (data === null) return '';
   if (settled === '')
-    return `${data.count.toLocaleString('en-KE')} ${data.count === 1 ? noun : `${noun}s`}`;
-  return `${matching.toLocaleString('en-KE')} found of ${data.count.toLocaleString('en-KE')}`;
+    return `${data.count.toLocaleString('en')} ${data.count === 1 ? noun : `${noun}s`}`;
+  return `${matching.toLocaleString('en')} found of ${data.count.toLocaleString('en')}`;
 };
 const selectorOf = (
   reach: 'page' | 'found' | 'all',
@@ -356,14 +360,10 @@ export function LinesWorkspace<L extends LineBase>({
       </div>
 
       {error === null ? null : (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       )}
       {note === null ? null : (
-        <p role="status" className="text-sm text-fg-strong">
-          {note}
-        </p>
+        <Tell kind="info" title={note} />
       )}
 
       {editable && (ticked.size > 0 || reach !== 'page') ? (
@@ -381,7 +381,7 @@ export function LinesWorkspace<L extends LineBase>({
                 className={buttonClass}
                 onClick={() => setReach(settled === '' ? 'all' : 'found')}
               >
-                Choose all {matching.toLocaleString('en-KE')} {settled === '' ? 'lines' : 'found'}
+                Choose all {matching.toLocaleString('en')} {settled === '' ? 'lines' : 'found'}
               </button>
             ) : null}
             {removable ? (
@@ -519,7 +519,7 @@ export function LinesWorkspace<L extends LineBase>({
         ))}
       </ul>
       {Object.entries(problems).length === 0 ? null : (
-        <ul role="alert" className="space-y-0.5 text-sm text-red-700">
+        <LiveRegion as="ul" kind="alert" className="space-y-0.5 text-sm text-red-700">
           {rows
             .filter((r) => problems[r.id] !== undefined)
             .map((r) => (
@@ -527,13 +527,13 @@ export function LinesWorkspace<L extends LineBase>({
                 Line {r.no}: {problems[r.id]}
               </li>
             ))}
-        </ul>
+        </LiveRegion>
       )}
 
       {loading && data === null ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Loading the lines…
-        </p>
+        </LiveRegion>
       ) : null}
       {data !== null && matching === 0 && !loading ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-fg-muted">
@@ -553,7 +553,7 @@ export function LinesWorkspace<L extends LineBase>({
             Earlier
           </button>
           <span className="px-1 text-sm text-fg-muted tabular-nums">
-            Page {at.toLocaleString('en-KE')} of {pages.toLocaleString('en-KE')}
+            Page {at.toLocaleString('en')} of {pages.toLocaleString('en')}
           </span>
           <button
             type="button"
@@ -621,7 +621,7 @@ function ImportDialog<L extends LineBase>({
     problems: (ImportProblem | { row: number; text: string; message: string })[];
     failed: string | null;
   } | null>(null);
-  const parsed = useMemo(() => parseLineRows(text), [text]);
+  const parsed = useMemo(() => parseLineRows(text, words?.blankQuantity === undefined ? {} : { blankQuantity: words.blankQuantity }), [text, words?.blankQuantity]);
   const readFile = async (file: File | undefined) => {
     if (file === undefined) return;
     if (file.size > 8_000_000) {
@@ -704,20 +704,18 @@ function ImportDialog<L extends LineBase>({
           </div>
           <div className="space-y-2 text-sm">
             <p className="font-semibold text-fg-strong">
-              {parsed.rows.length.toLocaleString('en-KE')}{' '}
+              {parsed.rows.length.toLocaleString('en')}{' '}
               {parsed.rows.length === 1 ? 'row' : 'rows'} read
               {parsed.problems.length > 0 ? `, ${String(parsed.problems.length)} to fix` : ''}
               {parsed.cut ? ', the rest left out (too long)' : ''}
             </p>
             {report === null ? null : (
-              <div role="status">
+              <LiveRegion as="div" kind="status">
                 <p className="font-semibold text-fg-strong">
-                  {report.added.toLocaleString('en-KE')} {words?.done ?? 'added'}.
+                  {report.added.toLocaleString('en')} {words?.done ?? 'added'}.
                 </p>
                 {report.failed === null ? null : (
-                  <p role="alert" className="text-red-700">
-                    {report.failed}
-                  </p>
+                  <Tell kind="error" title={report.failed} />
                 )}
                 {report.problems.length === 0 ? null : (
                   <ul className="mt-1 max-h-56 space-y-0.5 overflow-y-auto text-xs text-red-700">
@@ -731,7 +729,7 @@ function ImportDialog<L extends LineBase>({
                     ) : null}
                   </ul>
                 )}
-              </div>
+              </LiveRegion>
             )}
           </div>
         </div>
@@ -752,7 +750,7 @@ function ImportDialog<L extends LineBase>({
           >
             {busy
               ? (words?.busy ?? 'Adding…')
-              : `${words?.verb ?? 'Add'} ${parsed.rows.length.toLocaleString('en-KE')} ${parsed.rows.length === 1 ? 'item' : 'items'}`}
+              : `${words?.verb ?? 'Add'} ${parsed.rows.length.toLocaleString('en')} ${parsed.rows.length === 1 ? 'item' : 'items'}`}
           </button>
         </footer>
       </section>

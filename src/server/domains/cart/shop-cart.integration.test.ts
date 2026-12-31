@@ -143,7 +143,7 @@ describe.skipIf(!has(url))('saved cart and cart reminders (database)', () => {
         await backdate(u, hoursAgo(5));
       }
       const order = async (userId: string, n: number) =>
-        await db.execute(sql`INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES (${randomUUID()}, ${`ORD-${tag}-${String(n)}`}, ${userId}, 'x', 'x@example.test', '0700000000', '{}'::jsonb, 1, 0, 0, 1, 'mpesa_daraja', ${await testCustomerId(db)}::uuid)`);
+        await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES ('KES', ${randomUUID()}, ${`ORD-${tag}-${String(n)}`}, ${userId}, 'x', 'x@example.test', '0700000000', '{}'::jsonb, 1, 0, 0, 1, 'mpesa_daraja', ${await testCustomerId(db)}::uuid)`);
       expect((await due(byAccount)).length).toBe(1);
       await order(byAccount, 1);
       await order(storeId, 2);

@@ -1,4 +1,5 @@
 import { quantityFits, roundQty } from '@/lib/decimal';
+import { moneyWords } from '@/lib/money-words';
 import { creditInBase, soldByProduct, type CreditAsk, type SoldItem, type SoldProduct, type SoldUnit } from '@/lib/credit-units';
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
@@ -649,7 +650,7 @@ export class CreditNoteService {
         facts: { reasonCode: request.reason.code, isFullReturn: false },
         action: 'order_credit_note',
         payload: { orderId: request.orderId, delivery: true, reason: request.reason },
-        summary: `Issue a credit note of KES ${view.remaining.toLocaleString('en-KE')} for the delivery on order ${order.orderNumber} (${request.reason.code.replace(/_/g, ' ')}).`,
+        summary: `Issue a credit note of ${moneyWords(view.remaining, order.currency)} for the delivery on order ${order.orderNumber} (${request.reason.code.replace(/_/g, ' ')}).`,
       },
       () => this.issueForDelivery(request),
     );
@@ -680,7 +681,7 @@ export class CreditNoteService {
         facts: { reasonCode: request.reason.code, isFullReturn: preview.isFullReturn },
         action: 'order_credit_note',
         payload: request,
-        summary: `Issue a credit note of KES ${preview.amount.toLocaleString('en-KE')} against order ${preview.orderNumber} (${request.reason.code.replace(/_/g, ' ')}${request.restock === true ? ', returned to stock' : ''}).`,
+        summary: `Issue a credit note of ${moneyWords(preview.amount, preview.currency)} against order ${preview.orderNumber} (${request.reason.code.replace(/_/g, ' ')}${request.restock === true ? ', returned to stock' : ''}).`,
       },
       () => this.issueForOrder(request),
     );
@@ -701,6 +702,8 @@ export class CreditNoteService {
     branchId: string | null;
     orderNumber: string;
     amount: number;
+    /** The currency the order, and so the credit, is in. */
+    currency: string;
     isFullReturn: boolean;
   }> {
     const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
@@ -724,6 +727,7 @@ export class CreditNoteService {
       branchId: order.branchId,
       orderNumber: order.orderNumber,
       amount,
+      currency: order.currency,
       isFullReturn:
         view.invoiceTotal > 0 && Math.abs(view.creditedTotal + amount - view.invoiceTotal) < 0.005,
     };

@@ -5,7 +5,7 @@ import { CREDIT_NOTE_REASON_LABEL } from '@/lib/credit-note-form';
 import type { CompanyProfile } from '@/server/ports/communications';
 import type { CreditNoteLineRow, CreditNoteRow } from '@/server/db/drizzle/schema';
 
-const figure = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const figure = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const trimmed = (value: number | string): string => String(Math.round(Number(value) * 1000) / 1000);
 
 /** What a credit note says. A detail that was not recorded is left out, never replaced by words. */

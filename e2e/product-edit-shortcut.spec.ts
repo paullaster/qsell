@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll } from './support/page';
 import { editor, gotoAdmin, openNewQuote } from './support/quotes';
 
@@ -60,7 +61,7 @@ test.describe('replacing the item on a quote line', () => {
     await picker.getByRole('option', { name: /Salt 500g/ }).getByRole('button').click();
 
     await expect(picker).toBeHidden();
-    await expect(dialog.getByRole('status').filter({ hasText: 'Replaced Flour 2kg with Salt 500g' })).toBeVisible();
+    await expect(resultIn(dialog, 'status').filter({ hasText: 'Replaced Flour 2kg with Salt 500g' })).toBeVisible();
     await expect(dialog.getByRole('spinbutton', { name: 'Quantity of Salt 500g' })).toHaveValue('3');
     await expect(dialog.getByRole('spinbutton', { name: 'Quantity of Flour 2kg' })).toHaveCount(0);
 
@@ -90,7 +91,7 @@ async function replaceAndUndo(page: Page, editorDialog: ReturnType<Page['getByRo
   await picker.getByRole('combobox').fill('Salt');
   await picker.getByRole('option', { name: /Salt 500g/ }).getByRole('button').click();
   await expect(picker).toBeHidden();
-  await expect(editorDialog.getByRole('status').filter({ hasText: 'Replaced Flour 2kg with Salt 500g' })).toBeVisible();
+  await expect(resultIn(editorDialog, 'status').filter({ hasText: 'Replaced Flour 2kg with Salt 500g' })).toBeVisible();
   await expect(editorDialog.getByRole('spinbutton', { name: 'Quantity of Salt 500g' })).toHaveValue('3');
   await expect(editorDialog.getByRole('spinbutton', { name: 'Quantity of Flour 2kg' })).toHaveCount(0);
   await editorDialog.getByRole('button', { name: 'Undo' }).click();

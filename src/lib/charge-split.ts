@@ -67,7 +67,7 @@ export function checkChargeSplit(
   if (sum !== totalCents) {
     const diff = totalCents - sum;
     const words = (c: number) =>
-      (Math.abs(c) / 100).toLocaleString('en-KE', {
+      (Math.abs(c) / 100).toLocaleString('en', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });

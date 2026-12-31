@@ -150,6 +150,37 @@ describe.skipIf(!has(url))('stock count actions (database)', () => {
     }
   });
 
+  it('lets the person who handed a count in take it back to counting, until a second person approves it', async () => {
+    const { recallDocument } = await import('@/server/domains/controls/recall');
+    const by = (id: string) => ({ companyId, actor: { type: 'user' as const, id }, origin: { surface: 'test', action: 'run' } });
+    const code = async (promise: Promise<unknown>) => {
+      try {
+        await promise;
+        return 'OK';
+      } catch (e) {
+        return (e as { code?: string }).code ?? `OTHER:${(e as Error).message}`;
+      }
+    };
+    await db.update(schema.stockSettings).set({ countApprovalValue: '50' }).where(eq(schema.stockSettings.companyId, companyId));
+    try {
+      const p = await product(10, '30');
+      const id = await open([p]);
+      await ok(a.recordStockCountAction(id, [{ productId: p, quantity: 7 }]));
+      await ok(a.submitStockCountAction(id));
+      expect(await code(recallDocument(db, by('user-b'), 'stock_count', id))).toBe('NOT_YOURS');
+      await recallDocument(db, by('user-a'), 'stock_count', id);
+      expect((await detail(id)).state).toBe('counting');
+      expect(await code(recallDocument(db, by('user-a'), 'stock_count', id))).toBe('WRONG_STATE');
+      await ok(a.submitStockCountAction(id));
+      asUser = 'user-b';
+      await ok(a.approveStockCountAction(id));
+      asUser = 'user-a';
+      expect(await code(recallDocument(db, by('user-a'), 'stock_count', id))).toBe('WRONG_STATE');
+    } finally {
+      await db.update(schema.stockSettings).set({ countApprovalValue: '0' }).where(eq(schema.stockSettings.companyId, companyId));
+    }
+  });
+
   it('adds a product that was not on the list, can be sent back to correct a figure, and can be cancelled with a reason', async () => {
     const [listed, extra] = [await product(4), await product(6)];
     const id = await open([listed]);

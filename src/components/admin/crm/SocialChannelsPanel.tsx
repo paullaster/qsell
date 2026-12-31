@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useEffect, useId, useState } from 'react';
 import { useOrigin } from './use-origin';
 import { registerTelegramAction, renewSocialTokenAction, saveSocialAction, setSocialActiveAction, socialSetupAction, testSocialAction } from '@/server/domains/crm/social-actions';
@@ -83,10 +84,10 @@ function Card({ channel, account, onChanged }: { channel: SocialChannel; account
       <p className="text-sm text-fg-muted">{def.summary}</p>
       <Message notice={notice} />
       {token === null ? null : (
-        <div role="status" className="space-y-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm">
+        <LiveRegion as="div" kind="status" className="space-y-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm">
           <p>{channel === 'telegram' ? 'Telegram will send this secret with every post. It is registered for you by the button below, and is not shown again.' : 'Give Meta this token when it asks you to verify the address. It is not shown again.'}</p>
           <p className="break-all font-mono text-xs">{token}</p>
-        </div>
+        </LiveRegion>
       )}
       {account === null ? null : (
         <div className="space-y-1 text-sm">

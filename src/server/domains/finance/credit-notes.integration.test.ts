@@ -51,8 +51,8 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
     const [cust] = await db.insert(schema.customers).values({ companyId, number: `CN${run}${seq}`, name: `CN customer ${seq}`, accountType: type, creditLimit: '10000000', paymentTermDays: 30 }).returning();
     const id = `cn_${run}_${seq}`;
     const total = 580 * qty;
-    await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
-      VALUES (${id}, ${`CNO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, ${type === 'credit' ? 'on_account' : 'mpesa_daraja'}, ${cust.id}::uuid)`);
+    await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
+      VALUES ('KES', ${id}, ${`CNO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, ${500 * qty}, ${80 * qty}, 0, ${total}, ${type === 'credit' ? 'on_account' : 'mpesa_daraja'}, ${cust.id}::uuid)`);
     await db.insert(schema.orderItems).values({ orderId: id, productId, productName: 'Widget', sku: 'W', quantity: qty, unitPrice: '580.00', totalPrice: total.toFixed(2), imageUrl: '', unitCost: '300.0000' });
     await master.postInvoice({ customer: cust, orderId: id, orderNumber: `CNO-${run}-${seq}`, amount: total, currency: 'KES' });
     // the goods really left: what comes back is held to what went out
@@ -89,7 +89,7 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
     branchId = branch.id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
-    await fin.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
     const itemTypeId = `it_${run}`;
@@ -159,7 +159,7 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
     const cn = await issue(o.id, 1); // 580 excess
     const mine = await (async () => {
       const id = `cn_${run}_${++seq}`;
-      await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES (${id}, ${`CNO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 400, 0, 0, 400, 'on_account', ${o.customerId}::uuid)`);
+      await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id) VALUES ('KES', ${id}, ${`CNO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 400, 0, 0, 400, 'on_account', ${o.customerId}::uuid)`);
       await master.postInvoice({ customer: o.customer, orderId: id, orderNumber: `CNO-${run}-${seq}`, amount: 400, currency: 'KES' });
       return id;
     })();
@@ -300,8 +300,8 @@ describe.skipIf(!has(url))('credit notes: accounting and returns (database)', ()
         seq += 1;
         const [cust] = await db.insert(schema.customers).values({ companyId, number: `CM${run}${seq}`, name: `CM customer ${seq}`, accountType: 'credit', creditLimit: '10000000', paymentTermDays: 30 }).returning();
         const id = `cm_${run}_${seq}`;
-        await db.execute(sql`INSERT INTO orders (id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
-          VALUES (${id}, ${`CMO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 160, 0, 1160, 'on_account', ${cust.id}::uuid)`);
+        await db.execute(sql`INSERT INTO orders (currency, id, order_number, user_id, branch_id, customer_name, customer_email, customer_phone, shipping_address, subtotal, tax, shipping_fee, total_amount, payment_method, trade_customer_id)
+          VALUES ('KES', ${id}, ${`CMO-${run}-${seq}`}, 'u', ${branchId}::uuid, 'n', 'e@x.io', '1', '{"street":"s","city":"c","countyOrState":"x","country":"k"}'::jsonb, 1000, 160, 0, 1160, 'on_account', ${cust.id}::uuid)`);
         for (const [pid, name] of [[productId, 'Widget'], [foodId, 'Food widget']] as const) {
           await db.insert(schema.orderItems).values({ orderId: id, productId: pid, productName: name, sku: 'W', quantity: 1, unitPrice: '580.00', totalPrice: '580.00', imageUrl: '', unitCost: '300.0000' });
           await db.insert(schema.inventoryMovements).values({ id: `mv_${randomUUID()}`, productId: pid, productName: name, changeAmount: -1, previousStock: 10, newStock: 10, changeType: 'order_fulfillment', referenceId: id });

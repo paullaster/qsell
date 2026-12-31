@@ -49,11 +49,11 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
   };
   /** A quote row and, when asked, an order it became, made directly: quote and order rules are tested with the quotes. */
   const makeQuote = (withOrder: boolean) => async (d: { customerId: string; customerName: string }) => {
-    const [q] = await db.insert(schema.salesQuotes).values({ companyId, quoteNumber: `QT-${tag()}`, customerName: d.customerName, customerId: d.customerId } as never).returning();
+    const [q] = await db.insert(schema.salesQuotes).values({ currency: 'KES', companyId, quoteNumber: `QT-${tag()}`, customerName: d.customerName, customerId: d.customerId } as never).returning();
     if (q === undefined) throw new Error('no quote');
     if (withOrder) {
       const orderId = `ord_${randomUUID()}`;
-      await db.insert(schema.orders).values({ id: orderId, orderNumber: `O-${tag()}`, customerName: d.customerName, customerEmail: 'a@b.co', customerPhone: '+254700000001', shippingAddress: {}, subtotal: '100', tax: '0', shippingFee: '0', totalAmount: '100', paymentMethod: 'cash', companyId, tradeCustomerId: d.customerId } as never);
+      await db.insert(schema.orders).values({ currency: 'KES', id: orderId, orderNumber: `O-${tag()}`, customerName: d.customerName, customerEmail: 'a@b.co', customerPhone: '+254700000001', shippingAddress: {}, subtotal: '100', tax: '0', shippingFee: '0', totalAmount: '100', paymentMethod: 'cash', companyId, tradeCustomerId: d.customerId } as never);
       await db.update(schema.salesQuotes).set({ convertedOrderId: orderId, status: 'converted' }).where(eq(schema.salesQuotes.id, q.id));
     }
     return { id: q.id, quoteNumber: q.quoteNumber };
@@ -65,6 +65,8 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
     db = (await import('@/server/db/drizzle/client')).drizzleDb;
     schema = await import('@/server/db/drizzle/schema');
     companyId = (await c.companySettings.ensureSeeded()).id;
+    // The company's currency is chosen once with the books; a document made here takes it (rule 29).
+    await db.insert(schema.financeSettings).values({ companyId, baseCurrency: 'KES' }).onConflictDoNothing();
     const [other] = await db.insert(schema.companySettings).values({ legalName: `Other ${tag()}`, tradingName: 'Other', email: 'other@example.test', phone: '+254700000000', streetAddress: 'Test Road', city: 'Nairobi', countyOrState: 'Nairobi', postalCode: '00100' } as never).returning();
     otherCompanyId = other?.id ?? '';
   });
@@ -284,5 +286,26 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
     const [deal] = await db.select().from(schema.crmOpportunities).where(eq(schema.crmOpportunities.id, dealId));
     expect(deal).toMatchObject({ name: 'Bulk rice', customerId: done.customerId, leadId: lead.id });
     expect(deal?.contactId).not.toBeNull();
+  });
+
+  it('lists a deal with its source, so editing the deal shows where it came from and saving keeps it', async () => {
+    const { createLead, convertLead, addSource } = await import('./leads');
+    const { openDealFromLead, listOpportunities, updateOpportunity } = await import('./opportunities');
+    const { readOppFilter } = await import('@/lib/crm-opportunities');
+    const make = async (d: { name: string; email: string | null; phone: string | null }) => {
+      const row = await c.customers.createFromDetails(companyId, d);
+      return { id: row.id, name: row.name };
+    };
+    // Through the service, which makes the company's starting sources first: a source written straight into the table would stop
+    // them from ever being made, and the lead tests that run beside this one use them.
+    const source = await addSource(db, companyId, `Chat ${tag()}`);
+    const lead = await createLead(db, companyId, 'u1', { name: `Source Lead ${tag()}`, businessName: null, phone: `+2547${String(Math.floor(10000000 + Math.random() * 89999999))}`, email: null, sourceId: source.id, interest: 'Packaging', notes: null }, null);
+    await convertLead(db, make, companyId, 'u1', lead.id, null);
+    const dealId = await openDealFromLead(db, companyId, 'u1', lead.id);
+    const find = async () => (await listOpportunities(db, companyId, readOppFilter({ query: '', status: '' }), viewer, null)).rows.find((r) => r.id === dealId);
+    const row = await find();
+    expect(row).toMatchObject({ sourceId: source.id, sourceName: source.name });
+    await updateOpportunity(db, companyId, 'u1', dealId, input(row?.customerId ?? '', { name: 'Packaging deal', sourceId: row?.sourceId ?? null }), row?.version);
+    expect(await find()).toMatchObject({ name: 'Packaging deal', sourceId: source.id, sourceName: source.name });
   });
 });

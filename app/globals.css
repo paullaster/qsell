@@ -179,13 +179,11 @@
 }
 
 @layer utilities {
-  /* The shop's column: full width on phones with a 16px gutter, centred and capped on large screens so cards never stretch. */
+  /* The shop's column takes 95% of the window's width on every screen (rule 20): no fixed maximum. */
   .storefront-shell {
     box-sizing: border-box;
-    width: 100%;
-    max-width: 1600px;
+    width: 95%;
     margin-inline: auto;
-    padding-inline: clamp(1rem, 2.5vw, 2rem);
   }
 
   /*

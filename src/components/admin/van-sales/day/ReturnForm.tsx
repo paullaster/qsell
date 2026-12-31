@@ -1,18 +1,20 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import { returnGoodsAction, type DayScreen } from '@/server/domains/van-sales/actions';
 import type { ReturnableSale } from '@/server/domains/van-sales/returns';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import type { Choice } from '@/lib/payment-options';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import type { DayCall } from './call';
 
 const inputClass = 'min-h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm';
 
 /** Goods a customer gives back from an earlier cash sale made from this van: which sale, how many of what, why, whether they can be sold again, and how the customer is paid back. */
 export function ReturnForm({ screen, sales, visitId, customer, run, onDone, onCancel }: { screen: DayScreen; sales: ReturnableSale[]; visitId: string; customer: string; run: DayCall; onDone: () => void; onCancel: () => void }) {
+  const kes = useMoney();
   const [orderId, setOrderId] = useState(sales[0]?.orderId ?? '');
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [reason, setReason] = useState<Choice | null>(null);
@@ -69,7 +71,7 @@ export function ReturnForm({ screen, sales, visitId, customer, run, onDone, onCa
         </label>
       ) : null}
       <p className="text-base font-bold text-fg-strong" data-testid="return-total">To pay back {kes(total)}</p>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={primaryClass} disabled={busy || lines.length === 0 || reason === null || methodId === ''}>{busy ? 'Working…' : 'Take back and pay'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

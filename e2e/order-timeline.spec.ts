@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test, type Page } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, open } from './support/page';
 import { pick } from './support/quotes';
@@ -42,7 +43,7 @@ test.describe('every stage of an order is timestamped, failures included', () =>
     // Once the stock is gone the checkout redraws its form, and a normal click keeps waiting for a button that is being replaced; the press is sent straight to it.
     await page.getByRole('button', { name: /^Pay / }).dispatchEvent('click', undefined, { timeout: 15_000 });
     // The refusal may empty the cart (the item sold out), which replaces the form, so the alert is not looked for inside it.
-    await expect(page.getByRole('alert').filter({ hasText: /Insufficient inventory|not enough|sold out/i })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('alert').filter({ hasText: /Insufficient inventory/ })).toBeVisible({ timeout: 60_000 });
     // It is on record with its time, where it stopped and why, and the guest is only a hash.
     await expect.poll(() => latestAttempt().outcome, { timeout: 30_000 }).toBe('refused');
     const attempt = latestAttempt();
@@ -53,7 +54,7 @@ test.describe('every stage of an order is timestamped, failures included', () =>
     await open(page, '/admin/orders', /Web Shop Orders/);
     const flow = page.getByLabel('Web shop order flow');
     await expect(flow).toBeVisible({ timeout: 60_000 });
-    await flow.getByText(/order flow, last 7 days/i).click();
+    await saidIn(flow, /order flow, last 7 days/i).click();
     await expect(flow.getByText(/Not enough stock/).first()).toBeVisible();
     await noHorizontalScroll(page);
   });

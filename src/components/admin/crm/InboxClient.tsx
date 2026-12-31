@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
 import { assignConversationsAction, attachConversationAction, inboxListAction, inboxTotalsAction, makeCaseFromConversationAction, makeLeadFromConversationAction, openConversationAction, replyAction, setConversationOpenAction } from '@/server/domains/crm/inbox-actions';
 import type { ConversationRow, MessageView } from '@/server/domains/crm/inbox';
@@ -22,7 +24,7 @@ export function InboxClient({ firstPage }: { firstPage: ReturnType<typeof inboxL
   return <Inbox first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const VIEWS: { id: string; label: string; set: Partial<InboxFilter> }[] = [
   { id: 'open', label: 'Open', set: {} },
   { id: 'unread', label: 'Unread', set: { unread: true } },
@@ -141,7 +143,7 @@ function Inbox({ first }: { first: First }) {
           </>
         }
       />
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
       <BulkBar count={live.size} noun="conversation" error={null} result={null} onClear={() => setTicked(new Set())}>
         {can.reply ? (
           <>
@@ -219,7 +221,7 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
     <Modal title={`${INBOX_CHANNELS[row.channel]}: ${row.displayName ?? row.address}`} onClose={onClose} extraWide>
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
-          {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <Tell kind="error" title={error} />
           <section aria-label="Messages" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-fg-strong">Messages</h3>
@@ -238,7 +240,7 @@ function Thread({ row, can, onClose, onChanged }: { row: ConversationRow | null;
           </section>
           {can.reply ? (
             <form className="space-y-2 rounded-xl border border-line p-3" aria-label="Reply" onSubmit={(e) => { e.preventDefault(); void run(replyAction({ id, body, subject, ...(row.windowOpen || template === null ? {} : { template: { id: template.id, params: values } }) }), 'Your reply was sent.', () => { setBody(''); setTemplate(null); setValues([]); }); }}>
-              {row.optedOut ? <p role="status" className="text-sm text-red-700">This person asked for no more messages. Nothing can be sent until they ask again.</p> : null}
+              {row.optedOut ? <LiveRegion as="p" kind="status" className="text-sm text-red-700">This person asked for no more messages. Nothing can be sent until they ask again.</LiveRegion> : null}
               {row.channel === 'email' ? <Field id={`${uid}-sub`} label="Subject"><input id={`${uid}-sub`} className={fieldClass} value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} autoComplete="off" placeholder={row.subject ?? ''} /></Field> : null}
               {row.windowOpen ? (
                 <ChoicePicker label="Put an article in the reply" source="crm-articles" choice={article} onChoice={(c) => { setArticle(null); if (c !== null) setBody((b) => `${b}${b === '' ? '' : '\n\n'}${c.meta?.audience === 'public' ? `${c.label}: ${window.location.origin}/help/articles/${c.meta.slug ?? ''}` : (c.meta?.body ?? c.label)}`); }} placeholder="Search the help articles" clearable />

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -445,17 +447,15 @@ function Explain() {
         }}
       />
       {busy ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Working it out…
-        </p>
+        </LiveRegion>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+        <Tell kind="error" title={error} />
       ) : null}
       {result ? (
-        <div role="status" className="space-y-2 text-sm">
+        <LiveRegion as="div" kind="status" className="space-y-2 text-sm">
           <p className="font-semibold text-fg-strong">{result.summary}</p>
           {result.considered.length > 0 ? (
             <ul className="divide-y divide-line rounded-lg border border-line">
@@ -473,7 +473,7 @@ function Explain() {
               ))}
             </ul>
           ) : null}
-        </div>
+        </LiveRegion>
       ) : null}
     </section>
   );

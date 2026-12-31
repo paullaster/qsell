@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useBusinessTimeZone } from '@/components/business-time';
 import { use, useId, useState } from 'react';
 import Link from 'next/link';
@@ -14,7 +15,7 @@ const PROMISE_TONE = { on_track: 'sky', at_risk: 'amber', late: 'red', met: 'gre
 type Loaded = Awaited<ReturnType<typeof dispatchBoardAction>>;
 type Board = Extract<Loaded, { ok: true }>['data'];
 
-const money = (n: number): string => n.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (n: number): string => n.toLocaleString('en', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function DispatchBoardClient({ firstLoad }: { firstLoad: ReturnType<typeof dispatchBoardAction> }) {
   const res: Loaded = use(firstLoad);
@@ -111,9 +112,9 @@ function Board({ initial }: { initial: Board }) {
       <section aria-label="Runs to do" className="space-y-2">
         <h3 className="text-sm font-bold text-fg-strong">Runs to do</h3>
         {board.runs.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             No run is planned or on the road.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Open runs">
             {board.runs.map((r) => (
@@ -139,9 +140,9 @@ function Board({ initial }: { initial: Board }) {
           <ChoicePicker label="Put deliveries on this run" source="delivery-open-runs" choice={target} onChoice={setTarget} placeholder="Choose a run being planned" clearable />
         </div>
         {board.ready.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             Nothing is waiting. A delivery shows here once it is marked ready to go.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Deliveries ready to go">
             {board.ready.map((d) => (
@@ -173,9 +174,9 @@ function Board({ initial }: { initial: Board }) {
       <section aria-label="With couriers" className="space-y-3">
         <h3 className="text-sm font-bold text-fg-strong">With couriers</h3>
         {board.withCouriers.length === 0 ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
             No parcel is out with a courier.
-          </p>
+          </LiveRegion>
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Parcels with couriers">
             {board.withCouriers.map((w) => {

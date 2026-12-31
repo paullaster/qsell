@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCurrencyNote, useMoney } from '@/components/company-currency';
 import { use, useId, useState } from 'react';
 import { createRepAction, repsPageAction, setRepStatusAction, updateRepAction, type RepsPage } from '@/server/domains/van-sales/actions';
 import type { RepView } from '@/server/domains/van-sales/reps';
@@ -20,9 +23,8 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'All' },
 ];
 const TONE = { active: 'green', paused: 'amber', ended: 'gray' } as const;
-const kes = (n: number): string => `KES ${n.toLocaleString('en-KE', { maximumFractionDigits: 2 })}`;
 
-const creditWords = (rep: Pick<RepView, 'maySellOnCredit' | 'maxCreditPerDay'>): string => {
+const creditWords = (rep: Pick<RepView, 'maySellOnCredit' | 'maxCreditPerDay'>, kes: (n: number) => string): string => {
   if (!rep.maySellOnCredit) return 'Not allowed';
   return rep.maxCreditPerDay === 0 ? 'No limit' : kes(rep.maxCreditPerDay);
 };
@@ -75,15 +77,15 @@ function Body({ first }: { first: RepsPage }) {
         </div>
       </div>
 
-      {list.phase === 'error' ? <p role="alert" className="text-sm text-red-700">{list.error} <button type="button" className={buttonClass} onClick={list.retry}>Try again</button></p> : null}
-      {list.phase === 'loading' ? <p role="status" className="text-sm text-fg-muted">Loading…</p> : null}
+      {list.phase === 'error' ? <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} /> : null}
+      {list.phase === 'loading' ? <p className="text-sm text-fg-muted" aria-busy="true">Loading…</p> : null}
       <ul className="space-y-3" aria-label="Sales reps">
         {list.rows.map((r) => <RepRow key={r.id} rep={r} canManage={first.canManage} onDone={done} onError={(t) => setNotice({ kind: 'error', text: t })} />)}
       </ul>
       {list.phase === 'idle' && list.rows.length === 0 ? (
-        <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
           {query === '' && status === 'active' ? 'No sales rep yet. Add a member of staff to let them sell from a van or take orders on a route.' : 'No sales rep matches that.'}
-        </p>
+        </LiveRegion>
       ) : null}
       {list.cursor !== null ? <button type="button" className={buttonClass} onClick={list.loadMore} disabled={list.phase === 'more'}>{list.phase === 'more' ? 'Loading…' : 'Show more'}</button> : null}
     </div>
@@ -91,6 +93,7 @@ function Body({ first }: { first: RepsPage }) {
 }
 
 function RepRow({ rep, canManage, onDone, onError }: { rep: RepView; canManage: boolean; onDone: (text: string) => void; onError: (text: string) => void }) {
+  const kes = useMoney();
   const [mode, setMode] = useState<'view' | 'edit' | 'pause' | 'end'>('view');
   const [busy, setBusy] = useState(false);
   const run = async (status: 'active' | 'paused' | 'ended', reason: string | undefined, text: string) => {
@@ -111,7 +114,7 @@ function RepRow({ rep, canManage, onDone, onError }: { rep: RepView; canManage: 
         <div className="flex gap-2"><dt className="text-fg-muted">Phone</dt><dd>{rep.phone ?? 'Not given'}</dd></div>
         <div className="flex gap-2"><dt className="text-fg-muted">Home branch</dt><dd>{rep.homeBranchName ?? 'Any branch'}</dd></div>
         <div className="flex gap-2"><dt className="text-fg-muted">Discount up to</dt><dd>{rep.maxDiscountPercent === 0 ? 'None allowed' : `${String(rep.maxDiscountPercent)}%`}</dd></div>
-        <div className="flex gap-2"><dt className="text-fg-muted">Credit a day</dt><dd>{creditWords(rep)}</dd></div>
+        <div className="flex gap-2"><dt className="text-fg-muted">Credit a day</dt><dd>{creditWords(rep, kes)}</dd></div>
         <div className="flex gap-2"><dt className="text-fg-muted">Change a price</dt><dd>{rep.mayOverridePrice ? 'Allowed' : 'Not allowed'}</dd></div>
       </dl>
       {rep.status !== 'active' && rep.statusReason !== null ? <p className="text-sm text-fg-muted">{rep.status === 'paused' ? 'Paused' : 'Ended'} because: {rep.statusReason}</p> : null}
@@ -131,6 +134,7 @@ function RepRow({ rep, canManage, onDone, onError }: { rep: RepView; canManage: 
 }
 
 function RepForm({ rep, onSaved, onCancel }: { rep?: RepView; onSaved: (rep: RepView) => void; onCancel: () => void }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const [person, setPerson] = useState<Choice | null>(null);
   const [phone, setPhone] = useState(rep?.phone ?? '');
@@ -176,7 +180,7 @@ function RepForm({ rep, onSaved, onCancel }: { rep?: RepView; onSaved: (rep: Rep
       <Field id={`${uid}-disc`} label="Most discount the rep may give (%)" hint="0 for none">
         <input id={`${uid}-disc`} className={fieldClass} inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} autoComplete="off" />
       </Field>
-      <Field id={`${uid}-credit`} label="Most credit in one day (KES)" hint="0 for no limit, when they may sell on credit">
+      <Field id={`${uid}-credit`} label={`Most credit in one day${currencyNote}`} hint="0 for no limit, when they may sell on credit">
         <input id={`${uid}-credit`} className={fieldClass} inputMode="decimal" value={credit} onChange={(e) => setCredit(e.target.value)} autoComplete="off" />
       </Field>
       <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
@@ -187,7 +191,7 @@ function RepForm({ rep, onSaved, onCancel }: { rep?: RepView; onSaved: (rep: Rep
         <input type="checkbox" className="size-4" checked={price} onChange={(e) => setPrice(e.target.checked)} />
         May change a price
       </label>
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700 sm:col-span-2">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : submitWords}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

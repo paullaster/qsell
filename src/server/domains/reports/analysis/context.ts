@@ -1,4 +1,6 @@
 import { eq } from 'drizzle-orm';
+import { getContainer } from '@/server/di/container';
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import { currencies } from '@/server/db/drizzle/schema';
 import type { PermissionKey } from '@/server/domains/access-control/permissions';
@@ -8,7 +10,6 @@ import { listDays, resolvePeriod, type ResolvedPeriod } from '../period';
 import type { ReportScope } from '../types';
 import type { ReportFacts } from './types';
 
-const FALLBACK_CURRENCY = 'KES';
 
 /** Everything a report needs to know about who is asking and what they asked for, worked out once on the server. */
 export interface AnalysisContext {
@@ -33,11 +34,8 @@ export async function buildContext(
   const period = resolvePeriod(request, now);
   const canPickBranch = allowed.has('reports:all_branches');
   const scope = await resolveReportScope(db, userId, canPickBranch, request.branchId);
-  const [base] = await db
-    .select({ code: currencies.code })
-    .from(currencies)
-    .where(eq(currencies.isBaseCurrency, true))
-    .limit(1);
+  const company = await getContainer().companySettings.ensureSeeded();
+  const base = await requireBaseCurrency(db, company.id);
   const dayMs = 86_400_000;
   const count =
     Math.round(
@@ -48,7 +46,7 @@ export async function buildContext(
     period,
     previousDays,
     scope,
-    currency: base?.code ?? FALLBACK_CURRENCY,
+    currency: base,
     seesCost: allowed.has('report_profit:read'),
     canPickBranch,
     now,

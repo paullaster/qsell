@@ -1,3 +1,4 @@
+import { autoPayAfterApproval } from './auto-pay';
 import { createHash } from 'node:crypto';
 import { consumeStep, gateStep } from '@/server/domains/controls/step-approval';
 import { isRelaxed } from '@/server/domains/controls/controls';
@@ -130,6 +131,26 @@ export class PaymentRunService {
     });
   }
 
+  /**
+   * The person who sent the run takes it back to a draft, with its vouchers, until the first approver has approved. Each voucher's request is closed with
+   * the approval module's recall, so a voucher an approver has already approved stops the whole recall. Inside the caller's transaction.
+   */
+  async recallIn(tx: Tx, ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
+    const b = await this.lock(tx, ctx.companyId, id);
+    if (b.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This run is not waiting for approval.');
+    const me = ctx.actor.id;
+    if (me === null || b.createdBy !== me) throw new FinanceError('NOT_YOURS', 'Only the person who sent a payment run can recall it.');
+    const { getContainer } = await import('@/server/di/container');
+    const engine = getContainer().approvals;
+    for (const v of await this.vouchersOf(tx, id)) {
+      if (v.status !== 'pending_approval') continue;
+      const closed = await engine.recall(ctx.companyId, 'vendor_payment', v.id, { userId: me }, tx);
+      if (closed === 0) await this.payments.backFromWorkflow(tx, v.id, 'The payment run was recalled by the person who sent it.', now);
+    }
+    await tx.update(vendorPaymentBatches).set({ status: 'draft', submittedAt: null, updatedAt: now }).where(eq(vendorPaymentBatches.id, id));
+    await this.event(tx, ctx.actor, id, 'recalled', 'pending_approval', 'draft');
+  }
+
   async submit(ctx: FinanceContext, id: string, now: Date = new Date()): Promise<void> {
     await this.db.transaction(async (tx) => {
       const b = await this.lock(tx, ctx.companyId, id);
@@ -145,6 +166,13 @@ export class PaymentRunService {
    * sent back with the reason and taken out of the run. If none is approved the run ends.
    */
   async approve(ctx: FinanceContext, id: string, input: { approveIds: string[]; sendBackReason: string }, now: Date = new Date()): Promise<{ approved: number; sentBack: number }> {
+    const done = await this.approveRun(ctx, id, input, now);
+    // Each approved voucher is paid in the approver's name where its way of paying says to and the provider can pay by itself.
+    for (const voucherId of done.approvedIds) await autoPayAfterApproval(ctx.companyId, voucherId, ctx.actor.id);
+    return { approved: done.approved, sentBack: done.sentBack };
+  }
+
+  private async approveRun(ctx: FinanceContext, id: string, input: { approveIds: string[]; sendBackReason: string }, now: Date): Promise<{ approved: number; sentBack: number; approvedIds: string[] }> {
     return await this.db.transaction(async (tx) => {
       const b = await this.lock(tx, ctx.companyId, id);
       if (b.status !== 'pending_approval') throw new FinanceError('WRONG_STATE', 'This run is not waiting for approval.');
@@ -169,7 +197,7 @@ export class PaymentRunService {
         await tx.update(vendorPaymentBatches).set({ status: 'approved', approvedBy: ctx.actor.id, approvedAt: now, total: fresh?.total ?? fromCents(totalCents), itemCount: kept.length, updatedAt: now }).where(eq(vendorPaymentBatches.id, id));
         await this.event(tx, ctx.actor, id, 'approved', 'pending_approval', 'approved', { reason, data: { approved: kept.length, sentBack: rest.length } });
       }
-      return { approved: kept.length, sentBack: rest.length };
+      return { approved: kept.length, sentBack: rest.length, approvedIds: kept.map((v) => v.id) };
     });
   }
 

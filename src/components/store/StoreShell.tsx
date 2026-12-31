@@ -10,7 +10,6 @@ import { CustomerHelpModal } from '@/components/store/CustomerHelpModal';
 import { CartProvider } from '@/components/store/cart/CartProvider';
 import { WishlistProvider } from '@/components/store/wishlist/WishlistProvider';
 import { StoreContextProvider, moneyFormatter, type StoreContextValue } from '@/components/store/StoreContext';
-import { ToastProvider } from '@/components/store/ToastProvider';
 import { useRealtimeEvents } from '@/lib/realtime';
 import type { CurrencyConfig } from '@/types/index';
 import type { PublicCompany } from '@/lib/company-view';
@@ -22,13 +21,14 @@ export interface StoreShellProps {
   paymentLabels: string[];
   categories: StorefrontCategory[];
   sessionName: string | null;
+  isStaff: boolean;
   /** The year for the copyright line, from the server. */
   year: number;
   children: ReactNode;
 }
 
 /** The shop's frame. What it shows is read in parallel on the server before the page starts, so a page can still answer 404 or redirect with the right status. */
-export function StoreShell({ children, year, company, currency, paymentLabels, categories, sessionName }: StoreShellProps) {
+export function StoreShell({ children, year, company, currency, paymentLabels, categories, sessionName, isStaff }: StoreShellProps) {
   const router = useRouter();
   const [panel, setPanel] = useState<'cart' | 'track' | 'help' | null>(null);
   const openCart = useCallback(() => setPanel('cart'), []);
@@ -47,15 +47,14 @@ export function StoreShell({ children, year, company, currency, paymentLabels, c
   }, []);
 
   const value = useMemo<StoreContextValue>(
-    () => ({ company, currency, paymentLabels, categories, sessionName, year, money: moneyFormatter(currency), openCart, closeCart, openTrackOrder, openHelp }),
-    [company, currency, paymentLabels, categories, sessionName, year, openCart, closeCart, openTrackOrder, openHelp],
+    () => ({ company, currency, paymentLabels, categories, sessionName, isStaff, year, money: moneyFormatter(currency), openCart, closeCart, openTrackOrder, openHelp }),
+    [company, currency, paymentLabels, categories, sessionName, isStaff, year, openCart, closeCart, openTrackOrder, openHelp],
   );
 
   return (
     <StoreContextProvider value={value}>
-      <ToastProvider>
-        <CartProvider>
-          <WishlistProvider>
+      <CartProvider>
+        <WishlistProvider>
           <div className="flex min-h-dvh flex-col bg-canvas text-fg">
             <a
               href="#main-content"
@@ -72,9 +71,8 @@ export function StoreShell({ children, year, company, currency, paymentLabels, c
             <OrderTrackerModal isOpen={panel === 'track'} onClose={closeCart} />
             <CustomerHelpModal isOpen={panel === 'help'} onClose={closeCart} />
           </div>
-          </WishlistProvider>
-        </CartProvider>
-      </ToastProvider>
+        </WishlistProvider>
+      </CartProvider>
     </StoreContextProvider>
   );
 }

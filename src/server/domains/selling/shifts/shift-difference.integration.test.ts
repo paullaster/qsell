@@ -62,7 +62,7 @@ describe.skipIf(url === undefined || url === '')('till differences in the books 
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Differences Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const ctx = { companyId, actor, origin: { surface: 'test', action: 'setup' } };
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.finance.paymentMethods.seedStandard(ctx).catch(() => undefined);

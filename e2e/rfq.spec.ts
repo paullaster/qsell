@@ -1,3 +1,4 @@
+import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
@@ -70,7 +71,7 @@ test.describe('a vendor quotes', () => {
       // A question goes to the buyer, who answers every vendor without naming the asker.
       await v.getByLabel('Ask the buyer').fill('Is the cable single core?');
       await v.getByRole('button', { name: 'Send the question' }).click();
-      await expect(v.getByText(/Your question was sent/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /Your question was sent/)).toBeVisible({ timeout: 30_000 });
 
       // Sending an unfinished quote is refused in words against the line.
       await v.getByRole('button', { name: 'Send my quote' }).click();
@@ -90,18 +91,18 @@ test.describe('a vendor quotes', () => {
       await expect(v.getByText(/Total: .*6,?063\.32 KES/)).toBeVisible();
       await form.getByLabel('Your quote holds until').fill(new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10));
       await form.getByRole('button', { name: 'Save draft' }).click();
-      await expect(v.getByText('Saved. It has not been sent yet.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Saved. It has not been sent yet.')).toBeVisible({ timeout: 30_000 });
       await v.getByRole('button', { name: 'Send my quote' }).click();
-      await expect(v.getByText('Your quote was sent.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Your quote was sent.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('Submitted').first()).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('button', { name: 'Send my quote' })).toHaveCount(0);
-      await expect(v.getByText(/You sent version 1/)).toBeVisible();
+      await expect(saidIn(v, /You sent version 1/)).toBeVisible();
       await noHorizontalScroll(v);
 
       // Withdrawing makes it editable again.
       await v.getByRole('button', { name: 'Withdraw your sent quote' }).click();
       await v.getByRole('button', { name: /Confirm: Withdraw your sent quote/ }).click();
-      await expect(v.getByText(/Your quote is withdrawn/)).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, /Your quote is withdrawn/)).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('button', { name: 'Send my quote' })).toBeVisible({ timeout: 30_000 });
 
       // Staff see the question and answer it to everyone.
@@ -128,7 +129,7 @@ test.describe('a vendor quotes', () => {
       await v.getByRole('button', { name: 'I am not bidding…' }).click();
       await v.getByLabel('Why are you not bidding?').fill('We do not stock this brand');
       await v.getByRole('button', { name: 'Decline to bid' }).click();
-      await expect(v.getByText('You declined this request.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'You declined this request.')).toBeVisible({ timeout: 30_000 });
       await expect(v.getByText('You declined').first()).toBeVisible({ timeout: 30_000 });
       await expect(v.getByRole('form', { name: 'Quote' })).toHaveCount(0);
     } finally {
@@ -219,7 +220,7 @@ test.describe('staff compare and award', () => {
       await expect(v.getByText('Revision requested').first()).toBeVisible();
       await v.getByRole('form', { name: 'Quote' }).getByLabel('Price for one unit').first().fill('990');
       await v.getByRole('button', { name: 'Send my revised quote' }).click();
-      await expect(v.getByText('Your quote was sent.')).toBeVisible({ timeout: 30_000 });
+      await expect(saidIn(v, 'Your quote was sent.')).toBeVisible({ timeout: 30_000 });
     } finally {
       await w.close();
     }

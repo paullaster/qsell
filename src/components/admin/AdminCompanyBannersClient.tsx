@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { ArrowDown, ArrowUp, ImagePlus, Megaphone, Plus, Save, Trash2 } from 'lucide-react';
 import { type companyBannersAction, saveCompanyBannersAction } from '@/server/domains/company/actions';
@@ -92,11 +94,11 @@ function ColourFields({ banner, number, onChange }: { banner: PromoBanner; numbe
               Use {readableTextOn(banner.background) === '#ffffff' ? 'white' : 'dark'} text
             </button>
           </div>
-          <p role="status" className={`text-xs ${readable ? 'text-emerald-700' : 'text-red-700'}`}>
+          <LiveRegion as="p" kind="status" className={`text-xs ${readable ? 'text-emerald-700' : 'text-red-700'}`}>
             {readable
               ? `The words can be read on this background (contrast ${ratio.toFixed(1)} to 1).`
               : `These words are too hard to read on this background (contrast ${ratio.toFixed(1)} to 1, at least ${String(MIN_BANNER_CONTRAST)} is needed). The shop will use ${text === '#ffffff' ? 'white' : 'dark'} text instead.`}
-          </p>
+          </LiveRegion>
         </>
       ) : null}
     </fieldset>
@@ -140,8 +142,8 @@ function PictureField({ banner, number, onChange }: { banner: PromoBanner; numbe
         )}
       </Field>
       <div aria-live="polite">
-        {busy ? <p role="status" className="text-xs text-indigo-600">Uploading the picture…</p> : null}
-        {problem === null ? null : <p role="alert" className="text-xs text-red-700">{problem}</p>}
+        {busy ? <LiveRegion as="p" kind="status" className="text-xs text-indigo-600">Uploading the picture…</LiveRegion> : null}
+        <Tell kind="error" title={problem} />
       </div>
       {banner.imageUrl === '' ? null : (
         <div className="flex items-center gap-3">
@@ -199,8 +201,8 @@ function BannersForm({ initial }: { initial: PromoBanner[] }) {
           <Save className="h-4 w-4" aria-hidden="true" />{pending ? 'Saving…' : 'Save'}
         </button>
       </div>
-      <div aria-live="polite">{message === null ? null : <div role="status" className="rounded-lg border border-emerald-800 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</div>}</div>
-      {error === null ? null : <div role="alert" className="rounded-lg border border-red-800 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      <div aria-live="polite">{message === null ? null : <Tell kind="success" title={message} />}</div>
+      <Tell kind="error" title={error} />
 
       <ul className="space-y-4">
         {banners.map((banner, index) => (

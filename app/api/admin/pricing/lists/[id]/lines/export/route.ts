@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const list = await getContainer().pricingConfig.getList(company.id, id).catch(() => null);
     if (list === null) return fail('That price list could not be found.', 404);
     const rows = await exportPriceLines(drizzleDb, id, filter);
-    if (rows === null) return fail(`That is more than ${PRICE_LINE_EXPORT_MAX.toLocaleString('en-KE')} prices. Narrow the list and download again.`, 413);
+    if (rows === null) return fail(`That is more than ${PRICE_LINE_EXPORT_MAX.toLocaleString('en')} prices. Narrow the list and download again.`, 413);
     const now = new Date();
     const timeZone = businessTimeZone();
     const file = await buildPriceLineFile(rows, format, { company: company.tradingName, list: { name: list.name, currency: list.currency, taxInclusive: list.taxInclusive }, filter, now, timeZone, printedAt: formatBusinessTime(now) });

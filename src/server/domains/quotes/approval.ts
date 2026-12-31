@@ -72,7 +72,7 @@ export function quoteApprovalHandler(db: DrizzleDb): DocumentHandler {
         .from(salesQuoteLines)
         .where(eq(salesQuoteLines.quoteId, quoteId));
       return {
-        title: `Quote ${q.number} for ${q.customer}: ${q.currency} ${Number(q.total).toLocaleString('en-KE')}, gross margin ${Number(q.margin).toFixed(1)}%.`,
+        title: `Quote ${q.number} for ${q.customer}: ${q.currency} ${Number(q.total).toLocaleString('en')}, gross margin ${Number(q.margin).toFixed(1)}%.`,
         lines: guardLines(lines.map((l) => ({ name: l.name, guard: l.trace?.guard }))),
       };
     },

@@ -24,10 +24,10 @@ export function isUniqueViolation(error: unknown): boolean {
   return e?.code === '23505' || e?.cause?.code === '23505';
 }
 
-/** True when the database refused a change because other rows still point at this one. */
+/** True when the database refused a change because other rows still point at this one (foreign key or restrict). */
 export function isForeignKeyViolation(error: unknown): boolean {
   const e = error as { code?: string; cause?: { code?: string } } | null;
-  return e?.code === '23503' || e?.cause?.code === '23503';
+  return e?.code === '23503' || e?.cause?.code === '23503' || e?.code === '23001' || e?.cause?.code === '23001';
 }
 
 /** True when the database refused a number because it does not fit the column (a quantity or an amount far too large). */

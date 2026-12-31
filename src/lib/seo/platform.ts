@@ -32,7 +32,7 @@ export function softwareJsonLd(view: PlatformView, url: string): Record<string, 
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
     description: view.description,
-    inLanguage: 'en-KE',
+    inLanguage: 'en',
     keywords: view.keywords.join(', '),
     featureList: view.modules.flatMap((module) => module.features),
   };

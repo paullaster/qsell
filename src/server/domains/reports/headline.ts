@@ -7,7 +7,7 @@ type Pieces = Pick<BusinessOverview, 'sales' | 'collections' | 'attention'> & {
 function money(n: number, currency: string): string {
   const abs = Math.abs(n);
   const digits = abs >= 1000 ? 0 : 2;
-  return `${currency} ${n.toLocaleString('en-KE', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+  return `${currency} ${n.toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
 function change(pct: number | null, basis: string): string {
@@ -30,7 +30,7 @@ export function buildHeadline(o: Pieces): string[] {
     out.push(
       orders.current === 0
         ? 'No sales were recorded in this period.'
-        : `Sales were ${money(sales.current, cur)} from ${orders.current.toLocaleString('en-KE')} order${orders.current === 1 ? '' : 's'}${change(sales.changePct, basis)}.`,
+        : `Sales were ${money(sales.current, cur)} from ${orders.current.toLocaleString('en')} order${orders.current === 1 ? '' : 's'}${change(sales.changePct, basis)}.`,
     );
   }
 

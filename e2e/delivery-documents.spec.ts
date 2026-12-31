@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { deliveryTool } from './support/delivery-fixtures';
@@ -29,7 +30,7 @@ test.describe('deliveries of an order', () => {
       // More than is left is refused in words.
       await panel.getByLabel(/Salt 500g \(up to 1\)/).fill('5');
       await panel.getByRole('button', { name: 'Make the delivery' }).click();
-      await expect(panel.getByRole('alert')).toContainText('Only 1 is left', { timeout: 30_000 });
+      await expect(resultIn(panel, 'alert').filter({ hasText: 'Only 1 is left' })).toBeVisible({ timeout: 30_000 });
 
       // The delivery's own screen: through every step to delivered.
       await made.click();
@@ -106,7 +107,8 @@ test.describe('deliveries of an order', () => {
       await pick(page, page.getByRole('combobox', { name: 'Why it did not happen' }), 'Nobody', /Nobody was there/);
       await step(page, 'Record a failed attempt', 'The failed attempt is recorded.');
       await page.getByLabel('Why it is being returned').fill('Customer is away for a week');
-      await page.getByRole('button', { name: 'Return this delivery' }).click();
+      // A click made while the screen redraws after the last step is lost, so it is repeated until the question is asked.
+      await clickUntilVisible(page.getByRole('button', { name: 'Return this delivery' }), page.getByRole('button', { name: 'Confirm: Return this delivery' }));
       await page.getByRole('button', { name: 'Confirm: Return this delivery' }).click();
       await expect(page.getByText(/^Returned\./).first()).toBeVisible({ timeout: 30_000 });
 

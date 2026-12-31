@@ -1,5 +1,6 @@
 'use server';
 
+import { requireBaseCurrency } from '@/server/domains/currencies/base';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { drizzleDb } from '@/server/db/drizzle/client';
 import { branches, chargePolicies, chargePolicyRates, currencies, customerGroups, deliveryZones, type ChargePolicyRow } from '@/server/db/drizzle/schema';
@@ -167,10 +168,9 @@ export async function chargePolicyRateCountAction(id: unknown) {
   });
 }
 
-/** The company's base currency, KES when none is marked. */
-async function baseCurrency(): Promise<string> {
-  const [base] = await drizzleDb.select({ code: currencies.code }).from(currencies).where(eq(currencies.isBaseCurrency, true)).limit(1);
-  return base?.code ?? 'KES';
+/** The company's base currency; the work stops, saying what to set up, when it has none. */
+async function baseCurrency(companyId: string): Promise<string> {
+  return await requireBaseCurrency(drizzleDb, companyId);
 }
 
 /** The moment asked about: now when none is given; "2026-11-07T14:30" is that time in the business's time zone; a full timestamp is taken as it is. */
@@ -217,7 +217,7 @@ export async function quoteDeliveryAction(raw: unknown) {
     return await getContainer().deliveryQuotes.quote(ctx.companyId, {
       branchId,
       at,
-      currency: typeof i.currency === 'string' && i.currency.trim() !== '' ? i.currency.trim().toUpperCase() : await baseCurrency(),
+      currency: typeof i.currency === 'string' && i.currency.trim() !== '' ? i.currency.trim().toUpperCase() : await baseCurrency(ctx.companyId),
       channel: word(i.channel),
       customerGroupId: groupId,
       address,

@@ -1,8 +1,10 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Pencil, PhoneCall, Plus, RotateCcw, UserPlus, UserX } from 'lucide-react';
 import { assignLeadsAction, convertLeadAction, createLeadAction, importLeadsAction, leadListAction, leadTotalsAction, setLeadStatusAction, updateLeadAction } from '@/server/domains/crm/lead-actions';
 import type { LeadRow, LeadTotals } from '@/server/domains/crm/leads';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
@@ -11,6 +13,7 @@ import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { BulkBar, FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { EMPTY_LEAD_FILTER, LEAD_SORTS, LEAD_STATUSES, leadFiltersInUse, parseLeadPaste, type LeadFilter, type LeadSort, type LeadStatus } from '@/lib/crm-leads';
 import { ActivityDialog } from './ActivityDialog';
 import type { Choice } from '@/lib/payment-options';
@@ -23,7 +26,7 @@ export function LeadsClient({ firstPage }: { firstPage: ReturnType<typeof leadLi
   return <Leads first={first} />;
 }
 
-const whole = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 const VIEWS: { id: string; label: string; set: Partial<LeadFilter> }[] = [
   { id: 'all', label: 'All', set: {} },
   { id: 'mine', label: 'Mine', set: { owner: 'me' } },
@@ -157,21 +160,34 @@ function Leads({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[20%]',
+      width: 'w-[12%]',
       card: 'detail',
       cell: (r) =>
         r.status === 'converted' ? (
           <OpenCustomer id={r.customerId} />
         ) : (
-          <span className="flex flex-wrap gap-1.5">
-            {can.update ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-            <button type="button" className={buttonClass} onClick={() => setFollowing(r)}>Follow up</button>
-            {can.update && r.status === 'new' ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'contacted' }), `${r.name} is marked contacted.`)}>Contacted</button> : null}
-            {can.update && (r.status === 'new' || r.status === 'contacted') ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'qualified' }), `${r.name} is qualified.`)}>Qualified</button> : null}
-            {can.update && r.status !== 'disqualified' ? <button type="button" className={buttonClass} onClick={() => setDisqualifying(r)}>Not a fit</button> : null}
-            {can.update && r.status === 'disqualified' ? <button type="button" className={buttonClass} onClick={() => void step(setLeadStatusAction({ id: r.id, status: 'new' }), `${r.name} is a new lead again.`)}>Reopen</button> : null}
-            {can.convert && r.status !== 'disqualified' ? <button type="button" className={primaryClass} onClick={() => setConverting(r)}>Make a customer</button> : null}
-          </span>
+          <RowActions
+            subject={r.name}
+            actions={[
+              { id: 'follow', label: 'Follow up', icon: CalendarClock, pinned: true, onSelect: () => setFollowing(r) },
+              ...(can.convert && r.status !== 'disqualified'
+                ? [{ id: 'convert', label: 'Make a customer', icon: UserPlus, pinned: true, primary: true, onSelect: () => setConverting(r) }]
+                : []),
+              ...(can.update ? [{ id: 'edit', label: 'Edit', icon: Pencil, onSelect: () => setEditing(r) }] : []),
+              ...(can.update && r.status === 'new'
+                ? [{ id: 'contacted', label: 'Mark contacted', icon: PhoneCall, onSelect: () => void step(setLeadStatusAction({ id: r.id, status: 'contacted' }), `${r.name} is marked contacted.`) }]
+                : []),
+              ...(can.update && (r.status === 'new' || r.status === 'contacted')
+                ? [{ id: 'qualified', label: 'Mark qualified', icon: BadgeCheck, onSelect: () => void step(setLeadStatusAction({ id: r.id, status: 'qualified' }), `${r.name} is qualified.`) }]
+                : []),
+              ...(can.update && r.status === 'disqualified'
+                ? [{ id: 'reopen', label: 'Reopen', icon: RotateCcw, onSelect: () => void step(setLeadStatusAction({ id: r.id, status: 'new' }), `${r.name} is a new lead again.`) }]
+                : []),
+              ...(can.update && r.status !== 'disqualified'
+                ? [{ id: 'notfit', label: 'Not a fit', icon: UserX, danger: true, onSelect: () => setDisqualifying(r) }]
+                : []),
+            ]}
+          />
         ),
     },
   ];
@@ -219,10 +235,7 @@ function Leads({ first }: { first: First }) {
         }
       />
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>Try again</button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       <BulkBar count={live.size} noun="lead" error={null} result={null} onClear={() => setTicked(new Set())}>
         {can.update ? (
@@ -280,7 +293,7 @@ function LeadForm({ lead, sources, onClose, onSaved }: { lead: LeadRow | null; s
   return (
     <Modal title={lead === null ? 'Add a lead' : `Edit ${lead.name}`} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field id={`${uid}-name`} label="Name"><input id={`${uid}-name`} className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoComplete="off" /></Field>
           <Field id={`${uid}-biz`} label="Business"><input id={`${uid}-biz`} className={fieldClass} value={business} onChange={(e) => setBusiness(e.target.value)} maxLength={120} autoComplete="off" /></Field>
@@ -310,7 +323,7 @@ function DisqualifyDialog({ lead, onClose, onDone }: { lead: LeadRow; onClose: (
   return (
     <Modal title={`${lead.name} is not a fit`} onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void (async () => { setBusy(true); setError(null); const r = await attempt(setLeadStatusAction({ id: lead.id, status: 'disqualified', reason })); setBusy(false); if (r.ok) onDone(`${lead.name} is set aside.`); else setError(r.error); })(); }}>
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <Field id={`${uid}-why`} label="Why not"><input id={`${uid}-why`} className={fieldClass} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} autoComplete="off" /></Field>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className={primaryClass} disabled={busy}>{busy ? 'Saving…' : 'Set aside'}</button>
@@ -337,7 +350,7 @@ function ConvertDialog({ lead, canCreate, onClose, onDone }: { lead: LeadRow; ca
   return (
     <Modal title={`Make ${lead.name} a customer`} onClose={onClose}>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <p className="text-sm text-fg-muted">A new customer card is made from this lead’s details{canCreate ? '' : ' (you may only link to an existing one)'}. Or link the lead to a customer you already have.</p>
         <ChoicePicker label="Link to an existing customer" source="trade-customers" choice={existing} onChoice={setExisting} placeholder="Make a new customer" clearable />
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={openDeal} onChange={(e) => setOpenDeal(e.target.checked)} /> Open a deal with this customer</label>
@@ -372,7 +385,7 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (text:
   return (
     <Modal title="Paste a list of leads" onClose={onClose} wide>
       <div className="space-y-3">
-        {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Tell kind="error" title={error} />
         <p className="text-sm text-fg-muted">One lead a line: name, phone, email, business, source, what they want. Copy the rows from a spreadsheet, or start with a line naming the columns.</p>
         <Field id={`${uid}-text`} label="The list">
           <textarea id={`${uid}-text`} className={`${fieldClass} min-h-40 font-mono`} value={text} onChange={(e) => { setText(e.target.value); setReport(null); }} spellCheck={false} />
@@ -384,12 +397,12 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: (text:
         )}
         <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={takeThem} onChange={(e) => setTakeThem(e.target.checked)} /> I will follow these up</label>
         {report === null ? null : (
-          <section role="status" className="space-y-1 text-sm">
+          <LiveRegion as="section" kind="status" className="space-y-1 text-sm">
             <p>{String(report.added)} added{report.skipped.length === 0 ? '.' : `, ${String(report.skipped.length)} not taken:`}</p>
             <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5">
               {report.skipped.slice(0, 200).map((s) => <li key={s.line}>Line {s.line}: {s.error}</li>)}
             </ul>
-          </section>
+          </LiveRegion>
         )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primaryClass} disabled={busy || preview.rows.length + preview.problems.length === 0} onClick={() => void send()}>{busy ? 'Adding…' : 'Add the leads'}</button>

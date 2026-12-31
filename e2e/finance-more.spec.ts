@@ -1,5 +1,6 @@
 import { workbook, zip } from '../src/server/domains/finance/domain/xlsx-test-kit';
 import { expect, test } from '@playwright/test';
+import { resultIn, saidIn } from './support/messages';
 import { businessDay } from './support/dates';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
@@ -70,7 +71,7 @@ test.describe('bank statement rules, feed and file kinds', () => {
     await expect(panel.getByRole('combobox', { name: 'Our reference quoted on the line' })).toBeVisible();
     await panel.getByLabel('Amount may differ by').fill('-1');
     await panel.getByRole('button', { name: 'Save for this account' }).click();
-    await expect(panel.getByRole('alert')).toBeVisible({ timeout: 30_000 });
+    await expect(resultIn(panel, 'alert')).toBeVisible({ timeout: 30_000 });
     await expect(panel.getByRole('group', { name: 'Bank feed' }).or(panel.getByLabel('Bank feed'))).toBeVisible();
     await noNativeSelect(page);
     await noHorizontalScroll(page);
@@ -107,7 +108,7 @@ test.describe('Bill Manager invoices list', () => {
     const list = page.getByRole('region', { name: 'Invoices' });
     await expect(list.getByRole('heading', { name: /^Invoices \(\d+\)$/ })).toBeVisible();
     await list.getByRole('button', { name: 'Show', exact: true }).click();
-    await expect(list.getByText('No invoices match.')).toBeVisible({ timeout: 30_000 });
+    await expect(saidIn(list, 'No invoices match.')).toBeVisible({ timeout: 30_000 });
     await noNativeSelect(page);
     await noHorizontalScroll(page);
   });});

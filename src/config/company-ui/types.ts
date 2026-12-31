@@ -1,3 +1,5 @@
+import type { FeedbackSettings } from './feedback';
+import type { LoadingSettings } from './loading';
 /** Allowed product-grid density at the ~1140px desktop band. */
 export type ProductGridDesktopColumns = 2 | 3 | 4;
 
@@ -47,23 +49,62 @@ export interface CompanySupportConfig {
   guarantees: SupportGuarantee[];
   faqsTitle: string;
   faqs: SupportFaq[];
+  /** How long each text and each list may be; the company's own choice, within SUPPORT_CEILINGS. */
+  limits: SupportLimits;
 }
 
+/** What a company starts with. A company may change each one (up to SUPPORT_CEILINGS) on the Support screen. */
 export const SUPPORT_LIMITS = {
-  name: 60,
-  subtitle: 140,
-  title: 60,
-  channels: 12,
-  guarantees: 12,
-  faqs: 50,
-  label: 60,
-  value: 200,
-  detail: 100,
+  name: 80,
+  subtitle: 200,
+  title: 80,
+  channels: 20,
+  guarantees: 30,
+  faqs: 200,
+  label: 80,
+  value: 300,
+  detail: 200,
   url: 500,
-  guarantee: 200,
-  question: 200,
-  answer: 2000,
+  guarantee: 600,
+  question: 300,
+  answer: 5000,
 } as const;
+
+export type SupportLimits = { -readonly [K in keyof typeof SUPPORT_LIMITS]: number };
+
+/** The most a company may set each limit to, so a stored section stays a reasonable size. */
+export const SUPPORT_CEILINGS: SupportLimits = {
+  name: 200,
+  subtitle: 500,
+  title: 200,
+  channels: 50,
+  guarantees: 100,
+  faqs: 1000,
+  label: 200,
+  value: 1000,
+  detail: 500,
+  url: 2000,
+  guarantee: 2000,
+  question: 1000,
+  answer: 20000,
+};
+
+/** Words the screen uses for each limit. */
+export const SUPPORT_LIMIT_WORDS: Record<keyof SupportLimits, string> = {
+  name: 'Section name (characters)',
+  subtitle: 'Subtitle (characters)',
+  title: 'Headings (characters)',
+  channels: 'Contact channels (how many)',
+  guarantees: 'Guarantees (how many)',
+  faqs: 'Questions (how many)',
+  label: 'Channel heading (characters)',
+  value: 'Channel value (characters)',
+  detail: 'Channel note (characters)',
+  url: 'Channel link (characters)',
+  guarantee: 'Each guarantee (characters)',
+  question: 'Each question (characters)',
+  answer: 'Each answer (characters)',
+};
 
 /** A page of the shop's policies (privacy, delivery, returns...), written by the company in plain text. */
 export interface PolicyPage {
@@ -119,6 +160,10 @@ export const BANNER_LIMITS = { banners: 5, title: 80, text: 240, cta: 30, href: 
  * All fields optional — missing or invalid values resolve to defaults.
  */
 export interface CompanyUiConfigRaw {
+  /** How messages are shown: place, density, how long each kind stays. Validated by `resolveFeedbackSettings`. */
+  feedback?: unknown;
+  /** When the loaders appear and whether they do. Validated by `resolveLoadingSettings`. */
+  loading?: unknown;
   /** Company-specific printable document headers, footer notes and placement. Validated at the company settings boundary. */
   documentLayouts?: unknown;
   /** What the heading of a report download carries (see `lib/print-branding`). Validated where it is saved. */
@@ -153,6 +198,8 @@ export interface CompanyUiConfig {
   support: CompanySupportConfig;
   policies: PolicyPage[];
   banners: PromoBanner[];
+  feedback: FeedbackSettings;
+  loading: LoadingSettings;
 }
 
 export const PRODUCT_GRID_DESKTOP_COLUMNS = [

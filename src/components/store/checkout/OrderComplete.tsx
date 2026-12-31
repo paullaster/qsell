@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, Mail, MapPin, Package, Printer, Smartphone } from 'lucide-react';
@@ -43,7 +45,7 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
   };
 
   return (
-    <section aria-label="Order confirmation" className="mx-auto max-w-2xl space-y-5 pb-8">
+    <section aria-label="Order confirmation" className="space-y-5 pb-8">
       <div className="space-y-2 rounded-2xl border border-line bg-surface p-6 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600">
           <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
@@ -56,9 +58,9 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
       </div>
 
       {payOnDelivery ? (
-        <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <LiveRegion as="p" kind="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
           You pay when your order arrives. Have <strong>{money(order.totalAmount)}</strong> ready for the rider, in cash or by M-Pesa, and keep your phone on so they can reach you.
-        </p>
+        </LiveRegion>
       ) : null}
 
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -90,9 +92,9 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
         <OrderProgress orderNumber={order.orderNumber} contact={contact} />
       </section>
 
-      <p role="status" className="text-sm text-fg-muted">Keep the order number: you can follow this order any time from “Track my order”{sessionName === null ? '' : ' or My orders'}.</p>
-      {notice === null ? null : <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</p>}
-      {error === null ? null : <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
+      <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">Keep the order number: you can follow this order any time from “Track my order”{sessionName === null ? '' : ' or My orders'}.</LiveRegion>
+      {notice === null ? null : <Tell kind="info" title={notice} />}
+      <Tell kind="error" title={error} />
 
       {payOnDelivery ? null : (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

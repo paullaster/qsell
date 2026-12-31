@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Download, ExternalLink, Mail } from 'lucide-react';
@@ -14,8 +16,8 @@ import { Chip, buttonClass, primaryClass } from '@/components/ui/screen-kit';
 import { orderHref } from '@/lib/order-links';
 import { useWhen } from '@/components/business-time';
 
-const moneyIn = (currency: string) => (amount: number): string => new Intl.NumberFormat('en-KE', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
-const count = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 3 });
+const moneyIn = (currency: string) => (amount: number): string => new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
+const count = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 3 });
 
 /** What to say while the invoice is not on screen: it is opening, it could not be read, or it is not there. */
 function whyNotShown(detail: undefined | null | 'failed'): string {
@@ -97,7 +99,7 @@ export function SalesInvoiceDetail({ invoiceNumber, canSend, onSent, onClose }: 
 
   const detail = state !== null && state.number === invoiceNumber ? state.detail : undefined;
   if (detail === undefined || detail === 'failed' || detail === null) {
-    return <Modal title={`Invoice ${invoiceNumber}`} onClose={onClose} extraWide><p role={detail === undefined ? 'status' : 'alert'} className="text-sm text-fg-muted">{whyNotShown(detail)}</p></Modal>;
+    return <Modal title={`Invoice ${invoiceNumber}`} onClose={onClose} extraWide><LiveRegion as="p" kind={detail === undefined ? 'status' : 'alert'} className="text-sm text-fg-muted">{whyNotShown(detail)}</LiveRegion></Modal>;
   }
 
   const money = moneyIn(detail.currency);
@@ -184,7 +186,7 @@ export function SalesInvoiceDetail({ invoiceNumber, canSend, onSent, onClose }: 
         </details>
 
         <div className="sticky bottom-0 -mx-4 -mb-4 space-y-2 border-t border-line bg-surface-raised/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6">
-          {message === null ? null : <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind === 'error' ? 'text-red-700' : 'text-emerald-700'}>{message.text}</p>}
+          {message === null ? null : <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} />}
           <div className="flex flex-wrap items-center gap-2">
             {canSend ? <button type="button" className={`${primaryClass} min-h-11 gap-1`} disabled={busy} onClick={() => void download()}><Download className="h-4 w-4" aria-hidden />Download PDF</button> : null}
             {canSend && detail.kind !== 'tax_invoice_part' ? <button type="button" className={`${buttonClass} min-h-11 gap-1`} disabled={busy || detail.customerEmail === ''} onClick={() => void send()}><Mail className="h-4 w-4" aria-hidden />{busy ? 'Working…' : 'Send again by email'}</button> : null}

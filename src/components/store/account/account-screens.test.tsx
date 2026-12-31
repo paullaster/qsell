@@ -219,6 +219,7 @@ describe('my addresses', () => {
     type('Street or building', '1 Rd');
     type('Town or city', 'Nairobi');
     type('County or state', 'Nairobi');
+    type('Country', 'Kenya');
     fireEvent.click(screen.getByRole('button', { name: 'Save address' }));
     await waitFor(() => expect(screen.getByText('Address saved.')).toBeTruthy());
     expect(saveMyAddressAction).toHaveBeenCalledWith({

@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock3, LoaderCircle, XCircle } from 'lucide-react';
@@ -42,7 +44,7 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
 
   return (
     <main className="min-h-screen bg-canvas px-4 py-10 text-fg sm:py-16">
-      <article className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
         <header className="border-b border-line bg-surface-raised p-6 sm:p-8">
           <p className="text-xs font-semibold tracking-widest text-fg-muted uppercase">Quotation</p>
           <h1 className="mt-2 text-2xl font-bold text-fg-strong">{quote.quoteNumber}</h1>
@@ -192,12 +194,7 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
                 </div>
               )}
               {has(error) && (
-                <p
-                  className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800"
-                  role="alert"
-                >
-                  {error}
-                </p>
+                <Tell kind="error" title={error} />
               )}
               <div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
                 <button
@@ -252,7 +249,7 @@ function TotalRow({
 function QuoteOutcome({ outcome, quote }: { outcome: Outcome; quote: SharedQuote }) {
   const date = useDate();
   const shop = quote.company.tradingName;
-  const total = `${quote.currency} ${Number(quote.totalAmount).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const total = `${quote.currency} ${Number(quote.totalAmount).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const words: Record<Outcome, { title: string; body: string; tone: string }> = {
     accepted: { title: 'Quote accepted successfully', body: `Thank you, ${quote.customerName}. ${shop} has received your acceptance of quotation ${quote.quoteNumber} and will be in touch about your order.`, tone: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
     rejected: { title: 'Quote declined', body: `Your response has been recorded. Contact ${shop} if you would like a revised quotation.`, tone: 'border-line bg-surface-raised text-fg' },
@@ -264,11 +261,11 @@ function QuoteOutcome({ outcome, quote }: { outcome: Outcome; quote: SharedQuote
   const w = words[outcome];
   return (
     <div className="space-y-5" data-testid="quote-outcome">
-      <div className={`rounded-xl border p-5 ${w.tone}`} role="status">
+      <LiveRegion as="div" className={`rounded-xl border p-5 ${w.tone}`} kind="status">
         <Icon className="mb-2 h-7 w-7" aria-hidden />
         <h2 className="text-lg font-semibold">{w.title}</h2>
         <p className="mt-1 text-sm">{w.body}</p>
-      </div>
+      </LiveRegion>
       {outcome === 'accepted' || outcome === 'rejected' ? (
         <dl className="grid gap-3 rounded-xl border border-line bg-surface-raised p-4 text-sm sm:grid-cols-3">
           <div><dt className="text-fg-muted">Quotation</dt><dd className="font-semibold text-fg-strong">{quote.quoteNumber}</dd></div>

@@ -1,3 +1,5 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { formatPercent } from '@/lib/reports/format';
 import type { StatementLine, StatementReport } from '@/server/domains/reports/analysis/types';
@@ -12,7 +14,7 @@ type Column = StatementReport['columns'][number];
 export function statementCell(value: number | null, kind: Column['kind']): string {
   if (value === null) return '';
   if (kind === 'percent') return formatPercent(value, 1);
-  const text = Math.abs(value).toLocaleString('en-KE', {
+  const text = Math.abs(value).toLocaleString('en', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -46,9 +48,9 @@ function Checks({ report }: { report: StatementReport }) {
             {c.label}
           </p>
         ) : (
-          <p
+          <LiveRegion as="p"
             key={c.key}
-            role="alert"
+            kind="alert"
             className="flex items-start gap-2 rounded-lg border border-red-700 bg-red-50 px-3 py-2 text-sm text-red-900"
           >
             <XCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -57,7 +59,7 @@ function Checks({ report }: { report: StatementReport }) {
               {c.label}. {c.detail}. Do not rely on this statement until the difference is
               explained.
             </span>
-          </p>
+          </LiveRegion>
         ),
       )}
     </section>
@@ -76,12 +78,7 @@ export function StatementView({ report }: { report: StatementReport }) {
   return (
     <div className="space-y-5">
       {facts.notice === null ? null : (
-        <p
-          role="status"
-          className="rounded-lg border border-amber-700 bg-amber-50 px-3 py-2 text-sm text-amber-900"
-        >
-          {facts.notice}
-        </p>
+        <Tell kind="warning" title={facts.notice} />
       )}
       {report.kpis.length > 0 ? (
         <HeroStrip label="Headline figures">

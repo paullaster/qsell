@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { resetSellingSettingsAction, saveSellingSettingsAction, type sellingSettingsScreenAction } from '@/server/domains/selling/actions';
 import type { SellingTypeView } from '@/server/domains/selling/selling-settings-service';
@@ -170,7 +171,7 @@ function Editor({ type, onCancel, onSaved }: { type: SellingTypeView; onCancel: 
         Staff may switch on &quot;Hold until paid&quot; for a single document (stock is kept until payment is received)
       </label>
       <ReasonField value={reason} onChange={setReason} source="selling-reasons" />
-      <div aria-live="polite">{problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}</div>
+      <div aria-live="polite"><Tell kind="error" title={problem} /></div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={primaryClass} disabled={busy || reason.code === ''}>{busy ? 'Saving…' : 'Save'}</button>
         <button type="button" className={buttonClass} onClick={onCancel} disabled={busy}>Cancel</button>

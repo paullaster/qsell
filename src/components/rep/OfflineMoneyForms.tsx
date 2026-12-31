@@ -1,8 +1,10 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useCurrencyNote } from '@/components/company-currency';
 import { useState } from 'react';
 import { buttonClass, primaryClass } from '@/components/ui/screen-kit';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import type { DocBody } from '@/lib/van-sales/offline';
 import { collectFormProblem, returnFormProblem, returnLeft, returnLinesOf, returnTotal, type OutboxEntry } from '@/lib/offline-van/outbox';
 import type { PackVisit, VanPack } from '@/server/domains/van-sales/offline';
@@ -14,6 +16,8 @@ type Write = (body: DocBody, words: string, total: number) => Promise<void>;
 
 /** A payment from a customer with no signal: how much, and how they paid. The receipt is made when it is sent. */
 export function OfflineCollectForm({ pack, owed, customer, onWrite, onCancel }: { pack: VanPack; owed: number; customer: string; onWrite: Write; onCancel: () => void }) {
+  const kes = useMoney();
+  const currencyNote = useCurrencyNote();
   const [methodId, setMethodId] = useState(pack.methods[0]?.id ?? '');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
@@ -32,7 +36,7 @@ export function OfflineCollectForm({ pack, owed, customer, onWrite, onCancel }: 
       <div role="group" aria-label="Paid by" className="flex flex-wrap gap-2">
         {pack.methods.map((m) => <button key={m.id} type="button" className={methodId === m.id ? primaryClass : buttonClass} aria-pressed={methodId === m.id} onClick={() => setMethodId(m.id)}>{m.name}</button>)}
       </div>
-      <label className="block text-xs text-fg-muted">Amount paid (KES)
+      <label className="block text-xs text-fg-muted">Amount paid{currencyNote}
         <input className={inputClass} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount paid" placeholder={String(owed)} />
       </label>
       {method?.requiresReference === true ? (
@@ -41,7 +45,7 @@ export function OfflineCollectForm({ pack, owed, customer, onWrite, onCancel }: 
         </label>
       ) : null}
       {method?.kind === 'mobile_money' ? <p className="text-xs text-fg-muted">The code is checked with Safaricom when it is sent. A code that cannot be confirmed is charged to you if the till&apos;s bank statement does not have it.</p> : null}
-      {amount.trim() !== '' && problem !== null ? <p role="alert" className="text-sm text-red-700">{problem}</p> : null}
+      {amount.trim() !== '' && problem !== null ? <Tell kind="error" title={problem} /> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy || problem !== null}>Take the payment</button>
         <button type="button" className={`${buttonClass} min-h-11`} onClick={onCancel} disabled={busy}>Cancel</button>
@@ -52,6 +56,7 @@ export function OfflineCollectForm({ pack, owed, customer, onWrite, onCancel }: 
 
 /** Goods a customer gives back, from one of the cash sales the phone carries for them; paid back in cash from the van's till. */
 export function OfflineReturnForm({ pack, visit, entries, customer, onWrite, onCancel }: { pack: VanPack; visit: PackVisit; entries: readonly OutboxEntry[]; customer: string; onWrite: Write; onCancel: () => void }) {
+  const kes = useMoney();
   const sales = visit.returnable.filter((s) => returnLeft(s, entries).length > 0);
   const [orderId, setOrderId] = useState(sales[0]?.orderId ?? '');
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -101,7 +106,7 @@ export function OfflineReturnForm({ pack, visit, entries, customer, onWrite, onC
         Fit to sell again, so it goes back on the van
       </label>
       {typed.lines.length === 0 ? null : <p className="text-base font-bold text-fg-strong" data-testid="offline-refund">Pay the customer back {kes(total)} in cash</p>}
-      {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={`${primaryClass} min-h-11`} disabled={busy || !ready}>Take the goods back</button>
         <button type="button" className={`${buttonClass} min-h-11`} onClick={onCancel} disabled={busy}>Cancel</button>

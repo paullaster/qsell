@@ -1,12 +1,13 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { stockMovesAction } from '@/server/domains/stock/moves-actions';
 import type { StockMove } from '@/server/domains/stock/moves';
 import { DataList } from '@/components/ui/data-list/DataList';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { usePagedList } from '@/components/ui/usePagedList';
-import { buttonClass, fieldClass, LoadFailed, PageHeader } from '@/components/ui/screen-kit';
+import { fieldClass, LoadFailed, PageHeader } from '@/components/ui/screen-kit';
 import { useWhen } from '@/components/business-time';
 import { moveWords } from '@/lib/stock-moves';
 import type { Choice } from '@/lib/payment-options';
@@ -22,10 +23,10 @@ export function StockMovesClient({
   return first.ok ? <MovesView first={first} /> : <LoadFailed error={first.error} />;
 }
 
-const figure = (n: number): string => n.toLocaleString('en-KE', { maximumFractionDigits: 3 });
+const figure = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 3 });
 const signed = (n: number): string => (n > 0 ? `+${figure(n)}` : figure(n));
 const amount = (n: number): string =>
-  n.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const cell = 'border-b border-line px-1.5 py-2 align-top break-words';
 const head = 'border-b border-line px-1.5 py-2 text-left align-bottom font-semibold';
@@ -117,12 +118,7 @@ function MovesView({ first }: { first: First }) {
       </div>
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       <DataList
         label="Stock moves"

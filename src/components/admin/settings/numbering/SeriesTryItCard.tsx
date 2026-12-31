@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import { previewNumberAction } from '@/server/kernel/numbering/actions';
 import type { NumberPreview } from '@/server/kernel/numbering/service';
@@ -57,9 +58,7 @@ export function SeriesTryItCard({ seriesCode }: { seriesCode: string }) {
                 Next number: <span className="font-mono text-lg font-bold text-fg-strong">{result.number}</span> <span className="text-fg-muted">(line {result.lineNo})</span>
               </p>
             ) : (
-              <p role="alert" className="text-sm text-red-700">
-                {result.error?.message}
-              </p>
+              <Tell kind="error" title={result.error?.message} />
             )}
             {has(result.note) ? <p className="text-xs text-fg-muted">{result.note}</p> : null}
             {result.trace.length === 0 ? null : (

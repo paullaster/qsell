@@ -1,5 +1,8 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
+import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import { peoplePageAction, saveProfileAction } from '@/server/kernel/approvals/actions';
 import { DOCUMENT_KIND_LABELS, TRIGGERS } from '@/server/kernel/approvals/domain/triggers';
@@ -46,17 +49,12 @@ export function ApproversPeople({ first }: { first: FirstPage }) {
         <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" className={fieldClass} autoComplete="off" />
       </div>
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Loading…
-        </p>
+        </LiveRegion>
       ) : null}
       {list.phase === 'idle' && list.rows.length === 0 ? <EmptyState title={query.trim() === '' ? 'There are no staff accounts yet' : `Nobody matches “${query.trim()}”`} /> : null}
       <ul className="space-y-3" aria-label="Staff">
@@ -95,6 +93,7 @@ export function ApproversPeople({ first }: { first: FirstPage }) {
 }
 
 function Summary({ person: u }: { person: Person }) {
+  const companyCurrency = useCompanyCurrency() ?? '';
   const p = u.profile;
   if (p === null) return <p className="mt-2 text-sm text-fg-muted">Not set up as an approver.</p>;
   return (
@@ -111,7 +110,7 @@ function Summary({ person: u }: { person: Person }) {
         {p.limits.length === 0 ? <Chip tone="grey">No approval authority</Chip> : null}
         {p.limits.map((l) => (
           <Chip key={l.documentKind} tone={l.unlimited ? 'green' : 'sky'}>
-            {DOCUMENT_KIND_LABELS[l.documentKind] ?? l.documentKind}: {l.unlimited ? 'unlimited' : `up to ${money(l.maxAmount ?? 0)}`}
+            {DOCUMENT_KIND_LABELS[l.documentKind] ?? l.documentKind}: {l.unlimited ? 'unlimited' : `up to ${money(l.maxAmount ?? 0, companyCurrency)}`}
           </Chip>
         ))}
       </div>
@@ -120,6 +119,7 @@ function Summary({ person: u }: { person: Person }) {
 }
 
 function ProfileForm({ person, onSaved }: { person: Person; onSaved: () => void }) {
+  const currencyNote = useCurrencyNote();
   const uid = useId();
   const profile = person.profile;
   const [form, setForm] = useState<ProfileForm>({
@@ -195,7 +195,7 @@ function ProfileForm({ person, onSaved }: { person: Person; onSaved: () => void 
                 clearable={false}
               />
               {l.mode === 'up_to' ? (
-                <Field id={`${uid}-${k}`} label={`Amount for ${kindLabel} (KES)`}>
+                <Field id={`${uid}-${k}`} label={`Amount for ${kindLabel}${currencyNote}`}>
                   <input id={`${uid}-${k}`} type="number" min={0} required value={l.amount} onChange={(e) => setLimit(k, { amount: e.target.value })} className={`${fieldClass} w-40`} />
                 </Field>
               ) : null}

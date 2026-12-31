@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { Check, Clock, Printer, X } from 'lucide-react';
@@ -135,6 +136,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
             {step === 'cancelled' ? 'Cancelled' : null}
             {step === 'draft' ? 'Draft' : null}
           </h3>
+          {step === 'wait_other_approver' || step === 'wait_permission_to_approve' || step === 'wait_workflow' ? <RecallPanel kind="vendor_payment" documentId={v.id} /> : null}
           {step === 'approve' ? (
             <>
               <p className="text-sm text-fg-muted">Prepared by {found.createdName ?? 'a colleague'}. Check the vendor, the amount and what it pays, then approve.</p>
@@ -146,7 +148,7 @@ export function PaymentVoucherReader({ view, found }: { view: View; found: Found
           ) : null}
           {step === 'wait_other_approver' ? <p className="text-sm text-fg-muted">You prepared this payment, so another person approves it. To approve your own, turn that on under <Link href="/admin/settings/finance/payment-voucher" className="font-medium text-fg underline">Settings, Payment Voucher</Link>, or set up an <Link href="/admin/settings/approvals/workflows" className="font-medium text-fg underline">approval workflow</Link> whose step lets people approve their own requests.</p> : null}
           {step === 'wait_permission_to_approve' ? <p className="text-sm text-fg-muted">Someone allowed to approve payments will review it.</p> : null}
-          {step === 'wait_workflow' ? <p role="status" className="text-sm text-fg-muted">An approval workflow covers this, so it is decided in the Approvals inbox.</p> : null}
+          {step === 'wait_workflow' ? <p className="text-sm text-fg-muted">An approval workflow covers this, so it is decided in the Approvals inbox.</p> : null}
           {step === 'pay' && mobile ? (
             <>
               <p className="text-sm text-fg-muted">Sends {v.currency} {money(v.cashAmount)} to {v.destination ?? 'the vendor’s M-Pesa destination'} now. It is recorded as paid when Safaricom confirms, with its receipt.</p>

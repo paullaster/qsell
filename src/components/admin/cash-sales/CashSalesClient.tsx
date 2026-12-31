@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogOut, Receipt as ReceiptIcon } from 'lucide-react';
@@ -23,12 +24,11 @@ import { useMediaQuery } from '@/components/ui/useMediaQuery';
 import { QuotePackageDialog, type PackageDialogSource } from '@/components/admin/quotes/QuotePackageDialog';
 import { unitListPrice, type TileUnit } from '@/lib/till/units';
 import { addToCart, changeUnit, setLot, removeLine, setDiscount, setPrice, setQuantity, stepLine, totalShown, unitCount, type Cart } from '@/lib/till/cart';
-import { kes } from '@/lib/till/tile-style';
+import { useMoney } from '@/components/company-currency';
 import type { Choice } from '@/lib/payment-options';
 
 type First = Awaited<ReturnType<typeof cashSalesScreenAction>>;
 
-const money = (amount: number): string => kes(amount);
 let counter = 0;
 const nextKey = (): string => `row-${String((counter += 1))}`;
 const PACKAGES = { source: 'cash-sale-packages', load: cashSalePackageBuilderAction, addLabel: 'Add to the sale' } satisfies PackageDialogSource;
@@ -51,11 +51,12 @@ function Loaded({ firstPromise }: { firstPromise: Promise<First> }) {
 
 function ProductArea({ start, problem, inCart, onPick, searchRef }: { start: TillStart | null; problem: string | null; inCart: ReadonlyMap<string, number>; onPick: (tile: CounterTile, quantity?: number, unit?: Pick<TileUnit, 'id' | 'code' | 'size' | 'price'>) => void; searchRef: React.RefObject<HTMLInputElement | null> }) {
   if (start !== null) return <ProductPane start={start} inCart={inCart} onPick={onPick} searchRef={searchRef} />;
-  if (problem !== null) return <p role="alert" className="text-sm text-red-700">{problem}</p>;
-  return <p className="py-10 text-center text-sm text-fg-muted" role="status">Loading the products…</p>;
+  if (problem !== null) return <Tell kind="error" title={problem} />;
+  return <p className="py-10 text-center text-sm text-fg-muted" aria-busy="true">Loading the products…</p>;
 }
 
 function Counter({ initial }: { initial: CashSalesScreen }) {
+  const money = useMoney();
   const [data, setData] = useState(initial);
   const [start, setStart] = useState<TillStart | null>(null);
   const [startProblem, setStartProblem] = useState<string | null>(null);
@@ -256,7 +257,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
   const salesBlock = (
     <>
       {returning === null ? null : <ReturnPanel key={returning} orderId={returning} onClose={() => setReturning(null)} onChanged={reload} />}
-      {finishNotice === null ? null : <p role="status" className="rounded-lg border border-line p-3 text-sm" data-testid="finish-notice">{finishNotice}</p>}
+      {finishNotice === null ? null : <Tell kind="info" title={finishNotice} testId="finish-notice" />}
       <ToFinish data={data} onFinish={(id) => void finishReturn(id)} />
       {data.can.readAll ? <OfflineReview /> : null}
       <Sales key={version} data={data} onReceipt={(id) => void showReceipt(id)} onReturn={data.can.return ? setReturning : undefined} />
@@ -280,7 +281,7 @@ function Counter({ initial }: { initial: CashSalesScreen }) {
         {canSell && !desktop ? (
           <div className="sticky bottom-0 z-10 print:hidden">
             {held.length === 0 ? null : <button type="button" className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-500 bg-amber-500/10 px-4 text-sm font-bold text-amber-700" onClick={() => setHolding(true)} data-testid="till-held-bar">On hold <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs text-white">{held.length}</span></button>}
-            <button type="button" className="flex min-h-14 w-full items-center justify-between rounded-xl bg-indigo-600 px-5 text-base font-bold text-white shadow-lg" onClick={() => setCartOpen(true)} data-testid="till-open-cart"><span>View sale · {unitCount(cart)} item{unitCount(cart) === 1 ? '' : 's'}</span><span className="font-mono">{totalShown(priced?.total ?? null, cart)}</span></button>
+            <button type="button" className="flex min-h-14 w-full items-center justify-between rounded-xl bg-indigo-600 px-5 text-base font-bold text-white shadow-lg" onClick={() => setCartOpen(true)} data-testid="till-open-cart"><span>View sale · {unitCount(cart)} item{unitCount(cart) === 1 ? '' : 's'}</span><span className="font-mono">{totalShown(priced?.total ?? null, cart, money)}</span></button>
           </div>
         ) : null}
         {fullscreen ? null : salesBlock}
@@ -320,6 +321,7 @@ function OfflineReady() {
 }
 
 function ShiftBar({ shift, fullscreen, onSales }: { shift: CashSalesScreen['shift']; fullscreen: boolean; onSales: () => void }) {
+  const kes = useMoney();
   if (shift === null) {
     return (
       <div className={`${cardClass} space-y-2`} data-testid="no-shift">
@@ -346,6 +348,7 @@ function ShiftBar({ shift, fullscreen, onSales }: { shift: CashSalesScreen['shif
 }
 
 function ToFinish({ data, onFinish }: { data: CashSalesScreen; onFinish: (returnId: string) => void }) {
+  const kes = useMoney();
   if (data.returns.length === 0) return null;
   return (
     <section className="space-y-2 print:hidden" aria-label="Returns to finish" data-testid="returns-to-finish">
@@ -356,6 +359,7 @@ function ToFinish({ data, onFinish }: { data: CashSalesScreen; onFinish: (return
 }
 
 function Sales({ data, onReceipt, onReturn }: { data: CashSalesScreen; onReceipt: (orderId: string) => void; onReturn?: (orderId: string) => void }) {
+  const kes = useMoney();
   const [rows, setRows] = useState<SaleRow[]>(data.sales.rows);
   const [next, setNext] = useState(data.sales.next);
   const [more, setMore] = useState(false);
@@ -390,7 +394,7 @@ function Sales({ data, onReceipt, onReturn }: { data: CashSalesScreen; onReceipt
           ))}
         </ul>
       )}
-      {error === null ? null : <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Tell kind="error" title={error} />
       {next === null ? null : <button type="button" className={buttonClass} disabled={more} onClick={() => void showMore()}>{more ? 'Loading…' : 'Show more'}</button>}
     </section>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { use, useCallback, useId, useState } from 'react';
 import { ProductEditLink } from '@/components/admin/ProductEditLink';
 import { useProductUpdated } from '@/components/admin/product-updated';
@@ -91,7 +92,7 @@ function InvoicingView({ first, may, mayEditProducts }: { first: View; may: bool
         </div>
         {item === null ? null : <ProductEditLink productId={item.id} name={item.label} canEdit={mayEditProducts} className="w-fit border border-line" />}
         {item === null ? (
-          <p role="status" className="text-sm text-amber-700">No item chosen. Orders with a delivery charge cannot be signed for KRA until one is.</p>
+          <LiveRegion as="p" kind="status" className="text-sm text-amber-700">No item chosen. Orders with a delivery charge cannot be signed for KRA until one is.</LiveRegion>
         ) : null}
         {shown === null ? null : (
           <div className="flex flex-wrap gap-2 text-xs" aria-label="About this item">
@@ -103,7 +104,7 @@ function InvoicingView({ first, may, mayEditProducts }: { first: View; may: bool
         {shown !== null && !shown.registered ? <p className="text-sm text-amber-700">Register this item with KRA before delivery can be signed.</p> : null}
         {shown !== null && !shown.isService ? <p className="text-sm text-amber-700">This item is not a service. It still works for invoices already set up, but choose a service item (a classification that behaves as a service) when you next change this.</p> : null}
         {saved.taxMismatches.length > 0 ? (
-          <div role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+          <LiveRegion as="div" kind="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
             <p className="font-semibold">These delivery charges carry a different tax from the item, so their invoices would be refused:</p>
             <ul className="mt-1 list-disc pl-5">
               {saved.taxMismatches.map((m) => (
@@ -113,7 +114,7 @@ function InvoicingView({ first, may, mayEditProducts }: { first: View; may: bool
               ))}
             </ul>
             <p className="mt-1">Change the item’s tax, or the tax on those charge policies (a new version).</p>
-          </div>
+          </LiveRegion>
         ) : null}
       </fieldset>
 

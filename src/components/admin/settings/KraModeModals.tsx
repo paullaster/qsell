@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import type { kraBranchesPageAction, kraCompanyAction } from '@/server/domains/kra/actions';
@@ -17,9 +18,9 @@ const ITEMS_PATH = '/admin/settings/tax-compliance/kra-tims-etims/items';
  */
 
 const loading = (what: string) => (
-  <p role="status" className="text-sm text-fg-muted">
+  <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
     Loading {what}…
-  </p>
+  </LiveRegion>
 );
 
 export function CompanyModeModal({ companyPromise }: { companyPromise: ReturnType<typeof kraCompanyAction> }) {

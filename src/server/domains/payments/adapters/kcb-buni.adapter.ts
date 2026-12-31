@@ -1,4 +1,5 @@
 import { auditedFetch } from '@/server/kernel/call-audit';
+import { KCB_BUNI_CURRENCY } from '@/server/domains/payments/provider-currencies';
 import {
   probeConnection,
   type CallbackInput,
@@ -143,7 +144,7 @@ export class KcbBuniAdapter implements PaymentPort {
       originatorId: null,
       requestIds: { checkoutRequestId: checkout, merchantRequestId: readText(source.MerchantRequestID, source.merchantRequestID, '') },
       amountCents: toCentsLoose(item('Amount')),
-      currency: 'KES',
+      currency: KCB_BUNI_CURRENCY,
       payerFingerprint: null,
       payerMasked: null,
       shortcode: null,

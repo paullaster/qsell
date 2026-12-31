@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Minus, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -56,14 +57,14 @@ export function PackageCartLines({ onNavigate }: { onNavigate?: () => void }) {
                 {check?.ok === true ? check.summary : <Link href={productHref({ id: line.productId })} onClick={onNavigate} className="hover:underline">A package you chose</Link>}
               </h3>
               {line.note === '' ? null : <p className="text-xs text-fg-muted" data-testid="package-line-note">Note: {line.note}</p>}
-              {check === undefined ? <p className="text-xs text-fg-muted" role="status">Checking price and stock…</p> : null}
+              {check === undefined ? <p className="text-xs text-fg-muted" aria-busy="true">Checking price and stock…</p> : null}
               {check?.ok === true ? (
                 <p className="font-mono text-sm font-bold text-fg-strong">
                   {money(check.total)}
                   <span className="font-normal text-fg-subtle"> @ {money(check.servingPrice)} each</span>
                 </p>
               ) : null}
-              {check?.ok === false ? <p role="alert" className="text-sm text-red-400">{check.problems.join(' ')}</p> : null}
+              {check?.ok === false ? <Tell kind="error" title={check.problems.join(' ')} /> : null}
             </div>
             {open !== null ? (
               <div className="border-t border-line pt-3">
@@ -90,7 +91,7 @@ export function PackageCartLines({ onNavigate }: { onNavigate?: () => void }) {
           </li>
         );
       })}
-      {failed === null ? null : <li role="alert" className="text-sm text-red-400">{failed}</li>}
+      {failed === null ? null : <Tell kind="error" title={failed} />}
     </ul>
   );
 }

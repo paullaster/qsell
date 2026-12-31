@@ -1,8 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { arrived, openDetails, refused, startCounting } from './support/receiving';
 import { attemptTag, makePo, makeVendor, signedOutPage, signInAsVendor } from './support/vendors';
+
+/** Types, then waits for the answer to the save that follows a moment later. */
+async function saved(page: Page, type: () => Promise<void>): Promise<void> {
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().startsWith(page.url().split('?')[0] ?? ''), { timeout: 30_000 });
+  await type();
+  await answered;
+  await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
+}
+
 
 /** Opens the receiving settings, lets the test change something, saves, and waits for the answer. */
 async function settings(page: Page, change: () => Promise<void>): Promise<void> {
@@ -265,9 +275,9 @@ test.describe('the receiving worksheet', () => {
     await page.getByRole('button', { name: 'Start counting the delivery' }).click();
     await expect(page).toHaveURL(/\/admin\/vendors\/receipts\/[0-9a-f-]{36}$/, { timeout: 60_000 });
     await expect(page.getByText(/Same delivery, other orders: /)).toBeVisible({ timeout: 60_000 });
-    await arrived(page).fill('10');
-    await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.getByTestId('lines-workspace').filter({ hasText: 'All changes saved' }).first()).toBeVisible({ timeout: 30_000 });
+    // The words "All changes saved" go when the page draws itself again after the save, so a check can miss them; the save
+    // is what is waited for.
+    await saved(page, async () => await arrived(page).fill('10'));
     const firstUrl = page.url();
     // A page drawn before it is wired up loses a click; a person taps again, and so does this.
     await expect(async () => {
@@ -275,9 +285,7 @@ test.describe('the receiving worksheet', () => {
       await expect(page).not.toHaveURL(firstUrl, { timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
     await expect(page.getByText(/Same delivery, other orders: /).first()).toBeVisible({ timeout: 60_000 });
-    await arrived(page).fill('4');
-    await expect(page.getByText(/Saving…|Changes not saved yet/)).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.getByTestId('lines-workspace').filter({ hasText: 'All changes saved' }).first()).toBeVisible({ timeout: 30_000 });
+    await saved(page, async () => await arrived(page).fill('4'));
     await page.getByRole('button', { name: 'Post the whole delivery' }).click();
     await expect(page.getByText('The whole delivery is posted.')).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/Same delivery, other orders: RGN-/)).toBeVisible({ timeout: 30_000 });
@@ -298,7 +306,7 @@ test.describe('the receiving worksheet', () => {
     await noNativeSelect(page);
     await expect(page.getByRole('list', { name: 'Vendors' })).toContainText(vendor.legalName, { timeout: 60_000 });
     await page.getByLabel('First day').fill('2999-01-01');
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('first day comes after the last day');
+    await expect(resultIn(page.getByRole('main'), 'alert').filter({ hasText: 'first day comes after the last day' })).toBeVisible();
   });
 
   test('a photograph is kept with the note, opens from it, and goods cannot be refused without one when the company asks', async ({ page }, testInfo) => {

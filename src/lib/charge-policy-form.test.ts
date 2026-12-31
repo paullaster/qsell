@@ -31,7 +31,7 @@ describe('the policy form', () => {
   const policy = { code: 'STD', description: null, priority: 7, firstDay: '2026-11-01', lastDay: null, scopes: { branch: { op: 'in' as const, values: ['b1'] }, channel: { op: 'not_in' as const, values: ['pos_cash_sale'] } }, def };
 
   it('starts empty and sound enough to fill in', () => {
-    const f = emptyPolicyForm();
+    const f = emptyPolicyForm('KES');
     expect(f).toMatchObject({ method: 'flat', currency: 'KES', priority: '0', rates: [{ fromKg: '0' }], bands: [{ fromKm: '0' }] });
     expect(emptyPolicyForm('USD').currency).toBe('USD');
     expect(emptySurcharge().days).toHaveLength(7);
@@ -62,11 +62,11 @@ describe('the policy form', () => {
     expect(validatePolicy({ ...read.value, id: 'x', code: 'STD', version: 1 })).toEqual([]);
   });
   it('sends only what the chosen method uses', () => {
-    const distance = { ...emptyPolicyForm(), method: 'distance' as const, name: 'By km', bands: [{ key: '0', fromKm: '0', toKm: '', baseFee: '100', perKm: '10' }], rates: [{ key: '0', zone: { id: ZONE, label: 'Z' }, fromKg: '0', toKg: '', fee: '1', perExtraKg: '' }], maxRangeKm: '50', perMinute: '2' };
+    const distance = { ...emptyPolicyForm('KES'), method: 'distance' as const, name: 'By km', bands: [{ key: '0', fromKm: '0', toKm: '', baseFee: '100', perKm: '10' }], rates: [{ key: '0', zone: { id: ZONE, label: 'Z' }, fromKg: '0', toKg: '', fee: '1', perExtraKg: '' }], maxRangeKm: '50', perMinute: '2' };
     const sent = payloadFromForm(distance);
     expect(sent.rates).toEqual([]);
     expect(sent).toMatchObject({ maxRangeKm: '50', perMinute: '2' });
-    const flat = { ...emptyPolicyForm(), name: 'Flat', maxRangeKm: '50', perMinute: '2', includedKg: '5', rates: [{ key: '0', zone: { id: ZONE, label: 'Z' }, fromKg: '0', toKg: '', fee: '250', perExtraKg: '' }] };
+    const flat = { ...emptyPolicyForm('KES'), name: 'Flat', maxRangeKm: '50', perMinute: '2', includedKg: '5', rates: [{ key: '0', zone: { id: ZONE, label: 'Z' }, fromKg: '0', toKg: '', fee: '250', perExtraKg: '' }] };
     const sentFlat = payloadFromForm(flat);
     expect(sentFlat).toMatchObject({ maxRangeKm: '', perMinute: '', includedKg: '', bands: [] });
     expect((sentFlat.rates as { zoneId: string }[])[0]?.zoneId).toBe('');
@@ -74,7 +74,7 @@ describe('the policy form', () => {
     expect(read.ok && validatePolicy({ ...read.value, id: 'x', code: 'F', version: 1 })).toEqual([]);
   });
   it('sends hours and a season only when they are switched on, and a time that is not a time is caught by the server', () => {
-    const f = { ...emptyPolicyForm(), name: 'x', rates: [{ key: '0', zone: null, fromKg: '0', toKg: '', fee: '100', perExtraKg: '' }], surcharges: [{ ...emptySurcharge(), label: 'Late', amount: '30', hoursOn: true, from: 'late', to: '06:00' }] };
+    const f = { ...emptyPolicyForm('KES'), name: 'x', rates: [{ key: '0', zone: null, fromKg: '0', toKg: '', fee: '100', perExtraKg: '' }], surcharges: [{ ...emptySurcharge(), label: 'Late', amount: '30', hoursOn: true, from: 'late', to: '06:00' }] };
     const sent = payloadFromForm(f).surcharges as { fromMinute: unknown; days: unknown; dateFrom: unknown }[];
     expect(sent[0]?.fromMinute).toBe('late');
     expect(sent[0]?.days).toBeNull();

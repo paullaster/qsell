@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -69,7 +71,7 @@ function SectionView({ form }: { form: Form }) {
     <div className="w-full space-y-5">
       <PageHeader title={form.label} actions={<Link href="/vendor/profile" className={buttonClass}>Back to my profile</Link>} />
       {form.note === null ? null : <p role="note" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg"><span className="font-semibold">We asked you to fix:</span> {form.note}</p>}
-      {form.readOnlyBecause === null ? null : <p role="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">{form.readOnlyBecause}</p>}
+      {form.readOnlyBecause === null ? null : <LiveRegion as="p" kind="status" className="rounded-lg border border-line bg-surface-sunken p-3 text-sm text-fg-muted">{form.readOnlyBecause}</LiveRegion>}
       {section === 'profile' ? <ProfileSection form={form} /> : null}
       {section === 'business' ? <BusinessSection form={form} /> : null}
       {section === 'financial' ? <FinancialSection form={form} /> : null}
@@ -128,7 +130,7 @@ function PlaceField({ label, source, filters, id, listed, other, disabled, requi
         placeholder={placeholder}
       />
       {writing ? <Text id={`${uid}-o`} label={`Your ${label.toLowerCase()}`} value={other} onChange={onOther} disabled={disabled} required={required} autoComplete="off" /> : null}
-      {problem === undefined ? null : <p role="alert" className="text-xs text-red-700">{problem}</p>}
+      <Tell kind="error" title={problem} />
     </div>
   );
 }
@@ -164,7 +166,7 @@ function ProfileSection({ form }: { form: Form }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <ChoicePicker label="Country" source="vendor-countries" choice={d.country === '' ? null : { id: code === '' ? d.country : code, label: d.country }} onChoice={(x) => { setCode(x?.id ?? ''); setRegionId(''); setCityId(''); setD((p) => ({ ...p, country: x?.label ?? '', ...NO_COUNTY, ...NO_CITY, ...NO_TOWN, ...NO_POSTAL })); }} clearable={false} disabled={off} required placeholder="Choose the country…" />
-          {problems.country === undefined ? null : <p role="alert" className="text-xs text-red-700">{problems.country}</p>}
+          <Tell kind="error" title={problems.country} />
         </div>
         <Text id={`${uid}-y`} label="Year established" value={d.yearEstablished} onChange={(v) => set('yearEstablished', v)} problem={err(problems, 'yearEstablished')} disabled={off} />
         <Text id={`${uid}-st`} label="Street or building" value={d.physicalStreet} onChange={(v) => set('physicalStreet', v)} problem={err(problems, 'physicalStreet')} disabled={off} required autoComplete="address-line1" />
@@ -448,7 +450,7 @@ function ContactsSection({ form }: { form: Form }) {
             <header className="border-b border-line p-4"><h2 className="font-semibold text-fg-strong">{editing === null ? 'Add a contact' : 'Edit contact'}</h2></header>
             <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate className="space-y-4 p-4" aria-label="Contact person">
               <Message notice={notice} />
-              {err(problems, 'contacts') === undefined ? null : <p role="alert" className="text-sm text-red-600">{err(problems, 'contacts')}</p>}
+              {err(problems, 'contacts') === undefined ? null : <LiveRegion as="p" kind="alert" className="text-sm text-red-600">{err(problems, 'contacts')}</LiveRegion>}
               {(() => {
                 const at = String(editing ?? list.length);
                 return (
@@ -600,7 +602,7 @@ function AttachmentsSection({ form }: { form: Form }) {
                   <input id="doc-expiry" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} className={fieldClass} />
                 </div>
               ) : null}
-              {problem === null ? null : <p role="alert" className="text-sm text-red-700">{problem}</p>}
+              <Tell kind="error" title={problem} />
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => setTarget(null)}>Cancel</button>
                 <button type="submit" className={primaryClass} disabled={busy || file === null || problem !== null}>{busy ? 'Uploading…' : 'Upload'}</button>

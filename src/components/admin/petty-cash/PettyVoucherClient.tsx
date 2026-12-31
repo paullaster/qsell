@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import { useRouter } from 'next/navigation';
 import { use, useId, useRef, useState } from 'react';
 import {
@@ -131,7 +132,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
         actions={<Link href={`/admin/petty-cash/${float?.id ?? v?.floatId ?? ''}`} className={buttonClass}>Back to the float</Link>}
       />
       <Message notice={notice} />
-      {v?.sendBackReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {v.sendBackReason}</p>}
+      {v?.sendBackReason == null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {v.sendBackReason}</p>}
 
       {editing ? (
         <form className={`${cardClass} space-y-3`} aria-label="Petty cash voucher" onSubmit={(e) => e.preventDefault()}>
@@ -181,6 +182,8 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
           ) : null}
         </section>
       )}
+
+      {v?.status === 'pending_approval' ? <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval"><RecallPanel kind="petty_cash_voucher" documentId={v.id} /></section> : null}
 
       {v?.status === 'pending_approval' && data.can.approve ? (
         <section className={`${cardClass} space-y-2`} aria-label="Approve">

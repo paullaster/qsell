@@ -48,7 +48,7 @@ export function derivedUnitPrice(basePrice: number | null, qtyPerBase: number): 
 export function costWords(price: number | null, qtyPerBase: number, baseCost: number): string | null {
   if (price === null || baseCost <= 0) return null;
   const cost = Math.round(baseCost * qtyPerBase * 100) / 100;
-  return price < cost ? `Below what the pieces in it cost (${cost.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).` : null;
+  return price < cost ? `Below what the pieces in it cost (${cost.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).` : null;
 }
 
 export const BREAKS_WORDS = {

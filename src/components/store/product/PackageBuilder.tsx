@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, FileText, Minus, Plus, ShoppingCart, Zap } from 'lucide-react';
 import { checkPackageLine, optionsToShow, type ShopOption, type ShopPackage, type ShopSlot } from '@/server/domains/pricing/domain/package-shop';
@@ -238,8 +240,8 @@ export function PackageBuilder({ productName, builder, initial, money, onSubmit,
           <p className="text-sm text-fg-muted" data-testid="package-reason">{reason}</p>
         )}
       </div>
-      <p className="sr-only" role="status">{announce}</p>
-      {problem === null ? null : <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{problem}</p>}
+      <LiveRegion kind="status" className="sr-only">{announce}</LiveRegion>
+      <Tell kind="error" title={problem} />
 
       <div className={`grid grid-cols-1 gap-2 ${buyLabel === undefined || quoteOnly ? '' : 'min-[420px]:grid-cols-2'}`}>
         {quoteOnly ? null : (

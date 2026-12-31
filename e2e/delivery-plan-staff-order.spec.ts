@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { noHorizontalScroll, noInnerHorizontalScroll, open } from './support/page';
 import { deliveryTool } from './support/delivery-fixtures';
 
@@ -30,11 +31,11 @@ test.describe('an order taken by staff gets its delivery planned', () => {
       await plan.getByLabel('Town or city').fill('');
       await plan.getByLabel('County or region').fill('');
       await plan.getByRole('button', { name: 'Plan the delivery' }).click();
-      await expect(plan.getByRole('alert')).toContainText('town or area', { timeout: 30_000 });
+      await expect(resultIn(plan, 'alert').filter({ hasText: 'town or area' })).toBeVisible({ timeout: 30_000 });
       await plan.getByLabel('Town or city').fill('Nairobi');
       await plan.getByLabel('Who receives it (optional)').fill('Mama Wanjiku');
       await plan.getByRole('button', { name: 'Plan the delivery' }).click();
-      await expect(plan.getByRole('alert')).toContainText('both the name and the phone', { timeout: 30_000 });
+      await expect(resultIn(plan, 'alert').filter({ hasText: 'both the name and the phone' })).toBeVisible({ timeout: 30_000 });
 
       // Planned: the form is gone and the order has its deliveries section, so a delivery can be made from it.
       await plan.getByLabel('Their phone').fill('0722 111 222');

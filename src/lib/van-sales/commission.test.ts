@@ -56,8 +56,8 @@ describe('reading a rule', () => {
     if (!r.ok) expect(r.error).toContain(words);
   });
   it('says the rule in a sentence', () => {
-    expect(ruleWords(pct)).toBe('2.5% of sales');
-    expect(ruleWords({ ...pct, method: 'per_unit', rate: 4, bonusStrikeRate: 80, bonusAmount: 500 })).toBe('KES 4 for each unit sold, and KES 500 on a day with a strike rate of 80% or more');
+    expect(ruleWords(pct, 'KES')).toBe('2.5% of sales');
+    expect(ruleWords({ ...pct, method: 'per_unit', rate: 4, bonusStrikeRate: 80, bonusAmount: 500 }, 'KES')).toBe('KES 4.00 for each unit sold, and KES 500.00 on a day with a strike rate of 80% or more');
   });
 });
 
@@ -84,8 +84,8 @@ describe('the period', () => {
 
 describe('saying what was worked out', () => {
   it('says the count and the total, and what was left', () => {
-    expect(workWords({ worked: 3, amount: 1234.5, withoutRule: 0, alreadyDone: 0, truncated: false })).toBe('Worked out 3 days, KES 1,234.50 in all.');
-    expect(workWords({ worked: 1, amount: 10, withoutRule: 2, alreadyDone: 5, truncated: false })).toContain('2 days have no rule to pay by yet, so they were left.');
-    expect(workWords({ worked: 0, amount: 0, withoutRule: 1, alreadyDone: 0, truncated: true })).toBe('Nothing new to work out. 1 day has no rule to pay by yet, so it was left. The period had more days than one run reads. Run the rest with a shorter period.');
+    expect(workWords({ worked: 3, amount: 1234.5, withoutRule: 0, alreadyDone: 0, truncated: false }, 'KES')).toBe('Worked out 3 days, KES 1,234.50 in all.');
+    expect(workWords({ worked: 1, amount: 10, withoutRule: 2, alreadyDone: 5, truncated: false }, 'KES')).toContain('2 days have no rule to pay by yet, so they were left.');
+    expect(workWords({ worked: 0, amount: 0, withoutRule: 1, alreadyDone: 0, truncated: true }, 'KES')).toBe('Nothing new to work out. 1 day has no rule to pay by yet, so it was left. The period had more days than one run reads. Run the rest with a shorter period.');
   });
 });

@@ -1,3 +1,4 @@
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { useBusinessTimeZone, useWhen } from '@/components/business-time';
 import type { ReactNode } from 'react';
 import { RescheduleForm } from './RescheduleForm';
@@ -35,9 +36,9 @@ export function TrackingView({ order, heading, token }: { order: TrackedOrder; h
         <p className="text-xs text-fg-muted">
           {order.storeName} · Order <span className="font-mono">{order.orderNumber}</span> · placed {when(order.placedAt)}
         </p>
-        <h2 className="text-xl font-bold text-fg-strong" role="status">
+        <LiveRegion as="h2" className="text-xl font-bold text-fg-strong" kind="status">
           {words === null ? HEADLINE[order.state] : words.headline}
-        </h2>
+        </LiveRegion>
         {words === null ? null : <p className="text-sm text-fg">{words.detail}</p>}
       </header>
 

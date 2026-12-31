@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { use, useId, useState } from 'react';
 import { addStaffRiderAction, changeRiderAction, createOwnRiderAction, resetRiderPasswordAction, updateRiderAction, ridersPageAction, riderSettingsAction, setRiderKindsAction, setRiderProofAction } from '@/server/domains/delivery/rider-actions';
 import type { RiderView } from '@/server/domains/delivery/riders';
@@ -60,22 +62,17 @@ function Screen({ initial }: { initial: Settings }) {
           <ChoicePicker label="State" source="delivery-rider-statuses" choice={status} onChoice={setStatus} placeholder="All" clearable />
         </div>
         {list.phase === 'error' ? (
-          <p role="alert" className="text-sm text-red-700">
-            {list.error}{' '}
-            <button type="button" className={buttonClass} onClick={list.retry}>
-              Try again
-            </button>
-          </p>
+          <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
         ) : null}
         {list.phase === 'loading' ? (
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading riders…
           </p>
         ) : null}
         {list.phase !== 'loading' && list.phase !== 'error' && list.rows.length === 0 ? (
-          <p role="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
+          <LiveRegion as="p" kind="status" className="rounded-xl border border-line bg-surface-raised p-8 text-center text-sm text-fg-muted">
             {kind === null && status === null ? 'No riders yet. Add one above.' : 'No rider matches.'}
-          </p>
+          </LiveRegion>
         ) : null}
         <ul className="space-y-3" aria-label="List of riders">
           {list.rows.map((r) => (

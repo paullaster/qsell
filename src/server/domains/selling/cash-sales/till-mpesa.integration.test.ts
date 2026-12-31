@@ -56,7 +56,7 @@ describe.skipIf(url === undefined || url === '')('till M-Pesa payments (database
   };
   /** A payment as Safaricom announced it (and confirmed, unless said otherwise). */
   const received = async (over: Partial<typeof schemaModule.providerTransactions.$inferInsert> = {}) => {
-    const [row] = await db.insert(schema.providerTransactions).values({ companyId, providerId: darajaId, methodId: ids.checked, kind: 'c2b', platformReference: code(), amount: '200.0000', shortcode: SHORTCODE, state: 'verified', payerName: 'Jane Wanjiru', occurredAt: new Date(), ...over } as never).returning();
+    const [row] = await db.insert(schema.providerTransactions).values({ currency: 'KES', companyId, providerId: darajaId, methodId: ids.checked, kind: 'c2b', platformReference: code(), amount: '200.0000', shortcode: SHORTCODE, state: 'verified', payerName: 'Jane Wanjiru', occurredAt: new Date(), ...over } as never).returning();
     if (row === undefined) throw new Error('no payment');
     return row;
   };
@@ -72,13 +72,13 @@ describe.skipIf(url === undefined || url === '')('till M-Pesa payments (database
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
     const financeCtx = { companyId, actor, origin: { surface: 'test', action: 'setup' } };
-    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.reasonCodes.ensureSystemReasons(companyId);
     itemTypeId = `it_tm_${randomUUID().slice(0, 8)}`;
     await db.insert(schema.itemTypes).values({ id: itemTypeId, code: Math.floor(Math.random() * 1e9), name: itemTypeId });
-    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', isBaseCurrency: true }).onConflictDoNothing();
+    await db.insert(schema.currencies).values({ code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh' }).onConflictDoNothing();
     const { branch } = await c.organizations.ensureDefaultOrgAndBranch(companyId, 'Till Mpesa Co');
     branchId = ((await c.branches.getDefault(companyId)) ?? branch).id;
     const [daraja] = await db.insert(schema.paymentProviderConfigs).values({ companyId, providerCode: 'mpesa_daraja', displayName: `M-Pesa ${randomUUID().slice(0, 6)}`, isEnabled: true, apiBaseUrl: 'https://daraja.invalid', environment: 'sandbox' } as never).returning({ id: schema.paymentProviderConfigs.id });

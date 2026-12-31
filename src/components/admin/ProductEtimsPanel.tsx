@@ -1,5 +1,8 @@
 'use client';
 
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
+import { Tell } from '@/components/feedback/Tell';
+import { has } from '@/lib/values';
 import { useCallback, useEffect, useId, useState, useTransition } from 'react';
 import {
   getProductEtimsAction,
@@ -33,6 +36,7 @@ const DRIFT_LABEL = { name: 'name', price: 'price', taxCode: 'tax code', itemTyp
  * form, so it must not contain a <form> of its own — everything here is type="button".
  */
 export function ProductEtimsPanel({ productId }: { productId: string }) {
+  const feedback = useFeedback();
   const [overview, setOverview] = useState<ProductEtimsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -77,17 +81,10 @@ export function ProductEtimsPanel({ productId }: { productId: string }) {
 
       <div aria-live="polite" className="space-y-1">
         {error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-700"
-          >
-            {error}
-          </p>
+          <Tell kind="error" title={error} />
         ) : null}
         {notice ? (
-          <p role="status" className="text-xs text-emerald-700">
-            {notice}
-          </p>
+          <Tell kind="success" title={notice} />
         ) : null}
       </div>
 
@@ -130,8 +127,13 @@ export function ProductEtimsPanel({ productId }: { productId: string }) {
               'KRA item code found.',
             )
           }
-          onDelete={() => {
-            if (!window.confirm(`Delete this product from KRA for ${target.label}?`)) return;
+          onDelete={async () => {
+            const sure = await feedback.confirm({
+              title: `Delete this product from KRA for ${target.label}?`,
+              confirmLabel: 'Delete',
+              danger: true,
+            });
+            if (!sure) return;
             act(
               () => removeEtimsItemAction({ branchId: target.branchId, productId }),
               `Deleted from KRA for ${target.label}.`,
@@ -165,7 +167,7 @@ function TargetRow({
   }) => void;
   onResync: () => void;
   onReconcile: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void>;
 }) {
   const uid = useId();
   const { item, suggested } = target;
@@ -200,9 +202,7 @@ function TargetRow({
       </div>
 
       {!target.usable ? (
-        <p role="alert" className="text-xs text-red-700">
-          KRA configuration unavailable: {target.reason}
-        </p>
+        <Tell kind="error" title={has(target.reason) ? `KRA configuration unavailable: ${target.reason}` : 'KRA configuration unavailable'} />
       ) : null}
 
       {target.usable && item ? (
@@ -229,9 +229,7 @@ function TargetRow({
             </p>
           ) : null}
           {item.errorMessage ? (
-            <p role="alert" className="text-xs text-red-700">
-              {item.errorMessage}
-            </p>
+            <Tell kind="error" title={item.errorMessage} />
           ) : null}
           <div className="flex flex-wrap gap-2">
             {item.status === 'registered' ? (
@@ -254,7 +252,7 @@ function TargetRow({
                 type="button"
                 className={`${buttonClass} border-red-500/30 text-red-700`}
                 disabled={disabled}
-                onClick={onDelete}
+                onClick={() => void onDelete()}
               >
                 {item.status === 'failed' ? 'Discard' : 'Delete'}
               </button>

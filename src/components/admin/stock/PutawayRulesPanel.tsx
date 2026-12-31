@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense, use, useEffect, useId, useState } from 'react';
 import {
   copyPutawayRuleToDraftAction,
@@ -95,7 +96,7 @@ export function PutawayRulesPanel({ can }: { can: RuleRights }) {
       {can.manage ? <VelocityCard /> : null}
       <Suspense
         fallback={
-          <p role="status" className="text-sm text-fg-muted">
+          <p className="text-sm text-fg-muted" aria-busy="true">
             Loading…
           </p>
         }
@@ -896,9 +897,9 @@ function TryIt({
         </button>
       </div>
       {result === null ? null : (
-        <div
+        <LiveRegion as="div"
           className="space-y-2 rounded-xl border border-line bg-surface-sunken p-3 text-sm"
-          role="status"
+          kind="status"
         >
           {result.rules === 0 ? (
             <p className="text-fg-muted">
@@ -941,7 +942,7 @@ function TryIt({
               </ol>
             </details>
           )}
-        </div>
+        </LiveRegion>
       )}
     </form>
   );

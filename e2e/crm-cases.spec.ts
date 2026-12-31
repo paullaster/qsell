@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { resultIn } from './support/messages';
 import { clickUntilVisible, noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
 import { crmCustomer } from './support/crm-fixture';
@@ -18,7 +19,7 @@ test.describe('CRM cases', () => {
     await clickUntilVisible(page.getByRole('button', { name: 'Open a case' }), page.getByRole('dialog', { name: 'Open a case' }));
     const dialog = page.getByRole('dialog', { name: 'Open a case' });
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByRole('alert')).toContainText(/Choose the customer/, { timeout: 30_000 });
+    await expect(resultIn(dialog, 'alert').filter({ hasText: /Choose the customer/ })).toBeVisible({ timeout: 30_000 });
     await pick(page, dialog.getByRole('combobox', { name: 'Customer' }), shop.name, shop.name);
     await pick(page, dialog.getByRole('combobox', { name: 'About', exact: true }), 'Damaged', /Damaged goods/);
     await dialog.getByLabel('Subject').fill(`Torn bags ${tag}`);
@@ -47,7 +48,7 @@ test.describe('CRM cases', () => {
     const move = panel.getByRole('form', { name: 'Move the case' });
     await pick(page, move.getByRole('combobox', { name: 'Move to' }), 'On hold', /On hold/);
     await move.getByRole('button', { name: 'Move' }).click();
-    await expect(panel.getByRole('alert')).toContainText(/Say why the case is on hold/, { timeout: 30_000 });
+    await expect(resultIn(panel, 'alert').filter({ hasText: /Say why the case is on hold/ })).toBeVisible({ timeout: 30_000 });
     await move.getByLabel('Why on hold').fill('Waiting for new stock');
     await move.getByRole('button', { name: 'Move' }).click();
     await expect(panel.getByText('Waiting for new stock').first()).toBeVisible({ timeout: 30_000 });

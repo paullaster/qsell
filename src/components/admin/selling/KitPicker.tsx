@@ -1,17 +1,13 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
+import { useMoney } from '@/components/company-currency';
 import { useId, useMemo, useState } from 'react';
 import { Gift, Plus, X } from 'lucide-react';
 import { useModalKeys } from '@/components/ui/useModalKeys';
 import { buttonClass, fieldClass, primaryClass } from '@/components/ui/screen-kit';
 import { kitParts, type KitCard } from '@/lib/selling/catalogue';
 
-const money = (amount: number): string =>
-  new Intl.NumberFormat('en-KE', {
-    style: 'currency',
-    currency: 'KES',
-    currencyDisplay: 'code',
-  }).format(amount);
 
 /** The kits and hampers on offer: what each holds and sells for, with the number wanted beside it. Adding one leaves the list open for the next. */
 export function KitPicker({
@@ -23,6 +19,7 @@ export function KitPicker({
   onAdd: (kit: KitCard, quantity: number) => void;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const id = useId();
   const dialogRef = useModalKeys<HTMLElement>(onClose);
   const [query, setQuery] = useState('');
@@ -146,13 +143,7 @@ export function KitPicker({
           ) : null}
         </ul>
         <footer className="flex items-center justify-between gap-3 border-t border-line p-3 sm:px-4">
-          <p
-            role="status"
-            aria-live="polite"
-            className="text-sm text-emerald-800 dark:text-emerald-300"
-          >
-            {added}
-          </p>
+          <Tell kind="success" title={added} />
           <button type="button" className={buttonClass} onClick={onClose}>
             Done
           </button>
