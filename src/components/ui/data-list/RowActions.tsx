@@ -87,13 +87,23 @@ function ActionMenu({ subject, actions }: { subject: string; actions: readonly R
   useEffect(() => {
     if (!open) return;
     place();
-    // A moving page would leave the menu behind, so it closes instead of chasing the button.
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
+    // A moving page would leave the menu behind, so it closes instead of chasing the button. Only a scroll that carries the button
+    // counts: a message sliding in elsewhere, or the menu itself, must not shut it. A phone also resizes when its address bar slides,
+    // so only a change of width counts.
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target === document || (target instanceof Node && target.contains(trigger.current))) close();
+    };
+    const width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth !== width) close();
+    };
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
     panel.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
     };
   }, [open, place, close]);
 
