@@ -64,7 +64,7 @@ test.describe('selling with no connection', () => {
     await pick(page, open.getByRole('combobox', { name: /Till/ }), tillName);
     await countCash(open, [[1000, 2]]);
     await open.getByRole('button', { name: 'Open shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift opened.' }).first()).toBeVisible({ timeout: 30_000 });
 
     // The counter keeps itself ready, and the offline till opens.
     await gotoAdmin(page, '/admin/cash-sales', 'Cash Sales');
@@ -133,6 +133,6 @@ test.describe('selling with no connection', () => {
     await close.getByText('I only have a total').click();
     await close.getByLabel('Total counted (KES)').fill(String(shouldHold));
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift closed. Z report' }).first()).toBeVisible({ timeout: 30_000 });
   });
 });

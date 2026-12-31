@@ -46,9 +46,12 @@ export async function opportunityListAction(input: unknown) {
   return await runSetting('crm_opportunities:read', async (ctx) => {
     const raw = obj(input);
     const cursor = typeof raw.cursor === 'string' && raw.cursor.length > 0 ? raw.cursor.slice(0, 600) : null;
-    const [page, sources, create, update, close, quotes] = await Promise.all([
+    const [page, sources, , create, update, close, quotes] = await Promise.all([
       viewer(ctx).then((v) => listOpportunities(drizzleDb, ctx.companyId, readOppFilter(raw), v, cursor)),
       listSources(drizzleDb, ctx.companyId),
+      // The reasons offered when a deal is marked lost are read from the table by the lookup, which does not make the starting
+      // ones: a company that has never opened the settings would be offered none.
+      listLossReasons(drizzleDb, ctx.companyId),
       canPermission('crm_opportunities:create'),
       canPermission('crm_opportunities:update'),
       canPermission('crm_opportunities:close'),

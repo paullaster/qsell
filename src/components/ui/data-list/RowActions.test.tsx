@@ -82,4 +82,19 @@ describe('RowActions', () => {
     render(<RowActions subject="Naliaka fish" actions={[make({})[0]!]} />);
     expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
   });
+  it('stays open when something else scrolls or the window only changes height, and closes when the page moves under it', () => {
+    render(
+      <div>
+        <div data-testid="elsewhere" />
+        <RowActions subject="Naliaka fish" actions={make({})} />
+      </div>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions: Naliaka fish' }));
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.scroll(screen.getByTestId('elsewhere'));
+    fireEvent(window, new Event('resize'));
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.scroll(document);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
 });

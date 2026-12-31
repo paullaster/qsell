@@ -52,7 +52,7 @@ test.describe('cash sales at the counter', () => {
     await pick(page, open.getByRole('combobox', { name: /Till/ }), tillName);
     await countCash(open, [[1000, 5]]);
     await open.getByRole('button', { name: 'Open shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift opened.', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift opened.' }).first()).toBeVisible({ timeout: 30_000 });
 
     // The counter: add the product, see the total the server works out.
     await gotoAdmin(page, '/admin/cash-sales', 'Cash Sales');
@@ -153,7 +153,7 @@ test.describe('cash sales at the counter', () => {
     await close.getByText('I only have a total').click();
     await close.getByLabel('Total counted (KES)').fill(String(shouldHold));
     await close.getByRole('button', { name: 'Close shift' }).click();
-    await expect(page.getByTestId('shift-notice')).toContainText('Shift closed. Z report', { timeout: 30_000 });
+    await expect(page.getByTestId('shift-notice').filter({ hasText: 'Shift closed. Z report' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('z-report')).toContainText('Cash sales');
   });
 });

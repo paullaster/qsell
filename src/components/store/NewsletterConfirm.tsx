@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -29,7 +30,7 @@ export function NewsletterConfirm({ token, mode }: { token: string; mode: 'confi
       <h1 className="text-2xl font-bold text-fg-strong">{mode === 'confirm' ? 'Confirm your subscription' : 'Unsubscribe'}</h1>
       {state?.done === true ? (
         <>
-          <p className="text-base text-fg">{state.text}</p>
+          <LiveRegion as="p" kind={state.ok ? 'status' : 'alert'} className="text-base text-fg">{state.text}</LiveRegion>
           <Link href="/" className="inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white hover:bg-indigo-500">Back to the shop</Link>
         </>
       ) : (
