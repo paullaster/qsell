@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { testCustomerId } from '@/server/testing/order-customer';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -148,6 +149,9 @@ describe.skipIf(!has(url))('payment engine (database)', () => {
     companyId = company.id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     await fin.setup.applyTemplate(ctx(), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    // The fixed 2026 dates below need 2026 open; posting dated today needs the current year open too.
+    const thisYear = Number(booksStart(new Date(), 0).slice(0, 4));
+    for (let year = 2027; year <= thisYear; year += 1) await fin.fiscal.createYear(ctx(), { startsOn: `${year}-01-01`, shape: 'monthly' });
     const accts = await fin.setup.listAccounts(companyId);
     glMobile = required(accts.find((a) => a.no === '1125')).id;
     bankId = (await fin.bankAccounts.create(ctx(), { code: `PEB${run}`, name: 'Engine M-Pesa', kind: 'mobile_money', currency: 'KES' })).id;

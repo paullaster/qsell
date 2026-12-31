@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { businessDate } from '@/server/kernel/numbering/business-date';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -133,7 +134,7 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       .returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(staff('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     const notifier = new VendorNotifier(db, outbox, c.companySettings);
     orders = new Svc(db, c.numbering, c.prequalLifecycle, notifier);
     portal = new Portal(db, orders);

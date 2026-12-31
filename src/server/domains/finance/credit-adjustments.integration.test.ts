@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
@@ -93,7 +94,7 @@ describe.skipIf(!has(url))('credit adjustments (database)', () => {
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
     askCtx = { ...ctx, actor: { type: 'user', id: asker } };
     decideCtx = { ...ctx, actor: { type: 'user', id: decider } };
-    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
     await policy();

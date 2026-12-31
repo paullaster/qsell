@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -158,7 +159,7 @@ describe.skipIf(!has(url))(
         actor: { type: 'user', id: 'tester' },
         origin: { surface: 'test', action: 'run' },
       };
-      await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+      await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
       await fin.paymentMethods.seedStandard(ctx);
       methods = Object.fromEntries(
         (await fin.paymentMethods.list(companyId)).map((m) => [m.method.code, m.method.id]),

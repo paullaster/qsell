@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -111,7 +112,7 @@ describe.skipIf(!has(url))('refunds (database)', () => {
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin };
     reqCtx = { ...ctx, actor: { type: 'user', id: requester } };
     bossCtx = { ...ctx, actor: { type: 'user', id: boss } };
-    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     await fin.paymentMethods.seedStandard(ctx);
     for (const a of await fin.setup.listAccounts(companyId)) acct[a.no] = a.id;
     for (const m of await fin.paymentMethods.list(companyId)) methodId[m.method.code] = m.method.id;

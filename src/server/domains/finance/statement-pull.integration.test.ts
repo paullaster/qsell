@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { createVerify, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -238,7 +239,7 @@ describe.skipIf(!has(url))('statement pull (database)', () => {
       actor: { type: 'user', id: 'tester' },
       origin: { surface: 'test', action: 'run' },
     };
-    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
   });
 
   afterAll(() => {

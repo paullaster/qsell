@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -72,7 +73,7 @@ describe.skipIf(url === undefined || url === '')('till M-Pesa payments (database
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
     const financeCtx = { companyId, actor, origin: { surface: 'test', action: 'setup' } };
-    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.reasonCodes.ensureSystemReasons(companyId);

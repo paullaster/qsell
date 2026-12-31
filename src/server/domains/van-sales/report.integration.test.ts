@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -109,7 +110,7 @@ describe.skipIf(url === undefined || url === '')('the van sales report (database
     await c.vanSalesSettings.save(companyId, actor, { ...VAN_SALES_DEFAULTS, ...now.settings, vanSell: true, preSell: true, position: 'record', offRoute: 'allow' }, now.version, reason);
     // A chart is applied before any account is added by hand: any account at all stops a template from being applied later, for every file after this one.
     const financeCtx = { companyId, actor, origin: { surface: 'test', action: 'setup' } };
-    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(financeCtx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.finance.paymentMethods.seedStandard(financeCtx).catch(() => undefined);

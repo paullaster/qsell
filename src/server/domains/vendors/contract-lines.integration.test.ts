@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
@@ -57,7 +58,7 @@ describe.skipIf(!has(url))('vendor contract lines at 10,000 (database)', () => {
     const [company] = await db.insert(schema.companySettings).values({ legalName: 'CT', tradingName: 'CT', email: 'ct@ct.test', phone: '1', streetAddress: 's', city: 'c', countyOrState: 'x', postalCode: '1', kraPin: 'P', isActive: false }).returning();
     companyId = required(company).id;
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(ctx('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await c.finance.setup.applyTemplate(ctx('reviewer'), 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     const cat = await c.categories.save(companyId, null, { ...emptyCategory(), code: `CT${run}`, name: `Contract lines ${run}` });
     await c.categories.setStatus(companyId, cat.id, 'open');
     categoryId = cat.id;

@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -56,7 +57,7 @@ describe.skipIf(url === undefined || url === '')('bank posting groups (database)
     schema = await import('@/server/db/drizzle/schema');
     c = mod.getContainer();
     companyId = (await c.companySettings.ensureSeeded()).id;
-    await c.finance.setup.applyTemplate(ctx(), 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch((error: unknown) => {
+    await c.finance.setup.applyTemplate(ctx(), 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) }).catch((error: unknown) => {
       if (!(error instanceof Error) || !error.message.includes('already has a chart')) throw error;
     });
     await c.reasonCodes.ensureSystemReasons(companyId);
