@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { moneyWords } from '@/lib/money-words';
 import { useSyncExternalStore } from 'react';
 import { orElse } from '@/lib/values';
@@ -21,16 +22,7 @@ export type Message = { kind: 'ok' | 'error'; text: string } | null;
 /** One place for results, announced to screen readers. */
 export function Notice({ message }: { message: Message }) {
   return (
-    <div aria-live="polite">
-      {message ? (
-        <p
-          role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`text-sm ${message.kind === 'error' ? 'text-red-700' : 'text-emerald-700'}`}
-        >
-          {message.text}
-        </p>
-      ) : null}
-    </div>
+    message ? <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} /> : null
   );
 }
 

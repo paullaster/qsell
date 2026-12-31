@@ -36,7 +36,7 @@ test.describe('what happens when a customer accepts a quote', () => {
     await dialog.getByTestId('acceptance-notify').click();
     await dialog.getByRole('switch', { name: 'Text message' }).check();
     await dialog.getByTestId('acceptance-save').click();
-    await expect(dialog.getByTestId('acceptance-message')).toContainText('Saved');
+    await expect(page.getByTestId('acceptance-message').filter({ hasText: 'Saved' }).first()).toBeVisible();
 
     // It is kept: opening it again shows the same choice.
     await page.reload();
@@ -49,7 +49,7 @@ test.describe('what happens when a customer accepts a quote', () => {
     await again.getByTestId('acceptance-sales_order').click();
     await again.getByRole('switch', { name: 'Text message' }).uncheck();
     await again.getByTestId('acceptance-save').click();
-    await expect(again.getByTestId('acceptance-message')).toContainText('Saved');
+    await expect(page.getByTestId('acceptance-message').filter({ hasText: 'Saved' }).first()).toBeVisible();
   });
 
   test('when only staff are to be told, the customer is thanked, nothing is made, and staff can convert the quote', async ({ page, browser }, info) => {
@@ -57,7 +57,7 @@ test.describe('what happens when a customer accepts a quote', () => {
     const dialog = page.getByRole('dialog', { name: 'When a customer accepts a quote' });
     await dialog.getByTestId('acceptance-notify').click();
     await dialog.getByTestId('acceptance-save').click();
-    await expect(dialog.getByTestId('acceptance-message')).toContainText('Saved');
+    await expect(page.getByTestId('acceptance-message').filter({ hasText: 'Saved' }).first()).toBeVisible();
 
     const quote = sentQuoteFor(`${info.project.name}${String(Date.now()).slice(-6)}`, 'credit');
     const customer = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -83,6 +83,6 @@ test.describe('what happens when a customer accepts a quote', () => {
     const restore = page.getByRole('dialog', { name: 'When a customer accepts a quote' });
     await restore.getByTestId('acceptance-sales_order').click();
     await restore.getByTestId('acceptance-save').click();
-    await expect(restore.getByTestId('acceptance-message')).toContainText('Saved');
+    await expect(page.getByTestId('acceptance-message').filter({ hasText: 'Saved' }).first()).toBeVisible();
   });
 });

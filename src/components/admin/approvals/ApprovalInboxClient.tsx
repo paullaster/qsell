@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency } from '@/components/company-currency';
 import { use, useCallback, useEffect, useId, useState } from 'react';
 import {
@@ -121,17 +123,12 @@ function Inbox({ first, initialCounts }: { first: FirstPage; initialCounts: Coun
       <Notice message={message} />
 
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Loading…
-        </p>
+        </LiveRegion>
       ) : null}
       {list.phase === 'idle' && list.rows.length === 0 && query === '' && !overdueOnly ? (
         <EmptyState title="Nothing is waiting on you">
@@ -257,15 +254,13 @@ function Review({
 
   if (has(loadError))
     return (
-      <p role="alert" className="text-sm text-red-700">
-        {loadError}
-      </p>
+      <Tell kind="error" title={loadError} />
     );
   if (!detail)
     return (
-      <p role="status" className="text-sm text-fg-muted">
+      <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
         Loading the details…
-      </p>
+      </LiveRegion>
     );
 
   return (

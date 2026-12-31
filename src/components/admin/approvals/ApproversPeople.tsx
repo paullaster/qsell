@@ -1,5 +1,7 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
+import { Tell } from '@/components/feedback/Tell';
 import { useCompanyCurrency, useCurrencyNote } from '@/components/company-currency';
 import { useId, useState } from 'react';
 import { peoplePageAction, saveProfileAction } from '@/server/kernel/approvals/actions';
@@ -47,17 +49,12 @@ export function ApproversPeople({ first }: { first: FirstPage }) {
         <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" className={fieldClass} autoComplete="off" />
       </div>
       {list.phase === 'error' ? (
-        <p role="alert" className="text-sm text-red-700">
-          {list.error}{' '}
-          <button type="button" className={buttonClass} onClick={list.retry}>
-            Try again
-          </button>
-        </p>
+        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
       ) : null}
       {list.phase === 'loading' ? (
-        <p role="status" className="text-sm text-fg-muted">
+        <LiveRegion as="p" kind="status" className="text-sm text-fg-muted">
           Loading…
-        </p>
+        </LiveRegion>
       ) : null}
       {list.phase === 'idle' && list.rows.length === 0 ? <EmptyState title={query.trim() === '' ? 'There are no staff accounts yet' : `Nobody matches “${query.trim()}”`} /> : null}
       <ul className="space-y-3" aria-label="Staff">

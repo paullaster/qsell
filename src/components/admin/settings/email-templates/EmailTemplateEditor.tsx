@@ -171,7 +171,7 @@ function Editor({ start }: { start: Loaded }) {
             {edited && !busy ? <button type="button" className={buttonClass} onClick={() => setDraft(detail.content)}>Undo my typing</button> : null}
           </div>
           {message === null ? null : (
-            <p role={message.tone === 'error' ? 'alert' : 'status'} className={message.tone === 'error' ? 'rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700' : 'text-sm text-fg-muted'}>{message.text}</p>
+            <Tell kind={message.tone === 'error' ? 'error' : 'success'} title={message.text} />
           )}
         </div>
         <div className="space-y-3 lg:sticky lg:top-4 lg:self-start">

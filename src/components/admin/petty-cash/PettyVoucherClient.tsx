@@ -132,7 +132,7 @@ function Voucher({ data, notice, setNotice }: { data: Data; notice: Notice; setN
         actions={<Link href={`/admin/petty-cash/${float?.id ?? v?.floatId ?? ''}`} className={buttonClass}>Back to the float</Link>}
       />
       <Message notice={notice} />
-      {v?.sendBackReason == null ? null : <p role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {v.sendBackReason}</p>}
+      {v?.sendBackReason == null ? null : <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-fg">Sent back: {v.sendBackReason}</p>}
 
       {editing ? (
         <form className={`${cardClass} space-y-3`} aria-label="Petty cash voucher" onSubmit={(e) => e.preventDefault()}>

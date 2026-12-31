@@ -260,10 +260,7 @@ function Organiser({ token, view, onChanged }: { token: string; view: GroupView;
         {cart.packages.length === 0 ? null : <Link href="/checkout" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-semibold text-fg-strong hover:bg-hover">Go to checkout</Link>}
       </div>
       {notice === null ? null : (
-        <div role={notice.tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm ${notice.tone === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>
-          <p>{notice.text}</p>
-          {(notice.problems ?? []).length === 0 ? null : <ul className="mt-1 list-disc pl-5">{(notice.problems ?? []).map((p) => <li key={p}>{p}</li>)}</ul>}
-        </div>
+        <Tell kind={notice.tone === 'error' ? 'error' : 'success'} title={notice.text} {...((notice.problems ?? []).length === 0 ? {} : { message: (notice.problems ?? []).join(' ') })} />
       )}
     </section>
   );

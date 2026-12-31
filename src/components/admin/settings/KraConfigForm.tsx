@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useId, useState } from 'react';
 import type { KraConfigInput, KraConfigView } from '@/server/domains/kra/actions';
 import type { SettingsResult } from '@/server/domains/settings/action-runner';
@@ -173,9 +174,7 @@ export function KraConfigForm({ initial, onSave, label, onSaved, scope, companyM
         <button type="submit" disabled={busy} className={primaryClass}>
           {busy ? 'Saving…' : 'Save'}
         </button>
-        <p role={message?.kind === 'error' ? 'alert' : 'status'} aria-live="polite" className={`text-sm ${message?.kind === 'error' ? 'text-red-600' : 'text-emerald-600'}`}>
-          {message?.text}
-        </p>
+        {message === null ? null : <Tell kind={message.kind === 'error' ? 'error' : 'success'} title={message.text} />}
       </div>
     </form>
   );

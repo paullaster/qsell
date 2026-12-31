@@ -1,7 +1,7 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useState } from 'react';
-import Link from 'next/link';
 import { Copy, Share2 } from 'lucide-react';
 import { createWishlistShareAction } from '@/server/domains/wishlist/actions';
 
@@ -118,20 +118,11 @@ export function ShareWishlistButton({ ids }: { ids: string[] }) {
         </div>
       )}
       {message === null ? null : (
-        <p role={failed ? 'alert' : 'status'} className="text-sm text-fg-muted">
-          {message}
-          {failed && token === null && message.startsWith('Sign in') ? (
-            <>
-              {' '}
-              <Link
-                href="/login?callbackUrl=%2Fwishlist"
-                className="font-semibold text-indigo-600 underline"
-              >
-                Sign in
-              </Link>
-            </>
-          ) : null}
-        </p>
+        <Tell
+          kind={failed ? 'error' : 'info'}
+          title={message}
+          {...(failed && token === null && message.startsWith('Sign in') ? { actions: [{ label: 'Sign in', href: '/login?callbackUrl=%2Fwishlist' }] } : {})}
+        />
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { useCallback, useEffect, useState } from 'react';
 import { orderInvoiceStateAction, raiseSalesInvoiceAction } from '@/server/domains/selling/sales-invoice-actions';
 import type { OrderInvoiceState } from '@/server/domains/selling/domain/order-invoice-state';
@@ -109,9 +110,7 @@ export function OrderInvoicePanel({ orderId, currency, fallbackReason, onChanged
         />
       ) : null}
       {result === null ? null : (
-        <p role={result.kind === 'error' ? 'alert' : 'status'} className={`text-sm ${result.kind === 'error' ? 'text-red-700' : 'text-fg'}`}>
-          {result.text}
-        </p>
+        <Tell kind={result.kind === 'error' ? 'error' : 'success'} title={result.text} />
       )}
     </div>
   );

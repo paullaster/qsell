@@ -1,5 +1,6 @@
 'use client';
 
+import { Tell } from '@/components/feedback/Tell';
 import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense, use, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -405,14 +406,7 @@ export function AdminSalesQuotes({
         </div>
       </header>
 
-      {message !== null && (
-        <div
-          className={`rounded-lg border px-4 py-3 text-sm ${error === null ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-800'}`}
-          role={error === null ? 'status' : 'alert'}
-        >
-          {message}
-        </div>
-      )}
+      {message !== null && <Tell kind={error === null ? 'success' : 'error'} title={message} />}
 
       <div
         className="flex gap-1 border-b border-line"

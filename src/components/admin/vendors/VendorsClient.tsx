@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -202,7 +203,7 @@ function VendorsView({ first }: { first: First }) {
 
   const result =
     bulk.done === null ? undefined : (
-      <div role="status" className="text-sm">
+      <LiveRegion as="div" kind="status" className="text-sm">
         <p className="font-semibold text-fg-strong">
           {bulk.done.results.filter((x) => x.ok).length} of {bulk.done.results.length} {bulk.done.results.length === 1 ? 'vendor' : 'vendors'} {bulk.done.words}.
         </p>
@@ -211,7 +212,7 @@ function VendorsView({ first }: { first: First }) {
             {bulk.done.results.filter((x) => !x.ok).map((x) => (<li key={x.id}>{x.name}: {x.error}</li>))}
           </ul>
         ) : null}
-      </div>
+      </LiveRegion>
     );
 
   return (
@@ -236,7 +237,7 @@ function VendorsView({ first }: { first: First }) {
           { key: 'blocked', title: 'Blocked or suspended', pressLabel: 'Show the blocked vendors', onPress: () => applyView('blocked'), ...(totals !== null && totals.blocked + totals.suspended > 0 ? { tone: 'attention' as const } : {}), body: <span className="text-2xl font-bold tabular-nums">{totals === null ? '' : whole(totals.blocked + totals.suspended)}</span> },
         ]}
       />
-      {totalsFailed ? <p role="alert" className="text-sm text-red-700">The figures above could not be worked out. The list below is not affected.</p> : null}
+      {totalsFailed ? <Tell kind="error" title="The figures above could not be worked out. The list below is not affected." /> : null}
 
       <QuickViews views={VIEWS} active={activeView} onPick={applyView} />
 

@@ -28,10 +28,13 @@ export function Tell({ kind, title, message, actions, testId }: { kind: Feedback
   useEffect(() => {
     latest.current = actions;
   });
-  const labels = actions?.map((a) => a.label).join('\u0000');
+  const labels = actions?.map((a) => `${a.label}\u0001${a.href ?? ''}`).join('\u0000');
   useEffect(() => {
     if (feedback === null || !has(title)) return;
-    const wired = labels === undefined ? undefined : labels.split('\u0000').map((label): FeedbackAction => ({ label, tone: 'primary', onSelect: () => latest.current?.find((a) => a.label === label)?.onSelect?.() }));
+    const wired = labels === undefined ? undefined : labels.split('\u0000').map((pair): FeedbackAction => {
+          const [label = '', href = ''] = pair.split('\u0001');
+          return { label, tone: 'primary', ...(href === '' ? { onSelect: () => latest.current?.find((a) => a.label === label)?.onSelect?.() } : { href }) };
+        });
     const id = feedback.notify({ kind, title, ...(message === undefined ? {} : { message }), ...(testId === undefined ? {} : { testId }), ...(wired === undefined ? {} : { actions: wired }) });
     return () => {
       if (kind === 'error' || kind === 'warning') feedback.dismiss(id);
