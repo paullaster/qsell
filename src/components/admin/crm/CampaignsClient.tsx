@@ -2,13 +2,14 @@
 
 import { Tell } from '@/components/feedback/Tell';
 import { use, useEffect, useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { CircleStop, Pencil, Plus, Send } from 'lucide-react';
 import { campaignListAction, campaignProblemsAction, cancelCampaignAction, createCampaignAction, launchCampaignAction, previewAudienceAction, updateCampaignAction } from '@/server/domains/crm/campaign-actions';
 import type { AudiencePreview, CampaignRow, Problem } from '@/server/domains/crm/campaigns';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Modal } from '@/components/ui/Modal';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, cardClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { FilterPanel } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
@@ -68,22 +69,25 @@ function Campaigns({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[18%]',
+      width: 'w-[14%]',
       card: 'detail',
-      cell: (r) => (
-        <span className="flex flex-wrap gap-1.5">
-          {can.write && r.status === 'draft' ? <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Edit</button> : null}
-          {can.launch && r.status === 'draft' ? <button type="button" className={primaryClass} onClick={() => void step(launchCampaignAction({ id: r.id }), (d) => ((d as { status?: string } | undefined)?.status === 'awaiting_approval' ? `${r.name} is waiting for approval.` : `${r.name} is on its way.`))}>Send</button> : null}
-          {can.launch && (r.status === 'sending' || r.status === 'scheduled') && confirming !== r.id ? <button type="button" className={buttonClass} onClick={() => setConfirming(r.id)}>Stop</button> : null}
-          {confirming === r.id ? (
-            <span role="group" aria-label={`Stop ${r.name}`} className="flex flex-wrap items-center gap-1.5 text-sm">
-              <span>Stop it? What has gone stays sent.</span>
-              <button type="button" className={primaryClass} onClick={() => void step(cancelCampaignAction({ id: r.id }), () => `${r.name} is stopped.`)}>Yes, stop</button>
-              <button type="button" className={buttonClass} onClick={() => setConfirming(null)}>Keep sending</button>
-            </span>
-          ) : null}
-        </span>
-      ),
+      cell: (r) =>
+        confirming === r.id ? (
+          <span role="group" aria-label={`Stop ${r.name}`} className="flex flex-wrap items-center gap-1.5 text-sm">
+            <span>Stop it? What has gone stays sent.</span>
+            <button type="button" className={primaryClass} onClick={() => void step(cancelCampaignAction({ id: r.id }), () => `${r.name} is stopped.`)}>Yes, stop</button>
+            <button type="button" className={buttonClass} onClick={() => setConfirming(null)}>Keep sending</button>
+          </span>
+        ) : (
+          <RowActions
+            subject={r.name}
+            actions={[
+              ...(can.write && r.status === 'draft' ? [{ id: 'edit', label: 'Edit', icon: Pencil, pinned: true, onSelect: () => setEditing(r) }] : []),
+              ...(can.launch && r.status === 'draft' ? [{ id: 'send', label: 'Send', icon: Send, pinned: true, primary: true, onSelect: () => void step(launchCampaignAction({ id: r.id }), (d) => ((d as { status?: string } | undefined)?.status === 'awaiting_approval' ? `${r.name} is waiting for approval.` : `${r.name} is on its way.`)) }] : []),
+              ...(can.launch && (r.status === 'sending' || r.status === 'scheduled') ? [{ id: 'stop', label: 'Stop', icon: CircleStop, danger: true, onSelect: () => setConfirming(r.id) }] : []),
+            ]}
+          />
+        ),
     },
   ];
   const inUse = (filter.status === '' ? 0 : 1) + (query === '' ? 0 : 1);

@@ -3,13 +3,14 @@
 import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
 import { use, useEffect, useId, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { CalendarClock, Check, Pencil, Plus, XCircle } from 'lucide-react';
 import { activityListAction, activityTotalsAction, cancelActivityAction, completeActivityAction, rescheduleActivityAction } from '@/server/domains/crm/activity-actions';
 import type { ActivityRow, ActivityTotals } from '@/server/domains/crm/activities';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
 import { Modal } from '@/components/ui/Modal';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { Chip, Field, LoadFailed, Message, PageHeader, attempt, buttonClass, fieldClass, primaryClass, type Notice } from '@/components/ui/screen-kit';
+import { RowActions } from '@/components/ui/data-list/RowActions';
 import { DataList, type Column } from '@/components/ui/data-list/DataList';
 import { FigureTiles, FilterPanel, QuickViews } from '@/components/ui/data-list/ListParts';
 import { useDate } from '@/components/business-time';
@@ -97,16 +98,19 @@ function Day({ first }: { first: First }) {
     {
       id: 'actions',
       header: 'Actions',
-      width: 'w-[22%]',
+      width: 'w-[14%]',
       card: 'detail',
       cell: (r) =>
         r.status !== 'open' || !can.update ? null : (
-          <span className="flex flex-wrap gap-1.5">
-            <button type="button" className={primaryClass} onClick={() => setFinishing(r)}>Done</button>
-            <button type="button" className={buttonClass} onClick={() => setMoving(r)}>Move</button>
-            <button type="button" className={buttonClass} onClick={() => setEditing(r)}>Change</button>
-            <button type="button" className={buttonClass} onClick={() => void attempt(cancelActivityAction({ id: r.id })).then((x) => (x.ok ? changed('The activity was cancelled.') : setNotice({ kind: 'error', text: x.error })))}>Cancel</button>
-          </span>
+          <RowActions
+            subject={r.subject}
+            actions={[
+              { id: 'done', label: 'Done', icon: Check, pinned: true, primary: true, onSelect: () => setFinishing(r) },
+              { id: 'move', label: 'Move to another day', icon: CalendarClock, pinned: true, onSelect: () => setMoving(r) },
+              { id: 'change', label: 'Change', icon: Pencil, onSelect: () => setEditing(r) },
+              { id: 'cancel', label: 'Cancel', icon: XCircle, danger: true, onSelect: () => void attempt(cancelActivityAction({ id: r.id })).then((x) => (x.ok ? changed('The activity was cancelled.') : setNotice({ kind: 'error', text: x.error }))) },
+            ]}
+          />
         ),
     },
   ];

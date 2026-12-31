@@ -2,6 +2,7 @@ import { saidIn } from './support/messages';
 import { expect, test } from '@playwright/test';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 import { pick } from './support/quotes';
+import { inMenu } from './support/row-actions';
 
 test.describe('CRM knowledge base', () => {
   test('a public article is written, refused until its summary fits, published, read on the public help pages without signing in, and taken down', async ({ page, browser }, testInfo) => {
@@ -53,7 +54,7 @@ test.describe('CRM knowledge base', () => {
     await expect(visitor.getByRole('link', { name: title })).toBeVisible({ timeout: 30_000 });
 
     // Taken down, it is no longer there.
-    await page.getByTestId('article-row').filter({ hasText: title }).first().getByRole('button', { name: 'Take down' }).click();
+    await inMenu(page, page.getByTestId('article-row').filter({ hasText: title }).first(), 'Take down');
     await expect(page.getByRole('status').filter({ hasText: 'is taken down' })).toBeVisible({ timeout: 30_000 });
     expect((await visitor.goto(`/help/articles/${slug}`))?.status()).toBe(404);
     await guest.close();
