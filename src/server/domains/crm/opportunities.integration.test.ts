@@ -289,15 +289,16 @@ describe.skipIf(!has(url))('CRM pipelines and deals (database)', () => {
   });
 
   it('lists a deal with its source, so editing the deal shows where it came from and saving keeps it', async () => {
-    const { createLead, convertLead } = await import('./leads');
+    const { createLead, convertLead, addSource } = await import('./leads');
     const { openDealFromLead, listOpportunities, updateOpportunity } = await import('./opportunities');
     const { readOppFilter } = await import('@/lib/crm-opportunities');
     const make = async (d: { name: string; email: string | null; phone: string | null }) => {
       const row = await c.customers.createFromDetails(companyId, d);
       return { id: row.id, name: row.name };
     };
-    const [source] = await db.insert(schema.crmLeadSources).values({ companyId, name: `Chat ${tag()}` }).returning();
-    if (source === undefined) throw new Error('no source');
+    // Through the service, which makes the company's starting sources first: a source written straight into the table would stop
+    // them from ever being made, and the lead tests that run beside this one use them.
+    const source = await addSource(db, companyId, `Chat ${tag()}`);
     const lead = await createLead(db, companyId, 'u1', { name: `Source Lead ${tag()}`, businessName: null, phone: `+2547${String(Math.floor(10000000 + Math.random() * 89999999))}`, email: null, sourceId: source.id, interest: 'Packaging', notes: null }, null);
     await convertLead(db, make, companyId, 'u1', lead.id, null);
     const dealId = await openDealFromLead(db, companyId, 'u1', lead.id);
