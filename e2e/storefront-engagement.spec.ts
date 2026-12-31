@@ -4,6 +4,15 @@ import { noHorizontalScroll, noInnerHorizontalScroll, open } from './support/pag
 import { makeProduct, makeReviewer, storefrontTool } from './support/storefront-fixtures';
 import { attemptTag, signedOutPage } from './support/vendors';
 
+/** Saves the banners and waits for the answer to that save: the words "Banners saved." are still on screen from the save before. */
+async function saveBanners(page: Page): Promise<void> {
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().startsWith(page.url().split('?')[0] ?? ''), { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await answered;
+  await expect(page.getByText('Banners saved.').first()).toBeVisible({ timeout: 30_000 });
+}
+
+
 /** Signs a shopper in through the sign-in page and returns to where they were. */
 async function signIn(page: Page, shopper: { email: string; password: string }, then: string): Promise<void> {
   await page.goto(`/login?callbackUrl=${encodeURIComponent(then)}`);
@@ -241,8 +250,7 @@ test.describe('front-page banners', () => {
     await page.getByLabel('Headline of banner 1', { exact: true }).fill(headline);
     await page.getByLabel('Words under the headline of banner 1').fill('Free delivery this week.');
     await page.getByLabel('Button goes to, banner 1').fill('javascript:alert(1)');
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
     // An unsafe link is removed on save, and with it the button.
     await expect(page.getByLabel('Button goes to, banner 1')).toHaveValue('');
 
@@ -254,8 +262,7 @@ test.describe('front-page banners', () => {
 
       // A closing day in the past takes it down.
       await page.getByLabel('Last day shown, banner 1').fill('2020-01-01');
-      await page.getByRole('button', { name: 'Save' }).click();
-      await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+      await saveBanners(page);
       await visitor.page.reload();
       await expect(visitor.page.getByRole('list', { name: 'Products' })).toBeVisible({ timeout: 30_000 });
       await expect(visitor.page.getByText(headline)).toHaveCount(0);
@@ -265,8 +272,7 @@ test.describe('front-page banners', () => {
     }
     // Leave nothing behind for the next test.
     await page.getByRole('button', { name: 'Remove banner 1' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
   });
 });
 
@@ -287,8 +293,7 @@ test.describe('front-page banner looks', () => {
     const movement = page.getByRole('combobox', { name: 'Movement, banner 1' });
     await movement.click();
     await page.getByRole('option', { name: 'Scrolling marquee' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
 
     const visitor = await signedOutPage(browser, testInfo);
     try {
@@ -305,8 +310,7 @@ test.describe('front-page banner looks', () => {
       await visitor.close();
     }
     await page.getByRole('button', { name: 'Remove banner 1' }).click();
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Banners saved.')).toBeVisible({ timeout: 30_000 });
+    await saveBanners(page);
   });
 });
 
