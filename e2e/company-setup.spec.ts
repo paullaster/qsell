@@ -169,4 +169,41 @@ test.describe('company setup', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Support settings saved' })).toBeVisible({ timeout: 30_000 });
     await noHorizontalScroll(page);
   });
+
+  test('support: a long guarantee is kept whole, a text over its limit is marked and stops the save, and the limit can be raised', async ({ page }) => {
+    test.slow();
+    await open(page, '/admin/company/support', 'Customer support');
+    await clickUntilVisible(page.getByRole('button', { name: 'Add guarantee' }), page.getByRole('textbox', { name: 'Guarantee 1', exact: true }));
+    const box = page.getByRole('textbox', { name: 'Guarantee 1', exact: true });
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    // Longer than the old 200-character limit and inside the shipped one: kept whole.
+    const long = `${'Every product meets the applicable standard. '.repeat(8)}End.`;
+    await box.fill(long);
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Support settings saved' })).toBeVisible({ timeout: 30_000 });
+    await open(page, '/admin/company/support', 'Customer support');
+    await expect(page.getByRole('textbox', { name: 'Guarantee 1', exact: true })).toHaveValue(long);
+
+    // Over the limit: marked, counted, and the save is held.
+    await page.getByRole('textbox', { name: 'Guarantee 1', exact: true }).fill('x'.repeat(700));
+    await expect(page.getByText('700 of 600, shorten by 100')).toBeVisible();
+    await expect(save).toBeDisabled();
+    // The company raises the limit and the same text saves.
+    await page.getByText('How long each text may be').click();
+    await page.getByLabel('Each guarantee (characters)').fill('800');
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Support settings saved' })).toBeVisible({ timeout: 30_000 });
+    await noHorizontalScroll(page);
+
+    // Put back, so other specs see the shipped state.
+    await page.getByRole('textbox', { name: 'Guarantee 1', exact: true }).fill('Short.');
+    await page.getByLabel('Each guarantee (characters)').fill('600');
+    await save.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Support settings saved' })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Remove guarantee 1' }).click();
+    await save.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Support settings saved' })).toBeVisible({ timeout: 30_000 });
+  });
 });

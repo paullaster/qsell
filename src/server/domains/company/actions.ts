@@ -14,6 +14,7 @@ import {
   resolveLoadingSettings,
   resolvePolicies,
   resolveSupportConfig,
+  supportOverLimits,
   type CompanySupportConfig,
   type CompanyUiConfig,
   type FeedbackSettings,
@@ -202,6 +203,8 @@ export async function saveCompanySupportAction(support: Partial<CompanySupportCo
   return runSetting(
     'company:manage',
     async (): Promise<CompanySupportConfig> => {
+      const over = supportOverLimits(support);
+      if (over.length > 0) throw new SettingsError(`${over.slice(0, 3).join(' ')}${over.length > 3 ? ` And ${String(over.length - 3)} more.` : ''}`);
       const clean = resolveSupportConfig(support);
       const updated = await getContainer().companySettings.setUiConfigSection('support', clean);
       return resolveCompanyUiConfig(updated.uiConfig).support;
