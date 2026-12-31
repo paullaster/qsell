@@ -45,7 +45,7 @@ export function OrderComplete({ order, receipt, onAccount, payOnDelivery = false
   };
 
   return (
-    <section aria-label="Order confirmation" className="mx-auto max-w-2xl space-y-5 pb-8">
+    <section aria-label="Order confirmation" className="space-y-5 pb-8">
       <div className="space-y-2 rounded-2xl border border-line bg-surface p-6 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600">
           <CheckCircle2 className="h-8 w-8" aria-hidden="true" />

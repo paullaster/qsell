@@ -30,7 +30,7 @@ export default async function HelpArticle({ params }: { params: Promise<{ slug: 
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: article.title, description: article.summary, datePublished: article.publishedAt, dateModified: article.updatedAt, mainEntityOfPage: url, author: { '@type': 'Organization', name: seo.tradingName }, publisher: { '@type': 'Organization', name: seo.tradingName } };
   const trail = breadcrumbJsonLd([{ name: 'Shop', url: absoluteUrl(base, '/') }, { name: ui.support.name, url: absoluteUrl(base, '/help') }, { name: 'Help articles', url: absoluteUrl(base, '/help/articles') }, { name: article.title, url }]);
   return (
-    <article className="mx-auto max-w-3xl space-y-6 pb-16">
+    <article className="space-y-6 pt-8 pb-16">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(ld) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(trail) }} />
       <p className="text-sm"><Link className="underline-offset-2 hover:underline" href="/help/articles">All help articles</Link></p>
@@ -39,7 +39,7 @@ export default async function HelpArticle({ params }: { params: Promise<{ slug: 
         {article.categoryName === null ? null : <p className="text-xs font-semibold text-fg-muted">{article.categoryName}</p>}
         <p className="text-fg-muted">{article.summary}</p>
       </header>
-      <div className="space-y-4 text-fg">
+      <div className="text-fg lg:columns-2 lg:gap-12 [&>*]:mb-4 [&>*]:break-inside-avoid">
         {blocksOf(article.body).map((b, n) => {
           const key = `${b.kind}-${String(n)}`;
           if (b.kind === 'heading') return <h2 key={key} className="pt-2 text-xl font-bold text-fg-strong">{b.text}</h2>;

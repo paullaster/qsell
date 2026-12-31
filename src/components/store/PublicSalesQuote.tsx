@@ -44,7 +44,7 @@ export function PublicSalesQuote({ token, quote }: { token: string; quote: Share
 
   return (
     <main className="min-h-screen bg-canvas px-4 py-10 text-fg sm:py-16">
-      <article className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
         <header className="border-b border-line bg-surface-raised p-6 sm:p-8">
           <p className="text-xs font-semibold tracking-widest text-fg-muted uppercase">Quotation</p>
           <h1 className="mt-2 text-2xl font-bold text-fg-strong">{quote.quoteNumber}</h1>

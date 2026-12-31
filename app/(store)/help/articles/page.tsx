@@ -33,7 +33,7 @@ export default async function HelpArticles({ searchParams }: { searchParams: Pro
   const articles = await publicArticles(drizzleDb, company.id, { query: q, categorySlug: category });
   const trail = breadcrumbJsonLd([{ name: 'Shop', url: absoluteUrl(base, '/') }, { name: ui.support.name, url: absoluteUrl(base, '/help') }, { name: 'Help articles', url: absoluteUrl(base, '/help/articles') }]);
   return (
-    <article className="mx-auto max-w-3xl space-y-6 pb-16">
+    <article className="space-y-6 pt-8 pb-16">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(trail) }} />
       <header className="space-y-2">
         <h1 className="text-3xl font-bold text-fg-strong">Help articles</h1>

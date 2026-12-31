@@ -88,7 +88,7 @@ export function StorefrontProfileClient({ sessionPromise }: StorefrontProfileCli
 
   return (
     <div className="text-fg">
-      <div className="mx-auto max-w-4xl space-y-6 py-4 sm:py-8">
+      <div className="space-y-6 py-4 sm:py-8">
         {/* Header */}
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

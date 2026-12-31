@@ -28,7 +28,7 @@ export default async function PolicyPage({ params }: Props) {
   if (page === null) notFound();
   const blocks = parsePolicyBody(page.body);
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 pb-16 md:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="grid gap-8 pt-8 pb-16 md:grid-cols-[14rem_minmax(0,1fr)]">
       <nav aria-label="Policies" className="md:sticky md:top-24 md:self-start">
         <ul className="space-y-1">
           {policies.map((item) => (

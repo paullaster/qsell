@@ -11,7 +11,7 @@ export async function ShopAbout({ queryPromise }: { queryPromise: Promise<Storef
   const [{ company, ui }, categories] = await Promise.all([storefrontSeo(), StorefrontCatalog.categories()]);
   const view = aboutView(company, categories, ui.support.guarantees.map((guarantee) => guarantee.text));
   return (
-    <section aria-labelledby="about-shop" className="mt-12 max-w-3xl space-y-3 border-t border-line pt-8">
+    <section aria-labelledby="about-shop" className="mt-12 space-y-3 border-t border-line pt-8">
       <h2 id="about-shop" className="text-xl font-bold text-fg-strong">{view.heading}</h2>
       {view.paragraphs.map((text) => (
         <p key={text} className="text-sm leading-relaxed text-fg-muted">{text}</p>
