@@ -15,7 +15,7 @@ const cell = (value: string | number | null): string => {
   const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
-const STATUS = { enabled: 'In use', draft: 'Draft', disabled: 'Switched off', retired: 'Retired' } as const;
+const STATUS = { enabled: 'On', draft: 'Draft', disabled: 'Off', retired: 'Retired' } as const;
 
 /** GET the workflows a filter matches as a CSV file. The filter is read again here, never trusted. */
 export async function GET(request: Request) {

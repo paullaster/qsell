@@ -1,6 +1,7 @@
 'use client';
 
 import { useWhen } from '@/components/business-time';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import Link from 'next/link';
 import { use, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -387,6 +388,7 @@ function Detail({ c }: { c: CountDetail }) {
               ? 'That is more than can be posted without a second person agreeing, who took no part in the count.'
               : 'Posting changes the stock to what was counted.'}
           </p>
+          {c.needsApproval && c.state === 'counted' ? <RecallPanel kind="stock_count" documentId={c.id} /> : null}
           <div className="flex flex-wrap gap-2">
             {c.needsApproval && c.state === 'counted' && c.may.approve ? <SeparationNote sep={c.separation} did="took part in this count" verb="approve" className="text-xs text-amber-700" /> : null}
             {c.needsApproval && c.state === 'counted' && c.may.approve && separationState(c.separation) === 'button' ? (

@@ -61,6 +61,8 @@ export interface ImportWords {
   /** The button: "Count 12 items" is `${verb} 12 items`. */
   verb: string;
   busy: string;
+  /** What a row with no quantity means: the default is 1; an empty string keeps it empty (for a limit that may be absent). */
+  blankQuantity?: string;
 }
 
 export const PAGE_SIZE = 50;
@@ -621,7 +623,7 @@ function ImportDialog<L extends LineBase>({
     problems: (ImportProblem | { row: number; text: string; message: string })[];
     failed: string | null;
   } | null>(null);
-  const parsed = useMemo(() => parseLineRows(text), [text]);
+  const parsed = useMemo(() => parseLineRows(text, words?.blankQuantity === undefined ? {} : { blankQuantity: words.blankQuantity }), [text, words?.blankQuantity]);
   const readFile = async (file: File | undefined) => {
     if (file === undefined) return;
     if (file.size > 8_000_000) {

@@ -2,6 +2,7 @@
 
 import { canPermission } from '@/server/domains/access-control/guard';
 import { separationOf } from '@/server/domains/controls/separation';
+import { stepStanding } from '@/server/domains/controls/step-approval';
 import { getContainer } from '@/server/di/container';
 import { run } from '@/server/domains/finance/action-runner';
 import { FinanceError } from '@/server/domains/finance/errors';
@@ -40,7 +41,8 @@ export async function requisitionAction(requisitionId: string | null) {
     const found = requisitionId === null ? null : await getContainer().requisitions.get(ctx.companyId, id(requisitionId));
     if (requisitionId !== null && found === null) throw new FinanceError('NOT_FOUND', 'That requisition does not exist.');
     const separation = found === null ? null : await separationOf(drizzleDb, ctx.companyId, { concern: 'purchasing', control: 'requisition_writer_approves', own: found.req.requesterId !== null && found.req.requesterId === ctx.actor.id, step: 'requisition.approve', documentId: found.req.id });
-    return { found, can: await flags(), me: ctx.actor.id, today: businessDate(), separation };
+    const standing = found === null ? null : await stepStanding(drizzleDb, ctx.companyId, 'requisition.approve', found.req.id, ctx.actor.id);
+    return { found, can: await flags(), me: ctx.actor.id, today: businessDate(), separation, standing };
   });
 }
 
@@ -58,6 +60,13 @@ export async function saveRequisitionAction(requisitionId: string | null, header
 
 export async function submitRequisitionAction(requisitionId: string) {
   return await run('requisitions:create', { surface: 'requisitions', action: 'submit' }, async (ctx) => await getContainer().requisitions.submit(ctx, id(requisitionId)), PATHS);
+}
+
+/** The sender takes a requisition back to a draft, with nothing to explain, until the first approver has approved it. */
+export async function recallRequisitionAction(requisitionId: string) {
+  return await run('requisitions:create', { surface: 'requisitions', action: 'recall' }, async (ctx) => {
+    await getContainer().requisitions.recall(ctx, id(requisitionId));
+  }, PATHS);
 }
 
 export async function approveRequisitionAction(requisitionId: string) {

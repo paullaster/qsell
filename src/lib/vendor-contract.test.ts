@@ -10,8 +10,8 @@ describe('vendor contracts', () => {
     expect(checkContractHeader(header)).toEqual({});
     expect(checkContractHeader({ ...header, validTo: '2026-12-31' }).validTo).toMatch(/before/);
     expect(Object.keys(checkContractHeader({ ...header, vendorId: '', title: 'x', maxValue: '0' })).sort()).toEqual(['maxValue', 'title', 'vendorId']);
-    expect(checkContractLine({ ...emptyContractLine(), description: 'Panel', unitPrice: '100' })).toEqual({});
-    expect(Object.keys(checkContractLine({ ...emptyContractLine(), description: '', unitPrice: 'x', maxQuantity: '0' })).sort()).toEqual(['description', 'maxQuantity', 'unitPrice']);
+    expect(checkContractLine({ ...emptyContractLine(), description: 'Panel', unit: 'PCS', unitPrice: '100' })).toEqual({});
+    expect(Object.keys(checkContractLine({ ...emptyContractLine(), description: '', unitPrice: 'x', maxQuantity: '0' })).sort()).toEqual(['description', 'maxQuantity', 'unit', 'unitPrice']);
   });
   it('works out what is left on a line', () => {
     expect(remainingQuantity('100', 60)).toBe(40);

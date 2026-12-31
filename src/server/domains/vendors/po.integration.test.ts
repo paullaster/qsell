@@ -8,6 +8,7 @@ import { emptyBusiness, emptyFinancial, emptyProfile, type ProfileData } from '@
 import { emptyCategory } from '@/lib/prequalification';
 import { blankQuoteLine, emptyRfqHeader, emptyRfqLine } from '@/lib/rfq';
 import { emptyPoHeader, emptyPoLine, type PoHeaderForm, type PoLineForm } from '@/lib/purchase-order';
+import { recallDocument, recallStanding } from '@/server/domains/controls/recall';
 import type { DrizzleDb } from '@/server/db/drizzle/client';
 import type * as mod_schema from '@/server/db/drizzle/schema';
 import type { AppContainer } from '@/server/di/container';
@@ -362,6 +363,25 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       return { header: { expectedDate: got.po.expectedDate ?? '', paymentTerms: got.po.paymentTerms ?? '', deliveryTerms: got.po.deliveryTerms ?? '', notesToVendor: '', requiresAdvancePayment: got.po.requiresAdvancePayment }, lines: got.lines.map((l, i) => ({ id: l.id, productId: '', description: l.description, specification: '', quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxRate: l.taxRate, expectedDate: '', ...(i === 0 ? over : {}) })), reason };
     };
 
+    it('lets the person who proposed a change take it back, so the order is as it was and a new change can be proposed', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const id = await released(v, cat);
+      await portal.confirm(v, id, companyId);
+      const input = await amendInput({ unitPrice: '950' })(id);
+      await orders.amend(staff('buyer'), id, input, false);
+      const amendment = required(required(await orders.get(companyId, id)).amendments[0]);
+      expect(required(await orders.get(companyId, id)).po.status).toBe('amendment_pending');
+      expect((await recallStanding(db, companyId, 'po_amendment', amendment.id, 'buyer')).canRecall).toBe(true);
+      expect(await codeOf(recallDocument(db, staff('boss'), 'po_amendment', amendment.id))).toBe('NOT_YOURS');
+      await recallDocument(db, staff('buyer'), 'po_amendment', amendment.id);
+      const after = required(await orders.get(companyId, id));
+      expect(after.po.status).not.toBe('amendment_pending');
+      expect(after.amendments.find((x) => x.id === amendment.id)?.status).toBe('withdrawn');
+      expect(await codeOf(recallDocument(db, staff('buyer'), 'po_amendment', amendment.id))).toBe('WRONG_STATE');
+      expect((await orders.amend(staff('buyer'), id, input, false)).applied).toBe(false);
+    });
+
     it('a price change needs someone else’s approval, then becomes the next version, tells the vendor what changed and asks it to confirm again', async () => {
       const v = await approvedVendor();
       const cat = await qualifiedIn(v);
@@ -613,6 +633,34 @@ describe.skipIf(!has(url))('purchase orders and advance payments (database)', ()
       expect(await codeOf(advances.recordPayment(companyId, id, randomUUID()))).toBe('NOT_APPROVED');
       expect(await codeOf(advances.cancel(staff('buyer'), id, 'Changed our mind'))).toBe('ALREADY_PAID');
       expect((await advances.list(companyId, 'paid')).some((x) => x.a.id === id)).toBe(true);
+    });
+  });
+
+  describe('taking an order back before an approver has approved it', () => {
+    it('lets the person who sent it recall it to a draft with nothing to explain, and shows only them the button', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const { id } = await orders.saveDraft(staff('buyer'), null, header(v, cat), lines(), true);
+      await orders.submit(staff('buyer'), id, NO);
+      const mine = await recallStanding(db, companyId, 'purchase_order', id, 'buyer');
+      expect(mine.canRecall).toBe(true);
+      expect((await recallStanding(db, companyId, 'purchase_order', id, 'someone-else')).canRecall).toBe(false);
+      expect(await codeOf(recallDocument(db, staff('someone-else'), 'purchase_order', id))).toBe('NOT_YOURS');
+      await recallDocument(db, staff('buyer'), 'purchase_order', id);
+      const [row] = await db.select({ status: schema.purchaseOrders.status }).from(schema.purchaseOrders).where(eq(schema.purchaseOrders.id, id));
+      expect(row?.status).toBe('draft');
+      expect((await recallStanding(db, companyId, 'purchase_order', id, 'buyer')).canRecall).toBe(false);
+      expect(await codeOf(recallDocument(db, staff('buyer'), 'purchase_order', id))).toBe('WRONG_STATE');
+      // It is a draft: it can be sent again.
+      await orders.submit(staff('buyer'), id, NO);
+    });
+
+    it('cannot be recalled once it is approved, and another company’s document is not found', async () => {
+      const v = await approvedVendor();
+      const cat = await qualifiedIn(v);
+      const id = await approved(v, cat);
+      expect(await codeOf(recallDocument(db, staff('buyer'), 'purchase_order', id))).toBe('WRONG_STATE');
+      expect(await codeOf(recallDocument(db, { ...staff('buyer'), companyId: randomUUID() }, 'purchase_order', id))).toBe('NOT_FOUND');
     });
   });
 });

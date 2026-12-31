@@ -1,6 +1,7 @@
 'use client';
 
 import { Tell } from '@/components/feedback/Tell';
+import { RecallPanel } from '@/components/ui/RecallPanel';
 import Link from 'next/link';
 import { useState } from 'react';
 import { resubmitOrderApprovalAction } from '@/server/domains/orders/actions';
@@ -41,6 +42,7 @@ export function OrderApprovalBanner({ order, onChanged }: { order: Order; onChan
           is approved. You can still cancel it.
         </p>
       ) : null}
+      {status === 'pending' ? <RecallPanel kind="sales_order" documentId={order.id} /> : null}
       {status === 'rejected' ? (
         <p>
           <strong>Approval was refused.</strong> The person who sent it can reopen it from{' '}

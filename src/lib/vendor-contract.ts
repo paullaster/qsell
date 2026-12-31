@@ -34,7 +34,7 @@ export interface ContractLineForm {
   maxQuantity: string;
 }
 
-export const emptyContractLine = (): ContractLineForm => ({ productId: '', description: '', specification: '', unit: 'each', unitPrice: '', discountPercent: '0', taxRate: '0', maxQuantity: '' });
+export const emptyContractLine = (): ContractLineForm => ({ productId: '', description: '', specification: '', unit: '', unitPrice: '', discountPercent: '0', taxRate: '0', maxQuantity: '' });
 
 const MONEY = /^\d{1,12}(\.\d{1,2})?$/;
 const QTY = /^\d{1,11}(\.\d{1,3})?$/;
@@ -56,7 +56,7 @@ export function checkContractHeader(h: ContractHeaderForm): Record<string, strin
 export function checkContractLine(l: ContractLineForm): Record<string, string> {
   const p: Record<string, string> = {};
   if (l.description.trim().length < 2 || l.description.trim().length > 300) p.description = 'Describe the item in 2 to 300 characters.';
-  if (l.unit.trim() === '' || l.unit.trim().length > 20) p.unit = 'Give the unit, like each, kg or box.';
+  if (l.unit.trim() === '' || l.unit.trim().length > 20) p.unit = 'Choose the unit from the list.';
   if (!MONEY.test(l.unitPrice.trim())) p.unitPrice = 'The agreed price is an amount, like 250 or 99.50.';
   const discount = l.discountPercent.trim() === '' ? '0' : l.discountPercent.trim();
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(discount) || Number(discount) > 100) p.discountPercent = 'The discount is a percentage from 0 to 100.';
@@ -105,9 +105,10 @@ export function callOffProblems(input: {
   else if (input.orderDate > input.validTo) out.push(`This contract ended on ${input.validTo}.`);
   if (input.asked.length === 0) out.push('Choose what to order.');
   const seen = new Set<string>();
+  const byId = new Map(input.lines.map((l) => [l.id, l]));
   const priced: { quantity: string; unitPrice: string; discountPercent: string; taxRate: string }[] = [];
   for (const a of input.asked) {
-    const line = input.lines.find((l) => l.id === a.contractLineId);
+    const line = byId.get(a.contractLineId);
     if (line === undefined) {
       out.push('One of the lines is not on the contract.');
       continue;

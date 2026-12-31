@@ -2332,6 +2332,20 @@
       "when": 1798538972250,
       "tag": "0332_vendor_history_goes_with_vendor",
       "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1798541526708,
+      "tag": "0333_contract_line_unit_no_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1798558647454,
+      "tag": "0334_approval_completion_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -86,7 +86,7 @@ export function PoEntry({
           Add a line that is not a stock item
         </button>
         {products === null && failed === null ? (
-          <p role="status" className="text-xs text-fg-muted">
+          <p className="text-xs text-fg-muted" aria-busy="true">
             Loading the catalogue…
           </p>
         ) : null}

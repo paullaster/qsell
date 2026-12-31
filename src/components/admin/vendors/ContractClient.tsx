@@ -5,16 +5,20 @@ import { useRouter } from 'next/navigation';
 import { use, useId, useState } from 'react';
 import {
   approveContractAction,
-  callOffAction,
+  recallContractAction,
   cancelContractAction,
   closeContractAction,
-  saveContractAction,
+  saveContractHeaderAction,
   sendBackContractAction,
   submitContractAction,
   type contractAction,
 } from '@/server/domains/vendors/contract-actions';
 import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { CONTRACT_STATUS, emptyContractLine, type ContractLineForm } from '@/lib/vendor-contract';
+import { CONTRACT_STATUS } from '@/lib/vendor-contract';
+import { useCompanyCurrency } from '@/components/company-currency';
+import { ContractCallOff } from './ContractCallOff';
+import { ApproverStanding } from '@/components/ui/ApproverStanding';
+import { ContractLinesWorkspace } from './ContractLinesWorkspace';
 import type { Choice } from '@/lib/payment-options';
 import { SeparationNote } from '@/components/ui/SeparationNote';
 import { separationState } from '@/lib/separation';
@@ -41,16 +45,15 @@ function View({ data }: { data: Data }) {
   const [title, setTitle] = useState(c?.title ?? '');
   const [vendor, setVendor] = useState<Choice | null>(c === null || found === null ? null : { id: c.vendorId, label: found.vendor });
   const [category, setCategory] = useState<Choice | null>(c === null || found === null ? null : { id: c.categoryId, label: found.category });
-  const [currency, setCurrency] = useState<Choice | null>(c === null ? null : { id: c.currency, label: c.currency });
+  const base = useCompanyCurrency();
+  const startCurrency = c?.currency ?? base;
+  const [currency, setCurrency] = useState<Choice | null>(startCurrency === null ? null : { id: startCurrency, label: startCurrency });
   const [validFrom, setValidFrom] = useState(c?.validFrom ?? data.today);
   const [validTo, setValidTo] = useState(c?.validTo ?? '');
   const [maxValue, setMaxValue] = useState(c?.maxValue ?? '');
   const [terms, setTerms] = useState(c?.terms ?? '');
-  const [rows, setRows] = useState<{ key: number; line: ContractLineForm }[]>((found === null ? [emptyContractLine()] : found.lines.map((l) => ({ productId: l.productId ?? '', description: l.description, specification: l.specification, unit: l.unit, unitPrice: l.unitPrice, discountPercent: l.discountPercent, taxRate: l.taxRate, maxQuantity: l.maxQuantity ?? '' }))).map((line, key) => ({ key, line })));
-  const [nextKey, setNextKey] = useState(rows.length);
   const [text, setText] = useState('');
-  const [take, setTake] = useState<Record<string, string>>({});
-  const [expectedDate, setExpectedDate] = useState('');
+  const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const act = async (call: Promise<Result>, done: string, to?: (data: unknown) => string) => {
@@ -66,10 +69,11 @@ function View({ data }: { data: Data }) {
     if (to !== undefined) router.push(to(res.data));
     else router.refresh();
   };
+  const header = { vendorId: vendor?.id ?? '', categoryId: category?.id ?? '', title, currency: currency?.id ?? '', validFrom, validTo, maxValue, terms };
   const save = async (andSend: boolean) => {
     setBusy(true);
     setNotice(null);
-    const res = await attempt(saveContractAction(c?.id ?? null, { vendorId: vendor?.id ?? '', categoryId: category?.id ?? '', title, currency: currency?.id ?? '', validFrom, validTo, maxValue, terms }, rows.map((x) => x.line)));
+    const res = await attempt(saveContractHeaderAction(c?.id ?? null, header));
     if (!res.ok) {
       setBusy(false);
       setNotice({ kind: 'error', text: res.error });
@@ -77,20 +81,21 @@ function View({ data }: { data: Data }) {
     }
     if (andSend) {
       const sent = await attempt(submitContractAction(res.data.id));
-      if (!sent.ok) setNotice({ kind: 'error', text: sent.error });
+      if (!sent.ok) {
+        setBusy(false);
+        setNotice({ kind: 'error', text: sent.error });
+        return;
+      }
     }
     setBusy(false);
     if (c === null) router.push(`/admin/vendors/contracts/${res.data.id}`);
-    else router.refresh();
-  };
-  const setLine = (i: number, patch: Partial<ContractLineForm>) => setRows((p) => p.map((x, k) => (k === i ? { ...x, line: { ...x.line, ...patch } } : x)));
-  const addLine = () => {
-    setRows((p) => [...p, { key: nextKey, line: emptyContractLine() }]);
-    setNextKey((n) => n + 1);
+    else {
+      setNotice({ kind: 'ok', text: andSend ? 'Sent for approval.' : 'The details are saved.' });
+      router.refresh();
+    }
   };
   const status = c === null ? null : CONTRACT_STATUS[c.status];
   const iWrote = c !== null && c.createdBy === data.me;
-  const asked = found === null ? [] : found.lines.filter((l) => (take[l.id] ?? '').trim() !== '').map((l) => ({ contractLineId: l.id, quantity: take[l.id] ?? '' }));
   return (
     <div className="w-full space-y-5">
       <PageHeader title={c === null ? 'New vendor contract' : `Contract ${c.number ?? '(draft)'}`} intro={<span className="flex flex-wrap items-center gap-2">{status === null ? null : <Chip tone={status.tone}>{status.label}</Chip>}{found === null ? null : <span>{found.vendor} · {c?.validFrom} to {c?.validTo}</span>}</span>} actions={<Link href="/admin/vendors/contracts" className={buttonClass}>All contracts</Link>} />
@@ -107,29 +112,33 @@ function View({ data }: { data: Data }) {
           <Field id={`${uid}-m`} label="Most all orders may come to (optional)" hint="With tax. Leave empty for no ceiling."><input id={`${uid}-m`} inputMode="decimal" value={maxValue} disabled={!editing} onChange={(e) => setMaxValue(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
         </div>
         <Field id={`${uid}-tm`} label="Terms (optional)"><input id={`${uid}-tm`} value={terms} maxLength={4000} disabled={!editing} onChange={(e) => setTerms(e.target.value)} className={fieldClass} autoComplete="off" /></Field>
-        <fieldset className="space-y-2">
-          <legend className="text-xs font-semibold text-fg">What is agreed</legend>
-          {rows.map(({ key, line: l }, i) => (
-            <div key={key} className="grid grid-cols-1 gap-2 rounded-lg border border-line p-2 sm:grid-cols-6">
-              <div className="sm:col-span-2"><Field id={`${uid}-d${String(key)}`} label={`Item ${String(i + 1)}`}><input id={`${uid}-d${String(key)}`} value={l.description} maxLength={300} disabled={!editing} onChange={(e) => setLine(i, { description: e.target.value })} className={fieldClass} autoComplete="off" /></Field></div>
-              <Field id={`${uid}-u${String(key)}`} label={`Unit ${String(i + 1)}`}><input id={`${uid}-u${String(key)}`} value={l.unit} maxLength={20} disabled={!editing} onChange={(e) => setLine(i, { unit: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              <Field id={`${uid}-p${String(key)}`} label={`Agreed price ${String(i + 1)}`}><input id={`${uid}-p${String(key)}`} inputMode="decimal" value={l.unitPrice} disabled={!editing} onChange={(e) => setLine(i, { unitPrice: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              <Field id={`${uid}-x${String(key)}`} label={`Tax % ${String(i + 1)}`}><input id={`${uid}-x${String(key)}`} inputMode="decimal" value={l.taxRate} disabled={!editing} onChange={(e) => setLine(i, { taxRate: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              <Field id={`${uid}-q${String(key)}`} label={`Most to order ${String(i + 1)}`}><input id={`${uid}-q${String(key)}`} inputMode="decimal" value={l.maxQuantity} disabled={!editing} onChange={(e) => setLine(i, { maxQuantity: e.target.value })} className={fieldClass} autoComplete="off" /></Field>
-              {editing && rows.length > 1 ? <button type="button" className={`${buttonClass} sm:col-span-6`} onClick={() => setRows((p) => p.filter((_, k) => k !== i))}>Remove item {i + 1}</button> : null}
-            </div>
-          ))}
-          {editing ? <button type="button" className={buttonClass} onClick={addLine}>Add an item</button> : null}
-        </fieldset>
         {editing ? (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={primaryClass} disabled={busy} onClick={() => void save(true)}>Send for approval</button>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void save(false)}>Save as a draft</button>
+            <button type="button" className={c === null ? primaryClass : buttonClass} disabled={busy} onClick={() => void save(false)}>{c === null ? 'Save and add the items' : 'Save the details'}</button>
           </div>
         ) : null}
       </form>
 
-      {c?.status === 'pending_approval' && data.can.approve ? (
+      {c === null ? null : (
+        <section className={`${cardClass} space-y-3`} aria-label="What is agreed">
+          <h2 className="text-sm font-bold text-fg-strong">What is agreed{found === null || found.lineCount === 0 ? '' : ` · ${found.lineCount.toLocaleString('en')} ${found.lineCount === 1 ? 'item' : 'items'}`}</h2>
+          <ContractLinesWorkspace id={c.id} editable={editing} refreshKey={refresh} currency={c.currency} />
+          {editing ? (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={primaryClass} disabled={busy} onClick={() => void save(true)}>Send for approval</button>
+              <button type="button" className={buttonClass} disabled={busy} onClick={() => setRefresh((n) => n + 1)}>Show the items again</button>
+            </div>
+          ) : null}
+        </section>
+      )}
+
+      {c?.status === 'pending_approval' && data.standing !== null ? (
+        <section className={`${cardClass} space-y-2`} aria-label="Waiting for approval">
+          <ApproverStanding standing={data.standing} canRecall={data.can.create && iWrote} recall={() => recallContractAction(c.id)} />
+        </section>
+      ) : null}
+
+      {c?.status === 'pending_approval' && data.can.approve && data.standing?.state !== 'waiting' ? (
         <section className={`${cardClass} space-y-2`} aria-label="Decide">
           {data.separation === null ? null : <SeparationNote sep={data.separation} did="wrote this contract" verb="approve" />}
           {data.separation !== null && separationState(data.separation) === 'button' ? <button type="button" className={primaryClass} disabled={busy} onClick={() => void act(approveContractAction(c.id), 'Approved. The contract is in force.')}>Approve</button> : null}
@@ -143,24 +152,10 @@ function View({ data }: { data: Data }) {
       ) : null}
 
       {found !== null && c?.status === 'active' ? (
-        <section className={`${cardClass} space-y-3`} aria-label="What has been ordered">
-          <h2 className="text-sm font-bold text-fg-strong">What has been ordered</h2>
-          <p className="text-sm text-fg">Ordered so far: <span className="font-semibold tabular-nums">{found.usedValue} {c.currency}</span>{found.leftValue === null ? '' : ` · left under the ceiling: ${found.leftValue}`}</p>
-          <ul className="divide-y divide-line text-sm" aria-label="Contract lines">
-            {found.lines.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-end justify-between gap-2 py-2">
-                <span className="min-w-0">{l.description}<span className="block text-xs text-fg-muted">Unit <span className="font-semibold text-fg">{l.unit}</span> · {l.unitPrice} each · ordered {String(l.usedQuantity)}{l.remaining === null ? ', no limit' : `, ${String(l.remaining)} left`}</span></span>
-                {data.can.callOff ? <Field id={`${uid}-take-${l.id}`} label={`Order of ${l.description}`}><input id={`${uid}-take-${l.id}`} inputMode="decimal" value={take[l.id] ?? ''} onChange={(e) => setTake((p) => ({ ...p, [l.id]: e.target.value }))} className={`${fieldClass} w-28`} autoComplete="off" /></Field> : null}
-              </li>
-            ))}
-          </ul>
-          {data.can.callOff ? (
-            <div className="flex flex-wrap items-end gap-2">
-              <Field id={`${uid}-ed`} label="Needed by (optional)"><input id={`${uid}-ed`} type="date" value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} className={fieldClass} /></Field>
-              <button type="button" className={primaryClass} disabled={busy || asked.length === 0} onClick={() => void act(callOffAction(c.id, asked, expectedDate, ''), 'The order is written as a draft at the contract’s prices.', (d) => `/admin/vendors/orders/${(d as { id: string }).id}`)}>Order from this contract</button>
-            </div>
-          ) : null}
-        </section>
+        <>
+          <p className="text-sm text-fg">Ordered so far: <span className="font-semibold tabular-nums">{found.usedValue} {c.currency}</span></p>
+          {data.can.callOff ? <ContractCallOff contractId={c.id} currency={c.currency} ceiling={found.leftValue} /> : null}
+        </>
       ) : null}
 
       {c !== null && (c.status === 'active' || c.status === 'draft' || c.status === 'pending_approval') && ((c.status === 'active' && data.can.close) || (c.status !== 'active' && data.can.create && iWrote)) ? (

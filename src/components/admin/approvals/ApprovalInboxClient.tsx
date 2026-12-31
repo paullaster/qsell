@@ -12,7 +12,6 @@ import {
   type InboxItem,
   type RequestDetail,
 } from '@/server/kernel/approvals/actions';
-import { DOCUMENT_KIND_LABELS } from '@/server/kernel/approvals/domain/triggers';
 import { usePagedList } from '@/components/ui/usePagedList';
 import { useDebouncedValue } from '@/components/ui/useDebouncedValue';
 import { attempt, LoadFailed } from '@/components/ui/screen-kit';
@@ -92,8 +91,7 @@ function Inbox({ first, initialCounts }: { first: FirstPage; initialCounts: Coun
   return (
     <div className="w-full space-y-5">
       <PageHeader title="Approvals waiting on you">
-        Each request shows why it needs approval and what has happened so far. Rejecting needs a
-        reason, and the person who asked is told.
+        Documents waiting for your decision, oldest first. Rejecting needs a reason, and the person who asked is told.
       </PageHeader>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -178,15 +176,13 @@ function InboxCard({
   const companyCurrency = useCompanyCurrency() ?? '';
   const panelId = useId();
   return (
-    <article className={cardClass} aria-label={`${item.triggerLabel}, ${item.documentId}`}>
+    <article className={cardClass} aria-label={item.documentTitle ?? item.triggerLabel}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-fg-strong">{item.triggerLabel}</h3>
-          <p className="mt-0.5 font-mono text-xs break-all text-fg-muted">
-            {DOCUMENT_KIND_LABELS[item.documentKind] ?? item.documentKind} · {item.documentId}
-          </p>
-          <p className="mt-2 text-sm text-fg">
-            {money(item.amount, companyCurrency)} · requested by {item.requestedByName} ·{' '}
+          <h3 className="text-sm font-bold text-fg-strong">{item.documentTitle ?? item.triggerLabel}</h3>
+          {item.documentLines.length === 0 ? null : <p className="mt-0.5 text-sm text-fg">{item.documentLines.join(' · ')}</p>}
+          <p className="mt-2 text-sm text-fg-muted">
+            {item.amount === 0 || item.documentLines.some((l) => l.startsWith('Amount')) ? '' : `${money(item.amount, companyCurrency)} · `}asked by {item.requestedByName} ·{' '}
             <When iso={item.waitingSince} />
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -276,17 +272,14 @@ function Review({
     <div className="space-y-5">
       <section aria-labelledby={`${uid}-why`}>
         <h4 id={`${uid}-why`} className="text-xs font-bold tracking-wide text-fg-muted uppercase">
-          Why this needs approval
+          The document
         </h4>
         {has(detail.what) ? (
           <p className="mt-1 rounded-lg border border-line bg-surface-sunken p-3 text-sm font-medium text-fg-strong">
             {detail.what}
           </p>
         ) : null}
-        <p className="mt-1 text-sm text-fg">
-          Workflow “{detail.workflowName}” (version {detail.workflowVersion})
-          {detail.attempt > 1 ? `, attempt ${detail.attempt}` : ''}.
-        </p>
+        {detail.attempt > 1 ? <p className="mt-1 text-sm text-fg-muted">Sent again, attempt {detail.attempt}.</p> : null}
         {detail.facts.length > 0 ? (
           <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
             {detail.facts.map((f) => (
@@ -304,7 +297,7 @@ function Review({
 
       <section aria-labelledby={`${uid}-steps`}>
         <h4 id={`${uid}-steps`} className="text-xs font-bold tracking-wide text-fg-muted uppercase">
-          Approval steps
+          Approval steps · {detail.workflowName}
         </h4>
         <ol className="mt-2 space-y-2">
           {detail.steps.map((s) => (
