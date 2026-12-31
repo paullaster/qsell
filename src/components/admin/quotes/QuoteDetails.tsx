@@ -1,8 +1,8 @@
 'use client';
 
 import { Tell } from '@/components/feedback/Tell';
-import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { RecallPanel } from '@/components/ui/RecallPanel';
+import { lineDisplay, lineFromRow, quantityParts } from '@/lib/unit-rules';
 import { BadgeCheck, Ban, Check, FilePlus2, Mail, Receipt, ShoppingCart, Files, X } from 'lucide-react';
 
 import type { SalesQuote } from '@/server/domains/quotes/service';
