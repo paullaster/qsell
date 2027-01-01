@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type * as ClientModule from '@/server/db/drizzle/client';
 import type * as SchemaModule from '@/server/db/drizzle/schema';
@@ -74,7 +75,7 @@ describe.skipIf(!has(url))('financial statements (database)', () => {
     companyId = company?.id ?? '';
     const origin = { surface: 'test', action: 'run' };
     const ctx = { companyId, actor: { type: 'user' as const, id: 'tester' }, origin };
-    await setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     for (const a of await setup.listAccounts(companyId)) acct[a.no] = a.id;
 
     let n = 0;

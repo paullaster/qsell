@@ -2,6 +2,7 @@ import { testCustomerId } from '../../src/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { FAKE_BANK_PORT } from './constants';
+import { booksStart } from '../../src/server/testing/books-start';
 
 /**
  * Seeds the end-to-end database: the admin, a few products, 47 quote templates (so the
@@ -386,7 +387,7 @@ async function setUpBooks(): Promise<void> {
   if (user === undefined) throw new Error('e2e seed: the admin was not created');
   const ctx = { companyId: company.id, actor: { type: 'user' as const, id: user.id }, origin: { surface: 'e2e', action: 'seed' } };
   await container.reasonCodes.ensureSystemReasons(company.id);
-  if ((await container.finance.setup.getSettings(company.id)) === null) await container.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+  if ((await container.finance.setup.getSettings(company.id)) === null) await container.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
 }
 
 async function seedFinance(): Promise<void> {
@@ -401,7 +402,7 @@ async function seedFinance(): Promise<void> {
   const ctx = { companyId: company.id, actor: { type: 'user' as const, id: user.id }, origin: { surface: 'e2e', action: 'seed' } };
   await container.reasonCodes.ensureSystemReasons(company.id);
   if ((await fin.setup.getSettings(company.id)) === null) {
-    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
   }
   const methods = await fin.paymentMethods.list(company.id);
   if (!methods.some((m) => m.method.code === 'E2ETILL')) {

@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { testCustomerId } from '@/server/testing/order-customer';
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -73,7 +74,7 @@ describe.skipIf(!has(url))('checkout through payment methods (database)', () => 
     companyId = company.id;
     await c.reasonCodes.ensureSystemReasons(companyId);
     ctx = { companyId, actor: { type: 'user', id: 'tester' }, origin: { surface: 'test', action: 'run' } };
-    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' });
+    await fin.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) });
     [branchA, branchB] = await Promise.all(['A', 'B'].map(async (n) => (await db.insert(schema.branches).values({ companyId, code: `CK${run}${n}`, name: `Branch ${n}`, isDefault: false }).returning())[0]));
     providerId = (await fin.paymentProviders.create(ctx, { providerCode: 'mpesa_daraja', displayName: 'M-Pesa Checkout' })).id;
     await fin.paymentProviders.setCredentials(ctx, providerId, { consumerKey: 'K', consumerSecret: 'S', passkey: 'P', shortcode: '174379' });

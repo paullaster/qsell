@@ -10,6 +10,8 @@ import { e2eEnvironment } from './env';
 export default async function globalSetup(_config: FullConfig): Promise<void> {
   const env = { ...process.env, ...e2eEnvironment() };
   execFileSync('pnpm', ['exec', 'drizzle-kit', 'migrate'], { env, stdio: 'inherit' });
+  // Rule 33: what a new installation starts with comes from the seeders, never from a migration.
+  execFileSync('pnpm', ['exec', 'tsx', 'scripts/seed.ts'], { env, stdio: 'inherit' });
   execFileSync('pnpm', ['exec', 'tsx', 'e2e/support/seed.ts'], { env, stdio: 'inherit' });
 
   // The first compile of the sign-in route can take longer than the default 30 seconds.

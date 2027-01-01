@@ -9,6 +9,7 @@ import {
 const good: ProfileForm = {
   legalName: ' Acme Ltd ',
   tradingName: 'Acme',
+  code: ' acme ',
   tagline: '',
   appName: '',
   appShortName: '',
@@ -35,6 +36,18 @@ const errorOf = (over: Partial<ProfileForm>) => {
   const r = profilePayload({ ...good, ...over });
   return r.ok ? '' : r.error;
 };
+
+describe('the company code', () => {
+  it('is tidied to capitals', () => {
+    expect(profilePayload(good)).toMatchObject({ ok: true, payload: { code: 'ACME' } });
+    expect(profilePayload({ ...good, code: 'acme group' })).toMatchObject({ ok: true, payload: { code: 'ACME_GROUP' } });
+  });
+  it('is required, and refuses what a dimension code cannot hold', () => {
+    expect(profilePayload({ ...good, code: '  ' })).toEqual({ ok: false, error: 'Company code is required.' });
+    expect(profilePayload({ ...good, code: 'A'.repeat(21) })).toMatchObject({ ok: false });
+    expect(profilePayload({ ...good, code: 'AC/ME' })).toMatchObject({ ok: false });
+  });
+});
 
 describe('company profile', () => {
   it('tidies a good form: trimmed names, lower-case email, capital PIN and prefix, empty boxes become nothing', () => {

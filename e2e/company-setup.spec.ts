@@ -14,12 +14,13 @@ test.describe('company setup', () => {
     const form = page.getByRole('form', { name: 'Company profile' });
 
     // Every box is tied to its label.
-    for (const label of ['Legal name', 'Trading name', 'KRA PIN', 'Street address', 'City', 'Email', 'Phone (mobile)', 'Website', 'Bank name', 'Account number']) {
+    for (const label of ['Legal name', 'Trading name', 'Company code', 'KRA PIN', 'Street address', 'City', 'Email', 'Phone (mobile)', 'Website', 'Bank name', 'Account number']) {
       await expect(form.getByLabel(label, { exact: true })).toBeVisible();
     }
 
     await form.getByLabel('Legal name', { exact: true }).fill('E2E Trading Ltd');
     await form.getByLabel('Trading name', { exact: true }).fill('E2E Trading');
+    await form.getByLabel('Company code', { exact: true }).fill('e2e trade');
     await form.getByLabel('Street address').fill('1 Test Road');
     await form.getByLabel('City', { exact: true }).fill('Nairobi');
     await form.getByLabel('County / state').fill('Nairobi');
@@ -34,6 +35,10 @@ test.describe('company setup', () => {
     // An earlier error stays until it is closed, so the one asked about is picked out by its words.
     await expect(resultIn(form, 'alert').filter({ hasText: /email/i })).toBeVisible();
     await form.getByLabel('Email', { exact: true }).fill('sales@e2e-trading.test');
+    await form.getByLabel('Company code', { exact: true }).fill('e2e/trade');
+    await form.getByRole('button', { name: 'Save profile' }).click();
+    await expect(resultIn(form, 'alert').filter({ hasText: /company code/i })).toBeVisible();
+    await form.getByLabel('Company code', { exact: true }).fill('e2e trade');
     await form.getByLabel('KRA PIN').fill('12345');
     await form.getByRole('button', { name: 'Save profile' }).click();
     // An earlier error stays until it is closed, so the one asked about is picked out by its words.
@@ -54,6 +59,7 @@ test.describe('company setup', () => {
     // It is kept.
     await open(page, '/admin/company/profile', 'Company profile');
     await expect(page.getByRole('form', { name: 'Company profile' }).getByLabel('Trading name', { exact: true })).toHaveValue('E2E Trading');
+    await expect(page.getByRole('form', { name: 'Company profile' }).getByLabel('Company code', { exact: true })).toHaveValue('E2E_TRADE');
     await expect(page.getByRole('form', { name: 'Company profile' }).getByLabel('Account number')).toHaveValue('0011223344');
 
     // The logo: a real picture is taken, a web page dressed as one is not.

@@ -235,7 +235,7 @@ describe.skipIf(url === '')('approval settings (database)', () => {
         );
       }
 
-      // The inbox: 25 then 2, oldest first, no repeats, and only this approver's.
+      // The inbox: 25 then 2, newest first, no repeats, and only this approver's.
       const first = await c.approvals.inboxPage(approver, {});
       expect(first.rows).toHaveLength(25);
       expect(first.nextCursor).not.toBeNull();
@@ -269,7 +269,67 @@ describe.skipIf(url === '')('approval settings (database)', () => {
       expect((await c.approvals.requestsPage(companyId, sender, { status: 'pending' })).rows).toHaveLength(25);
       expect((await c.approvals.requestsPage(companyId, sender, { status: 'approved' })).rows).toHaveLength(0);
       expect((await c.approvals.requestsPage(companyId, approver, {})).rows).toHaveLength(0);
+
+      // Sorted by amount the whole way through the pages, with the same keyset: no repeats, none missing, in either direction.
+      const walk = async (sort: 'largest' | 'smallest' | 'oldest') => {
+        const out: { amount: string; createdAt: Date; id: string }[] = [];
+        let cursor: string | null = null;
+        do {
+          const page: Awaited<ReturnType<typeof c.approvals.requestsPage>> = await c.approvals.requestsPage(companyId, sender, { sort, cursor });
+          out.push(...page.rows);
+          cursor = page.nextCursor;
+        } while (cursor !== null);
+        return out;
+      };
+      const big = await walk('largest');
+      expect(big).toHaveLength(27);
+      expect(new Set(big.map((r) => r.id)).size).toBe(27);
+      expect(big.map((r) => Number(r.amount))).toEqual([...big.map((r) => Number(r.amount))].sort((a, b) => b - a));
+      const small = await walk('smallest');
+      expect(small.map((r) => Number(r.amount))).toEqual([...big.map((r) => Number(r.amount))].reverse());
+      const old = await walk('oldest');
+      expect(old.map((r) => r.createdAt.getTime())).toEqual([...old.map((r) => r.createdAt.getTime())].sort((a, b) => a - b));
+
+      // The search finds a document by its id or its kind, in the database; the figures follow the same search.
+      expect((await c.approvals.requestsPage(companyId, sender, { query: `${tag}-INB-07`.toLowerCase() })).rows.map((r) => r.documentId)).toEqual([`${tag}-INB-07`]);
+      expect((await c.approvals.requestsPage(companyId, sender, { query: 'sales order' })).rows.length).toBeGreaterThan(0);
+      expect((await c.approvals.requestsPage(companyId, sender, { query: '%' })).rows).toHaveLength(0);
+      expect(await c.approvals.requestsTotals(companyId, sender, {})).toEqual({ all: 27, pending: 27, rejected: 0, approved: 0 });
+      expect(await c.approvals.requestsTotals(companyId, sender, { query: `${tag}-INB-07` })).toEqual({ all: 1, pending: 1, rejected: 0, approved: 0 });
+
+      // What waits on an approver is sorted the same way, newest first unless told otherwise.
+      const waiting = await c.approvals.inboxPage(approver, {});
+      const stamps = waiting.rows.map((r) => r.waitingSince.getTime());
+      expect(stamps).toEqual([...stamps].sort((a, b) => b - a));
+      const dearest = await c.approvals.inboxPage(approver, { sort: 'largest' });
+      expect(dearest.rows.map((r) => Number(r.amount))).toEqual([...dearest.rows.map((r) => Number(r.amount))].sort((a, b) => b - a));
       expect(sent.rows[0]?.openEntries).toHaveLength(1);
+
+      // A withdrawn request is not a request any more: it is in neither the whole list nor any filter.
+      const gone = sent.rows[0];
+      expect(gone).toBeDefined();
+      await db.update(schema.approvalRequests).set({ status: 'canceled' }).where(eq(schema.approvalRequests.id, gone?.id ?? ''));
+      const all = async () => [
+        ...(await c.approvals.requestsPage(companyId, sender, {})).rows,
+        ...(await c.approvals.requestsPage(companyId, sender, { cursor: (await c.approvals.requestsPage(companyId, sender, {})).nextCursor })).rows,
+      ];
+      const after = await all();
+      expect(after).toHaveLength(26);
+      expect(after.map((r) => r.id)).not.toContain(gone?.id);
+
+      // A document is listed once, by its latest request. Send the same document again: the older one drops out; reopen it: it leaves the list.
+      const again = sent.rows[1];
+      expect(again).toBeDefined();
+      await db.update(schema.approvalRequests).set({ status: 'reopened' }).where(eq(schema.approvalRequests.id, again?.id ?? ''));
+      await db.transaction((t) =>
+        c.approvals.submit({ companyId, trigger: 'sales_order.submitted', documentId: again?.documentId ?? '', requestedBy: sender, amount: 9, snapshot: { customer: { id: mine } } }, t),
+      );
+      const resent = await all();
+      expect(resent).toHaveLength(26);
+      expect(resent.filter((r) => r.documentId === again?.documentId)).toHaveLength(1);
+      expect(resent.find((r) => r.documentId === again?.documentId)?.id).not.toBe(again?.id);
+      await db.update(schema.approvalRequests).set({ status: 'reopened' }).where(and(eq(schema.approvalRequests.documentId, again?.documentId ?? ''), eq(schema.approvalRequests.status, 'pending')));
+      expect((await all()).map((r) => r.documentId)).not.toContain(again?.documentId);
     });
   });
 });

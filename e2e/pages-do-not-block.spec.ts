@@ -91,7 +91,7 @@ const screens: [string, string, RegExp, string | RegExp][] = [
     'approvals inbox',
     '/admin/approvals/inbox',
     /Loading your approvals/,
-    'Approvals waiting on you',
+    'Waiting on me',
   ],
   ['my approval requests', '/admin/approvals/requests', /Loading your requests/, 'My requests'],
   ['company profile', '/admin/company/profile', /Loading the company profile/, 'Company profile'],

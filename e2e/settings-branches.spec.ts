@@ -49,6 +49,37 @@ test.describe('branches', () => {
     await noHorizontalScroll(page);
   });
 
+  test('the head office is marked, moves to another branch, and is back where it was', async ({ page }, testInfo) => {
+    const code = `H${testInfo.project.name === 'phone' ? 'P' : 'D'}${String(Date.now()).slice(-6)}`;
+    await open(page, '/admin/settings/branches', 'Branches');
+    const list = page.getByRole('list', { name: 'Branches' });
+    await expect(list.getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
+    // Exactly one branch is the head office, and it offers no button to become it.
+    const current = list.getByRole('listitem').filter({ has: page.getByText('Head office', { exact: true }) });
+    await expect(current).toHaveCount(1);
+    const originalCode = (await current.locator('span.font-mono').first().innerText()).trim();
+    await expect(current.getByRole('button', { name: /as the head office|the head office/ })).toHaveCount(0);
+
+    const form = page.getByRole('form', { name: 'Add branch' });
+    await form.getByLabel('Code').fill(code);
+    await form.getByLabel('Name').fill(`HQ ${code}`);
+    await form.getByRole('button', { name: 'Create branch' }).click();
+    await expect(page.getByText(`HQ ${code} added.`)).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel('Search branches').fill(code);
+    const row = list.getByRole('listitem').filter({ hasText: `HQ ${code}` });
+    await row.getByRole('button', { name: `Make HQ ${code} the head office` }).click();
+    await expect(page.getByText(`HQ ${code} is now the head office.`)).toBeVisible({ timeout: 30_000 });
+    await expect(row.getByText('Head office', { exact: true })).toBeVisible();
+
+    // Put it back where it was.
+    await page.getByLabel('Search branches').fill(originalCode);
+    const back = list.getByRole('listitem').filter({ hasText: originalCode }).first();
+    await back.getByRole('button', { name: /Make .* the head office/ }).click();
+    await expect(page.getByText(/is now the head office\./).first()).toBeVisible({ timeout: 30_000 });
+    await expect(back.getByText('Head office', { exact: true })).toBeVisible();
+    await noHorizontalScroll(page);
+  });
+
   test('a branch is put on the map by typing the place or using the device location, refused when it is not a place, and taken off again', async ({ page, context }, testInfo) => {
     const code = `M${testInfo.project.name === 'phone' ? 'P' : 'D'}${String(Date.now()).slice(-6)}`;
     await context.grantPermissions(['geolocation']);

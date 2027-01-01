@@ -2,6 +2,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { approverGroupMembers, approverGroups, branches, currencies, customers, roles, users, vendors } from '@/server/db/drizzle/schema';
 import { acceptFilters, LookupFilterError, staticSource, tableSource, type LookupSource } from '@/server/domains/lookups/runner';
 import { AUTHORITY_MODES, CONDITION_MATCH, GROUP_QUORUM, ON_OFF, RULE_TYPES, YES_NO, comparisonChoices, scopeId } from '@/lib/approval-forms';
+import { MY_SORTS } from '@/lib/my-requests';
 import { MODULE_LABELS, TRIGGERS, triggerByCode } from './domain/triggers';
 import { ACTIVE_STAFF_ACCOUNT } from '@/server/domains/auth/staff-accounts';
 
@@ -175,7 +176,20 @@ function switchScopes(): { id: string; label: string }[] {
   ]);
 }
 
+/** The orders a person may put their own requests, and what waits on them, in. */
+const sorts = (key: string, permission: 'approvals:request' | 'approvals:act'): LookupSource =>
+  staticSource({
+    key,
+    permission,
+    items: ({ filters }) => {
+      acceptFilters(filters, {});
+      return Object.entries(MY_SORTS).map(([id, label]) => ({ id, label, description: null }));
+    },
+  });
+
 export const APPROVAL_LOOKUP_SOURCES: LookupSource[] = [
+  sorts('my-request-sorts', 'approvals:request'),
+  sorts('approval-inbox-sorts', 'approvals:act'),
   staff,
   groups,
   roleList,

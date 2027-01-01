@@ -93,7 +93,9 @@ describe.skipIf(url === undefined || url === '')('van sales settings (database)'
   });
 
   it('numbers a van day from its own standard series', async () => {
-    const n = await c.numbering.assign('van_day', { companyId, date: '2026-11-24' });
-    expect(n.number).toMatch(/^VDY-26-\d{8}$/);
+    // The series' first line starts on the day the company is made, so number a day that is today.
+    const today = new Date().toISOString().slice(0, 10);
+    const n = await c.numbering.assign('van_day', { companyId, date: today });
+    expect(n.number).toMatch(new RegExp(`^VDY-${today.slice(2, 4)}-\\d{8}$`));
   });
 });

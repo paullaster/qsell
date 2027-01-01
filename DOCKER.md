@@ -13,10 +13,11 @@ docker compose up --build
 Open <http://localhost:3069>. PostgreSQL 18 is available to local database tools
 at `127.0.0.1:5434`.
 
-Run migrations:
+Run migrations, then the seeders (the company, its head office and the Company and Branch dimensions; safe to run again):
 
 ```sh
 docker compose exec app pnpm db:migrate
+docker compose exec app pnpm db:seed
 ```
 
 Run the asynchronous callback worker as well:

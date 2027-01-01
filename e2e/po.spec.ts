@@ -222,15 +222,19 @@ test.describe('an approval workflow', () => {
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await noHorizontalScroll(page);
 
-    await open(page, '/admin/approvals/inbox', 'Approvals waiting on you');
+    await open(page, '/admin/approvals/inbox', 'Waiting on me');
     await page.getByLabel('Search').fill(po.poId ?? '');
-    const card = page.getByRole('list', { name: 'Requests waiting on you' }).getByRole('listitem').first();
-    // The card names the document ("Purchase order to <vendor> for ..."), no longer only the kind of request.
-    await expect(card).toContainText('Purchase order to', { timeout: 60_000 });
-    await card.getByRole('button', { name: 'Review' }).click();
-    await clickUntilVisible(card.getByRole('button', { name: 'Approve', exact: true }), card.getByRole('button', { name: 'Confirm approval' }));
-    await card.getByRole('button', { name: 'Confirm approval' }).click();
-    await expect(page.getByText('No requests match')).toBeVisible({ timeout: 60_000 });
+    const row = page.getByTestId('inbox-row').first();
+    // The row names the document ("Purchase order to <vendor> for ..."), no longer only the kind of request.
+    await expect(row).toContainText('Purchase order to', { timeout: 60_000 });
+    await row.getByRole('button', { name: /^Review:/ }).click();
+    const review = page.getByRole('dialog');
+    // What is being approved is its lines, read from the server, with their unit in a column of their own.
+    await expect(review.getByRole('region', { name: 'What you are approving' })).toBeVisible({ timeout: 60_000 });
+    await expect(review.getByTestId('approval-line').first()).toBeVisible();
+    await clickUntilVisible(review.getByRole('button', { name: 'Approve', exact: true }), review.getByRole('button', { name: 'Confirm approval' }));
+    await review.getByRole('button', { name: 'Confirm approval' }).click();
+    await expect(page.getByText('No request matches that.')).toBeVisible({ timeout: 60_000 });
 
     await page.goto(`/admin/vendors/orders/${po.poId ?? ''}`);
     await expect(page.getByRole('button', { name: 'Send to the vendor' })).toBeVisible({ timeout: 60_000 });

@@ -1,3 +1,4 @@
+import { booksStart } from '@/server/testing/books-start';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, like } from 'drizzle-orm';
@@ -166,7 +167,7 @@ describe.skipIf(!has(url))('rider pay in the books (database)', () => {
     // Finance: a chart of accounts and the standard payment methods (one of them is cash), for the company the tests use.
     const ctx = { companyId, actor: { type: 'user' as const, id: 'tester' }, origin: { surface: 'test', action: 'run' } };
     await c.reasonCodes.ensureSystemReasons(companyId);
-    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: '2026-01-01' }).catch(() => undefined);
+    await c.finance.setup.applyTemplate(ctx, 'kenya', { baseCurrency: 'KES', fiscalYearStart: booksStart(new Date(), 11) }).catch(() => undefined);
     await c.finance.paymentMethods.seedStandard(ctx);
     const methods = await db.select().from(schema.paymentMethods).where(eq(schema.paymentMethods.companyId, companyId));
     cashMethod = methods.find((m) => m.kind === 'cash')?.id ?? '';

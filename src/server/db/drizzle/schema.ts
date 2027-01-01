@@ -103,6 +103,8 @@ export const companySettings = pgTable(
     }),
     legalName: text('legal_name').notNull(),
     tradingName: text('trading_name').notNull(),
+    /** The company's short code. It is the code of the company's value on the Company dimension, and the company changes it in setup. */
+    code: text('code'),
     email: text('email').notNull(),
     phone: text('phone').notNull(),
     tel: text('tel'),
@@ -185,6 +187,8 @@ export const branches = pgTable(
     actsIndependently: boolean('acts_independently').notNull().default(false),
     publicBaseUrl: text('public_base_url'),
     isDefault: boolean('is_default').notNull().default(false),
+    /** The head office. One branch at a time; only a person with `branches:set_hq` moves it. */
+    isHq: boolean('is_hq').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     /** Where the branch is on the map. Delivery works out the nearest branch and its distance from this. Both or neither. */
     latitude: doublePrecision('latitude'),
@@ -199,6 +203,7 @@ export const branches = pgTable(
   (t) => [
     uniqueIndex('branches_company_code_uidx').on(t.companyId, t.code),
     index('branches_company_idx').on(t.companyId),
+    uniqueIndex('branches_one_hq_uidx').on(t.companyId).where(sql`${t.isHq}`),
     check(
       'branches_pin_chk',
       sql`(${t.latitude} IS NULL) = (${t.longitude} IS NULL) AND (${t.latitude} IS NULL OR (${t.latitude} BETWEEN -90 AND 90 AND ${t.longitude} BETWEEN -180 AND 180))`,
@@ -3772,6 +3777,8 @@ export const dimensions = pgTable(
     isDefault: boolean('is_default').notNull().default(false),
     isShortcut: boolean('is_shortcut').notNull().default(false),
     optionString: text('option_string'),
+    /** Made by the system (Company, Branch). It can be renamed but never deleted or given another meaning. */
+    isSystem: boolean('is_system').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     blocked: boolean('blocked').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -3804,6 +3811,11 @@ export const dimensionValues = pgTable(
     linkedBranchId: uuid('linked_branch_id').references(() => branches.id, {
       onDelete: 'set null',
     }),
+    /** On the Company dimension: the company this value stands for. Its name and code follow the company's setup. */
+    linkedCompanyId: uuid('linked_company_id').references(() => companySettings.id, {
+      onDelete: 'cascade',
+    }),
+    isSystem: boolean('is_system').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     blocked: boolean('blocked').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -3815,6 +3827,7 @@ export const dimensionValues = pgTable(
     index('dimension_values_parent_idx').on(t.parentId),
     index('dimension_values_dimension_code_idx').on(t.dimensionCode),
     index('dimension_values_linked_branch_idx').on(t.linkedBranchId),
+    uniqueIndex('dimension_values_linked_company_uidx').on(t.linkedCompanyId).where(sql`${t.linkedCompanyId} IS NOT NULL`),
   ],
 );
 
@@ -12498,6 +12511,8 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     index('purchase_order_lines_po_idx').on(t.poId, t.position),
+    // An approver reads a document's lines largest first, a page at a time, however many there are.
+    index('purchase_order_lines_value_idx').on(t.poId, t.lineTotal.desc(), t.id),
     index('purchase_order_lines_product_idx').on(t.productId),
     check('purchase_order_lines_qty_chk', sql`${t.quantity} > 0 AND ${t.unitPrice} >= 0`),
     check('purchase_order_lines_discount_chk', sql`${t.discountPercent} BETWEEN 0 AND 100`),
@@ -14325,6 +14340,8 @@ export const purchaseRequisitionLines = pgTable(
   },
   (t) => [
     index('purchase_requisition_lines_idx').on(t.requisitionId, t.position),
+    // An approver reads a document's lines largest first, a page at a time, however many there are.
+    index('purchase_requisition_lines_value_idx').on(t.requisitionId, sql`(${t.quantity} * ${t.estimatedUnitPrice}) desc`, t.id),
     check(
       'purchase_requisition_lines_qty_chk',
       sql`${t.quantity} > 0 AND ${t.estimatedUnitPrice} >= 0`,
