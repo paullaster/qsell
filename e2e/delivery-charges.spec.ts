@@ -1,3 +1,4 @@
+import { addBranch, pinBranch } from './support/branches';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resultIn } from './support/messages';
 import { estimatedRoadKm } from '../src/lib/geo';
@@ -20,20 +21,8 @@ async function press(button: Locator): Promise<void> {
 
 /** A branch of our own with a map pin, so what we price touches nothing else. */
 async function makeBranch(page: Page, code: string): Promise<void> {
-  await open(page, '/admin/settings/branches', 'Branches');
-  const add = page.getByRole('form', { name: 'Add branch' });
-  await add.getByLabel('Code').fill(code);
-  await add.getByLabel('Name').fill(`Charge ${code}`);
-  await add.getByRole('button', { name: 'Create branch' }).click();
-  await expect(page.getByText(`Charge ${code} added.`)).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel('Search branches').fill(code);
-  const row = page.getByRole('list', { name: 'Branches' }).getByRole('listitem').filter({ hasText: `Charge ${code}` });
-  await row.getByRole('button', { name: `Set the map pin for Charge ${code}` }).click();
-  const pin = page.getByRole('form', { name: `Map pin for Charge ${code}` });
-  await pin.getByLabel('Latitude').fill(String(BRANCH_PIN.latitude));
-  await pin.getByLabel('Longitude').fill(String(BRANCH_PIN.longitude));
-  await pin.getByRole('button', { name: 'Save pin' }).click();
-  await expect(page.getByText(`Charge ${code} is now on the map.`)).toBeVisible({ timeout: 30_000 });
+  await addBranch(page, code, `Charge ${code}`);
+  await pinBranch(page, code, `Charge ${code}`, BRANCH_PIN);
 }
 
 test.describe('delivery charges', () => {

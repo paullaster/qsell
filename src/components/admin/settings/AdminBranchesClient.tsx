@@ -1,264 +1,147 @@
 'use client';
 
-import { Tell } from '@/components/feedback/Tell';
-import { use, useId, useState } from 'react';
-import { branchesPageAction, clearBranchPinAction, createBranchAction, findBranchPlaceAction, setBranchHqAction, setBranchPinAction, updateBranchAction, type BranchView } from '@/server/domains/branches/actions';
-import { usePagedList } from '@/components/ui/usePagedList';
-import { attempt, buttonClass, Chip, Field, fieldClass, LoadFailed, Message, PageHeader, primaryClass, cardClass, type Notice } from '@/components/ui/screen-kit';
-import { branchPayload, emptyBranchForm, pinFormFor, type BranchForm, type PinForm } from '@/lib/branch-forms';
-import { readGeoPoint } from '@/lib/geo';
-import { FindPlace } from '@/components/admin/delivery/FindPlace';
-import { boxesOf, pinLabelFor } from '@/lib/find-place';
+import Link from 'next/link';
+import { use } from 'react';
+import { useRouter } from 'next/navigation';
+import { Crown, MapPin, Pencil, Star } from 'lucide-react';
+import { useActionFeedback } from '@/components/feedback/useActionFeedback';
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
+import { branchRegisterAction, branchTotalsAction, setBranchHqAction, updateBranchAction, type BranchView } from '@/server/domains/branches/actions';
+import { SimpleRegister, type RegisterView } from '@/components/ui/data-list/SimpleRegister';
+import { RowActions, type RowAction } from '@/components/ui/data-list/RowActions';
+import { Chip, LoadFailed, PageHeader, primaryClass } from '@/components/ui/screen-kit';
+import { BRANCH_SPEC } from '@/lib/branch-register';
 
-type FirstPage = Awaited<ReturnType<typeof branchesPageAction>>;
+const VIEWS: RegisterView[] = [
+  { id: 'all', label: 'All', set: {} },
+  { id: 'open', label: 'Open', set: { state: 'on' } },
+  { id: 'independent', label: 'Acting independently', set: { kind: 'independent' } },
+  { id: 'nopin', label: 'Not on the map', set: { kind: 'nopin' } },
+  { id: 'closed', label: 'Closed', set: { state: 'off' } },
+];
 
-interface Props {
-  firstPage: ReturnType<typeof branchesPageAction>;
-  canManage: Promise<boolean>;
-  /** Whether this person may name the head office. */
-  canSetHq?: Promise<boolean>;
-  /** Inside a dialog that already shows the title. */
-  embedded?: boolean;
-}
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
-export function AdminBranchesClient({ firstPage, canManage, canSetHq, embedded = false }: Props) {
+export function AdminBranchesClient({ firstPage }: { firstPage: ReturnType<typeof branchRegisterAction> }) {
   const first = use(firstPage);
-  const may = use(canManage);
-  const mayHq = canSetHq === undefined ? false : use(canSetHq);
-  return first.ok ? <BranchesView first={first} may={may} mayHq={mayHq} embedded={embedded} /> : <LoadFailed error={first.error} />;
+  return first.ok ? <Register first={first.data} /> : <LoadFailed error={first.error} />;
 }
 
-function BranchesView({ first, may, mayHq, embedded }: { first: FirstPage; may: boolean; mayHq: boolean; embedded: boolean }) {
-  const uid = useId();
-  const [query, setQuery] = useState('');
-  const [form, setForm] = useState<BranchForm>(emptyBranchForm);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+function Register({ first }: { first: Extract<Awaited<ReturnType<typeof branchRegisterAction>>, { ok: true }>['data'] }) {
+  const router = useRouter();
+  const run = useActionFeedback();
+  const feedback = useFeedback();
+  const { can } = first;
 
-  const list = usePagedList<BranchView, { query: string }>({
-    load: (filters, cursor) => branchesPageAction({ query: filters.query, cursor }),
-    filters: { query: query.trim() },
-    initialPage: first,
-  });
-
-  const finish = (ok: boolean, text: string) => {
-    setBusy(false);
-    setNotice({ kind: ok ? 'ok' : 'error', text });
-    if (ok) list.reload();
-  };
-  const create = async (e: React.SyntheticEvent) => {
-    e.preventDefault();
-    const checked = branchPayload(form);
-    if (!checked.ok) {
-      setNotice({ kind: 'error', text: checked.error });
-      return;
+  const actionsFor = (b: BranchView, reload: () => void): RowAction[] => {
+    const list: RowAction[] = [];
+    if (can.manage) list.push({ id: 'edit', label: 'Edit', icon: Pencil, pinned: true, onSelect: () => router.push(`/admin/settings/branches/${b.id}/edit`) });
+    if (can.manage && !b.isDefault && b.isActive) {
+      list.push({
+        id: 'default',
+        label: 'Make the default branch',
+        icon: Star,
+        onSelect: () => void run(() => updateBranchAction(b.id, { isDefault: true }), { success: `${b.name} is now the default.` }).then((r) => r.ok && reload()),
+      });
     }
-    setBusy(true);
-    const res = await attempt(createBranchAction(checked.payload));
-    if (res.ok) setForm(emptyBranchForm());
-    finish(res.ok, res.ok ? `${checked.payload.name} added.` : res.error);
-  };
-  const change = async (b: BranchView, patch: { actsIndependently?: boolean; isDefault?: boolean }, done: string) => {
-    setBusy(true);
-    const res = await attempt(updateBranchAction(b.id, patch));
-    finish(res.ok, res.ok ? done : res.error);
-  };
-
-  const makeHq = async (b: BranchView) => {
-    setBusy(true);
-    const res = await attempt(setBranchHqAction(b.id));
-    finish(res.ok, res.ok ? `${b.name} is now the head office.` : res.error);
-  };
-
-  const setPin = async (b: BranchView, form: PinForm) => {
-    const point = readGeoPoint(form.latitude, form.longitude);
-    if (!point.ok) {
-      setNotice({ kind: 'error', text: point.error });
-      return false;
+    if (can.setHq && !b.isHq && b.isActive) {
+      list.push({
+        id: 'hq',
+        label: 'Make the head office',
+        icon: Crown,
+        onSelect: () =>
+          void feedback.confirm({ title: `Make ${b.name} the head office?`, message: 'The branch that is the head office now stops being it.', confirmLabel: 'Make head office' }).then((yes) => {
+            if (yes) void run(() => setBranchHqAction(b.id), { success: `${b.name} is now the head office.` }).then((r) => r.ok && reload());
+          }),
+      });
     }
-    setBusy(true);
-    const res = await attempt(setBranchPinAction(b.id, { latitude: point.point.latitude, longitude: point.point.longitude, label: form.label }));
-    finish(res.ok, res.ok ? `${b.name} is now on the map.` : res.error);
-    return res.ok;
-  };
-  const clearPin = async (b: BranchView) => {
-    setBusy(true);
-    const res = await attempt(clearBranchPinAction(b.id));
-    finish(res.ok, res.ok ? `${b.name} is no longer on the map.` : res.error);
+    return list;
   };
 
   return (
-    <div className="w-full space-y-5">
-      {embedded ? (
-        <p className="max-w-2xl text-sm text-fg-muted">Each branch can hold its own payment credentials, KRA PIN, and banking details when marked as independent.</p>
-      ) : (
-        <PageHeader title="Branches" intro="Each branch can hold its own payment credentials, KRA PIN, and banking details when marked as independent." />
-      )}
-      <Message notice={notice} />
-
-      <div className="max-w-sm">
-        <label htmlFor={`${uid}-search`} className="sr-only">
-          Search branches
-        </label>
-        <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by code or name" className={fieldClass} autoComplete="off" />
-      </div>
-      {list.phase === 'error' ? (
-        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
-      ) : null}
-      {list.phase === 'loading' ? (
-        <p className="text-sm text-fg-muted" aria-busy="true">
-          Loading…
-        </p>
-      ) : null}
-
-      <ul className="space-y-2" aria-label="Branches">
-        {list.rows.map((b) => (
-          <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-raised p-3 sm:p-4">
-            <p className="min-w-0 text-sm font-semibold text-fg-strong">
-              <span className="font-mono font-normal text-fg">{b.code}</span> · {b.name} {b.isHq ? <Chip tone="sky">Head office</Chip> : null} {b.isDefault ? <Chip tone="amber">Default</Chip> : null} {b.isActive ? null : <Chip tone="gray">Closed</Chip>}
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex min-h-10 items-center gap-2 text-xs text-fg">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 rounded border-line-strong"
-                  checked={b.actsIndependently}
-                  disabled={!may || busy}
-                  onChange={(e) => void change(b, { actsIndependently: e.target.checked }, `${b.name} updated.`)}
-                  aria-label={`${b.name} acts independently`}
-                />
-                Independent
-              </label>
-              {mayHq && !b.isHq && b.isActive ? (
-                <button type="button" className={buttonClass} disabled={busy} onClick={() => void makeHq(b)} aria-label={`Make ${b.name} the head office`}>
-                  Make head office
-                </button>
+    <SimpleRegister<BranchView, Extract<Awaited<ReturnType<typeof branchTotalsAction>>, { ok: true }>['data']>
+      label="Branches"
+      spec={BRANCH_SPEC}
+      sources="branch"
+      first={first}
+      load={(input) => branchRegisterAction(input)}
+      loadTotals={(f) => branchTotalsAction(f)}
+      views={VIEWS}
+      searchPlaceholder="Code or name"
+      empty={{ none: 'There are no branches yet.', narrowed: 'No branch matches that.' }}
+      href={can.manage ? (b) => `/admin/settings/branches/${b.id}/edit` : () => null}
+      exportBase={can.export ? '/api/admin/settings/branches/export' : undefined}
+      header={(downloads) => (
+        <PageHeader
+          title="Branches"
+          intro="A branch can hold its own payment credentials, KRA PIN and bank details when it acts independently."
+          actions={
+            <>
+              {downloads}
+              {can.manage ? (
+                <Link href="/admin/settings/branches/new" className={primaryClass}>
+                  New branch
+                </Link>
               ) : null}
-              {may && !b.isDefault ? (
-                <button type="button" className={buttonClass} disabled={busy} onClick={() => void change(b, { isDefault: true }, `${b.name} is now the default.`)} aria-label={`Make ${b.name} the default`}>
-                  Make default
-                </button>
-              ) : null}
-            </div>
-            <BranchPin branch={b} may={may} busy={busy} onSave={setPin} onClear={clearPin} />
-          </li>
-        ))}
-      </ul>
-      {list.phase === 'idle' && list.rows.length === 0 ? <p className="text-sm text-fg-muted">{query.trim() === '' ? 'No branches yet.' : `No branches match “${query.trim()}”.`}</p> : null}
-      {list.cursor === null ? null : (
-        <button type="button" className={buttonClass} onClick={list.loadMore} disabled={list.phase === 'more'}>
-          {list.phase === 'more' ? 'Loading…' : 'Show more branches'}
-        </button>
+            </>
+          }
+        />
       )}
-
-      {may ? (
-        <form onSubmit={(e) => void create(e)} className={`${cardClass} space-y-3`} aria-label="Add branch">
-          <h3 className="text-sm font-bold text-fg-strong">Add branch</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field id={`${uid}-code`} label="Code">
-              <input id={`${uid}-code`} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. NBO" className={`${fieldClass} font-mono uppercase`} required />
-            </Field>
-            <Field id={`${uid}-name`} label="Name">
-              <input id={`${uid}-name`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Nairobi Branch" className={fieldClass} required />
-            </Field>
-          </div>
-          <label className="flex min-h-10 items-center gap-2 text-xs text-fg">
-            <input type="checkbox" checked={form.actsIndependently} onChange={(e) => setForm({ ...form, actsIndependently: e.target.checked })} className="h-5 w-5 rounded border-line-strong" />
-            Acts as independent unit (own KRA / paybill / bank)
-          </label>
-          <button type="submit" disabled={busy} className={primaryClass}>
-            {busy ? 'Creating…' : 'Create branch'}
-          </button>
-        </form>
-      ) : null}
-    </div>
-  );
-}
-
-/** Where a branch is. Delivery works out the nearest branch, and how far it is from the customer, from this pin. */
-function BranchPin({ branch, may, busy, onSave, onClear }: { branch: BranchView; may: boolean; busy: boolean; onSave: (b: BranchView, form: PinForm) => Promise<boolean>; onClear: (b: BranchView) => Promise<void> }) {
-  const uid = useId();
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<PinForm>(() => pinFormFor(branch.pin));
-  const [locating, setLocating] = useState<string | null>(null);
-
-  const useMyLocation = () => {
-    if (!('geolocation' in navigator)) {
-      setLocating('This device cannot share its location. Type the latitude and longitude instead.');
-      return;
-    }
-    setLocating('Finding your location…');
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setForm((f) => ({ ...f, latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }));
-        setLocating(`Found it, accurate to about ${String(Math.round(position.coords.accuracy))} metres. Check it, then save.`);
-      },
-      () => setLocating('Could not get your location. Allow location for this site, or type the latitude and longitude.'),
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
-    );
-  };
-
-  return (
-    <div className="w-full space-y-2 border-t border-line pt-2 text-xs text-fg">
-      <div className="flex flex-wrap items-center gap-2">
-        {branch.pin === null ? (
-          <Chip tone="amber">No pin yet</Chip>
-        ) : (
-          <span>
-            On the map at <span className="font-mono">{branch.pin.latitude.toFixed(5)}, {branch.pin.longitude.toFixed(5)}</span>
-            {branch.pin.label === null ? '' : ` (${branch.pin.label})`}
-          </span>
-        )}
-        {may ? (
-          <button type="button" className={buttonClass} aria-expanded={open} aria-controls={`${uid}-pin`} onClick={() => setOpen((o) => !o)} aria-label={`${branch.pin === null ? 'Set' : 'Change'} the map pin for ${branch.name}`}>
-            {branch.pin === null ? 'Set pin' : 'Change pin'}
-          </button>
-        ) : null}
-      </div>
-      {branch.pin === null ? <p className="text-fg-muted">Without a pin this branch is left out when the nearest branch is chosen for a delivery.</p> : null}
-      {open ? (
-        <form
-          id={`${uid}-pin`}
-          aria-label={`Map pin for ${branch.name}`}
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void onSave(branch, form).then((ok) => {
-              if (ok) setOpen(false);
-            });
-          }}
-        >
-          <FindPlace
-            search={findBranchPlaceAction}
-            onPick={(p) => setForm((f) => ({ ...f, ...boxesOf(p.point), label: pinLabelFor(f.label, p.label) }))}
-          />
-          <Field id={`${uid}-lat`} label="Latitude">
-            <input id={`${uid}-lat`} inputMode="decimal" value={form.latitude} onChange={(e) => setForm({ ...form, latitude: e.target.value })} placeholder="-1.286389" className={`${fieldClass} font-mono`} autoComplete="off" required />
-          </Field>
-          <Field id={`${uid}-lng`} label="Longitude">
-            <input id={`${uid}-lng`} inputMode="decimal" value={form.longitude} onChange={(e) => setForm({ ...form, longitude: e.target.value })} placeholder="36.817223" className={`${fieldClass} font-mono`} autoComplete="off" required />
-          </Field>
-          <Field id={`${uid}-label`} label="What to call the place (optional)">
-            <input id={`${uid}-label`} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="e.g. Shop front on Moi Avenue" maxLength={120} className={fieldClass} />
-          </Field>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
-            <button type="button" className={buttonClass} onClick={useMyLocation}>
-              Use my current location
-            </button>
-            <button type="submit" disabled={busy} className={primaryClass}>
-              {busy ? 'Saving…' : 'Save pin'}
-            </button>
-            {branch.pin === null ? null : (
-              <button type="button" className={buttonClass} disabled={busy} onClick={() => void onClear(branch).then(() => setOpen(false))}>
-                Remove pin
-              </button>
-            )}
-          </div>
-          {locating === null ? null : (
-            <Tell kind="info" title={locating} />
-          )}
-        </form>
-      ) : null}
-    </div>
+      tiles={(t, show) => [
+        { key: 'count', title: 'Branches', body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.count)}</span> },
+        { key: 'open', title: 'Open', pressLabel: 'Show the open branches', onPress: () => show('open'), body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.open)}</span> },
+        { key: 'independent', title: 'Acting independently', pressLabel: 'Show the branches acting independently', onPress: () => show('independent'), body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.independent)}</span> },
+        {
+          key: 'nopin',
+          title: 'Not on the map',
+          pressLabel: 'Show the branches with no map pin',
+          onPress: () => show('nopin'),
+          ...(t !== null && t.withoutPin > 0 ? { tone: 'warn' as const } : {}),
+          body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.withoutPin)}</span>,
+        },
+      ]}
+      columns={({ reload }) => [
+        {
+          id: 'branch',
+          header: 'Branch',
+          width: 'w-[30%]',
+          card: 'title',
+          sort: { asc: 'name', desc: 'newest' },
+          cell: (b) => (
+            <>
+              <span className="block font-semibold text-fg-strong">{b.name}</span>
+              <span className="block font-mono text-xs font-normal text-fg-muted">{b.code}</span>
+            </>
+          ),
+        },
+        {
+          id: 'state',
+          header: 'Status',
+          width: 'w-[26%]',
+          card: 'status',
+          cell: (b) => (
+            <span className="flex flex-wrap gap-1">
+              {b.isHq ? <Chip tone="sky">Head office</Chip> : null}
+              {b.isDefault ? <Chip tone="amber">Default</Chip> : null}
+              {b.isActive ? <Chip tone="green">Open</Chip> : <Chip tone="gray">Closed</Chip>}
+            </span>
+          ),
+        },
+        { id: 'independent', header: 'Acts independently', width: 'w-[14%]', cell: (b) => (b.actsIndependently ? 'Yes' : '') },
+        {
+          id: 'place',
+          header: 'On the map',
+          width: 'w-[18%]',
+          cell: (b) =>
+            b.pin === null ? null : (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="size-4 text-fg-muted" aria-hidden />
+                {b.pin.label ?? `${b.pin.latitude.toFixed(4)}, ${b.pin.longitude.toFixed(4)}`}
+              </span>
+            ),
+        },
+        { id: 'actions', header: '', width: 'w-[12%]', align: 'right', card: 'end', cell: (b) => <RowActions subject={b.name} actions={actionsFor(b, reload)} /> },
+      ]}
+    />
   );
 }

@@ -7,8 +7,8 @@ import type * as mod_server_db_drizzle_client from '@/server/db/drizzle/client';
 import type * as mod_server_db_drizzle_schema from '@/server/db/drizzle/schema';
 import type * as BranchActions from './actions';
 
-const { requirePermission } = vi.hoisted(() => ({ requirePermission: vi.fn() }));
-vi.mock('@/server/domains/access-control/guard', async (original) => ({ ...(await original<Record<string, unknown>>()), requirePermission }));
+const { requirePermission, canPermission } = vi.hoisted(() => ({ requirePermission: vi.fn(), canPermission: vi.fn() }));
+vi.mock('@/server/domains/access-control/guard', async (original) => ({ ...(await original<Record<string, unknown>>()), requirePermission, canPermission }));
 vi.mock('@/server/domains/finance/action-runner', () => ({ injectedDelay: () => Promise.resolve() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
@@ -41,6 +41,7 @@ describe.skipIf(!has(url))('branch map pins (database)', () => {
   });
   beforeEach(() => {
     requirePermission.mockReset().mockResolvedValue('user-1');
+    canPermission.mockReset().mockResolvedValue(true);
   });
 
   describe('the database', () => {
@@ -123,7 +124,7 @@ describe.skipIf(!has(url))('branch map pins (database)', () => {
       const id = await branch();
       const ours = await c.companySettings.ensureSeeded();
       const spy = vi.spyOn(c.companySettings, 'ensureSeeded').mockResolvedValue(ours);
-      const page = await actions.branchesPageAction({ query: (await row(id))?.code ?? '' }).finally(() => spy.mockRestore());
+      const page = await actions.branchRegisterAction({ query: (await row(id))?.code ?? '' }).finally(() => spy.mockRestore());
       expect(page).toMatchObject({ ok: true, data: { rows: [{ id, pin: null }] } });
     });
   });

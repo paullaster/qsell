@@ -1,3 +1,4 @@
+import { addBranch } from './support/branches';
 import { expect, test } from '@playwright/test';
 import { noHorizontalScroll, noInnerHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -5,12 +6,7 @@ test.describe('delivery methods', () => {
   test('a branch offers a method with a preparation time, keeps it after a reload, and turns it off again', async ({ page }, testInfo) => {
     const code = `D${testInfo.project.name === 'phone' ? 'P' : 'D'}${String(Date.now()).slice(-6)}`;
     // Add a branch of our own to work on, so nothing else is disturbed.
-    await open(page, '/admin/settings/branches', 'Branches');
-    const add = page.getByRole('form', { name: 'Add branch' });
-    await add.getByLabel('Code').fill(code);
-    await add.getByLabel('Name').fill(`Deliver ${code}`);
-    await add.getByRole('button', { name: 'Create branch' }).click();
-    await expect(page.getByText(`Deliver ${code} added.`)).toBeVisible({ timeout: 30_000 });
+    await addBranch(page, code, `Deliver ${code}`);
 
     await open(page, '/admin/delivery/methods', 'Delivery methods');
     await noNativeSelect(page);

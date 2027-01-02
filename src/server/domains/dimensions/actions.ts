@@ -5,7 +5,11 @@ import { runSetting, SettingsError } from '@/server/domains/settings/action-runn
 import { DIMENSION_OPTION_STRING_LABELS, isDimensionOptionString } from './option-strings';
 import { DimensionWriteService } from './write-service';
 import { dimensionNotFound } from './errors';
-import type { PageInput } from '@/server/domains/settings/paging';
+import { drizzleDb } from '@/server/db/drizzle/client';
+import { canPermission } from '@/server/domains/access-control/guard';
+import { DIMENSION_SPEC, VALUE_SPEC } from '@/lib/dimension-register';
+import { readRegisterFilter } from '@/lib/list-register';
+import { dimensionTotals, listDimensions, listValues, valueTotals } from './register';
 import type { DimensionRow, DimensionValueRow } from '@/server/db/drizzle/schema';
 
 const ROOT = '/admin/settings/dimensions';
@@ -28,6 +32,8 @@ export interface DimensionView {
   isShortcut: boolean;
   optionString: string | null;
   optionLabel: string | null;
+  isActive: boolean;
+  blocked: boolean;
 }
 
 export interface DimensionValueView {
@@ -41,6 +47,9 @@ export interface DimensionValueView {
   isActive: boolean;
   blocked: boolean;
 }
+
+/** The cursor a request carries, when it is a string. */
+const cursorOf = (input: unknown): string | null => (typeof input === 'object' && input !== null && typeof (input as { cursor?: unknown }).cursor === 'string' ? (input as { cursor: string }).cursor : null);
 
 const optionLabel = (value: string | null): string | null => (value !== null && isDimensionOptionString(value) ? DIMENSION_OPTION_STRING_LABELS[value] : value);
 
@@ -57,6 +66,8 @@ const toView = (row: DimensionRow, parentCode: string | null): DimensionView => 
   isShortcut: row.isShortcut,
   optionString: row.optionString,
   optionLabel: optionLabel(row.optionString),
+  isActive: row.isActive,
+  blocked: row.blocked,
 });
 
 const toValueView = (row: DimensionValueRow, parentLabel: string | null): DimensionValueView => ({
@@ -85,14 +96,20 @@ async function ownValue(companyId: string, id: string): Promise<DimensionValueRo
   return row;
 }
 
-/** One page of dimensions in code order, each with its parent's code. */
-export async function dimensionsPageAction(input: PageInput) {
+/** One page of the register of dimensions: what the request asks for (read again here, never trusted), each with its parent's code. */
+export async function dimensionRegisterAction(input: unknown) {
   return runSetting('settings:read', async ({ companyId }) => {
     const repo = getContainer().dimensions;
-    const page = await repo.pageByCompany(companyId, input);
+    const page = await listDimensions(drizzleDb, companyId, readRegisterFilter(input, DIMENSION_SPEC), cursorOf(input));
     const codes = await repo.codesOf([...new Set(page.rows.flatMap((r) => (r.parentId === null ? [] : [r.parentId])))]);
-    return { rows: page.rows.map((r) => toView(r, r.parentId === null ? null : (codes[r.parentId] ?? null))), nextCursor: page.nextCursor };
+    const [manage, exporting] = await Promise.all([canPermission('dimensions:manage'), canPermission('reports:export')]);
+    return { rows: page.rows.map((r) => toView(r, r.parentId === null ? null : (codes[r.parentId] ?? null))), nextCursor: page.nextCursor, can: { manage, export: exporting } };
   });
+}
+
+/** The figures over every dimension the request matches. */
+export async function dimensionTotalsAction(input: unknown) {
+  return runSetting('settings:read', ({ companyId }) => dimensionTotals(drizzleDb, companyId, readRegisterFilter(input, DIMENSION_SPEC)));
 }
 
 export async function getDimensionAction(id: string) {
@@ -103,14 +120,31 @@ export async function getDimensionAction(id: string) {
   });
 }
 
-/** One page of a dimension's values in code order, each with its parent value's words. */
-export async function dimensionValuesPageAction(dimensionId: string, input: PageInput) {
+/** One page of a dimension's values: what the request asks for, each with its parent value's words. */
+export async function valueRegisterAction(dimensionId: string, input: unknown) {
   return runSetting('settings:read', async ({ companyId }) => {
     await ownDimension(companyId, dimensionId);
     const repo = getContainer().dimensions;
-    const page = await repo.pageValues(dimensionId, input);
+    const page = await listValues(drizzleDb, dimensionId, readRegisterFilter(input, VALUE_SPEC), cursorOf(input));
     const labels = await repo.valueLabels([...new Set(page.rows.flatMap((r) => (r.parentId === null ? [] : [r.parentId])))]);
-    return { rows: page.rows.map((r) => toValueView(r, r.parentId === null ? null : (labels[r.parentId] ?? null))), nextCursor: page.nextCursor };
+    const [manage, exporting] = await Promise.all([canPermission('dimensions:manage'), canPermission('reports:export')]);
+    return { rows: page.rows.map((r) => toValueView(r, r.parentId === null ? null : (labels[r.parentId] ?? null))), nextCursor: page.nextCursor, can: { manage, export: exporting } };
+  });
+}
+
+export async function valueTotalsAction(dimensionId: string, input: unknown) {
+  return runSetting('settings:read', async ({ companyId }) => {
+    await ownDimension(companyId, dimensionId);
+    return await valueTotals(drizzleDb, dimensionId, readRegisterFilter(input, VALUE_SPEC));
+  });
+}
+
+/** One value, for its edit window. */
+export async function getDimensionValueAction(id: string) {
+  return runSetting('settings:read', async ({ companyId }) => {
+    const row = await ownValue(companyId, id);
+    const labels = await getContainer().dimensions.valueLabels(row.parentId === null ? [] : [row.parentId]);
+    return toValueView(row, row.parentId === null ? null : (labels[row.parentId] ?? null));
   });
 }
 
