@@ -15220,11 +15220,13 @@ export const crmConsents = pgTable(
 /**
  * Everything that happens to a CRM record or a customer's relationship, in the order it happened (server time, then the sequence). It is only
  * added to. A lead has no customer yet, so `customer_id` may be empty until it is converted; the subject is always named.
+ * Range-partitioned by month of `occurred_at` (declared in the migration SQL, which drizzle cannot express), so a company with billions of
+ * events keeps small, droppable, archivable pieces; the sequence is its own and the key carries the month, as `gl_entries` does.
  */
 export const crmTimelineEvents = pgTable(
   'crm_timeline_events',
   {
-    seq: bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    seq: bigint('seq', { mode: 'number' }).notNull().default(sql`nextval('crm_timeline_events_seq_seq')`),
     companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
     customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
     subjectType: text('subject_type').notNull(),
@@ -15238,6 +15240,7 @@ export const crmTimelineEvents = pgTable(
     occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    primaryKey({ columns: [t.seq, t.occurredAt] }),
     index('crm_timeline_subject_idx').on(t.companyId, t.subjectType, t.subjectId, t.seq.desc()),
     index('crm_timeline_customer_idx').on(t.companyId, t.customerId, t.seq.desc()),
     check('crm_timeline_summary_chk', sql`length(btrim(${t.summary})) > 0`),

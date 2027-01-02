@@ -499,6 +499,13 @@ export const financeEnsurePartitions = async (_payload: unknown, helpers: JobHel
   if (created > 0) helpers.logger.info(`Finance: created ${created} ledger partitions`);
 };
 
+/** Worker cron task: the monthly pieces of every partitioned table are made well ahead of the month they hold. */
+export const kernelEnsurePartitions = async (_payload: unknown, helpers: JobHelpers) => {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const { ensureAllPartitions } = await import('@/server/kernel/partitions/service');
+  for (const r of await ensureAllPartitions(drizzleDb)) if (r.created > 0) helpers.logger.info(`Partitions: made ${String(r.created)} for ${r.table}`);
+};
+
 /** Worker cron task: every stored shortcut figure must still agree with the record it summarises. */
 export const financeIntegrityCheck = async (_payload: unknown, helpers: JobHelpers) => {
   const container = getContainer();
@@ -671,6 +678,7 @@ export const tasks = {
   'currency-sync-rates': currencySyncRates,
   'expire-gift-cards': expireGiftCards,
   'finance-ensure-partitions': financeEnsurePartitions,
+  'kernel-ensure-partitions': kernelEnsurePartitions,
   'finance-integrity-check': financeIntegrityCheck,
   'reseal-provider-credentials': resealProviderCredentials,
   'provider-verify-attempt': providerVerifyAttempt,

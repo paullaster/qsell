@@ -63,6 +63,7 @@ export async function startWorker(): Promise<void> {
       '* * * * * courier-sync',
       '* * * * * finance-post-inventory',
       '7 3 * * * finance-ensure-partitions',
+      '13 3 * * * kernel-ensure-partitions',
       '12 4 * * * wallet-expiry',
       '20 * * * * fx-reverse-revaluations',
       '40 * * * * currency-sync-rates',

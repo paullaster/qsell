@@ -278,6 +278,8 @@ These are design targets and are stated so they can be tested, not promises made
 | P4-6 | Archive tier and restore; retention settings |
 | P4-7 | Load and volume tests at stated sizes, results recorded here; capacity document; the one-trillion amount test |
 
+
+**As built, P4-0 (2027-01-03).** Migration 0337 makes `kernel_ensure_month_partitions(table, from, to)` (safe to repeat, refuses a table that is not partitioned, skips a month a wider piece already holds) and cuts `crm_timeline_events` by month of `occurred_at`. No row is copied and nothing is locked for long: the existing table becomes the piece `crm_timeline_events_legacy` holding everything up to the end of the month of the migration, each later month has a piece of its own (24 made ahead), and a catch-all piece takes anything outside them. The sequence and the key (`seq`, `occurred_at`) follow `gl_entries`; the append-only trigger is on the parent and so on every piece. The daily worker job `kernel-ensure-partitions` keeps the months ahead for every table in `MONTHLY_TABLES` (`src/server/kernel/partitions/service.ts`); a table is added there when it is partitioned. Proved on an empty database and on one already holding 40 events spread over 40 months (all kept, numbering continued at 41, a change refused); tests in `src/server/kernel/partitions/partitions.integration.test.ts`. Not yet done: detaching and archiving old pieces (P4-6) and the same cut for messages and activities, which are made partitioned when P4-1 and P5 add them or when their own slices touch them.
 ---
 
 ## 8. Order of work
