@@ -77,8 +77,8 @@ export {
 } from '@/server/domains/payments/actions';
 
 export {
-  dimensionsPageAction,
-  dimensionValuesPageAction,
+  dimensionRegisterAction,
+  valueRegisterAction,
   listDimensionFieldContractAction,
   createDimensionAction,
   updateDimensionAction,

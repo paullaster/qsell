@@ -1,25 +1,13 @@
 import { notFound } from 'next/navigation';
+import { canPermission } from '@/server/domains/access-control/guard';
 import { getDimensionAction } from '@/server/domains/dimensions/actions';
-import { DimensionValueCreateModal } from '@/components/admin/DimensionValueCreateModal';
+import { DimensionValueFormModal } from '@/components/admin/settings/DimensionValueFormModal';
 
-export default async function DimensionValueCreatePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ field?: string }>;
-}) {
+export default async function DimensionValueCreatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ field?: string }> }) {
   const { id } = await params;
   const { field } = await searchParams;
+  if (!(await canPermission('dimensions:manage'))) notFound();
   const result = await getDimensionAction(id);
   if (!result.ok) notFound();
-  const dimension = result.data;
-  return (
-    <DimensionValueCreateModal
-      presentation="page"
-      dimensionId={dimension.id}
-      dimensionCode={dimension.code}
-      fieldName={field ?? ''}
-    />
-  );
+  return <DimensionValueFormModal presentation="page" dimension={result.data} fieldName={field ?? ''} />;
 }

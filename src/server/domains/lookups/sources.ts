@@ -33,6 +33,9 @@ import { CUSTOMER_LOOKUP_SOURCES } from '@/server/domains/customers/lookup-sourc
 import { KRA_LOOKUP_SOURCES } from '@/server/domains/kra/lookup-sources';
 import { APPROVAL_LOOKUP_SOURCES } from '@/server/kernel/approvals/lookup-sources';
 import { REASON_LOOKUP_SOURCES } from '@/server/kernel/reason-codes/lookup-sources';
+import { registerSources } from '@/server/domains/settings/register-sources';
+import { BRANCH_SPEC } from '@/lib/branch-register';
+import { DIMENSION_SPEC, VALUE_SPEC } from '@/lib/dimension-register';
 import { DIMENSION_LOOKUP_SOURCES } from '@/server/domains/dimensions/lookup-sources';
 import { UNIT_LOOKUP_SOURCES } from '@/server/domains/units/lookup-sources';
 import { STOCK_LOOKUP_SOURCES } from '@/server/domains/stock/lookup-sources';
@@ -366,6 +369,9 @@ const SOURCES: ReadonlyMap<string, LookupSource> = registry(
     ...VENDOR_LOOKUP_SOURCES,
     ...PLACE_LOOKUP_SOURCES,
     ...DIMENSION_LOOKUP_SOURCES,
+    ...registerSources('branch', 'branches:read', BRANCH_SPEC),
+    ...registerSources('dimension-register', 'settings:read', DIMENSION_SPEC),
+    ...registerSources('dimension-value', 'settings:read', VALUE_SPEC),
     ...UNIT_LOOKUP_SOURCES,
     ...STOCK_LOOKUP_SOURCES,
     ...DELIVERY_LOOKUP_SOURCES,

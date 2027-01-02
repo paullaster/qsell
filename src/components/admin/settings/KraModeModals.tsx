@@ -4,12 +4,9 @@ import { LiveRegion } from '@/components/feedback/LiveRegion';
 import { Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import type { kraBranchesPageAction, kraCompanyAction } from '@/server/domains/kra/actions';
-import type { branchesPageAction } from '@/server/domains/branches/actions';
 import { RouteModal } from '@/components/admin/RouteModal';
-import { AdminBranchesClient } from './AdminBranchesClient';
 import { KraBranchModesClient, KraCompanyModeClient } from './KraModeClients';
 
-const ITEMS_PATH = '/admin/settings/tax-compliance/kra-tims-etims/items';
 
 /*
  * Intercepted versions of the Company Mode and Branch Modes screens, opened from the eTIMS
@@ -41,22 +38,7 @@ export function BranchModesModal({ companyPromise, firstPage }: { companyPromise
     // Stays open after a save: there can be several branches to configure.
     <RouteModal title="Branch modes" onClose={() => router.back()}>
       <Suspense fallback={loading('the branch modes')}>
-        <KraBranchModesClient embedded companyPromise={companyPromise} firstPage={firstPage} branchesHref={`${ITEMS_PATH}/branch-modes/branches`} />
-      </Suspense>
-    </RouteModal>
-  );
-}
-
-/**
- * The Branches screen as a dialog, opened from the Branch Modes dialog. Closing it goes back
- * to the Branch Modes dialog, whose data is refreshed by the branch actions' revalidation.
- */
-export function BranchesModal({ firstPage, canManage }: { firstPage: ReturnType<typeof branchesPageAction>; canManage: Promise<boolean> }) {
-  const router = useRouter();
-  return (
-    <RouteModal title="Branches" onClose={() => router.back()}>
-      <Suspense fallback={loading('branches')}>
-        <AdminBranchesClient firstPage={firstPage} canManage={canManage} embedded />
+        <KraBranchModesClient embedded companyPromise={companyPromise} firstPage={firstPage} />
       </Suspense>
     </RouteModal>
   );

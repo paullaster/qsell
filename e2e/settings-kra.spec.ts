@@ -1,4 +1,6 @@
+import { addBranch, editBranch, findBranch } from './support/branches';
 import { expect, test } from '@playwright/test';
+import { saidIn } from './support/messages';
 import { pick } from './support/quotes';
 import { clickUntilVisible, noHorizontalScroll, noNativeSelect, open } from './support/page';
 
@@ -23,17 +25,12 @@ test.describe('KRA and tax settings', () => {
 
   test('branch modes: an independent branch gets its own form, with "follow the company" choices', async ({ page }, testInfo) => {
     const code = `K${testInfo.project.name === 'phone' ? 'P' : 'D'}${String(Date.now()).slice(-6)}`;
-    await open(page, '/admin/settings/branches', 'Branches');
-    const add = page.getByRole('form', { name: 'Add branch' });
-    await expect(add).toBeVisible({ timeout: 30_000 });
-    await add.getByLabel('Code').fill(code);
-    await add.getByLabel('Name').fill(`E2E ${code}`);
-    await add.getByRole('button', { name: 'Create branch' }).click();
-    await expect(page.getByText(`E2E ${code} added.`)).toBeVisible({ timeout: 30_000 });
-    await page.getByLabel('Search branches').fill(code);
-    const row = page.getByRole('list', { name: 'Branches' }).getByRole('listitem').filter({ hasText: `E2E ${code}` });
-    await row.getByLabel(`E2E ${code} acts independently`).click();
-    await expect(page.getByText(`E2E ${code} updated.`)).toBeVisible({ timeout: 30_000 });
+    await addBranch(page, code, `E2E ${code}`);
+    const row = await findBranch(page, code, `E2E ${code}`);
+    const edit = await editBranch(page, row, `E2E ${code}`);
+    await edit.getByLabel(/Acts independently/).check();
+    await edit.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(saidIn(page, `E2E ${code} saved.`)).toBeVisible({ timeout: 30_000 });
 
     await open(page, '/admin/settings/tax-compliance/kra-tims-etims/branches', 'Branch modes');
     await noNativeSelect(page);

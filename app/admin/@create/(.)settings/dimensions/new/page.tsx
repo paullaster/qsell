@@ -1,5 +1,7 @@
-import { DimensionCreateModal } from '@/components/admin/DimensionCreateModal';
+import { canPermission } from '@/server/domains/access-control/guard';
+import { DimensionFormModal } from '@/components/admin/settings/DimensionFormModal';
 
-export default function InterceptedDimensionCreatePage() {
-  return <DimensionCreateModal presentation="intercepted" />;
+export default async function InterceptedDimensionCreatePage() {
+  if (!(await canPermission('dimensions:manage'))) return null;
+  return <DimensionFormModal presentation="intercepted" />;
 }

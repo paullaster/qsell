@@ -1,197 +1,153 @@
 'use client';
 
-import { Tell } from '@/components/feedback/Tell';
 import Link from 'next/link';
-import { use, useId, useState } from 'react';
-import {
-  createDimensionValueAction,
-  deleteDimensionValueAction,
-  dimensionValuesPageAction,
-  type getDimensionAction,
-  updateDimensionValueAction,
-  type DimensionValueView,
-} from '@/server/domains/dimensions/actions';
-import { ChoicePicker } from '@/components/ui/autocomplete/ChoicePicker';
-import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { usePagedList } from '@/components/ui/usePagedList';
-import { buttonClass, cardClass, Chip, Field, fieldClass, LoadFailed, Message, PageHeader, primaryClass, attempt, type Notice } from '@/components/ui/screen-kit';
-import { emptyValueForm, parentValueDimension, valuePayload, type DimensionValueForm } from '@/lib/dimension-forms';
+import { use } from 'react';
+import { useRouter } from 'next/navigation';
+import { Pencil, Power, PowerOff, Trash2 } from 'lucide-react';
+import { useActionFeedback } from '@/components/feedback/useActionFeedback';
+import { useFeedback } from '@/components/feedback/FeedbackProvider';
+import { deleteDimensionValueAction, updateDimensionValueAction, valueRegisterAction, valueTotalsAction, type DimensionValueView, type DimensionView } from '@/server/domains/dimensions/actions';
+import { SimpleRegister, type RegisterView } from '@/components/ui/data-list/SimpleRegister';
+import { RowActions, type RowAction } from '@/components/ui/data-list/RowActions';
+import { Chip, LoadFailed, PageHeader, primaryClass } from '@/components/ui/screen-kit';
+import { VALUE_SPEC } from '@/lib/dimension-register';
 import { has } from '@/lib/values';
-import { savedWords, submitWords } from '@/lib/form-words';
-import type { Choice } from '@/lib/payment-options';
 
-type Dimension = Extract<Awaited<ReturnType<typeof getDimensionAction>>, { ok: true }>['data'];
-type FirstPage = Awaited<ReturnType<typeof dimensionValuesPageAction>>;
+type Dimension = DimensionView;
+type Loaded = Extract<Awaited<ReturnType<typeof valueRegisterAction>>, { ok: true }>['data'];
+
+const VIEWS: RegisterView[] = [
+  { id: 'all', label: 'All', set: {} },
+  { id: 'use', label: 'In use', set: { state: 'on' } },
+  { id: 'blocked', label: 'Blocked', set: { kind: 'blocked' } },
+  { id: 'off', label: 'Switched off', set: { state: 'off' } },
+];
+
+const whole = (n: number): string => n.toLocaleString('en', { maximumFractionDigits: 0 });
 
 interface Props {
-  dimensionPromise: ReturnType<typeof getDimensionAction>;
-  firstPage: ReturnType<typeof dimensionValuesPageAction>;
-  canManage: Promise<boolean>;
+  dimensionPromise: Promise<{ ok: true; data: Dimension } | { ok: false; error: string }>;
+  firstPage: ReturnType<typeof valueRegisterAction>;
 }
 
-export function AdminDimensionValuesClient({ dimensionPromise, firstPage, canManage }: Props) {
+export function AdminDimensionValuesClient({ dimensionPromise, firstPage }: Props) {
   const dimension = use(dimensionPromise);
   const first = use(firstPage);
-  const may = use(canManage);
   if (!dimension.ok) return <LoadFailed error={dimension.error} />;
   if (!first.ok) return <LoadFailed error={first.error} />;
-  return <ValuesView dimension={dimension.data} first={first} may={may} />;
+  return <Register dimension={dimension.data} first={first.data} />;
 }
 
-function ValuesView({ dimension, first, may }: { dimension: Dimension; first: FirstPage; may: boolean }) {
-  const uid = useId();
-  const [query, setQuery] = useState('');
-  const [form, setForm] = useState<DimensionValueForm>(emptyValueForm);
-  const [parent, setParent] = useState<Choice | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+function Register({ dimension, first }: { dimension: Dimension; first: Loaded }) {
+  const router = useRouter();
+  const run = useActionFeedback();
+  const feedback = useFeedback();
+  const { can } = first;
+  const base = `/admin/settings/dimensions/${dimension.id}`;
 
-  const list = usePagedList<DimensionValueView, { query: string }>({
-    load: (filters, cursor) => dimensionValuesPageAction(dimension.id, { query: filters.query, cursor }),
-    filters: { query: query.trim() },
-    initialPage: first,
-  });
-
-  const reset = () => {
-    setEditingId(null);
-    setForm(emptyValueForm());
-    setParent(null);
+  const actionsFor = (v: DimensionValueView, reload: () => void, reloadTotals: () => void): RowAction[] => {
+    if (!can.manage) return [];
+    const again = () => {
+      reload();
+      reloadTotals();
+    };
+    return [
+      { id: 'edit', label: 'Edit', icon: Pencil, pinned: true, onSelect: () => router.push(`${base}/values/${v.id}/edit`) },
+      {
+        id: 'state',
+        label: v.isActive ? 'Switch off' : 'Switch on',
+        icon: v.isActive ? PowerOff : Power,
+        onSelect: () => void run(() => updateDimensionValueAction(v.id, { isActive: !v.isActive }), { success: `${v.code} is ${v.isActive ? 'switched off' : 'switched on'}.` }).then((r) => r.ok && again()),
+      },
+      {
+        id: 'delete',
+        label: 'Delete',
+        icon: Trash2,
+        danger: true,
+        onSelect: () =>
+          void feedback.confirm({ title: `Delete ${v.code}?`, message: 'It is taken off every record that carries it. This cannot be taken back.', confirmLabel: 'Delete for good', danger: true }).then((yes) => {
+            if (yes) void run(() => deleteDimensionValueAction(v.id), { success: `${v.code} deleted.` }).then((r) => r.ok && again());
+          }),
+      },
+    ];
   };
-  const edit = (row: DimensionValueView) => {
-    setNotice(null);
-    setEditingId(row.id);
-    setForm({ code: row.code, name: row.name, description: row.description ?? '', parentId: row.parentId ?? '' });
-    setParent(row.parentId === null ? null : { id: row.parentId, label: row.parentLabel ?? row.parentId });
-  };
-  const finish = (ok: boolean, text: string) => {
-    setBusy(false);
-    setNotice({ kind: ok ? 'ok' : 'error', text });
-    if (ok) list.reload();
-  };
-
-  const save = async (e: React.SyntheticEvent) => {
-    e.preventDefault();
-    const checked = valuePayload({ ...form, parentId: parent?.id ?? '' });
-    if (!checked.ok) {
-      setNotice({ kind: 'error', text: checked.error });
-      return;
-    }
-    setBusy(true);
-    const res = editingId === null ? await attempt(createDimensionValueAction({ dimensionId: dimension.id, ...checked.payload })) : await attempt(updateDimensionValueAction(editingId, checked.payload));
-    if (res.ok) reset();
-    finish(res.ok, res.ok ? savedWords(editingId, 'Value') : res.error);
-  };
-  const toggleActive = async (row: DimensionValueView) => {
-    setBusy(true);
-    const res = await attempt(updateDimensionValueAction(row.id, { isActive: !row.isActive }));
-    finish(res.ok, res.ok ? `${row.code} is ${row.isActive ? 'switched off' : 'switched on'}.` : res.error);
-  };
-  const remove = async (row: DimensionValueView) => {
-    setBusy(true);
-    const res = await attempt(deleteDimensionValueAction(row.id));
-    if (res.ok && editingId === row.id) reset();
-    finish(res.ok, res.ok ? `${row.code} deleted.` : res.error);
-  };
-
-  const filters = { dimension: parentValueDimension(dimension), ...(editingId === null ? {} : { exclude: editingId }) };
 
   return (
-    <div className="w-full space-y-5">
-      <Link href="/admin/settings/dimensions" className="inline-flex min-h-10 items-center text-xs text-fg-subtle hover:text-indigo-500">
-        ← All dimensions
-      </Link>
-      <PageHeader
-        title={`${dimension.code} — ${dimension.name}`}
-        intro={
-          <>
-            Values for this dimension
-            {has(dimension.optionLabel) ? <> · option {dimension.optionLabel}</> : null}
-            {dimension.optionString === 'branch' ? ' · each value creates or updates a real branch' : null}
-          </>
-        }
-      />
-      <Message notice={notice} />
-
-      {may ? (
-        <form onSubmit={(e) => void save(e)} className={`${cardClass} space-y-4`} aria-label={editingId === null ? 'New value' : 'Edit value'}>
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-bold text-fg-strong">{editingId === null ? 'New value' : 'Edit value'}</h3>
-            {editingId === null ? null : (
-              <button type="button" className={buttonClass} onClick={reset}>
-                Cancel
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field id={`${uid}-code`} label="Code">
-              <input id={`${uid}-code`} value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))} placeholder="WH-A" className={`${fieldClass} font-mono uppercase`} required />
-            </Field>
-            <Field id={`${uid}-name`} label="Name">
-              <input id={`${uid}-name`} value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className={fieldClass} required />
-            </Field>
-            <div className="sm:col-span-2">
-              <Field id={`${uid}-desc`} label="Description">
-                <input id={`${uid}-desc`} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} className={fieldClass} />
-              </Field>
-            </div>
-            <ChoicePicker label="Parent value" source="dimension-values" filters={filters} choice={parent} onChoice={setParent} placeholder="None" />
-          </div>
-          <button type="submit" disabled={busy} className={primaryClass}>
-            {submitWords(busy, editingId, 'Create value')}
-          </button>
-        </form>
-      ) : null}
-
-      <div className="max-w-sm">
-        <label htmlFor={`${uid}-search`} className="sr-only">
-          Search values
-        </label>
-        <input id={`${uid}-search`} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by code or name" className={fieldClass} autoComplete="off" />
-      </div>
-      {list.phase === 'error' ? (
-        <Tell kind="error" title={list.error} actions={[{ label: 'Try again', onSelect: list.retry }]} />
-      ) : null}
-      {list.phase === 'loading' ? (
-        <p className="text-sm text-fg-muted" aria-busy="true">
-          Loading…
-        </p>
-      ) : null}
-
-      <ul className="space-y-2" aria-label="Values">
-        {list.rows.map((row) => (
-          <li key={row.id} className="rounded-xl border border-line bg-surface-raised p-3 sm:p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-fg-strong">
-                  <span className="font-mono">{row.code}</span> · {row.name}
-                </p>
-                <p className="mt-1 flex flex-wrap gap-1.5">
-                  <Chip tone={row.isActive ? 'green' : 'gray'}>{row.isActive ? 'In use' : 'Switched off'}</Chip>
-                  {has(row.parentLabel) ? <Chip tone="gray">Under {row.parentLabel}</Chip> : null}
-                </p>
-              </div>
-              {may ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className={buttonClass} onClick={() => void toggleActive(row)} disabled={busy} aria-label={`${row.isActive ? 'Switch off' : 'Switch on'} ${row.code}`}>
-                    {row.isActive ? 'Switch off' : 'Switch on'}
-                  </button>
-                  <button type="button" className={buttonClass} onClick={() => edit(row)} disabled={busy} aria-label={`Edit ${row.code}`}>
-                    Edit
-                  </button>
-                  <InlineConfirm label={`Delete value ${row.code}`} action="Delete" confirm="Delete for good" busy={busy} onConfirm={() => void remove(row)} />
-                </div>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
-      {list.phase === 'idle' && list.rows.length === 0 ? <p className="text-sm text-fg-muted">{query.trim() === '' ? 'No values yet.' : `No values match “${query.trim()}”.`}</p> : null}
-      {list.cursor === null ? null : (
-        <button type="button" className={buttonClass} onClick={list.loadMore} disabled={list.phase === 'more'}>
-          {list.phase === 'more' ? 'Loading…' : 'Show more values'}
-        </button>
+    <SimpleRegister<DimensionValueView, Extract<Awaited<ReturnType<typeof valueTotalsAction>>, { ok: true }>['data']>
+      label="Values"
+      spec={VALUE_SPEC}
+      sources="dimension-value"
+      first={first}
+      load={(input) => valueRegisterAction(dimension.id, input)}
+      loadTotals={(f) => valueTotalsAction(dimension.id, f)}
+      views={VIEWS}
+      searchPlaceholder="Code or name"
+      empty={{ none: 'This dimension has no values yet.', narrowed: 'No value matches that.' }}
+      {...(can.manage ? { href: (v: DimensionValueView) => `${base}/values/${v.id}/edit` } : {})}
+      exportBase={can.export ? `/api/admin/settings/dimensions/${dimension.id}/values/export` : undefined}
+      header={(downloads) => (
+        <>
+          <Link href="/admin/settings/dimensions" className="inline-flex min-h-10 items-center text-xs text-fg-subtle hover:text-indigo-500">
+            ← All dimensions
+          </Link>
+          <PageHeader
+            title={`${dimension.code}: ${dimension.name}`}
+            intro={dimension.optionString === 'branch' ? 'Each value here is a real branch: adding or changing one updates the branch.' : undefined}
+            actions={
+              <>
+                {downloads}
+                {can.manage ? (
+                  <Link href={`${base}/values/new`} className={primaryClass}>
+                    New value
+                  </Link>
+                ) : null}
+              </>
+            }
+          />
+        </>
       )}
-    </div>
+      tiles={(t, show) => [
+        { key: 'count', title: 'Values', body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.count)}</span> },
+        { key: 'use', title: 'In use', pressLabel: 'Show the values in use', onPress: () => show('use'), body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.inUse)}</span> },
+        { key: 'off', title: 'Switched off', pressLabel: 'Show the values switched off', onPress: () => show('off'), body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.switchedOff)}</span> },
+        {
+          key: 'blocked',
+          title: 'Blocked',
+          pressLabel: 'Show the blocked values',
+          onPress: () => show('blocked'),
+          ...(t !== null && t.blocked > 0 ? { tone: 'warn' as const } : {}),
+          body: <span className="text-2xl font-bold tabular-nums">{t === null ? '' : whole(t.blocked)}</span>,
+        },
+      ]}
+      columns={({ reload, reloadTotals }) => [
+        {
+          id: 'value',
+          header: 'Value',
+          width: 'w-[34%]',
+          card: 'title',
+          sort: { asc: 'code', desc: 'newest' },
+          cell: (v) => (
+            <>
+              <span className="block font-semibold text-fg-strong">{v.name}</span>
+              <span className="block font-mono text-xs font-normal text-fg-muted">{v.code}</span>
+            </>
+          ),
+        },
+        { id: 'parent', header: 'Under', width: 'w-[24%]', card: 'subtitle', cell: (v) => (has(v.parentLabel) ? v.parentLabel : null) },
+        {
+          id: 'state',
+          header: 'State',
+          width: 'w-[22%]',
+          card: 'status',
+          cell: (v) => (
+            <span className="flex flex-wrap gap-1">
+              <Chip tone={v.isActive ? 'green' : 'gray'}>{v.isActive ? 'In use' : 'Switched off'}</Chip>
+              {v.blocked ? <Chip tone="amber">Blocked</Chip> : null}
+            </span>
+          ),
+        },
+        { id: 'actions', header: '', width: 'w-[12%]', align: 'right', card: 'end', cell: (v) => <RowActions subject={v.code} actions={actionsFor(v, reload, reloadTotals)} /> },
+      ]}
+    />
   );
 }

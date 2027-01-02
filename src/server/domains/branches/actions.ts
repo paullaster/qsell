@@ -3,7 +3,10 @@
 import { getContainer } from '@/server/di/container';
 import { runSetting, SettingsError } from '@/server/domains/settings/action-runner';
 import { isUniqueViolation } from '@/server/domains/settings/errors';
-import type { PageInput } from '@/server/domains/settings/paging';
+import { canPermission } from '@/server/domains/access-control/guard';
+import { BRANCH_SPEC } from '@/lib/branch-register';
+import { readRegisterFilter } from '@/lib/list-register';
+import { branchTotals, listBranches } from '@/server/domains/branches/register';
 import type { BranchRow } from '@/server/db/drizzle/schema';
 import { trimToNull } from '@/lib/values';
 import { drizzleDb } from '@/server/db/drizzle/client';
@@ -50,13 +53,25 @@ async function ensureFirstBranch(): Promise<void> {
   await seedHeadOffice(drizzleDb, company);
 }
 
-/** One page of the branches in name order. */
-export async function branchesPageAction(input: PageInput) {
+/** One page of the register: what the request asks for (read again here, never trusted), and what this person may do with it. */
+export async function branchRegisterAction(input: unknown) {
   return runSetting('branches:read', async ({ companyId }) => {
     await ensureFirstBranch();
-    const page = await getContainer().branches.pageByCompany(companyId, input);
-    return { rows: page.rows.map(toView), nextCursor: page.nextCursor };
+    const cursor = typeof input === 'object' && input !== null && typeof (input as { cursor?: unknown }).cursor === 'string' ? (input as { cursor: string }).cursor : null;
+    const page = await listBranches(drizzleDb, companyId, readRegisterFilter(input, BRANCH_SPEC), cursor);
+    const [manage, setHq, exporting] = await Promise.all([canPermission('branches:manage'), canPermission('branches:set_hq'), canPermission('reports:export')]);
+    return { rows: page.rows.map(toView), nextCursor: page.nextCursor, can: { manage, setHq, export: exporting } };
   });
+}
+
+/** The figures over everything the request matches. */
+export async function branchTotalsAction(input: unknown) {
+  return runSetting('branches:read', ({ companyId }) => branchTotals(drizzleDb, companyId, readRegisterFilter(input, BRANCH_SPEC)));
+}
+
+/** One branch, for its edit window. */
+export async function getBranchAction(id: string) {
+  return runSetting('branches:read', async ({ companyId }) => toView(await ownBranch(companyId, id)));
 }
 
 /** The branch, only when it is this company's. */
@@ -93,12 +108,15 @@ export async function setBranchHqAction(id: string) {
   );
 }
 
-export async function updateBranchAction(id: string, patch: { actsIndependently?: boolean; isDefault?: boolean }) {
+export async function updateBranchAction(id: string, patch: { name?: string; actsIndependently?: boolean; isDefault?: boolean }) {
   return runSetting(
     'branches:manage',
     async ({ companyId }) => {
       await ownBranch(companyId, id);
+      const name = patch.name?.trim();
+      if (name !== undefined && name === '') throw new SettingsError('A branch needs a name.');
       const updated = await getContainer().branches.update(id, {
+        ...(name === undefined ? {} : { name }),
         ...(patch.actsIndependently === undefined ? {} : { actsIndependently: patch.actsIndependently }),
         ...(patch.isDefault === undefined ? {} : { isDefault: patch.isDefault }),
       });
