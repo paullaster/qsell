@@ -16329,3 +16329,46 @@ export const crmCalls = pgTable(
     check('crm_calls_contact_chk', sql`${t.contactId} IS NULL OR ${t.customerId} IS NOT NULL`),
   ],
 );
+
+/**
+ * The outbox: what happened, written in the same transaction as the change, and handed on afterwards by the worker. Rules, webhooks,
+ * rollups, search indexing and sends all read it, so nothing is lost when a process stops and nothing runs twice. A key of the caller's
+ * own makes a repeated write harmless. Many companies share the table, so the worker takes a fair share from each.
+ */
+export const kernelOutbox = pgTable(
+  'kernel_outbox',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    companyId: uuid('company_id').notNull().references(() => companySettings.id, { onDelete: 'cascade' }),
+    eventType: text('event_type').notNull(),
+    subjectType: text('subject_type').notNull(),
+    subjectId: text('subject_id').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    /** The caller's own key for this event; the same key for the same company is taken once. */
+    idempotencyKey: text('idempotency_key'),
+    status: text('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lastError: text('last_error'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('kernel_outbox_due_idx').on(t.nextAttemptAt, t.id).where(sql`${t.status} = 'pending'`),
+    index('kernel_outbox_company_due_idx').on(t.companyId, t.id).where(sql`${t.status} = 'pending'`),
+    index('kernel_outbox_dead_idx').on(t.companyId, t.id.desc()).where(sql`${t.status} = 'dead'`),
+    uniqueIndex('kernel_outbox_key_uidx').on(t.companyId, t.idempotencyKey).where(sql`${t.idempotencyKey} IS NOT NULL`),
+    check('kernel_outbox_status_chk', sql`${t.status} IN ('pending', 'done', 'dead')`),
+  ],
+);
+
+/** Which handler has already dealt with an event, so a retry after a partial failure runs only the handlers that did not finish. */
+export const kernelOutboxDeliveries = pgTable(
+  'kernel_outbox_deliveries',
+  {
+    outboxId: bigint('outbox_id', { mode: 'number' }).notNull().references(() => kernelOutbox.id, { onDelete: 'cascade' }),
+    handler: text('handler').notNull(),
+    doneAt: timestamp('done_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.outboxId, t.handler] })],
+);

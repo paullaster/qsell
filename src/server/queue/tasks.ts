@@ -506,6 +506,16 @@ export const kernelEnsurePartitions = async (_payload: unknown, helpers: JobHelp
   for (const r of await ensureAllPartitions(drizzleDb)) if (r.created > 0) helpers.logger.info(`Partitions: made ${String(r.created)} for ${r.table}`);
 };
 
+/** Worker cron task: hands the events written by changes to the readers that wait for them, a fair share for each company. */
+export const kernelOutboxDispatch = async (_payload: unknown, helpers: JobHelpers) => {
+  const { drizzleDb } = await import('@/server/db/drizzle/client');
+  const { dispatchOutbox } = await import('@/server/kernel/events/outbox');
+  await import('@/server/kernel/events/handlers');
+  const r = await dispatchOutbox(drizzleDb);
+  if (r.dead > 0) helpers.logger.error(`Events: ${String(r.dead)} gave up`);
+  if (r.taken > 0) helpers.logger.info(`Events: ${String(r.done)} done, ${String(r.failed)} to try again, ${String(r.dead)} dead`);
+};
+
 /** Worker cron task: every stored shortcut figure must still agree with the record it summarises. */
 export const financeIntegrityCheck = async (_payload: unknown, helpers: JobHelpers) => {
   const container = getContainer();
@@ -679,6 +689,7 @@ export const tasks = {
   'expire-gift-cards': expireGiftCards,
   'finance-ensure-partitions': financeEnsurePartitions,
   'kernel-ensure-partitions': kernelEnsurePartitions,
+  'kernel-outbox-dispatch': kernelOutboxDispatch,
   'finance-integrity-check': financeIntegrityCheck,
   'reseal-provider-credentials': resealProviderCredentials,
   'provider-verify-attempt': providerVerifyAttempt,

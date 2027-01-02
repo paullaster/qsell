@@ -64,6 +64,8 @@ export async function startWorker(): Promise<void> {
       '* * * * * finance-post-inventory',
       '7 3 * * * finance-ensure-partitions',
       '13 3 * * * kernel-ensure-partitions',
+      // Events written with a change are handed to their readers, a fair share for each company.
+      '* * * * * kernel-outbox-dispatch',
       '12 4 * * * wallet-expiry',
       '20 * * * * fx-reverse-revaluations',
       '40 * * * * currency-sync-rates',
